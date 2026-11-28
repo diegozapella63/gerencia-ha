@@ -1072,6 +1072,9 @@ class TestAgora1106(unittest.TestCase):
         self.assertEqual(r["linhas"][0]["detalhe"], "atrasada · R$ 120,00 · venceu 25/09")
         self.assertEqual((r["linhas"][4]["detalhe"], r["linhas"][7]["detalhe"]), ("vence hoje · R$ 90,00", "vence amanhã · R$ 700,00"))
         self.assertEqual(r["total"], 9, "o Seguro fica para o total")
+        self.assertEqual([l["tipo"] for l in r["linhas"]], ["conta", "conta", "conta", "oportunidade", "conta", "fatura", "oportunidade", "conta"],
+                         "1.106.1: o que é cada linha, para o ícone no CorrerIA")
+        self.assertEqual(next(l for l in json.loads(F.texto_agora(d, HOJE, [{"tipo": "erro", "titulo": "Algo falhou"}]))["linhas"] if l["texto"] == "Algo falhou")["tipo"], "aviso")
         self.assertEqual(json.loads(F.texto_agora(dados(), HOJE))["total"], 3, "sem os avisos")
         with self.assertRaises(LookupError):
             chamar("agora", {}, dados())

@@ -736,6 +736,9 @@ def _previsao_mes(d, hoje):
 AGORA_MAX = 8  # 1.106.0: as linhas do agora
 AGORA_DIAS = 3
 AVISO_TOM = {"erro": "atrasado", "senha": "atrasado", "venceu": "atrasado", "email": "hoje", "whatsapp": "hoje", "vence": "hoje"}
+# 1.106.1 (o dono, no CorrerIA: "faltou ícones"): o que é cada aviso, para o ícone de cada linha no Agora do CorrerIA
+AVISO_TIPO = {"email": "fatura", "senha": "fatura", "whatsapp": "fatura", "venceu": "oportunidade", "vence": "oportunidade", "valores": "oportunidade",
+              "indices": "oportunidade", "beneficio": "beneficio", "beneficio_para": "beneficio"}
 
 
 def texto_agora(d, hoje, avisos=()):
@@ -749,15 +752,16 @@ def texto_agora(d, hoje, avisos=()):
             continue
         v, valor = date.fromisoformat(c["vencimento"]), _brl(c["valor"])
         if c.get("atrasada"):
-            itens.append((0, c["vencimento"], {"texto": c["descricao"], "detalhe": f"atrasada · {valor} · venceu {_dm(c['vencimento'])[:5]}", "tom": "atrasado"}))
+            itens.append((0, c["vencimento"], {"texto": c["descricao"], "detalhe": f"atrasada · {valor} · venceu {_dm(c['vencimento'])[:5]}", "tom": "atrasado", "tipo": "conta"}))
         elif v == hoje:
-            itens.append((1, c["vencimento"], {"texto": c["descricao"], "detalhe": f"vence hoje · {valor}", "tom": "hoje"}))
+            itens.append((1, c["vencimento"], {"texto": c["descricao"], "detalhe": f"vence hoje · {valor}", "tom": "hoje", "tipo": "conta"}))
         else:
-            itens.append((3, c["vencimento"], {"texto": c["descricao"], "detalhe": f"vence {'amanhã' if v == hoje + timedelta(days=1) else _dm(c['vencimento'])[:5]} · {valor}"}))
+            itens.append((3, c["vencimento"], {"texto": c["descricao"], "detalhe": f"vence {'amanhã' if v == hoje + timedelta(days=1) else _dm(c['vencimento'])[:5]} · {valor}", "tipo": "conta"}))
     for a in avisos or ():
         tom = AVISO_TOM.get(a.get("tipo"), "")
         if a.get("titulo"):
-            itens.append((0 if tom == "atrasado" else 2, "~", {"texto": str(a["titulo"]), **({"detalhe": str(a["texto"])} if a.get("texto") else {}), **({"tom": tom} if tom else {})}))
+            itens.append((0 if tom == "atrasado" else 2, "~", {"texto": str(a["titulo"]), **({"detalhe": str(a["texto"])} if a.get("texto") else {}), **({"tom": tom} if tom else {}),
+                                                        "tipo": AVISO_TIPO.get(a.get("tipo"), "aviso")}))
     itens.sort(key=lambda x: (x[0], x[1]))
     return _json({"linhas": [x[2] for x in itens[:AGORA_MAX]], "total": len(itens)})
 

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.106.1
+
+- **No Agora do CorrerIA** (1.53.0 ou mais novo), cada linha do GerencIA tem o ícone do que é: a conta, a fatura, o investimento ou o benefício.
+
 ## 1.106.0
 
 - **No Agora do CorrerIA** (1.52.0 ou mais novo): o GerencIA aparece em **Hoje nos apps** com as contas atrasadas (em vermelho), as que vencem hoje e as dos próximos 3 dias, com o valor. Também traz os avisos do Início: as faturas para conferir, o investimento que vence e os valores sem atualizar.
