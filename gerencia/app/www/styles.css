@@ -868,8 +868,10 @@ details summary { list-style-position: inside; }
 .vinc-st .ic-s { color: var(--accent-text); flex: none; }
 
 /* ---------- Mais: um menu, como no InventarIA (cada função na sua linha, Configurações por último) */
-.menu-list { list-style: none; margin: 22px 0 0; padding: 0; border-top: 1px solid var(--line); }
-.menu-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 12px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+/* 1.105.1 (o PADROES.md, o Mais: um cartão com as linhas, a linha fina entre elas e nenhuma no fim) */
+.menu-list { list-style: none; margin: 22px 0 0; padding: 0 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
+.menu-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 12px 4px; text-align: left; }
+.menu-list > li + li > .menu-row { border-top: 1px solid var(--line); }
 .menu-row:active { background: var(--card-2); }
 @media (hover: hover) { .menu-row:hover { background: var(--card-2); } }
 .menu-row .mb { flex: 1; min-width: 0; display: grid; gap: 2px; }

@@ -4,7 +4,7 @@
 
 const DEMO = !!window.GERENCIA_DEMO;
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.105.0';
+const VERSAO = '1.105.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -201,7 +201,8 @@ const P = {
   repeat: '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',
   minus: '<path d="M5 12h14"/>',
   chevL: '<path d="m15 6-6 6 6 6"/>',
-  chat: '<path d="M21 12a8 8 0 0 1-11.7 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/>',
+  // 1.105.1 (o PADROES.md, o alto das telas): o balão redondo dos outros apps (message-circle), sem os pontinhos
+  chat: '<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/>',
   send: '<path d="M5 12h13M13 6l6 6-6 6"/>',
   // Mais › Sobre (Lucide, como no CronologIA)
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
@@ -6412,9 +6413,9 @@ function maisDados() {
     <section class="card" id="importar">${maisCab('upload', 'Importar')}
       ${maisLead('Um .zip ou .json exportado pelo GerencIA. Antes, o app guarda uma cópia do que existe hoje.')}
       <button class="btn" data-a="importar">${ic('upload')}Escolher arquivo</button></section>
-    <section class="card" id="versoes">${maisCab('clock', 'Versões anteriores')}
+    <section class="card" id="versoes">${maisCab('archive-restore', 'Versões anteriores')}
       ${maisLead('Uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 mais recentes.')}
-      <button class="btn" data-a="versoes">${ic('clock')}Ver versões</button></section>
+      <button class="btn" data-a="versoes">${ic('archive-restore')}Ver versões</button></section>
     <section class="card" id="onde">${maisCab('database', 'Onde ficam os dados')}
       ${maisLead('<code>/data/gerencia.json</code> e as imagens em <code>/data/fotos</code>, no backup do Home Assistant. Sem internet, só os índices, a IA e as dicas param.')}</section>
     <section class="card" id="zerar">${maisCab('trash', 'Começar do zero')}

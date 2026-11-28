@@ -1710,6 +1710,11 @@ class TestMenuMais(TelaMais):
         self.assertEqual(self.js("[...document.querySelectorAll('#app .menu-row')].map(r => r.dataset.v || r.dataset.a)"),
                          ["bancos", "caixa", "invest", "beneficios", "relatorio", "config", "sobre"])
         self.assertEqual(self.conta("#app .menu-row .mais-ic svg"), 7, "cada linha com o ícone no quadradinho")
+        # 1.105.1 (o PADROES.md, o Mais): um cartão, com a linha fina entre as linhas e nenhuma no fim
+        caixa = self.js("(() => { const u = getComputedStyle(document.querySelector('#app .menu-list')); const rs = [...document.querySelectorAll('#app .menu-row')].map(r => getComputedStyle(r)); return [u.borderTopWidth, parseFloat(u.borderRadius) > 0, rs[0].borderTopWidth, rs[1].borderTopWidth, rs[6].borderBottomWidth]; })()")
+        self.assertEqual(caixa, ["1px", True, "0px", "1px", "0px"])
+        # o balão do Conversar é o redondo dos outros apps, sem os pontinhos
+        self.assertEqual(self.js("T.P.chat.split('<path').length - 1"), 1)
         self.assertEqual(self.conta("#app .uplink"), 0, "no menu não há ‹ Mais")
         self.assertEqual(self.conta("#app .sync"), 0, "nem a linha embaixo do título")
         self.assertEqual(self.conta("#app .mais-abas"), 0, "as abas ficaram em Configurações")

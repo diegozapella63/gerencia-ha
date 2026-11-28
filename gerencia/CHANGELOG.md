@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.105.1
+
+- O **Mais** num cartão, como nos outros apps, com a linha fina entre as linhas.
+- O botão **Conversar** no alto com o balão redondo dos outros apps.
+- **Versões anteriores** com o ícone de restaurar, no cartão e no botão Ver versões.
+
 ## 1.105.0
 
 - **O que ainda faltava pela IA do CorrerIA**: os **cartões adicionais** e o **cartão global** de uma conta ("o Beto tem um adicional com limite de 1.500"), **quanto um tipo de bem perde por ano** ("os veículos perdem 12% ao ano"), **dispensar uma dica** de economia ou trazer as dispensadas de volta, e as **regras de remetente** das faturas por e-mail ("os e-mails dessa loja nunca entram").

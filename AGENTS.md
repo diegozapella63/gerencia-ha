@@ -189,3 +189,6 @@ Pela pasta `/share` do Home Assistant. Mudar um formato aqui exige mudar o outro
 ## Conversa com o dono
 
 Respostas curtas, em português. Ao terminar uma mudança: o que mudou, a versão e se está publicado. Ele usa o app do Home Assistant no Android: pense no Voltar do celular, no teclado e na câmera.
+
+1.105.1 (a revisão dos padrões da família, o PADROES.md): o `.menu-list` do Mais num cartão (a borda, os cantos e a linha entre as `.menu-row`, nenhuma no fim); o ícone `chat` (o Conversar do alto) é o balão redondo dos outros apps (`message-circle`); o cartão e o botão das Versões anteriores com o `archive-restore`. Teste: o `TestMenuMais` do `tests/test_tela_mais.py`.
+
