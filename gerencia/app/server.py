@@ -44,7 +44,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.105.1"
+VERSAO = "1.106.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -3738,6 +3738,9 @@ def usar_ferramenta(corpo):
     nome = str(corpo.get("nome") or "")
     pessoa = corpo.get("pessoa") if isinstance(corpo.get("pessoa"), dict) else {}
     cliente = str(corpo.get("cliente") or "CorrerIA")[:40]
+    if nome == "agora":  # 1.106.0: o Agora do CorrerIA pede a cada minuto: não conta como uso
+        d, hoje = ler(), date.today()
+        return {"texto": ferramentas.texto_agora(d, hoje, integracao.avisos(d, emails_pendentes(d), hoje, promos_recentes(d, hoje)))}
     if nome == "oportunidades":
         d = ler()
         a = corpo.get("argumentos") if isinstance(corpo.get("argumentos"), dict) else {}

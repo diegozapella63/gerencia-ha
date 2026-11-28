@@ -931,6 +931,11 @@ class TestFerramentasDoEmail(ComServidor):
 class TestOportunidadesPeloCorrerIA(ComServidor):
     """1.90.0: a ferramenta oportunidades lê o que a tela Oportunidades mostra (as taxas do Tesouro já lidas e as promoções)."""
 
+    def test_1_106_agora_nao_conta_como_uso(self):
+        S.CORRERIA_USO["ultimo"] = None
+        r = json.loads(S.usar_ferramenta({"nome": "agora", "argumentos": {}, "cliente": "CorrerIA"})["texto"])
+        self.assertEqual((sorted(r), S.CORRERIA_USO["ultimo"]), (["linhas", "total"], None), "o Agora do CorrerIA pede a cada minuto")
+
     def test_1_105_dispensar_dica(self):
         usar = lambda **a: S.usar_ferramenta({"nome": "dispensar_dica", "argumentos": a, "cliente": "CorrerIA"})["texto"]  # noqa: E731
         valem = [{"id": "anual:filmes", "nome": "Filmes Mais", "real": 50}, {"id": "anual:musica", "nome": "Música Já", "real": 30}]

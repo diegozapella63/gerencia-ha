@@ -59,6 +59,11 @@ FERRAMENTAS = [
                   "e dos próximos 45 dias), lançamentos dos últimos 45 dias, fixos, investimentos, patrimônio e as categorias. "
                   "Comece por aqui: os ids servem nas outras ferramentas.",
      "entrada": _obj({})},
+    {"nome": "agora", "titulo": "O que vale agora", "grava": False,
+     "descricao": "Em poucas linhas, o que precisa de atenção agora: as contas atrasadas, as que vencem hoje e nos próximos 3 dias, "
+                  "e os avisos do Início (faturas para conferir, investimento que vence, valores sem atualizar). Para os ids e os "
+                  "detalhes, use gerencia_resumo ou gerencia_contas_a_pagar.",
+     "entrada": _obj({})},
     {"nome": "lancamentos", "titulo": "Buscar lançamentos", "grava": False,
      "descricao": "Gastos e recebimentos de um período (pela data da compra ou do recebimento), com os totais e os gastos por "
                   "categoria. Os fixos que ainda não foram lançados entram também (o id começa com v:). Sem período, o mês atual.",
@@ -726,6 +731,35 @@ def _previsao_mes(d, hoje):
     else:
         linhas.append("Sem meses anteriores para comparar: a previsão é só o que já saiu e o que está marcado.")
     return "\n".join(linhas)
+
+
+AGORA_MAX = 8  # 1.106.0: as linhas do agora
+AGORA_DIAS = 3
+AVISO_TOM = {"erro": "atrasado", "senha": "atrasado", "venceu": "atrasado", "email": "hoje", "whatsapp": "hoje", "vence": "hoje"}
+
+
+def texto_agora(d, hoje, avisos=()):
+    """1.106.0 (o dono, no CorrerIA: "colocar algumas coisas do tipo agora com os dados da tela cheia, para que o correria vire
+    uma centralzinha de infos"): o que vale agora, em linhas curtas, para o Agora do CorrerIA: {linhas: [{texto, detalhe?,
+    tom?: atrasado|hoje}], total}. As contas atrasadas, as de hoje e as dos próximos dias (as do integracao.listar, as mesmas
+    do CronologIA) e os avisos do Início (o integracao.avisos, que o server.py passa)."""
+    itens = []
+    for c in integracao.listar(d, hoje, hoje + timedelta(days=AGORA_DIAS), hoje)["contas"]:
+        if c["pago"]:
+            continue
+        v, valor = date.fromisoformat(c["vencimento"]), _brl(c["valor"])
+        if c.get("atrasada"):
+            itens.append((0, c["vencimento"], {"texto": c["descricao"], "detalhe": f"atrasada · {valor} · venceu {_dm(c['vencimento'])[:5]}", "tom": "atrasado"}))
+        elif v == hoje:
+            itens.append((1, c["vencimento"], {"texto": c["descricao"], "detalhe": f"vence hoje · {valor}", "tom": "hoje"}))
+        else:
+            itens.append((3, c["vencimento"], {"texto": c["descricao"], "detalhe": f"vence {'amanhã' if v == hoje + timedelta(days=1) else _dm(c['vencimento'])[:5]} · {valor}"}))
+    for a in avisos or ():
+        tom = AVISO_TOM.get(a.get("tipo"), "")
+        if a.get("titulo"):
+            itens.append((0 if tom == "atrasado" else 2, "~", {"texto": str(a["titulo"]), **({"detalhe": str(a["texto"])} if a.get("texto") else {}), **({"tom": tom} if tom else {})}))
+    itens.sort(key=lambda x: (x[0], x[1]))
+    return _json({"linhas": [x[2] for x in itens[:AGORA_MAX]], "total": len(itens)})
 
 
 def _contas_a_pagar(d, a, hoje):
@@ -2270,7 +2304,7 @@ def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None):
         return _cadastros(d), False
     if nome == "beneficios":
         return texto_beneficios(d, hoje), False
-    if nome.endswith("_email") or nome in ("oportunidades", "dicas", "cambio", "conta_de_luz", "ler_arquivo", "conferir_agora", "fazer_backup", "dispensar_dica"):  # ficam com o server.py (as faturas do e-mail, as páginas lidas)
+    if nome.endswith("_email") or nome in ("agora", "oportunidades", "dicas", "cambio", "conta_de_luz", "ler_arquivo", "conferir_agora", "fazer_backup", "dispensar_dica"):  # ficam com o server.py (as faturas do e-mail, as páginas lidas)
         raise LookupError(f"{nome}: só pelo servidor.")
     if nome == "regra_remetente" and a.get("acao") is None and not a.get("de"):
         return _regra_remetente(d, a, hoje), False  # só lista as regras

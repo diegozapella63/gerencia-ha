@@ -41,7 +41,7 @@ class TestLista(unittest.TestCase):
     def test_formato_do_contrato(self):
         fs = F.lista()
         nomes = [f["nome"] for f in fs]
-        self.assertEqual(nomes, ["resumo", "lancamentos", "comparar_meses", "fora_do_padrao", "previsao_mes", "conta_de_luz", "cambio", "projecao", "contas_a_pagar", "investimentos", "cadastros", "faturas_do_email", "beneficios", "oportunidades", "dicas", "ler_arquivo", "conferir_agora", "fazer_backup", "lancar",
+        self.assertEqual(nomes, ["resumo", "agora", "lancamentos", "comparar_meses", "fora_do_padrao", "previsao_mes", "conta_de_luz", "cambio", "projecao", "contas_a_pagar", "investimentos", "cadastros", "faturas_do_email", "beneficios", "oportunidades", "dicas", "ler_arquivo", "conferir_agora", "fazer_backup", "lancar",
                                  "editar_lancamento", "alterar_lancamentos", "apagar_lancamento", "marcar_pago", "atualizar_investimento",
                                  "transferir_investimento", "apagar_investimento", "novo_investimento",
                                  "ajustar_saldo", "lancar_fatura_do_email", "ignorar_fatura_do_email", "editar_fixo", "encerrar_fixo",
@@ -55,7 +55,7 @@ class TestLista(unittest.TestCase):
             self.assertIsInstance(f["apaga"], bool)
         self.assertEqual([f["nome"] for f in fs if f["apaga"]], ["apagar_lancamento", "transferir_investimento", "apagar_investimento", "encerrar_fixo", "editar_beneficio",
                                                                  "editar_meta", "editar_categoria", "regra_remetente"])
-        self.assertEqual([f["nome"] for f in fs if not f["grava"]], nomes[:16])
+        self.assertEqual([f["nome"] for f in fs if not f["grava"]], nomes[:17])
         json.dumps(fs)  # vai como JSON
 
     def test_desconhecida(self):
@@ -1051,3 +1051,29 @@ class TestNovas196(unittest.TestCase):
                            ({"banco": "b1", "conta": "k2", "limite": 10}, "não tem cartão")):
             with self.assertRaisesRegex(F.ErroFerramenta, erro):
                 chamar("editar_banco", args, self.d)
+
+
+class TestAgora1106(unittest.TestCase):
+    """1.106.0 (o dono, no CorrerIA: "colocar algumas coisas do tipo agora com os dados da tela cheia, para que o correria vire
+    uma centralzinha de infos"): o agora, as contas e os avisos do Início em linhas curtas."""
+
+    def test_as_contas_e_os_avisos(self):
+        d = dados()
+        d["lancamentos"] += [{"id": "h1", "tipo": "despesa", "descricao": "Gás", "valor": 90, "data": "2026-11-15", "pago": False},
+                             {"id": "h2", "tipo": "despesa", "descricao": "Condomínio", "valor": 700, "data": "2026-11-16", "pago": False},
+                             {"id": "h3", "tipo": "despesa", "descricao": "Seguro", "valor": 80, "data": "2026-11-18", "pago": False},
+                             {"id": "h4", "tipo": "despesa", "descricao": "Paga", "valor": 10, "data": "2026-11-15", "pago": True}]
+        avisos = [{"tipo": "email", "titulo": "Fatura Banco Azul", "texto": "Por e-mail · 3 lançamentos"}, {"tipo": "venceu", "titulo": "Um investimento venceu", "texto": "CDB"},
+                  {"tipo": "valores", "titulo": "Atualize os valores"}, {"tipo": "x"}]
+        r = json.loads(F.texto_agora(d, HOJE, avisos))
+        self.assertEqual([(l["texto"], l.get("tom")) for l in r["linhas"]], [
+            ("Internet", "atrasado"), ("Atrasada", "atrasado"), ("Internet", "atrasado"), ("Um investimento venceu", "atrasado"),
+            ("Gás", "hoje"), ("Fatura Banco Azul", "hoje"), ("Atualize os valores", None), ("Condomínio", None)])
+        self.assertEqual(r["linhas"][0]["detalhe"], "atrasada · R$ 120,00 · venceu 25/09")
+        self.assertEqual((r["linhas"][4]["detalhe"], r["linhas"][7]["detalhe"]), ("vence hoje · R$ 90,00", "vence amanhã · R$ 700,00"))
+        self.assertEqual(r["total"], 9, "o Seguro fica para o total")
+        self.assertEqual(json.loads(F.texto_agora(dados(), HOJE))["total"], 3, "sem os avisos")
+        with self.assertRaises(LookupError):
+            chamar("agora", {}, dados())
+        self.assertFalse(next(f for f in F.lista() if f["nome"] == "agora")["grava"])
+
