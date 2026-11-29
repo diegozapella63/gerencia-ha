@@ -41,6 +41,8 @@ with sync_playwright() as p:
     igual(pg.locator('#fixos .banco-row').count(), 0, 'parado, sai da lista de Fixos')
     igual(len(d['lancamentos']), 1, 'o que já foi lançado continua')
     # de novo: criar e apagar tudo
+    # 1.108.0: no Caixa, o + é o Novo fixo (uma despesa); a receita, pelo + do Início
+    pg.click('#nav [data-a="tab"][data-v="inicio"]'); pg.wait_for_timeout(300)
     pg.click('#nav [data-a="novo"]'); pg.wait_for_timeout(300); pg.click('.escolhas [data-a="lanc-novo"][data-v="receita"]'); pg.wait_for_timeout(400)
     pg.click('#lf-valor'); pg.keyboard.type('100000'); data(pg, 'lf-data', d_mensal.isoformat()); pg.wait_for_timeout(300)
     pg.click('[data-a="lf-set"][data-k="repete"][data-v="mensal"]'); pg.click('[data-a="lf-salvar"]:not([data-mais])'); pg.wait_for_timeout(800)
