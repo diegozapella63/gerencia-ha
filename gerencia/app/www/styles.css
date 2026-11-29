@@ -1359,6 +1359,16 @@ input[readonly] { opacity: .8; }
 .ch-campo textarea:disabled { opacity: .7; }
 .ch-campo textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }  /* numa linha só, no celular estreito */
 .ch-campo .icbtn { flex: none; }
+/* PADROES.md (o dono, com o print da barra da Conversa larga: "em modo tela cheia pode colocar os labels nos botões, isso
+   vale para todos os apps"): com a barra larga (600 px ou mais), cada botão com o nome ao lado do ícone; estreita (o
+   celular, a Conversa na lateral do computador), só o ícone */
+.ch-campo { container-type: inline-size; }
+.ch-campo .cb-n { display: none; }
+@container (min-width: 600px) {
+  .ch-campo .icbtn:has(> .cb-n) { width: auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px 0 12px;
+    font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap; }
+  .ch-campo .cb-n { display: inline; }
+}
 .ch-env { background: var(--accent); color: var(--on-accent); }
 .ch-env:disabled { background: var(--card-2); color: var(--muted); }
 .ch-mic.on { background: color-mix(in srgb, var(--danger) 18%, transparent); color: var(--danger); }

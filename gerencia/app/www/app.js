@@ -4,7 +4,7 @@
 
 const DEMO = !!window.GERENCIA_DEMO;
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.115.0';
+const VERSAO = '1.116.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -3306,10 +3306,10 @@ function montarChat() {
       <button class="ch-op" role="menuitem" data-a="ch-arquivo">${ic('file')}Escolher arquivo</button></div>` : '';
   const prev = s.anexos.length ? `<div class="ch-prevs">${s.anexos.map((a, i) => `<div class="ch-prev">${a.pdf ? `<span class="ia-pdf">${ic('file')}</span>` : `<img src="${a.dataUrl}" alt="">`}<span>${esc(a.nome)}</span><button class="icbtn" data-a="ch-anexo-rm" data-v="${i}" aria-label="Tirar ${esc(a.nome)}">${ic('x')}</button></div>`).join('')}</div>` : '';
   const pe = `<div class="ch-pe">${aberto ? `<div class="ch-rapidas">${blocoPerguntas()}</div>` : ''}${menu}${prev}${s.erro ? `<div class="msg-erro">${esc(s.erro)}</div>` : ''}<div class="ch-campo">
-        ${on ? `<button class="icbtn ch-cancelar" data-a="ch-mic-cancelar" aria-label="Cancelar: não enviar o que falei" title="Cancelar">${ic('x')}</button>` : ''}
-        ${ocupado ? '' : `<button class="icbtn ch-clip${s.menu ? ' on' : ''}" data-a="ch-menu" aria-label="Anexar" title="Anexar" aria-expanded="${s.menu ? 'true' : 'false'}"${s.enviando ? ' disabled' : ''}>${ic('clip')}</button>`}
+        ${on ? `<button class="icbtn ch-cancelar" data-a="ch-mic-cancelar" aria-label="Cancelar: não enviar o que falei" title="Cancelar">${ic('x')}<span class="cb-n">Cancelar</span></button>` : ''}
+        ${ocupado ? '' : `<button class="icbtn ch-clip${s.menu ? ' on' : ''}" data-a="ch-menu" aria-label="Anexar" title="Anexar" aria-expanded="${s.menu ? 'true' : 'false'}"${s.enviando ? ' disabled' : ''}>${ic('clip')}<span class="cb-n">Anexar</span></button>`}
         <textarea id="ch-txt" data-ch="texto" rows="1" data-size="off" enterkeyhint="${noCelular() ? 'enter' : 'send'}" aria-label="Mensagem para a IA" placeholder="${ph}"${ocupado ? ' disabled' : ''}>${esc(s.texto)}</textarea>
-        ${rap ? `<button class="icbtn ch-qbt${aberto ? ' on' : ''}" data-a="ch-rapidas" aria-label="Perguntas prontas" title="Perguntas prontas" aria-expanded="${aberto ? 'true' : 'false'}">${ic('ia')}</button>` : ''}
+        ${rap ? `<button class="icbtn ch-qbt${aberto ? ' on' : ''}" data-a="ch-rapidas" aria-label="Perguntas prontas" title="Perguntas prontas" aria-expanded="${aberto ? 'true' : 'false'}">${ic('ia')}<span class="cb-n">Perguntas prontas</span></button>` : ''}
         ${botaoChat1()}</div></div>`;
   return {
     titulo: 'Conversar com a IA',
@@ -3321,8 +3321,8 @@ function montarChat() {
 function botaoChat1() {
   const s = CH, on = s.rec === 'on', ocupado = on || s.rec === 'starting' || s.rec === 'transcrevendo';
   if (vozPronta() && (ocupado || (!s.texto.trim() && !s.anexos.length)))
-    return `<button class="icbtn ch-mic ch-pri${on ? ' on' : ''}" data-a="ch-mic" aria-label="${on ? 'Pronto: enviar o que falei' : 'Falar'}"${s.rec === 'transcrevendo' || s.enviando || s.rec === 'starting' ? ' disabled' : ''}>${ic(on ? 'check' : 'mic')}</button>`;
-  return `<button class="icbtn ch-env ch-pri" data-a="ch-enviar" aria-label="Enviar"${s.enviando || ocupado || !(s.texto.trim() || s.anexos.length) ? ' disabled' : ''}>${ic('send')}</button>`;
+    return `<button class="icbtn ch-mic ch-pri${on ? ' on' : ''}" data-a="ch-mic" aria-label="${on ? 'Pronto: enviar o que falei' : 'Falar'}"${s.rec === 'transcrevendo' || s.enviando || s.rec === 'starting' ? ' disabled' : ''}>${ic(on ? 'check' : 'mic')}<span class="cb-n">${on ? 'Pronto' : 'Falar'}</span></button>`;
+  return `<button class="icbtn ch-env ch-pri" data-a="ch-enviar" aria-label="Enviar"${s.enviando || ocupado || !(s.texto.trim() || s.anexos.length) ? ' disabled' : ''}>${ic('send')}<span class="cb-n">Enviar</span></button>`;
 }
 // o texto da tela que a pessoa está vendo vai junto: "sobre o que está aqui" funciona
 function textoTela() {
