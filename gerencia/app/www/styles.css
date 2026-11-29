@@ -1751,6 +1751,9 @@ input[readonly] { opacity: .8; }
 /* 1.93.0 (PADROES.md, "O alto das listas"): a linha igual nos apps: 40 px, o ícone de 18 px na cor do app, o nome em 15 px,
    peso 500, na cor do texto; fechado, o escolhido em cinza; a seta no fim */
 .agrupar { display: grid; gap: 4px; margin: 0 0 8px; }
+/* 1.115.0 (PADROES.md, «O alto das listas»): o Filtros (e o Agrupar por) num cartão, com o que abre dentro dele */
+.card.alto-lista { padding: 4px 16px; margin-bottom: 14px; }
+.card.alto-lista > .agrupar:last-child { margin-bottom: 4px; }
 .agrupar.fechado { gap: 0; }
 .agrupar-l { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 2px; color: var(--text); font: 500 15px var(--font); text-align: left; -webkit-tap-highlight-color: transparent; }
 .agrupar-l > .ic-s:first-child { width: 18px; height: 18px; color: var(--accent-text); }

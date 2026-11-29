@@ -182,6 +182,10 @@ class TestCarteira(_TelaInvest):
         self.assertEqual(self.nomes(), ["Poupança do Beto", "Caixinha da Carla"])
         self.assertEqual(self.resumo()[1], "R$ 2.300")
         self.assertEqual(self.tc('#app [data-a="filtro"].on'), ["Terceiros 2"])
+        # 1.115.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos
+        # apps"): o Filtros num cartão, com a borda dos cartões
+        self.assertEqual(self.pg.locator("#app .card.alto-lista > .agrupar.filtros").count(), 1)
+        self.assertEqual(self.pg.evaluate("getComputedStyle(document.querySelector('#app .card.alto-lista')).borderTopStyle"), "solid")
 
     def test_filtro_por_pessoa(self):
         self.invest()

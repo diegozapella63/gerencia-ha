@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.115.0
+
+- Em **Investimentos**, o **Filtros** fica num cartão, com a borda e os cantos dos outros cartões.
+- O **+** em Investimentos já vem com o banco escolhido nos Filtros, como já vinha com a pessoa.
+
 ## 1.114.1
 
 - No computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre a tela numa aba nova também com o app aberto pela barra lateral do Home Assistant. Antes, ali, nada acontecia.

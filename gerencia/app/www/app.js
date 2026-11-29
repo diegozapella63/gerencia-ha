@@ -4,7 +4,7 @@
 
 const DEMO = !!window.GERENCIA_DEMO;
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.114.1';
+const VERSAO = '1.115.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -1236,7 +1236,9 @@ function telaInvest() {
   }
   const filVal = [{ todos: 'Todos', meus: 'Meus', terc: 'Terceiros' }[u.filtro] || 'Todos', u.filtro === 'terc' && u.pessoa ? u.pessoa : '',
     u.banco ? (u.banco === '-' ? 'Sem banco' : (bancoDe(u.banco) || {}).nome || '') : 'Todos os bancos'].filter(Boolean).join(' · ');
-  html += filtrosHtml('invest', filVal, fil);
+  // 1.115.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos apps"): o
+  // Filtros num cartão (.card.alto-lista); no Caixa, ele já fica dentro do cartão dos lançamentos
+  html += `<div class="card alto-lista">${filtrosHtml('invest', filVal, fil)}</div>`;
   if (u.filtro === 'terc' && nTerc && iaOn()) html += `<button class="btn out larga ia-saldos-btn" data-a="ia-saldos" data-v="${esc(u.pessoa || '')}">${ic('ia', 'ic-s')}Atualizar saldos${u.pessoa ? ' de ' + esc(u.pessoa) : ''} com IA</button>`;
   const l = listaFiltrada();
   const soma = l.reduce((s, x) => s + x.v, 0);
@@ -7558,7 +7560,10 @@ document.addEventListener('click', ev => {
       if (S.ui.tab === 'mais' && S.ui.maisTela === 'bancos') abrirBanco(null);
       else if (S.ui.tab === 'mais' && S.ui.maisTela === 'beneficios') abrirBeneficio(null);
       else if (S.ui.tab === 'mais' && S.ui.maisTela === 'caixa') abrirLancamento(null, { tipo: 'despesa', repete: 'mensal' });
-      else if (S.ui.tab === 'investimentos') abrirInvestimento(null, S.ui.filtro === 'terc' && S.ui.pessoa ? { titular: 'terceiros', terceiro: S.ui.pessoa } : null);
+      // 1.115.0 (o dono: "se eu clico em adicionar dentro da lista de compras ele deve já sugerir por padrão… vale para todos
+      // os apps"): o banco escolhido nos Filtros também vem junto
+      else if (S.ui.tab === 'investimentos') abrirInvestimento(null, Object.assign({}, S.ui.filtro === 'terc' && S.ui.pessoa ? { titular: 'terceiros', terceiro: S.ui.pessoa } : {},
+        S.ui.banco && S.ui.banco !== '-' && bancoDe(S.ui.banco) ? { banco: S.ui.banco } : {}));
       else if (S.ui.tab === 'caixa') abrirLancamento(null, { tipo: S.ui.cxFiltro === 'entradas' ? 'receita' : 'despesa' });
       else abrirEscolhaNovo();
       break;
