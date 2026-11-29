@@ -1184,6 +1184,21 @@ class TestFalar(TelaIA):
         self.assertFalse(self.desligado('#folhas [data-a="fala-ok"]'), "Pronto liga enquanto grava")
         self.assertEqual(self.js("window.__grav.iniciou"), 1)
         self.assertNotIn("Você confere", self.texto("#folhas"), "1.58.0: sem o aviso que só incha a tela")
+        # 1.109.1 (o dono: "tirar o botão cancelar dessa parte em todos os apps"): só o Pronto embaixo
+        self.assertEqual([t.strip() for t in self.textos("#folhas .folha-pe .btn")], ["Pronto"])
+
+    def test_1_109_1_voltar_so_para_de_gravar(self):
+        """1.109.1 (o PADROES.md; o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de
+        gravar"): o Voltar do celular para a gravação e a janela do Falar continua aberta."""
+        self.abrir(base(bancos=BANCOS))
+        self.falar()
+        self.assertIn("Ouvindo…", self.texto("#folhas .voz-estado"))
+        self.pg.go_back()
+        self.pg.wait_for_function("!document.querySelector('#folhas .voz-estado') || !document.querySelector('#folhas .voz-estado').textContent.includes('Ouvindo')")
+        self.assertEqual(self.folha(), "Falar", "a janela continua aberta")
+        self.assertEqual(self.js("window.__grav.cancelou"), 1, "o microfone para de gravar")
+        self.pg.go_back()
+        self.pg.wait_for_function("!document.querySelector('#folhas .folha')")
 
     def test_pronto_mostra_transcrevendo(self):
         self.abrir(base(bancos=BANCOS))

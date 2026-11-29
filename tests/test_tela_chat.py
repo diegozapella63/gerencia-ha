@@ -638,6 +638,18 @@ class TestDitar(TelaChat):
         self.assertEqual((self.conta(".ch-msg"), self.conta(".ch-pe .msg-erro")), (0, 0), "nada foi enviado, e sem aviso de erro")
         self.assertEqual((self.conta('[data-a="ch-mic-cancelar"]'), self.conta(".ch-clip"), self.pg.get_attribute(".ch-pri", "data-a")), (0, 1, "ch-mic"), "a caixa volta ao normal")
         self.assertFalse(self.pg.locator("#ch-txt").is_disabled())
+        # 1.109.1 (o PADROES.md; o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de
+        # gravar"; "se cliquei no botão anexos e clico em voltar, ele deve fechar a parte de anexos e não sair da tela")
+        self.clicar('[data-a="ch-mic"]')
+        self.pg.wait_for_function("window.GERENCIA_TESTE.CH.rec === 'on'")
+        self.pg.go_back()
+        self.pg.wait_for_function("window.GERENCIA_TESTE.CH && window.GERENCIA_TESTE.CH.rec === 'off'")
+        self.assertEqual((self.js("window.__cancelou"), self.js("window.__ouviu"), self.conta(".ch-clip")), (2, 0, 1), "o Voltar para a gravação; a Conversa continua")
+        self.clicar('[data-a="ch-menu"]')
+        self.assertEqual(self.conta(".ch-menu"), 1)
+        self.pg.go_back()
+        self.pg.wait_for_function("!document.querySelector('.ch-menu')")
+        self.assertTrue(self.js("!!window.GERENCIA_TESTE.CH"), "o Voltar fecha o menu do clipe; a Conversa continua")
         self.js("(document.querySelector('[data-a=\"ch-mic-cancelar\"]') || { click() {} }).click()")  # sem ouvir, nada acontece
         self.assertEqual(self.js("T.CH.rec"), "off")
 
