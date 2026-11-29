@@ -4,7 +4,7 @@
 
 const DEMO = !!window.GERENCIA_DEMO;
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.111.0';
+const VERSAO = '1.111.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -4466,8 +4466,7 @@ function cardFixos() {
     ${rec.length ? `<h3>Recebimentos · ${brl(soma(rec), 0)}</h3>${rec.map(linha).join('')}` : ''}
     ${des.length ? `<h3 style="margin-top:14px">Gastos · ${brl(soma(des), 0)}</h3>${des.map(linha).join('')}` : ''}
     ${anuais.length ? `<h3 style="margin-top:14px">Uma vez por ano</h3>${anuais.map(linha).join('')}` : ''}
-    ${recolhido('fixos-encerrados', 'Encerrados', encerrados.length, encerrados.map(linha).join(''))}
-    <button class="btn out larga" data-a="fixo-novo" style="margin-top:14px">${ic('plus')}Novo fixo</button></section>`;
+    ${recolhido('fixos-encerrados', 'Encerrados', encerrados.length, encerrados.map(linha).join(''))}</section>`;
 }
 function cardIA() {
   const on = iaOn();
@@ -5337,8 +5336,8 @@ function maisBancos() {
     h += `<button class="banco-row" data-a="banco" data-id="${b.id}"><span class="ini" style="--c:${corOk(b.cor) || '#B5B9C2'}">${esc((b.nome || '?').slice(0, 1).toUpperCase())}</span>
       <div class="op-t"><b>${esc(b.nome)}</b><span>${esc(resumoContas(b))}${l.length ? ` · ${plural(l.length, 'investimento', 'investimentos')} · ${brl(v, 0)}` : ''}${(() => { const n = (b.contas || []).reduce((s, c) => s + nBeneficios('conta:' + c.id), 0); return n ? ' · ' + plural(n, 'benefício', 'benefícios') : ''; })()}</span></div>${ic('chev', 'chev')}</button>`;
   }
-  // PADROES.md: Nova <coisa> no fim da lista ("Novo banco"), na largura do cartão
-  h += `<button class="btn out larga" data-a="banco" style="margin-top:14px">${ic('plus')}Novo banco</button>`;
+  // 1.111.1 (o dono: "O + da barra também cria nessas telas. Tiro de todas?" "Sim"): o Novo banco só sem nenhum banco
+  if (!d.bancos.length) h += `<button class="btn out larga" data-a="banco" style="margin-top:14px">${ic('plus')}Novo banco</button>`;
   const sug = BANCOS_COMUNS.filter(n => !d.bancos.some(b => (b.nome || '').toLowerCase() === n.toLowerCase())).slice(0, 10);
   if (sug.length) h += `<div class="ctrl dobra-c" data-dobra="bancos-sug"><div class="lbl">${ic('bank', 'ic-s')}Toque para cadastrar</div><div class="chips">${sug.map(n => `<button class="chip" data-a="banco-sug" data-v="${esc(n)}">${ic('plus', 'ic-s')}${esc(n)}</button>`).join('')}</div></div>`;
   return h + `</section>`;
@@ -5711,8 +5710,11 @@ function maisBeneficios() {
     }).join('');
   };
   h += porOrigem(L);
-  return h + (iaOn() ? `<div class="btns-2 ben-botoes"><button class="btn out" data-a="ben-novo">${ic('plus', 'ic-s')}Novo benefício</button><button class="btn out" data-a="ben-ler">${ic('ia', 'ic-s')}Ler com IA</button></div>`
-    : `<button class="btn out larga" data-a="ben-novo">${ic('plus')}Novo benefício</button>`)
+  // 1.111.1: o Novo benefício só sem nenhum; o + da barra cria
+  const novoBen = !(L.length || M.length || fora.length);
+  return h + (iaOn() && novoBen ? `<div class="btns-2 ben-botoes"><button class="btn out" data-a="ben-novo">${ic('plus', 'ic-s')}Novo benefício</button><button class="btn out" data-a="ben-ler">${ic('ia', 'ic-s')}Ler com IA</button></div>`
+    : iaOn() ? `<button class="btn out larga" data-a="ben-ler">${ic('ia')}Ler com IA</button>`
+    : novoBen ? `<button class="btn out larga" data-a="ben-novo">${ic('plus')}Novo benefício</button>` : '')
     + recolhido('ben-encerrados', 'Encerrados', fora.length, porOrigem(fora)) + '</section>' + cardMetas();
 }
 // Oportunidades: as cadastradas (ou achadas pela IA na leitura) e o próximo nível de cada conta; as que faltam, da mais

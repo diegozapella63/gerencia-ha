@@ -85,7 +85,7 @@ Escolha **Repetir: Parcelado** e o número de parcelas. Cada parcela entra no m�
 
 ### Cartão de crédito
 
-No fim de cada lista do Mais fica o botão de criar mais um: **Novo banco** (Bancos), **Novo fixo** (Caixa, no fim dos fixos), **Novo benefício** e **Nova oportunidade** (Benefícios). Nessas telas, o **+** da barra de baixo faz o mesmo (Novo banco, Novo fixo, Novo benefício).
+Em Bancos, Caixa e Benefícios, o **+** da barra de baixo cria um banco, um fixo e um benefício. O **Novo banco** e o **Novo benefício** aparecem no fim da lista só quando ela está vazia; a **Nova oportunidade** fica sempre no fim das oportunidades.
 
 Em **Mais › Bancos**, diga quem tem conta em cada banco e se a pessoa tem cartão, com o dia em que a fatura fecha e o dia em que vence. Exemplo: Banco Lua, Ana com cartão (fecha dia 3, vence dia 10) e Beto com cartão (fecha dia 28, vence dia 5).
 
