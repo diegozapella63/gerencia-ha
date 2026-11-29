@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.111.2
+
+- Embaixo do Mais, a linha diz a versão e o que o app é. Nas outras telas do Mais e nas Configurações, não aparece mais nada embaixo.
+
 ## 1.111.1
 
 - Em **Bancos**, **Caixa** e **Benefícios**, saíram os botões **Novo banco**, **Novo fixo** e **Novo benefício** do fim da lista: o **+** da barra de baixo já cria. O Novo banco e o Novo benefício só aparecem com a lista vazia. A **Nova oportunidade** e a **Nova categoria** continuam.
