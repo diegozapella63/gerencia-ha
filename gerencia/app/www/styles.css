@@ -286,6 +286,9 @@ svg { display: block; }
 }
 /* PADROES.md (o dono: "os botões de adicionar/salvar devem ficar com outra cor, verde talvez… um verde padrão que não tenha nas cores dos temas"): a ação principal em verde, as escolhas na cor do app */
 .btn.pri { background: var(--acao, #1e8e3e); border-color: transparent; color: #fff; font-weight: 600; }
+/* PADROES.md (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser cor laranja que não temos em
+   nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #d9480f, fora da paleta */
+button.btn.nova { background: var(--nova, #d9480f); border-color: transparent; color: #fff; font-weight: 600; }
 /* 1.109.2 (PADROES.md, «A cor só no que importa»): um botão cheio na cor do app por cartão; os outros com o contorno na cor
    das linhas e o texto na cor do texto */
 .btn.out { background: transparent; border: 1.5px solid var(--line-2); color: var(--text); }
@@ -627,7 +630,7 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
   border: 2px solid color-mix(in srgb, var(--accent) 75%, transparent); color: color-mix(in srgb, var(--accent-text) 45%, transparent); background: transparent; position: relative; }
 .visto::before { content: ''; position: absolute; inset: -7px; }  /* área de toque de 48 px */
 .visto svg { width: 18px; height: 18px; stroke-width: 2.6; }
-button.visto:hover, button.visto:focus-visible { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+button.visto:focus-visible { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 button.visto:active { transform: scale(.92); }
 .visto.atras { border-color: color-mix(in srgb, var(--danger) 80%, transparent); color: color-mix(in srgb, var(--danger) 55%, transparent); }
 .visto.on { border-color: var(--good); background: var(--good); color: #fff; }
@@ -894,14 +897,12 @@ details summary { list-style-position: inside; }
 .menu-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 12px 4px; text-align: left; }
 .menu-list > li + li > .menu-row { border-top: 1px solid var(--line); }
 .menu-row:active { background: var(--card-2); }
-@media (hover: hover) { .menu-row:hover { background: var(--card-2); } }
 .menu-row .mb { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .menu-row b { font-size: 17px; font-weight: 600; }
 .menu-row .mb span { color: var(--muted); font-size: 14px; line-height: 1.35; }
 /* numa tela de Mais, o caminho de volta para o menu, no alto */
 .uplink { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; margin: 8px 0 0 -6px; padding: 6px 10px 6px 4px; border-radius: 10px; color: var(--text-2); font-weight: 500; }
 .uplink:active { background: var(--card-2); color: var(--text); }
-@media (hover: hover) { .uplink:hover { background: var(--card-2); color: var(--text); } }
 .uplink + .cab-linha h1 { margin-top: 2px; }
 
 /* ---------- Configurações em abas, como no ResolvIA, no CronologIA e no InventarIA */
@@ -1069,7 +1070,7 @@ details summary { list-style-position: inside; }
   border: 1.5px dashed var(--line-2); border-radius: 14px; color: var(--text); font: 500 14px/1.25 var(--font); text-align: center;
 }
 .imp-tile .ic { width: 22px; height: 22px; color: var(--accent-text); }
-.imp-tile:hover, .imp-tile:focus-visible { border-color: var(--text-2); background: var(--card-2); }
+.imp-tile:focus-visible { border-color: var(--text-2); background: var(--card-2); }
 .imp-tile:active { background: var(--card-2); }
 .imp-ajuda { margin: 10px 0 0; color: var(--muted); font-size: 13.5px; }
 .imp-tile small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 400; }
@@ -1210,12 +1211,10 @@ details summary { list-style-position: inside; }
   .folha.folha-chat.on { transform: none; }
   .veu.chat-veu { background: rgba(0, 0, 0, .12); backdrop-filter: none; }
   .top-acts .icbtn { width: 40px; height: 40px; }
-  .top-acts .icbtn:hover { background: var(--card-2); }
   .sync { margin: 12px 0 28px; }
 
   /* 1.111.0 (o PADROES.md, «Tela grande»; o dono: "no resolvia está sem bordas nas configs, o correria está excelente"): no
      computador também, cada seção é um cartão (antes, as seções ficavam soltas na página) */
-  #app .op:hover, .hl-row:hover, .cx-card-pe:hover, .comp:hover, .venc-it:hover { background: var(--card-2); }
   .sobre-topo { margin: 24px 0 40px; } /* o cartão do alto fica; as seções embaixo, direto na página */
   .stat-duo { margin: 0 0 16px; }
 
@@ -1237,7 +1236,6 @@ details summary { list-style-position: inside; }
   .cx-lista > .chips:first-child { margin-bottom: 4px; }
   .dia-cab { margin: 22px 0 0; padding: 0 8px 8px; border-bottom: 1px solid var(--line); }
   .lanc { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; margin: 0; padding: 11px 8px; }
-  .lanc:hover { background: var(--card-2); }
   .lanc.fatura, .lanc.fatura.aberta { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; margin: 0; }
   .fatura-itens { border: 0; border-left: 3px solid var(--line-2); border-radius: 0; margin: 0 0 0 26px; padding: 0 0 0 10px; }
   .comps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
@@ -1248,7 +1246,6 @@ details summary { list-style-position: inside; }
   .inv-filtros > * { margin: 0; }
   .inv-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .inv-lista .inv { margin: 0; }
-  .inv:hover { background: var(--card-2); }
 
   /* as janelas viram uma janela no meio da tela */
   .folha {
@@ -1822,3 +1819,15 @@ input[readonly] { opacity: .8; }
 .folha:focus { outline: none; }
 .folha button:focus-visible, .folha [role="radio"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+
+/* PADROES.md (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO"): o Abrir tudo e o
+   Fechar tudo (o dobrartudo.js, o mesmo em todos os apps), na cor do app, sem caixa, à direita */
+.dobrar-linha { display: flex; justify-content: flex-end; margin: -4px 0 4px; }
+.dobrar-tudo { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--accent-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.dobrar-tudo[hidden] { display: none; }
+
+/* O X no fim de toda busca (o dono: "Cadê o x no final das buscas… quando eu começo a digitar?"; o PADROES.md): o do próprio
+   campo, à vista com algo escrito, também com o teclado fechado; onde o app desenha o X dele, o do campo fica escondido */
+input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; flex: none; width: 36px; height: 36px; margin: -8px -10px -8px 4px; opacity: 1; pointer-events: auto; cursor: pointer; background: var(--muted); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / 18px 18px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / 18px 18px no-repeat; }
+.busca input::-webkit-search-cancel-button { display: none; }

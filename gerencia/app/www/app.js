@@ -4,7 +4,7 @@
 
 const DEMO = !!window.GERENCIA_DEMO;
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.111.5';
+const VERSAO = '1.112.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -984,7 +984,7 @@ function acoesTopo(acoes) {
     ? `<button class="icbtn" data-a="olho" aria-label="${S.oculto ? 'Mostrar' : 'Esconder'} valores" title="${S.oculto ? 'Mostrar' : 'Esconder'} valores">${ic(S.oculto ? 'eyeOff' : 'eye')}</button>` : '';
   const v = S.ui.tab === 'investimentos' ? 'invest' : 'caixa';
   return `<div class="top-acts">${botaoChat()}${botaoFalar()}${olho}<button class="btn" data-a="ia" data-v="${v}">${ic('ia', 'ic-s')}Ler com IA</button>
-    <button class="btn pri" data-a="novo">${ic('plus', 'ic-s')}Adicionar</button></div>`;
+    <button class="btn nova" data-a="novo">${ic('plus', 'ic-s')}Adicionar</button></div>`;
 }
 
 // Placar de cotações com plaquinhas que viram (split-flap): o destaque principal do Início.
@@ -3191,7 +3191,7 @@ function blocoPerguntas() {
   if (ed) return `<div class="ch-ed">${edCab('prontas', 'edit', `Perguntas prontas (${ed.lista.length})`, F.has('prontas'))}
       ${F.has('prontas') ? '' : `${ed.lista.map((q, i) => `<div class="ch-ed-lin"><textarea class="ch-ed-txt" data-ch-ed="${i}" rows="${Math.min(4, Math.max(1, Math.ceil(q.length / 32)))}" maxlength="120" enterkeyhint="done" data-size="off" aria-label="Mudar “${esc(q)}”">${esc(q)}</textarea><button class="icbtn" data-a="ch-ed-tirar" data-v="${i}" aria-label="Tirar “${esc(q)}”" title="Tirar">${ic('x')}</button></div>`).join('')}
       <div class="ch-ed-nova"><input id="ch-ed-txt" class="inp" data-ch="rascunho" maxlength="120" placeholder="Nova pergunta" aria-label="Nova pergunta" enterkeyhint="done" value="${esc(ed.rascunho || '')}">
-        <button class="btn" data-a="ch-ed-add">${ic('plus')}Adicionar</button></div>`}
+        <button class="btn nova" data-a="ch-ed-add">${ic('plus')}Adicionar</button></div>`}
       ${((mais) => mais.length ? `${edCab('mais', 'ia', `Mais perguntas (${mais.length})`, F.has('mais'), ' ch-ed-mais')}
         ${F.has('mais') ? '' : mais.map(q => `<button class="ch-ed-lin ch-ed-modelo" data-a="ch-ed-por" data-v="${esc(q)}" aria-label="Pôr “${esc(q)}”"><span>${esc(q)}</span><span class="ch-ed-mais-ic">${ic('plus')}</span></button>`).join('')}` : '')(
         perguntasModelos().filter(q => !ed.lista.includes(q)))}
@@ -4442,7 +4442,7 @@ function cardCategorias() {
     <h3>Gastos</h3><div class="chips">${grupo('despesa')}</div>
     <h3>Recebimentos</h3><div class="chips" style="margin:0">${grupo('receita')}</div>
     ${'' /* 1.110.0 (o PADROES.md, «Nova coisa no fim da lista»): a Nova categoria no fim, como a Nova lista do ResolvIA */}
-    <button class="btn out larga" data-a="categoria-nova" data-v="despesa" style="margin-top:14px">${ic('plus')}Nova categoria</button></section>`;
+    <button class="btn nova larga" data-a="categoria-nova" data-v="despesa" style="margin-top:14px">${ic('plus')}Nova categoria</button></section>`;
 }
 // só os que ainda vão acontecer (um fixo parado some da lista; o que ele já lançou continua no caixa)
 function fixosAtivos() {
@@ -4489,8 +4489,9 @@ function cardIA() {
     <div class="campo"><label class="lbl" for="ia-ent">${ic('chat', 'ic-s')}Para conversar</label><select id="ia-ent" class="inp" data-ajuste-sel="ia_entidade" aria-label="IA para conversar">${opIA('ia_entidade', 'Padrão do Home Assistant')}</select></div>
     <div class="campo"><label class="lbl" for="ia-fotos">${ic('camera', 'ic-s')}Para ler fotos e PDFs</label><select id="ia-fotos" class="inp" data-ajuste-sel="ia_fotos" aria-label="IA para ler fotos e PDFs">${opIA('ia_fotos', 'Igual à de conversar', true)}</select></div>
     <div class="campo"><label class="lbl" for="ia-pesquisa">${ic('search', 'ic-s')}Para pesquisar na internet</label><select id="ia-pesquisa" class="inp" data-ajuste-sel="ia_pesquisa" aria-label="IA para pesquisar na internet">${opIA('ia_pesquisa', 'Igual à de conversar')}</select></div>
-    <button class="btn out" data-a="ia-verificar">${ic('refresh')}Verificar de novo</button>
-    <p class="nota" style="margin:12px 0 0">Para pesquisar, a IA precisa da busca na web ligada no Home Assistant.</p>`) + `</section>`;
+    <p class="nota" style="margin:12px 0 0">Para pesquisar, a IA precisa da busca na web ligada no Home Assistant.</p>`)
+    // 1.112.0 (o dono: "Botões devem ter a mesma largura"): o Verificar de novo fora do quadro recuado, como os outros botões
+    + `<button class="btn out" data-a="ia-verificar" style="margin-top:12px">${ic('refresh')}Verificar de novo</button></section>`;
 }
 
 /* --------- Falar (1.82.0): um cartão só dele, depois do IA, com os mesmos textos dos outros apps da família (antes, duas
@@ -4508,7 +4509,7 @@ function cardMemoria() {
     ${maisLead('Uma memória só, da casa, compartilhada por todos os apps: o que você escreve aqui a IA lembra em toda conversa, em qualquer um deles.')}
     <div class="campo"><label class="lbl" for="mem-texto">${ic('edit', 'ic-s')}O que lembrar</label>
       <textarea id="mem-texto" class="inp" rows="1" maxlength="240" placeholder="Padaria é sempre da categoria Alimentação"></textarea></div>
-    <button class="btn pri larga mem-salvar" data-a="mem-add">${ic('plus', 'ic-s')}Adicionar na memória</button>
+    <button class="btn nova larga mem-salvar" data-a="mem-add">${ic('plus', 'ic-s')}Adicionar na memória</button>
     ${lista.length > 1 ? campoBusca('mem', 'Procurar na memória', 'Nenhuma frase com isso.') : ''}
     ${!m ? '<p class="painel-lead mem-vazio">Carregando…</p>' : lista.length ? `<div class="mem-lista">${lista.map(x => `<div class="senha-l"><span><b>${esc(x.texto)}</b><small>${esc(quando(x))}</small></span>
       <button class="icbtn" data-a="mem-del" data-v="${esc(x.id)}" aria-label="Apagar">${ic('trash')}</button></div>`).join('')}</div>` : ''}
@@ -4620,7 +4621,7 @@ function cardEmail() {
   const de = a.email_de || [];
   h += `<div class="campo email-campo"><label for="email-de">${ic('mail', 'ic-s')}De quem</label>
     ${de.length ? `<div class="chips email-de">${de.map(r => `<button class="chip on" data-a="email-de-rm" data-v="${esc(r)}" aria-label="Tirar ${esc(r)}">${esc(r)}${ic('x', 'ic-s')}</button>`).join('')}</div>` : ''}
-    <div class="email-add"><input id="email-de" class="inp" placeholder="Ex.: bancoazul.com.br" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="email" enterkeyhint="done"><button class="btn out" data-a="email-de-add">${ic('plus')}Adicionar</button></div>
+    <div class="email-add"><input id="email-de" class="inp" placeholder="Ex.: bancoazul.com.br" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="email" enterkeyhint="done"><button class="btn nova" data-a="email-de-add">${ic('plus')}Adicionar</button></div>
     <div class="ajuda">${de.length ? 'Só os e-mails desses remetentes.' : 'Sem nenhum, os e-mails com PDF e “fatura”, “boleto”, “recibo” ou “assinatura” no assunto.'}</div></div>`;
   // as regras: os fixos à vista; Nunca considerar e os e-mails ignorados ficam no fim, recolhidos
   const R = a.email_remetentes || [], regra = r => `<div class="email-l"><span><b>${esc(r.de)}</b>
@@ -4859,7 +4860,7 @@ function cardSenhas() {
   return `<section class="card" id="senhas-pdf">${maisCab('lock', 'Senhas dos PDFs')}
     ${maisLead('As faturas com senha abrem sozinhas na leitura por IA.')}
     ${linhas}
-    <button class="btn out" data-a="senha-nova" style="margin-top:12px">${ic('plus')}Adicionar senha</button></section>`;
+    <button class="btn nova" data-a="senha-nova" style="margin-top:12px">${ic('plus')}Adicionar senha</button></section>`;
 }
 function carregarSenhas() {
   if (S.senhasPedido) return;
@@ -5264,7 +5265,10 @@ function telaMais() {
     const aba = maisAba();
     if (aba === 'integracoes') status = !iaOn() ? ['manual', 'IA desligada'] : DEMO ? ['', 'IA simulada na prévia'] : !S.ia ? ['manual', 'Verificando a IA…'] : S.ia.pronta ? ['', 'IA pronta'] : ['erro', S.ia.motivo || 'IA não está pronta'];
     const fns = { integracoes: maisIntegracoes, dados: maisDados, aparencia: maisAparencia, opcoes: maisOpcoes };
-    const busca = campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.');
+    // 1.112.0 (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO"): o botão do
+    // dobrartudo.js (o mesmo em todos os apps), à direita, embaixo da busca
+    const busca = campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.')
+      + '<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas=".card > .mais-head, .card > .rot" data-escopo=".mais-painel" hidden></button></div>';
     if (temBusca('config')) return `${cabecalho(MAIS_TELAS[tela], '', status, true)}${busca}<div class="mais-painel config-tudo">${CONFIG_ABAS.map(([k]) => fns[k]()).join('')}</div>`;
     const painel = fns[aba]();
     corpo = `${busca}<div class="abas-wrap"><div class="mais-abas" role="tablist" aria-label="Seções de Configurações">${CONFIG_ABAS.map(([k, n, i]) =>
@@ -5338,7 +5342,7 @@ function maisBancos() {
       <div class="op-t"><b>${esc(b.nome)}</b><span>${esc(resumoContas(b))}${l.length ? ` · ${plural(l.length, 'investimento', 'investimentos')} · ${brl(v, 0)}` : ''}${(() => { const n = (b.contas || []).reduce((s, c) => s + nBeneficios('conta:' + c.id), 0); return n ? ' · ' + plural(n, 'benefício', 'benefícios') : ''; })()}</span></div>${ic('chev', 'chev')}</button>`;
   }
   // 1.111.1 (o dono: "O + da barra também cria nessas telas. Tiro de todas?" "Sim"): o Novo banco só sem nenhum banco
-  if (!d.bancos.length) h += `<button class="btn out larga" data-a="banco" style="margin-top:14px">${ic('plus')}Novo banco</button>`;
+  if (!d.bancos.length) h += `<button class="btn nova larga" data-a="banco" style="margin-top:14px">${ic('plus')}Novo banco</button>`;
   const sug = BANCOS_COMUNS.filter(n => !d.bancos.some(b => (b.nome || '').toLowerCase() === n.toLowerCase())).slice(0, 10);
   if (sug.length) h += `<div class="ctrl dobra-c" data-dobra="bancos-sug"><div class="lbl">${ic('bank', 'ic-s')}Toque para cadastrar</div><div class="chips">${sug.map(n => `<button class="chip" data-a="banco-sug" data-v="${esc(n)}">${ic('plus', 'ic-s')}${esc(n)}</button>`).join('')}</div></div>`;
   return h + `</section>`;
@@ -5713,9 +5717,9 @@ function maisBeneficios() {
   h += porOrigem(L);
   // 1.111.1: o Novo benefício só sem nenhum; o + da barra cria
   const novoBen = !(L.length || M.length || fora.length);
-  return h + (iaOn() && novoBen ? `<div class="btns-2 ben-botoes"><button class="btn out" data-a="ben-novo">${ic('plus', 'ic-s')}Novo benefício</button><button class="btn out" data-a="ben-ler">${ic('ia', 'ic-s')}Ler com IA</button></div>`
+  return h + (iaOn() && novoBen ? `<div class="btns-2 ben-botoes"><button class="btn nova" data-a="ben-novo">${ic('plus', 'ic-s')}Novo benefício</button><button class="btn out" data-a="ben-ler">${ic('ia', 'ic-s')}Ler com IA</button></div>`
     : iaOn() ? `<button class="btn out larga" data-a="ben-ler">${ic('ia')}Ler com IA</button>`
-    : novoBen ? `<button class="btn out larga" data-a="ben-novo">${ic('plus')}Novo benefício</button>` : '')
+    : novoBen ? `<button class="btn nova larga" data-a="ben-novo">${ic('plus')}Novo benefício</button>` : '')
     + recolhido('ben-encerrados', 'Encerrados', fora.length, porOrigem(fora)) + '</section>' + cardMetas();
 }
 // Oportunidades: as cadastradas (ou achadas pela IA na leitura) e o próximo nível de cada conta; as que faltam, da mais
@@ -5813,8 +5817,8 @@ function cardMetas() {
   const metas = L.length ? L.map(x => linhaMeta(x.m)).join('') : '<p class="vazio">Nenhuma oportunidade ainda.</p>';
   return `<section class="card" id="metas">${maisCab('trend', 'Oportunidades')}${maisLead(promos ? 'Assinaturas em promoção e o que falta para ganhar mais.' : 'O que falta para ganhar mais: investindo, gastando no cartão ou mudando de plano.')}
     ${promos ? `${promos}<div class="ben-grupo dobra-c" data-dobra="ben-g:metas"><div class="ben-grupo-cab">${ic('trend', 'ic-s')}<b>Para ganhar mais</b>${L.length ? `<span class="fl-val">${L.length}</span>` : ''}</div>${metas}</div>` : metas}
-    ${iaOn() ? `<div class="btns-2 ben-botoes"><button class="btn out" data-a="meta-nova">${ic('plus', 'ic-s')}Nova oportunidade</button><button class="btn out" data-a="meta-ler">${ic('ia', 'ic-s')}Ler com IA</button></div>`
-    : `<button class="btn out larga" data-a="meta-nova">${ic('plus')}Nova oportunidade</button>`}</section>`;
+    ${iaOn() ? `<div class="btns-2 ben-botoes"><button class="btn nova" data-a="meta-nova">${ic('plus', 'ic-s')}Nova oportunidade</button><button class="btn out" data-a="meta-ler">${ic('ia', 'ic-s')}Ler com IA</button></div>`
+    : `<button class="btn nova larga" data-a="meta-nova">${ic('plus')}Nova oportunidade</button>`}</section>`;
 }
 // o formulário: o que ganha, como (investindo, gastando no cartão, outro plano), de onde vem e o valor
 let FMETA = null;
@@ -8518,6 +8522,7 @@ if (window.GERENCIA_TESTE === true) {
 }
 iniciar();
 // 1.111.0: o Tab preso na janela de cima e as setas nas escolhas, no computador (o teclas.js, o mesmo em todos os apps)
+if (window.dobrarTudo) window.dobrarTudo.observar(document); // 1.112.0: o Abrir tudo e o Fechar tudo
 if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#folhas .folha, .sair-caixa', grupos: '.chips, .seg, .imp-tiles, .escolhas, .cores, [role=radiogroup], [role=group]', adicionar: '#nav [data-a="novo"]' });
 })();
 

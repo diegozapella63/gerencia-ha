@@ -15,6 +15,8 @@ js = open(os.path.join(W, "app.js"), encoding="utf-8").read()
 caixas = open(os.path.join(W, "selectsheet.js"), encoding="utf-8").read()
 # os campos de texto que a pessoa aumenta (o mesmo arquivo dos outros apps)
 campos = open(os.path.join(W, "textareas.js"), encoding="utf-8").read()
+# o Abrir tudo e o Fechar tudo (o mesmo arquivo dos outros apps)
+dobrar = open(os.path.join(W, "dobrartudo.js"), encoding="utf-8").read()
 # o fundo e os cartões do tema do Home Assistant (o mesmo arquivo dos outros apps)
 tema = open(os.path.join(W, "hatema.js"), encoding="utf-8").read()
 assert "</script" not in js and "</script" not in caixas and "</script" not in campos and "</script" not in tema
@@ -49,6 +51,9 @@ html = f'''<!doctype html>
 </script>
 <script>
 {campos}
+</script>
+<script>
+{dobrar}
 </script>
 <script>
 {js}
