@@ -4,7 +4,7 @@
 
 const DEMO = !!window.GERENCIA_DEMO;
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.110.0';
+const VERSAO = '1.111.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -964,6 +964,8 @@ const iconeApp = () => `<svg class="app-ic" viewBox="0 0 32 32" aria-hidden="tru
   <path d="M2 16h2.4M12.8 16h2.4M16.8 16h2.4M27.6 16h2.4" stroke="var(--bg)" stroke-width="1.6"/>
   <text x="8.6" y="23.2" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="18.5" fill="var(--on-accent)">R</text>
   <text x="23.4" y="23.2" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="18.5" fill="var(--on-accent)">$</text></svg>`;
+// 1.111.0 (o dono: "pode eliminar para sempre essa linha… ocupa espaço desnecessário, em todos os apps"): a linha embaixo do
+// título só aparece sem conexão com o Banco Central
 // status: [classe, texto] da linha embaixo do título (sem ele, a dos índices; false, sem a linha);
 // volta: numa tela de Mais, o caminho de volta para o menu no alto ("‹ Mais"), como no InventarIA
 // 1.71.0 (padrão da família): o título de cada tela com o ícone (o da aba de baixo ou o da linha do Mais), como as seções
@@ -973,7 +975,7 @@ function cabecalho(titulo, acoes = '', status = null, volta = false) {
   return `<header class="cab"><div class="cab-topo"><p class="eyebrow"><span class="brand">${iconeApp()}Gerenc<span>IA</span></span>${S.usuario ? `<span class="eb-sep"> · </span>Olá, ${esc(S.usuario.split(' ')[0])}` : ''}</p>${botaoChat()}${botaoFalar()}</div>
     ${volta ? `<button class="uplink" data-a="mais-volta">${ic('chevL', 'ic-s')}Mais</button>` : ''}
     <div class="cab-linha"><h1>${ICONE_TELA[titulo] ? `<span class="mais-ic" aria-hidden="true">${ic(ICONE_TELA[titulo])}</span>` : ''}${titulo}</h1>${acoes}</div>${acoesTopo(acoes)}</header>
-    ${status === false ? '' : `<p class="sync ${cls}"><span class="dot" aria-hidden="true"></span><span>${txt}</span></p>`}`;
+    ${status === null && cls === 'erro' ? `<p class="sync ${cls}"><span class="dot" aria-hidden="true"></span><span>${txt}</span></p>` : ''}`;
 }
 
 // No computador, as ações ficam no alto à direita, como no ResolvIA e no CronologIA: Falar, esconder valores, Ler com IA e Adicionar.
@@ -2040,7 +2042,7 @@ function agruparHtml(chave, opcoes, atual, attrs) {
   if (opcoes.length < 2) return '';  // o PADROES.md: só com duas escolhas ou mais (com uma só, os grupos dela ficam)
   const shut = store.get('agrupar-fechado', {})[chave] === true;
   const nome = (opcoes.find(o => o[0] === atual) || opcoes[0])[1];
-  return `<div class="agrupar${shut ? ' fechado' : ''}"><button class="agrupar-l" id="agrupar-${chave}" data-a="agrupar-dobra" data-v="${chave}" aria-expanded="${!shut}">${ic('layers', 'ic-s')}<span>Agrupar por</span>${shut ? `<span class="agrupar-val">· ${esc(nome)}</span>` : ''}</button>
+  return `<div class="agrupar${shut ? ' fechado' : ''}"><button class="agrupar-l" id="agrupar-${chave}" tabindex="-1" data-a="agrupar-dobra" data-v="${chave}" aria-expanded="${!shut}">${ic('layers', 'ic-s')}<span>Agrupar por</span>${shut ? `<span class="agrupar-val">· ${esc(nome)}</span>` : ''}</button>
     ${shut ? '' : `<div class="seg agrupar-seg" role="radiogroup" aria-labelledby="agrupar-${chave}" style="--n:${opcoes.length}">${opcoes.map(([k, n, i]) =>
       `<button class="${k === atual ? 'on' : ''}" role="radio" aria-checked="${k === atual}" ${attrs(k)}>${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div>`}</div>`;
 }
@@ -2048,7 +2050,7 @@ function agruparHtml(chave, opcoes, atual, attrs) {
 // bloco dos filtros, com o escolhido ao lado do nome quando fechado (o aparelho lembra)
 function filtrosHtml(chave, val, corpo) {
   const shut = store.get('filtros-fechado', {})[chave] === true;
-  return `<div class="agrupar filtros${shut ? ' fechado' : ''}"><button class="agrupar-l" id="filtros-${chave}" data-a="filtros-dobra" data-v="${chave}" aria-expanded="${!shut}">${ic('sliders', 'ic-s')}<span>Filtros</span>${shut ? `<span class="agrupar-val">· ${esc(val)}</span>` : ''}</button>
+  return `<div class="agrupar filtros${shut ? ' fechado' : ''}"><button class="agrupar-l" id="filtros-${chave}" tabindex="-1" data-a="filtros-dobra" data-v="${chave}" aria-expanded="${!shut}">${ic('sliders', 'ic-s')}<span>Filtros</span>${shut ? `<span class="agrupar-val">· ${esc(val)}</span>` : ''}</button>
     ${shut ? '' : `<div class="filtros-corpo">${corpo}</div>`}</div>`;
 }
 const cxAgruparHtml = () => S.lsel ? '' : agruparHtml('caixa', CX_AGRUPAR, cxAgrupar(), k => `data-a="cx-agrupar" data-v="${k}"`);
@@ -2071,7 +2073,7 @@ function gruposCaixa(entradas, como, hj) {
     : [...m.keys()].sort((a, b) => (a === '') - (b === '') || (como === 'categoria' ? Math.abs(soma(m.get(b))) - Math.abs(soma(m.get(a))) : info(a)[0].localeCompare(info(b)[0], 'pt-BR')));
   return ordem.map(k => {
     const es = m.get(k), [nome, icone, cor] = info(k), net = soma(es), id = como + ':' + (k || '-'), off = fechados.has(id);
-    return `<section class="cx-grupo${off ? ' fechado' : ''}"><button class="cx-grupo-h" data-a="cx-grupo" data-v="${esc(id)}" aria-expanded="${!off}">
+    return `<section class="cx-grupo${off ? ' fechado' : ''}"><button class="cx-grupo-h" tabindex="-1" data-a="cx-grupo" data-v="${esc(id)}" aria-expanded="${!off}">
       <span class="ini" style="--c:${cor}">${ic(icone)}</span><span class="cx-grupo-t"><b>${esc(nome)}</b><span>${plural(es.length, 'lançamento', 'lançamentos')}</span></span>
       <span class="cx-grupo-v ${net >= 0 ? 'ent' : 'sai'}">${net >= 0 ? '+' : '−'} ${brl(Math.abs(net), 0)}</span></button>${off ? '' : es.map(e => e.html).join('')}</section>`;
   }).join('');
@@ -3060,7 +3062,7 @@ function carregarVoz() {
   if (!iaOn()) { S.voz = null; return; }
   api.vozStatus().then(v => { S.voz = v; if (!FOLHA) render(); }).catch(e => { S.voz = { pronta: false, motivo: e.message }; });
 }
-const botaoFalar = () => vozPronta() ? `<button class="mic-top" data-a="falar" aria-label="Falar: adicionar lançamento falando" title="Falar">${ic('mic')}</button>` : '';
+const botaoFalar = () => vozPronta() ? `<button class="mic-top" data-a="falar" aria-label="Falar: adicionar lançamento falando" title="Falar">${ic('mic')}<span class="top-lbl">Falar</span></button>` : '';
 
 let GRAV = null, gravTimer = null, gravNivel = 0;
 async function comecarFala() {
@@ -3132,7 +3134,7 @@ const ouvidoHTML = s => s.ouvido ? `<div class="ouvido">${ic('mic', 'ic-s')}<spa
 // (a conferência da leitura por IA ou a de pagar) por cima da conversa, e volta para ela.
 let CH = null, CHG = null, chTimer = null;
 const chatPronto = () => iaOn() && (DEMO || !S.ia || S.ia.pronta !== false);
-const botaoChat = () => chatPronto() ? `<button class="mic-top" data-a="chat" aria-label="Conversar com a IA" title="Conversar com a IA">${ic('chat')}</button>` : '';
+const botaoChat = () => chatPronto() ? `<button class="mic-top" data-a="chat" aria-label="Conversar com a IA" title="Conversar com a IA">${ic('chat')}<span class="top-lbl">Conversar</span></button>` : '';
 // as primeiras de cada aba (as outras vêm de perguntasDoApp)
 const CH_SUGESTOES = {
   caixa: ['Onde eu mais gastei este mês?', 'Quais contas ainda faltam pagar este mês?'],
@@ -6619,7 +6621,7 @@ function abrirFolha(montar, aoFechar, sobre) {
     return;
   }
   fecharFolha(true);
-  root.innerHTML = `<div class="veu" data-a="fechar"></div><section class="folha" role="dialog" aria-modal="true"></section>`;
+  root.innerHTML = `<div class="veu" data-a="fechar"></div><section class="folha" role="dialog" aria-modal="true" tabindex="-1"></section>`;
   FOLHA = { montar, aoFechar, h: Math.max(1, nivelAgora()) };
   pintarFolha();
   requestAnimationFrame(() => { $('.veu', root).classList.add('on'); $('.folha', root).classList.add('on'); });
@@ -6662,6 +6664,10 @@ function pintarFolha(scrollPara) {
   const corpoAnt = $('.folha-corpo', el);
   const scroll = typeof scrollPara === 'number' ? scrollPara : corpoAnt ? corpoAnt.scrollTop : 0;
   const f = FOLHA.montar();
+  const foco = focoDe(el);  // 1.111.0: desenhada de novo, a janela devolve o foco do teclado para o mesmo lugar
+  el.classList.toggle('folha-chat', FOLHA.montar === montarChat);  // 1.111.0: no computador, a Conversa na lateral
+  const veu = $('#folhas .veu');
+  if (veu) veu.classList.toggle('chat-veu', FOLHA.montar === montarChat);
   el.innerHTML = `<div class="folha-cab"><h2><span class="folha-ic" aria-hidden="true">${ic(f.icone || iconeFolha(f.titulo))}</span><span class="folha-tt">${f.titulo}</span></h2>${f.cab || ''}<button class="icbtn" data-a="fechar" aria-label="Fechar">${ic('x')}</button></div>
     <div class="folha-corpo">${f.corpo}</div>${f.pe ? `<div class="folha-pe">${f.pe}</div>` : ''}`;
   $('.folha-corpo', el).scrollTop = scroll;
@@ -6669,7 +6675,23 @@ function pintarFolha(scrollPara) {
   aplicarCampos(el);
   if (f.depois) f.depois(el);
   if (FOLHA.foto === undefined) { FOLHA.salva = salvarDaFolha(el); FOLHA.foto = FOLHA.salva ? fotoFolha(el) : null; }  // 1.110.0
+  if (foco) voltarFoco(el, foco);
+  else if (FOLHA.foco === undefined && teclado()) { FOLHA.foco = true; if (!el.contains(document.activeElement)) el.focus({ preventScroll: true }); }  // o Tab começa na janela
   ovSync();
+}
+/* 1.111.0 (o dono: "fui tentando usar tab… muda da tela atrás, focando nas opções da barra lateral, temos que melhorar para
+   uso no computador"): o teclado de verdade; o elemento com o foco dentro da janela, para pôr de novo depois de desenhar */
+const teclado = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
+const FOCO_SEL = 'a[href], button, input, select, textarea, [tabindex]';
+function focoDe(caixa) {
+  const a = document.activeElement;
+  if (!a || a === document.body || !caixa.contains(a) || a === caixa) return null;
+  return { id: a.id, a: a.dataset && a.dataset.a, v: a.dataset && a.dataset.v, i: [...caixa.querySelectorAll(FOCO_SEL)].indexOf(a) };
+}
+function voltarFoco(caixa, f) {
+  const sel = f.id ? '#' + CSS.escape(f.id) : f.a ? `[data-a="${CSS.escape(f.a)}"]${f.v != null ? `[data-v="${CSS.escape(f.v)}"]` : ''}` : '';
+  const el = (sel && caixa.querySelector(sel)) || (f.i >= 0 ? caixa.querySelectorAll(FOCO_SEL)[f.i] : null);
+  if (el && el !== document.activeElement) el.focus({ preventScroll: true });
 }
 /* 1.109.3 (o dono: "na primeira vez que eu clico em voltar até funciona, na segunda ele sai"): o que abre por cima de uma
    janela (o microfone do Falar e da Conversa, o menu do clipe, as perguntas prontas) ganha uma entrada no histórico quando
@@ -7326,7 +7348,7 @@ function aplicarDobras(raiz = document) {
     card.classList.add('dobra');
     card.classList.toggle('fechada', off);
     cab.setAttribute('role', 'button');
-    cab.tabIndex = 0;
+    cab.tabIndex = -1;  // 1.111.0 (o dono: "o tab foca em expandir/retrair, quando nunca deveria")
     cab.setAttribute('aria-expanded', off ? 'false' : 'true');
   }
 }
@@ -7408,7 +7430,7 @@ function aplicarCampos(raiz = document) {
     const off = f.has(k);
     c.classList.toggle('shut', off);
     t.setAttribute('role', 'button');
-    t.tabIndex = 0;
+    t.tabIndex = -1;
     t.setAttribute('aria-expanded', off ? 'false' : 'true');
   }
 }
@@ -8492,6 +8514,8 @@ if (window.GERENCIA_TESTE === true) {
   });
 }
 iniciar();
+// 1.111.0: o Tab preso na janela de cima e as setas nas escolhas, no computador (o teclas.js, o mesmo em todos os apps)
+if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#folhas .folha, .sair-caixa', grupos: '.chips, .seg, .imp-tiles, .escolhas, .cores, [role=radiogroup], [role=group]' });
 })();
 
 // O teclado do celular: ao abrir uma janela, o campo recebe o foco enquanto ela ainda sobe, e o navegador rola as páginas

@@ -798,6 +798,15 @@ details summary { list-style-position: inside; }
 .mais-painel .btns-2.bk-acoes .btn { min-height: var(--altura); font-size: 15px; border-radius: var(--r-ctl, 12px); justify-content: center; white-space: nowrap; padding: 8px 10px; }
 @media (max-width: 359px) { .mais-painel .btns-2.bk-acoes .btn svg { display: none; } }
 @media (min-width: 600px) { .mais-painel .btns-2.bk-acoes { grid-template-columns: repeat(2, 250px); } }
+/* 1.111.0 (o PADROES.md; o dono: "em nova linha mas à direita, gostei, faz assim"; "segue o padrão do adicionar na memória"):
+   no computador, os botões numa linha embaixo do texto, à direita, com 280 px */
+@media (min-width: 1000px) {
+  .mais-painel .card > .btn:not(.peq), .mais-painel .sub-box > .btn:not(.peq) { display: flex; width: 280px; margin-left: auto; }
+  .mais-painel .opts .btn { width: 280px; }
+  .mais-painel .dica-btns { justify-content: flex-end; }
+  .mais-painel .dica-btns .btn { width: 280px; }
+  .mais-painel .btns-2.bk-acoes { grid-template-columns: repeat(2, 280px); justify-content: end; }
+}
 /* 1.71.0: as sub-opções (o Horário e o A cada do Conferir sozinho, o Quem recebe e o Testar do Avisar no celular) num
    quadro recuado logo abaixo da chave, para ver de qual opção são (o mesmo do Apps detectados do InventarIA) */
 .sub-op { padding: 0 0 12px 26px; }
@@ -1192,26 +1201,22 @@ details summary { list-style-position: inside; }
   .top-acts .btn { min-height: 40px; padding: 0 16px; border-radius: 10px; }
   .top-acts .btn:not(.pri) { background: transparent; }
   .top-acts .mic-top { margin: 0; width: 40px; height: 40px; }
+  /* 1.111.0 (o PADROES.md; o dono: "em tela grande os botões lá de cima com labels"): o Conversar e o Falar com o nome */
+  .top-acts .mic-top { display: inline-flex; align-items: center; gap: 8px; width: auto; height: 44px; padding: 0 16px 0 12px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+  .top-acts .mic-top .top-lbl { display: inline; }
+  /* a Conversa na lateral direita, da altura da tela (o dono: "o botão de conversar deve abrir na lateral") */
+  .folha.folha-chat { left: auto; right: 0; top: 0; bottom: 0; width: 440px; max-width: 440px; height: auto !important; max-height: none; margin: 0; border-radius: 0; border-left: 1px solid var(--line); transform: translateX(32px); }
+  .folha.folha-chat.on { transform: none; }
+  .veu.chat-veu { background: rgba(0, 0, 0, .12); backdrop-filter: none; }
   .top-acts .icbtn { width: 40px; height: 40px; }
   .top-acts .icbtn:hover { background: var(--card-2); }
   .sync { margin: 12px 0 28px; }
 
-  /* seções na página, sem cartão: título grande com o ícone e uma linha entre as linhas */
-  #app .card, #app .graf-card { background: none; border: 0; border-radius: 0; padding: 0 !important; margin: 0 0 40px; box-shadow: none; overflow: visible; }
-  #app .card.flush > .rot, #app .cx-card .rot { padding: 0; }
-  #app .card .rot, #app .g-tit { margin: 0; padding: 0 0 12px; border-bottom: 1px solid var(--line); font-size: 23px; }
-  #app .g-tit { margin-bottom: 16px; }
-  #app .rot-ic { width: 38px; height: 38px; border-radius: 11px; }
-  #app .rot-ic .ic { width: 21px; height: 21px; }
-  #app .card .op { padding: 13px 8px; border-top: 0; border-bottom: 1px solid var(--line); }
+  /* 1.111.0 (o PADROES.md, «Tela grande»; o dono: "no resolvia está sem bordas nas configs, o correria está excelente"): no
+     computador também, cada seção é um cartão (antes, as seções ficavam soltas na página) */
   #app .op:hover, .hl-row:hover, .cx-card-pe:hover, .comp:hover, .venc-it:hover { background: var(--card-2); }
-  #app .cx-card .cx-resumo { border-top: 0; }
-  #app .cx-card-pe { padding: 12px 8px; }
-  #app .card.dicas .dica:first-of-type { padding-top: 16px; }
-  #app details.card { margin-top: 0 !important; }
   .sobre-topo { margin: 24px 0 40px; } /* o cartão do alto fica; as seções embaixo, direto na página */
   .stat-duo { margin: 0 0 16px; }
-  .graf-card .leg, .graf-card .linha-sw, .graf-card .sep { margin-left: 0 !important; margin-right: 0 !important; }
 
   /* Início: o placar com os números ao lado e, abaixo, dois grupos lado a lado */
   .ini-g { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "p h" "a b"; gap: 0 40px; align-items: start; }
@@ -1810,3 +1815,9 @@ input[readonly] { opacity: .8; }
 .sair-caixa p { margin: 0 0 16px; color: var(--muted); }
 .sair-caixa .btns-2 { gap: 10px; }
 .sair-caixa .btns-2 .btn { min-height: 50px; }
+
+.top-lbl { display: none; }
+/* 1.111.0: no computador, o foco do teclado aparece nas escolhas e nos botões das janelas; a janela com o foco, sem contorno */
+.folha:focus { outline: none; }
+.folha button:focus-visible, .folha [role="radio"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+

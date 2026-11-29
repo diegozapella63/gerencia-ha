@@ -1,5 +1,18 @@
 # Mudanças
 
+## 1.111.0
+
+- A linha embaixo do título das telas saiu. Ela só aparece quando falta a conexão com o Banco Central.
+- **No computador** (tela de 1000 px ou mais):
+  - As seções voltaram a ser cartões, com a borda.
+  - O **Conversar** e o **Falar** do alto mostram o nome ao lado do ícone.
+  - A **Conversa** abre na lateral direita, da altura da tela.
+  - Os botões das Configurações (Criar backup, Escolher arquivo, Ver versões, Apagar tudo…) ficam numa linha embaixo do texto, à direita, todos do mesmo tamanho.
+- **Teclado no computador**:
+  - Com uma janela aberta, o Tab fica dentro dela.
+  - O Tab para uma vez em cada campo de escolha. As setas andam entre as opções, e o Enter ou o Espaço escolhe.
+  - Os títulos que fecham e abrem ficam fora do Tab.
+
 ## 1.110.0
 
 - **Configurações** e **Memória da IA** ganharam o campo de busca no alto. Ele filtra enquanto você escreve, sem se preocupar com acentos. Nas Configurações, procura nos cartões de todas as abas. O X limpa o campo.
