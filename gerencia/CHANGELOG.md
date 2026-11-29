@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.109.2
+
+- No **Caixa** e no **Invest**, os filtros ficam num bloco **Filtros** que fecha num toque, logo acima do **Agrupar por**, como nos outros apps. Fechado, ele mostra o que está escolhido.
+- Os botões que não são a ação principal ficaram só com o contorno, sem o fundo cinza e sem a cor do app, como nos outros apps (Baixar CSV, Verificar de novo, Agora não…).
+- O **Novo benefício** e a **Nova oportunidade** voltaram a ter o ícone no celular.
+- Na Memória da IA, o botão de apagar uma frase ficou vermelho.
+
 ## 1.109.1
 
 - Gravando, o **Voltar** do celular só para de gravar: a janela continua aberta.

@@ -4,7 +4,7 @@
 
 const DEMO = !!window.GERENCIA_DEMO;
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.109.1';
+const VERSAO = '1.109.2';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -1218,20 +1218,23 @@ function telaInvest() {
   html += `<div class="seg">${[['carteira', 'Carteira'], ['evolucao', 'Evolução'], ['divisao', 'Divisão']].map(([k, n]) =>
     `<button class="${u.invModo === k ? 'on' : ''}" data-a="inv-modo" data-v="${k}">${ic({ carteira: 'wallet', evolucao: 'trend', divisao: 'chart-column' }[k], 'ic-s')}${n}</button>`).join('')}</div>`;
   if (u.invModo !== 'carteira') return html + invGraficos();
-  html += `<div class="inv-filtros"><div class="seg">
+  let fil = `<div class="inv-filtros"><div class="seg">
     <button class="${u.filtro === 'todos' ? 'on' : ''}" data-a="filtro" data-v="todos">${ic('layers', 'ic-s')}Todos <small>${d.investimentos.length}</small></button>
     <button class="${u.filtro === 'meus' ? 'on' : ''}" data-a="filtro" data-v="meus">${ic('user', 'ic-s')}Meus <small>${nMeu}</small></button>
     <button class="${u.filtro === 'terc' ? 'on' : ''}" data-a="filtro" data-v="terc">${ic('users', 'ic-s')}Terceiros <small>${nTerc}</small></button></div></div>`;
   const ps = pessoas();
   if (u.filtro === 'terc' && ps.length > 1) {
-    html += `<div class="chips rola"><button class="chip${!u.pessoa ? ' on' : ''}" data-a="pessoa-f" data-v="">${ic('users', 'ic-s')}Todas as pessoas</button>
+    fil += `<div class="chips rola"><button class="chip${!u.pessoa ? ' on' : ''}" data-a="pessoa-f" data-v="">${ic('users', 'ic-s')}Todas as pessoas</button>
       ${ps.map(p => `<button class="chip${u.pessoa === p ? ' on' : ''}" data-a="pessoa-f" data-v="${esc(p)}">${ic('user', 'ic-s')}${esc(p)}</button>`).join('')}</div>`;
   }
   const usados = [...new Set(d.investimentos.map(i => i.banco || ''))];
   if (usados.length > 1) {
-    html += `<div class="chips rola"><button class="chip${!u.banco ? ' on' : ''}" data-a="banco-f" data-v="">${ic('bank', 'ic-s')}Todos os bancos</button>
+    fil += `<div class="chips rola"><button class="chip${!u.banco ? ' on' : ''}" data-a="banco-f" data-v="">${ic('bank', 'ic-s')}Todos os bancos</button>
       ${usados.map(id => { const b = bancoDe(id); return `<button class="chip${u.banco === (id || '-') ? ' on' : ''}" data-a="banco-f" data-v="${esc(id || '-')}" style="--c:${corOk(b?.cor) || 'var(--c0)'}"><span class="bol"></span>${esc(b?.nome || 'Sem banco')}</button>`; }).join('')}</div>`;
   }
+  const filVal = [{ todos: 'Todos', meus: 'Meus', terc: 'Terceiros' }[u.filtro] || 'Todos', u.filtro === 'terc' && u.pessoa ? u.pessoa : '',
+    u.banco ? (u.banco === '-' ? 'Sem banco' : (bancoDe(u.banco) || {}).nome || '') : 'Todos os bancos'].filter(Boolean).join(' · ');
+  html += filtrosHtml('invest', filVal, fil);
   if (u.filtro === 'terc' && nTerc && iaOn()) html += `<button class="btn out larga ia-saldos-btn" data-a="ia-saldos" data-v="${esc(u.pessoa || '')}">${ic('ia', 'ic-s')}Atualizar saldos${u.pessoa ? ' de ' + esc(u.pessoa) : ''} com IA</button>`;
   const l = listaFiltrada();
   const soma = l.reduce((s, x) => s + x.v, 0);
@@ -1972,8 +1975,9 @@ function caixaLista() {
   const saldoV = atual ? saldoCaixa() : ym < ymHoje() ? saldoCaixa(dataNoMes(ym, 31)) : saldoPrevisto(ym);
   html += `<div class="cx-saldo"><div><span>${saldoTxt}</span><b>${brl(saldoV)}</b>${atual ? `<small>No fim do mês: ${brl(saldoPrevisto(ym), 0)}</small>` : ''}</div>
     ${atual ? `<button class="btn peq" data-a="cx-ajuste">${ic('sliders', 'ic-s')}Ajustar saldo</button>` : ''}</div></div><div class="cx-lista">`;
-  html += `<div class="chips c4">${[['tudo', 'Tudo'], ['entradas', 'Entradas'], ['saidas', 'Saídas'], ['pendentes', 'A pagar e receber']].map(([k, n]) =>
-    `<button class="chip${u.cxFiltro === k ? ' on' : ''}" data-a="cx-filtro" data-v="${k}">${ic({ tudo: 'layers', entradas: 'plus', saidas: 'minus', pendentes: 'clock' }[k], 'ic-s')}${n}</button>`).join('')}</div>`;
+  const CX_F = [['tudo', 'Tudo'], ['entradas', 'Entradas'], ['saidas', 'Saídas'], ['pendentes', 'A pagar e receber']];
+  html += filtrosHtml('caixa', (CX_F.find(([k]) => k === u.cxFiltro) || CX_F[0])[1], `<div class="chips c4">${CX_F.map(([k, n]) =>
+    `<button class="chip${u.cxFiltro === k ? ' on' : ''}" data-a="cx-filtro" data-v="${k}">${ic({ tudo: 'layers', entradas: 'plus', saidas: 'minus', pendentes: 'clock' }[k], 'ic-s')}${n}</button>`).join('')}</div>`);
   let lista = lancamentosEntre(ym, ym);
   if (u.cxFiltro === 'entradas') lista = lista.filter(ehRec);
   if (u.cxFiltro === 'saidas') lista = lista.filter(l => !ehRec(l));
@@ -2039,6 +2043,13 @@ function agruparHtml(chave, opcoes, atual, attrs) {
   return `<div class="agrupar${shut ? ' fechado' : ''}"><button class="agrupar-l" id="agrupar-${chave}" data-a="agrupar-dobra" data-v="${chave}" aria-expanded="${!shut}">${ic('layers', 'ic-s')}<span>Agrupar por</span>${shut ? `<span class="agrupar-val">· ${esc(nome)}</span>` : ''}</button>
     ${shut ? '' : `<div class="seg agrupar-seg" role="radiogroup" aria-labelledby="agrupar-${chave}" style="--n:${opcoes.length}">${opcoes.map(([k, n, i]) =>
       `<button class="${k === atual ? 'on' : ''}" role="radio" aria-checked="${k === atual}" ${attrs(k)}>${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div>`}</div>`;
+}
+// 1.109.2 (PADROES.md, «O alto das listas»: embaixo da busca, o Filtros e o Agrupar por, cada um uma linha que fecha): o
+// bloco dos filtros, com o escolhido ao lado do nome quando fechado (o aparelho lembra)
+function filtrosHtml(chave, val, corpo) {
+  const shut = store.get('filtros-fechado', {})[chave] === true;
+  return `<div class="agrupar filtros${shut ? ' fechado' : ''}"><button class="agrupar-l" id="filtros-${chave}" data-a="filtros-dobra" data-v="${chave}" aria-expanded="${!shut}">${ic('sliders', 'ic-s')}<span>Filtros</span>${shut ? `<span class="agrupar-val">· ${esc(val)}</span>` : ''}</button>
+    ${shut ? '' : `<div class="filtros-corpo">${corpo}</div>`}</div>`;
 }
 const cxAgruparHtml = () => S.lsel ? '' : agruparHtml('caixa', CX_AGRUPAR, cxAgrupar(), k => `data-a="cx-agrupar" data-v="${k}"`);
 function gruposCaixa(entradas, como, hj) {
@@ -7460,6 +7471,7 @@ document.addEventListener('click', ev => {
     case 'cx-filtro': S.ui.cxFiltro = v; salvarUI(); render(); break;
     case 'cx-agrupar': store.set('agrupar', { ...store.get('agrupar', {}), caixa: v }); render(); break;
     case 'agrupar-dobra': { const f = store.get('agrupar-fechado', {}); f[v] = !f[v]; store.set('agrupar-fechado', f); render(); break; }
+    case 'filtros-dobra': { const f = store.get('filtros-fechado', {}); f[v] = !f[v]; store.set('filtros-fechado', f); render(); break; }
     case 'cx-grupo': { const f = new Set(store.get('cx-grupos', [])); f.has(v) ? f.delete(v) : f.add(v); store.set('cx-grupos', [...f]); render(); break; }
     case 'cx-periodo': if (v === 'outro') abrirPeriodo(); else { S.ui.cxPeriodo = v; salvarUI(); render(); } break;
     case 'cx-per-pre': aplicarPeriodo(...v.split(',')); break;

@@ -282,10 +282,12 @@ svg { display: block; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 9px;
   padding: 12px 18px; border-radius: var(--r-ctl); font: 500 15px/1.2 var(--font);
-  border: 1px solid var(--line-2); background: var(--card-2); color: var(--text); text-decoration: none;
+  border: 1.5px solid var(--line-2); background: transparent; color: var(--text); text-decoration: none;
 }
 .btn.pri { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600; }
-.btn.out { background: transparent; border: 1.5px solid var(--accent); color: var(--accent-text); }
+/* 1.109.2 (PADROES.md, «A cor só no que importa»): um botão cheio na cor do app por cartão; os outros com o contorno na cor
+   das linhas e o texto na cor do texto */
+.btn.out { background: transparent; border: 1.5px solid var(--line-2); color: var(--text); }
 .btn.perigo { background: transparent; border-color: color-mix(in srgb, var(--danger) 55%, transparent); color: var(--danger); }
 .btn.peq { padding: 8px 13px; font-size: 14px; }
 .btn.larga { width: 100%; }
@@ -675,7 +677,9 @@ details summary { list-style-position: inside; }
 .btns-2 .btn { min-height: 44px; padding: 8px 10px; border-radius: 12px; font-size: 14px; }
 /* 1.108.0: Novo benefício e Nova oportunidade ao lado do Ler com IA, numa linha só; sem o ícone onde não cabe */
 .ben-botoes .btn { white-space: nowrap; min-width: 0; }
-@media (max-width: 419px) { .ben-botoes .btn[data-a="ben-novo"] svg, .ben-botoes .btn[data-a="meta-nova"] svg { display: none; } }
+/* 1.109.2 (PADROES.md: todo botão com texto tem ícone): no celular, menos espaço dos lados para o + caber */
+@media (max-width: 419px) { .ben-botoes .btn { padding-left: 8px; padding-right: 8px; gap: 6px; } }
+@media (max-width: 359px) { .ben-botoes .btn[data-a="ben-novo"] svg, .ben-botoes .btn[data-a="meta-nova"] svg { display: none; } }
 .ia-todos { margin-bottom: 12px; }
 .email-menu { display: grid; gap: 10px; }
 .email-menu-ass { margin: 0 0 14px; }
@@ -1786,3 +1790,12 @@ input[readonly] { opacity: .8; }
 .papel-2 { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; align-items: end; }
 .papel-2 label { display: block; }
 #f-ticker { text-transform: uppercase; }
+
+/* PADROES.md, «Apagar sempre em vermelho»: o Apagar de uma frase da Memória da IA */
+.icbtn[data-a="mem-del"] { color: var(--danger); border: 1.5px solid color-mix(in srgb, var(--danger) 55%, transparent); }
+
+/* 1.109.2 (PADROES.md, «O alto das listas»): o Filtros, uma linha que fecha, como o Agrupar por, e logo acima dele */
+.agrupar.filtros { margin-bottom: 0; }
+.agrupar.filtros:not(.fechado) { margin-bottom: 8px; }
+.filtros-corpo { display: grid; gap: 8px; min-width: 0; }
+.filtros-corpo > .chips, .filtros-corpo > .inv-filtros { margin: 0; }
