@@ -4,7 +4,7 @@
 
 const DEMO = !!window.GERENCIA_DEMO;
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.106.1';
+const VERSAO = '1.107.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -1175,7 +1175,7 @@ function avisosInicio(h) {
 
 function avisoExemplo() {
   return `<div class="exemplo"><b>Exemplo.</b> Estes valores são de demonstração. Quando quiser usar com os seus, apague o exemplo e comece a cadastrar.
-    <div><button class="btn out peq" data-a="apagar-exemplo">${ic('trash', 'ic-s')}Apagar exemplo</button></div></div>`;
+    <div><button class="btn perigo peq" data-a="apagar-exemplo">${ic('trash', 'ic-s')}Apagar exemplo</button></div></div>`;
 }
 
 function telaBoasVindas() {
@@ -4453,9 +4453,7 @@ function cardFixos() {
 }
 function cardIA() {
   const on = iaOn();
-  const chaveIA = linhaChave('ia', on, 'Usar IA', on
-    ? 'Ligado: Ler com IA, Ler recibo, Falar, Conversar com a IA, Atualizar saldos e os preços das dicas.'
-    : 'Desligado: os botões de IA somem em todos os aparelhos.');
+  const chaveIA = linhaChave('ia', on, 'Usar IA', 'Ler com IA, Ler recibo, Falar, Conversar com a IA, Atualizar saldos e os preços das dicas.');
   const cab = `<section class="card" id="ia">${maisCab('ia', 'IA')}
     ${maisLead('Usa a IA configurada no Home Assistant. O app não guarda chave.')}
     ${chaveIA}`;
@@ -4592,7 +4590,7 @@ function cardEmail() {
   const E = S.emails;
   let h = `<section class="card" id="email">${maisCab('mail', 'Faturas por e-mail')}
     ${maisLead('As faturas que chegam no seu e-mail são lidas pela IA e esperam a conferência na Agora.')}
-    ${linhaChave('email', on, 'Ler as faturas do e-mail', on ? (E && E.conectada ? 'Ligado: recebendo os e-mails pelo Home Assistant.' : 'Ligado.') : 'Desligado.')}`;
+    ${linhaChave('email', on, 'Ler as faturas do e-mail', on && E && E.conectada ? 'Recebendo os e-mails pelo Home Assistant.' : 'Lê as faturas em PDF que chegam no e-mail.')}`;
   if (!on) return h + '</section>';
   // a conta de e-mail é a integração IMAP do Home Assistant
   const C = E ? E.contas : undefined;
@@ -4778,7 +4776,7 @@ function cardEnergia() {
     const op = (lista, v, vazio) => `<option value=""${v ? '' : ' selected'}>${vazio}</option>` + lista.map(x => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}>${esc(x.nome)}</option>`).join('');
     const u = E.ultimo, k = v => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     const T = E.tarifa, R = S.enRasc || {};  // o que está sendo escrito e ainda não foi guardado não some num redesenho
-    corpo = `<div class="linha-sw"><div>${tituloLinha('zap', 'Atualizar o fixo pelo consumo')}<span>${E.ligado ? 'Ligado: o fixo do mês fica com a projeção até ser pago.' : 'Desligado.'}</span></div>
+    corpo = `<div class="linha-sw"><div>${tituloLinha('zap', 'Atualizar o fixo pelo consumo')}<span>O fixo do mês fica com a projeção até ser pago.</span></div>
         <button class="sw${E.ligado ? ' on' : ''}" data-a="en-ligar" role="switch" aria-checked="${!!E.ligado}" aria-label="Atualizar o fixo pelo consumo"></button></div>
       ${subOpcoes(`<div class="campo">${tituloLinha('repeat', 'Fixo (a conta de luz)')}<select class="inp" id="en-fixo" data-en="fixo" aria-label="Fixo da conta de luz" style="margin-top:8px">${op(E.fixos || [], E.fixo, 'Escolha')}</select></div>
         <div class="campo">${tituloLinha('zap', 'Medidor de energia')}<select class="inp" id="en-sensor" data-en="sensor" aria-label="Medidor de energia" style="margin-top:8px">${op(E.medidores || [], E.sensor, (E.medidores || []).length ? 'Escolha' : 'Nenhum medidor no Home Assistant')}</select></div>
@@ -4819,7 +4817,7 @@ function cardCotacoes() {
     const quando = C.atualizado_em ? 'atualizado em ' + fData(pData(String(C.atualizado_em).slice(0, 10))) : 'ainda não atualizou';
     corpo = `<div class="status${C.erro ? ' manual' : ''}" id="cot-status">Chave ${esc(C.fim)} · ${C.papeis ? (C.papeis === 1 ? '1 investimento com código' : C.papeis + ' investimentos com código') + ' · ' + quando : 'nenhum investimento com código ainda'}${C.erro ? '<br>' + esc(C.erro) : ''}</div>
       <div class="inv-acoes" style="margin-top:12px"><button class="btn out" data-a="cot-atualizar"${C.papeis ? '' : ' disabled'}>${ic('refresh')}Atualizar agora</button>
-        <button class="btn out" data-a="cot-apagar">${ic('trash')}Tirar a chave</button></div>`;
+        <button class="btn perigo" data-a="cot-apagar">${ic('trash')}Tirar a chave</button></div>`;
   }
   return `<section class="card" id="cotacoes">${maisCab('trend', 'Cotações da B3')}
     ${maisLead(`Ações e fundos com o código e a quantidade ficam com o valor do dia, pela ${brapi}.`)}
@@ -5488,7 +5486,7 @@ function opcoesOport() {
   const a = S.d.ajustes, aviso = a.op_aviso === true;
   let h = `<section class="card" id="op-oport">${maisCab('target', 'Oportunidades')}
     ${maisLead(`Avisa quando um investimento chega ao alvo ou, sem alvo, rende mais que os seus${iaOn() ? ', e as assinaturas em promoção' : ''}. Os alvos ficam em <button class="link-in" data-a="tab" data-v="mais" data-ancora="oportunidades">Mais › Invest</button>.`)}
-    ${linhaChave('op_aviso', aviso, 'Avisar no celular', !aviso ? 'Desligado.' : (a.op_dias || 1) > 1 ? `Ligado: a cada ${a.op_dias} dias, no horário.` : 'Ligado: todo dia, no horário.')}`;
+    ${linhaChave('op_aviso', aviso, 'Avisar no celular', aviso && (a.op_dias || 1) > 1 ? `As oportunidades que passam, a cada ${a.op_dias} dias, no horário.` : 'As oportunidades que passam, no horário.')}`;
   if (aviso) {
     const quem = quemRecebe('op_para', false), P = S.avisoPessoas, eu = P && P.pessoas ? P.pessoas.find(p => p.eu) : null;
     const porque = !P || !P.pessoas ? '' : !eu ? 'Você não é uma pessoa da casa no Home Assistant.' : !eu.celular ? 'Sem celular ligado a você no Home Assistant.' : '';
@@ -6310,7 +6308,7 @@ function maisIntegracoes() {
   return cardOutrosApps(a) + cardBens(a) + cardCorreria(a) + cardIA() + (iaOn() ? cardMemoria() + cardFalar() + cardUsoIA() + cardEmail() + cardSenhas() : '') + cardEnergia() + cardCotacoes() + `
     <section class="card" id="sensores">${maisCab('chart-column', 'Sensores no Home Assistant')}
       ${maisLead('Para usar em painéis e automações do Home Assistant.')}
-      ${linhaChave('sensores', sens, 'Criar sensores', sens ? 'Ligado.' : 'Desligado: nenhum sensor no Home Assistant.')}
+      ${linhaChave('sensores', sens, 'Criar sensores', 'O saldo, as contas e os investimentos viram sensores no Home Assistant.')}
       ${sens ? `<div class="sub-op"><div class="sub-box sensor-list">${lista.map(([e, o]) => `<div class="sensor-row"><code>${e}</code><span>${esc(o)}</span></div>`).join('')}</div></div>` : ''}
     </section>`;
 }
@@ -6393,13 +6391,6 @@ function maisDados() {
   const exp = (fmt, icone, titulo, texto, rotulo) => `<li><div class="ot">${tituloLinha(icone, titulo)}<span>${texto}</span></div>${DEMO
     ? `<button class="btn peq" data-a="demo-arq">${ic('download', 'ic-s')}${rotulo}</button>`
     : `<a class="btn peq" href="api/export/${fmt}" download>${ic('download', 'ic-s')}${rotulo}</a>`}</li>`;
-  const bks = S.backups;
-  const listaBk = !DEMO && bks == null ? `<div class="status manual">Carregando backups…</div>`
-    : (bks || []).length ? `<div class="bk-lista">${bks.slice(0, 5).map(b => {
-      const dt = new Date(b.quando);
-      return `<div class="bk-row"><div><b>${fData(dt)} às ${dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</b><span>${tamanhoTxt(b.tamanho)} · ${esc(b.nome)}</span></div>
-        <button class="btn peq" data-a="bk-restaurar" data-v="${esc(b.nome)}">${ic('archive-restore', 'ic-s')}Restaurar</button></div>`;
-    }).join('')}</div>` : `<p class="nota" style="margin:12px 0 0">Nenhum backup na pasta ainda.</p>`;
   return `<section class="card" id="exportar">${maisCab('download', 'Exportar')}
             <ul class="opts">
         ${exp('lancamentos', 'receipt', 'Lançamentos (CSV)', 'Um lançamento por linha, para Excel ou Google Planilhas.', 'Baixar CSV')}
@@ -6409,7 +6400,7 @@ function maisDados() {
       </ul></section>
     <section class="card" id="backup">${maisCab('archive', 'Backup na pasta share')}
       ${maisLead('Cópia completa em <code>share/gerencia</code>. Os backups do Home Assistant também incluem o GerencIA.')}
-      <button class="btn pri" data-a="backup">${ic('archive')}Criar backup</button>${listaBk}</section>
+      <div class="btns-2 bk-acoes"><button class="btn pri" data-a="backup">${ic('archive')}Criar backup</button><button class="btn" data-a="ver-backups">${ic('archive-restore')}Ver backups</button></div></section>
     <section class="card" id="importar">${maisCab('upload', 'Importar')}
       ${maisLead('Um .zip ou .json exportado pelo GerencIA. Antes, o app guarda uma cópia do que existe hoje.')}
       <button class="btn" data-a="importar">${ic('upload')}Escolher arquivo</button></section>
@@ -6419,7 +6410,7 @@ function maisDados() {
     <section class="card" id="onde">${maisCab('database', 'Onde ficam os dados')}
       ${maisLead('<code>/data/gerencia.json</code> e as imagens em <code>/data/fotos</code>, no backup do Home Assistant. Sem internet, só os índices, a IA e as dicas param.')}</section>
     <section class="card" id="zerar">${maisCab('trash', 'Começar do zero')}
-      ${maisLead('Apaga lançamentos, fixos, investimentos, bancos e benefícios. Índices, categorias e preferências continuam. Uma cópia fica em Versões anteriores.')}
+      ${maisLead('Apaga tudo, menos as configurações: os lançamentos, os fixos, os investimentos, os bancos, os benefícios, a conversa com a IA e as faturas do e-mail para conferir. Ficam os índices, as categorias e as preferências. Uma cópia fica em Versões anteriores.')}
       <button class="btn perigo" data-a="apagar-tudo">${ic('trash')}Apagar tudo</button></section>`;
 }
 const tamanhoTxt = n => n >= 1048576 ? `${(n / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
@@ -6444,16 +6435,12 @@ function maisAparencia() {
 function maisOpcoes() {
   const a = S.d.ajustes;
   return `<section class="card" id="op-inicio">${maisCab('clock', 'Agora')}
-      ${linhaChave('dicas', a.dicas !== false, 'Dicas de economia', a.dicas === false
-        ? 'Desligado: sem dicas.'
-        : iaOn() ? 'Ligado: na Agora, planos anuais mais baratos e categorias acima da média.'
-          : 'Ligado: na Agora, categorias acima da média. Planos anuais precisam da IA.')}</section>
+      ${linhaChave('dicas', a.dicas !== false, 'Dicas de economia', iaOn() ? 'Na Agora, planos anuais mais baratos e categorias acima da média.'
+        : 'Na Agora, categorias acima da média. Planos anuais precisam da IA.')}</section>
     ${opcoesDicas()}
     ${opcoesEmail()}
     <section class="card" id="op-caixa">${maisCab('fluxo', 'Fluxo de caixa')}
-      ${linhaChave('prever_dia', a.prever_dia !== false, 'Prever o dia a dia', a.prever_dia !== false
-        ? `Ligado: os próximos meses somam a média do dia a dia, ${brl(mediaVariaveis(), 0)} por mês.`
-        : 'Desligado: só fixos, parcelas e faturas.')}</section>
+      ${linhaChave('prever_dia', a.prever_dia !== false, 'Prever o dia a dia', `Os próximos meses somam a média do dia a dia, ${brl(mediaVariaveis(), 0)} por mês, além dos fixos, das parcelas e das faturas.`)}</section>
     <section class="card" id="op-invest">${maisCab('wallet', 'Investimentos')}
       ${linhaChave('corrigir', a.corrigir !== false, 'Corrigir valores pelo rendimento', 'Estima o valor de hoje desde o último informado. Renda variável não muda.')}</section>
     ${opcoesOport()}
@@ -6489,11 +6476,11 @@ function opcoesDicas() {
   const auto = a.dicas_auto !== false, aviso = a.dicas_aviso === true, freq = DICAS_FREQ[a.dicas_freq] ? a.dicas_freq : 'mes';
   let h = `<section class="card" id="op-dicas">${maisCab('percent', 'Dicas de economia')}
     ${maisLead('A IA confere as assinaturas e mostra no Agora onde dá para economizar.')}
-    ${linhaChave('dicas_auto', auto, 'Conferir sozinho', auto ? 'Ligado: uma assinatura nova é conferida logo.' : 'Desligado: só no Conferir agora.')}`;
+    ${linhaChave('dicas_auto', auto, 'Conferir sozinho', 'Uma assinatura nova é conferida logo, sem esperar o Conferir agora.')}`;
   // de quanto em quanto tempo, como as escolhas do ResolvIA (a assinatura nova é conferida logo)
   if (auto) h += subOpcoes(`<div class="seg mini op-freq" role="radiogroup" aria-label="De quanto em quanto tempo">${Object.entries(DICAS_FREQ).map(([k, [n]]) =>
     `<button class="${k === freq ? 'on' : ''}" role="radio" aria-checked="${k === freq}" data-a="dicas-freq" data-v="${k}">${ic('calendar', 'ic-s')}${n}</button>`).join('')}</div>`);
-  h += linhaChave('dicas_aviso', aviso, 'Avisar no celular', aviso ? 'Ligado: quando aparece uma dica nova.' : 'Desligado.');
+  h += linhaChave('dicas_aviso', aviso, 'Avisar no celular', 'Avisa quando aparece uma dica nova.');
   if (aviso) h += subOpcoes(quemRecebe());
   return h + '</section>';
 }
@@ -6503,7 +6490,7 @@ function opcoesEmail() {
   const aviso = S.d.ajustes.email_aviso === true;
   return `<section class="card" id="op-email">${maisCab('mail', 'Faturas por e-mail')}
     ${maisLead('A fatura que chega por e-mail é lida pela IA e fica para conferir no Agora.')}
-    ${linhaChave('email_aviso', aviso, 'Avisar no celular', aviso ? 'Ligado: quando uma fatura do e-mail fica pronta para conferir.' : 'Desligado.')}
+    ${linhaChave('email_aviso', aviso, 'Avisar no celular', 'Avisa quando uma fatura do e-mail fica pronta para conferir.')}
     ${aviso ? subOpcoes(quemRecebe('email_para', true, 'email')) : ''}</section>`;
 }
 // 1.71.0 (padrão da família): o que só vale com a chave de cima ligada fica num quadro recuado, logo abaixo dela
@@ -7046,6 +7033,27 @@ function abrirIndice(k) {
   }));
 }
 
+/* --------- backups (1.107.0, PADROES.md: "o restaurar backup deve estar dentro de um botão de backups, igual o ver versões") */
+function abrirBackups() {
+  abrirFolha(() => {
+    const bks = S.backups;
+    return {
+      titulo: 'Backups', icone: 'archive',
+      corpo: !DEMO && bks == null ? '<p style="color:var(--muted)">Carregando…</p>'
+        : !(bks || []).length ? '<p style="color:var(--muted)">Ainda não há backups.</p>'
+          : bks.slice(0, 10).map(b => {
+            const dt = new Date(b.quando);
+            return `<div class="versao-row bk-row"><div><b>${fData(dt)} às ${dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</b><span>${tamanhoTxt(b.tamanho)} · ${esc(b.nome)}</span></div>
+              <button class="btn peq" data-a="bk-restaurar" data-v="${esc(b.nome)}">${ic('archive-restore', 'ic-s')}Restaurar</button></div>`;
+          }).join(''),
+    };
+  });
+  if (!DEMO && S.backups == null && !S.bkPedido) {
+    S.bkPedido = true;
+    api.backups().then(b => { S.backups = b; }).catch(() => { S.backups = []; }).finally(() => { S.bkPedido = false; if (FOLHA) pintarFolha(); });
+  }
+}
+
 /* --------- versões */
 function abrirVersoes() {
   let lista = null, erro = null;
@@ -7436,7 +7444,7 @@ document.addEventListener('click', ev => {
     case 'uso-dia': S.usoSel = v; render(); break;
     case 'bk-restaurar':
       confirmar({ titulo: 'Restaurar backup?', texto: `Os dados de agora são trocados pelos do backup <b>${esc(v)}</b>. Antes, o app guarda uma cópia do que existe hoje em Versões anteriores.`, botao: 'Restaurar',
-        acao: () => api.restaurarBackup(v).then(d => { S.d = normalizar(d); render(); toast('Backup restaurado'); }).catch(e => toast('Não consegui restaurar. ' + e.message)) });
+        acao: () => api.restaurarBackup(v).then(d => { S.d = normalizar(d); if (FOLHA) fecharFolha(); render(); toast('Backup restaurado'); }).catch(e => toast('Não consegui restaurar. ' + e.message)) });
       break;
     case 'cx-cat-tipo': S.ui.cxCatTipo = v; S.ui.cxSel = null; salvarUI(); render(); break;
     case 'cx-sel': S.ui.cxSel = S.ui.cxSel === v ? null : v; render(); break;
@@ -7662,7 +7670,7 @@ document.addEventListener('click', ev => {
       break;
     case 'apagar-tudo':
       confirmar({ titulo: 'Apagar tudo?', texto: `Saem ${plural(S.d.investimentos.length, 'investimento', 'investimentos')} e ${plural(S.d.bancos.length, 'banco', 'bancos')}. Uma cópia fica em Versões anteriores.`, botao: 'Apagar tudo', perigo: true,
-        acao: () => persistir(d => { d.bancos = []; d.investimentos = []; d.lancamentos = []; d.recorrencias = []; d.beneficios = []; d.exemplo = false; d._hist = []; d._zerar = true; }, 'Tudo apagado') });  // _zerar (1.82.1): o servidor guarda a cópia de antes na hora
+        acao: () => persistir(d => { d.bancos = []; d.investimentos = []; d.lancamentos = []; d.recorrencias = []; d.beneficios = []; d.metas = []; d.exemplo = false; d._hist = []; d._zerar = true; }, 'Tudo apagado').then(ok => { if (ok) { S.emails = undefined; carregarEmails(); } }) });  // _zerar (1.82.1): o servidor guarda a cópia de antes na hora
       break;
     case 'tema': store.set('tema', v); aplicarTema(); render(); break;  // só neste aparelho
     // escolher uma cor desliga a Cor do dia e fica com ela
@@ -7703,6 +7711,7 @@ document.addEventListener('click', ev => {
     case 'backup': api.backup().then(r => { toast(`Backup salvo em ${r.pasta}/${r.arquivo}`); S.backups = null; render(); }).catch(e => toast('Não consegui criar o backup. ' + e.message)); break;
     case 'importar': $('#arquivo').click(); break;
     case 'versoes': abrirVersoes(); break;
+    case 'ver-backups': abrirBackups(); break;
     case 'restaurar':
       confirmar({ titulo: 'Restaurar esta versão?', texto: 'Os dados de agora são trocados por essa versão. Uma cópia de hoje fica guardada.', botao: 'Restaurar',
         acao: () => api.restaurar(v).then(d => { S.d = normalizar(d); render(); toast('Versão restaurada'); }).catch(e => toast(e.message)) });
@@ -8184,7 +8193,7 @@ function cardBens(a) {
   const b = S.bens, on = a.bens !== false;
   let h = `<section class="card" id="bens">${maisCab('sofa', 'Bens no InventarIA')}
     ${maisLead('Os valores dos itens do InventarIA, somados no patrimônio.')}
-    ${linhaChave('bens', on, 'Somar os bens', on ? (b && b.ok ? `Ligado: ${brl(b.hoje, 0)} em ${plural(b.n, 'item', 'itens')}.` : 'Ligado.') : 'Desligado: o patrimônio fica só com os investimentos.')}`;
+    ${linhaChave('bens', on, 'Somar os bens', on && b && b.ok ? `${brl(b.hoje, 0)} em ${plural(b.n, 'item', 'itens')} do InventarIA no patrimônio.` : 'Os itens do InventarIA entram no patrimônio, ao lado dos investimentos.')}`;
   if (!on) return h + '</section>';
   if (!b) return h + `<div class="status manual">Procurando o InventarIA…</div></section>`;
   if (!b.ok) return h + `<div class="status manual">${esc(b.motivo || 'O InventarIA não respondeu.')}</div>
@@ -8250,8 +8259,8 @@ function cardCorreria(a) {
   const ult = [S.correriaUso, S.correriaUltimo].filter(u => u && u.em).sort((x, y) => (y.em > x.em ? 1 : -1))[0];
   const quando = ult ? quandoUsou(ult, ult === S.correriaUso ? 'usou' : 'perguntou') : '';
   return `<section class="card" id="correria">${maisCab('chat', 'CorrerIA')}
-    ${maisLead('O CorrerIA junta os apps da casa no WhatsApp, no Claude e no Gemini.')}
-    ${linhaChave('correria', lig, 'Usar com o CorrerIA', lig ? 'Ligado: pelo WhatsApp, o Claude e o Gemini leem e mudam as finanças.' : 'Desligado.')}
+    ${maisLead('O CorrerIA junta os apps da casa no WhatsApp e em qualquer IA com MCP.')}
+    ${linhaChave('correria', lig, 'Usar com o CorrerIA', 'Pelo WhatsApp ou por uma IA com MCP, a IA lê e muda as finanças.')}
     ${lig ? `<div class="status${quando ? '' : ' manual'}">${quando || 'Nenhum uso ainda. Conecte no app CorrerIA.'}</div>` : ''}
     ${lig && !iaOn() ? '<div class="status manual">Fotos e PDFs pelo WhatsApp precisam da IA ligada.</div>' : ''}</section>`;
 }
@@ -8259,7 +8268,7 @@ function cardOutrosApps(a) {
   const lig = a.integracao !== false, quando = quandoUsou(S.integracaoUltimo);
   return `<section class="card" id="outros-apps">${maisCab('calendar', 'Contas no CronologIA')}
     ${maisLead('O CronologIA mostra as contas a pagar e as faturas na agenda e dá baixa com o Paguei.')}
-    ${linhaChave('integracao', lig, 'Usar a integração', lig ? 'Ligado: o CronologIA lê e dá baixa nas contas daqui.' : 'Desligado: o CronologIA não vê as contas do GerencIA.')}
+    ${linhaChave('integracao', lig, 'Usar a integração', 'O CronologIA lê e dá baixa nas contas daqui.')}
     ${lig ? `<div class="status${quando ? '' : ' manual'}">${quando || 'Nenhum app conectou ainda.'}</div>` : ''}</section>`;
 }
 // Mudanças feitas por outro app (Paguei no CronologIA) aparecem sem precisar recarregar.

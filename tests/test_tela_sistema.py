@@ -505,11 +505,13 @@ class TestTelaComServidor(TelaServidor):
         links = self.js("[...document.querySelectorAll('#exportar a.btn')].map(a => [a.getAttribute('href'), a.hasAttribute('download'), a.textContent.trim()])")
         self.assertEqual(links, [["api/export/lancamentos", True, "Baixar CSV"], ["api/export/csv", True, "Baixar CSV"],
                                  ["api/export/json", True, "Baixar JSON"], ["api/export/zip", True, "Baixar ZIP"]])
-        self.assertEqual(self.limpo("#backup .status"), "Carregando backups…")
+        self.clicar('#backup [data-a="ver-backups"]')
+        self.assertIn("Carregando…", self.folha_texto())
         self.responder("GET api/backups", 200, [{"nome": "gerencia-2026-11-01-2105.zip", "tamanho": 182000, "quando": "2026-11-01T21:05:00-03:00"},
                                                 {"nome": "gerencia-2026-10-25-2105.zip", "tamanho": 2621440, "quando": "2026-10-25T21:05:00-03:00"}])
         self.soltar("GET api/backups")
-        self.assertEqual([_limpo(t) for t in self.textos("#backup .bk-row > div")],
+        self.pg.wait_for_selector("#folhas .bk-row")
+        self.assertEqual([_limpo(t) for t in self.textos("#folhas .bk-row > div")],
                          ["01/11/2026 às 21:05 178 KB · gerencia-2026-11-01-2105.zip", "25/10/2026 às 21:05 2,5 MB · gerencia-2026-10-25-2105.zip"])
 
     def test_restaurar_backup_troca_os_dados(self):
@@ -517,7 +519,8 @@ class TestTelaComServidor(TelaServidor):
         self.js("(T.S.backups = [{ nome: 'gerencia-2026-11-01-2105.zip', tamanho: 182000, quando: '2026-11-01T21:05:00-03:00' }], T.render(), true)")
         restaurado = dict(base(), rev=40, bancos=[BANCOS[1]], usuario="Ana")
         self.responder("POST api/backups/restaurar", 200, restaurado)
-        self.clicar('#backup [data-a="bk-restaurar"]')
+        self.clicar('#backup [data-a="ver-backups"]')
+        self.clicar('#folhas [data-a="bk-restaurar"]')
         self.assertEqual(self.folha(), "Restaurar backup?")
         self.assertIn("gerencia-2026-11-01-2105.zip", self.folha_texto())
         self.clicar('#folhas [data-a="confirmar"]')
@@ -529,7 +532,8 @@ class TestTelaComServidor(TelaServidor):
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "config", "maisAba": "dados"})
         self.js("(T.S.backups = [{ nome: 'gerencia-2026-11-01-2105.zip', tamanho: 182000, quando: '2026-11-01T21:05:00-03:00' }], T.render(), true)")
         self.responder("POST api/backups/restaurar", 400, {"erro": "Esse backup está corrompido."})
-        self.clicar('#backup [data-a="bk-restaurar"]')
+        self.clicar('#backup [data-a="ver-backups"]')
+        self.clicar('#folhas [data-a="bk-restaurar"]')
         self.clicar('#folhas [data-a="confirmar"]')
         self.assertEqual(self.esperar_aviso("restaurar"), "Não consegui restaurar. Esse backup está corrompido.")
         self.assertEqual(len(self.dados()["bancos"]), 2)
@@ -742,9 +746,10 @@ class TestPrevia(TelaSistema):
 
     def test_restaurar_backup_na_previa_explica(self):
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "config", "maisAba": "dados"})
-        self.pg.wait_for_selector("#backup .bk-row")
-        self.assertEqual(self.conta("#backup .bk-row"), 3)
-        self.clicar('#backup [data-a="bk-restaurar"]')
+        self.clicar('#backup [data-a="ver-backups"]')
+        self.pg.wait_for_selector("#folhas .bk-row")
+        self.assertEqual(self.conta("#folhas .bk-row"), 3)
+        self.clicar('#folhas [data-a="bk-restaurar"]')
         self.assertEqual(self.folha(), "Restaurar backup?")
         self.clicar('#folhas [data-a="confirmar"]')
         self.assertEqual(self.esperar_aviso("backups"), "Não consegui restaurar. Na prévia não dá para restaurar backups.")
@@ -814,7 +819,7 @@ class TestPrevia(TelaSistema):
         self.abrir(base(), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"}, bens={"ok": False, "motivo": "O InventarIA não respondeu."})
         self.clicar('#bens [data-a="bens-atualizar"]')
         self.assertTrue(self.js("T.S.bens.ok && T.S.bens.n > 0"))
-        self.assertRegex(self.limpo("#bens .linha-sw span"), r"^Ligado: R\$ [\d.]+ em \d+ itens\.$")
+        self.assertRegex(self.limpo("#bens .linha-sw span"), r"^R\$ [\d.]+ em \d+ itens do InventarIA no patrimônio\.$")
 
     def test_leitura_e_fala_simuladas_respondem_como_o_servidor(self):
         self.abrir(base(bancos=BANCOS, investimentos=[CDB, RESERVA]))
@@ -1315,18 +1320,18 @@ class TestOpcoes(TelaSistema):
         self.assertEqual(self.textos("#app .mais-painel .linha-sw b"), ["Dicas de economia", "Conferir sozinho", "Avisar no celular",
                                                                       "Prever o dia a dia", "Corrigir valores pelo rendimento", "Avisar no celular"])
         self.assertEqual(self.textos_opcoes(), [
-            "Ligado: na Agora, planos anuais mais baratos e categorias acima da média.",
-            "Ligado: uma assinatura nova é conferida logo.",
-            "Desligado.",  # o aviso no celular começa desligado
-            "Ligado: os próximos meses somam a média do dia a dia, R$ 617 por mês.",  # (450 + 500 + 900) / 3
+            "Na Agora, planos anuais mais baratos e categorias acima da média.",
+            "Uma assinatura nova é conferida logo, sem esperar o Conferir agora.",
+            "Avisa quando aparece uma dica nova.",  # 1.107.0: o que faz, sem «Ligado» nem «Desligado»
+            "Os próximos meses somam a média do dia a dia, R$ 617 por mês, além dos fixos, das parcelas e das faturas.",  # (450 + 500 + 900) / 3
             "Estima o valor de hoje desde o último informado. Renda variável não muda.",
-            "Desligado."])  # o aviso das oportunidades começa desligado
+            "As oportunidades que passam, no horário."])
         self.assertEqual(self.js("[...document.querySelectorAll('#app .mais-painel .sw')].map(b => b.getAttribute('aria-checked'))"),
                          ["true", "true", "false", "true", "true", "false"])
 
     def test_com_a_ia_desligada_as_dicas_explicam_que_planos_anuais_precisam_dela(self):
         self.abrir(self.casa(ia=False), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})
-        self.assertEqual(self.textos_opcoes()[0], "Ligado: na Agora, categorias acima da média. Planos anuais precisam da IA.")
+        self.assertEqual(self.textos_opcoes()[0], "Na Agora, categorias acima da média. Planos anuais precisam da IA.")
 
     def test_desligar_as_dicas_tira_do_inicio(self):
         self.abrir(self.casa(), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})
@@ -1335,7 +1340,7 @@ class TestOpcoes(TelaSistema):
         self.ir_mais("config", "opcoes")
         self.chave("dicas")
         self.assertIs(self.dados()["ajustes"]["dicas"], False)
-        self.assertEqual(self.textos_opcoes()[0], "Desligado: sem dicas.")
+        self.assertEqual(self.pg.get_attribute('#op-inicio [data-k="dicas"]', "aria-checked"), "false")
         self.ir("inicio")
         self.assertEqual(self.conta(".card.dicas"), 0)
         self.ir_mais("caixa")
@@ -1353,7 +1358,7 @@ class TestOpcoes(TelaSistema):
         self.ir_mais("config", "opcoes")
         self.chave("prever_dia")
         self.assertIs(self.dados()["ajustes"]["prever_dia"], False)
-        self.assertEqual(self.texto("#op-caixa .linha-sw span"), "Desligado: só fixos, parcelas e faturas.")
+        self.assertEqual(self.pg.get_attribute('#op-caixa [data-k="prever_dia"]', "aria-checked"), "false")
         self.ir("caixa")
         self.assertIn("fixos, parcelas e faturas já lançados", self.texto("#app .stat-duo"))
         self.assertNotIn("Dia a dia (média)", self.texto("#app .leg"))
@@ -1396,13 +1401,13 @@ class TestBens(TelaSistema):
 
     def test_atualizar_do_inventario_mostra_procurando_e_depois_o_novo_total(self):
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"}, bens=BENS)
-        self.assertEqual(self.limpo("#bens .linha-sw span"), "Ligado: R$ 30.000 em 12 itens.")
+        self.assertEqual(self.limpo("#bens .linha-sw span"), "R$ 30.000 em 12 itens do InventarIA no patrimônio.")
         self.segurar()
         self.clicar('#bens [data-a="bens-atualizar"]')
         self.assertEqual(self.limpo("#bens .status"), "Procurando o InventarIA…")
         self.assertEqual(self.chamadas(), ["atualizar"], "pede ao InventarIA de novo (sem a cópia de 10 minutos)")
         self.soltar()
-        self.assertEqual(self.limpo("#bens .linha-sw span"), "Ligado: R$ 31.500 em 13 itens.")
+        self.assertEqual(self.limpo("#bens .linha-sw span"), "R$ 31.500 em 13 itens do InventarIA no patrimônio.")
         self.assertEqual(self.limpo('#bens [data-a="bens-atualizar"]'), "Atualizar do InventarIA")
 
     def test_atualizar_dentro_de_bens_da_casa_redesenha_a_janela(self):
@@ -1420,7 +1425,7 @@ class TestBens(TelaSistema):
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"}, bens={"ok": False, "motivo": "O InventarIA não respondeu."})
         self.assertEqual(self.limpo("#bens .status"), "O InventarIA não respondeu.")
         self.clicar('#bens [data-a="bens-atualizar"]')
-        self.assertEqual(self.limpo('#bens .linha-sw span'), "Ligado: R$ 31.500 em 13 itens.")
+        self.assertEqual(self.limpo('#bens .linha-sw span'), "R$ 31.500 em 13 itens do InventarIA no patrimônio.")
         self.assertEqual(self.conta("#bens .status"), 0)
 
     def perda(self, k, texto, salvo=None):

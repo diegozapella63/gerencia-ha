@@ -44,7 +44,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.106.1"
+VERSAO = "1.107.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -4328,6 +4328,7 @@ class Handler(BaseHTTPRequestHandler):
                 # tivesse mais de 10 minutos: o que mudou nesse meio tempo se perdia)
                 guardar_versao("antes-de-apagar", forcar=True)
                 salvar(d, versao=False)
+                zerar_extras()
             else:
                 salvar(d)
         if integracao_ligada(d) != ligada_antes or depreciacao(d) != dep_antes:
@@ -4461,6 +4462,18 @@ def _sem_repetidos(itens):
 
 def _emails_gravar(e):
     gravar_arquivo(EMAILS_ARQ, json.dumps(e, ensure_ascii=False, indent=1))
+
+
+def zerar_extras():
+    """1.107.0, Começar do zero (PADROES.md: "começar do zero é começar do zero mesmo, fora as configurações"): também a
+    conversa com a IA e as faturas do e-mail guardadas para conferir (com os PDFs); os já recebidos ficam anotados, para o
+    mesmo e-mail não voltar."""
+    CHAT.limpar()
+    with _trava_emails:
+        e = emails_ler()
+        for x in e["itens"]:
+            _email_apagar_pdf(x["id"])
+        _emails_gravar({"itens": [], "vistos": e["vistos"]})
 
 
 def _email_pdf(eid):

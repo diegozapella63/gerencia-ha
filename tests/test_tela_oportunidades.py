@@ -201,7 +201,7 @@ class TestAvisoNoCelular(TelaOport):
     def test_ligar_comeca_com_quem_esta_usando(self):
         self.abrir(base(bancos=BANCOS), ui=OPCOES)
         self.assertEqual(self.texto("#op-oport h2"), "Oportunidades")
-        self.assertIn("Desligado.", self.texto("#op-oport"))
+        self.assertIn("As oportunidades que passam, no horário.", self.texto("#op-oport"))
         self.assertEqual(self.conta("#op-hora"), 0)
         self.clicar('#op-oport [data-a="ajuste"][data-k="op_aviso"]')
         self.esperar()
@@ -224,7 +224,7 @@ class TestAvisoNoCelular(TelaOport):
         self.pg.locator("#op-dias").dispatch_event("change")
         self.esperar()
         self.assertEqual(self.dados()["ajustes"]["op_dias"], 3)
-        self.assertIn("Ligado: a cada 3 dias, no horário.", self.texto("#op-oport"))
+        self.assertIn("As oportunidades que passam, a cada 3 dias, no horário.", self.texto("#op-oport"))
         self.assertEqual(self.texto("#op-oport .op-dias > span"), "dias")
         self.pg.fill("#op-dias", "90")
         self.pg.locator("#op-dias").dispatch_event("change")

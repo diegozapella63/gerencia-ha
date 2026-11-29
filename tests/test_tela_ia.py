@@ -1275,7 +1275,7 @@ class TestCardsDaIAEmMais(TelaIA):
     def test_leitura_por_ia_mostra_a_chave_ligada_e_a_situacao(self):
         self.abrir(base(bancos=BANCOS))
         self.integracoes()
-        self.assertEqual((self.texto("#ia .linha-sw b"), self.texto("#ia .linha-sw span")), ("Usar IA", "Ligado: Ler com IA, Ler recibo, Falar, Conversar com a IA, Atualizar saldos e os preços das dicas."))
+        self.assertEqual((self.texto("#ia .linha-sw b"), self.texto("#ia .linha-sw span")), ("Usar IA", "Ler com IA, Ler recibo, Falar, Conversar com a IA, Atualizar saldos e os preços das dicas."))
         self.assertEqual(self.pg.get_attribute('#ia [data-a="ajuste"][data-k="ia"]', "aria-checked"), "true")
         self.assertEqual(self.textos("#ia .status, #falar .status"), ["Na prévia, a leitura por IA é simulada.", "Pronto para ouvir · Na prévia, a fala é simulada."])
         self.assertEqual(_limpo(self.texto("#app .sync")), "IA simulada na prévia")

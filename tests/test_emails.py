@@ -928,6 +928,22 @@ class TestFerramentasDoEmail(ComServidor):
             self.usar("lancar_fatura_do_email", id=eid)
 
 
+class TestComecarDoZero1107(ComServidor):
+    """1.107.0 (PADROES.md: "começar do zero é começar do zero mesmo, fora as configurações"): o Apagar tudo leva também a
+    conversa com a IA e as faturas do e-mail para conferir (com os PDFs); os já recebidos ficam anotados."""
+
+    def test_zerar_extras(self):
+        os.makedirs(S.EMAILS_PDF, exist_ok=True)
+        with open(os.path.join(S.EMAILS_PDF, "abcdef123456.pdf"), "wb") as f:
+            f.write(b"%PDF-1.4")
+        S._emails_gravar({"itens": [{"id": "abcdef123456", "estado": "conferir", "de": "x@y.com"}], "vistos": ["visto-1"]})
+        S.CHAT.acrescentar({"papel": "eu", "texto": "Quanto gastei?"})
+        self.assertTrue(S.CHAT.ler())
+        S.zerar_extras()
+        self.assertEqual((S.emails_ler(), S.CHAT.ler()), ({"itens": [], "vistos": ["visto-1"]}, []))
+        self.assertFalse(os.path.exists(os.path.join(S.EMAILS_PDF, "abcdef123456.pdf")))
+
+
 class TestOportunidadesPeloCorrerIA(ComServidor):
     """1.90.0: a ferramenta oportunidades lê o que a tela Oportunidades mostra (as taxas do Tesouro já lidas e as promoções)."""
 

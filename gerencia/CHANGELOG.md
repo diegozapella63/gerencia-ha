@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.107.0
+
+- **Backup na pasta share**: **Criar backup** e **Ver backups** lado a lado. A lista dos backups abre numa janela, com o **Restaurar** de cada um.
+- **Começar do zero** apaga tudo, menos as configurações: agora também as oportunidades dos benefícios, a conversa com a IA e as faturas do e-mail que esperavam conferência. Os índices, as categorias e as preferências ficam, e uma cópia vai para **Versões anteriores**.
+- Todo botão que apaga é vermelho: também o **Apagar exemplo** e o **Tirar a chave** das cotações.
+- Embaixo de cada chave, o que o recurso faz, sem o «Ligado» e o «Desligado».
+- O CorrerIA aparece como os apps no WhatsApp e em qualquer IA com MCP, não só no Claude e no Gemini.
+
 ## 1.106.1
 
 - **No Agora do CorrerIA** (1.53.0 ou mais novo), cada linha do GerencIA tem o ícone do que é: a conta, a fatura, o investimento ou o benefício.

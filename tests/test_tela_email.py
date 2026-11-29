@@ -229,13 +229,13 @@ class TestCartaoIntegracoes(TelaEmail):
     def test_comeca_desligado_e_ligar_mostra_a_conta(self):
         self.abrir_com([], ui=INTEG, email=False)
         self.assertEqual(self.texto("#email h2"), "Faturas por e-mail")
-        self.assertIn("Desligado.", self.cartao())
+        self.assertIn("Lê as faturas em PDF que chegam no e-mail.", self.cartao())  # 1.107.0: o que faz, sem «Desligado»
         self.assertEqual(self.conta("#email-de"), 0)
         self.clicar('#email [data-a="ajuste"][data-k="email"]')
         self.assertTrue(self.dados()["ajustes"]["email"])
         self.pg.wait_for_selector("#email .status")
         self.assertEqual(self.texto("#email .status"), "ana@exemplo.com")
-        self.assertIn("Ligado: recebendo os e-mails pelo Home Assistant.", self.cartao())
+        self.assertIn("Recebendo os e-mails pelo Home Assistant.", self.cartao())
         self.assertIn("Sem nenhum, os e-mails com PDF e “fatura”, “boleto”, “recibo” ou “assinatura” no assunto.", self.cartao())
 
     def test_some_sem_a_ia(self):
@@ -566,7 +566,7 @@ class TestAvisoNoCelular(TelaEmail):
         self.assertEqual(self.conta("#op-email"), 0)
         self.abrir_com([], ui=self.OP)
         self.assertEqual(self.texto("#op-email h2"), "Faturas por e-mail")
-        self.assertIn("Desligado.", self.texto("#op-email"))
+        self.assertIn("Avisa quando uma fatura do e-mail fica pronta para conferir.", self.texto("#op-email"))
         self.assertEqual(self.conta("#op-email .quem-p"), 0)
 
     def test_ligar_comeca_com_quem_esta_usando_e_escolher_outras(self):

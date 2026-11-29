@@ -787,6 +787,10 @@ details summary { list-style-position: inside; }
 @media (min-width: 600px) {
   .mais-painel .card > .btn:not(.peq), .mais-painel .sub-box > .btn:not(.peq), .mais-painel .opts .btn, .mais-painel .dica-btns .btn { width: 250px; flex: none; }
 }
+/* 1.107.0: Criar backup e Ver backups lado a lado, do mesmo tamanho (a linha toda no celular; 250 px cada no computador) */
+.mais-painel .btns-2.bk-acoes .btn { min-height: var(--altura); font-size: 15px; border-radius: var(--r-ctl, 12px); justify-content: center; white-space: nowrap; padding: 8px 10px; }
+@media (max-width: 359px) { .mais-painel .btns-2.bk-acoes .btn svg { display: none; } }
+@media (min-width: 600px) { .mais-painel .btns-2.bk-acoes { grid-template-columns: repeat(2, 250px); } }
 /* 1.71.0: as sub-opções (o Horário e o A cada do Conferir sozinho, o Quem recebe e o Testar do Avisar no celular) num
    quadro recuado logo abaixo da chave, para ver de qual opção são (o mesmo do Apps detectados do InventarIA) */
 .sub-op { padding: 0 0 12px 26px; }

@@ -811,7 +811,7 @@ class TestIntegracoes(TelaMais):
         self.clicar('#ia [data-a="ajuste"][data-k="ia"]')
         self.assertFalse(self.dados()["ajustes"]["ia"])
         self.assertEqual(self.js("document.querySelector('.sync').textContent.trim()"), "IA desligada")
-        self.assertIn("Desligado: os botões de IA somem em todos os aparelhos.", self.texto("#ia"))
+        self.assertIn("Ler com IA, Ler recibo, Falar, Conversar com a IA, Atualizar saldos e os preços das dicas.", self.texto("#ia"))
         self.assertEqual((self.conta("#uso-ia"), self.conta("#ia-ent")), (0, 0), "somem o Uso da IA e a escolha da IA")
         self.ir("caixa")
         self.clicar('#nav [data-a="novo"]')
@@ -1002,11 +1002,12 @@ class TestIntegracoes(TelaMais):
     def test_correria_comeca_desligado_e_mostra_o_ultimo_uso(self):
         self.abrir_int()
         self.assertEqual(self.texto("#correria h2"), "CorrerIA")
-        self.assertIn("Desligado.", self.texto("#correria"))
+        self.assertIn("Pelo WhatsApp ou por uma IA com MCP, a IA lê e muda as finanças.", self.texto("#correria"))
+        self.assertIn("O CorrerIA junta os apps da casa no WhatsApp e em qualquer IA com MCP.", self.texto("#correria"))
         self.assertEqual(self.conta("#correria .status"), 0)
         self.clicar('#correria [data-a="ajuste"][data-k="correria"]')
         self.assertTrue(self.dados()["ajustes"]["correria"])
-        self.assertIn("Ligado: pelo WhatsApp, o Claude e o Gemini leem e mudam as finanças.", self.texto("#correria"))
+        self.assertNotRegex(self.texto("#correria"), "Ligad|Desligad|Claude|Gemini")
         self.assertEqual(self.texto("#correria .status"), "Nenhum uso ainda. Conecte no app CorrerIA.")
         self.js("(T.S.correriaUltimo = { app: 'CorrerIA', em: new Date(Date.now() - 60000).toISOString() }, T.render(), true)")
         self.assertRegex(self.texto("#correria .status"), r"^CorrerIA perguntou hoje às \d\d:\d\d\.$")
@@ -1045,7 +1046,7 @@ class TestIntegracoes(TelaMais):
 
     def test_ligar_os_sensores(self):
         self.abrir_int()
-        self.assertIn("Desligado: nenhum sensor no Home Assistant.", self.texto("#sensores"))
+        self.assertIn("O saldo, as contas e os investimentos viram sensores no Home Assistant.", self.texto("#sensores"))
         self.assertEqual(self.js(self.SENSORES), [], "desligados: sem a lista")
         self.clicar('#sensores [data-a="ajuste"][data-k="sensores"]')
         self.assertTrue(self.dados()["ajustes"]["sensores"])
@@ -1091,7 +1092,7 @@ class TestIntegracoes(TelaMais):
         vazio = {"ok": True, "hoje": 0, "registrado": 0, "perde_ano": 0, "n": 0, "categorias": [], "comodos": []}
         self.abrir_int(bens=vazio)
         t = self.texto("#bens")
-        self.assertIn("Ligado: R$ 0 em 0 itens.", t)
+        self.assertIn("R$ 0 em 0 itens do InventarIA no patrimônio.", t)
         self.assertNotIn("Mais › Invest", t)
         self.ir_mais("invest")
         self.assertEqual(self.conta("#perda-bens"), 0, "não há o quadro Valor dos bens por ano")
@@ -1112,12 +1113,12 @@ class TestIntegracoes(TelaMais):
         self.clicar('#outros-apps [data-a="ajuste"][data-k="integracao"]')
         self.assertFalse(self.dados()["ajustes"]["integracao"])
         t = self.texto("#outros-apps")
-        self.assertIn("Desligado: o CronologIA não vê as contas do GerencIA.", t)
+        self.assertIn("O CronologIA lê e dá baixa nas contas daqui.", t)
         self.assertNotIn("Nenhum app conectou ainda.", t)
 
     def test_bens_do_inventaria_ligado_mostra_o_total_e_a_perda_em_mais_invest(self):
         self.abrir_int(bens=BENS)
-        self.assertIn("Ligado: R$ 30.000 em 12 itens.", self.texto("#bens"))
+        self.assertIn("R$ 30.000 em 12 itens do InventarIA no patrimônio.", self.texto("#bens"))
         self.assertTrue(self.visivel('#bens [data-a="bens-atualizar"]'))
         self.ir_mais("invest")
         self.assertEqual(self.js("[...document.querySelectorAll('#perda-bens .bens-tx input')].map(i => [i.dataset.bensTaxa, i.value])"),
@@ -1125,7 +1126,7 @@ class TestIntegracoes(TelaMais):
 
     def test_bens_desligado_some_da_carteira_e_da_perda_de_valor(self):
         self.abrir_int(base(bancos=BANCOS, investimentos=[INV_CDB], ajustes={"bens": False}), bens=BENS)
-        self.assertIn("Desligado: o patrimônio fica só com os investimentos.", self.texto("#bens"))
+        self.assertIn("Os itens do InventarIA entram no patrimônio, ao lado dos investimentos.", self.texto("#bens"))
         self.assertEqual(self.conta('#bens [data-a="bens-atualizar"]'), 0)
         self.ir_mais("invest")
         self.assertEqual(self.conta("#perda-bens"), 0, "sem bens, sem a tabela de perda de valor")
@@ -1267,7 +1268,13 @@ class TestAparenciaEDados(TelaMais):
         self.assertEqual(self.esperar_aviso("Backup"), "Backup salvo em share/gerencia/gerencia-2026-11-02.zip")
 
     def test_lista_os_backups_da_pasta(self):
+        """1.107.0 (PADROES.md): Criar backup e Ver backups lado a lado; a lista na janela Backups."""
         self.abrir(base(), ui={"tab": "mais", "maisTela": "config", "maisAba": "dados"})
+        self.assertEqual(self.conta("#backup .bk-row"), 0, "sem a lista no cartão")
+        caixas = self.js("[...document.querySelectorAll('#backup .bk-acoes .btn')].map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim(), Math.round(r.top), Math.round(r.width)]; })")
+        self.assertEqual(([c[0] for c in caixas], caixas[0][1:]), (["Criar backup", "Ver backups"], caixas[1][1:]), "lado a lado, do mesmo tamanho")
+        self.clicar('[data-a="ver-backups"]')
+        self.assertEqual(self.folha(), "Backups")
         self.pg.wait_for_selector(".bk-row")
         linhas = self.js("[...document.querySelectorAll('.bk-row')].map(r => [r.querySelector('b').textContent, r.querySelector('span').textContent])")
         self.assertEqual(len(linhas), 3)
@@ -1277,6 +1284,7 @@ class TestAparenciaEDados(TelaMais):
         self.trocar_api("restaurarBackup", "async (nome) => { window.__restaurado = nome; return { bancos: [{ id: 'b-lilas', nome: 'Banco Lilás', cor: '#B79BFF', "
                                            "contas: [] }], investimentos: [], lancamentos: [], recorrencias: [] }; }")
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "config", "maisAba": "dados"})
+        self.clicar('[data-a="ver-backups"]')
         self.pg.wait_for_selector(".bk-row")
         self.clicar('[data-a="bk-restaurar"]')
         self.assertEqual(self.folha(), "Restaurar backup?")
@@ -1549,7 +1557,7 @@ class TestOpcoesDicas(TelaMais):
     def test_com_a_ia_e_as_dicas(self):
         self.abrir_opcoes()
         self.assertEqual(self.textos("#op-dicas .linha-sw b"), ["Conferir sozinho", "Avisar no celular"])
-        self.assertEqual(self.texto("#op-dicas .linha-sw span"), "Ligado: uma assinatura nova é conferida logo.")
+        self.assertEqual(self.texto("#op-dicas .linha-sw span"), "Uma assinatura nova é conferida logo, sem esperar o Conferir agora.")
         self.assertEqual(self.textos("#op-dicas .op-freq button"), ["Toda semana", "A cada 15 dias", "Todo mês"])
         self.assertEqual(self.textos("#op-dicas .op-freq button.on"), ["Todo mês"], "começa em todo mês (como antes)")
         self.assertEqual(self.conta("#op-dicas .quem"), 0, "o aviso começa desligado")
@@ -1564,7 +1572,7 @@ class TestOpcoesDicas(TelaMais):
         self.abrir_opcoes()
         self.clicar('#op-dicas [data-k="dicas_auto"]')
         self.assertIs(self.dados()["ajustes"]["dicas_auto"], False)
-        self.assertEqual(self.texto("#op-dicas .linha-sw span"), "Desligado: só no Conferir agora.")
+        self.assertEqual(self.texto("#op-dicas .linha-sw span"), "Uma assinatura nova é conferida logo, sem esperar o Conferir agora.")
         self.assertEqual(self.conta("#op-dicas .op-freq"), 0)
 
     def test_de_quanto_em_quanto_tempo(self):
@@ -1588,7 +1596,7 @@ class TestOpcoesDicas(TelaMais):
         self.assertEqual(self.dados()["ajustes"]["dicas_para"], ["person.ana"])
         self.assertEqual(self.textos("#op-dicas .quem-p"), ["Ana", "Beto\nsem celular"])
         self.assertEqual(self.textos("#op-dicas .quem-p.on"), ["Ana"])
-        self.assertEqual(self.textos("#op-dicas .linha-sw > div > span")[1], "Ligado: quando aparece uma dica nova.")
+        self.assertEqual(self.textos("#op-dicas .linha-sw > div > span")[1], "Avisa quando aparece uma dica nova.")
 
     def test_quem_recebe(self):
         self.abrir_opcoes({"dicas_aviso": True, "dicas_para": ["person.ana"]})
@@ -2270,7 +2278,7 @@ class TestConflitoAvisosENumeros(TelaMais):
         self.clicar('#sensores [data-a="ajuste"][data-k="sensores"]')
         self.assertEqual(self.esperar_aviso("salvar"), "Não consegui salvar. Sem conexão.")
         self.assertFalse(self.dados()["ajustes"]["sensores"])
-        self.assertIn("Desligado", self.texto("#sensores"), "a chave continua desligada")
+        self.assertEqual(self.pg.get_attribute('#sensores [data-k="sensores"]', "aria-checked"), "false", "a chave continua desligada")
 
     def test_numeros_longos_cabem_nos_destaques_do_inicio(self):
         self.abrir(base(bancos=BANCOS, investimentos=[dict(INV_CDB, valor=987654321.98), INV_TES]))
