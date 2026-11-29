@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.113.1
+
+- Nas **Configurações**, o **Abrir tudo** e o **Fechar tudo** ficam na linha da busca, à direita do campo. A busca diz só «Procurar», para caber.
+- Onde não há busca ao lado, o Abrir tudo e o Fechar tudo ficam no fim de uma linha fina, e não soltos.
+- Numa janela com mudanças sem salvar, o Voltar mostra a pergunta «Salvar as mudanças?». O Voltar de novo fecha a janela sem salvar.
+
 ## 1.113.0
 
 - No computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela numa aba nova, dentro do Home Assistant. O clique comum continua no app.

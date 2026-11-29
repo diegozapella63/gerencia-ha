@@ -4,7 +4,7 @@
 
 const DEMO = !!window.GERENCIA_DEMO;
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.113.0';
+const VERSAO = '1.113.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -5212,9 +5212,13 @@ function corAppAtual() {
 const BUSCA = {};
 const dobraTxt = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const temBusca = k => !!dobraTxt(BUSCA[k]);
-const campoBusca = (k, ph, vazio) => `<div class="busca busca-rapida">${ic('search', 'ic-s')}<input type="search" data-ui="busca-${k}" data-busca="${k}" value="${esc(BUSCA[k] || '')}" placeholder="${esc(ph)}" autocomplete="off" enterkeyhint="search" aria-label="${esc(ph)}">
-    <button class="icbtn mini" data-a="busca-x" data-v="${k}" aria-label="Limpar a busca"${BUSCA[k] ? '' : ' hidden'}>${ic('x', 'ic-s')}</button></div>
+// 1.113.1 (o dono: "Deixa o abrir e o fechar ao lado da busca"): lado, o que vai na mesma linha, à direita do campo
+const campoBusca = (k, ph, vazio, lado = '') => {
+  const campo = `<div class="busca busca-rapida">${ic('search', 'ic-s')}<input type="search" data-ui="busca-${k}" data-busca="${k}" value="${esc(BUSCA[k] || '')}" placeholder="${esc(ph)}" autocomplete="off" enterkeyhint="search" aria-label="${esc(ph)}">
+    <button class="icbtn mini" data-a="busca-x" data-v="${k}" aria-label="Limpar a busca"${BUSCA[k] ? '' : ' hidden'}>${ic('x', 'ic-s')}</button></div>`;
+  return `${lado ? `<div class="busca-linha">${campo}${lado}</div>` : campo}
   <p class="painel-lead busca-nada" data-busca-nada="${k}" hidden>${esc(vazio)}</p>`;
+};
 // esconde o que não casa sem desenhar de novo (o teclado não fecha)
 function aplicarBuscas() {
   for (const inp of document.querySelectorAll('#app input[data-busca]')) {
@@ -5266,9 +5270,9 @@ function telaMais() {
     if (aba === 'integracoes') status = !iaOn() ? ['manual', 'IA desligada'] : DEMO ? ['', 'IA simulada na prévia'] : !S.ia ? ['manual', 'Verificando a IA…'] : S.ia.pronta ? ['', 'IA pronta'] : ['erro', S.ia.motivo || 'IA não está pronta'];
     const fns = { integracoes: maisIntegracoes, dados: maisDados, aparencia: maisAparencia, opcoes: maisOpcoes };
     // 1.112.0 (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO"): o botão do
-    // dobrartudo.js (o mesmo em todos os apps), à direita, embaixo da busca
-    const busca = campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.')
-      + '<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas=".card > .mais-head, .card > .rot" data-escopo=".mais-painel" hidden></button></div>';
+    // dobrartudo.js (o mesmo em todos os apps), à direita, na linha da busca (1.113.1)
+    const busca = campoBusca('config', 'Procurar', 'Nenhuma configuração com isso.',
+      '<button type="button" class="dobrar-tudo" data-cabecas=".card > .mais-head, .card > .rot" data-escopo=".mais-painel" hidden></button>');
     if (temBusca('config')) return `${cabecalho(MAIS_TELAS[tela], '', status, true)}${busca}<div class="mais-painel config-tudo">${CONFIG_ABAS.map(([k]) => fns[k]()).join('')}</div>`;
     const painel = fns[aba]();
     corpo = `${busca}<div class="abas-wrap"><div class="mais-abas" role="tablist" aria-label="Seções de Configurações">${CONFIG_ABAS.map(([k, n, i]) =>
@@ -6716,7 +6720,7 @@ function ovSync() {
    quero mesmo descartar sem salvar ou salvar as alterações"): a janela com Salvar (o botão cheio do pé que começa por Salvar)
    guarda a foto dos campos ao abrir (FOLHA.foto, no primeiro pintarFolha); mudou, o X, o Cancelar, o fundo, o Esc e o Voltar
    mostram «Salvar as mudanças?», por cima da janela e sem entrada no histórico. No Voltar, o app volta para a entrada da
-   janela com o history.forward() (PULA_POP: o popstate dele não conta); o Voltar com a pergunta aberta só fecha a pergunta. */
+   janela com o history.forward() (PULA_POP: o popstate dele não conta); o Voltar com a pergunta aberta fecha a janela sem salvar. */
 let SAIR = false, PULA_POP = 0;
 const ESCOLHA_SEL = ':is(.chips, .seg, .imp-tiles, .escolhas, .cores) :is(.on, [aria-pressed="true"], [aria-checked="true"])';
 function fotoFolha(el) {
@@ -6791,9 +6795,10 @@ window.addEventListener('popstate', () => {
   else if (lsel && !S.lsel && !FOLHA && !CAM) { try { history.back(); } catch (e) { /* ok */ } return; }
   const alvo = nivelHist();
   if (CAM && CAM.h > alvo) fecharCamera(true);
-  // 1.110.0: o Voltar com a pergunta aberta continua editando; na janela com mudança, abre a pergunta
-  if (!CAM && FOLHA && FOLHA.h === alvo + 1 && (SAIR || mudouFolha())) {
-    if (SAIR) { SAIR = false; pintarSair(); } else { SAIR = true; pintarSair(); }
+  // 1.110.0: na janela com mudança, o Voltar abre a pergunta; 1.113.1 (o dono: "O voltar deve fechar a tela"): com a pergunta
+  // aberta, o Voltar fecha a janela sem salvar
+  if (!CAM && FOLHA && FOLHA.h === alvo + 1 && !SAIR && mudouFolha()) {
+    SAIR = true; pintarSair();
     PULA_POP++;
     try { history.forward(); } catch (e) { PULA_POP--; }
     return;

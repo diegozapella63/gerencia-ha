@@ -472,9 +472,9 @@ O CorrerIA usa, com `Authorization: Bearer <chave>`:
 
 No alto de **Mais › Configurações**, o campo **Procurar nas configurações** procura nos cartões de todas as abas enquanto você escreve (sem se preocupar com acentos); o X limpa e as abas voltam.
 
-**Abrir tudo e Fechar tudo**: à direita, embaixo do campo de busca das Configurações, um toque fecha todos os cartões abertos (**Fechar tudo**) ou abre todos (**Abrir tudo**); o aparelho lembra, como no toque em cada um.
+**Abrir tudo e Fechar tudo**: na linha do campo de busca das Configurações, à direita, um toque fecha todos os cartões abertos (**Fechar tudo**) ou abre todos (**Abrir tudo**); o aparelho lembra, como no toque em cada um.
 
-Numa janela com **Salvar**, se você mudou algo e fecha pelo X, pelo Cancelar, fora da janela, pelo Esc ou pelo Voltar do celular, o app pergunta **Salvar as mudanças?**: **Descartar** fecha sem salvar e **Salvar** salva como o botão da janela. Tocar fora da pergunta, ou o Voltar de novo, continua editando.
+Numa janela com **Salvar**, se você mudou algo e fecha pelo X, pelo Cancelar, fora da janela, pelo Esc ou pelo Voltar do celular, o app pergunta **Salvar as mudanças?**: **Descartar** fecha sem salvar e **Salvar** salva como o botão da janela. Tocar fora da pergunta continua editando; o Voltar de novo fecha sem salvar.
 
 ## Memória da IA
 
