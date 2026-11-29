@@ -4,7 +4,7 @@
 
 const DEMO = !!window.GERENCIA_DEMO;
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.109.2';
+const VERSAO = '1.109.3';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -6630,6 +6630,19 @@ function pintarFolha(scrollPara) {
   iconesCampos(el);
   aplicarCampos(el);
   if (f.depois) f.depois(el);
+  ovSync();
+}
+/* 1.109.3 (o dono: "na primeira vez que eu clico em voltar até funciona, na segunda ele sai"): o que abre por cima de uma
+   janela (o microfone do Falar e da Conversa, o menu do clipe, as perguntas prontas) ganha uma entrada no histórico quando
+   abre, no toque; o Voltar que a tira só para a gravação ou fecha o menu. Pôr a entrada depois do Voltar não serve: o Chrome
+   pula a entrada posta sem um toque, e o Voltar seguinte sairia do app. */
+let OV_VOLTA = false;
+const ovQuer = () => !!(FOLHA && !CAM && (GRAV || CHG || (CH && FOLHA.montar === montarChat && (CH.menu || CH.rapidas || CH.editando))));
+function ovSync() {
+  if (!FOLHA || CAM || VOLTA !== null || nivelHist() !== FOLHA.h) return;
+  const tem = !!(history.state && history.state.ov), quer = ovQuer();
+  if (quer && !tem) { try { history.pushState({ folha: 1, g: FOLHA.h, ov: 1 }, ''); } catch (e) { /* ok */ } }
+  else if (!quer && tem && !OV_VOLTA) { OV_VOLTA = true; try { history.back(); } catch (e) { OV_VOLTA = false; } }
 }
 // umNivel: o X, o Cancelar, o fundo escuro e o Voltar fecham só a folha de cima; o resto (salvou, trocou de tela) fecha todas
 function fecharFolha(semHistorico, umNivel) {
@@ -6656,15 +6669,13 @@ window.addEventListener('popstate', () => {
   // o Voltar que o app pediu chegou; uma folha aberta enquanto isso marca a entrada dela agora
   if (VOLTA !== null && chegouVolta()) return;
   // 1.109.1 (o PADROES.md; o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de
-  // gravar"): com o microfone aberto, o Voltar só para a gravação (o que foi gravado sai) e a janela continua aberta
-  // e com o menu do clipe (ou as perguntas prontas) aberto na Conversa, o Voltar fecha só ele ("se cliquei no botão anexos
-  // e clico em voltar, ele deve fechar a parte de anexos e não sair da tela")
-  const porCimaDoChat = !!(CH && FOLHA && FOLHA.montar === montarChat && (CH.menu || CH.rapidas || CH.editando));
-  if ((GRAV || CHG || porCimaDoChat) && FOLHA && FOLHA.h > nivelHist()) {
+  // gravar"; "se cliquei no botão anexos e clico em voltar, ele deve fechar a parte de anexos e não sair da tela"): saiu a
+  // entrada do microfone ou do menu (ovSync): só para a gravação ou fecha o menu, e a janela continua aberta
+  if (OV_VOLTA) { OV_VOLTA = false; return; }
+  if (FOLHA && !CAM && nivelHist() === FOLHA.h && !(history.state && history.state.ov) && ovQuer()) {
     if (GRAV) { pararFala(); if (IAS && IAS.etapa === 'voz') IAS.rec = 'off'; }
     if (CHG) { pararDitado(); if (CH) CH.rec = 'off'; }
-    if (porCimaDoChat) Object.assign(CH, { menu: false, rapidas: false, editando: null });
-    marcarHist(FOLHA.h);
+    if (CH) Object.assign(CH, { menu: false, rapidas: false, editando: null });
     pintarFolha();
     return;
   }

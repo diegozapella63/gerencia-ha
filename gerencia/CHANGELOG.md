@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.109.3
+
+- O **Voltar** do celular durante a gravação, ou com o menu do clipe aberto, não sai mais do app no segundo toque: o primeiro para a gravação ou fecha o menu, e o segundo fecha a janela.
+
 ## 1.109.2
 
 - No **Caixa** e no **Invest**, os filtros ficam num bloco **Filtros** que fecha num toque, logo acima do **Agrupar por**, como nos outros apps. Fechado, ele mostra o que está escolhido.
