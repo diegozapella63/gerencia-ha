@@ -4,7 +4,7 @@
 
 const DEMO = !!window.GERENCIA_DEMO;
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.108.0';
+const VERSAO = '1.109.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -2033,6 +2033,7 @@ function caixaLista() {
 const CX_AGRUPAR = [['data', 'Data', 'calendar'], ['categoria', 'Categoria', 'layers'], ['conta', 'Conta', 'bank'], ['situacao', 'Situação', 'clock']];
 const cxAgrupar = () => { const v = store.get('agrupar', {}).caixa; return CX_AGRUPAR.some(o => o[0] === v) ? v : 'data'; };
 function agruparHtml(chave, opcoes, atual, attrs) {
+  if (opcoes.length < 2) return '';  // o PADROES.md: só com duas escolhas ou mais (com uma só, os grupos dela ficam)
   const shut = store.get('agrupar-fechado', {})[chave] === true;
   const nome = (opcoes.find(o => o[0] === atual) || opcoes[0])[1];
   return `<div class="agrupar${shut ? ' fechado' : ''}"><button class="agrupar-l" id="agrupar-${chave}" data-a="agrupar-dobra" data-v="${chave}" aria-expanded="${!shut}">${ic('layers', 'ic-s')}<span>Agrupar por</span>${shut ? `<span class="agrupar-val">· ${esc(nome)}</span>` : ''}</button>
@@ -3048,7 +3049,7 @@ function carregarVoz() {
   if (!iaOn()) { S.voz = null; return; }
   api.vozStatus().then(v => { S.voz = v; if (!FOLHA) render(); }).catch(e => { S.voz = { pronta: false, motivo: e.message }; });
 }
-const botaoFalar = () => vozPronta() ? `<button class="mic-top" data-a="falar" aria-label="Falar: lançar falando" title="Falar">${ic('mic')}</button>` : '';
+const botaoFalar = () => vozPronta() ? `<button class="mic-top" data-a="falar" aria-label="Falar: adicionar lançamento falando" title="Falar">${ic('mic')}</button>` : '';
 
 let GRAV = null, gravTimer = null, gravNivel = 0;
 async function comecarFala() {

@@ -9,7 +9,7 @@ import unittest
 from datetime import date
 from unittest import mock
 
-from tests.base import ServidorFalso, Servidor, importar_servidor, pasta_temp
+from tests.base import ServidorFalso, Servidor, casa_que_ja_usava, importar_servidor, pasta_temp
 from tests.test_avisos import Trocar
 S = importar_servidor()
 import beneficios as B  # noqa: E402  (o importar_servidor põe gerencia/app no caminho)
@@ -193,8 +193,7 @@ class TestOportunidades(unittest.TestCase):
 
 class TestLerNoServidor(unittest.TestCase):
     def setUp(self):
-        if os.path.exists(S.ARQ):
-            os.remove(S.ARQ)
+        casa_que_ja_usava(S.DATA_DIR)
         self.falso = ServidorFalso({"/black": (200, PAGINA), "/vazia": (200, "<html><body><div id=app></div></body></html>")})
         self.addCleanup(self.falso.fechar)
         Trocar(self, IA_MOCK=True)
@@ -331,8 +330,7 @@ class TestIaDeVerdade(unittest.TestCase):
     vai no pedido, e uma IA que não aceita PDF recebe o texto tirado do arquivo."""
 
     def setUp(self):
-        if os.path.exists(S.ARQ):
-            os.remove(S.ARQ)
+        casa_que_ja_usava(S.DATA_DIR)
         self.media = pasta_temp()
         Trocar(self, IA_MOCK=False, MEDIA_ROOT=self.media, ia_disponivel=lambda d: True)
         self.pedidos = []

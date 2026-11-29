@@ -8,7 +8,7 @@ import unittest
 from datetime import date
 from unittest import mock
 
-from tests.base import ServidorFalso, Servidor, importar_servidor
+from tests.base import ServidorFalso, Servidor, casa_que_ja_usava, importar_servidor
 from tests.test_avisos import Trocar
 S = importar_servidor()
 import calc  # noqa: E402
@@ -104,8 +104,7 @@ class TestLimpar(unittest.TestCase):
 
 class TestLerNoServidor(unittest.TestCase):
     def setUp(self):
-        if os.path.exists(S.ARQ):
-            os.remove(S.ARQ)
+        casa_que_ja_usava(S.DATA_DIR)
         self.falso = ServidorFalso({"/voa": (200, PAGINA)})
         self.addCleanup(self.falso.fechar)
         Trocar(self, IA_MOCK=True)
@@ -128,8 +127,7 @@ class TestLerNoServidor(unittest.TestCase):
 
 class TestIaDeVerdade(unittest.TestCase):
     def setUp(self):
-        if os.path.exists(S.ARQ):
-            os.remove(S.ARQ)
+        casa_que_ja_usava(S.DATA_DIR)
         Trocar(self, IA_MOCK=False, ia_disponivel=lambda d: True)
         self.pedidos = []
 

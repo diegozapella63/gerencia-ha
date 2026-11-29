@@ -7,7 +7,7 @@ import unittest
 import zipfile
 from datetime import date
 
-from tests.base import importar_servidor
+from tests.base import casa_que_ja_usava, importar_servidor
 
 S = importar_servidor()
 
@@ -81,7 +81,20 @@ class TestDados(unittest.TestCase):
         S.gravar_arquivo(S.ARQ, "{quebrado")
         self.assertEqual(S.ler(), S.vazio())
         os.remove(S.ARQ)
-        self.assertEqual(S.ler(), S.vazio())
+        self.addCleanup(casa_que_ja_usava, S.DATA_DIR)
+        self.assertEqual(S.ler(), S.casa_nova())
+
+    def test_1_109_casa_nova_comeca_no_basico(self):
+        """1.109.0 (o PADROES.md: "De início, o básico"): numa casa nova, o CronologIA, os Bens da casa e as Dicas de
+        economia começam desligados; uma casa que já usava (sem a chave gravada) fica como estava."""
+        if os.path.exists(S.ARQ):
+            os.remove(S.ARQ)
+        self.addCleanup(casa_que_ja_usava, S.DATA_DIR)
+        aj = S.ler()["ajustes"]
+        self.assertEqual((aj["integracao"], aj["bens"], aj["dicas"]), (False, False, False))
+        self.assertFalse(S.integracao_ligada(S.ler()))
+        de_antes = S.normalizar({"ajustes": {"tema": "auto"}})["ajustes"]
+        self.assertEqual((de_antes["integracao"], de_antes["bens"], de_antes["dicas"]), (True, True, True))
 
 
 class TestRespostaDaIA(unittest.TestCase):

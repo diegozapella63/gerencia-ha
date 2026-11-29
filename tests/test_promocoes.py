@@ -10,7 +10,7 @@ import unittest
 from datetime import date, timedelta
 from unittest import mock
 
-from tests.base import ServidorFalso, Servidor, importar_servidor
+from tests.base import ServidorFalso, Servidor, casa_que_ja_usava, importar_servidor
 from tests.test_avisos import Trocar
 S = importar_servidor()
 import integracao  # noqa: E402
@@ -200,8 +200,7 @@ class TestBusca(unittest.TestCase):
 
 class TestServidor(unittest.TestCase):
     def setUp(self):
-        if os.path.exists(S.ARQ):
-            os.remove(S.ARQ)
+        casa_que_ja_usava(S.DATA_DIR)
         self.falso = ServidorFalso({"/netflix": (200, PAGINA_PROMO), "/hbo_max": (200, PAGINA_SO_PLANOS), "/paramount": (200, PAGINA_SEM_REAIS)})
         self.addCleanup(self.falso.fechar)
         self.av = AvisosFalso()

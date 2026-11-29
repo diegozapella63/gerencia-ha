@@ -44,7 +44,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.108.0"
+VERSAO = "1.109.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -91,6 +91,9 @@ AJUSTES_PADRAO = {"tema": "auto", "cor": "#62B5FF", "cor_dia": True, "corrigir":
                   # Oportunidades de investimento (Mais › Invest): o que a pessoa quer (Avisar quando passar de: % do CDI,
                   # % ao ano, IPCA + %; None = não escolheu), as páginas de ofertas e o aviso no celular no horário
                   "op_cdi": None, "op_pre": None, "op_ipca": None, "op_aviso": False, "op_para": [], "op_hora": "10:00", "op_dias": 1, "op_simular": 10000}
+# 1.109.0 (o PADROES.md: "De início, o básico"): numa casa nova (sem o arquivo de dados ainda), o CronologIA, os Bens da
+# casa e as Dicas de economia começam desligados e se ligam nas Configurações; uma casa que já usava fica como estava
+DESLIGADOS_NA_NOVA = {"integracao": False, "bens": False, "dicas": False}
 # o que faz sentido em cada Avisar quando passar de (fora disso, não escolheu)
 OP_FAIXA = {"op_cdi": (50.0, 300.0), "op_pre": (1.0, 60.0), "op_ipca": (0.0, 30.0)}
 # Conferir sozinho: de quanto em quanto tempo os preços das assinaturas são conferidos de novo na página oficial
@@ -200,10 +203,17 @@ def normalizar(d):
     return base
 
 
+def casa_nova():
+    """Os dados de uma casa nova: os de vazio(), com o que vai além do básico desligado (DESLIGADOS_NA_NOVA)."""
+    d = vazio()
+    d["ajustes"].update(DESLIGADOS_NA_NOVA)
+    return d
+
+
 def ler():
     with TRAVA:
         if not os.path.exists(ARQ):
-            return vazio()
+            return casa_nova()
         try:
             with open(ARQ, encoding="utf-8") as f:
                 return normalizar(json.load(f))

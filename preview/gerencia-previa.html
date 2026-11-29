@@ -114,7 +114,7 @@ svg { display: block; }
 .brand span { color: var(--accent-text); }
 /* o ícone do app antes do nome */
 .app-ic { display: inline-block; width: 1.15em; height: 1.15em; margin-right: .28em; vertical-align: -.2em; overflow: visible; }
-.cab h1 { margin: 6px 0 0; font: 700 clamp(34px, 9vw, 46px)/1.02 var(--font-d); text-wrap: balance; }
+.cab h1 { margin: 6px 0 0; font: 700 34px/1.02 var(--font-d); text-wrap: balance; } /* o PADROES.md: o título da tela com 34 px */
 .sync { display: flex; align-items: center; gap: 10px; margin: 12px 0 20px; color: var(--muted); font-size: 14px; }
 .sync .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); flex: none; }
 .sync.manual .dot { background: var(--terc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--terc) 25%, transparent); }
@@ -205,7 +205,7 @@ svg { display: block; }
 .card.flush > .rot { padding: 0 18px; }
 .rot {
   display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
-  font: 600 25px/1.1 var(--font-d); color: var(--text); margin: 0 0 14px; text-wrap: balance;
+  font: 700 23px/1.1 var(--font-d); color: var(--text); margin: 0 0 14px; text-wrap: balance; /* o PADROES.md: 23 px, peso 700 */
 }
 .rot b { font: 600 19px/1 var(--font-d); white-space: nowrap; }
 /* the header of a card: an icon tile, the title, a number on the right (like the CronologIA and the ResolvIA) */
@@ -645,7 +645,7 @@ button.visto:active { transform: scale(.92); }
 .lanc.sub:last-child { border-bottom: 0; }
 .lanc.sub .ini { width: 32px; height: 32px; border-radius: 10px; font-size: 15px; }
 .lanc.sub .lanc-d > b { font-size: 16px; }
-.g-tit { margin: 0 6px 12px; font: 600 22px/1.1 var(--font-d); }
+.g-tit { margin: 0 6px 12px; font: 700 23px/1.1 var(--font-d); }
 .sw-q { width: 12px; height: 12px; border-radius: 3px; background: var(--kc); display: inline-block; }
 .sw-q.prev { background: var(--muted); opacity: .45; }
 .pt-q { width: 10px; height: 10px; border-radius: 50%; background: var(--text); display: inline-block; box-shadow: 0 0 0 2px var(--card); }
@@ -921,7 +921,7 @@ details summary { list-style-position: inside; }
 @media (max-width: 600px) { .mais-abas .ic-s { display: none; } .mais-abas button { padding: 0 8px; font-size: 14.5px; } }
 .mais-painel.abas { min-height: calc(100dvh - 160px); }
 .mais-head { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; }
-.mais-head h2 { flex: 1; min-width: 0; margin: 0; font: 600 25px/1.1 var(--font-d); letter-spacing: .005em; }
+.mais-head h2 { flex: 1; min-width: 0; margin: 0; font: 700 23px/1.1 var(--font-d); letter-spacing: .005em; }
 .mais-ic { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 11px; background: color-mix(in srgb, var(--accent) 17%, transparent); color: var(--accent-text); }
 .mais-ic .ic { width: 21px; height: 21px; }
 .mais-aside { font: 600 17px/1 var(--font-d); color: var(--text-2); white-space: nowrap; }
@@ -1107,14 +1107,14 @@ details summary { list-style-position: inside; }
 
 /* ---------- Falar: o microfone no alto de cada tela, à direita (como no CronologIA e no ResolvIA) */
 .cab { display: block; }
-.cab-topo { display: flex; align-items: center; gap: 10px; min-height: 26px; }
+.cab-topo { display: flex; align-items: center; gap: 8px; min-height: 26px; } /* 8 px entre o Conversar e o Falar */
 .cab-topo .eyebrow { flex: 1; min-width: 0; }
 .cab-linha { display: flex; align-items: flex-end; gap: 4px; }
 .cab-linha h1 { flex: 1; min-width: 0; }
 .cab-linha h1:has(> .mais-ic) { display: flex; align-items: center; gap: 12px; }
-.cab-linha h1 > .mais-ic { width: 42px; height: 42px; border-radius: 12px; }
+.cab-linha h1 > .mais-ic { width: 44px; height: 44px; border-radius: 12px; }
 .cab-linha h1 > .mais-ic .ic { width: 23px; height: 23px; }
-.mic-top { flex: none; width: 44px; height: 44px; margin: -6px -2px -6px 0; border-radius: 50%; display: grid; place-items: center;
+.mic-top { flex: none; width: 44px; height: 44px; margin: -6px 0; border-radius: 50%; display: grid; place-items: center;
   background: color-mix(in srgb, var(--accent) 17%, transparent); color: var(--accent-text); }
 .mic-top .ic { width: 22px; height: 22px; }
 .mic-top:active { transform: scale(.94); }
@@ -1201,7 +1201,7 @@ details summary { list-style-position: inside; }
   /* seções na página, sem cartão: título grande com o ícone e uma linha entre as linhas */
   #app .card, #app .graf-card { background: none; border: 0; border-radius: 0; padding: 0 !important; margin: 0 0 40px; box-shadow: none; overflow: visible; }
   #app .card.flush > .rot, #app .cx-card .rot { padding: 0; }
-  #app .card .rot, #app .g-tit { margin: 0; padding: 0 0 12px; border-bottom: 1px solid var(--line); font-size: 25px; }
+  #app .card .rot, #app .g-tit { margin: 0; padding: 0 0 12px; border-bottom: 1px solid var(--line); font-size: 23px; }
   #app .g-tit { margin-bottom: 16px; }
   #app .rot-ic { width: 38px; height: 38px; border-radius: 11px; }
   #app .rot-ic .ic { width: 21px; height: 21px; }
@@ -2357,7 +2357,7 @@ dialog.ss-wrap::backdrop{background:transparent}
 
 const DEMO = !!window.GERENCIA_DEMO;
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.108.0';
+const VERSAO = '1.109.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -4386,6 +4386,7 @@ function caixaLista() {
 const CX_AGRUPAR = [['data', 'Data', 'calendar'], ['categoria', 'Categoria', 'layers'], ['conta', 'Conta', 'bank'], ['situacao', 'Situação', 'clock']];
 const cxAgrupar = () => { const v = store.get('agrupar', {}).caixa; return CX_AGRUPAR.some(o => o[0] === v) ? v : 'data'; };
 function agruparHtml(chave, opcoes, atual, attrs) {
+  if (opcoes.length < 2) return '';  // o PADROES.md: só com duas escolhas ou mais (com uma só, os grupos dela ficam)
   const shut = store.get('agrupar-fechado', {})[chave] === true;
   const nome = (opcoes.find(o => o[0] === atual) || opcoes[0])[1];
   return `<div class="agrupar${shut ? ' fechado' : ''}"><button class="agrupar-l" id="agrupar-${chave}" data-a="agrupar-dobra" data-v="${chave}" aria-expanded="${!shut}">${ic('layers', 'ic-s')}<span>Agrupar por</span>${shut ? `<span class="agrupar-val">· ${esc(nome)}</span>` : ''}</button>
@@ -5401,7 +5402,7 @@ function carregarVoz() {
   if (!iaOn()) { S.voz = null; return; }
   api.vozStatus().then(v => { S.voz = v; if (!FOLHA) render(); }).catch(e => { S.voz = { pronta: false, motivo: e.message }; });
 }
-const botaoFalar = () => vozPronta() ? `<button class="mic-top" data-a="falar" aria-label="Falar: lançar falando" title="Falar">${ic('mic')}</button>` : '';
+const botaoFalar = () => vozPronta() ? `<button class="mic-top" data-a="falar" aria-label="Falar: adicionar lançamento falando" title="Falar">${ic('mic')}</button>` : '';
 
 let GRAV = null, gravTimer = null, gravNivel = 0;
 async function comecarFala() {

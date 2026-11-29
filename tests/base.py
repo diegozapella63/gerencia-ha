@@ -190,12 +190,20 @@ def ler_pdf(dados):
     return paginas
 
 
+def casa_que_ja_usava(pasta):
+    """1.109.0: numa casa nova (sem o gerencia.json) o que vai além do básico começa desligado; os testes começam como
+    uma casa que já usava, com o arquivo vazio, para valerem os ajustes de sempre (Servidor(env={"CASA_NOVA": "1"}) não)."""
+    with open(os.path.join(pasta, "gerencia.json"), "w", encoding="utf-8") as f:
+        f.write("{}")
+
+
 def importar_servidor():
     """Importa o server.py com as pastas num lugar temporário, a IA e a fala simuladas (nada do Home Assistant)."""
     raiz = pasta_temp()
     for k, sub in (("GERENCIA_DATA", "data"), ("GERENCIA_SHARE", "share"), ("GERENCIA_MEDIA", "media")):
         os.environ[k] = os.path.join(raiz, sub)
         os.makedirs(os.environ[k], exist_ok=True)
+    casa_que_ja_usava(os.environ["GERENCIA_DATA"])
     os.environ["GERENCIA_INVENTARIO"] = os.path.join(raiz, "inventario-nao-existe.json")
     os.environ["GERENCIA_IA_MOCK"] = "1"
     os.environ["GERENCIA_DEV"] = "1"
@@ -226,6 +234,8 @@ class Servidor:
         self.dirs = {k: os.path.join(self.raiz, k) for k in ("data", "share", "media")}
         for p in self.dirs.values():
             os.makedirs(p, exist_ok=True)
+        if not (env or {}).get("CASA_NOVA"):
+            casa_que_ja_usava(self.dirs["data"])
         self.porta = porta_fechada()
         e = dict(os.environ)
         for k in ("SUPERVISOR_TOKEN", "HASSIO_TOKEN", "GERENCIA_FONTES_MOCK"):

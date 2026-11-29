@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.109.0
+
+- Numa instalação nova, a ligação com o CronologIA, o **Somar os bens** e as **Dicas de economia** começam desligados e se ligam nas Configurações. Quem já usava continua como estava.
+- Os títulos das telas e dos cartões com o mesmo tamanho dos outros apps; o Conversar e o Falar do alto mais perto um do outro.
+- O **Agrupar por** só aparece quando há duas escolhas ou mais.
+
 ## 1.108.0
 
 - No fim de cada lista do Mais, o botão de criar mais um, com o **+**: **Novo banco**, **Novo fixo** (no Caixa, embaixo dos fixos), **Novo benefício** e **Nova oportunidade**.
