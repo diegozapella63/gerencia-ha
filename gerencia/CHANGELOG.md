@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.111.5
+
+- No computador, o F2 abre o Adicionar e o F4 toca no Salvar (o botão verde) da janela aberta; sem janela, o F4 toca no botão verde do cartão onde você está. Passando o mouse, o botão mostra a tecla.
+
 ## 1.111.4
 
 - No computador, nas escolhas em botões (como Prazo, Onde e Cômodo), as setas para cima e para baixo vão para a linha de cima ou de baixo, na mesma coluna. Sem linha ali, vão para o campo de antes ou o seguinte.
