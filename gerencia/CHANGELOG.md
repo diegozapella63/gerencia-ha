@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.110.0
+
+- **Configurações** e **Memória da IA** ganharam o campo de busca no alto. Ele filtra enquanto você escreve, sem se preocupar com acentos. Nas Configurações, procura nos cartões de todas as abas. O X limpa o campo.
+- **Mudou e fechou sem salvar?** Agora o app pergunta: **Salvar as mudanças?**, com **Descartar** e **Salvar**. Vale no X, no Cancelar, fora da janela, no Esc e no Voltar do celular, em toda janela com Salvar (lançamento, fixo, banco, categoria, investimento, benefício, oportunidade e as outras). Sem mudança, a janela fecha direto.
+- Em **Mais › Caixa › Categorias**, a **Nova categoria** virou o botão com contorno no fim do cartão, como a Nova lista do ResolvIA. Na janela, você escolhe Gasto ou Recebimento.
+
 ## 1.109.4
 
 - Na **Memória da IA**, o botão se chama **Adicionar na memória**, com o +, como em todos os apps.

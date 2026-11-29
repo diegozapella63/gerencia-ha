@@ -466,9 +466,15 @@ O CorrerIA usa, com `Authorization: Bearer <chave>`:
 | POST | `/api/integracao/ferramentas` | `{nome, argumentos, pessoa: {id, nome}, cliente}` → `{texto}`; argumento inválido: 400 `{erro}` (diz o que vale). |
 | POST | `/api/integracao/conversa` | Só com a IA ligada: `{texto, historico, pessoa, canal, anexo?: {tipo, nome, b64}}` → `{resposta}`. O `correria.json` diz os tipos de anexo (`anexos`: PDF, JPG, PNG e WebP). |
 
+## Procurar nas configurações e Salvar as mudanças?
+
+No alto de **Mais › Configurações**, o campo **Procurar nas configurações** procura nos cartões de todas as abas enquanto você escreve (sem se preocupar com acentos); o X limpa e as abas voltam.
+
+Numa janela com **Salvar**, se você mudou algo e fecha pelo X, pelo Cancelar, fora da janela, pelo Esc ou pelo Voltar do celular, o app pergunta **Salvar as mudanças?**: **Descartar** fecha sem salvar e **Salvar** salva como o botão da janela. Tocar fora da pergunta, ou o Voltar de novo, continua editando.
+
 ## Memória da IA
 
-Em **Mais › Configurações › Integrações › Memória da IA** (com o Usar IA ligado) você escreve o que a IA deve lembrar em toda conversa: "o café é sempre o da marca azul", "a feira é no sábado". É **uma memória só, da casa, compartilhada por todos os apps** da família: o que você escreve aqui vale na Conversa e na leitura por IA dos outros apps, e o que foi escrito neles aparece aqui, com o nome do app. Cada frase tem o **Apagar**. São até 60 frases de 240 letras.
+Em **Mais › Configurações › Integrações › Memória da IA** (com o Usar IA ligado) você escreve o que a IA deve lembrar em toda conversa: "o café é sempre o da marca azul", "a feira é no sábado". É **uma memória só, da casa, compartilhada por todos os apps** da família: o que você escreve aqui vale na Conversa e na leitura por IA dos outros apps, e o que foi escrito neles aparece aqui, com o nome do app. Cada frase tem o **Apagar**. São até 60 frases de 240 letras. Com duas frases ou mais, o campo **Procurar na memória** filtra as frases enquanto você escreve.
 
 A memória fica na pasta share do Home Assistant (`share/familia/memoria_ia.json`), fora dos apps: funciona com um app só instalado, e não precisa do CorrerIA. Ela não entra no Exportar nem no Começar do zero de um app (é de todos); apague as frases pelo cartão.
 

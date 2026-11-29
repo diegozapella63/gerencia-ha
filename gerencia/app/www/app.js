@@ -4,7 +4,7 @@
 
 const DEMO = !!window.GERENCIA_DEMO;
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.109.4';
+const VERSAO = '1.110.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -4437,8 +4437,10 @@ function cardCategorias() {
     `<button class="chip" data-a="categoria" data-id="${esc(c.id)}" style="--c:${corOk(c.cor) || '#B5B9C2'}"><span class="bol"></span>${esc(c.nome)}</button>`).join('');
   return `<section class="card" id="categorias">${maisCab('layers', 'Categorias')}
     ${maisLead('Toque numa categoria para mudar o nome ou a cor.')}
-    <h3>Gastos</h3><div class="chips">${grupo('despesa')}<button class="chip add" data-a="categoria-nova" data-v="despesa">${ic('plus', 'ic-s')}Nova</button></div>
-    <h3>Recebimentos</h3><div class="chips" style="margin:0">${grupo('receita')}<button class="chip add" data-a="categoria-nova" data-v="receita">${ic('plus', 'ic-s')}Nova</button></div></section>`;
+    <h3>Gastos</h3><div class="chips">${grupo('despesa')}</div>
+    <h3>Recebimentos</h3><div class="chips" style="margin:0">${grupo('receita')}</div>
+    ${'' /* 1.110.0 (o PADROES.md, «Nova coisa no fim da lista»): a Nova categoria no fim, como a Nova lista do ResolvIA */}
+    <button class="btn out larga" data-a="categoria-nova" data-v="despesa" style="margin-top:14px">${ic('plus')}Nova categoria</button></section>`;
 }
 // só os que ainda vão acontecer (um fixo parado some da lista; o que ele já lançou continua no caixa)
 function fixosAtivos() {
@@ -4506,6 +4508,7 @@ function cardMemoria() {
     <div class="campo"><label class="lbl" for="mem-texto">${ic('edit', 'ic-s')}O que lembrar</label>
       <textarea id="mem-texto" class="inp" rows="1" maxlength="240" placeholder="Padaria é sempre da categoria Alimentação"></textarea></div>
     <button class="btn pri larga mem-salvar" data-a="mem-add">${ic('plus', 'ic-s')}Adicionar na memória</button>
+    ${lista.length > 1 ? campoBusca('mem', 'Procurar na memória', 'Nenhuma frase com isso.') : ''}
     ${!m ? '<p class="painel-lead mem-vazio">Carregando…</p>' : lista.length ? `<div class="mem-lista">${lista.map(x => `<div class="senha-l"><span><b>${esc(x.texto)}</b><small>${esc(quando(x))}</small></span>
       <button class="icbtn" data-a="mem-del" data-v="${esc(x.id)}" aria-label="Apagar">${ic('trash')}</button></div>`).join('')}</div>` : ''}
   </section>`;
@@ -5200,6 +5203,38 @@ function corAppAtual() {
   return dist <= 24 ? melhor : null;
 }
 
+/* 1.110.0 (o PADROES.md, «Busca rápida»; o dono: "busca rápida de uma config, vale para todos os apps"; "busca rápida de
+   memórias cadastradas"; "deixar o buscar igual os outros apps, direto num campo em cima"): o campo fica sempre no alto e
+   filtra enquanto se escreve, sem acento nem maiúscula; o X limpa. Nas Configurações, com algo escrito, os cartões de todas
+   as abas. BUSCA: o que está escrito em cada busca (config, mem). */
+const BUSCA = {};
+const dobraTxt = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const temBusca = k => !!dobraTxt(BUSCA[k]);
+const campoBusca = (k, ph, vazio) => `<div class="busca busca-rapida">${ic('search', 'ic-s')}<input type="search" data-ui="busca-${k}" data-busca="${k}" value="${esc(BUSCA[k] || '')}" placeholder="${esc(ph)}" autocomplete="off" enterkeyhint="search" aria-label="${esc(ph)}">
+    <button class="icbtn mini" data-a="busca-x" data-v="${k}" aria-label="Limpar a busca"${BUSCA[k] ? '' : ' hidden'}>${ic('x', 'ic-s')}</button></div>
+  <p class="painel-lead busca-nada" data-busca-nada="${k}" hidden>${esc(vazio)}</p>`;
+// esconde o que não casa sem desenhar de novo (o teclado não fecha)
+function aplicarBuscas() {
+  for (const inp of document.querySelectorAll('#app input[data-busca]')) {
+    const k = inp.dataset.busca, q = dobraTxt(BUSCA[k]);
+    const x = inp.parentNode.querySelector('[data-a="busca-x"]');
+    if (x) x.hidden = !BUSCA[k];
+    const alvos = k === 'config' ? [...document.querySelectorAll('#app .mais-painel.abas > section.card, #app .mais-painel.config-tudo > section.card')]
+      : k === 'mem' ? [...document.querySelectorAll('#memoria-ia .mem-lista > .senha-l')] : [];
+    let algum = false;
+    for (const a of alvos) { const ok = !q || dobraTxt(a.textContent).includes(q); a.hidden = !ok; if (ok) algum = true; }
+    const nada = document.querySelector(`#app [data-busca-nada="${k}"]`);
+    if (nada) nada.hidden = !q || algum;
+  }
+}
+document.addEventListener('input', ev => {
+  const inp = ev.target.closest && ev.target.closest('#app input[data-busca]');
+  if (!inp) return;
+  const k = inp.dataset.busca, antes = temBusca(k);
+  BUSCA[k] = inp.value;
+  // nas Configurações, o primeiro caractere (e o campo vazio de novo) troca a aba pelos cartões de todas
+  if (k === 'config' && antes !== temBusca(k)) render(); else aplicarBuscas();
+});
 const maisPe = () => `<p class="foot"><b>GerencIA</b><br>v${VERSAO}${DEMO ? ' · prévia: as alterações ficam só nesta tela' : ''}</p>`;
 function telaMais() {
   const tela = maisTela();
@@ -5226,8 +5261,11 @@ function telaMais() {
   } else {
     const aba = maisAba();
     if (aba === 'integracoes') status = !iaOn() ? ['manual', 'IA desligada'] : DEMO ? ['', 'IA simulada na prévia'] : !S.ia ? ['manual', 'Verificando a IA…'] : S.ia.pronta ? ['', 'IA pronta'] : ['erro', S.ia.motivo || 'IA não está pronta'];
-    const painel = { integracoes: maisIntegracoes, dados: maisDados, aparencia: maisAparencia, opcoes: maisOpcoes }[aba]();
-    corpo = `<div class="abas-wrap"><div class="mais-abas" role="tablist" aria-label="Seções de Configurações">${CONFIG_ABAS.map(([k, n, i]) =>
+    const fns = { integracoes: maisIntegracoes, dados: maisDados, aparencia: maisAparencia, opcoes: maisOpcoes };
+    const busca = campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.');
+    if (temBusca('config')) return `${cabecalho(MAIS_TELAS[tela], '', status, true)}${busca}<div class="mais-painel config-tudo">${CONFIG_ABAS.map(([k]) => fns[k]()).join('')}</div>${maisPe()}`;
+    const painel = fns[aba]();
+    corpo = `${busca}<div class="abas-wrap"><div class="mais-abas" role="tablist" aria-label="Seções de Configurações">${CONFIG_ABAS.map(([k, n, i]) =>
         `<button role="tab" class="${aba === k ? 'on' : ''}" aria-selected="${aba === k}" data-a="mais-aba" data-v="${k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div>
       <span class="abas-fim esq" aria-hidden="true">${ic('back', 'ic-s')}</span><span class="abas-fim dir" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>
       <div class="mais-painel abas" role="tabpanel" aria-label="${CONFIG_ABAS.find(([k]) => k === aba)[1]}">${painel}</div>`;
@@ -6630,6 +6668,7 @@ function pintarFolha(scrollPara) {
   iconesCampos(el);
   aplicarCampos(el);
   if (f.depois) f.depois(el);
+  if (FOLHA.foto === undefined) { FOLHA.salva = salvarDaFolha(el); FOLHA.foto = FOLHA.salva ? fotoFolha(el) : null; }  // 1.110.0
   ovSync();
 }
 /* 1.109.3 (o dono: "na primeira vez que eu clico em voltar até funciona, na segunda ele sai"): o que abre por cima de uma
@@ -6644,9 +6683,47 @@ function ovSync() {
   if (quer && !tem) { try { history.pushState({ folha: 1, g: FOLHA.h, ov: 1 }, ''); } catch (e) { /* ok */ } }
   else if (!quer && tem && !OV_VOLTA) { OV_VOLTA = true; try { history.back(); } catch (e) { OV_VOLTA = false; } }
 }
+/* 1.110.0 (o PADROES.md, «Mudanças sem salvar»; o dono: "se eu altero algo e clico em fechar ou voltar, deve perguntar se
+   quero mesmo descartar sem salvar ou salvar as alterações"): a janela com Salvar (o botão cheio do pé que começa por Salvar)
+   guarda a foto dos campos ao abrir (FOLHA.foto, no primeiro pintarFolha); mudou, o X, o Cancelar, o fundo, o Esc e o Voltar
+   mostram «Salvar as mudanças?», por cima da janela e sem entrada no histórico. No Voltar, o app volta para a entrada da
+   janela com o history.forward() (PULA_POP: o popstate dele não conta); o Voltar com a pergunta aberta só fecha a pergunta. */
+let SAIR = false, PULA_POP = 0;
+const ESCOLHA_SEL = ':is(.chips, .seg, .imp-tiles, .escolhas, .cores) :is(.on, [aria-pressed="true"], [aria-checked="true"])';
+function fotoFolha(el) {
+  const c = el && el.querySelector('.folha-corpo');
+  if (!c) return '';
+  return JSON.stringify([...c.querySelectorAll(`input, textarea, select, ${ESCOLHA_SEL}, .sw`)].filter(x => x.type !== 'file' && !x.dataset.busca)
+    .map(x => x.matches('input, textarea, select') ? (x.type === 'checkbox' || x.type === 'radio' ? x.checked : x.value)
+      : x.matches('.sw') ? x.classList.contains('on') : `${x.dataset.a || ''}:${x.dataset.v || x.dataset.k || x.textContent.trim()}`));
+}
+const salvarDaFolha = el => { const b = el && [...el.querySelectorAll('.folha-pe .btn.pri')].find(x => /^Salvar/.test(x.textContent.trim())); return b ? b.dataset.a : ''; };
+const mudouFolha = () => !!(FOLHA && FOLHA.foto && FOLHA.foto !== fotoFolha($('#folhas .folha')));
+function pintarSair() {
+  const root = $('#folhas'), velho = root && $('.sair-fundo', root);
+  if (velho) velho.remove();
+  if (!SAIR || !root) return;
+  root.insertAdjacentHTML('beforeend', `<div class="sair-fundo" data-a="sair-ficar"><div class="sair-caixa" role="alertdialog" aria-modal="true" aria-labelledby="sair-t" data-a="sair-nada">
+    <h2 id="sair-t"><span class="folha-ic" aria-hidden="true">${ic('alert')}</span>Salvar as mudanças?</h2>
+    <p>Você mudou e ainda não salvou.</p>
+    <div class="btns-2"><button class="btn perigo" data-a="sair-descartar">${ic('x')}Descartar</button><button class="btn pri" data-a="sair-salvar">${ic('check')}Salvar</button></div></div></div>`);
+}
+// o X, o Cancelar, o fundo e o Esc: com mudança, pergunta antes (true: a pergunta abriu)
+function guardaFolha() {
+  if (!mudouFolha()) return false;
+  SAIR = true; pintarSair();
+  return true;
+}
+function sairDaPergunta(acao) {
+  SAIR = false; pintarSair();
+  if (acao === 'descartar' && FOLHA) { FOLHA.foto = null; fecharFolha(false, true); }
+  else if (acao === 'salvar' && FOLHA) { const b = $(`#folhas .folha-pe .btn.pri[data-a="${FOLHA.salva}"]`); if (b) b.click(); }
+}
+
 // umNivel: o X, o Cancelar, o fundo escuro e o Voltar fecham só a folha de cima; o resto (salvou, trocou de tela) fecha todas
 function fecharFolha(semHistorico, umNivel) {
   if (!FOLHA) return;
+  if (SAIR) { SAIR = false; pintarSair(); }
   if (umNivel && PILHA.length) {
     const cb = FOLHA.aoFechar;
     FOLHA = PILHA.pop();
@@ -6666,6 +6743,7 @@ function fecharFolha(semHistorico, umNivel) {
   cbs.forEach(cb => cb());
 }
 window.addEventListener('popstate', () => {
+  if (PULA_POP) { PULA_POP--; return; }  // 1.110.0: o history.forward() que voltou para a entrada da janela
   // o Voltar que o app pediu chegou; uma folha aberta enquanto isso marca a entrada dela agora
   if (VOLTA !== null && chegouVolta()) return;
   // 1.109.1 (o PADROES.md; o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de
@@ -6684,6 +6762,13 @@ window.addEventListener('popstate', () => {
   else if (lsel && !S.lsel && !FOLHA && !CAM) { try { history.back(); } catch (e) { /* ok */ } return; }
   const alvo = nivelHist();
   if (CAM && CAM.h > alvo) fecharCamera(true);
+  // 1.110.0: o Voltar com a pergunta aberta continua editando; na janela com mudança, abre a pergunta
+  if (!CAM && FOLHA && FOLHA.h === alvo + 1 && (SAIR || mudouFolha())) {
+    if (SAIR) { SAIR = false; pintarSair(); } else { SAIR = true; pintarSair(); }
+    PULA_POP++;
+    try { history.forward(); } catch (e) { PULA_POP--; }
+    return;
+  }
   while (FOLHA && FOLHA.h > alvo) fecharFolha(true, true);
   if (nivel() < alvo) voltarHist(nivel()); // entradas que sobraram de folhas já fechadas
   // as telas de Mais (marcarTela): saiu da entrada da tela aberta, volta para onde se estava;
@@ -7346,6 +7431,7 @@ function render() {
   aplicarTema();
   const telas = { inicio: telaInicio, caixa: telaCaixa, investimentos: telaInvest, mais: telaMais };
   if (S.lsel && !(S.ui.tab === 'caixa' && S.ui.cxModo === 'lista' && temCaixa())) S.lsel = null;
+  if (maisTela() !== 'config') for (const k of Object.keys(BUSCA)) delete BUSCA[k];  // 1.110.0: a busca é da tela de onde se saiu
   const foco = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.ui;
   const pos = foco ? document.activeElement.selectionStart : null;
   $('#app').innerHTML = (telas[S.ui.tab] || telaInicio)();
@@ -7365,16 +7451,17 @@ function render() {
     S.iaPedido = true;
     api.iaStatus().then(st => { S.ia = st; if (S.ui.tab === 'mais') render(); }).catch(() => {}).finally(() => { S.iaPedido = false; });
   }
-  if (maisTela() === 'config' && maisAba() === 'integracoes' && iaOn() && !S.usoPedido && (!S.uso || Date.now() - (S.usoEm || 0) > 30000)) {
+  if (maisTela() === 'config' && (maisAba() === 'integracoes' || temBusca('config')) && iaOn() && !S.usoPedido && (!S.uso || Date.now() - (S.usoEm || 0) > 30000)) {
     S.usoPedido = true;
     api.iaUso().then(u => { S.uso = u; }).catch(() => { if (!S.uso) S.uso = { today: null, days: [] }; })
       .finally(() => { S.usoPedido = false; S.usoEm = Date.now(); if (S.ui.tab === 'mais') render(); });
   }
-  if (maisTela() === 'config' && maisAba() === 'dados' && S.backups == null && !S.bkPedido) {
+  if (maisTela() === 'config' && (maisAba() === 'dados' || temBusca('config')) && S.backups == null && !S.bkPedido) {
     S.bkPedido = true;
     api.backups().then(b => { S.backups = b; }).catch(() => { S.backups = []; }).finally(() => { S.bkPedido = false; if (S.ui.tab === 'mais') render(); });
   }
   if (foco) { const el = $(`[data-ui="${foco}"]`); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) { /* ok */ } } }
+  aplicarBuscas();  // 1.110.0
   if (FOLHA) pintarFolha();
 }
 
@@ -7687,6 +7774,12 @@ document.addEventListener('click', ev => {
     case 'inv': abrirInvestimento(id); break;
     case 'olho': S.oculto = !S.oculto; store.set('oculto', S.oculto); render(); break;
     case 'busca-limpar': S.ui.busca = ''; render(); { const q = $('#q'); if (q) q.focus(); } break;
+    case 'busca-x': { // 1.110.0: o X limpa o campo e a lista volta inteira
+      const tudo = v === 'config' && temBusca(v);
+      delete BUSCA[v];
+      if (tudo) render(); else { const i = $(`#app input[data-busca="${v}"]`); if (i) i.value = ''; aplicarBuscas(); }
+      break;
+    }
     case 'filtro': S.ui.filtro = v; S.ui.pessoa = null; salvarUI(); render(); break;
     case 'pessoa-f': S.ui.pessoa = v || null; render(); break;
     case 'banco-f': S.ui.banco = v || null; render(); break;
@@ -7766,7 +7859,11 @@ document.addEventListener('click', ev => {
       confirmar({ titulo: 'Restaurar esta versão?', texto: 'Os dados de agora são trocados por essa versão. Uma cópia de hoje fica guardada.', botao: 'Restaurar',
         acao: () => api.restaurar(v).then(d => { S.d = normalizar(d); render(); toast('Versão restaurada'); }).catch(e => toast(e.message)) });
       break;
-    case 'fechar': fecharFolha(false, true); break;
+    case 'fechar': if (!guardaFolha()) fecharFolha(false, true); break;  // 1.110.0: com mudança, pergunta antes
+    case 'sair-ficar': sairDaPergunta(); break;
+    case 'sair-nada': break;
+    case 'sair-descartar': sairDaPergunta('descartar'); break;
+    case 'sair-salvar': sairDaPergunta('salvar'); break;
     case 'confirmar': { const fn = FOLHA && FOLHA.confirmar; fecharFolha(); if (fn) fn(); break; }
 
     // formulário de investimento
@@ -8135,7 +8232,8 @@ document.addEventListener('touchcancel', () => { arraste = null; }, { passive: t
 
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && CAM) fecharCamera();
-  else if (ev.key === 'Escape' && FOLHA) fecharFolha(false, true);
+  else if (ev.key === 'Escape' && SAIR) sairDaPergunta();
+  else if (ev.key === 'Escape' && FOLHA) { if (!guardaFolha()) fecharFolha(false, true); }
   if (ev.key === '/' && !FOLHA && !ev.ctrlKey && !ev.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) {
     const q = $('#q'); if (q) { ev.preventDefault(); q.focus(); } else if (S.d && S.d.investimentos.length) { ev.preventDefault(); irBuscar(); }
   }

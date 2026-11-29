@@ -1799,3 +1799,14 @@ input[readonly] { opacity: .8; }
 .agrupar.filtros:not(.fechado) { margin-bottom: 8px; }
 .filtros-corpo { display: grid; gap: 8px; min-width: 0; }
 .filtros-corpo > .chips, .filtros-corpo > .inv-filtros { margin: 0; }
+/* 1.110.0 (o PADROES.md, «Busca rápida»): o campo no alto das Configurações e da Memória da IA */
+.busca-rapida .icbtn.mini[hidden], .busca-nada[hidden], .mais-painel > section.card[hidden], .mem-lista > .senha-l[hidden] { display: none !important; }
+.mem-salvar + .busca-rapida { margin: 14px 0 0; }
+.busca-nada { margin: 0 0 14px; }
+/* 1.110.0: «Salvar as mudanças?», por cima da janela */
+.sair-fundo { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.sair-caixa { width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+.sair-caixa h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; font: 700 23px/1.15 var(--font-d); }
+.sair-caixa p { margin: 0 0 16px; color: var(--muted); }
+.sair-caixa .btns-2 { gap: 10px; }
+.sair-caixa .btns-2 .btn { min-height: 50px; }
