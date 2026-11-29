@@ -34,7 +34,7 @@ with sync_playwright() as p:
             # Mais › Configurações › Integrações › Faturas por e-mail
             ir_mais(pg, 'config', 'integracoes')
             card = pg.locator('#email'); card.scroll_into_view_if_needed()
-            tem(card.inner_text(), 'Desligado.', 'começa desligado')
+            tem(card.inner_text(), 'Lê as faturas em PDF que chegam no e-mail.', 'começa desligado (1.107.0: o que faz, sem «Desligado»)')
             pg.click('#email [data-a="ajuste"][data-k="email"]'); pg.wait_for_timeout(800)
             igual(pg.inner_text('#email .status'), 'ana@exemplo.com', 'a conta de e-mail do Home Assistant')
             pg.fill('#email-de', 'bancoazul.com.br'); pg.press('#email-de', 'Enter'); pg.wait_for_timeout(500)

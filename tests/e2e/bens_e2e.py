@@ -35,7 +35,7 @@ with sync_playwright() as p:
     pg.screenshot(path=f'{SP}/shots/bens-janela.png')
     pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
     ir_mais(pg, 'config', 'integracoes', 800)
-    tem(pg.inner_text('#bens'), 'Ligado: R$ 14.100 em 5 itens.', 'quadro em Mais › Configurações › Integrações')
+    tem(pg.inner_text('#bens'), 'R$ 14.100 em 5 itens do InventarIA no patrimônio.', 'quadro em Mais › Configurações › Integrações (1.107.0: sem «Ligado»)')
     ir_mais(pg, 'invest', espera=500)
     tem(pg.inner_text('#perda-bens'), 'Eletrônicos', 'perda por categoria em Mais › Invest')
     pg.fill('[data-bens-taxa="eletronicos"]', '30'); pg.press('[data-bens-taxa="eletronicos"]', 'Tab'); pg.wait_for_timeout(1200)
