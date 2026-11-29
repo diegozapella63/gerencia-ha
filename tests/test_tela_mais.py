@@ -393,7 +393,7 @@ class TestMaisBancos(TelaMais):
     def test_1_89_campos_de_escolha_fecham_com_o_escolhido(self):
         """1.89.0: nas janelas, todo campo de escolher (os chips, as opções lado a lado, as datas) fecha pelo título, como nos
         outros apps; fechado, o escolhido ao lado (Situação · Pago). O aparelho lembra."""
-        self.abrir_bancos()
+        self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": ""})  # 1.108.0: em Bancos, o + já é o Novo banco
         self.addCleanup(lambda: self.js("(localStorage.removeItem('gerencia.campos'), T.CAMPOS_F = null, true)"))
         self.clicar('#nav [data-a="novo"]')
         self.clicar('#folhas [data-a="lanc-novo"][data-v="despesa"]')
@@ -411,6 +411,14 @@ class TestMaisBancos(TelaMais):
         self.assertEqual(sorted(self.js("JSON.parse(localStorage.getItem('gerencia.campos'))")), ["c:Situação"], "o aparelho lembra")
         self.clicar(sit + ' > .lbl')
         self.assertEqual(self.conta(sit + ' .seg:visible'), 1, "abre de novo num toque")
+
+    def test_1_108_novo_banco_no_fim_e_no_mais_do_meio(self):
+        """PADROES.md: o Novo banco no fim da lista e o Adicionar do meio, aqui, cria um banco."""
+        self.abrir_bancos()
+        self.assertEqual(self.texto('#bancos .btn[data-a="banco"]'), "Novo banco")
+        self.assertEqual(self.pg.get_attribute("#nav .add", "aria-label"), "Novo banco")
+        self.clicar("#nav .add")
+        self.assertEqual(self.folha(), "Novo banco")
 
     def test_cadastrar_banco_com_pessoa_e_cartao(self):
         self.abrir_bancos()
@@ -778,6 +786,18 @@ class TestMaisCaixa(TelaMais):
         self.assertEqual([l["categoria"] for l in d["lancamentos"]], ["", "c-lazer"], "só os dela ficam sem categoria")
         self.assertEqual(d["recorrencias"][0]["categoria"], "", "o fixo também")
         self.assertEqual(self.esperar_aviso("Categoria"), "Categoria apagada")
+
+    def test_1_108_novo_fixo_no_fim_e_no_mais_do_meio(self):
+        """PADROES.md: o Novo fixo no fim da lista dos fixos e o Adicionar do meio, aqui, um fixo (a despesa em Todo mês)."""
+        self.abrir_caixa(base(bancos=BANCOS, recorrencias=FIXOS))
+        self.assertEqual(self.texto('#fixos > .btn[data-a="fixo-novo"]'), "Novo fixo")
+        self.clicar('#fixos [data-a="fixo-novo"]')
+        self.assertEqual(self.texto('.folha [data-a="lf-set"][data-k="repete"].on'), "Todo mês")
+        self.pg.keyboard.press("Escape")
+        self.pg.wait_for_timeout(300)
+        self.assertEqual(self.pg.get_attribute("#nav .add", "aria-label"), "Novo fixo")
+        self.clicar("#nav .add")
+        self.assertEqual(self.texto('.folha [data-a="lf-set"][data-k="repete"].on'), "Todo mês")
 
     def test_fixos_separados_com_o_total_por_mes_e_sem_os_parados(self):
         self.abrir_caixa(base(bancos=BANCOS, recorrencias=FIXOS))

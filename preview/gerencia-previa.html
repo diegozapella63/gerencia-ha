@@ -679,6 +679,9 @@ details summary { list-style-position: inside; }
 /* dois botões do mesmo tamanho, nas mesmas colunas das escolhas de cima (Horizonte) */
 .btns-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .btns-2 .btn { min-height: 44px; padding: 8px 10px; border-radius: 12px; font-size: 14px; }
+/* 1.108.0: Novo benefício e Nova oportunidade ao lado do Ler com IA, numa linha só; sem o ícone onde não cabe */
+.ben-botoes .btn { white-space: nowrap; min-width: 0; }
+@media (max-width: 419px) { .ben-botoes .btn[data-a="ben-novo"] svg, .ben-botoes .btn[data-a="meta-nova"] svg { display: none; } }
 .ia-todos { margin-bottom: 12px; }
 .email-menu { display: grid; gap: 10px; }
 .email-menu-ass { margin: 0 0 14px; }
@@ -2354,7 +2357,7 @@ dialog.ss-wrap::backdrop{background:transparent}
 
 const DEMO = !!window.GERENCIA_DEMO;
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.107.0';
+const VERSAO = '1.108.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -6799,7 +6802,8 @@ function cardFixos() {
     ${rec.length ? `<h3>Recebimentos · ${brl(soma(rec), 0)}</h3>${rec.map(linha).join('')}` : ''}
     ${des.length ? `<h3 style="margin-top:14px">Gastos · ${brl(soma(des), 0)}</h3>${des.map(linha).join('')}` : ''}
     ${anuais.length ? `<h3 style="margin-top:14px">Uma vez por ano</h3>${anuais.map(linha).join('')}` : ''}
-    ${recolhido('fixos-encerrados', 'Encerrados', encerrados.length, encerrados.map(linha).join(''))}</section>`;
+    ${recolhido('fixos-encerrados', 'Encerrados', encerrados.length, encerrados.map(linha).join(''))}
+    <button class="btn out larga" data-a="fixo-novo" style="margin-top:14px">${ic('plus')}Novo fixo</button></section>`;
 }
 function cardIA() {
   const on = iaOn();
@@ -7633,7 +7637,8 @@ function maisBancos() {
     h += `<button class="banco-row" data-a="banco" data-id="${b.id}"><span class="ini" style="--c:${corOk(b.cor) || '#B5B9C2'}">${esc((b.nome || '?').slice(0, 1).toUpperCase())}</span>
       <div class="op-t"><b>${esc(b.nome)}</b><span>${esc(resumoContas(b))}${l.length ? ` · ${plural(l.length, 'investimento', 'investimentos')} · ${brl(v, 0)}` : ''}${(() => { const n = (b.contas || []).reduce((s, c) => s + nBeneficios('conta:' + c.id), 0); return n ? ' · ' + plural(n, 'benefício', 'benefícios') : ''; })()}</span></div>${ic('chev', 'chev')}</button>`;
   }
-  h += `<button class="btn out larga" data-a="banco" style="margin-top:14px">${ic('plus')}Cadastrar banco</button>`;
+  // PADROES.md: Nova <coisa> no fim da lista ("Novo banco"), na largura do cartão
+  h += `<button class="btn out larga" data-a="banco" style="margin-top:14px">${ic('plus')}Novo banco</button>`;
   const sug = BANCOS_COMUNS.filter(n => !d.bancos.some(b => (b.nome || '').toLowerCase() === n.toLowerCase())).slice(0, 10);
   if (sug.length) h += `<div class="ctrl dobra-c" data-dobra="bancos-sug"><div class="lbl">${ic('bank', 'ic-s')}Toque para cadastrar</div><div class="chips">${sug.map(n => `<button class="chip" data-a="banco-sug" data-v="${esc(n)}">${ic('plus', 'ic-s')}${esc(n)}</button>`).join('')}</div></div>`;
   return h + `</section>`;
@@ -8006,8 +8011,8 @@ function maisBeneficios() {
     }).join('');
   };
   h += porOrigem(L);
-  return h + (iaOn() ? `<div class="btns-2 ben-botoes"><button class="btn out" data-a="ben-novo">${ic('plus', 'ic-s')}Cadastrar</button><button class="btn out" data-a="ben-ler">${ic('ia', 'ic-s')}Ler com IA</button></div>`
-    : `<button class="btn out larga" data-a="ben-novo">${ic('plus')}Cadastrar benefício</button>`)
+  return h + (iaOn() ? `<div class="btns-2 ben-botoes"><button class="btn out" data-a="ben-novo">${ic('plus', 'ic-s')}Novo benefício</button><button class="btn out" data-a="ben-ler">${ic('ia', 'ic-s')}Ler com IA</button></div>`
+    : `<button class="btn out larga" data-a="ben-novo">${ic('plus')}Novo benefício</button>`)
     + recolhido('ben-encerrados', 'Encerrados', fora.length, porOrigem(fora)) + '</section>' + cardMetas();
 }
 // Oportunidades: as cadastradas (ou achadas pela IA na leitura) e o próximo nível de cada conta; as que faltam, da mais
@@ -8105,8 +8110,8 @@ function cardMetas() {
   const metas = L.length ? L.map(x => linhaMeta(x.m)).join('') : '<p class="vazio">Nenhuma oportunidade ainda.</p>';
   return `<section class="card" id="metas">${maisCab('trend', 'Oportunidades')}${maisLead(promos ? 'Assinaturas em promoção e o que falta para ganhar mais.' : 'O que falta para ganhar mais: investindo, gastando no cartão ou mudando de plano.')}
     ${promos ? `${promos}<div class="ben-grupo dobra-c" data-dobra="ben-g:metas"><div class="ben-grupo-cab">${ic('trend', 'ic-s')}<b>Para ganhar mais</b>${L.length ? `<span class="fl-val">${L.length}</span>` : ''}</div>${metas}</div>` : metas}
-    ${iaOn() ? `<div class="btns-2 ben-botoes"><button class="btn out" data-a="meta-nova">${ic('plus', 'ic-s')}Cadastrar</button><button class="btn out" data-a="meta-ler">${ic('ia', 'ic-s')}Ler com IA</button></div>`
-    : `<button class="btn out larga" data-a="meta-nova">${ic('plus')}Cadastrar oportunidade</button>`}</section>`;
+    ${iaOn() ? `<div class="btns-2 ben-botoes"><button class="btn out" data-a="meta-nova">${ic('plus', 'ic-s')}Nova oportunidade</button><button class="btn out" data-a="meta-ler">${ic('ia', 'ic-s')}Ler com IA</button></div>`
+    : `<button class="btn out larga" data-a="meta-nova">${ic('plus')}Nova oportunidade</button>`}</section>`;
 }
 // o formulário: o que ganha, como (investindo, gastando no cartão, outro plano), de onde vem e o valor
 let FMETA = null;
@@ -9427,9 +9432,13 @@ const ABAS = [
   ['inicio', 'Agora', 'clock'], ['caixa', 'Caixa', 'fluxo'], ['add', 'Adicionar', 'plus'],
   ['investimentos', 'Invest', 'wallet'], ['mais', 'Mais', 'dots'],
 ];
+function rotuloNovo(n) {
+  const t = S.ui.tab === 'mais' && S.ui.maisTela;
+  return t === 'bancos' ? 'Novo banco' : t === 'beneficios' ? 'Novo benefício' : t === 'caixa' ? 'Novo fixo' : n;
+}
 function pintarNav() {
   $('#nav .in').innerHTML = ABAS.map(([k, n, i]) => k === 'add'
-    ? `<button class="add" data-a="novo" aria-label="${n}"><span class="pill">${ic('plus')}</span></button>`
+    ? `<button class="add" data-a="novo" aria-label="${rotuloNovo(n)}"><span class="pill">${ic('plus')}</span></button>`
     : `<button class="${S.ui.tab === k ? 'on' : ''}" data-a="tab" data-v="${k}" ${S.ui.tab === k ? 'aria-current="page"' : ''}>${ic(i)}${n}</button>`).join('');
 }
 
@@ -9739,12 +9748,18 @@ document.addEventListener('click', ev => {
     case 'mais-volta': irPara('mais'); break;
     case 'dc': case 'dc-cal': case 'dc-mes': case 'dc-meses': case 'dc-ir': dcAcao(a, id, v || ''); break;
     case 'novo':
-      if (S.ui.tab === 'investimentos') abrirInvestimento(null, S.ui.filtro === 'terc' && S.ui.pessoa ? { titular: 'terceiros', terceiro: S.ui.pessoa } : null);
+      // 1.108.0 (PADROES.md: "o Adicionar do meio sabe onde está"): em Mais › Bancos, um banco; em Mais › Benefícios, um benefício
+      if (S.ui.tab === 'mais' && S.ui.maisTela === 'bancos') abrirBanco(null);
+      else if (S.ui.tab === 'mais' && S.ui.maisTela === 'beneficios') abrirBeneficio(null);
+      else if (S.ui.tab === 'mais' && S.ui.maisTela === 'caixa') abrirLancamento(null, { tipo: 'despesa', repete: 'mensal' });
+      else if (S.ui.tab === 'investimentos') abrirInvestimento(null, S.ui.filtro === 'terc' && S.ui.pessoa ? { titular: 'terceiros', terceiro: S.ui.pessoa } : null);
       else if (S.ui.tab === 'caixa') abrirLancamento(null, { tipo: S.ui.cxFiltro === 'entradas' ? 'receita' : 'despesa' });
       else abrirEscolhaNovo();
       break;
     case 'novo-inv': abrirInvestimento(null); break;
     case 'lanc-novo': abrirLancamento(null, { tipo: v === 'receita' ? 'receita' : 'despesa' }); break;
+    // 1.108.0 (PADROES.md: Nova <coisa> no fim da lista): a Nova despesa já em Todo mês
+    case 'fixo-novo': abrirLancamento(null, { tipo: 'despesa', repete: 'mensal' }); break;
     case 'lanc': abrirLancamento(id); break;
     case 'lsel-comecar': lselComecar(); break;
     case 'lsel-fim': lselFim(); break;

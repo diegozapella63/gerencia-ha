@@ -81,6 +81,8 @@ Escolha **Repetir: Parcelado** e o número de parcelas. Cada parcela entra no m�
 
 ### Cartão de crédito
 
+No fim de cada lista do Mais fica o botão de criar mais um: **Novo banco** (Bancos), **Novo fixo** (Caixa, no fim dos fixos), **Novo benefício** e **Nova oportunidade** (Benefícios). Nessas telas, o **+** da barra de baixo faz o mesmo (Novo banco, Novo fixo, Novo benefício).
+
 Em **Mais › Bancos**, diga quem tem conta em cada banco e se a pessoa tem cartão, com o dia em que a fatura fecha e o dia em que vence. Exemplo: Banco Lua, Ana com cartão (fecha dia 3, vence dia 10) e Beto com cartão (fecha dia 28, vence dia 5).
 
 Nas janelas (como a **Nova despesa**), todo campo de escolher fecha num toque no título: **Categoria**, **Data**, **Situação**, **Como pagou**, **Repetir**… Fechado, o escolhido aparece ao lado (**Situação · Pago**). Em **Editar banco**, **Cor**, **Observação** e **Página de ofertas** também fecham num toque no título (fechados, a cor ou o que foi escrito aparece ao lado), como o **Toque para cadastrar** em **Mais › Bancos** e, no investimento, **Banco**, **Tipo**, **Rendimento**, **Vencimento** e **Imagens guardadas**; o aparelho lembra. Cada pessoa tem três abas: **Conta** (o nível, o próximo nível e o **Identificar benefícios**), **Cartões** (débito, crédito com os dias, o nível do cartão, o limite e os adicionais) e **Global** (débito e crédito global). Um ponto na aba mostra que tem algo ligado lá (o cartão de crédito ou um global). O banco cadastrado pelo **+** do Conferir lançamentos, com compras no cartão, já abre em **Cartões**.
@@ -294,7 +296,7 @@ Embaixo dos benefícios, **Oportunidades** mostra o que falta para ganhar mais, 
 - **Gastando**: gastar um valor por mês no cartão (ex.: sala VIP gastando R$ 3 mil por mês). Conta a média das faturas dos 3 meses antes deste, sem o pagamento da própria fatura (um estorno desconta): "faltam R$ 500 · média R$ 2.500". O valor por ano vira por mês.
 - **Outro plano**: um plano mais caro da mesma assinatura (ex.: o de 2 TB por R$ 130 em vez de R$ 110): "+R$ 20,00 por mês".
 - O que já dá fica no fim, com **Já dá**. Sem como saber, a linha diz o porquê (a conta não tem cartão, sem faturas nos últimos 3 meses).
-- **Cadastrar** (sem a IA, **Cadastrar oportunidade**): o que ganha, como (Investindo, Gastando ou Outro plano), a conta, o cartão ou a assinatura, e o valor; embaixo, quanto você tem e quanto falta. Toque numa para mudar ou apagar.
+- **Nova oportunidade**: o que ganha, como (Investindo, Gastando ou Outro plano), a conta, o cartão ou a assinatura, e o valor; embaixo, quanto você tem e quanto falta. Toque numa para mudar ou apagar.
 - **Ler com IA**, ao lado do Cadastrar (aqui e nos Benefícios), e **Identificar benefícios** também acham as oportunidades na página, no print ou no texto do banco ou do plano: elas vêm na conferência, embaixo dos benefícios, em **Oportunidades**. Da página e do texto só entra o que está escrito lá, com o valor no trecho. Numa assinatura, a IA sabe quanto você paga e traz só os planos mais caros.
 - Na **Conversa**, a IA também vê as oportunidades e quanto falta para cada uma.
 

@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.108.0
+
+- No fim de cada lista do Mais, o botão de criar mais um, com o **+**: **Novo banco**, **Novo fixo** (no Caixa, embaixo dos fixos), **Novo benefício** e **Nova oportunidade**.
+- O **+** da barra de baixo sabe onde está: em Bancos cria um banco, no Caixa um fixo e em Benefícios um benefício.
+
 ## 1.107.0
 
 - **Backup na pasta share**: **Criar backup** e **Ver backups** lado a lado. A lista dos backups abre numa janela, com o **Restaurar** de cada um.

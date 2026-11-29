@@ -181,7 +181,7 @@ class TestLerComIA(TelaBen):
 
     def test_texto_conferir_e_cadastrar(self):
         self.abrir_ben([VIP])
-        self.assertEqual(self.textos("#beneficios .ben-botoes .btn"), ["Cadastrar", "Ler com IA"])
+        self.assertEqual(self.textos("#beneficios .ben-botoes .btn"), ["Novo benefício", "Ler com IA"])
         self.clicar('[data-a="ben-ler"]')
         self.assertEqual(self.folha(), "Ler benefícios com IA")
         self.assertTrue(self.js("document.querySelector('[data-a=\"bler-ler\"]').disabled"))
@@ -425,9 +425,16 @@ class TestLerComIA(TelaBen):
         self.ler()
         self.assertEqual([x[1] for x in self.itens()], ["Plano Família"])
 
+    def test_1_108_o_mais_do_meio_cria_um_beneficio(self):
+        """PADROES.md: o Adicionar do meio sabe onde está: em Mais › Benefícios, um benefício novo."""
+        self.abrir_ben(ajustes={"corrigir": True, "ia": False})
+        self.assertEqual(self.pg.get_attribute("#nav .add", "aria-label"), "Novo benefício")
+        self.clicar("#nav .add")
+        self.assertEqual(self.folha(), "Novo benefício")
+
     def test_sem_ia_so_cadastrar(self):
         self.abrir_ben(ajustes={"corrigir": True, "ia": False})
-        self.assertEqual(self.textos("#beneficios > .btn"), ["Cadastrar benefício"])
+        self.assertEqual(self.textos("#beneficios > .btn"), ["Novo benefício"])
         self.assertEqual(self.conta('[data-a="ben-ler"]'), 0)
 
 
@@ -485,7 +492,7 @@ class TestOportunidades(TelaBen):
         self.abrir_metas(bancos=BANCOS)
         self.assertEqual(self.texto("#metas .vazio"), "Nenhuma oportunidade ainda.")
         # 1.62.0: Cadastrar e Ler com IA lado a lado, como nos Benefícios; a leitura é a mesma, com o título das oportunidades
-        self.assertEqual(self.textos("#metas .ben-botoes .btn"), ["Cadastrar", "Ler com IA"])
+        self.assertEqual(self.textos("#metas .ben-botoes .btn"), ["Nova oportunidade", "Ler com IA"])
         med = self.js("[...document.querySelectorAll('#metas .ben-botoes .btn')].map(b => [Math.round(b.getBoundingClientRect().top), Math.round(b.getBoundingClientRect().width), b.offsetHeight])")
         self.assertTrue(med[0] == med[1], f"do mesmo tamanho, na mesma linha ({med})")
         self.clicar('#metas [data-a="meta-ler"]')
@@ -496,7 +503,7 @@ class TestOportunidades(TelaBen):
         self.js("(T.fecharFolha(), true)")
         self.abrir_metas(bancos=BANCOS, ajustes={"corrigir": True, "ia": False})
         self.assertEqual(self.texto("#metas .vazio"), "Nenhuma oportunidade ainda.")
-        self.assertEqual(self.textos("#metas > .btn"), ["Cadastrar oportunidade"])
+        self.assertEqual(self.textos("#metas > .btn"), ["Nova oportunidade"])
 
     def test_cadastrar_editar_e_apagar(self):
         self.abrir_metas(bancos=BANCOS)
