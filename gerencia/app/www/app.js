@@ -4,7 +4,7 @@
 
 const DEMO = !!window.GERENCIA_DEMO;
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.112.0';
+const VERSAO = '1.113.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -7255,11 +7255,12 @@ function pintarLado() {
   // com um banco ou uma pessoa aberta, só ele fica marcado (como a lista aberta no ResolvIA)
   const naCarteira = tab === 'investimentos' && u.invModo === 'carteira';
   const itemAberto = naCarteira && ((u.banco && u.filtro === 'todos') || (u.filtro === 'terc' && u.pessoa && !u.banco));
-  const link = (k, n, i, extra = '') => `<button class="side-link" data-a="tab" data-v="${k}"${tab === k && !(k === 'investimentos' && itemAberto) ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${extra}</button>`;
+  // 1.113.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
+  const link = (k, n, i, extra = '') => `<button class="side-link" data-a="tab" data-v="${k}" data-caminho="/${k === 'inicio' ? 'agora' : k}"${tab === k && !(k === 'investimentos' && itemAberto) ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${extra}</button>`;
   const nAtr = temCaixa() ? memo('nAtr', () => { avisosCaixa(hoje()); return S.nAtrasadas || 0; }) : 0;
   let h = `<div class="side-brand">${iconeApp()}Gerenc<span>IA</span></div><nav class="side-nav" aria-label="Seções">
     ${link('inicio', 'Agora', 'clock')}
-    ${d.investimentos.length ? `<button class="side-link" data-a="buscar">${ic('search')}<span>Buscar</span><kbd aria-hidden="true">/</kbd></button>` : ''}
+    ${d.investimentos.length ? `<button class="side-link" data-a="buscar" data-caminho="/buscar">${ic('search')}<span>Buscar</span><kbd aria-hidden="true">/</kbd></button>` : ''}
     ${link('caixa', 'Caixa', 'fluxo', nAtr ? `<span class="side-badge" title="${plural(nAtr, 'conta atrasada', 'contas atrasadas')}">${nAtr}</span>` : '')}
     ${link('investimentos', 'Investimentos', 'wallet')}
     ${link('mais', 'Mais', 'dots')}</nav>`;
@@ -7269,7 +7270,7 @@ function pintarLado() {
   if (bancos.length) {
     h += `<div class="side-h"><span>Bancos</span><small>${bancos.length}</small></div><div class="side-lista">${bancos.map(([id, v]) => {
       const b = bancoDe(id), on = naCarteira && u.banco === (id || '-') && u.filtro === 'todos';
-      return `<button class="side-item" data-a="lado-banco" data-v="${esc(id || '-')}"${on ? ' aria-current="page"' : ''}><span class="side-tile" style="--c:${corOk(b?.cor) || 'var(--c0)'}">${esc((b?.nome || '?').slice(0, 1).toUpperCase())}</span><span class="sl-nome">${esc(b?.nome || 'Sem banco')}</span><span class="sl-num">${compacto(v)}</span></button>`;
+      return `<button class="side-item" data-a="lado-banco" data-v="${esc(id || '-')}" data-caminho="/banco/${encodeURIComponent(id || '-')}"${on ? ' aria-current="page"' : ''}><span class="side-tile" style="--c:${corOk(b?.cor) || 'var(--c0)'}">${esc((b?.nome || '?').slice(0, 1).toUpperCase())}</span><span class="sl-nome">${esc(b?.nome || 'Sem banco')}</span><span class="sl-num">${compacto(v)}</span></button>`;
     }).join('')}</div>`;
   }
   const ps = pessoas();
@@ -7277,7 +7278,7 @@ function pintarLado() {
     h += `<div class="side-h"><span>De terceiros</span><small>${ps.length}</small></div><div class="side-lista">${ps.map(p => {
       const v = d.investimentos.filter(i => i.titular === 'terceiros' && dono(i) === p).reduce((s2, i) => s2 + valorHoje(i), 0);
       const on = naCarteira && u.filtro === 'terc' && u.pessoa === p && !u.banco;
-      return `<button class="side-item" data-a="pessoa" data-v="${esc(p)}"${on ? ' aria-current="page"' : ''}><span class="side-tile terc">${esc(p.slice(0, 1).toUpperCase())}</span><span class="sl-nome">${esc(p)}</span><span class="sl-num">${compacto(v)}</span></button>`;
+      return `<button class="side-item" data-a="pessoa" data-v="${esc(p)}" data-caminho="/pessoa/${esc(encodeURIComponent(p))}"${on ? ' aria-current="page"' : ''}><span class="side-tile terc">${esc(p.slice(0, 1).toUpperCase())}</span><span class="sl-nome">${esc(p)}</span><span class="sl-num">${compacto(v)}</span></button>`;
     }).join('')}</div>`;
   }
   h += `<p class="side-foot">GerencIA ${VERSAO}${DEMO ? ' · prévia' : ''}</p>`;
@@ -8499,6 +8500,19 @@ function irRotaHA() {
   else if (r === '/agora') { if (FOLHA) fecharFolha(); irPara('inicio'); }
   else if (r === '/beneficios') { if (FOLHA) fecharFolha(); irPara('mais', null, 'beneficios'); }
   else if (r === '/promocoes') { if (FOLHA) fecharFolha(); irPara('mais', 'metas', 'beneficios'); }  // 1.64.0: o aviso no celular
+  // 1.113.0: as telas da barra lateral (a aba nova do botão do meio do mouse)
+  else if (['/caixa', '/investimentos', '/mais'].includes(r)) { if (FOLHA) fecharFolha(); irPara(r.slice(1)); }
+  else if (r === '/buscar') { if (FOLHA) fecharFolha(); irBuscar(); }
+  else {
+    const m = /^\/(banco|pessoa)\/(.+)$/.exec(r);
+    if (!m) return;
+    let v = m[2];
+    try { v = decodeURIComponent(v); } catch (e) { /* como veio */ }
+    if (FOLHA) fecharFolha();
+    if (m[1] === 'banco') Object.assign(S.ui, { invModo: 'carteira', filtro: 'todos', pessoa: null, banco: v, busca: '' });
+    else Object.assign(S.ui, { filtro: 'terc', pessoa: v, banco: null, invModo: 'carteira' });
+    irPara('investimentos');
+  }
 }
 if (window.parent !== window && !DEMO) {
   window.addEventListener('message', e => {
@@ -8523,6 +8537,7 @@ if (window.GERENCIA_TESTE === true) {
 iniciar();
 // 1.111.0: o Tab preso na janela de cima e as setas nas escolhas, no computador (o teclas.js, o mesmo em todos os apps)
 if (window.dobrarTudo) window.dobrarTudo.observar(document); // 1.112.0: o Abrir tudo e o Fechar tudo
+if (window.abaNova) window.abaNova.ligar(document); // 1.113.0: a tela numa aba nova pelo botão do meio do mouse
 if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#folhas .folha, .sair-caixa', grupos: '.chips, .seg, .imp-tiles, .escolhas, .cores, [role=radiogroup], [role=group]', adicionar: '#nav [data-a="novo"]' });
 })();
 

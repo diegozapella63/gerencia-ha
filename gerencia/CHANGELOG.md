@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.113.0
+
+- No computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela numa aba nova, dentro do Home Assistant. O clique comum continua no app.
+
 ## 1.112.0
 
 - **Abrir tudo e Fechar tudo** nas Configurações: um toque fecha ou abre todos os cartões.

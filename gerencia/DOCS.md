@@ -499,3 +499,5 @@ Para abrir o GerencIA direto da tela inicial do celular (Android), sem passar pe
 ## Avisos
 
 Projeções usam os índices de hoje mantidos no período, e a previsão do caixa usa os fixos, parcelas e médias lançados. São estimativas, não promessas.
+
+**Aba nova pela barra lateral**: no computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela numa aba nova do navegador, dentro do Home Assistant.
