@@ -4,7 +4,7 @@
 
 const DEMO = !!window.GERENCIA_DEMO;
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.109.3';
+const VERSAO = '1.109.4';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -4505,7 +4505,7 @@ function cardMemoria() {
     ${maisLead('Uma memória só, da casa, compartilhada por todos os apps: o que você escreve aqui a IA lembra em toda conversa, em qualquer um deles.')}
     <div class="campo"><label class="lbl" for="mem-texto">${ic('edit', 'ic-s')}O que lembrar</label>
       <textarea id="mem-texto" class="inp" rows="1" maxlength="240" placeholder="Padaria é sempre da categoria Alimentação"></textarea></div>
-    <button class="btn pri larga mem-salvar" data-a="mem-add">${ic('check', 'ic-s')}Salvar</button>
+    <button class="btn pri larga mem-salvar" data-a="mem-add">${ic('plus', 'ic-s')}Adicionar na memória</button>
     ${!m ? '<p class="painel-lead mem-vazio">Carregando…</p>' : lista.length ? `<div class="mem-lista">${lista.map(x => `<div class="senha-l"><span><b>${esc(x.texto)}</b><small>${esc(quando(x))}</small></span>
       <button class="icbtn" data-a="mem-del" data-v="${esc(x.id)}" aria-label="Apagar">${ic('trash')}</button></div>`).join('')}</div>` : ''}
   </section>`;

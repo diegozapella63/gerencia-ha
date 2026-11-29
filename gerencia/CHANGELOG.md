@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.109.4
+
+- Na **Memória da IA**, o botão se chama **Adicionar na memória**, com o +, como em todos os apps.
+
 ## 1.109.3
 
 - O **Voltar** do celular durante a gravação, ou com o menu do clipe aberto, não sai mais do app no segundo toque: o primeiro para a gravação ou fecha o menu, e o segundo fecha a janela.
