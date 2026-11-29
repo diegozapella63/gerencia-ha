@@ -217,3 +217,5 @@ Respostas curtas, em português. Ao terminar uma mudança: o que mudou, a versã
 1.111.1 (o dono, ao tirar o Novo bloco do MemorIA: "O + da barra também cria nessas telas. Tiro de todas?" "Sim"): sem o `fixo-novo` no `cardFixos`; o Novo banco (`maisBancos`) e o Novo benefício (`maisBeneficios`, `novoBen`) só com a lista vazia; com a IA, o Ler com IA na largura. A Nova oportunidade e a Nova categoria ficam (o + não cria essas). Os testes que tocavam nesses botões mudam no fechamento.
 
 1.111.2 (o dono, com o print do rodapé do Mais: "Que explicação inútil é essa no rodapé?"; "Coloca a versão e objetivo e não coisas técnicas"; "Isso já não é até em nossos padrões?"): o `maisPe` com a versão e a linha do Sobre, só no `menuMais` (saiu das telas do Mais e das Configurações).
+
+1.111.3 (o dono, com o print de uma janela: "Esses botões de cores iguais quebram, os botões de adicionar/salvar devem ficar com outra cor, verde talvez, isso vale para todos os apps, pega um verde padrão que não tenha nas cores dos temas"): o `.btn.pri` em `#1e8e3e` com o texto branco (`var(--acao, #1e8e3e)`), fora da paleta; o PADROES.md diz isso em «A cor só no que importa».

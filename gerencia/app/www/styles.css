@@ -284,7 +284,8 @@ svg { display: block; }
   padding: 12px 18px; border-radius: var(--r-ctl); font: 500 15px/1.2 var(--font);
   border: 1.5px solid var(--line-2); background: transparent; color: var(--text); text-decoration: none;
 }
-.btn.pri { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600; }
+/* PADROES.md (o dono: "os botões de adicionar/salvar devem ficar com outra cor, verde talvez… um verde padrão que não tenha nas cores dos temas"): a ação principal em verde, as escolhas na cor do app */
+.btn.pri { background: var(--acao, #1e8e3e); border-color: transparent; color: #fff; font-weight: 600; }
 /* 1.109.2 (PADROES.md, «A cor só no que importa»): um botão cheio na cor do app por cartão; os outros com o contorno na cor
    das linhas e o texto na cor do texto */
 .btn.out { background: transparent; border: 1.5px solid var(--line-2); color: var(--text); }
