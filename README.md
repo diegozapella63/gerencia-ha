@@ -29,20 +29,21 @@ A primeira instalação leva alguns minutos, porque o app é montado no próprio
 
 ## O que tem
 
-- **Agora** com um placar de plaquinhas que viram, como num painel de cotações, na cor do app: o seu patrimônio (investimentos e bens) e quanto rende por mês, com o caixa do mês, as dicas e os avisos logo abaixo.
+- **Agora** com um placar de plaquinhas que viram, como num painel de cotações, na cor do app: o seu patrimônio (investimentos e bens) e quanto rende por mês, com o caixa do mês, o gasto previsto no mês, as dicas e os avisos logo abaixo.
 - **Caixa do mês**: quanto entrou, quanto saiu, o que falta pagar e o saldo previsto para o fim do mês.
-- **Recebimentos e despesas** com categoria, conta e cartão de cada pessoa, e o **Selecionar** para mudar ou apagar vários de uma vez.
+- **Recebimentos e despesas** com categoria, conta e cartão de cada pessoa, e o **Selecionar** para mudar ou apagar vários de uma vez. A categoria vem sozinha, pelo que a casa costuma lançar. O **Agrupar por** junta por data, categoria, conta ou situação.
 - **Fixos** todo mês ou todo ano, com valor padrão: o salário pode vir maior ou menor num mês sem mudar o padrão.
 - **Salário bruto** com impostos na fonte e descontos (como o plano de saúde), preenchido pelo **Ler recibo** com IA.
 - **Cartão de crédito**: compras, parcelas e fixos entram no mês em que a fatura vence, também nos gráficos dos próximos meses.
-- **Bancos com contas por pessoa**: "Banco Lua: Ana com cartão (fecha dia 3, vence dia 10) e Beto com cartão (fecha dia 28, vence dia 5)".
+- **Bancos com contas por pessoa**: "Banco Lua: Ana com cartão (fecha dia 3, vence dia 10) e Beto com cartão (fecha dia 28, vence dia 5)". No cartão global, a cotação do dia do dólar, do euro ou da libra, pelo Banco Central.
 - **Fluxo de caixa** mês a mês, com entradas, saídas, o que sobrou, saldo e previsão do dia a dia.
 - **Categorias** de gastos e de recebimentos.
 - **Investimentos** com rendimento no padrão de mercado (% do CDI, CDI +, prefixado, IPCA +, Selic +, poupança) e índices do Banco Central.
+- **Cotações da B3**: com o código na bolsa e a quantidade, o valor das ações e dos fundos imobiliários se atualiza sozinho.
 - **Aplicar mais** e **Transferir** entre investimentos, e **Atualizar saldos** de vários de uma vez, por uma lista ou um print.
 - **Meu ou de terceiros**: de quem é cada dinheiro, com o total por pessoa.
 - **Evolução projetada** de 1 a 50 anos, com desconto de IR e valor em dinheiro de hoje. O aporte por mês vem das contas a pagar do tipo **Aporte**, o compromisso de aplicar todo mês.
-- **Bens da casa**: com o [InventarIA](https://github.com/diegozapella63/inventario-ha), os itens entram no patrimônio, perdendo valor por categoria. Um carro ou um imóvel, seu ou de terceiros, entra como investimento do tipo **Bens**.
+- **Bens da casa**: com o [InventarIA](https://github.com/diegozapella63/inventario-ha) e o **Somar os bens** ligado, os itens entram no patrimônio, perdendo valor por categoria. Um item vendido lá pode virar um recebimento aqui. Um carro ou um imóvel, seu ou de terceiros, entra como investimento do tipo **Bens**.
 - **Leitura por IA**: fatura em PDF, print, foto de papel (também pela câmera, no **Digitalizar com IA**) ou texto do WhatsApp viram lançamentos, e print do banco vira investimento. Você confere tudo antes de lançar.
 - **Falar**: o microfone no alto de cada tela. Fale os gastos e recebimentos; o Home Assistant transcreve e a IA separa os lançamentos para você conferir.
 - **Conversar com a IA**: o balão ao lado do microfone. Pergunte sobre o que está na tela ou sobre o seu dinheiro, ou peça para lançar, pagar uma conta ou atualizar um saldo: a IA mostra e você confirma. A **Memória da IA** é uma só, da casa, compartilhada por todos os apps da família.
@@ -51,15 +52,17 @@ A primeira instalação leva alguns minutos, porque o app é montado no próprio
 - **Oportunidades de investimento**: as taxas do Tesouro Direto e as ofertas dos bancos que você cadastrou (a IA lê a página de ofertas de cada um), comparadas com o que você já tem, com aviso no celular no horário escolhido, e as **assinaturas em promoção** (vídeo, música e jogos) que funcionam nos aparelhos da casa.
 - **Benefícios** dos cartões e planos (salas VIP, créditos, vantagens): quanto ainda resta no período. A IA lê o regulamento, um print ou a página oficial e cadastra. As **milhas** de cada pessoa: o saldo de hoje, o que vence, o próximo nível e o que já dá para trocar.
 - **Faturas por e-mail**: com a integração IMAP do Home Assistant, as faturas, recibos e assinaturas em PDF que chegam por e-mail aparecem na Agora para conferir. Cada remetente pode virar **Nunca considerar**, **É um fixo** ou **Novo fixo**.
+- **Conta de luz pelo consumo**: o fixo da luz acompanha o medidor de energia do Home Assistant, com o valor até hoje e a projeção do mês.
+- **Avisos no celular** (cada um com a sua chave): uma dica de economia nova, uma fatura do e-mail pronta para conferir, as oportunidades de investimento e as assinaturas em promoção.
 - **PDF com senha**: as senhas das faturas ficam guardadas aqui e abrem as próximas sozinhas.
-- **CorrerIA**: com o [CorrerIA](https://github.com/diegozapella63/CorrerIA-ha), as finanças no WhatsApp e em qualquer IA com MCP (perguntar, lançar, pagar, atualizar saldos, conferir as faturas do e-mail, os benefícios e as oportunidades) e nas **Rondas** das finanças, do mês e do patrimônio.
+- **CorrerIA**: com o [CorrerIA](https://github.com/diegozapella63/CorrerIA-ha), as finanças no WhatsApp e em qualquer IA com MCP (perguntar, lançar, pagar, atualizar saldos, conferir as faturas do e-mail, os benefícios e as oportunidades) e nas **Rondas** das finanças, do mês e do patrimônio. As contas de hoje aparecem nos **Gráficos** do CorrerIA, e o saldo do mês num quadro de lá.
 - **Imagens** nos investimentos (comprovante, print do banco).
 - **Sensores** no Home Assistant, se quiser: patrimônio, seu dinheiro, de terceiros, rendimento, saldo em caixa, entradas e saídas do mês, bens, uso da IA, a próxima conta, a conta vencida e a fatura de cada cartão (com o uso do limite).
-- **Contas no CronologIA**: com o [CronologIA](https://github.com/diegozapella63/cronologia-ha) instalado, as contas a pagar e as faturas aparecem na agenda, com o **Paguei** que dá baixa aqui. A ligação é automática.
+- **Contas no CronologIA**: com o [CronologIA](https://github.com/diegozapella63/cronologia-ha) instalado, as contas a pagar e as faturas aparecem na agenda, com o **Paguei** que dá baixa aqui. Liga em **Mais › Configurações › Integrações**.
 - **Mais**, um menu: Bancos, Caixa (fixos, categorias e dicas), Invest (índices, oportunidades e perda de valor dos bens), Benefícios, Relatório de patrimônio (com **Baixar PDF**), Configurações e Sobre, na mesma ordem dos outros apps da família.
 - **Tema claro e escuro** (escolhido em cada aparelho) e **Cor do dia**: a cor do app muda todo dia, ou fica a que você escolher entre as 12 cores da família.
 - **No computador**, uma barra lateral com as seções, os bancos e as pessoas, as telas em duas colunas e as janelas no meio da tela, como nos outros apps.
-- **Backup** em `share/gerencia`, exportação em CSV, JSON e ZIP, relatório e versões anteriores.
+- **Dados**: exportação em CSV, JSON e ZIP, backup em `share/gerencia`, importar, versões anteriores e começar do zero.
 
 Mais detalhes em [gerencia/DOCS.md](gerencia/DOCS.md).
 
