@@ -1190,7 +1190,7 @@ details summary { list-style-position: inside; }
   body { padding-left: var(--side-w); }
   #lado {
     display: flex; flex-direction: column; gap: 2px; position: fixed; inset: 0 auto 0 0; z-index: 30; width: var(--side-w);
-    padding: 22px 14px 18px; overflow-y: auto; border-right: 1px solid var(--line); background: var(--bg); scrollbar-width: thin;
+    padding: 22px 14px 18px; overflow-y: auto; border-right: 1px solid var(--line); background: var(--bg);
   }
   #nav { display: none; }
   #app { max-width: 1040px; padding: 28px 40px 72px; }
@@ -1861,6 +1861,19 @@ input[readonly] { opacity: .8; }
 input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
 input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; flex: none; width: 36px; height: 36px; margin: -8px -10px -8px 4px; opacity: 1; pointer-events: auto; cursor: pointer; background: var(--muted); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / 18px 18px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / 18px 18px no-repeat; }
 .busca input::-webkit-search-cancel-button { display: none; }
+/* 1.116.1 (o dono: "esses scrolls dos apps são muito feios, não tem como melhorar?"; o PADROES.md, «Rolagem fina»): no
+   computador (o mouse), toda rolagem fina, sem as setas, a barra na cor do texto bem clara e o fundo transparente; no
+   celular, a do aparelho. Nada de scrollbar-width fora do @supports: no Chrome, ele passa por cima destas e as setas
+   voltam. O que rola sem barra de propósito continua sem ela. */
+@media (hover: hover) and (pointer: fine) {
+  *::-webkit-scrollbar { width: 10px; height: 10px; }
+  *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
+  *::-webkit-scrollbar-thumb { background: color-mix(in srgb, currentColor 22%, transparent); border: 3px solid transparent; border-radius: 99px; background-clip: padding-box; }
+  *::-webkit-scrollbar-button { display: none; }
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, currentColor 25%, transparent) transparent; }
+  }
+}
 
 </style>
 <main id="app" aria-live="polite"></main>
@@ -2659,7 +2672,7 @@ dialog.ss-wrap::backdrop{background:transparent}
 
 const DEMO = !!window.GERENCIA_DEMO;
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.116.0';
+const VERSAO = '1.116.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];

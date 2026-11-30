@@ -44,7 +44,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.116.0"
+VERSAO = "1.116.1"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -805,6 +805,8 @@ if(typeof m==='boolean')document.documentElement.setAttribute('data-theme',m?'da
 @font-face{{font-family:Barlow;font-weight:600;src:url(fonts/barlow-600.woff2) format("woff2")}}
 @font-face{{font-family:"Barlow Condensed";font-weight:700;src:url(fonts/barlow-condensed-700.woff2) format("woff2")}}
 *{{box-sizing:border-box}}
+/* 1.116.1 (o PADROES.md, «Rolagem fina»): no computador, a rolagem fina, sem as setas, na cor do texto bem clara; no celular, a do aparelho */
+@media (hover:hover) and (pointer:fine){{*::-webkit-scrollbar{{width:10px;height:10px}}*::-webkit-scrollbar-track,*::-webkit-scrollbar-corner{{background:transparent}}*::-webkit-scrollbar-thumb{{background:color-mix(in srgb,currentColor 22%,transparent);border:3px solid transparent;border-radius:99px;background-clip:padding-box}}*::-webkit-scrollbar-button{{display:none}}@supports not selector(::-webkit-scrollbar){{*{{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,currentColor 25%,transparent) transparent}}}}}}
 body{{font:15px/1.45 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:var(--bg);margin:0;padding:20px 16px 48px}}
 main{{max-width:860px;margin:0 auto}}
 .filtro{{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--seg);border:1px solid var(--linha);margin:0 0 8px}}
