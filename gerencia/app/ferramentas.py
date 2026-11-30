@@ -133,6 +133,12 @@ FERRAMENTAS = [
                   "benefícios (o que falta para o próximo nível ou para ganhar mais). "
                   "Use para \"quantas salas VIP eu tenho?\", \"minhas milhas vencem?\".",
      "entrada": _obj({})},
+    # 1.117.0 (o dono, ao quadro Metas do CorrerIA: "Sim, cria"): o andamento de cada oportunidade dos benefícios, em números
+    {"nome": "metas", "titulo": "Metas dos benefícios", "grava": False,
+     "descricao": "Mais › Benefícios › Oportunidades: o que falta para ganhar mais (investindo na conta, gastando no cartão, mudando "
+                  "de plano, o próximo nível das milhas), cada uma com quanto tem, quanto pede, quanto falta, a porcentagem e se já dá. "
+                  "Use para \"quanto falta para a sala VIP?\", \"já dá a anuidade grátis?\".",
+     "entrada": _obj({})},
     {"nome": "oportunidades", "titulo": "Oportunidades de investimento e assinaturas em promoção", "grava": False,
      "descricao": "Mais › Oportunidades: os títulos do Tesouro Direto e as ofertas das páginas dos bancos cadastrados, com o equivalente "
                   "em CDB, se passam do que a casa quer e como ficam perto dos investimentos dela (as que passam primeiro); e as "
@@ -1597,6 +1603,30 @@ def texto_arquivo_lido(o_que, r):
 
 
 MAX_METAS = 100
+SEM_COMO = {"origem": "a conta ou o fixo de onde vem saiu", "cartao": "a conta não tem cartão", "faturas": "ainda sem faturas do cartão"}
+
+
+def _metas(d, hoje):
+    """1.117.0: as oportunidades de Mais › Benefícios (as cadastradas, o próximo nível das contas e o das milhas) com o
+    andamento de cada uma: o calc.progresso_meta, o mesmo da tela. {metas: [{id, ganha, tipo, pede, tem, falta, pct, ja,
+    periodo?, plano?, programa?, sem_como_saber?}]}; o gasto e o plano por ano viram por mês, como na tela."""
+    ms = [m for m in d.get("metas", []) if isinstance(m, dict)] + calc.metas_conta(d) + calc.metas_milhas(d, hoje)
+    mil = {b.get("id"): b for b in d.get("beneficios", []) if isinstance(b, dict) and b.get("id")}
+    out = []
+    for m in ms[:60]:
+        pr = calc.progresso_meta(m, d, hoje)
+        it = {"id": m.get("id"), "ganha": str(m.get("ganha") or ""), "tipo": m.get("tipo"), "pede": pr["pede"], "tem": pr["tem"], "falta": pr["falta"],
+              "pct": pr["pct"], "ja": pr["ja"]}
+        if m.get("tipo") == "milhas":
+            it["programa"] = str(mil.get(m.get("milhas"), {}).get("nome") or "")
+        elif m.get("tipo") in ("gasto", "plano"):
+            it["por"] = "mês"
+        if m.get("plano"):
+            it["plano"] = m["plano"]
+        if pr["sem"]:
+            it["sem_como_saber"] = SEM_COMO.get(pr["sem"], pr["sem"])
+        out.append(it)
+    return _json({"metas": out})
 
 
 def _meta(d, v):
@@ -2308,6 +2338,8 @@ def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None):
         return _cadastros(d), False
     if nome == "beneficios":
         return texto_beneficios(d, hoje), False
+    if nome == "metas":
+        return _metas(d, hoje), False
     if nome.endswith("_email") or nome in ("agora", "oportunidades", "dicas", "cambio", "conta_de_luz", "ler_arquivo", "conferir_agora", "fazer_backup", "dispensar_dica"):  # ficam com o server.py (as faturas do e-mail, as páginas lidas)
         raise LookupError(f"{nome}: só pelo servidor.")
     if nome == "regra_remetente" and a.get("acao") is None and not a.get("de"):

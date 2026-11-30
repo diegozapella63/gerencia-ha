@@ -30,7 +30,7 @@ Na primeira vez, a Agora mostra **Vamos começar**: cadastrar o salário e os ga
   - **Bancos**: bancos, quem tem conta em cada um, quem tem cartão de débito e de crédito (também os globais, com a moeda) e o nível da conta e do cartão.
   - **Caixa**: fixos, categorias e dicas de economia.
   - **Invest**: índices de mercado, oportunidades de investimento e, com bens, a perda de valor por categoria.
-  - **Benefícios**: salas VIP, créditos e vantagens dos seus planos e cartões, com o que resta e quando renova, e as oportunidades: o que falta para ganhar mais.
+  - **Benefícios**: salas VIP, créditos e vantagens dos seus planos e cartões, com o que resta e quando renova, e as oportunidades: o que falta para ganhar mais (a IA e o CorrerIA também leem quanto falta para cada uma).
   - **Relatório de patrimônio**: investimentos e bens por dono, e investimentos por banco, com **Todos**, **Meus** ou **De terceiros** no alto e o botão **Baixar PDF**.
   - **Configurações**, em abas:
     - *Integrações*, nesta ordem (a mesma dos outros apps): contas no CronologIA, bens no InventarIA, CorrerIA (WhatsApp e qualquer IA com MCP), **IA** (com a chave **Usar IA** e a IA de cada uso), uso da IA, faturas por e-mail, senhas dos PDFs e sensores no Home Assistant.

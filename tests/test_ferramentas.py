@@ -41,7 +41,7 @@ class TestLista(unittest.TestCase):
     def test_formato_do_contrato(self):
         fs = F.lista()
         nomes = [f["nome"] for f in fs]
-        self.assertEqual(nomes, ["resumo", "agora", "lancamentos", "comparar_meses", "fora_do_padrao", "previsao_mes", "conta_de_luz", "cambio", "projecao", "contas_a_pagar", "investimentos", "cadastros", "faturas_do_email", "beneficios", "oportunidades", "dicas", "ler_arquivo", "conferir_agora", "fazer_backup", "lancar",
+        self.assertEqual(nomes, ["resumo", "agora", "lancamentos", "comparar_meses", "fora_do_padrao", "previsao_mes", "conta_de_luz", "cambio", "projecao", "contas_a_pagar", "investimentos", "cadastros", "faturas_do_email", "beneficios", "metas", "oportunidades", "dicas", "ler_arquivo", "conferir_agora", "fazer_backup", "lancar",
                                  "editar_lancamento", "alterar_lancamentos", "apagar_lancamento", "marcar_pago", "atualizar_investimento",
                                  "transferir_investimento", "apagar_investimento", "novo_investimento",
                                  "ajustar_saldo", "lancar_fatura_do_email", "ignorar_fatura_do_email", "editar_fixo", "encerrar_fixo",
@@ -55,7 +55,7 @@ class TestLista(unittest.TestCase):
             self.assertIsInstance(f["apaga"], bool)
         self.assertEqual([f["nome"] for f in fs if f["apaga"]], ["apagar_lancamento", "transferir_investimento", "apagar_investimento", "encerrar_fixo", "editar_beneficio",
                                                                  "editar_meta", "editar_categoria", "regra_remetente"])
-        self.assertEqual([f["nome"] for f in fs if not f["grava"]], nomes[:17])
+        self.assertEqual([f["nome"] for f in fs if not f["grava"]], nomes[:18])
         json.dumps(fs)  # vai como JSON
 
     def test_desconhecida(self):
@@ -479,6 +479,13 @@ class TestNovas1104(unittest.TestCase):
         self.assertTrue(t.endswith("4 telas: com R$ 45,00 no plano Família por ano."), t)
         self.assertEqual(self.d["metas"][2]["origem"], "fixo:r9")
         self.assertIn("Sala VIP ilimitada", chamar("beneficios", {}, self.d)[0], "aparece no que a IA lê")
+        # 1.117.0 (o dono, ao quadro Metas do CorrerIA: "Sim, cria"): o andamento de cada uma, em números
+        ms = json.loads(chamar("metas", {}, self.d)[0])["metas"]
+        sala = next(x for x in ms if x["ganha"] == "Sala VIP ilimitada")
+        self.assertEqual((sala["tipo"], sala["pede"], sala["ja"]), ("investido", 50000.0, False))
+        self.assertEqual(round(sala["pede"] - (sala["tem"] or 0), 2), sala["falta"])
+        tela = next(x for x in ms if x["ganha"] == "4 telas")
+        self.assertEqual((tela["pede"], tela["por"], tela["plano"]), (3.75, "mês", "Família"), "o plano por ano vira por mês, como na tela")
         self.erro("nova_meta", {"tipo": "plano", "origem": "Banco Azul", "valor": 45, "ganha": "x"}, "o nome de um fixo")
         self.erro("nova_meta", {"tipo": "investido", "origem": "Banco Roxo", "valor": 45, "ganha": "x"}, "o nome de um banco")
         self.erro("nova_meta", {"tipo": "outro", "origem": "Banco Azul", "valor": 45, "ganha": "x"}, "investido, gasto ou plano")
@@ -706,7 +713,7 @@ class TestNovas190(unittest.TestCase):
         self.assertIn("Nenhum investimento passa do que a casa quer agora.", t)
         self.assertIn("pedem o Usar IA ligado", t)
         self.assertTrue(t.endswith("O Tesouro Direto ainda não foi lido."))
-        self.assertEqual([f["nome"] for f in F.lista() if not f["grava"]][-4:], ["beneficios", "oportunidades", "dicas", "ler_arquivo"])
+        self.assertEqual([f["nome"] for f in F.lista() if not f["grava"]][-5:], ["beneficios", "metas", "oportunidades", "dicas", "ler_arquivo"])
 
 
 class TestAlterarLancamentos(unittest.TestCase):

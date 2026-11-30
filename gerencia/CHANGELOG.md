@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.117.0
+
+- A IA e o CorrerIA leem o andamento das **oportunidades** dos Benefícios: quanto falta para ganhar cada uma, a porcentagem e se já dá. Com isso, o CorrerIA 1.78.0 tem o quadro **Metas**.
+
 ## 1.116.1
 
 - No computador, a barra de rolagem ficou fina e discreta, sem as setas, na cor do tema.
