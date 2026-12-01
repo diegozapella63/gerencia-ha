@@ -126,7 +126,7 @@ class TestCadastro(TelaBen):
         self.esperar()
         b = self.dados()["beneficios"][0]
         self.assertEqual((b["tipo"], b["moeda"], b["total"], b["renova"]), ("saldo", "USD", 100, "mes"))
-        self.clicar('[data-a="ben-novo"]')
+        self.clicar("#nav .add")  # 1.111.1: com benefícios, o Novo benefício sai do fim da lista; o + da barra cria
         self.preencher("#fben-nome", "Seguro viagem")
         self.clicar('#folhas [data-a="fben-seg"][data-k="tipo"][data-v="vantagem"]')
         self.assertEqual(self.conta("#fben-total"), 0, "vantagem não tem quantidade")
@@ -181,7 +181,8 @@ class TestLerComIA(TelaBen):
 
     def test_texto_conferir_e_cadastrar(self):
         self.abrir_ben([VIP])
-        self.assertEqual(self.textos("#beneficios .ben-botoes .btn"), ["Novo benefício", "Ler com IA"])
+        # 1.111.1: com benefícios, sem o Novo benefício no fim (o + da barra cria) e o Ler com IA na largura
+        self.assertEqual(self.textos('#beneficios [data-a="ben-novo"], #beneficios [data-a="ben-ler"]'), ["Ler com IA"])
         self.clicar('[data-a="ben-ler"]')
         self.assertEqual(self.folha(), "Ler benefícios com IA")
         self.assertTrue(self.js("document.querySelector('[data-a=\"bler-ler\"]').disabled"))

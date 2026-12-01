@@ -131,8 +131,11 @@ class TestSubOpcoes(Tela):
                          ["A IA confere as assinaturas e", "A fatura que chega por e-mail", "Avisa quando um investimento c"])
         # 1.71.3: e o que depende de Usar IA (o estado, a IA, a fala para texto e o Verificar de novo)
         self.abrir(base(ajustes=aj), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"})
+        # 1.112.0: o Verificar de novo vem depois do quadro recuado, na largura do cartão (como nos outros apps)
         self.assertEqual(self.js("(b => b && [!!b.querySelector('.status'), !!b.querySelector('#ia-ent'), !!b.querySelector('[data-a=ia-verificar]'), b.parentElement.previousElementSibling.querySelector('.sw').dataset.k])(document.querySelector('#ia .sub-box'))"),
-                         [True, True, True, "ia"])
+                         [True, True, False, "ia"])
+        self.assertTrue(self.js("(v => !!v && !!v.previousElementSibling && v.previousElementSibling.classList.contains('sub-op'))(document.querySelector('#ia [data-a=ia-verificar]'))"),
+                        "logo depois do .sub-op")
 
 
 if __name__ == "__main__":

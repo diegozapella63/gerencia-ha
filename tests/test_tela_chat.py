@@ -661,8 +661,12 @@ class TestDitar(TelaChat):
         self.addCleanup(lambda: self.js("(T.Gravador = window.__G, true)"))
         self.clicar('[data-a="ch-mic"]')
         self.pg.wait_for_function("window.GERENCIA_TESTE.CH.rec === 'on'")
+        # 1.109.1 (o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de gravar"):
+        # o Voltar desliga o microfone e a Conversa continua; o Voltar seguinte fecha
         self.voltar()
-        self.assertEqual((self.niveis(), self.js("window.__cancelou"), self.js("T.CHG")), (0, 1, None))
+        self.assertEqual((self.niveis(), self.js("window.__cancelou"), self.js("T.CHG")), (1, 1, None))
+        self.voltar()
+        self.assertEqual(self.niveis(), 0)
 
 
 if __name__ == "__main__":

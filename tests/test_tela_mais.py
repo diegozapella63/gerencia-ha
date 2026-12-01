@@ -322,7 +322,8 @@ class TestMaisBancos(TelaMais):
 
     def test_lista_os_bancos_com_pessoas_cartoes_e_investimentos(self):
         self.abrir_bancos(base(bancos=BANCOS, investimentos=INVS))
-        self.assertEqual(self.js("document.querySelector('.sync').textContent.trim()"), "2 bancos · 3 contas · 2 cartões")
+        # 1.111.0 (o dono: "pode eliminar para sempre essa linha"): sem a linha «2 bancos · 3 contas · 2 cartões» embaixo do título
+        self.assertEqual(self.conta("#app .sync"), 0)
         self.assertEqual(self.linha(".banco-row", "Banco Azul"), "B Banco Azul Ana (cartão) · Beto (cartão) · 1 investimento · R$ 10.000")
         self.assertEqual(self.linha(".banco-row", "Banco Verde"), "B Banco Verde Ana · 2 investimentos · R$ 6.500")
 
@@ -413,16 +414,19 @@ class TestMaisBancos(TelaMais):
         self.assertEqual(self.conta(sit + ' .seg:visible'), 1, "abre de novo num toque")
 
     def test_1_108_novo_banco_no_fim_e_no_mais_do_meio(self):
-        """PADROES.md: o Novo banco no fim da lista e o Adicionar do meio, aqui, cria um banco."""
+        """PADROES.md: o Adicionar do meio, aqui, cria um banco; 1.111.1 (o dono: "O + da barra também cria nessas telas.
+        Tiro de todas?" "Sim"): o Novo banco no fim da lista só com a lista vazia."""
         self.abrir_bancos()
-        self.assertEqual(self.texto('#bancos .btn[data-a="banco"]'), "Novo banco")
+        self.assertEqual(self.conta('#bancos .btn[data-a="banco"]'), 0, "com bancos, sem o Novo banco no fim")
         self.assertEqual(self.pg.get_attribute("#nav .add", "aria-label"), "Novo banco")
         self.clicar("#nav .add")
         self.assertEqual(self.folha(), "Novo banco")
+        self.abrir_bancos(base(bancos=[]))
+        self.assertEqual(self.texto('#bancos .btn[data-a="banco"]'), "Novo banco", "sem nenhum, o Novo banco no fim")
 
     def test_cadastrar_banco_com_pessoa_e_cartao(self):
         self.abrir_bancos()
-        self.clicar('.btn[data-a="banco"]')
+        self.clicar("#nav .add")  # 1.111.1: com bancos, o + da barra (Novo banco) cria
         self.assertEqual(self.folha(), "Novo banco")
         self.preencher("#b-nome", "Banco Roxo")
         self.assertEqual(self.pg.input_value('[data-fbc="pessoa"]'), "Ana", "começa com quem está usando o app")
@@ -440,7 +444,7 @@ class TestMaisBancos(TelaMais):
     def test_1_57_tem_cartao_de_debito(self):
         # cada conta diz se tem cartão de débito (de começo, tem); sem ele, a despesa sem o cartão de crédito é Pix
         self.abrir_bancos()
-        self.clicar('.btn[data-a="banco"]')
+        self.clicar("#nav .add")  # 1.111.1: com bancos, o + da barra (Novo banco) cria
         self.preencher("#b-nome", "Banco Roxo")
         self.aba("cartoes")
         deb = '.folha [data-a="bc-debito"][data-i="0"]'
@@ -466,7 +470,7 @@ class TestMaisBancos(TelaMais):
     def test_1_62_cartoes_globais(self):
         # débito global e crédito global, cada um com a moeda (Dólar de começo); o de crédito diz se tem adicional
         self.abrir_bancos()
-        self.clicar('.btn[data-a="banco"]')
+        self.clicar("#nav .add")  # 1.111.1: com bancos, o + da barra (Novo banco) cria
         self.preencher("#b-nome", "Banco Roxo")
         rotulos = lambda: self.js("[...document.querySelectorAll('.folha .conta-ed .linha-sw b')].map(b => b.textContent)")  # noqa: E731
         self.aba("global")
@@ -629,7 +633,7 @@ class TestMaisBancos(TelaMais):
     # (era a lista do celular do <datalist>, fora do visual do app; agora as sugestões aparecem dentro da janela)
     def test_sugestoes_no_visual_do_app(self):
         self.abrir_bancos(base(bancos=BANCOS))
-        self.clicar('.btn[data-a="banco"]')
+        self.clicar("#nav .add")  # 1.111.1: com bancos, o + da barra (Novo banco) cria
         self.assertEqual(self.conta('.folha input[list]'), 0, "nenhum campo com a lista do celular")
         self.pg.click("#b-nome")
         self.pg.keyboard.type("bra")
@@ -650,7 +654,7 @@ class TestMaisBancos(TelaMais):
 
     def test_banco_sem_nome_nao_salva(self):
         self.abrir_bancos()
-        self.clicar('.btn[data-a="banco"]')
+        self.clicar("#nav .add")  # 1.111.1: com bancos, o + da barra (Novo banco) cria
         self.clicar('[data-a="b-salvar"]')
         self.assertEqual(self.folha(), "Novo banco", "a janela continua aberta")
         self.assertEqual(self.texto(".folha .msg-erro"), "Dê um nome ao banco.")
@@ -658,7 +662,7 @@ class TestMaisBancos(TelaMais):
 
     def test_banco_com_nome_repetido_nao_salva(self):
         self.abrir_bancos()
-        self.clicar('.btn[data-a="banco"]')
+        self.clicar("#nav .add")  # 1.111.1: com bancos, o + da barra (Novo banco) cria
         self.preencher("#b-nome", "banco azul")
         self.clicar('[data-a="b-salvar"]')
         self.assertEqual(self.texto(".folha .msg-erro"), "Já existe um banco com esse nome.", "sem diferença de maiúsculas")
@@ -789,13 +793,10 @@ class TestMaisCaixa(TelaMais):
         self.assertEqual(self.esperar_aviso("Categoria"), "Categoria apagada")
 
     def test_1_108_novo_fixo_no_fim_e_no_mais_do_meio(self):
-        """PADROES.md: o Novo fixo no fim da lista dos fixos e o Adicionar do meio, aqui, um fixo (a despesa em Todo mês)."""
+        """PADROES.md: o Adicionar do meio, aqui, um fixo (a despesa em Todo mês); o Novo fixo no fim da lista saiu (1.111.1)."""
         self.abrir_caixa(base(bancos=BANCOS, recorrencias=FIXOS))
-        self.assertEqual(self.texto('#fixos > .btn[data-a="fixo-novo"]'), "Novo fixo")
-        self.clicar('#fixos [data-a="fixo-novo"]')
-        self.assertEqual(self.texto('.folha [data-a="lf-set"][data-k="repete"].on'), "Todo mês")
-        self.pg.keyboard.press("Escape")
-        self.pg.wait_for_timeout(300)
+        # 1.111.1 (o dono: "O + da barra também cria nessas telas. Tiro de todas?" "Sim"): sem o Novo fixo no fim dos fixos
+        self.assertEqual(self.conta('#fixos [data-a="fixo-novo"]'), 0)
         self.assertEqual(self.pg.get_attribute("#nav .add", "aria-label"), "Novo fixo")
         self.clicar("#nav .add")
         self.assertEqual(self.texto('.folha [data-a="lf-set"][data-k="repete"].on'), "Todo mês")
@@ -831,7 +832,7 @@ class TestIntegracoes(TelaMais):
         self.abrir_int()
         self.clicar('#ia [data-a="ajuste"][data-k="ia"]')
         self.assertFalse(self.dados()["ajustes"]["ia"])
-        self.assertEqual(self.js("document.querySelector('.sync').textContent.trim()"), "IA desligada")
+        self.assertEqual(self.conta("#app .sync"), 0, "1.111.0: sem a linha «IA desligada» embaixo do título")
         self.assertIn("Ler com IA, Ler recibo, Falar, Conversar com a IA, Atualizar saldos e os preços das dicas.", self.texto("#ia"))
         self.assertEqual((self.conta("#uso-ia"), self.conta("#ia-ent")), (0, 0), "somem o Uso da IA e a escolha da IA")
         self.ir("caixa")
@@ -1018,9 +1019,13 @@ class TestIntegracoes(TelaMais):
         # 1.110.0 (o PADROES.md, «Mudanças sem salvar»): mudou, o Voltar pergunta antes, e a janela fica
         self.assertEqual(self.js("document.querySelectorAll('.sair-fundo').length"), 1, "Salvar as mudanças?")
         self.assertEqual(self.niveis(), 1, "a janela continua aberta")
+        # 1.113.1 (o PADROES.md; o dono: "O voltar deve fechar a tela"): o Voltar de novo, com a pergunta aberta, fecha a
+        # janela sem salvar
         self.voltar()
-        self.assertEqual(self.js("document.querySelectorAll('.sair-fundo').length"), 0, "o Voltar de novo fecha só a pergunta")
-        self.assertEqual(self.niveis(), 1, "e continua editando")
+        self.assertEqual((self.js("document.querySelectorAll('.sair-fundo').length"), self.niveis()), (0, 0), "o Voltar de novo fecha a janela")
+        # o X com mudança também pergunta; o Descartar fecha sem salvar
+        self.clicar('#senhas-pdf [data-a="senha-nova"]')
+        self.preencher("#sn-senha", "12345")
         self.clicar('.folha-cab [data-a="fechar"]')
         self.clicar('[data-a="sair-descartar"]')
         self.assertEqual(self.niveis(), 0, "Descartar fecha a janela")
@@ -1892,9 +1897,11 @@ class TestMenuMais(TelaMais):
 
     def test_caixa_diz_quantos_fixos_e_categorias(self):
         self.abrir(base(bancos=BANCOS, recorrencias=FIXOS), ui={"tab": "mais", "maisTela": "caixa"})
-        self.assertEqual(self.texto(".sync").strip(), f'4 fixos · {self.js("T.S.d.categorias.length")} categorias', "a academia parou: fica fora")
+        # 1.111.0 (o dono: "pode eliminar para sempre essa linha… ocupa espaço desnecessário, em todos os apps"): sem a linha
+        # «4 fixos · N categorias» (ou «Nenhum fixo ainda») embaixo do título
+        self.assertEqual(self.conta("#app .sync"), 0)
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "caixa"})
-        self.assertTrue(self.texto(".sync").strip().startswith("Nenhum fixo ainda · "))
+        self.assertEqual(self.conta("#app .sync"), 0)
 
     def test_relatorio_e_uma_tela_do_mais(self):
         """1.120.0 (o dono: "pq o relatório do inventaria trás e deixa o menu lateral…"; "Igual ao InventarIA"): o
@@ -2286,7 +2293,7 @@ class TestConflitoAvisosENumeros(TelaMais):
             ajustes: T.S.d.ajustes, exemplo: false, lancamentos: T.S.d.lancamentos, recorrencias: T.S.d.recorrencias, categorias: T.S.d.categorias }).then(() => true)""")
 
     def cadastrar_banco_roxo(self):
-        self.clicar('.btn[data-a="banco"]')
+        self.clicar("#nav .add")  # 1.111.1: com bancos, o + da barra (Novo banco) cria
         self.preencher("#b-nome", "Banco Roxo")
         self.clicar('[data-a="b-salvar"]')
 

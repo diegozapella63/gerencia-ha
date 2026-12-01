@@ -1476,7 +1476,7 @@ class TestAgruparPor(Caixa):
         self.assertEqual(self.conta('.lanc[data-id="l1"]'), 1)
         # selecionando, o bloco sai; nos grupos, o toque marca
         self.clicar('[data-a="lsel-comecar"]')
-        self.assertEqual(self.conta('.agrupar'), 0)
+        self.assertEqual(self.conta("#agrupar-caixa"), 0, "o Agrupar por sai (o Filtros, 1.109.2, também é um .agrupar e fica)")
         self.clicar('.lanc[data-id="l1"]')
         self.assertEqual(self.texto('.lsum .sel-n'), "1 selecionado")
         self.clicar('[data-a="lsel-fim"]')

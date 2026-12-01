@@ -103,6 +103,10 @@ class Selecao(Tela):
         self.esperar()
         self.assertEqual(self.pg.locator("#lf-vinc").input_value(), "r-sal", "a escolha entra na caixa da janela")
         self.assertIn("Fica pago junto com Salário", self.folha_texto(), "e o app ouve o change")
+        # 1.110.0 (o PADROES.md, «Mudanças sem salvar»): com a escolha feita, o Voltar pergunta; 1.113.1: o Voltar de novo,
+        # com a pergunta aberta, fecha a janela do app sem salvar
+        self.voltar()
+        self.assertEqual((self.conta(".sair-fundo"), self.folha()), (1, titulo), "Salvar as mudanças?")
         self.voltar()
         self.assertIsNone(self.folha(), "o Voltar seguinte fecha a janela do app")
 

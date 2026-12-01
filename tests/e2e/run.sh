@@ -33,6 +33,9 @@ for t in "${names[@]}"; do
   if [ $inv = 1 ] && [ ! -d "$E2E_INVENTARIA" ]; then echo "-- $t (pulado: falta o inventario-ha)"; skip=$((skip+1)); continue; fi
   parar
   D="$E2E_TMP/run-$t"; rm -rf "$D"; mkdir -p "$D/data" "$D/share/gerencia" "$D/share/inventario" "$D/inv" "$D/media"
+  # 1.109.0: numa casa nova (sem o gerencia.json) os bens, a ligação com o CronologIA e as Dicas começam desligados; os
+  # visuais começam como uma casa que já usava, com o arquivo vazio (o casa_que_ja_usava dos testes do servidor)
+  printf "{}" > "$D/data/gerencia.json"
   if [ $inv = 1 ]; then
     (cd "$E2E_INVENTARIA/inventario/app" && INV_DEV=1 INV_DATA="$D/inv" INV_SEED=../seed INV_WEB=web INV_SHARE="$D/share/inventario" INV_MEDIA="$D/media" \
       INV_PORT=8098 INV_URL_INTERNA=http://127.0.0.1:8098 exec python3 server.py > "$D/inv.log" 2>&1) &

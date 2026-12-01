@@ -641,13 +641,15 @@ class TestTelaComServidor(TelaServidor):
         self.js("(Object.assign(window.__srv.d.indices, { auto: true, fonte: 'padrao', atualizado_em: null, erro: null }), true)")
         self.addCleanup(lambda: self.js("(window.__srv.d.indices.auto = true)"))
         self.abrir(d, ui={"tab": "mais", "maisTela": "invest"})
-        self.assertEqual(self.limpo("#app .sync"), "Esperando os índices do Banco Central")
+        # 1.111.0 (o dono: "pode eliminar para sempre essa linha"): a linha embaixo do título só aparece sem conexão com o
+        # Banco Central; esperando (ou sem o Atualizar sozinho), nenhuma linha
+        self.assertEqual(self.conta("#app .sync"), 0)
         self.clicar('#indices [data-a="indices-auto"]')
         self.assertEqual(self.js("T.S.d.indices.auto"), False)
-        self.assertEqual(self.limpo("#app .sync"), "Índices de partida (outubro de 2026)")
+        self.assertEqual(self.conta("#app .sync"), 0)
         self.assertEqual(self.limpo("#indices .status"), "Valores de partida (outubro de 2026).")
         self.ir("inicio")
-        self.assertEqual(self.limpo("#app .sync"), "Índices de partida (outubro de 2026)", "no alto das outras telas também")
+        self.assertEqual(self.conta("#app .sync"), 0, "nas outras telas também")
 
     def test_indices_do_banco_central_fora_do_ar(self):
         self.abrir(base(), ui={"tab": "mais", "maisTela": "invest"})
@@ -1020,8 +1022,11 @@ class TestFalaNaPrevia(TelaFala):
         self.sem_microfone()
         self.falar()
         self.assertEqual(self.js("[T.GRAV instanceof T.GravadorSimulado, T.IAS.rec]"), [True, "on"])
+        # 1.109.1 (o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de gravar")
         self.voltar()
-        self.assertEqual((self.niveis(), self.js("T.GRAV")), (0, None), "fechar desliga a gravação")
+        self.assertEqual((self.niveis(), self.js("T.GRAV")), (1, None), "o Voltar só para de gravar; a janela fica")
+        self.voltar()
+        self.assertEqual(self.niveis(), 0, "o Voltar seguinte fecha")
 
     def test_ditado_na_previa_sem_permissao_segue_simulado(self):
         self.abrir(base(bancos=BANCOS))

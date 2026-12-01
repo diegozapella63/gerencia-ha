@@ -1293,7 +1293,7 @@ class TestCardsDaIAEmMais(TelaIA):
         self.assertEqual((self.texto("#ia .linha-sw b"), self.texto("#ia .linha-sw span")), ("Usar IA", "Ler com IA, Ler recibo, Falar, Conversar com a IA, Atualizar saldos e os preços das dicas."))
         self.assertEqual(self.pg.get_attribute('#ia [data-a="ajuste"][data-k="ia"]', "aria-checked"), "true")
         self.assertEqual(self.textos("#ia .status, #falar .status"), ["Na prévia, a leitura por IA é simulada.", "Pronto para ouvir · Na prévia, a fala é simulada."])
-        self.assertEqual(_limpo(self.texto("#app .sync")), "IA simulada na prévia")
+        self.assertEqual(self.conta("#app .sync"), 0, "1.111.0: sem a linha «IA simulada na prévia» embaixo do título")
 
     def test_ia_sem_anexos_aparece_como_so_texto_e_a_escolha_fica_gravada(self):
         self.abrir(base(bancos=BANCOS))
