@@ -1,0 +1,118 @@
+"""1.120.0, três padrões da família (o PADROES.md), lidos no app.js, no styles.css, no teclas.js e no selectsheet.js:
+
+- «O contorno do foco só com o teclado» (o dono: "percebi que o foco em vários campos fica muito estranho"): o teclas.js
+  marca o jeito da última mexida no data-foco do <html>; o CSS só desenha o contorno com o teclado, e nas linhas por dentro.
+- «Passar o mouse não pinta nada» (o dono: "olha a borda quando passo com mouse… revisar todos os apps"): nenhum :hover
+  do CSS pinta, fora as linhas da barra lateral.
+- «O relatório é uma tela do app» (o dono: "pq o relatório do inventaria trás e deixa o menu lateral e quando eu faço isso
+  no do memoria e no do resolvia ele faz totalmente diferente?"; "Igual ao InventarIA"): Mais › Relatório de patrimônio é
+  a tela 'relatorio', com a parte que o servidor faz (relatorio?parte=1) num Shadow DOM.
+"""
+import json
+import os
+import re
+import unittest
+
+from tests.base import importar_servidor
+
+RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+WWW = os.path.join(RAIZ, "gerencia", "app", "www")
+
+
+def ler(nome):
+    with open(os.path.join(WWW, nome), encoding="utf-8") as f:
+        return f.read()
+
+
+PODE = {"cursor", "text-decoration", "text-decoration-line", "text-underline-offset", "opacity"}
+LATERAL = re.compile(r"^\.side-link:hover, \.side-item:hover$")
+
+
+def hovers(css):
+    """Cada regra com :hover: (seletor, [propriedades])."""
+    for m in re.finditer(r":hover", css):
+        i = m.start()
+        a = max(css.rfind("}", 0, i), css.rfind("{", 0, i), css.rfind(";", 0, i), css.rfind("`", 0, i))
+        b = css.find("{", i)
+        c = css.find("}", b)
+        sel = " ".join(css[a + 1:b].split())
+        yield sel, [p.split(":")[0].strip() for p in css[b + 1:c].split(";") if ":" in p]
+
+
+class Foco(unittest.TestCase):
+    def test_o_teclas_marca_o_jeito_da_ultima_mexida(self):
+        t = ler("teclas.js")
+        self.assertIn('window.addEventListener("pointerdown", () => marcarFoco("ponteiro"), true);', t)
+        self.assertIn('if (e.key === "Tab" || (/^(Arrow|Page)|^(Home|End)$/.test(e.key) && !escrevendo(ativo()))) marcarFoco("teclado");', t)
+
+    def test_o_contorno_so_com_o_teclado(self):
+        css = ler("styles.css")
+        self.assertIn(":focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }", css)
+        self.assertIn('html:not([data-foco="teclado"]) :focus-visible,\nhtml:not([data-foco="teclado"]) :has(> input:focus-visible) { outline: none !important; }', css.replace("\r\n", "\n"))
+        self.assertRegex(css, r"\.menu-row:focus-visible, \.side-link:focus-visible, \.side-item:focus-visible, \.op:focus-visible[^{]*\{ outline-offset: -2px; \}")
+        self.assertIn('html[data-foco="teclado"] .ss-opt:focus-visible{background:var(--ss-soft2)}', ler("selectsheet.js"))
+
+
+class Mouse(unittest.TestCase):
+    def test_passar_o_mouse_nao_pinta_nada(self):
+        for nome in ("styles.css", "selectsheet.js"):
+            for sel, props in hovers(ler(nome)):
+                if sel.startswith("@media") or LATERAL.search(sel):
+                    continue
+                with self.subTest(arquivo=nome, sel=sel):
+                    self.assertEqual([p for p in props if p not in PODE], [])
+
+
+class Laranja(unittest.TestCase):
+    def test_o_adicionar_do_alto_em_laranja(self):
+        """«Nova e Adicionar em laranja»: no computador, o fundo transparente dos botões do alto deixava o Adicionar branco no
+        branco (o `.top-acts .btn:not(.pri)` passava por cima do `button.btn.nova`)."""
+        css = ler("styles.css")
+        self.assertIn("button.btn.nova { background: var(--nova, #d9480f);", css)
+        self.assertIn(".top-acts .btn:not(.pri):not(.nova) { background: transparent; }", css)
+        self.assertNotIn(".top-acts .btn:not(.pri) {", css)
+
+
+class Agora(unittest.TestCase):
+    def test_o_abrir_tudo_dos_cartoes(self):
+        """No Agora, o Abrir tudo e o Fechar tudo dos cartões (o InventarIA 1.138.0: "opção para abrir e retrair tudo aqui")."""
+        app = ler("app.js")
+        agora = app[app.index("function telaInicio()"):app.index("function avisoIndices(")]
+        self.assertIn("""html += '<div class="dobrar-linha agora-dobrar"><button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" data-min="1" hidden></button></div>';""", agora)
+        self.assertLess(agora.index("agora-dobrar"), agora.index("placar("), "antes dos cartões")
+
+
+class Relatorio(unittest.TestCase):
+    def test_uma_tela_do_app(self):
+        app = ler("app.js")
+        self.assertIn("relatorio: 'Relatório de patrimônio'", app)
+        self.assertIn("return `${cabecalho('', '', false, true)}${telaRelatorio()}`;", app)  # o ‹ Mais, sem outro título
+        self.assertNotIn("location.href = urlRelatorio()", app)
+        self.assertIn("""<button class="side-link" data-a="mais-tela" data-v="relatorio" data-caminho="/relatorio\"""", app)
+        self.assertIn("else if (r === '/relatorio') { if (FOLHA) fecharFolha(); irPara('mais', null, 'relatorio'); }", app)
+        tela = app[app.index("function telaRelatorio()"):app.index("function pintarRelatorio()")]
+        self.assertLess(tela.index("Baixar PDF"), tela.index('id="rel-corpo"'), "o Baixar PDF em cima")
+        self.assertIn("const raiz = el.shadowRoot || el.attachShadow({ mode: 'open' });", app)
+        self.assertIn("@media (min-width: 1000px) { .menu-list > li.na-lateral { display: none; } }", ler("styles.css"))
+
+    def test_a_parte_do_servidor(self):
+        S = importar_servidor()
+        d = S.vazio()
+        parte = S.gerar_relatorio(d, "escuro", parte=True).decode()
+        self.assertTrue(parte.startswith("<style>:host{display:block;--a:"))
+        self.assertIn("--bg:var(--ha-bg-dark", parte)
+        self.assertNotRegex(parte, r"<html|<body|class=\"filtro\"|Voltar|@font-face|<script")
+        for pedaco in ('<header class="cab">', "Relatório de patrimônio", '<div class="resumo">', '<footer class="marca">'):
+            self.assertIn(pedaco, parte)
+        m = re.search(r'<main class="relatorio" data-escolhas="([^"]*)">', parte)
+        esc = json.loads(m.group(1).replace("&quot;", '"').replace("&#x27;", "'").replace("&amp;", "&"))
+        self.assertEqual((esc["quem"], esc["detalhar"]), ("todos", False))
+        self.assertTrue(esc["pdf"].startswith("patrimonio-"))
+        self.assertIn("--bg:var(--ha-bg-light", S.gerar_relatorio(d, "claro", parte=True).decode())
+        # a página do servidor continua igual
+        pagina = S.gerar_relatorio(d, "claro").decode()
+        self.assertTrue(pagina.startswith("<!doctype html>") and '<nav class="filtro"' in pagina and ".cab{display:flex;gap:14px;" in pagina)
+
+
+if __name__ == "__main__":
+    unittest.main()

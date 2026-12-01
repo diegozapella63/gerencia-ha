@@ -44,7 +44,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.119.0"
+VERSAO = "1.120.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -741,7 +741,48 @@ def notas_relatorio(r):
     return notas + [r["rodape"]]
 
 
-def gerar_relatorio(d, tema=None, quem="todos", inventario=None, detalhar=False, usuario=""):
+# O visual do relatório (o cabeçalho, os números, as seções, as notas e a marca), o mesmo na página e na tela do app
+# (1.120.0: o relatório é uma tela do app, com a parte da página dentro dela)
+CSS_RELATORIO = """.cab{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--linha);border-left:6px solid var(--a);border-radius:16px;padding:16px 18px;margin-bottom:14px}
+.cab .ic{width:52px;height:52px;flex:none}
+.cab .app{font:600 13.5px/1.2 Barlow,sans-serif;color:var(--mut)}
+.cab .app .wm{font:700 19px/1 "Barlow Condensed",Barlow,sans-serif;color:var(--fg);letter-spacing:.01em}
+.cab .app .wm b{color:var(--a)}
+.cab h1{font:700 30px/1.05 "Barlow Condensed",Barlow,sans-serif;margin:4px 0;letter-spacing:-.01em}
+.cab p{margin:0;color:var(--mut);font-size:13.5px}
+.resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:6px}
+.resumo div{background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:10px 12px}
+.resumo b{display:block;font:700 26px/1.1 "Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
+.resumo span{color:var(--mut);font-size:13px}
+.vazio,.aviso{color:var(--mut)}
+.vazio{margin:20px 0}
+.aviso{margin:10px 0 0;font-size:13px}
+section{background:var(--card);border:1px solid var(--linha);border-radius:16px;padding:6px 16px 10px;margin-top:14px}
+h2{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;border-bottom:2px solid var(--a);padding:8px 0 6px;margin:0 0 4px}
+h2 span,h2 b{font:700 20px/1.2 "Barlow Condensed",Barlow,sans-serif}
+h2 > span:first-child{display:inline-flex;align-items:center;gap:10px}
+.hic{display:inline-grid;place-items:center;flex:none;width:30px;height:30px;border-radius:9px;background:color-mix(in srgb,var(--a) 22%,transparent);color:var(--fg)}
+.hic .i{width:17px;height:17px}
+.barra .i{width:18px;height:18px;flex:none}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:8px 6px;border-bottom:1px solid var(--linha)}
+td{padding:9px 6px;border-bottom:1px solid var(--linha2);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td small{display:block;color:var(--mut);font-size:12.5px}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.notas{color:var(--mut);font-size:12px;margin-top:22px}
+.notas p{margin:0 0 4px}
+.marca{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:28px;padding-top:20px;border-top:1px solid var(--linha)}
+.raio{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:11px;background:var(--a);transform:rotate(-8deg);box-shadow:0 8px 18px -10px var(--a)}
+.raio svg{width:19px;height:19px;fill:#0b0f14}
+.marca .nome{display:block;font:700 20px/1 "Barlow Condensed",Barlow,sans-serif;color:var(--fg)}
+.marca .nome i{font-style:normal;color:var(--a)}
+.marca small{display:block;margin-top:4px;color:var(--mut);font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+.bm{display:none}
+@media (max-width:600px){.inv th:nth-child(2),.inv td:nth-child(2),.inv th:nth-child(4),.inv td:nth-child(4){display:none} .bm{display:inline}}"""
+
+
+def gerar_relatorio(d, tema=None, quem="todos", inventario=None, detalhar=False, usuario="", parte=False):
     """O relatório de patrimônio em HTML, para ver; Baixar PDF leva ao mesmo relatório em PDF (o app do Home Assistant no
     Android não imprime a página). tema: "claro" ou "escuro" (o app manda o que está usando); sem ele, vale o de
     Mais › Aparência e, no automático, o do Home Assistant ou do aparelho. No papel é sempre claro. quem: todos, meus ou
@@ -791,6 +832,18 @@ def gerar_relatorio(d, tema=None, quem="todos", inventario=None, detalhar=False,
     claro = "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--seg:#e9edf1"
     escuro = "--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051;--seg:#0b0f14"
     # no automático, sem o tema do app: o do Home Assistant (a página abre dentro dele) ou o do aparelho
+    if parte:
+        # 1.120.0 (o dono: "pq o relatório do inventaria trás e deixa o menu lateral…"; "Igual ao InventarIA"): a parte que vai
+        # dentro da tela do app (num Shadow DOM: o visual fica só dela), no tema do app; o app desenha o alto da tela, o De
+        # quem, o Detalhar e o Baixar PDF, com o que vem em data-escolhas
+        aviso_html = f'<p class="aviso">{e(r["aviso"])}</p>' if r["aviso"] else ""
+        escolhas = {"quem": r["quem"], "detalhar": bool(r["detalhar"]), "tem_bens": bool(r["tem_bens"]), "rotulo_det": rotulo_det,
+                    "pdf": nome_relatorio(r["quem"])}
+        return (f'<style>:host{{display:block;--a:{r["cor"]};{escuro if tema == "escuro" else claro};color:var(--fg);'
+                f'font:15px/1.45 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}}\n*{{box-sizing:border-box}}\nmain{{display:block}}\n'
+                f'{CSS_RELATORIO}</style><main class="relatorio" data-escolhas="{e(json.dumps(escolhas, ensure_ascii=False))}">'
+                f'{cabecalho}\n<div class="resumo">{resumo}</div>{aviso_html}\n'
+                f'{"".join(partes)}\n<div class="notas">{notas}</div>\n{MARCA}\n</main>').encode("utf-8")
     script_tema = "" if tema else """<script>try{var h=parent!==window?parent.document.querySelector('home-assistant'):null,m=h&&h.hass&&h.hass.themes?h.hass.themes.darkMode:null;
 if(typeof m==='boolean')document.documentElement.setAttribute('data-theme',m?'dark':'light')}catch(e){}</script>"""
     return f"""<!doctype html><html lang="pt-BR"{attr_tema}><head><meta charset="utf-8">
@@ -820,43 +873,7 @@ main{{max-width:860px;margin:0 auto}}
 .det .sw::after{{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}}
 .det .sw.on{{background:var(--a)}}
 .det .sw.on::after{{left:21px}}
-.cab{{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--linha);border-left:6px solid var(--a);border-radius:16px;padding:16px 18px;margin-bottom:14px}}
-.cab .ic{{width:52px;height:52px;flex:none}}
-.cab .app{{font:600 13.5px/1.2 Barlow,sans-serif;color:var(--mut)}}
-.cab .app .wm{{font:700 19px/1 "Barlow Condensed",Barlow,sans-serif;color:var(--fg);letter-spacing:.01em}}
-.cab .app .wm b{{color:var(--a)}}
-.cab h1{{font:700 30px/1.05 "Barlow Condensed",Barlow,sans-serif;margin:4px 0;letter-spacing:-.01em}}
-.cab p{{margin:0;color:var(--mut);font-size:13.5px}}
-.resumo{{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:6px}}
-.resumo div{{background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:10px 12px}}
-.resumo b{{display:block;font:700 26px/1.1 "Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}}
-.resumo span{{color:var(--mut);font-size:13px}}
-.vazio,.aviso{{color:var(--mut)}}
-.vazio{{margin:20px 0}}
-.aviso{{margin:10px 0 0;font-size:13px}}
-section{{background:var(--card);border:1px solid var(--linha);border-radius:16px;padding:6px 16px 10px;margin-top:14px}}
-h2{{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;border-bottom:2px solid var(--a);padding:8px 0 6px;margin:0 0 4px}}
-h2 span,h2 b{{font:700 20px/1.2 "Barlow Condensed",Barlow,sans-serif}}
-h2 > span:first-child{{display:inline-flex;align-items:center;gap:10px}}
-.hic{{display:inline-grid;place-items:center;flex:none;width:30px;height:30px;border-radius:9px;background:color-mix(in srgb,var(--a) 22%,transparent);color:var(--fg)}}
-.hic .i{{width:17px;height:17px}}
-.barra .i{{width:18px;height:18px;flex:none}}
-table{{width:100%;border-collapse:collapse;font-size:14px}}
-th{{text-align:left;color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:8px 6px;border-bottom:1px solid var(--linha)}}
-td{{padding:9px 6px;border-bottom:1px solid var(--linha2);vertical-align:top}}
-tr:last-child td{{border-bottom:0}}
-td small{{display:block;color:var(--mut);font-size:12.5px}}
-.n{{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}}
-.notas{{color:var(--mut);font-size:12px;margin-top:22px}}
-.notas p{{margin:0 0 4px}}
-.marca{{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:28px;padding-top:20px;border-top:1px solid var(--linha)}}
-.raio{{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:11px;background:var(--a);transform:rotate(-8deg);box-shadow:0 8px 18px -10px var(--a)}}
-.raio svg{{width:19px;height:19px;fill:#0b0f14}}
-.marca .nome{{display:block;font:700 20px/1 "Barlow Condensed",Barlow,sans-serif;color:var(--fg)}}
-.marca .nome i{{font-style:normal;color:var(--a)}}
-.marca small{{display:block;margin-top:4px;color:var(--mut);font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}}
-.bm{{display:none}}
-@media (max-width:600px){{.inv th:nth-child(2),.inv td:nth-child(2),.inv th:nth-child(4),.inv td:nth-child(4){{display:none}} .bm{{display:inline}}}}
+{CSS_RELATORIO}
 @media print{{:root,:root[data-theme],:root:not([data-theme="light"]){{{claro};--bg:#fff;color-scheme:light}} .barra,.filtro,.det{{display:none}} body{{padding:0}} section,.marca{{break-inside:avoid-page}} .cab,section,.resumo div{{border-color:#d6dbe2}} .raio{{box-shadow:none}}}}
 </style></head><body><main>
 <nav class="filtro" aria-label="De quem">{filtro}</nav>
@@ -4180,7 +4197,7 @@ class Handler(BaseHTTPRequestHandler):
             if p in ("/relatorio", "/relatorio.html"):
                 d = ler()
                 corpo = gerar_relatorio(d, (q.get("tema") or [None])[0], (q.get("quem") or ["todos"])[0], bens_relatorio(d),
-                                        (q.get("detalhar") or [""])[0] == "1", self.quem_usa())
+                                        (q.get("detalhar") or [""])[0] == "1", self.quem_usa(), (q.get("parte") or [""])[0] == "1")
                 if q.get("baixar"):
                     return self.baixar(corpo, "text/html; charset=utf-8", nome_arquivo("html"))
                 return self.enviar(200, corpo, "text/html; charset=utf-8")

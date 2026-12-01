@@ -4,7 +4,7 @@
 
 const DEMO = !!window.GERENCIA_DEMO;
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.119.0';
+const VERSAO = '1.120.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -918,7 +918,64 @@ function aplicarTema() {
 }
 if (!DEMO) setInterval(() => { if (S.d && temaAqui() === 'auto') aplicarTema(); }, 2000);
 // o relatório (uma página do servidor) abre no mesmo tema que o app está usando agora
-const urlRelatorio = () => 'relatorio?tema=' + (document.documentElement.dataset.theme === 'light' ? 'claro' : 'escuro');
+/* 1.120.0 (o dono: "pq o relatório do inventaria trás e deixa o menu lateral e quando eu faço isso no do memoria e no do
+   resolvia ele faz totalmente diferente?"; à escolha: "Igual ao InventarIA"): Mais › Relatório de patrimônio é uma tela do
+   app (S.ui.maisTela 'relatorio'), com a barra lateral e o ‹ Mais: em cima, o De quem, o Detalhar e o Baixar PDF (o PDF
+   continua o do servidor); embaixo, a parte que o servidor faz (relatorio?parte=1) num Shadow DOM só dela (#rel-corpo): o
+   visual do relatório não mexe no do app. REL: a escolha, a parte que chegou e as escolhas dela (data-escolhas). */
+const REL = { quem: 'todos', detalhar: false, chave: null, html: '', escolhas: null };
+const relQuery = (parte) => {
+  const q = new URLSearchParams({ quem: REL.quem });
+  if (REL.detalhar) q.set('detalhar', '1');
+  if (parte) { q.set('parte', '1'); q.set('tema', document.documentElement.dataset.theme === 'light' ? 'claro' : 'escuro'); }
+  return q.toString();
+};
+const REL_AVISO = t => `<p style="color:var(--mut,#888);margin:16px 0">${t}</p>`;
+function dadosDaParte(t) {
+  const m = /<main\b[^>]*\sdata-escolhas="([^"]*)"/.exec(String(t || ''));
+  if (!m) return null;
+  try { return JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')); } catch (e) { return null; }
+}
+function telaRelatorio() {
+  const e = REL.escolhas || { quem: REL.quem, detalhar: REL.detalhar, tem_bens: false, rotulo_det: 'Detalhar bens', pdf: 'patrimonio.pdf' };
+  const quem = [['todos', 'Todos'], ['meus', 'Meus'], ['terceiros', 'De terceiros']];
+  return `<div class="rel-tools">
+    <div class="seg rel-quem" role="group" aria-label="De quem">${quem.map(([k, n]) => `<button data-a="rel-quem" data-v="${k}" aria-pressed="${REL.quem === k}"${REL.quem === k ? ' class="on"' : ''}>${n}</button>`).join('')}</div>
+    ${e.tem_bens ? `<div class="linha-sw rel-det"><div>${tituloLinha('sofa', esc(e.rotulo_det))}</div>${`<button class="sw${REL.detalhar ? ' on' : ''}" data-a="rel-det" role="switch" aria-checked="${REL.detalhar}" aria-label="${esc(e.rotulo_det)}"></button>`}</div>` : ''}
+    <a class="btn pri" data-a="rel-pdf" href="relatorio.pdf?${esc(relQuery(false))}" download="${esc(e.pdf)}">${ic('download', 'ic-s')}Baixar PDF</a>
+  </div><div id="rel-corpo" class="rel-corpo"></div>`;
+}
+// depois de cada render: o #rel-corpo é novo, então a parte vai de novo para ele; pede ao servidor quando a escolha muda
+function pintarRelatorio() {
+  const el = document.getElementById('rel-corpo');
+  if (maisTela() !== 'relatorio' || !el) { if (maisTela() !== 'relatorio') REL.chave = null; return; }
+  const raiz = el.shadowRoot || el.attachShadow({ mode: 'open' });
+  if (DEMO) { raiz.innerHTML = REL_AVISO('Na prévia, o relatório não abre.'); return; }
+  const chave = relQuery(true);
+  if (REL.chave !== chave) {
+    REL.chave = chave;
+    if (!REL.html) REL.html = REL_AVISO('Abrindo o relatório…');
+    fetch('relatorio?' + chave).then(r => (r.ok ? r.text() : Promise.reject(new Error(r.status)))).then(t => {
+      if (REL.chave !== chave) return;
+      const antes = REL.escolhas && REL.escolhas.tem_bens;
+      REL.html = t;
+      REL.escolhas = dadosDaParte(t);
+      if (REL.escolhas && !!REL.escolhas.tem_bens !== !!antes) render(); else pintarRelatorio();
+    }).catch(() => { if (REL.chave !== chave) return; REL.chave = null; REL.html = REL_AVISO('Não deu para abrir o relatório. Tente de novo.'); pintarRelatorio(); });
+  }
+  if (raiz.innerHTML !== REL.html) raiz.innerHTML = REL.html;
+}
+// o Baixar PDF pela página do Home Assistant (o app do Android só baixa o que ela pede); na prévia, o aviso
+function baixarPdfRelatorio(ev, a) {
+  if (DEMO) { ev.preventDefault(); toast('Na prévia o PDF não é baixado.'); return; }
+  try {
+    const d = window.top.document, l = d.createElement('a');
+    l.href = a.href; l.download = a.getAttribute('download') || ''; l.target = '_blank'; l.style.display = 'none';
+    d.body.appendChild(l); l.dispatchEvent(new MouseEvent('click')); d.body.removeChild(l);
+    ev.preventDefault();
+    toast('Baixando o PDF…');
+  } catch (e) { /* outra origem: o link baixa como sempre */ }
+}
 // Com a Cor do dia, o app aberto troca de cor à meia-noite sem recarregar (confere a cada minuto e ao voltar para ele).
 function conferirCorDoDia() {
   if (!S.d || !corDiaOn() || numeroDoDia() === diaDaCor) return;
@@ -974,7 +1031,7 @@ function cabecalho(titulo, acoes = '', status = null, volta = false) {
   const [cls, txt] = status || syncInfo();
   return `<header class="cab"><div class="cab-topo"><p class="eyebrow"><span class="brand">${iconeApp()}Gerenc<span>IA</span></span>${S.usuario ? `<span class="eb-sep"> · </span>Olá, ${esc(S.usuario.split(' ')[0])}` : ''}</p>${botaoChat()}${botaoFalar()}</div>
     ${volta ? `<button class="uplink" data-a="mais-volta">${ic('chevL', 'ic-s')}Mais</button>` : ''}
-    <div class="cab-linha"><h1>${ICONE_TELA[titulo] ? `<span class="mais-ic" aria-hidden="true">${ic(ICONE_TELA[titulo])}</span>` : ''}${titulo}</h1>${acoes}</div>${acoesTopo(acoes)}</header>
+    ${titulo || acoes ? `<div class="cab-linha"><h1>${ICONE_TELA[titulo] ? `<span class="mais-ic" aria-hidden="true">${ic(ICONE_TELA[titulo])}</span>` : ''}${titulo}</h1>${acoes}</div>` : ''}${acoesTopo(acoes)}</header>
     ${status === null && cls === 'erro' ? `<p class="sync ${cls}"><span class="dot" aria-hidden="true"></span><span>${txt}</span></p>` : ''}`;
 }
 
@@ -1030,6 +1087,9 @@ function telaInicio() {
   const olho = `<button class="icbtn" data-a="olho" aria-label="${S.oculto ? 'Mostrar' : 'Esconder'} valores">${ic(S.oculto ? 'eyeOff' : 'eye')}</button>`;
   let html = cabecalho('Agora', olho);
   if (d.exemplo) html += avisoExemplo();
+  // 1.120.0 (o InventarIA 1.138.0: "opção para abrir e retrair tudo aqui"): o Abrir tudo e o Fechar tudo dos cartões que
+  // fecham, no fim da linha fina, à direita, antes deles; já com um (data-min)
+  html += '<div class="dobrar-linha agora-dobrar"><button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" data-min="1" hidden></button></div>';
   if (!d.investimentos.length) {
     const r = resumoMes(ymHoje());
     html += placar({ cab: 'Saldo em caixa', data: fData(h), valor: numf(saldoCaixa(), 0), rotulo: `Saldo em caixa de ${brl(saldoCaixa(), 0)}`,
@@ -5179,7 +5239,7 @@ function salvarBanco() {
 // Mais abre um menu: cada função tem a sua linha e a sua tela (Bancos, Caixa, Invest), o Relatório de patrimônio abre
 // direto, depois Configurações, com as abas Integrações, Dados, Aparência e Opções, e Sobre por último.
 // A tela aberta fica em S.ui.maisTela ('' é o menu); a aba de Configurações, em S.ui.maisAba.
-const MAIS_TELAS = { bancos: 'Bancos', caixa: 'Caixa', invest: 'Invest', beneficios: 'Benefícios', config: 'Configurações', sobre: 'Sobre' };
+const MAIS_TELAS = { bancos: 'Bancos', caixa: 'Caixa', invest: 'Invest', beneficios: 'Benefícios', relatorio: 'Relatório de patrimônio', config: 'Configurações', sobre: 'Sobre' };
 const CONFIG_ABAS = [
   ['integracoes', 'Integrações', 'blocks'], ['dados', 'Dados', 'archive'], ['aparencia', 'Aparência', 'palette'], ['opcoes', 'Opções', 'toggle-right'],
 ];
@@ -5267,6 +5327,8 @@ function telaMais() {
     const n = d.beneficios.length;
     status = ['', n ? plural(n, 'benefício', 'benefícios') : 'Nenhum benefício ainda'];
     corpo = `<div class="mais-painel">${maisBeneficios()}</div>`;
+  } else if (tela === 'relatorio') { // 1.120.0: o relatório é uma tela do app (o título é o do cabeçalho do relatório)
+    return `${cabecalho('', '', false, true)}${telaRelatorio()}`;
   } else if (tela === 'sobre') { // a versão já está em "Este app": sem a linha embaixo do título nem o rodapé
     return `${cabecalho('Sobre', '', false, true)}<div class="mais-painel sb-pagina">${maisSobre()}</div>`;
   } else {
@@ -5294,12 +5356,12 @@ function menuMais() {
     ['caixa', 'fluxo', 'Caixa', 'Fixos, categorias e dicas de economia.'],
     ['invest', 'trend', 'Invest', cardPerdaBens() ? 'Índices, oportunidades e valor dos bens.' : 'Índices de mercado e oportunidades.'],
     ['beneficios', 'gift', 'Benefícios', 'Salas VIP, créditos e vantagens dos seus planos e cartões.'],
-    ['', 'file', 'Relatório de patrimônio', 'Para imprimir ou salvar em PDF.'],
+    ['relatorio', 'file', 'Relatório de patrimônio', 'Para imprimir ou salvar em PDF.'],
     ['config', 'sliders', 'Configurações', 'Integrações, dados, aparência e opções.'],
     ['sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.'],
   ];
   return `${cabecalho('Mais', '', false)}
-    <nav aria-label="Mais"><ul class="menu-list">${linhas.map(([k, i, t, s]) => `<li><button class="menu-row" ${k ? `data-a="mais-tela" data-v="${k}"` : 'data-a="relatorio"'}>
+    <nav aria-label="Mais"><ul class="menu-list">${linhas.map(([k, i, t, s]) => `<li${k === 'relatorio' ? ' class="na-lateral"' : ''}><button class="menu-row" data-a="mais-tela" data-v="${k}">
       <span class="mais-ic" aria-hidden="true">${ic(i)}</span><span class="mb"><b>${t}</b><span>${s}</span></span>${ic('chev', 'chev')}</button></li>`).join('')}</ul></nav>
     ${maisPe()}`;
 }
@@ -7300,13 +7362,15 @@ function pintarLado() {
   const naCarteira = tab === 'investimentos' && u.invModo === 'carteira';
   const itemAberto = naCarteira && ((u.banco && u.filtro === 'todos') || (u.filtro === 'terc' && u.pessoa && !u.banco));
   // 1.113.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
-  const link = (k, n, i, extra = '') => `<button class="side-link" data-a="tab" data-v="${k}" data-caminho="/${k === 'inicio' ? 'agora' : k}"${tab === k && !(k === 'investimentos' && itemAberto) ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${extra}</button>`;
+  const noRel = tab === 'mais' && maisTela() === 'relatorio';
+  const link = (k, n, i, extra = '') => `<button class="side-link" data-a="tab" data-v="${k}" data-caminho="/${k === 'inicio' ? 'agora' : k}"${tab === k && !(k === 'investimentos' && itemAberto) && !(k === 'mais' && noRel) ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${extra}</button>`;
   const nAtr = temCaixa() ? memo('nAtr', () => { avisosCaixa(hoje()); return S.nAtrasadas || 0; }) : 0;
   let h = `<div class="side-brand">${iconeApp()}Gerenc<span>IA</span></div><nav class="side-nav" aria-label="Seções">
     ${link('inicio', 'Agora', 'clock')}
     ${d.investimentos.length ? `<button class="side-link" data-a="buscar" data-caminho="/buscar">${ic('search')}<span>Buscar</span><kbd aria-hidden="true">/</kbd></button>` : ''}
     ${link('caixa', 'Caixa', 'fluxo', nAtr ? `<span class="side-badge" title="${plural(nAtr, 'conta atrasada', 'contas atrasadas')}">${nAtr}</span>` : '')}
     ${link('investimentos', 'Investimentos', 'wallet')}
+    ${/* 1.120.0 (o PADROES.md, «Tela grande»: o Relatório na barra lateral; o Mais não repete) */ ''}<button class="side-link" data-a="mais-tela" data-v="relatorio" data-caminho="/relatorio"${noRel ? ' aria-current="page"' : ''}>${ic('file')}<span>Relatório</span></button>
     ${link('mais', 'Mais', 'dots')}</nav>`;
   const pb = new Map();
   for (const i of d.investimentos) pb.set(i.banco || '', (pb.get(i.banco || '') || 0) + valorHoje(i));
@@ -7536,6 +7600,7 @@ function render() {
   }
   if (foco) { const el = $(`[data-ui="${foco}"]`); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) { /* ok */ } } }
   aplicarBuscas();  // 1.110.0
+  pintarRelatorio();  // 1.120.0
   if (FOLHA) pintarFolha();
 }
 
@@ -7926,7 +7991,10 @@ document.addEventListener('click', ev => {
       api.atualizarIndices().then(d => { S.d = normalizar(d); render(); toast(S.d.indices.erro ? 'Banco Central não respondeu. Mantive os valores.' : 'Índices atualizados'); })
         .catch(e => { toast('Não consegui atualizar. ' + e.message); render(); });
       break;
-    case 'relatorio': if (DEMO) toast('Na prévia o relatório não abre.'); else location.href = urlRelatorio(); break;
+    case 'relatorio': irPara('mais', null, 'relatorio'); break;  // 1.120.0: a tela do relatório
+    case 'rel-quem': REL.quem = v; render(); break;
+    case 'rel-det': REL.detalhar = !REL.detalhar; render(); break;
+    case 'rel-pdf': baixarPdfRelatorio(ev, el); break;
     case 'demo-arq': toast('Na prévia os arquivos não são baixados.'); break;
     case 'backup': api.backup().then(r => { toast(`Backup salvo em ${r.pasta}/${r.arquivo}`); S.backups = null; render(); }).catch(e => toast('Não consegui criar o backup. ' + e.message)); break;
     case 'importar': $('#arquivo').click(); break;
@@ -8549,6 +8617,7 @@ function irRotaHA() {
   else if (r === '/promocoes') { if (FOLHA) fecharFolha(); irPara('mais', 'metas', 'beneficios'); }  // 1.64.0: o aviso no celular
   // 1.113.0: as telas da barra lateral (a aba nova do botão do meio do mouse)
   else if (['/caixa', '/investimentos', '/mais'].includes(r)) { if (FOLHA) fecharFolha(); irPara(r.slice(1)); }
+  else if (r === '/relatorio') { if (FOLHA) fecharFolha(); irPara('mais', null, 'relatorio'); }  // 1.120.0
   else if (r === '/buscar') { if (FOLHA) fecharFolha(); irBuscar(); }
   else {
     const m = /^\/(banco|pessoa)\/(.+)$/.exec(r);

@@ -89,7 +89,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; }
 a { color: var(--accent-text); }
 svg { display: block; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ic { width: 22px; height: 22px; flex: none; }
 .ic-s { width: 18px; height: 18px; flex: none; }
 
@@ -930,7 +930,6 @@ details summary { list-style-position: inside; }
   flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 10px;
   border-radius: 10px; color: var(--muted); font: 500 15px/1 var(--font); white-space: nowrap;
 }
-.mais-abas button:hover { color: var(--text); }
 .mais-abas button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
 :root[data-theme="dark"] .mais-abas button.on { background: color-mix(in srgb, var(--card) 84%, var(--text)); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mais-abas button.on { background: color-mix(in srgb, var(--card) 84%, var(--text)); } }
@@ -976,7 +975,6 @@ details summary { list-style-position: inside; }
 .sb-ext { flex: none; width: 18px; height: 18px; color: var(--muted); }
 .sb-aqui { padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font: 600 12px/1.3 var(--font); }
 .sb-app:active { background: var(--card-2); }
-@media (hover: hover) { .sb-app:hover b { color: var(--accent-text); } }
 .sb-github { margin: 0 0 8px; }
 
 /* tema: três botões iguais com o ícone em cima */
@@ -989,7 +987,6 @@ details summary { list-style-position: inside; }
 .tag-cores { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: 0 -6px; }
 @media (max-width: 520px) { .tag-cores { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .tsw { --sw-bg: var(--card); position: relative; display: grid; justify-items: center; gap: 4px; padding: 8px 2px 7px; border-radius: 10px; background: var(--sw-bg); min-width: 0; -webkit-tap-highlight-color: transparent; }
-@media (hover: hover) { .tsw:hover { --sw-bg: var(--card-2); } }
 .tsw svg { width: 48px; height: 36px; overflow: visible; }
 .tsw .sw-fill { fill: var(--a); fill-rule: evenodd; stroke: color-mix(in srgb, var(--a) 80%, #000); stroke-width: 1; }
 .tsw .sw-ring, .tsw .sw-gap, .tsw .sw-check { fill: none; stroke-linejoin: round; stroke-linecap: round; visibility: hidden; }
@@ -1209,7 +1206,7 @@ details summary { list-style-position: inside; }
   .cab h1 { margin-top: 8px; font-size: 46px; }
   .top-acts { grid-column: 2; grid-row: 1 / span 2; display: flex; align-items: center; gap: 8px; }
   .top-acts .btn { min-height: 40px; padding: 0 16px; border-radius: 10px; }
-  .top-acts .btn:not(.pri) { background: transparent; }
+  .top-acts .btn:not(.pri):not(.nova) { background: transparent; }
   .top-acts .mic-top { margin: 0; width: 40px; height: 40px; }
   /* 1.111.0 (o PADROES.md; o dono: "em tela grande os botões lá de cima com labels"): o Conversar e o Falar com o nome */
   .top-acts .mic-top { display: inline-flex; align-items: center; gap: 8px; width: auto; height: 44px; padding: 0 16px 0 12px; border-radius: 10px; font-size: 14px; font-weight: 600; }
@@ -1578,7 +1575,7 @@ input[readonly] { opacity: .8; }
 .sug-box { display: flex; flex-direction: column; margin: 6px 0 0; background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .sug-op { text-align: left; padding: 11px 14px; font-size: 15px; color: var(--text); border-top: 1px solid var(--line); min-height: 44px; }
 .sug-op:first-child { border-top: 0; }
-.sug-op:active, .sug-op:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.sug-op:active { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 /* Inativos no fim, recolhidos (padrão de todos os apps): o título com a contagem abre num toque */
 .recolhido { margin-top: 14px; }
 .recolhido-t { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 10px 0 6px; color: var(--accent-text); font: 600 15px/1.2 var(--font); text-align: left; }
@@ -1612,7 +1609,6 @@ input[readonly] { opacity: .8; }
 .cal-d.on, .cal-m.on { background: var(--accent); color: var(--on-accent); font-weight: 700; box-shadow: none; }
 .cal-meses { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 4px 2px 2px; }
 .cal-m { min-height: 44px; border-radius: var(--r-ctl); color: var(--text); font: 500 15px/1 var(--font); }
-@media (hover: hover) { .cal-d:not(.on):not(:disabled):hover, .cal-m:not(.on):not(:disabled):hover { background: var(--card-2); } }
 
 /* ---------- uma altura só, a mesma em todos os apps da família (50 px): botões, campos, caixas de seleção, botões de
    escolha (as abas de Configurações, o Tema, Toda semana/Todo mês...) e as escolhas em botões. Ficam de fora os botões
@@ -1876,3 +1872,23 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
     * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, currentColor 25%, transparent) transparent; }
   }
 }
+
+/* 1.120.0 (o PADROES.md, «O contorno do foco só com o teclado»; o dono: "percebi que o foco em vários campos fica muito
+   estranho"): o contorno só com o teclado (o data-foco="teclado" que o teclas.js põe no <html>), na cor do app, 2 px, com os
+   cantos do próprio elemento; nas linhas de lista, por dentro. Com o mouse e o dedo, e no foco que o app põe de volta depois
+   de desenhar a tela (o voltarFoco), nada: o campo de texto fica só com a borda dele. */
+.menu-row:focus-visible, .side-link:focus-visible, .side-item:focus-visible, .op:focus-visible, .inv:focus-visible,
+.banco-row:focus-visible, .idx-row:focus-visible, .hl-row:focus-visible, .cx-grupo-h:focus-visible { outline-offset: -2px; }
+html:not([data-foco="teclado"]) :focus-visible,
+html:not([data-foco="teclado"]) :has(> input:focus-visible) { outline: none !important; }
+
+/* 1.120.0 (o dono: "pq o relatório do inventaria trás e deixa o menu lateral…"; "Igual ao InventarIA"): a tela do Relatório
+   de patrimônio, como a do InventarIA: o De quem, o Detalhar e o Baixar PDF em cima e, embaixo, o relatório (#rel-corpo);
+   no computador, o Relatório fica na barra lateral e sai do Mais */
+.rel-tools { display: grid; gap: 10px; margin: 6px 0 0; max-width: 560px; }
+.rel-tools .seg { margin: 0; }
+.rel-tools .seg button { flex: 1; }
+.rel-tools .rel-det { padding: 4px 2px; }
+.rel-tools .btn { justify-content: center; text-decoration: none; }
+.rel-corpo { display: block; margin-top: 14px; }
+@media (min-width: 1000px) { .menu-list > li.na-lateral { display: none; } }

@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.120.0
+
+- O **Relatório de patrimônio** virou uma tela do app, como no InventarIA: no computador, ele fica na barra lateral e a barra continua à vista; em cima ficam o **‹ Mais**, o **Todos**, **Meus** ou **De terceiros**, o **Detalhar bens** e o **Baixar PDF**; o Voltar volta para a tela de onde você veio, sem sair do app nem carregar a página de novo. O relatório e o PDF continuam os mesmos.
+- No computador, o contorno do foco aparece só quando você anda pelo teclado (o Tab e as setas): na cor do app, com os cantos do botão, e por dentro nas linhas das listas. Um clique ou um toque não deixa mais o contorno em volta do que você tocou.
+- Passar o mouse não pinta mais nada: as abas das Configurações, os dias do calendário, as sugestões, as cores da Aparência, os apps do Sobre e as opções das caixas de seleção ficam como estão (só a barra lateral continua com o fundo claro).
+- Na **Agora**, o **Fechar tudo** e o **Abrir tudo** dos cartões, à direita, logo antes deles.
+- No computador, o **Adicionar** do alto volta a aparecer em laranja (estava branco no fundo claro).
+
 ## 1.119.0
 
 - Toda busca diz só **Procurar** dentro (a de Invest e as das Configurações e da Memória da IA), com o mesmo visual.

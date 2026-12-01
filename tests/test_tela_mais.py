@@ -1455,13 +1455,13 @@ class TestRelatorioNoTema(TelaMais):
     def url(self, tema):
         self.abrir(base(bancos=BANCOS, ajustes={"tema": tema}))
         self.js("(T.aplicarTema(), true)")
-        return self.js("T.urlRelatorio()")
+        return self.js("T.relQuery(true)")  # 1.120.0: a parte do relatório na tela do app, no tema dele
 
     def test_app_escuro_abre_o_relatorio_escuro(self):
-        self.assertEqual(self.url("escuro"), "relatorio?tema=escuro")
+        self.assertIn("tema=escuro", self.url("escuro"))
 
     def test_app_claro_abre_o_relatorio_claro(self):
-        self.assertEqual(self.url("claro"), "relatorio?tema=claro")
+        self.assertIn("tema=claro", self.url("claro"))
 
     def fundo(self, tema, impressao=False, esquema="light", ha=None):
         """A cor de fundo do relatório de verdade (gerado pelo server.py) num Chromium."""
@@ -1896,11 +1896,17 @@ class TestMenuMais(TelaMais):
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "caixa"})
         self.assertTrue(self.texto(".sync").strip().startswith("Nenhum fixo ainda · "))
 
-    def test_relatorio_abre_direto_do_menu(self):
+    def test_relatorio_e_uma_tela_do_mais(self):
+        """1.120.0 (o dono: "pq o relatório do inventaria trás e deixa o menu lateral…"; "Igual ao InventarIA"): o
+        Relatório de patrimônio é uma tela do Mais, com o ‹ Mais, o Baixar PDF em cima e a parte do servidor embaixo."""
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais"})
-        self.clicar('#app .menu-row[data-a="relatorio"]')
-        self.assertEqual(self.esperar_aviso("relatório"), "Na prévia o relatório não abre.")
-        self.assertTrue(self.no_menu(), "não é uma tela: o menu continua")
+        self.clicar('#app .menu-row[data-v="relatorio"]')
+        self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.maisTela]"), ["mais", "relatorio"])
+        self.assertEqual(self.texto("#app .uplink").strip(), "Mais")
+        self.assertIn("Baixar PDF", self.texto("#app .rel-tools"))
+        self.assertEqual(self.js("document.getElementById('rel-corpo').shadowRoot.querySelector('p').textContent"), "Na prévia, o relatório não abre.")
+        self.clicar("#app .uplink")
+        self.assertTrue(self.no_menu(), "o ‹ Mais volta ao menu")
 
     def test_nada_passa_da_largura_no_celular_estreito(self):
         self.pg.set_viewport_size({"width": 320, "height": 700})
@@ -2179,7 +2185,7 @@ class TestComputador(TelaMais):
         self.assertFalse(self.visivel("#nav"))
         self.assertEqual([t.strip() for t in self.textos(".top-acts .btn")], ["Ler com IA", "Adicionar"], "as ações no alto à direita")
         nomes = self.js("[...document.querySelectorAll('#lado .side-nav .side-link span:first-of-type')].map(s => s.textContent)")
-        self.assertEqual(nomes, ["Agora", "Buscar", "Caixa", "Investimentos", "Mais"])
+        self.assertEqual(nomes, ["Agora", "Buscar", "Caixa", "Investimentos", "Relatório", "Mais"], "1.120.0: o Relatório também na barra")
         self.clicar('#lado [data-a="tab"][data-v="mais"]')
         self.assertEqual(self.js("[...document.querySelectorAll('#lado [aria-current=\"page\"]')].map(e => e.textContent.trim())"), ["Mais"], "a seção aberta marcada")
         self.clicar('#app .menu-row[data-v="config"]')
