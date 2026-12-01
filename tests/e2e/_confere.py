@@ -1,8 +1,14 @@
 """Verificações dos testes visuais. Cada uma imprime "ok <o quê>" ou "FALHOU <o quê>: <detalhe>";
 o run.sh dá o teste como falho se aparecer qualquer linha FALHOU (o script segue até o fim, para as capturas)."""
 import json
+import os
 import re
+import sys
 from datetime import date
+
+if os.environ.get("COBERTURA_TELA"):  # a medida da tela (tools/cobertura_tela.py --juntar): as páginas deste script contam
+    sys.path.insert(1, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    import tests  # noqa: F401,E402 (o tests/__init__.py liga o tests/cobertura_tela.py)
 
 falhas = []
 

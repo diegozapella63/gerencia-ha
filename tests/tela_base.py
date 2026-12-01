@@ -116,6 +116,27 @@ HOJE = date(2026, 11, 2)
 INDEX = "file://" + os.path.join(RAIZ, "gerencia", "app", "www", "index.html")
 
 
+def _servir_www():
+    """A mesma pasta www por http, num servidor local numa porta livre (só para a medida da tela)."""
+    import functools
+    import http.server
+    import threading
+
+    class Calado(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Calado, directory=os.path.join(RAIZ, "gerencia", "app", "www")))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return f"http://127.0.0.1:{srv.server_address[1]}/index.html"
+
+
+if os.environ.get("COBERTURA_TELA"):
+    # a medida da tela (tools/cobertura_tela.py, pelo tests/cobertura_tela.py) só conta os scripts que vêm por http:
+    # com ela ligada, a página abre pelo servidor local; sem ela, direto do arquivo, como sempre
+    INDEX = _servir_www()
+
+
 def base(**mais):
     """Dados mínimos (como o servidor guarda), com os índices de exemplo."""
     d = {"indices": dict(INDICES), "ajustes": {"corrigir": True}, "bancos": [], "investimentos": [], "lancamentos": [], "recorrencias": []}
