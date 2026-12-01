@@ -421,6 +421,14 @@ input[type="date"].inp { padding-right: 10px; }
 .pref { display: flex; align-items: center; border: 1.5px solid var(--line-2); background: var(--bg); border-radius: var(--r-ctl); padding: 0 12px; min-height: 50px; }
 .pref:focus-within { border-color: var(--accent); }
 .pref.erro { border-color: var(--danger); }
+/* 1.119.0 (o PADROES.md, «Campo obrigatório»; o dono: "campos obrigatórios deve ter talvez uma borda diferente"): o campo
+   que o Salvar recusa vazio tem a borda na cor do app, misturada com a de sempre, com a mesma espessura; recusado (.erro,
+   aria-invalid), a borda vermelha, a do Apagar, até a pessoa escrever */
+.inp[aria-required="true"], .pref:has(> input[aria-required="true"]) { border-color: color-mix(in srgb, var(--accent) 55%, var(--line-2)); }
+.inp[aria-required="true"]:focus, .pref:has(> input[aria-required="true"]):focus-within { border-color: var(--accent); }
+.inp.erro, .inp.erro:focus, .inp[aria-invalid="true"], .inp[aria-invalid="true"]:focus,
+.pref.erro:has(> input), .pref.erro:has(> input):focus-within,
+.pref:has(> input[aria-invalid="true"]), .pref:has(> input[aria-invalid="true"]):focus-within { border-color: var(--danger); }
 .pref span { color: var(--muted); font: 500 16px/1 var(--font-d); white-space: nowrap; }
 .pref input { flex: 1; min-width: 0; border: 0; background: none; outline: none; padding: 12px 8px; font: 600 19px/1.2 var(--font-d); }
 .dono-seg button.on.terc { color: var(--terc); }
@@ -2075,7 +2083,7 @@ dialog.ss-wrap::backdrop{background:transparent}
     sheet.setAttribute("role", "dialog");
     sheet.setAttribute("aria-modal", "true");
     if (title) sheet.setAttribute("aria-label", title);
-    sheet.innerHTML = `<div class="ss-grab"></div><div class="ss-head"><span class="ss-ic" aria-hidden="true">${iconOf(sel)}</span><b></b><button type="button" class="ss-x" aria-label="Fechar">${ICON_X}</button></div><div class="ss-list" role="listbox"></div>`;
+    sheet.innerHTML = `<div class="ss-grab"></div><div class="ss-head"><span class="ss-ic" aria-hidden="true">${iconOf(sel)}</span><b></b><button type="button" class="ss-x" tabindex="-1" aria-label="Fechar">${ICON_X}</button></div><div class="ss-list" role="listbox"></div>`;
     sheet.querySelector(".ss-head b").textContent = title;
     const list = sheet.querySelector(".ss-list");
     let selectedBtn = null;
@@ -2547,7 +2555,8 @@ dialog.ss-wrap::backdrop{background:transparent}
    data-sem-dobrar fica como está.
    O arquivo põe o ícone e o nome: com algum aberto, «Fechar tudo»; com todos fechados, «Abrir tudo». Com menos de dois
    títulos à vista, o botão fica escondido (data-min="1": com um já aparece, como nos grupos de uma lista). O toque toca em cada título que precisa mudar, e o app fecha, abre e guarda no
-   aparelho como faria com o toque da pessoa. */
+   aparelho como faria com o toque da pessoa. O Tab não para nele (o dono: "o tab nunca deve focar nestes caras, em todos
+   os apps"): o arquivo põe tabindex="-1" em todo botão; o mouse e o dedo continuam iguais. */
 (function () {
   if (typeof window === "undefined" || window.dobrarTudo) return;
   const SVG = (d) => `<svg class="dt-ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -2580,6 +2589,7 @@ dialog.ss-wrap::backdrop{background:transparent}
         const b = document.createElement("button");
         b.type = "button";
         b.className = "dobrar-tudo";
+        b.tabIndex = -1;
         b.hidden = true;
         b.setAttribute("data-cabecas", r.cabecas);
         b.setAttribute("data-escopo", "^" + r.janela);
@@ -2599,6 +2609,7 @@ dialog.ss-wrap::backdrop{background:transparent}
       const nome = fechar ? "Fechar tudo" : "Abrir tudo";
       const esconder = hs.length < (Number(b.getAttribute("data-min")) || 2);
       if (b.hidden !== esconder) b.hidden = esconder;
+      if (b.getAttribute("tabindex") !== "-1") b.setAttribute("tabindex", "-1");
       if (b.getAttribute("data-estado") !== (fechar ? "fechar" : "abrir")) {
         b.setAttribute("data-estado", fechar ? "fechar" : "abrir");
         b.innerHTML = `${fechar ? FECHAR : ABRIR}<span class="dt-l">${nome}</span>`;
@@ -2672,7 +2683,7 @@ dialog.ss-wrap::backdrop{background:transparent}
 
 const DEMO = !!window.GERENCIA_DEMO;
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.118.0';
+const VERSAO = '1.119.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -3883,7 +3894,7 @@ function telaInvest() {
   const nMeu = porEscopo('meu').length, nTerc = porEscopo('terc').length;
   let html = cabecalho('Investimentos', `<button class="icbtn" data-a="olho" aria-label="${S.oculto ? 'Mostrar' : 'Esconder'} valores">${ic(S.oculto ? 'eyeOff' : 'eye')}</button>`);
   // Buscar no alto, sempre à mostra, como no ResolvIA (digitar nele volta para a Carteira); no computador, a tecla / põe o cursor nele
-  html += `<div class="busca inv-busca">${ic('search', 'ic-s')}<input id="q" type="search" data-ui="busca" value="${esc(u.busca)}" placeholder="Buscar por nome, banco ou pessoa" autocomplete="off" enterkeyhint="search" aria-label="Buscar investimentos">
+  html += `<div class="busca inv-busca">${ic('search', 'ic-s')}<input id="q" type="search" data-ui="busca" value="${esc(u.busca)}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="Procurar por nome, banco ou pessoa">
     ${u.busca ? `<button class="icbtn mini" data-a="busca-limpar" aria-label="Limpar busca">${ic('x', 'ic-s')}</button>` : '<kbd aria-hidden="true">/</kbd>'}</div>`;
   html += `<div class="seg">${[['carteira', 'Carteira'], ['evolucao', 'Evolução'], ['divisao', 'Divisão']].map(([k, n]) =>
     `<button class="${u.invModo === k ? 'on' : ''}" data-a="inv-modo" data-v="${k}">${ic({ carteira: 'wallet', evolucao: 'trend', divisao: 'chart-column' }[k], 'ic-s')}${n}</button>`).join('')}</div>`;
@@ -5273,7 +5284,7 @@ function montarFormLanc() {
     : ['Valor', brutoTxt, r ? (anualR ? 'deste ano' : 'deste mês') : ''].filter(Boolean).join(' ');
   c += comPartes
     ? `<div class="campo"><div class="lbl">${rotValor}</div><div class="pref grande lido"><span>R$</span><b id="lf-bruto">${NF2.format(somaPartes(f.partes))}</b></div>${msg('valor')}</div>`
-    : `<div class="campo"><label for="lf-valor">${rotValor}</label><div class="pref grande${err('valor')}"><span>R$</span><input id="lf-valor" data-lf="valor" inputmode="numeric" value="${f.valor ? NF2.format(f.valor) : ''}" placeholder="0,00"></div>${msg('valor')}</div>`;
+    : `<div class="campo"><label for="lf-valor">${rotValor}</label><div class="pref grande${err('valor')}"><span>R$</span><input id="lf-valor" data-lf="valor" aria-required="true" inputmode="numeric" value="${f.valor ? NF2.format(f.valor) : ''}" placeholder="0,00"></div>${msg('valor')}</div>`;
   c += secaoDescontos(f);
   const sugest = [...new Set(S.d.lancamentos.filter(l => l.tipo === f.tipo && !l.ajuste).map(l => l.descricao))].slice(-60);
   c += `<div class="campo"><label for="lf-desc">Descrição</label><textarea id="lf-desc" class="inp grow" rows="1" data-lf="descricao" placeholder="${rec ? 'Ex.: Salário, Pix do João' : apo ? 'Ex.: Aporte nos investimentos, Tesouro do mês' : 'Ex.: Mercado, Aluguel, iFood'}" data-sug="dl-desc" autocomplete="off">${esc(f.descricao)}</textarea>
@@ -5580,7 +5591,7 @@ function abrirCategoria(id, tipo) {
       titulo: FC.id ? 'Editar categoria' : 'Nova categoria',
       cab: FC.id ? `<button class="icbtn" data-a="cat-excluir" aria-label="Apagar" style="color:var(--danger)">${ic('trash')}</button>` : '',
       corpo: `${FC.id ? '' : `<div class="seg"><button class="${FC.tipo === 'despesa' ? 'on' : ''}" data-a="cat-tipo" data-v="despesa">${ic('minus')}Gasto</button><button class="${FC.tipo === 'receita' ? 'on' : ''}" data-a="cat-tipo" data-v="receita">${ic('plus')}Recebimento</button></div>`}
-        <div class="campo"><label for="cat-nome">Nome</label><textarea id="cat-nome" rows="1" class="inp grow${FC.erro ? ' erro' : ''}" data-fc="nome" placeholder="${FC.tipo === 'despesa' ? 'Ex.: Farmácia, Viagens' : 'Ex.: Aluguel recebido'}" autocomplete="off">${esc(FC.nome)}</textarea>${FC.erro ? `<div class="msg-erro">${FC.erro}</div>` : ''}</div>
+        <div class="campo"><label for="cat-nome">Nome</label><textarea id="cat-nome" rows="1" class="inp grow${FC.erro ? ' erro' : ''}" data-fc="nome" aria-required="true" placeholder="${FC.tipo === 'despesa' ? 'Ex.: Farmácia, Viagens' : 'Ex.: Aluguel recebido'}" autocomplete="off">${esc(FC.nome)}</textarea>${FC.erro ? `<div class="msg-erro">${FC.erro}</div>` : ''}</div>
         <div class="campo dobra-c" data-dobra="cat-cor"><div class="lbl">Cor<span class="fl-val cor-val" style="--c:${FC.cor}" aria-hidden="true"></span></div><div class="cores p">${PALETA.map(cr => `<button class="cor${corNaPaleta(FC.cor) === cr ? ' on' : ''}" style="--c:${cr}" data-a="cat-cor" data-v="${cr}" aria-label="Cor ${nomeCor(cr)}">${corNaPaleta(FC.cor) === cr ? ic('check', 'ic-s') : ''}</button>`).join('')}</div></div>
         ${n ? `<p style="color:var(--muted);margin:0">${plural(n, 'lançamento usa', 'lançamentos usam')} esta categoria.</p>` : ''}`,
       pe: `<button class="btn" data-a="fechar">${ic('x')}Cancelar</button><button class="btn pri" data-a="cat-salvar">${ic('check')}Salvar</button>`,
@@ -6917,7 +6928,7 @@ function montarDicaAnual() {
   const corpo = `<p class="da-intro">Troque para o plano anual em <a href="${esc(x.fonte)}" target="_blank" rel="noopener">${esc(x.dominio)}</a> e confirme aqui: ${x.origem === 'fixo' ? 'o fixo mensal para e entra um anual.' : 'entra um fixo anual.'}</p>
     <div class="cmp-anual"><div><span>Hoje</span><b>${brl(x.valor)}</b><small>por mês · ${brl(12 * x.valor, 0)} por ano</small></div>
       <div><span>No anual</span><b>${fmtPreco(x.anual, x.moeda)}</b><small>por ano, na página oficial</small></div></div>
-    <div class="campo"><label for="da-valor">Valor da cobrança anual</label><div class="pref grande${DA.erro ? ' erro' : ''}"><span>R$</span><input id="da-valor" data-da="valor" inputmode="numeric" value="${DA.valor ? NF2.format(DA.valor) : ''}"></div>
+    <div class="campo"><label for="da-valor">Valor da cobrança anual</label><div class="pref grande${DA.erro ? ' erro' : ''}"><span>R$</span><input id="da-valor" data-da="valor" aria-required="true" inputmode="numeric" value="${DA.valor ? NF2.format(DA.valor) : ''}"></div>
       <div class="ajuda">${x.estimado ? `Estimado no câmbio de hoje: ${fmtPreco(x.anual, x.moeda)}.` : `Preço da página oficial.`}</div>${DA.erro ? `<div class="msg-erro">${DA.erro}</div>` : ''}</div>
     ${campoData('da-data', 'Primeira cobrança anual', DA.data, 'data-da="data"', { ajuda: `Todo ano em ${mes}${x.cartao ? ', na fatura do cartão' : ''}.` })}
     <div class="eco-linha" id="da-eco">${ecoDA()}</div>`;
@@ -7182,7 +7193,7 @@ function cardMemoria() {
     <button class="btn nova larga mem-salvar" data-a="mem-add">${ic('plus', 'ic-s')}Adicionar na memória</button>
     ${lista.length > 1 ? campoBusca('mem', 'Procurar na memória', 'Nenhuma frase com isso.') : ''}
     ${!m ? '<p class="painel-lead mem-vazio">Carregando…</p>' : lista.length ? `<div class="mem-lista">${lista.map(x => `<div class="senha-l"><span><b>${esc(x.texto)}</b><small>${esc(quando(x))}</small></span>
-      <button class="icbtn" data-a="mem-del" data-v="${esc(x.id)}" aria-label="Apagar">${ic('trash')}</button></div>`).join('')}</div>` : ''}
+      <button class="icbtn" data-a="mem-del" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar">${ic('trash')}</button></div>`).join('')}</div>` : ''}
   </section>`;
 }
 function cardFalar() {
@@ -7296,7 +7307,7 @@ function cardEmail() {
   // as regras: os fixos à vista; Nunca considerar e os e-mails ignorados ficam no fim, recolhidos
   const R = a.email_remetentes || [], regra = r => `<div class="email-l"><span><b>${esc(r.de)}</b>
       <small>${r.acao === 'nunca' ? 'Nunca considerar' : 'Fixo: ' + esc((S.d.recorrencias.find(x => x.id === r.fixo) || {}).descricao || 'que saiu')}</small></span>
-      <button class="icbtn" data-a="email-regra-rm" data-v="${esc(r.de)}" aria-label="Tirar a regra de ${esc(r.de)}">${ic('trash', 'ic-s')}</button></div>`;
+      <button class="icbtn" data-a="email-regra-rm" data-v="${esc(r.de)}" tabindex="-1" aria-label="Tirar a regra de ${esc(r.de)}">${ic('trash', 'ic-s')}</button></div>`;
   const fixas = R.filter(r => r.acao === 'fixo'), nunca = R.filter(r => r.acao === 'nunca');
   if (fixas.length) h += `<div class="campo email-regras"><div class="lbl">${ic('users', 'ic-s')}Remetentes</div>${fixas.map(regra).join('')}</div>`;
   const todos = ((E && E.itens) || []).filter(doEmail), L = todos.filter(x => x.estado !== 'ignorado').slice(0, 5), ign = todos.filter(x => x.estado === 'ignorado').slice(0, 10);
@@ -7369,7 +7380,7 @@ function montarRemetente() {
       ${f.acao === 'fixo' ? `<div class="campo"><label for="frem-fixo">Fixo</label><select id="frem-fixo" class="inp" data-frem="fixo">
           <option value=""${f.fixo ? '' : ' selected'}>Escolha o fixo</option>${fixos.map(r => `<option value="${esc(r.id)}"${r.id === f.fixo ? ' selected' : ''}>${esc(r.descricao)}${+r.valor ? ' · ' + brl(+r.valor) : ''}</option>`).join('')}
           <option value="novo"${f.fixo === 'novo' ? ' selected' : ''}>+ Novo fixo</option></select></div>
-        ${f.fixo === 'novo' ? `<div class="campo frem-novo"><label for="frem-nome">Nome do fixo</label><input id="frem-nome" class="inp" data-frem="novoNome" value="${esc(f.novoNome)}" autocomplete="off" maxlength="60">
+        ${f.fixo === 'novo' ? `<div class="campo frem-novo"><label for="frem-nome">Nome do fixo</label><input id="frem-nome" class="inp${f.erro && !String(f.novoNome || '').trim() ? ' erro' : ''}" data-frem="novoNome" aria-required="true" value="${esc(f.novoNome)}" autocomplete="off" maxlength="60">
           <div class="ajuda">Todo dia ${f.dia}, em Assinaturas. O valor vem da leitura do e-mail.</div></div>` : ''}` : ''}
       ${f.erro ? `<div class="msg-erro">${esc(f.erro)}</div>` : ''}`,
     pe: `<button class="btn" data-a="fechar">${ic('x')}Cancelar</button><button class="btn pri" data-a="frem-salvar">${ic('check')}Salvar</button>`,
@@ -7526,7 +7537,7 @@ function cardSenhas() {
   const linhas = !L ? `<div class="status manual">Carregando…</div>`
     : !L.length ? `<p class="nota" style="margin:0">Nenhuma senha cadastrada.</p>`
     : `<div class="senhas">${L.map(x => `<div class="senha-l">${ic('lock', 'ic-s')}<span><b>${esc(x.nome)}</b><small>${esc(x.fim)}</small></span>
-        <button class="icbtn" data-a="senha-apagar" data-v="${esc(x.id)}" aria-label="Apagar a senha ${esc(x.nome)}">${ic('trash')}</button></div>`).join('')}</div>`;
+        <button class="icbtn" data-a="senha-apagar" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar a senha ${esc(x.nome)}">${ic('trash')}</button></div>`).join('')}</div>`;
   return `<section class="card" id="senhas-pdf">${maisCab('lock', 'Senhas dos PDFs')}
     ${maisLead('As faturas com senha abrem sozinhas na leitura por IA.')}
     ${linhas}
@@ -7542,7 +7553,7 @@ function abrirSenhaNova() {
   abrirFolha(() => ({
     titulo: 'Nova senha',
     corpo: `<div class="campo"><label for="sn-nome">Nome</label><input id="sn-nome" class="inp" data-fs="nome" value="${esc(FS.nome)}" placeholder="Ex.: CPF da Ana" autocomplete="off"></div>
-      <div class="campo"><label for="sn-senha">Senha</label><input id="sn-senha" class="inp${FS.erro ? ' erro' : ''}" data-fs="senha" value="${esc(FS.senha)}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Ex.: os 5 primeiros dígitos do CPF"></div>
+      <div class="campo"><label for="sn-senha">Senha</label><input id="sn-senha" class="inp${FS.erro ? ' erro' : ''}" data-fs="senha" aria-required="true" value="${esc(FS.senha)}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Ex.: os 5 primeiros dígitos do CPF"></div>
       ${FS.erro ? `<div class="msg-erro">${esc(FS.erro)}</div>` : ''}`,
     pe: `<button class="btn" data-a="fechar">${ic('x')}Cancelar</button><button class="btn pri" data-a="senha-salvar">${ic('check')}Salvar</button>`,
   }), () => { FS = null; });
@@ -7719,13 +7730,13 @@ function abrirBanco(id, nome, sobre) {
     return {
       titulo: FB.id ? 'Editar banco' : 'Novo banco',
       cab: FB.id ? `<button class="icbtn" data-a="b-excluir" aria-label="Apagar" style="color:var(--danger)">${ic('trash')}</button>` : '',
-      corpo: `<div class="campo"><label for="b-nome">Nome</label><input id="b-nome" class="inp${FB.erro ? ' erro' : ''}" data-fb="nome" value="${esc(FB.nome)}" placeholder="Ex.: Nubank, XP, Sicredi" data-sug="dl-b" autocomplete="off">
+      corpo: `<div class="campo"><label for="b-nome">Nome</label><input id="b-nome" class="inp${FB.erro ? ' erro' : ''}" data-fb="nome" aria-required="true" value="${esc(FB.nome)}" placeholder="Ex.: Nubank, XP, Sicredi" data-sug="dl-b" autocomplete="off">
           <datalist id="dl-b">${BANCOS_COMUNS.map(x => `<option value="${esc(x)}">`).join('')}</datalist>${FB.erro ? `<div class="msg-erro">${FB.erro}</div>` : ''}</div>
         <div class="campo dobra-c" data-dobra="banco-cor"><div class="lbl">Cor<span class="fl-val cor-val" style="--c:${FB.cor}" aria-hidden="true"></span></div><div class="cores p">${PALETA.map(c => `<button class="cor${corNaPaleta(FB.cor) === c ? ' on' : ''}" style="--c:${c}" data-a="b-cor" data-v="${c}" aria-label="Cor ${nomeCor(c)}">${corNaPaleta(FB.cor) === c ? ic('check', 'ic-s') : ''}</button>`).join('')}</div></div>
         <div class="campo"><div class="lbl">Quem tem conta neste banco</div>
           ${FB.contas.map((c, i) => `<div class="conta-ed">
             <div class="conta-l"><input class="inp" data-fbc="pessoa" data-i="${i}" value="${esc(c.pessoa || '')}" placeholder="Nome, ex.: Ana" data-sug="dl-pessoas" autocomplete="off" aria-label="Nome da pessoa">
-              ${FB.contas.length > 1 ? `<button class="icbtn" data-a="bc-rm" data-i="${i}" aria-label="Tirar esta pessoa">${ic('trash', 'ic-s')}</button>` : ''}</div>
+              ${FB.contas.length > 1 ? `<button class="icbtn" data-a="bc-rm" data-i="${i}" tabindex="-1" aria-label="Tirar esta pessoa">${ic('trash', 'ic-s')}</button>` : ''}</div>
             ${abasConta(c, i)}
             ${(c._aba || 'conta') === 'conta' ? `<div class="duo nivel-l"><div><div class="lbl">Nível da conta</div>${campoNivel(c, i, 'nivel', 'Nível da conta')}</div><div></div></div>
             <div class="duo nivel-l"><div><div class="lbl">Próximo nível</div>${campoNivel(c, i, 'meta_nivel', 'Próximo nível')}</div>
@@ -7742,7 +7753,7 @@ function abrirBanco(id, nome, sobre) {
             <div class="linha-sw"><div>${tituloLinha('users', 'Tem cartão adicional?')}</div><button class="sw${(c.adicionais || []).length ? ' on' : ''}" data-a="bc-adic" data-i="${i}" aria-label="Tem cartão adicional"></button></div>
             ${(c.adicionais || []).map((a, j) => `<div class="duo nivel-l adic"><div><div class="lbl">Para quem</div><input class="inp" data-fba="pessoa" data-i="${i}" data-j="${j}" value="${esc(a.pessoa || '')}" placeholder="Nome, ex.: Beto" data-sug="dl-pessoas" autocomplete="off" aria-label="Para quem é o adicional"></div>
               <div><div class="lbl">Limite</div><div class="adic-l"><div class="pref${a.mesmo_limite ? ' ro' : ''}"><span>R$</span><input inputmode="decimal" data-fba="limite" data-i="${i}" data-j="${j}" value="${a.mesmo_limite ? (numDinheiro(c.limite) > 0 ? NF0.format(numDinheiro(c.limite)) : '') : typeof a.limite === 'number' ? NF0.format(a.limite) : esc(a.limite || '')}" placeholder="${a.mesmo_limite ? 'o do principal' : '0'}"${a.mesmo_limite ? ' readonly aria-readonly="true"' : ''} aria-label="Limite do adicional"></div>
-                <button class="icbtn" data-a="bc-adic-rm" data-i="${i}" data-j="${j}" aria-label="Tirar este adicional">${ic('trash', 'ic-s')}</button></div></div></div>
+                <button class="icbtn" data-a="bc-adic-rm" data-i="${i}" data-j="${j}" tabindex="-1" aria-label="Tirar este adicional">${ic('trash', 'ic-s')}</button></div></div></div>
             <div class="linha-sw adic-mesmo"><div>${tituloLinha('card', 'Mesmo limite do principal')}</div><button class="sw${a.mesmo_limite ? ' on' : ''}" data-a="bc-adic-mesmo" data-i="${i}" data-j="${j}" aria-label="Mesmo limite do cartão principal"></button></div>`).join('')}
             ${(c.adicionais || []).length ? `<button class="chip add adic-add" data-a="bc-adic-add" data-i="${i}">${ic('plus', 'ic-s')}Outro adicional</button>` : ''}` : '')}` : ''}
             ${c._aba === 'global' ? `${campoGlobal(c, i, 'debito_global', 'Tem cartão de débito global?')}
@@ -7882,9 +7893,11 @@ function corAppAtual() {
 const BUSCA = {};
 const dobraTxt = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const temBusca = k => !!dobraTxt(BUSCA[k]);
-// 1.113.1 (o dono: "Deixa o abrir e o fechar ao lado da busca"): lado, o que vai na mesma linha, à direita do campo
+// 1.113.1 (o dono: "Deixa o abrir e o fechar ao lado da busca"): lado, o que vai na mesma linha, à direita do campo.
+// 1.119.0 (o PADROES.md, «Toda busca igual»; o dono: "o padrão pode ser sempre procurar, não precisa ser procurar XXXXX"):
+// dentro, só «Procurar»; o ph é o nome para o leitor de tela («Procurar na memória»)
 const campoBusca = (k, ph, vazio, lado = '') => {
-  const campo = `<div class="busca busca-rapida">${ic('search', 'ic-s')}<input type="search" data-ui="busca-${k}" data-busca="${k}" value="${esc(BUSCA[k] || '')}" placeholder="${esc(ph)}" autocomplete="off" enterkeyhint="search" aria-label="${esc(ph)}">
+  const campo = `<div class="busca busca-rapida">${ic('search', 'ic-s')}<input type="search" data-ui="busca-${k}" data-busca="${k}" value="${esc(BUSCA[k] || '')}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="${esc(ph)}">
     <button class="icbtn mini" data-a="busca-x" data-v="${k}" aria-label="Limpar a busca"${BUSCA[k] ? '' : ' hidden'}>${ic('x', 'ic-s')}</button></div>`;
   return `${lado ? `<div class="busca-linha">${campo}${lado}</div>` : campo}
   <p class="painel-lead busca-nada" data-busca-nada="${k}" hidden>${esc(vazio)}</p>`;
@@ -8516,13 +8529,13 @@ function abrirMeta(id) {
     return {
       titulo: f.id ? 'Editar oportunidade' : 'Nova oportunidade',
       cab: f.id ? `<button class="icbtn" data-a="fmeta-excluir" aria-label="Apagar" style="color:var(--danger)">${ic('trash')}</button>` : '',
-      corpo: `<div class="campo"><label for="fmeta-ganha">O que ganha</label><input id="fmeta-ganha" class="inp${f.erro === 'ganha' ? ' erro' : ''}" data-fmeta="ganha" value="${esc(f.ganha)}" placeholder="Ex.: Sem anuidade" data-sug="dl-meta" autocomplete="off">
+      corpo: `<div class="campo"><label for="fmeta-ganha">O que ganha</label><input id="fmeta-ganha" class="inp${f.erro === 'ganha' ? ' erro' : ''}" data-fmeta="ganha" aria-required="true" value="${esc(f.ganha)}" placeholder="Ex.: Sem anuidade" data-sug="dl-meta" autocomplete="off">
           <datalist id="dl-meta">${SUG_META.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
         <div class="campo"><div class="lbl">Como</div>${seg('tipo', [['investido', 'Investindo'], ['gasto', 'Gastando'], ['plano', 'Outro plano']])}</div>
         <div class="campo"><div class="lbl" id="fmeta-origem-l">${f.tipo === 'plano' ? 'Qual assinatura' : f.tipo === 'gasto' ? 'Qual cartão' : 'Qual conta'}</div>${chipsOrigem(f.origem, 'fmeta-origem', so)}</div>
         ${f.tipo === 'plano' ? `<div class="campo"><label for="fmeta-plano">Plano <span class="opc">(opcional)</span></label><input id="fmeta-plano" class="inp" data-fmeta="plano" value="${esc(f.plano || '')}" placeholder="Ex.: 2 TB" autocomplete="off"></div>` : ''}
         <div class="campo"><label for="fmeta-valor">${rot}</label><div class="duo">
-          <div class="pref${f.erro === 'valor' ? ' erro' : ''}"><span>R$</span><input id="fmeta-valor" inputmode="decimal" data-fmeta="valor" value="${esc(typeof f.valor === 'number' ? NF2.format(f.valor).replace(/,00$/, '') : String(f.valor ?? ''))}" placeholder="${f.tipo === 'investido' ? '50.000' : f.tipo === 'gasto' ? '3.000' : '120'}"></div>
+          <div class="pref${f.erro === 'valor' ? ' erro' : ''}"><span>R$</span><input id="fmeta-valor" inputmode="decimal" data-fmeta="valor" aria-required="true" value="${esc(typeof f.valor === 'number' ? NF2.format(f.valor).replace(/,00$/, '') : String(f.valor ?? ''))}" placeholder="${f.tipo === 'investido' ? '50.000' : f.tipo === 'gasto' ? '3.000' : '120'}"></div>
           ${f.tipo === 'investido' ? '<div></div>' : seg('periodo', [['mes', 'Por mês'], ['ano', 'Por ano']])}</div>
           <div class="ajuda" id="fmeta-st" aria-live="polite">${esc(textoProgMeta(f))}</div></div>`,
       pe: `<button class="btn" data-a="fechar">${ic('x')}Cancelar</button><button class="btn pri" data-a="fmeta-salvar">${ic('check')}Salvar</button>`,
@@ -8599,7 +8612,7 @@ function corpoMilhas(f, seg) {
   const resg = (f.usos || []).filter(u => { const d = pData(u.data), de = pData(f.saldo_em); return d && (!de || d >= de); });
   const lista = (rot, itens) => itens.length ? `<div class="campo"><div class="lbl">${rot}</div><ul class="mil-lista">${itens.join('')}</ul></div>` : '';
   return `${iaOn() ? `<button type="button" class="btn out larga mil-ler" data-a="fmil-ler">${ic('ia', 'ic-s')}Ler com IA</button>` : ''}
-    <div class="campo"><label for="fben-nome">Programa</label><textarea id="fben-nome" rows="1" class="inp grow${f.erro === 'nome' ? ' erro' : ''}" data-fben="nome" placeholder="Nome do programa" data-sug="dl-mil" autocomplete="off">${esc(f.nome)}</textarea>
+    <div class="campo"><label for="fben-nome">Programa</label><textarea id="fben-nome" rows="1" class="inp grow${f.erro === 'nome' ? ' erro' : ''}" data-fben="nome" aria-required="true" placeholder="Nome do programa" data-sug="dl-mil" autocomplete="off">${esc(f.nome)}</textarea>
       <datalist id="dl-mil">${SUG_MILHAS.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
     <div class="campo"><label for="fben-pessoa">De quem</label><input id="fben-pessoa" class="inp" data-fben="pessoa" value="${esc(f.pessoa || '')}" placeholder="Ex.: Ana" data-sug="dl-mil-p" autocomplete="off">
       <datalist id="dl-mil-p">${pessoasContas().map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
@@ -8642,7 +8655,7 @@ function abrirBeneficio(id, sobre = false) {
     return {
       titulo: f.id ? 'Editar benefício' : 'Novo benefício',
       cab: f.id ? `<button class="icbtn" data-a="fben-excluir" aria-label="Apagar" style="color:var(--danger)">${ic('trash')}</button>` : '',
-      corpo: `<div class="campo"><label for="fben-nome">Nome</label><textarea id="fben-nome" rows="1" class="inp grow${f.erro === 'nome' ? ' erro' : ''}" data-fben="nome" placeholder="Ex.: Sala VIP" data-sug="dl-ben" autocomplete="off">${esc(f.nome)}</textarea>
+      corpo: `<div class="campo"><label for="fben-nome">Nome</label><textarea id="fben-nome" rows="1" class="inp grow${f.erro === 'nome' ? ' erro' : ''}" data-fben="nome" aria-required="true" placeholder="Ex.: Sala VIP" data-sug="dl-ben" autocomplete="off">${esc(f.nome)}</textarea>
           <datalist id="dl-ben">${SUG_BEN.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
         <div class="campo"><div class="lbl" id="fben-origem-l">De onde vem</div>${chipsOrigem(f.origem, 'fben-origem')}</div>
         <div class="campo"><div class="lbl">Tipo</div>${tipos}</div>
@@ -9349,7 +9362,7 @@ function pintarFolha(scrollPara) {
   el.classList.toggle('folha-chat', FOLHA.montar === montarChat);  // 1.111.0: no computador, a Conversa na lateral
   const veu = $('#folhas .veu');
   if (veu) veu.classList.toggle('chat-veu', FOLHA.montar === montarChat);
-  el.innerHTML = `<div class="folha-cab"><h2><span class="folha-ic" aria-hidden="true">${ic(f.icone || iconeFolha(f.titulo))}</span><span class="folha-tt">${f.titulo}</span></h2>${f.cab || ''}<button class="icbtn" data-a="fechar" aria-label="Fechar">${ic('x')}</button></div>
+  el.innerHTML = `<div class="folha-cab"><h2><span class="folha-ic" aria-hidden="true">${ic(f.icone || iconeFolha(f.titulo))}</span><span class="folha-tt">${f.titulo}</span></h2>${f.cab || ''}<button class="icbtn" data-a="fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>
     <div class="folha-corpo">${f.corpo}</div>${f.pe ? `<div class="folha-pe">${f.pe}</div>` : ''}`;
   $('.folha-corpo', el).scrollTop = scroll;
   iconesCampos(el);
@@ -9358,7 +9371,42 @@ function pintarFolha(scrollPara) {
   if (FOLHA.foto === undefined) { FOLHA.salva = salvarDaFolha(el); FOLHA.foto = FOLHA.salva ? fotoFolha(el) : null; }  // 1.110.0
   if (foco) voltarFoco(el, foco);
   else if (FOLHA.foco === undefined && teclado()) { FOLHA.foco = true; if (!el.contains(document.activeElement)) el.focus({ preventScroll: true }); }  // o Tab começa na janela
+  recusados(el);
   ovSync();
+}
+/* 1.119.0 (o PADROES.md, «Campo obrigatório»; o dono: "o foco deve ir para o campo obrigatório quando rodado em desktop, no
+   celular nunca ir para o campo automático, pois isso iria disparar o teclado do celular"): o campo que o Salvar recusou (o
+   .erro, nele ou no .pref dele) ganha o aria-invalid, que sai assim que a pessoa escreve; logo depois de um Salvar (o toque
+   num botão do pé ou cheio da janela, ou o Enter num campo dela), no computador o foco vai para o primeiro recusado, à
+   vista; no celular, nunca o foco (abriria o teclado): só a rolagem até ele, quando está fora da tela */
+let SALVOU = false;
+const salvou = () => { SALVOU = true; setTimeout(() => { SALVOU = false; }, 0); };
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.folha .folha-pe button, .folha .btn.pri')) salvou(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.folha input, .folha textarea')) salvou(); }, true);
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (!t || !t.getAttribute || t.getAttribute('aria-invalid') !== 'true') return;
+  t.removeAttribute('aria-invalid');
+  t.classList.remove('erro');
+  const p = t.closest('.pref');
+  if (p) p.classList.remove('erro');
+}, true);
+function recusados(el) {
+  const campos = [...el.querySelectorAll('input.erro, textarea.erro, select.erro, .pref.erro')].map(e => (e.matches('.pref') ? e.querySelector('input') : e)).filter(Boolean);
+  for (const c of campos) c.setAttribute('aria-invalid', 'true');
+  if (!campos.length || !SALVOU) return;
+  SALVOU = false;
+  focarRecusado(campos[0]);
+}
+function focarRecusado(c, win = window) {
+  if (win.matchMedia && win.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    c.focus({ preventScroll: true });
+    c.scrollIntoView({ block: 'center' });
+    return 'foco';
+  }
+  const r = c.getBoundingClientRect();
+  if (r.top < 0 || r.bottom > (win.innerHeight || 0)) { c.scrollIntoView({ block: 'center' }); return 'rolou'; }
+  return '';
 }
 /* 1.111.0 (o dono: "fui tentando usar tab… muda da tela atrás, focando nas opções da barra lateral, temos que melhorar para
    uso no computador"): o teclado de verdade; o elemento com o foco dentro da janela, para pôr de novo depois de desenhar */
@@ -9554,7 +9602,7 @@ function montarAplicar() {
     // às vezes só se sabe o total novo (o app do banco mostra o saldo): o aporte é a diferença para o valor de hoje
     corpo: `<div class="seg ap-modo" style="margin-bottom:14px"><button class="${a.modo !== 'total' ? 'on' : ''}" data-a="ap-modo" data-v="aplicou">${ic('wallet')}Quanto apliquei</button>
         <button class="${a.modo === 'total' ? 'on' : ''}" data-a="ap-modo" data-v="total">${ic('chart')}Quanto tem agora</button></div>
-      <div class="campo"><label for="ap-v">${a.modo === 'total' ? 'Quanto tem agora, no total' : 'Quanto você aplicou'}</label><div class="pref grande${a.erro ? ' erro' : ''}"><span>R$</span><input id="ap-v" data-ap="${a.modo === 'total' ? 'total' : 'valor'}" inputmode="numeric" value="${a.modo === 'total' ? (a.total ? NF2.format(a.total) : '') : (a.valor ? NF2.format(a.valor) : '')}" placeholder="0,00"></div>
+      <div class="campo"><label for="ap-v">${a.modo === 'total' ? 'Quanto tem agora, no total' : 'Quanto você aplicou'}</label><div class="pref grande${a.erro ? ' erro' : ''}"><span>R$</span><input id="ap-v" data-ap="${a.modo === 'total' ? 'total' : 'valor'}" aria-required="true" inputmode="numeric" value="${a.modo === 'total' ? (a.total ? NF2.format(a.total) : '') : (a.valor ? NF2.format(a.valor) : '')}" placeholder="0,00"></div>
         ${a.erro ? `<div class="msg-erro">${esc(a.erro)}</div>` : ''}
         <div class="ajuda" id="ap-ajuda">${aplicarAjuda(atual)}</div></div>
       ${campoData('ap-data', 'Data', a.data, 'data-ap="data"', { tipo: 'passado', max: iso(hoje()) })}
@@ -9643,7 +9691,7 @@ function montarTransferir() {
   const dono = i => i.titular === 'terceiros' ? (i.terceiro || 'terceiros') : '';
   return {
     titulo: `Transferir de ${esc(de.nome)}`,
-    corpo: `<div class="campo"><label for="tr-v">Quanto</label><div class="pref grande${t.erro === 'valor' ? ' erro' : ''}"><span>R$</span><input id="tr-v" data-tr="valor" inputmode="numeric" value="${t.valor ? NF2.format(t.valor) : ''}" placeholder="0,00"></div>
+    corpo: `<div class="campo"><label for="tr-v">Quanto</label><div class="pref grande${t.erro === 'valor' ? ' erro' : ''}"><span>R$</span><input id="tr-v" data-tr="valor" aria-required="true" inputmode="numeric" value="${t.valor ? NF2.format(t.valor) : ''}" placeholder="0,00"></div>
         ${t.erro === 'valor' ? `<div class="msg-erro">${t.valor > atual ? `Passa do valor de hoje (${brl(atual)}).` : 'Coloque o valor.'}</div>` : ''}
         <div class="chips c3" style="margin:10px 0 0"><button class="chip${tudo ? ' on' : ''}" data-a="tr-tudo">${ic('layers', 'ic-s')}Tudo (${brl(atual, 0)})</button></div>
         <div class="ajuda" id="tr-ajuda">${transferirAjuda()}</div></div>
@@ -9726,7 +9774,7 @@ function montarFormInv() {
       <button class="${f.titular !== 'terceiros' ? 'on' : ''}" data-a="f-set" data-k="titular" data-v="meu">${ic('user', 'ic-s')}Meu</button>
       <button class="${f.titular === 'terceiros' ? 'on terc' : ''}" data-a="f-set" data-k="titular" data-v="terceiros">${ic('users', 'ic-s')}De terceiros</button></div>`;
   if (f.titular === 'terceiros') {
-    c += `<input class="inp${err('terceiro')}" data-f="terceiro" value="${esc(f.terceiro)}" placeholder="De quem? Ex.: Mãe, Pedro, condomínio" autocomplete="off">${msg('terceiro')}`;
+    c += `<input class="inp${err('terceiro')}" data-f="terceiro" aria-required="true" value="${esc(f.terceiro)}" placeholder="De quem? Ex.: Mãe, Pedro, condomínio" autocomplete="off">${msg('terceiro')}`;
     if (ps.length) c += `<div class="chips" style="margin:10px 0 0">${ps.map(p => `<button class="chip${f.terceiro === p ? ' on' : ''}" data-a="f-set" data-k="terceiro" data-v="${esc(p)}">${ic('user', 'ic-s')}${esc(p)}</button>`).join('')}</div>`;
   }
   // dinheiro em espécie e bens: sem banco, sem rendimento, sem vencimento (bens perdem a taxa da categoria)
@@ -9738,7 +9786,7 @@ function montarFormInv() {
       <button class="chip add" data-a="f-nb">${ic('plus', 'ic-s')}Banco</button></div>`;
   if (f.novoBanco) {
     c += `<div style="margin-top:12px;padding:14px;border:1px dashed var(--line-2);border-radius:16px">
-      <input class="inp${err('nb')}" data-f="nb-nome" value="${esc(f.novoBanco.nome)}" placeholder="Nome do banco ou corretora" data-sug="dl-bancos" autocomplete="off">${msg('nb')}
+      <input class="inp${err('nb')}" data-f="nb-nome" aria-required="true" value="${esc(f.novoBanco.nome)}" placeholder="Nome do banco ou corretora" data-sug="dl-bancos" autocomplete="off">${msg('nb')}
       <datalist id="dl-bancos">${BANCOS_COMUNS.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
       <div class="cores p" style="margin:12px 0">${PALETA.map(cr => `<button class="cor${corNaPaleta(f.novoBanco.cor) === cr ? ' on' : ''}" style="--c:${cr}" data-a="f-nbcor" data-v="${cr}" aria-label="Cor ${nomeCor(cr)}"></button>`).join('')}</div>
       <button class="btn out" data-a="f-nbok">${ic('check')}Usar este banco</button></div>`;
@@ -9747,14 +9795,14 @@ function montarFormInv() {
     <div class="campo dobra-c" data-dobra="inv-tipo"><div class="lbl">Tipo${(TIPOS.find(t => t.id === f.tipo) || {}).nome ? `<span class="fl-val">· ${esc(TIPOS.find(t => t.id === f.tipo).nome)}</span>` : ''}</div><div class="chips" style="margin:0">${TIPOS.map(t =>
       `<button class="chip${f.tipo === t.id ? ' on' : ''}" data-a="f-tipo" data-v="${t.id}">${ic(TIPO_IC[t.id] || 'wallet', 'ic-s')}${t.nome}</button>`).join('')}</div></div>
     <div class="campo" style="margin-bottom:6px"><label for="f-valor">Valor atual</label>
-        <div class="pref${err('valor')}"><span>R$</span><input id="f-valor" data-f="valor" inputmode="numeric" value="${f.valor ? NF2.format(f.valor) : ''}" placeholder="0,00"${f.tipo === 'bens' && f.dividir ? ' readonly aria-readonly="true" title="A soma das categorias"' : ''}></div></div>
+        <div class="pref${err('valor')}"><span>R$</span><input id="f-valor" data-f="valor" aria-required="true" inputmode="numeric" value="${f.valor ? NF2.format(f.valor) : ''}" placeholder="0,00"${f.tipo === 'bens' && f.dividir ? ' readonly aria-readonly="true" title="A soma das categorias"' : ''}></div></div>
     ${msg('valor')}<div class="ajuda" id="aj-valor" style="color:var(--muted);font-size:14.5px;margin-bottom:16px"></div>
     ${campoData('f-data', 'Valor em', f.data_valor, 'data-f="data_valor"', { tipo: 'passado', max: iso(hoje()) })}
     ${f.tipo === 'acoes' ? camposPapel(f, msg('ticker')) : ''}
     ${f.tipo === 'bens' ? camposBens(f) : ''}
     <div class="campo dobra-c" data-dobra="inv-rend"${oculto}><div class="lbl">Rendimento${ix.nome ? `<span class="fl-val">· ${esc(rendTexto(ix, f.taxa))}</span>` : ''}</div><div class="chips">${IDX.filter(x => !x.oculto || x.id === f.indexador).map(x =>
       `<button class="chip${f.indexador === x.id ? ' on' : ''}" data-a="f-idx" data-v="${x.id}">${ic('percent', 'ic-s')}${x.nome}</button>`).join('')}</div>
-      ${ix.taxa ? `<div class="pref${err('taxa')}">${ix.pre ? `<span>${ix.pre}</span>` : ''}<input data-f="taxa" inputmode="decimal" value="${f.taxa === '' || f.taxa == null ? '' : String(f.taxa).replace('.', ',')}" placeholder="${ix.ph}"><span>${ix.suf}</span></div>` : ''}
+      ${ix.taxa ? `<div class="pref${err('taxa')}">${ix.pre ? `<span>${ix.pre}</span>` : ''}<input data-f="taxa" aria-required="true" inputmode="decimal" value="${f.taxa === '' || f.taxa == null ? '' : String(f.taxa).replace('.', ',')}" placeholder="${ix.ph}"><span>${ix.suf}</span></div>` : ''}
       ${msg('taxa')}<div class="ajuda" id="aj-taxa"></div></div>
     <div class="campo"${oculto}><div class="lbl">Liquidez</div><div class="seg" style="margin:0">
       <button class="${f.liquidez === 'diaria' ? 'on' : ''}" data-a="f-set" data-k="liquidez" data-v="diaria">${ic('calendar-days')}Diária</button>

@@ -284,7 +284,13 @@ class TestAplicar(_Tela):
         self.assertEqual(self.textos('.folha .msg-erro'), ["Coloque o valor."])
         self.assertEqual(self.conta('.folha .pref.grande.erro'), 1, "o campo fica em vermelho")
         self.assertEqual((self.investimento("i-cdb")["valor"], self.dados()["lancamentos"]), (10000, []), "nada gravado")
+        # 1.119.0 (o PADROES.md, «Campo obrigatório»): o campo é obrigatório; recusado, o aria-invalid e, no computador,
+        # o foco nele; escrever tira o vermelho
+        self.assertEqual(self.pg.get_attribute('#ap-v', 'aria-required'), 'true')
+        self.assertEqual(self.pg.get_attribute('#ap-v', 'aria-invalid'), 'true')
+        self.assertTrue(self.pg.evaluate("document.activeElement && document.activeElement.id === 'ap-v'"), "no computador, o cursor no valor")
         self.digitar('#ap-v', '5000')
+        self.assertIsNone(self.pg.get_attribute('#ap-v', 'aria-invalid'), "escreveu: sai o vermelho")
         self.ok()
         self.assertIsNone(self.folha(), "com o valor, aplica")
         self.assertEqual(self.investimento("i-cdb")["valor"], 10050)

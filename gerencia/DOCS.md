@@ -40,7 +40,9 @@ Na primeira vez, a Agora mostra **Vamos começar**: cadastrar o salário e os ga
   - **Sobre**, por último: quem faz o app (**CorrerIA Code**), os apps da família, cada um com uma linha e o link para o GitHub, e **Meu GitHub**.
 - As **caixas de seleção** (como **Como é pago** ou **Para conversar**) abrem uma janela de baixo para cima com as opções; a atual vem marcada. O Voltar do celular, o **X** ou tocar fora fecham sem mudar nada. No computador, a janela abre no meio da tela, e dá para escolher com as setas e Enter.
 
-**Atalhos no computador**: o **F2** abre o Adicionar; o **F4** toca no botão verde (o **Salvar**, o **Adicionar**) da janela aberta ou, sem janela, no do cartão onde você está. Passando o mouse no botão, ele mostra a tecla.
+**Atalhos no computador**: o **F2** abre o Adicionar; o **F4** toca no botão verde (o **Salvar**, o **Adicionar**) da janela aberta ou, sem janela, no do cartão onde você está. Passando o mouse no botão, ele mostra a tecla. O Tab passa pelos campos e botões, mas não pelo **Abrir tudo**, pelo **Fechar tudo**, pelo X das janelas (o **Esc** fecha) nem pela lixeira de uma linha.
+
+**Campo obrigatório**: o que não pode ficar vazio (o valor, o nome) tem a borda na cor do app. Tocar em **Salvar** com ele vazio deixa a borda vermelha até você escrever; no computador, o cursor vai para ele; no celular, o teclado não abre sozinho.
 
 - **No celular**: o teclado só abre quando você toca num campo. Gravando, o Voltar do celular só para de gravar; com o menu do clipe aberto na Conversa, ele fecha só o menu. A janela do **Falar** tem só o **Pronto**: o X fecha sem mandar nada.
 
@@ -470,7 +472,7 @@ O CorrerIA usa, com `Authorization: Bearer <chave>`:
 
 ## Procurar nas configurações e Salvar as mudanças?
 
-No alto de **Mais › Configurações**, o campo **Procurar nas configurações** procura nos cartões de todas as abas enquanto você escreve (sem se preocupar com acentos); o X limpa e as abas voltam.
+No alto de **Mais › Configurações**, o campo **Procurar** procura nos cartões de todas as abas enquanto você escreve (sem se preocupar com acentos); o X limpa e as abas voltam.
 
 **Abrir tudo e Fechar tudo**: na linha do campo de busca das Configurações, à direita, um toque fecha todos os cartões abertos, de todas as abas (**Fechar tudo**), ou abre todos (**Abrir tudo**); o aparelho lembra, como no toque em cada um. Nas janelas com dois campos que fecham ou mais, o mesmo fica logo abaixo do título, à direita.
 

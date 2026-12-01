@@ -415,6 +415,14 @@ input[type="date"].inp { padding-right: 10px; }
 .pref { display: flex; align-items: center; border: 1.5px solid var(--line-2); background: var(--bg); border-radius: var(--r-ctl); padding: 0 12px; min-height: 50px; }
 .pref:focus-within { border-color: var(--accent); }
 .pref.erro { border-color: var(--danger); }
+/* 1.119.0 (o PADROES.md, «Campo obrigatório»; o dono: "campos obrigatórios deve ter talvez uma borda diferente"): o campo
+   que o Salvar recusa vazio tem a borda na cor do app, misturada com a de sempre, com a mesma espessura; recusado (.erro,
+   aria-invalid), a borda vermelha, a do Apagar, até a pessoa escrever */
+.inp[aria-required="true"], .pref:has(> input[aria-required="true"]) { border-color: color-mix(in srgb, var(--accent) 55%, var(--line-2)); }
+.inp[aria-required="true"]:focus, .pref:has(> input[aria-required="true"]):focus-within { border-color: var(--accent); }
+.inp.erro, .inp.erro:focus, .inp[aria-invalid="true"], .inp[aria-invalid="true"]:focus,
+.pref.erro:has(> input), .pref.erro:has(> input):focus-within,
+.pref:has(> input[aria-invalid="true"]), .pref:has(> input[aria-invalid="true"]):focus-within { border-color: var(--danger); }
 .pref span { color: var(--muted); font: 500 16px/1 var(--font-d); white-space: nowrap; }
 .pref input { flex: 1; min-width: 0; border: 0; background: none; outline: none; padding: 12px 8px; font: 600 19px/1.2 var(--font-d); }
 .dono-seg button.on.terc { color: var(--terc); }

@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.119.0
+
+- Toda busca diz só **Procurar** dentro (a de Invest e as das Configurações e da Memória da IA), com o mesmo visual.
+- O que não pode ficar vazio tem a borda na cor do app: o valor de um lançamento, de um investimento, de uma aplicação e de uma transferência, a taxa, o de quem, o nome de um banco, de uma categoria, de um benefício e de um fixo novo, o que a oportunidade ganha e a senha de um PDF. Salvar sem ele deixa a borda vermelha até você escrever; no computador, o cursor vai para ele, e no celular o teclado não abre sozinho.
+- No computador, o Tab não para mais no **Abrir tudo** e no **Fechar tudo**, no X das janelas (o Esc fecha) nem na lixeira de uma linha (a Memória da IA, as regras dos remetentes, as senhas, as pessoas e os adicionais de um banco).
+
 ## 1.118.0
 
 - A IA e o CorrerIA leem os **gastos do mês por categoria** (como o gráfico Por categoria do Caixa) e as **assinaturas** dos fixos, com quanto cada uma custa por mês, o dia da cobrança e o plano, quando o app sabe. Com isso, o CorrerIA 1.79.0 tem os quadros **Gastos do mês** e **Assinaturas**.
