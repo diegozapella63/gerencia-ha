@@ -30,7 +30,7 @@ def cheia(pg, nome):
 def no_menu(pg):
     return (pg.inner_text('.cab h1'), pg.locator('#app .menu-list').count(), pg.evaluate('!!(history.state && history.state.tela)'))
 with sync_playwright() as p:
-    b=p.chromium.launch(); pg=b.new_page(viewport={'width':396,'height':860}, device_scale_factor=2, color_scheme='dark', extra_http_headers={'X-Remote-User-Display-Name': 'Ana Souza'})
+    b=p.chromium.launch(); pg=b.new_page(viewport={'width':396,'height':860}, device_scale_factor=2, color_scheme='dark', extra_http_headers={'X-Remote-User-Display-Name': 'Ana Souza'}); pg.set_default_timeout(8000)
     pg.on('pageerror', lambda e: erros.append('PAGEERROR '+str(e)))
     pg.on('console', lambda m: erros.append(m.text) if m.type=='error' else None)
     pg.goto(B); pg.wait_for_timeout(800)

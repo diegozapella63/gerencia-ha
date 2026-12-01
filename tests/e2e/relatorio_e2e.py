@@ -29,6 +29,7 @@ for nome, cat, val in [('Televisão 55"', 'eletronicos', 3000), ('Sofá 3 lugare
 with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_page(viewport={'width': 390, 'height': 844}, color_scheme='dark', device_scale_factor=2, accept_downloads=True)
+    pg.set_default_timeout(8000)
     pg.on('pageerror', lambda e: erros.append(str(e)))
     pg.on('console', lambda m: erros.append(m.text) if m.type == 'error' else None)
     pg.goto(B); pg.wait_for_timeout(800)
@@ -93,7 +94,7 @@ with sync_playwright() as p:
     sem(pg.inner_text('#rel-corpo main'), 'Televisão', 'sem os bens da casa (são seus)')
     pg.screenshot(path=f'{SP}/shots/relatorio-terceiros.png', full_page=True)
     # Baixar PDF
-    with pg.expect_download() as dl:
+    with pg.expect_download(timeout=30000) as dl:  # um download: o arquivo é feito no servidor e pode passar dos 8 s
         pg.click('.rel-tools a.btn')
     arq = dl.value
     igual(arq.suggested_filename, f'patrimonio-{date.today().isoformat()}-terceiros.pdf', 'o PDF baixa com o nome do filtro')
@@ -129,7 +130,7 @@ with sync_playwright() as p:
       document.addEventListener('click', (e) => { if (e.target.download) window.__top = [e.target.href, e.target.download, e.target.target]; }, true); }""")
     fr = pg.frame_locator('#ha')
     fr.locator('.barra a.pri').wait_for()
-    with pg.expect_download() as dl2:
+    with pg.expect_download(timeout=30000) as dl2:  # um download: o arquivo é feito no servidor e pode passar dos 8 s
         fr.locator('.barra a.pri').click()
     topo = pg.evaluate('window.__top')
     sim(topo and '/relatorio.pdf?quem=meus' in topo[0] and topo[1].endswith('-meus.pdf') and topo[2] == '_blank', 'num quadro: o link vai para a página de cima', topo)
@@ -144,6 +145,7 @@ with sync_playwright() as p:
         tem(h, i['nome'], f'desligado: {i["nome"]} (cadastrado aqui) continua')
     # no claro
     pg2 = b.new_page(viewport={'width': 390, 'height': 844}, color_scheme='light', device_scale_factor=2)
+    pg2.set_default_timeout(8000)
     pg2.goto(B + 'relatorio?tema=claro&quem=meus'); pg2.wait_for_timeout(400)
     igual(pg2.evaluate("getComputedStyle(document.body).backgroundColor"), 'rgb(250, 250, 250)', 'claro: o fundo claro do Home Assistant (1.78.0)')
     igual(pg2.evaluate("getComputedStyle(document.querySelector('.cab')).backgroundColor"), 'rgb(255, 255, 255)', 'claro: o cabeçalho branco')
@@ -152,6 +154,7 @@ with sync_playwright() as p:
     # 1.120.0: no computador, o Relatório na barra lateral (e fora do Mais), com a barra à vista na tela dele; o foco do
     # clique sem o contorno, o do Tab com ele
     pg3 = b.new_page(viewport={'width': 1280, 'height': 900}, color_scheme='light')
+    pg3.set_default_timeout(8000)
     pg3.on('pageerror', lambda e: erros.append(str(e)))
     pg3.goto(B); pg3.wait_for_timeout(800)
     pg3.click('#lado .side-link[data-v="caixa"]'); pg3.wait_for_timeout(400)

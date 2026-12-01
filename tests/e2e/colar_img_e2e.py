@@ -12,6 +12,7 @@ JS = """([b64, tipo]) => { const bin = Uint8Array.from(atob(b64), c => c.charCod
 with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_page(viewport={'width': 412, 'height': 900}, color_scheme='dark')
+    pg.set_default_timeout(8000)
     pg.on('pageerror', lambda e: erros.append('PAGEERROR ' + str(e)))
     pg.on('console', lambda m: erros.append(m.text) if m.type == 'error' else None)
     pg.goto(B); pg.wait_for_timeout(800)

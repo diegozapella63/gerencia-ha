@@ -166,6 +166,7 @@ class Tela(unittest.TestCase):
         cls.pw = sync_playwright().start()
         cls.b = cls.pw.chromium.launch()
         cls.ctx = cls.b.new_context(timezone_id="America/Sao_Paulo", locale="pt-BR", viewport={"width": cls.LARGURA, "height": cls.ALTURA})
+        cls.ctx.set_default_timeout(8000)  # um clique ou uma leitura que não acha o que procura desiste em 8 s, não nos 30 s do Playwright
         cls.pg = cls.ctx.new_page()
         cls.erros = []
         cls.pg.on("pageerror", lambda e: cls.erros.append(str(e)))

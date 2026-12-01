@@ -24,6 +24,11 @@ trap parar EXIT
 esperar() { for _ in $(seq 1 100); do curl -s -o /dev/null "$1" && return 0; sleep 0.05; done; return 1; }
 
 if [ $# -gt 0 ]; then names=("$@"); else names=($(cd "$HERE" && ls *.py | grep -v '^_' | sed 's/\.py$//' | sort)); fi
+# E2E_PARTE=k e E2E_PARTES=n (a matrix do GitHub, uma máquina por parte): só um script a cada n, a partir do k-ésimo
+if [ -n "${E2E_PARTES:-}" ]; then
+  parte=(); for i in "${!names[@]}"; do [ $((i % E2E_PARTES + 1)) -eq "${E2E_PARTE:-1}" ] && parte+=("${names[$i]}"); done
+  names=("${parte[@]}")
+fi
 pass=0; fail=0; skip=0; bad=()
 for t in "${names[@]}"; do
   f="$HERE/$t.py"

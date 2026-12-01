@@ -12,6 +12,7 @@ def get(p): return json.loads(urllib.request.urlopen(B + p).read())
 with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2, color_scheme='dark', extra_http_headers={'X-Remote-User-Display-Name': 'Ana'})
+    pg.set_default_timeout(8000)
     pg.on('pageerror', lambda e: erros.append('PAGEERROR ' + str(e)))
     pg.on('console', lambda m: erros.append(m.text) if m.type == 'error' else None)
     titulo = lambda: pg.inner_text('.folha-cab h2') if pg.locator('.folha-cab h2').count() else '(nenhuma)'

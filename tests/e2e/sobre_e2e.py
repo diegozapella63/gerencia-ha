@@ -20,6 +20,7 @@ with sync_playwright() as p:
     for i, (tema, w) in enumerate((('dark', 390), ('light', 320), ('dark', 1280))):
         ctx = b.new_context(viewport={'width': w, 'height': 844 if w < 1000 else 900}, device_scale_factor=2, color_scheme=tema, has_touch=w < 1000,
                             extra_http_headers={'X-Remote-User-Display-Name': 'Ana Souza'})
+        ctx.set_default_timeout(8000)
         pg = ctx.new_page()
         pg.on('pageerror', lambda e: erros.append('PAGEERROR ' + str(e)))
         pg.on('console', lambda m: erros.append(m.text) if m.type == 'error' else None)

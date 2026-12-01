@@ -17,6 +17,7 @@ def ler_pdf(pg, nome):
 with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_page(viewport={'width': 390, 'height': 844}, color_scheme='dark', device_scale_factor=2)
+    pg.set_default_timeout(8000)
     pg.on('pageerror', lambda e: erros.append(str(e)))
     pg.on('console', lambda m: erros.append(m.text) if m.type == 'error' and '400' not in m.text else None)
     pg.goto(B); pg.wait_for_timeout(800)

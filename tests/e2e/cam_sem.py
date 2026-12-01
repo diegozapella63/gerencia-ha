@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 from _confere import igual, tem, sim
 SP = sys.argv[1]; erros = []
 with sync_playwright() as p:
-    b = p.chromium.launch(); pg = b.new_page(viewport={'width': 412, 'height': 900}, color_scheme='dark')
+    b = p.chromium.launch(); pg = b.new_page(viewport={'width': 412, 'height': 900}, color_scheme='dark'); pg.set_default_timeout(8000)
     pg.add_init_script("Object.defineProperty(navigator, 'mediaDevices', { value: undefined })")
     pg.on('pageerror', lambda e: erros.append('PAGEERROR ' + str(e)))
     pg.on('console', lambda m: erros.append(m.text) if m.type == 'error' else None)

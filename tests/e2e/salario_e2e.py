@@ -12,7 +12,7 @@ def st(): return json.loads(urllib.request.urlopen(B+'api/state').read())
 INSS, TAXA, PLANO = 7, 4.5, 698.46  # descontos do salário do exemplo
 r2 = lambda v: round(v + 1e-9, 2)
 with sync_playwright() as p:
-    b=p.chromium.launch(); pg=b.new_page(viewport={'width':396,'height':860}, device_scale_factor=2, color_scheme='dark')
+    b=p.chromium.launch(); pg=b.new_page(viewport={'width':396,'height':860}, device_scale_factor=2, color_scheme='dark'); pg.set_default_timeout(8000)
     pg.on('pageerror', lambda e: erros.append('PAGEERROR '+str(e)))
     pg.on('console', lambda m: erros.append(m.text) if m.type=='error' else None)
     pg.goto(B); pg.wait_for_timeout(800)

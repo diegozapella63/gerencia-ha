@@ -66,6 +66,7 @@ class TemaDoHomeAssistant(unittest.TestCase):
 
     def test_dentro_do_home_assistant_o_fundo_e_o_cartao_do_tema(self):
         ctx = self.b.new_context(viewport={"width": 390, "height": 844}, color_scheme="light")
+        ctx.set_default_timeout(8000)
         ctx.route("http://ha.test/**", self.servir)
         pg = ctx.new_page()
         erros = []
@@ -92,6 +93,7 @@ class TemaDoHomeAssistant(unittest.TestCase):
     def test_sozinho_as_cores_do_tema_padrao_do_home_assistant(self):
         for esquema, fundo, cartao in (("light", "rgb(250, 250, 250)", "rgb(255, 255, 255)"), ("dark", "rgb(17, 17, 17)", "rgb(28, 28, 28)")):
             ctx = self.b.new_context(viewport={"width": 390, "height": 844}, color_scheme=esquema)
+            ctx.set_default_timeout(8000)
             pg = ctx.new_page()
             pg.goto("file://" + self.previa)
             pg.wait_for_selector(".card")

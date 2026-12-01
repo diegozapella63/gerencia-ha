@@ -13,6 +13,7 @@ req(INV, 'api/items', {'room': sala, 'name': 'Televisão', 'cat': 'eletronicos',
 with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_page(viewport={'width': 412, 'height': 900}, color_scheme='dark', device_scale_factor=2)
+    pg.set_default_timeout(8000)
     pg.on('pageerror', lambda e: erros.append(str(e)))
     pg.on('console', lambda m: erros.append(m.text) if m.type == 'error' else None)
     pg.goto(B); pg.wait_for_timeout(800)

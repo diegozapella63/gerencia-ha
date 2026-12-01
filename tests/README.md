@@ -20,6 +20,8 @@ O relógio fica parado em 02/11/2026 10:00 (São Paulo) e a tela tem 390 px. A c
 
 Cada script confere com `tests/e2e/_confere.py` (`igual`, `tem`, `sim`, `perto`, `valores`...): cada verificação imprime `ok ...` ou `FALHOU ...`. O `run.sh` dá o script como falho se aparecer `FALHOU`, uma exceção ou erro de JavaScript (linha `ERROS [...]` não vazia), e mostra quantas verificações passaram. Usa as portas 8099 (GerencIA) e 8098 (InventarIA, para os testes de bens, a partir de `../inventario-ha`): não rode duas baterias ao mesmo tempo, nem junto com as dos outros apps da família (que usam as mesmas portas). Para rodar ao lado de outra, isole a rede: `unshare -n` com o loopback ligado. As capturas ficam em `$E2E_TMP/shots`. Valores que dependem do dia (juros, datas) são conferidos por relação (antes + aporte = depois) ou calculados a partir de hoje.
 
+Um clique ou uma leitura que não acha o que procura desiste em 8 s (o `set_default_timeout(8000)` de cada página ou contexto; o padrão do Playwright é 30 s); um download espera até 30 s, com o motivo ao lado. No GitHub, os visuais rodam em 3 máquinas ao mesmo tempo: `E2E_PARTE=k E2E_PARTES=n tests/e2e/run.sh` roda um script a cada n, a partir do k-ésimo.
+
 ## Peças que ajudam (`tests/base.py`)
 
 - `Servidor()`: sobe o `server.py` num processo, numa porta livre, com pastas temporárias, a IA e a fala simuladas e o Banco Central desligado; `get`, `post`, `put` devolvem `(status, cabeçalhos, corpo)`.

@@ -50,6 +50,7 @@ req("api/state", d, "PUT")
 with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme="dark")
+    pg.set_default_timeout(8000)
     pg.on("pageerror", lambda e: erros.append("PAGEERROR " + str(e)))
     pg.on("console", lambda m: erros.append(m.text) if m.type == "error" else None)
     pg.goto(B)
@@ -94,6 +95,7 @@ with sync_playwright() as p:
 
     for nome, vp, esquema in (("claro-320", {"width": 320, "height": 800}, "light"), ("computador", {"width": 1280, "height": 900}, "light")):
         pg = b.new_page(viewport=vp, device_scale_factor=2, color_scheme=esquema)
+        pg.set_default_timeout(8000)
         pg.on("pageerror", lambda e: erros.append("PAGEERROR " + str(e)))
         pg.goto(B)
         pg.wait_for_timeout(500)

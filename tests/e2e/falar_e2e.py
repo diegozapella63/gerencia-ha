@@ -9,6 +9,7 @@ def get(p): return json.loads(urllib.request.urlopen(B + p).read())
 with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream'])
     ctx=b.new_context(viewport={'width':396,'height':860}, device_scale_factor=2, color_scheme='dark', permissions=['microphone'])
+    ctx.set_default_timeout(8000)
     pg=ctx.new_page()
     pg.on('pageerror', lambda e: erros.append('PAGEERROR '+str(e)))
     pg.on('console', lambda m: erros.append(m.text) if m.type=='error' else None)

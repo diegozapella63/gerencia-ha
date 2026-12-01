@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 from _confere import igual, tem, sim, estado, mes, ir_mais
 SP=sys.argv[1]; erros=[]
 with sync_playwright() as p:
-    b=p.chromium.launch(); pg=b.new_page(viewport={'width':396,'height':860}, device_scale_factor=2, extra_http_headers={'X-Remote-User-Display-Name': 'Ana'})
+    b=p.chromium.launch(); pg=b.new_page(viewport={'width':396,'height':860}, device_scale_factor=2, extra_http_headers={'X-Remote-User-Display-Name': 'Ana'}); pg.set_default_timeout(8000)
     pg.on('pageerror', lambda e: erros.append('PAGEERROR '+str(e)))
     pg.on('console', lambda m: erros.append(m.text) if m.type=='error' and 'Tunnel' not in m.text else None)
     pg.goto('http://localhost:8099/'); pg.wait_for_timeout(700)

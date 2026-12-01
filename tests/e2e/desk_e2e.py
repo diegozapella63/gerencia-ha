@@ -14,6 +14,7 @@ mil = lambda t: float(re.search(r'([\d.,]+)\s*mil', t.replace('\xa0', ' ')).grou
 with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_page(viewport={'width': 1366, 'height': 860}, color_scheme='dark', extra_http_headers={'X-Remote-User-Display-Name': 'Ana Souza'})
+    pg.set_default_timeout(8000)
     pg.on('pageerror', lambda e: erros.append('PAGEERROR ' + str(e)))
     pg.on('console', lambda m: erros.append(m.text) if m.type == 'error' else None)
     pg.goto(B); pg.wait_for_timeout(800)
