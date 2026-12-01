@@ -52,13 +52,11 @@ with sync_playwright() as p:
         igual((pg.inner_text('.cab h1'), pg.inner_text('#app .uplink').strip()), (titulo, 'Mais'), f'{titulo}: o título e ‹ Mais no alto')
         igual(pg.locator('#nav [aria-current="page"]').get_attribute('data-v'), 'mais', f'{titulo}: Mais continua marcado')
         igual(pg.locator('.mais-painel .mais-head h2').all_inner_texts(), secoes, f'Mais › {titulo}: as seções')
-        sync = pg.inner_text('.sync').strip()
+        # 1.111.0: a linha embaixo do título saiu (só aparece sem o Banco Central)
+        # 1.111.0: a linha embaixo do título saiu; nas telas do Mais, nem a do Banco Central (o Invest diz no cartão dos índices)
+        igual(pg.locator('.cab .sync').count(), 0, f'{titulo}: sem a linha embaixo do título')
         if tela == 'bancos':
-            contas = [c for x in d0['bancos'] for c in x['contas']]
-            igual(sync, f"{len(d0['bancos'])} bancos · {len(contas)} contas · {sum(1 for c in contas if c.get('cartao'))} cartões", 'Bancos: quantos bancos, contas e cartões')
             igual(pg.locator('#bancos .banco-row').count(), len(d0['bancos']), 'Bancos: um por linha')
-        elif tela == 'invest':
-            igual(sync, 'Sem conexão com o Banco Central', 'Invest: sem o Banco Central (nos testes)')
         cheia(pg, f'm{i}-{titulo}')
         if i % 2:
             pg.go_back(); pg.wait_for_timeout(500)
@@ -81,7 +79,7 @@ with sync_playwright() as p:
         cheia(pg, f'm{4+i}-Config-{nome}')
         igual(pg.locator('.mais-painel .mais-head h2').all_inner_texts(), ABAS.get(nome), f'Mais › Configurações › {nome}: as seções')
         if nome == 'Integrações':
-            igual(pg.inner_text('.sync').strip(), 'IA pronta', 'Integrações: IA pronta')
+            igual(pg.locator('.cab .sync').count(), 0, 'Integrações: sem a linha embaixo do título (1.111.0)')
     # tema claro: o menu e Configurações
     pg.emulate_media(color_scheme='light'); pg.wait_for_timeout(300)
     abas.nth(0).click(); pg.wait_for_timeout(600)
