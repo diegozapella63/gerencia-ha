@@ -9,6 +9,7 @@ import re
 import unicodedata
 from datetime import date, datetime, timedelta
 
+import assinaturas
 import calc
 import cambio
 import chat
@@ -16,6 +17,7 @@ import cotacoes
 import bens as bens_mod
 import emails
 import integracao
+import promocoes
 
 MAX_PERIODO = 400   # dias de uma busca de lançamentos
 MAX_LISTA = 1000
@@ -138,6 +140,19 @@ FERRAMENTAS = [
      "descricao": "Mais › Benefícios › Oportunidades: o que falta para ganhar mais (investindo na conta, gastando no cartão, mudando "
                   "de plano, o próximo nível das milhas), cada uma com quanto tem, quanto pede, quanto falta, a porcentagem e se já dá. "
                   "Use para \"quanto falta para a sala VIP?\", \"já dá a anuidade grátis?\".",
+     "entrada": _obj({})},
+    # 1.118.0 (o dono, aos quadros novos do CorrerIA: "Todos"): os gastos do mês por categoria e as assinaturas, em números
+    {"nome": "gastos_mes", "titulo": "Gastos do mês por categoria", "grava": False,
+     "descricao": "Os gastos de um mês por categoria, como o gráfico Por categoria do Caixa: pela data da compra (a compra no cartão "
+                  "conta uma vez, não de novo na fatura), com os fixos que ainda não foram lançados e sem os ajustes de saldo; da "
+                  "maior para a menor, até 12, e o total do mês. Sem mês, o atual. Use para \"quanto gastei este mês?\", \"onde "
+                  "mais gastei em outubro?\".",
+     "entrada": _obj({"mes": {"type": "string", "description": "AAAA-MM. Padrão: o mês atual."}})},
+    {"nome": "assinaturas", "titulo": "Assinaturas", "grava": False,
+     "descricao": "As assinaturas da casa que estão nos fixos de despesa e valem agora (as da categoria Assinaturas e as que o app "
+                  "reconhece pelo nome, como nas dicas de economia e nas promoções): quanto cada uma custa por mês (a anual dividida "
+                  "por 12), o dia da cobrança e o plano, quando o app sabe, da mais cara para a mais barata, e o total por mês. "
+                  "Use para \"quanto gasto com assinaturas?\".",
      "entrada": _obj({})},
     {"nome": "oportunidades", "titulo": "Oportunidades de investimento e assinaturas em promoção", "grava": False,
      "descricao": "Mais › Oportunidades: os títulos do Tesouro Direto e as ofertas das páginas dos bancos cadastrados, com o equivalente "
@@ -1629,6 +1644,69 @@ def _metas(d, hoje):
     return _json({"metas": out})
 
 
+_COR = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _gastos_mes(d, a, hoje):
+    """1.118.0: os gastos de um mês por categoria, como o gráfico Por categoria do Caixa (o caixaCategorias do app.js): as
+    ocorrências da competência (o calc.ocorrencias_mes, igual ao lancamentosCompetencia: a compra no cartão pela data dela,
+    os fixos que faltam lançar e os descontos dos recebimentos), só as despesas e sem os ajustes de saldo. A categoria que
+    não existe mais conta como Sem categoria. {mes, total, categorias: [{nome, cor, valor}]}: da maior para a menor, até 12
+    (o total é o do mês todo); cor é a da categoria (#RRGGBB, o corOk), ou "" sem categoria."""
+    ym = str(a.get("mes") or "").strip() or hoje.isoformat()[:7]
+    if not re.match(r"^\d{4}-(0[1-9]|1[0-2])$", ym):
+        raise ErroFerramenta("mes: um mês, AAAA-MM.")
+    cats = {c.get("id"): c for c in d.get("categorias", []) if isinstance(c, dict) and c.get("id")}
+    soma = {}
+    for l in calc.ocorrencias_mes(d, ym):
+        if l.get("ajuste") or l.get("tipo") != "despesa":
+            continue
+        k = l.get("categoria") if l.get("categoria") in cats else ""
+        soma[k] = soma.get(k, 0.0) + calc.num(l.get("valor"))
+    out = []
+    for k, v in sorted(soma.items(), key=lambda kv: -kv[1])[:12]:
+        c = cats.get(k) or {}
+        cor = str(c.get("cor") or "")
+        out.append({"nome": str(c.get("nome") or "").strip() or "Sem categoria", "cor": cor if _COR.match(cor) else "", "valor": round(v, 2)})
+    return _json({"mes": ym, "total": round(sum(soma.values()), 2), "categorias": out})
+
+
+def _e_assinatura(d, r):
+    """O fixo é uma assinatura? A da categoria Assinaturas (c-assinaturas, a que o app usa ao cadastrar uma promoção como
+    fixo) ou o nome que o app reconhece: o catálogo das dicas (assinaturas.CATALOGO) e o das promoções (promocoes.CATALOGO,
+    o promocoes.de_quem_paga)."""
+    cat = next((c for c in d.get("categorias", []) if isinstance(c, dict) and c.get("id") == r.get("categoria")), None)
+    if r.get("categoria") == "c-assinaturas" or (cat and _norm(cat.get("nome")) == "assinaturas"):
+        return True
+    if assinaturas.identificar(r.get("descricao")):
+        return True
+    n = assinaturas.normal(r.get("descricao"))
+    return bool(n) and any(re.search(c["padrao"], n) for c in promocoes.CATALOGO)
+
+
+def texto_assinaturas(d, hoje, planos=None):
+    """1.118.0: as assinaturas nos fixos de despesa que valem agora (começou e não acabou, como o promocoes.de_quem_paga;
+    sem os aportes), em JSON: {total_mes, assinaturas: [{nome, valor_mes, dia?, plano?}]}, da mais cara para a mais barata.
+    valor_mes: o calc.mensal_recorrencia (a anual dividida por 12); dia: o da cobrança, só nas mensais; plano: o que as dicas
+    acharam na página oficial (planos: {id do fixo: plano}, do dicas_estado do server.py)."""
+    ym = hoje.isoformat()[:7]
+    planos = planos or {}
+    out = []
+    for r in d.get("recorrencias", []):
+        if (not isinstance(r, dict) or r.get("tipo") == "receita" or r.get("aporte") or not calc.ativa_em(dict(r, freq="mensal"), ym)
+                or not _e_assinatura(d, r)):
+            continue
+        it = {"nome": str(r.get("descricao") or "").strip() or "Assinatura", "valor_mes": round(calc.mensal_recorrencia(r), 2)}
+        dia = int(calc.num(r.get("dia")))
+        if r.get("freq") != "anual" and 1 <= dia <= 31:
+            it["dia"] = dia
+        if planos.get(r.get("id")):
+            it["plano"] = str(planos[r["id"]])
+        out.append(it)
+    out.sort(key=lambda x: (-x["valor_mes"], _norm(x["nome"])))
+    return _json({"total_mes": round(sum(x["valor_mes"] for x in out), 2), "assinaturas": out})
+
+
 def _meta(d, v):
     v = str(v or "").strip()
     ms = [m for m in d.get("metas", []) if isinstance(m, dict)]
@@ -2340,7 +2418,9 @@ def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None):
         return texto_beneficios(d, hoje), False
     if nome == "metas":
         return _metas(d, hoje), False
-    if nome.endswith("_email") or nome in ("agora", "oportunidades", "dicas", "cambio", "conta_de_luz", "ler_arquivo", "conferir_agora", "fazer_backup", "dispensar_dica"):  # ficam com o server.py (as faturas do e-mail, as páginas lidas)
+    if nome == "gastos_mes":
+        return _gastos_mes(d, a, hoje), False
+    if nome.endswith("_email") or nome in ("agora", "oportunidades", "dicas", "assinaturas","cambio", "conta_de_luz", "ler_arquivo", "conferir_agora", "fazer_backup", "dispensar_dica"):  # ficam com o server.py (as faturas do e-mail, as páginas lidas)
         raise LookupError(f"{nome}: só pelo servidor.")
     if nome == "regra_remetente" and a.get("acao") is None and not a.get("de"):
         return _regra_remetente(d, a, hoje), False  # só lista as regras

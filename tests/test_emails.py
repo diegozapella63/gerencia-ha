@@ -947,6 +947,22 @@ class TestComecarDoZero1107(ComServidor):
 class TestOportunidadesPeloCorrerIA(ComServidor):
     """1.90.0: a ferramenta oportunidades lê o que a tela Oportunidades mostra (as taxas do Tesouro já lidas e as promoções)."""
 
+    def test_1_118_assinaturas_com_o_plano_das_dicas(self):
+        with S.TRAVA:
+            d = S.ler()
+            d["recorrencias"] = [
+                {"id": "r-sp", "tipo": "despesa", "descricao": "Spotify", "valor": 34.9, "dia": 12, "inicio": "2026-01", "categoria": "c-assinaturas"},
+                {"id": "r-luz", "tipo": "despesa", "descricao": "Luz", "valor": 200, "dia": 10, "inicio": "2026-01", "categoria": "c-contas"}]
+            S.salvar(d, versao=False)
+        est = {"assinaturas": [{"rid": "r-sp", "plano": "Duo"}, {"rid": None, "plano": "Solo"}]}
+        with mock.patch.object(S, "dicas_estado", return_value=est) as de, mock.patch.object(S, "iniciar_conferencia", side_effect=AssertionError("não confere")):
+            r = json.loads(S.usar_ferramenta({"nome": "assinaturas", "argumentos": {}, "cliente": "CorrerIA"})["texto"])
+        self.assertEqual(de.call_args.kwargs, {"disparar": False})
+        self.assertEqual(r, {"total_mes": 34.9, "assinaturas": [{"nome": "Spotify", "valor_mes": 34.9, "dia": 12, "plano": "Duo"}]})
+        self.assertEqual(S.CORRERIA_USO["ultimo"]["nome"], "assinaturas")
+        r = json.loads(S.usar_ferramenta({"nome": "gastos_mes", "argumentos": {}, "cliente": "CorrerIA"})["texto"])
+        self.assertEqual(sorted(r), ["categorias", "mes", "total"])
+
     def test_1_106_agora_nao_conta_como_uso(self):
         S.CORRERIA_USO["ultimo"] = None
         r = json.loads(S.usar_ferramenta({"nome": "agora", "argumentos": {}, "cliente": "CorrerIA"})["texto"])

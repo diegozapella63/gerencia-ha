@@ -41,7 +41,7 @@ class TestLista(unittest.TestCase):
     def test_formato_do_contrato(self):
         fs = F.lista()
         nomes = [f["nome"] for f in fs]
-        self.assertEqual(nomes, ["resumo", "agora", "lancamentos", "comparar_meses", "fora_do_padrao", "previsao_mes", "conta_de_luz", "cambio", "projecao", "contas_a_pagar", "investimentos", "cadastros", "faturas_do_email", "beneficios", "metas", "oportunidades", "dicas", "ler_arquivo", "conferir_agora", "fazer_backup", "lancar",
+        self.assertEqual(nomes, ["resumo", "agora", "lancamentos", "comparar_meses", "fora_do_padrao", "previsao_mes", "conta_de_luz", "cambio", "projecao", "contas_a_pagar", "investimentos", "cadastros", "faturas_do_email", "beneficios", "metas", "gastos_mes", "assinaturas", "oportunidades", "dicas", "ler_arquivo", "conferir_agora", "fazer_backup", "lancar",
                                  "editar_lancamento", "alterar_lancamentos", "apagar_lancamento", "marcar_pago", "atualizar_investimento",
                                  "transferir_investimento", "apagar_investimento", "novo_investimento",
                                  "ajustar_saldo", "lancar_fatura_do_email", "ignorar_fatura_do_email", "editar_fixo", "encerrar_fixo",
@@ -55,7 +55,7 @@ class TestLista(unittest.TestCase):
             self.assertIsInstance(f["apaga"], bool)
         self.assertEqual([f["nome"] for f in fs if f["apaga"]], ["apagar_lancamento", "transferir_investimento", "apagar_investimento", "encerrar_fixo", "editar_beneficio",
                                                                  "editar_meta", "editar_categoria", "regra_remetente"])
-        self.assertEqual([f["nome"] for f in fs if not f["grava"]], nomes[:18])
+        self.assertEqual([f["nome"] for f in fs if not f["grava"]], nomes[:20])
         json.dumps(fs)  # vai como JSON
 
     def test_desconhecida(self):
@@ -713,7 +713,7 @@ class TestNovas190(unittest.TestCase):
         self.assertIn("Nenhum investimento passa do que a casa quer agora.", t)
         self.assertIn("pedem o Usar IA ligado", t)
         self.assertTrue(t.endswith("O Tesouro Direto ainda não foi lido."))
-        self.assertEqual([f["nome"] for f in F.lista() if not f["grava"]][-5:], ["beneficios", "metas", "oportunidades", "dicas", "ler_arquivo"])
+        self.assertEqual([f["nome"] for f in F.lista() if not f["grava"]][-7:], ["beneficios", "metas", "gastos_mes", "assinaturas", "oportunidades", "dicas", "ler_arquivo"])
 
 
 class TestAlterarLancamentos(unittest.TestCase):
@@ -808,6 +808,58 @@ class TestCompararMeses(unittest.TestCase):
                            ({"mes": "2026-12"}, "ainda não chegou")):
             with self.assertRaisesRegex(F.ErroFerramenta, erro):
                 chamar("comparar_meses", args, self.d)
+
+
+class TestQuadros1118(unittest.TestCase):
+    """1.118.0 (o dono, aos quadros novos do CorrerIA: "Todos"): os gastos do mês por categoria (o gráfico Por categoria do
+    Caixa) e as assinaturas dos fixos, em JSON, para os quadros Gastos do mês e Assinaturas."""
+
+    def test_gastos_do_mes_como_o_grafico(self):
+        d = dados()
+        d["lancamentos"] += [
+            {"id": "g1", "tipo": "despesa", "descricao": "Feira", "valor": 300, "data": "2026-11-08", "categoria": "c-mercado"},
+            {"id": "g2", "tipo": "despesa", "descricao": "Categoria apagada", "valor": 5, "data": "2026-11-09", "categoria": "c-sumiu"},
+            {"id": "g3", "tipo": "despesa", "descricao": "Pulado", "valor": 999, "data": "2026-11-09", "categoria": "c-mercado", "pulado": True},
+            {"id": "g4", "tipo": "despesa", "descricao": "Outubro", "valor": 70, "data": "2026-10-28", "categoria": "c-mercado"}]
+        r = json_de("gastos_mes", {}, d)
+        # o cartão conta pela compra (Mercado e Farmácia), o fixo que falta lançar (Internet) entra, o ajuste e o estorno
+        # (recebimento) não; a categoria que não existe mais vai para Sem categoria
+        self.assertEqual(r, {"mes": "2026-11", "total": 836.46, "categorias": [
+            {"nome": "Casa", "cor": "#62B5FF", "valor": 300.46}, {"nome": "Mercado", "cor": "#4ED3A6", "valor": 300.0},
+            {"nome": "Sem categoria", "cor": "", "valor": 236.0}]})
+        self.assertEqual(json_de("gastos_mes", {"mes": "2026-10"}, d)["total"], 240.0, "outubro: a Atrasada, a Internet e os 70")
+        self.assertEqual(json_de("gastos_mes", {"mes": "2026-12"}, {"lancamentos": [], "recorrencias": [], "categorias": []}),
+                         {"mes": "2026-12", "total": 0, "categorias": []})
+        for args in ({"mes": "novembro"}, {"mes": "2026-13"}):
+            with self.assertRaisesRegex(F.ErroFerramenta, "mes: um mês"):
+                chamar("gastos_mes", args, d)
+
+    def test_gastos_ate_12_categorias(self):
+        d = dados()
+        d["categorias"] = [{"id": f"c{i}", "nome": f"Cat {i}", "tipo": "despesa", "cor": "azul"} for i in range(14)]
+        d["recorrencias"] = []
+        d["lancamentos"] = [{"id": f"l{i}", "tipo": "despesa", "descricao": "x", "valor": i + 1, "data": "2026-11-03", "categoria": f"c{i}"} for i in range(14)]
+        r = json_de("gastos_mes", {"mes": "2026-11"}, d)
+        self.assertEqual([c["nome"] for c in r["categorias"]], [f"Cat {i}" for i in range(13, 1, -1)], "da maior para a menor, até 12")
+        self.assertEqual((r["total"], r["categorias"][0]["cor"]), (105.0, ""), "o total é o do mês todo; cor só #RRGGBB")
+
+    def test_assinaturas_dos_fixos(self):
+        d = dados()
+        d["recorrencias"] += [
+            {"id": "a1", "tipo": "despesa", "descricao": "Spotify Família", "valor": 34.9, "dia": 12, "inicio": "2026-01", "categoria": "c-lazer"},
+            {"id": "a2", "tipo": "despesa", "descricao": "Netflix", "valor": 44.9, "dia": 3, "inicio": "2026-01"},
+            {"id": "a3", "tipo": "despesa", "descricao": "Revista da Ana", "valor": 120, "dia": 7, "freq": "anual", "inicio": "2026-03", "categoria": "c-assinaturas"},
+            {"id": "a4", "tipo": "despesa", "descricao": "Deezer", "valor": 20, "dia": 7, "inicio": "2025-01", "fim": "2026-10"},
+            {"id": "a5", "tipo": "despesa", "descricao": "Disney+", "valor": 30, "dia": 7, "inicio": "2026-12"},
+            {"id": "a6", "tipo": "despesa", "descricao": "Academia do Beto", "valor": 99, "dia": 5, "inicio": "2026-01", "categoria": "c-saude"}]
+        r = json.loads(F.texto_assinaturas(d, HOJE, {"a1": "Família", "a6": "Plano"}))
+        # a que acabou (Deezer) e a que ainda não começou (Disney+) ficam fora; a anual vem por mês, sem o dia; a Academia não é assinatura
+        self.assertEqual(r, {"total_mes": 89.8, "assinaturas": [
+            {"nome": "Netflix", "valor_mes": 44.9, "dia": 3}, {"nome": "Spotify Família", "valor_mes": 34.9, "dia": 12, "plano": "Família"},
+            {"nome": "Revista da Ana", "valor_mes": 10.0}]})
+        self.assertEqual(json.loads(F.texto_assinaturas(dados(), HOJE)), {"total_mes": 0, "assinaturas": []})
+        with self.assertRaises(LookupError):
+            chamar("assinaturas", {}, d)
 
 
 class TestForaDoPadrao(unittest.TestCase):

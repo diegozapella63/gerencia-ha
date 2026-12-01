@@ -44,7 +44,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.117.0"
+VERSAO = "1.118.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -3827,6 +3827,11 @@ def usar_ferramenta(corpo):
         est = dicas_estado(d, disparar=False)
         CORRERIA_USO["ultimo"] = {"app": cliente, "em": agora_iso(), "nome": nome}
         return {"texto": ferramentas.texto_dicas(dicas_que_valem(d, est) if not est.get("desligadas") else [], est.get("assinaturas") or [], bool(est.get("desligadas")))}
+    if nome == "assinaturas":  # 1.118.0: as dos fixos; o plano, o que as dicas acharam na página oficial (sem conferir nada agora)
+        d = ler()
+        planos = {x["rid"]: x["plano"] for x in dicas_estado(d, disparar=False).get("assinaturas") or [] if x.get("rid") and x.get("plano")}
+        CORRERIA_USO["ultimo"] = {"app": cliente, "em": agora_iso(), "nome": nome}
+        return {"texto": ferramentas.texto_assinaturas(d, date.today(), planos)}
     if nome == "conta_de_luz":  # 1.101.0: o consumo de energia do mês em reais (o atual e o projetado)
         CORRERIA_USO["ultimo"] = {"app": cliente, "em": agora_iso(), "nome": nome}
         e = atualizar_energia() if _energia_ler().get("ligado") is True else energia_estado(medidores=False)

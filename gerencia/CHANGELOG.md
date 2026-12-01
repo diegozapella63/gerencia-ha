@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.118.0
+
+- A IA e o CorrerIA leem os **gastos do mês por categoria** (como o gráfico Por categoria do Caixa) e as **assinaturas** dos fixos, com quanto cada uma custa por mês, o dia da cobrança e o plano, quando o app sabe. Com isso, o CorrerIA 1.79.0 tem os quadros **Gastos do mês** e **Assinaturas**.
+
 ## 1.117.0
 
 - A IA e o CorrerIA leem o andamento das **oportunidades** dos Benefícios: quanto falta para ganhar cada uma, a porcentagem e se já dá. Com isso, o CorrerIA 1.78.0 tem o quadro **Metas**.
