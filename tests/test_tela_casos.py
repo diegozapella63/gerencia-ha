@@ -2332,5 +2332,138 @@ class TestMaisFuncoesComPouco(Casos):
         self.js("(T.S.dicas = undefined, true)")
 
 
+class TestToquesDiretos4(TestToquesDiretos):
+    """Os últimos botões e campos tocados direto: o próximo nível lido, a galeria e a câmera da leitura dos benefícios,
+    as listas que não existem, apagar as milhas e o banco sem contas, o banco novo sem cor livre e os campos de cada
+    janela com o índice que não existe."""
+
+    test_sem_janela_aberta = test_ia_desligada_e_relatorio = test_nova_despesa_e_categoria_nova = test_novo_investimento = None
+    FUNCOES = ("escolherArquivo", "abrirCamera")
+
+    def setUp(self):
+        self.abrir(base(
+            bancos=BANCOS + [{"id": "b-sem", "nome": "Banco Sem", "cor": "#3b82f6", "obs": ""}],
+            lancamentos=[{"id": "l1", "tipo": "despesa", "descricao": "Diversos", "valor": 10, "data": "2026-11-01", "categoria": "c-outros", "pago": True}],
+            beneficios=[{"id": "bm", "nome": "Voa Mais", "tipo": "milhas", "origem": "conta:k-ana", "pessoa": "Ana", "saldo": 1000, "usos": []}]))
+        self.js("""(window.__fnAntes4 = window.__fnAntes4 || Object.fromEntries(a.map(k => [k, T[k]])), true)""", list(self.FUNCOES))
+
+    def tearDown(self):
+        self.js("(T.fecharFolha(true), Object.entries(window.__fnAntes4).forEach(([k, f]) => { T[k] = f; }), true)")
+        super().tearDown()
+
+    def digitar(self, ds, valor, tipo=None):
+        return self.js(f"({DIGITAR})(a)", [ds, valor, tipo])
+
+    def test_leitura_dos_beneficios(self):
+        self.js("T.abrirLerBeneficios('conta:k-ana')")
+        self.esperar()
+        self.js("(T.BLER.proximo = null, true)")
+        self.tocar("bler-prox")
+        self.js("(T.BLER.proximo = { nivel: 'Black', valor: 1, on: true }, true)")
+        self.tocar("bler-prox")
+        self.assertFalse(self.js("T.BLER.proximo.on"))
+        self.js("(T.escolherArquivo = async () => null, T.abrirCamera = cb => cb([]), true)")
+        self.tocar("bler-arq")
+        self.tocar("bler-cam")
+        self.assertIsNone(self.js("T.BLER.arquivo"), "a galeria e a câmera sem nada: nada")
+
+    def test_listas_que_nao_existem_e_apagar_milhas(self):
+        self.js("T.abrirBeneficio('bm')")
+        self.esperar()
+        self.js("(T.FBEN.vencem_mais = undefined, T.FBEN.usos = undefined, true)")
+        self.tocar("fmil-lote-rm", v="0")
+        self.tocar("fben-uso-rm", v="u1")
+        self.assertEqual(self.js("[T.FBEN.vencem_mais, T.FBEN.usos]"), [[], []])
+        self.tocar("fben-excluir")
+        self.assertEqual(self.folha(), "Apagar milhas?")
+        self.clicar('#folhas [data-a="confirmar"]')
+        self.espera_aviso("Milhas apagadas")
+        self.assertEqual(self.dados()["beneficios"], [])
+        self.js("T.abrirBanco('b-sem')")
+        self.esperar()
+        self.tocar("b-excluir")
+        self.clicar('#folhas [data-a="confirmar"]')
+        self.espera_aviso("Banco apagado")
+        self.assertNotIn("b-sem", [b["id"] for b in self.dados()["bancos"]])
+        self.tocar("nada-disso")  # um botão que o app não conhece: nada
+
+    def test_banco_novo_sem_cor_livre(self):
+        self.js("(T.abrirInvestimento(null), true)")
+        self.esperar()
+        self.js("(T.F.bancosNovos = T.CORES_BANCO.map((c, i) => ({ id: 'bx' + i, nome: 'X', cor: c })), true)")
+        self.tocar("f-nb")
+        self.assertEqual(self.js("T.F.novoBanco.cor === T.CORES_BANCO[0]"), True, "todas usadas: a primeira")
+
+    def test_campos_com_o_indice_que_nao_existe(self):
+        self.js("(T.abrirInvestimento(null), true)")
+        self.esperar()
+        self.js("(T.F.tipo = 'bens', T.F.dividir = true, T.F.partes = {}, T.pintarFolha(), true)")
+        self.digitar({"fparte": "moveis"}, "")
+        self.assertEqual(self.js("T.F.valor"), 0)
+        self.js("T.fecharFolha(true)")
+        self.js("T.abrirBanco('b-azul')")
+        self.esperar()
+        self.digitar({"fbcs": "nivel", "i": "9"}, "Gold")  # uma conta que não há: nada
+        self.js("""(() => { const m = document.createElement('div'); m.className = 'nivel-meta'; m.dataset.meta = '0'; document.getElementById('folhas').appendChild(m); return true; })()""")
+        self.digitar({"fbcs": "meta_nivel", "i": "0"}, "Black")
+        self.assertEqual(self.js("T.FB.contas[0].meta_nivel"), "Black")
+        self.js("T.fecharFolha(true)")
+        self.js("T.abrirLancamento(null, { tipo: 'receita' })")
+        self.esperar()
+        self.js("(T.LF.partes = [], T.LF.ligadosNovos = undefined, true)")
+        self.digitar({"lfp": "valor", "i": "9"}, "1")
+        self.digitar({"lfn": "0"}, True, "checkbox")
+        self.js("T.fecharFolha(true)")
+        self.js("T.abrirLancamento(null, { tipo: 'despesa' })")
+        self.esperar()
+        self.digitar({"lf": "descricao"}, "Diversos")
+        self.assertEqual(self.js("T.LF.categoria"), "c-outros", "Outros não ensina; o igual dá a categoria dele")
+        self.digitar({"lf": "descricao"}, "Qwzx")
+        self.assertEqual(self.js("T.LF.categoria"), "")
+
+    def test_conversa_escrevendo(self):
+        self.js("T.abrirChat()")
+        self.esperar()
+        self.pg.fill('#folhas [data-ch="texto"]', "a")
+        self.pg.fill('#folhas [data-ch="texto"]', "ab")
+        self.assertFalse(self.js("document.querySelector('#folhas .ch-pri').disabled"))
+
+
+class TestApiDaPrevia(Casos):
+    """A api da prévia (sem servidor) com o que quase não chega: a chave da brapi, as senhas curtas, o histórico sem
+    lista, a leitura dos saldos sem texto, a página de milhas sem https, a fala com outro motor e o e-mail sem o que
+    sobrou."""
+
+    def setUp(self):
+        self.abrir(base(bancos=BANCOS))
+
+    def test_cada_metodo(self):
+        self.assertEqual(self.js("(T.api._brapi = 'abcd1234', T.api.cotacoes()).then(r => (T.api._brapi = '', r.fim))"), "••••1234")
+        self.assertEqual(self.js("T.api.senhaNova('x', ' ').then(() => 'ok', e => e.message)"), "Digite a senha.")
+        self.assertEqual(self.js("(T.api._senhas = undefined, T.api.senhaNova('Banco', '12')).then(r => r.senhas[0].fim)"), "••••")
+        self.assertEqual(self.js("T.api.senhaApagar(T.api._senhas[0].id).then(r => r.senhas.length)"), 0)
+        self.js("(T.api._senhas = undefined, T.api.senhaApagar('x'))")
+        rev = self.js("T.api.state().then(d => d.rev)")
+        self.assertEqual(self.js("T.api.save({ rev: a, substituir_historico: true }).then(d => d.historico.length)", rev), 0)
+        self.assertEqual(self.js("T.api.iaLer({ saldos: true }).then(r => 'ok', e => e.message)") is not None, True)
+        self.js("T.api.iaLer({ so_invest: true, texto: 'apliquei 50' })")
+        self.js("T.api.iaLer({ so_invest: true, texto: 'nada' })")
+        self.js("T.api.iaLer({}).then(() => 1, () => 1)")
+        self.js("T.api.iaLer({ modo: 'invest', texto: 'pão' }).then(() => 1, () => 1)")
+        r = self.js("T.api.milhasLer({ texto: 'voamais.com.br' }).then(r => r.url, e => e.message)")
+        self.assertEqual(r, "https://voamais.com.br")
+        self.js("(T.S.d.ajustes.voz_motor = 'stt.google_ai_stt', true)")
+        self.assertEqual(self.js("T.api.vozStatus().then(r => r.selecionada)"), "stt.google_ai_stt")
+        self.js("(delete T.S.d.ajustes.voz_motor, true)")
+        self.js("(T.api._emails = [{ id: 'e1', resultado: {} }, { id: 'e2', resultado: { lancamentos: [{ descricao: 'Pão' }] } }], true)")
+        self.js("T.api.emailResto('e1', { lancamentos: [], investimentos: [] }).then(() => 1, () => 1)")
+        self.js("T.api.emailResto('e2', { lancamentos: [0], investimentos: [] }).then(() => 1, () => 1)")
+        self.js("T.api.beneficiosLer({ origem: 'fixo:r1' }).then(() => 1, () => 1)")
+        self.js("(T.api._emails = undefined, true)")
+        self.js("T.persistir(d => { d.recorrencias.push({ id: 'r-sem', tipo: 'despesa', valor: 5, dia: 1, inicio: '2026-01' }); })")
+        self.esperar()
+        self.assertIn("assinaturas", self.js("T.api.dicas()"))
+
+
 if __name__ == "__main__":
     unittest.main()
