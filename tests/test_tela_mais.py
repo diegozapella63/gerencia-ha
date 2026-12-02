@@ -204,6 +204,15 @@ class TestInicio(TelaMais):
         self.assertEqual(self.texto("#cx-previsao"), "Gasto previsto no mês R$ 900 · 10% abaixo da média")
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
 
+    def test_rende_por_mes_e_em_1_ano_abrem_a_evolucao(self):
+        inv = {"id": "i1", "nome": "CDB Azul", "banco": BANCOS[0]["id"], "tipo": "cdb", "valor": 10000, "data_valor": "2026-11-02", "indexador": "cdi_pct", "taxa": 100, "liquidez": "diaria"}
+        self.abrir(base(bancos=BANCOS, investimentos=[inv]))
+        linhas = self.textos('#app [data-a="inv-modo"][data-v="evolucao"]')
+        self.assertEqual([l.split("\n")[0] for l in linhas], ["Rende por mês", "Seu dinheiro em 1 ano"])
+        self.clicar('#app [data-a="inv-modo"][data-v="evolucao"]')
+        self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.invModo]"), ["investimentos", "evolucao"])
+        self.assertEqual(self.texto('#app [data-a="inv-modo"].on'), "Evolução")
+
     def test_aviso_de_conta_atrasada_com_o_valor(self):
         self.abrir(base(bancos=BANCOS, lancamentos=LANC))
         self.assertEqual(self.linha("#app .op", "atrasada"), "Uma conta atrasada Luz R$ 150")
@@ -1422,6 +1431,17 @@ class TestDicas(TelaMais):
         card = self.linha(".card.dicas", "Dicas")
         self.assertIn("Restaurantes acima da média Em outubro foram R$ 900, R$ 450 a mais que a média de julho a setembro.", card)
         self.assertEqual(self.js("document.querySelector('.card.dicas .dica-v').firstChild.textContent"), "+R$ 450")
+
+    def test_ver_categorias_e_agora_nao_da_dica_de_categoria(self):
+        self.abrir_dicas(base(lancamentos=RESTAURANTES), assinaturas=False)
+        self.clicar('.card.dicas [data-a="dica-cat"]')
+        self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.cxModo, T.S.ui.cxCatTipo, T.S.ui.cxMes]"), ["caixa", "categorias", "despesa", "2026-10"])
+        self.assertIn("Gastos em outubro", self.tela(), "o Caixa por categoria de outubro")
+        self.ir("inicio")
+        self.clicar('.card.dicas [data-a="dica-fora"]')
+        self.assertEqual(self.esperar_aviso("Dica"), "Dica dispensada")
+        self.assertEqual(self.dados()["ajustes"]["dicas_fora"], ["cat:c-restaurantes:2026-10"])
+        self.assertEqual(self.conta(".card.dicas"), 0, "sem outra dica, o cartão some")
 
     def test_dicas_desligadas_nas_opcoes_somem_do_inicio(self):
         self.abrir_dicas(base(bancos=BANCOS, recorrencias=[SPOTIFY], lancamentos=RESTAURANTES, ajustes={"dicas": False}))
