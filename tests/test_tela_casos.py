@@ -1245,5 +1245,133 @@ class TestAporteEPagar(Casos):
         self.js("T.fecharFolha(true)")
 
 
+DIGITAR = """([ds, valor, tipo]) => { const e = document.createElement('input'); if (tipo) e.type = tipo; Object.assign(e.dataset, ds);
+  if (tipo === 'checkbox') e.checked = !!valor; else e.value = valor; const d = document.createElement('div'); d.hidden = true; d.appendChild(e);
+  document.body.appendChild(d); e.dispatchEvent(new Event('input', { bubbles: true })); const v = e.value; d.remove(); return v; }"""
+
+
+class TestDigitarEmCadaCampo(Casos):
+    """O que se escreve em cada campo das janelas (o input de cada data-*): o valor em reais formatado, a taxa que não
+    é número, o sinal do ajuste, os descontos em % e em reais, e o campo de uma janela que já fechou."""
+
+    def setUp(self):
+        self.abrir(base(bancos=BANCOS, lancamentos=[{"id": "l1", "tipo": "despesa", "descricao": "Feira do bairro", "valor": 10, "data": "2026-11-01",
+                                                      "categoria": "c-mercado", "conta": "k-verde", "pago": True}],
+                        investimentos=[{"id": "i1", "nome": "CDB Azul", "tipo": "cdb", "banco": "b-azul", "valor": 1000, "data_valor": "2026-11-02",
+                                        "indexador": "cdi_pct", "taxa": 100, "liquidez": "diaria", "titular": "meu"}]))
+
+    def digitar(self, ds, valor, tipo=""):
+        return self.js(f"({DIGITAR})(a)", [ds, valor, tipo])
+
+    def test_investimento_banco_e_remetente(self):
+        self.js("(T.abrirInvestimento(null), true)")
+        self.esperar()
+        self.js("(T.F.original = { id: 'i1' }, T.F.data_valor = '2026-10-01', T.F.dataEditadaAgora = false, true)")
+        self.assertEqual(self.digitar({"f": "valor"}, "R$ 12,34"), "12,34")
+        self.assertEqual(self.js("[T.F.valor, T.F.data_valor]"), [12.34, "2026-11-02"], "mudou o valor: a data vira hoje")
+        self.assertEqual(self.digitar({"f": "valor"}, ""), "")
+        self.digitar({"f": "taxa"}, "abc")
+        self.assertEqual(self.js("T.F.taxa"), "")
+        self.digitar({"f": "taxa"}, "110,5")
+        self.digitar({"f": "data_valor"}, "2026-10-15")
+        self.digitar({"f": "obs"}, "anotação")
+        self.js("(T.F.novoBanco = { nome: '' }, true)")
+        self.digitar({"f": "nb-nome"}, "Banco Sol")
+        self.js("(T.F.partes = null, true)")
+        self.assertEqual(self.digitar({"fparte": "eletronicos"}, "300"), "3,00")
+        self.digitar({"fparte": "moveis"}, "")
+        self.assertEqual(self.js("[T.F.taxa, T.F.data_valor, T.F.dataEditadaAgora, T.F.obs, T.F.novoBanco.nome, T.F.valor]"), [110.5, "2026-10-15", True, "anotação", "Banco Sol", 3])
+        self.js("T.fecharFolha(true)")
+        self.js("(T.FB = { nome: '' }, T.FREM = { nome: '', erro: 'x' }, true)")
+        self.digitar({"fb": "nome"}, "Banco Azul")
+        self.digitar({"frem": "nome"}, "Nuvem")
+        self.assertEqual(self.js("[T.FB.nome, T.FREM.nome, T.FREM.erro]"), ["Banco Azul", "Nuvem", ""])
+        self.js("(T.FB = null, T.FREM = null, true)")
+
+    def test_leitura_por_ia(self):
+        self.js("""(T.IAS = { erro: 'Senha errada.', arquivo: null, texto: '', itens: [{ conta: '' }], invs: [{ nome: '' }],
+            edit: { r: { valor: 0, tipo: 'cdb' } } }, true)""")
+        self.digitar({"ias": "senha"}, "1234")
+        self.assertEqual(self.js("[T.IAS.erro, T.IAS.senha]"), ["", "1234"])
+        self.digitar({"iai": "contasel", "i": "0"}, "k-ana|c")
+        self.digitar({"iai": "descricao", "i": "0"}, "Feira")
+        self.digitar({"iav": "nome", "i": "0"}, "CDB")
+        self.assertEqual(self.js("[T.IAS.itens[0].conta, T.IAS.itens[0].noCartao, T.IAS.itens[0].descricao, T.IAS.invs[0].nome]"), ["k-ana", True, "Feira", "CDB"])
+        self.assertEqual(self.digitar({"iae": "valor"}, "5000"), "50,00")
+        self.digitar({"iae": "valor"}, "")
+        self.digitar({"iae": "tipo"}, "tesouro")
+        self.digitar({"iae": "indexador"}, "pre")
+        self.digitar({"iae": "banco"}, "Banco Azul")
+        self.assertEqual(self.js("[T.IAS.edit.r.valor, T.IAS.edit.r.indexador, T.IAS.edit.r.liquidez, T.IAS.edit.r.banco]"), [0, "pre", "diaria", "Banco Azul"])
+        self.js("(T.IAS = null, true)")
+
+    def test_transferir_aplicar_ajustar_pagar_e_anual(self):
+        self.js("(T.TR = { de: 'i1', valor: 1000, erro: 'valor' }, true)")
+        self.digitar({"tr": "valor"}, "500")
+        self.assertEqual(self.js("[T.TR.valor, T.TR.erro]"), [5, ""])
+        self.digitar({"tr": "valor"}, "")
+        self.js("(T.TR = { de: 'nada', valor: 1 }, true)")
+        self.digitar({"tr": "valor"}, "1")
+        self.js("(T.TR = null, T.AP = { inv: 'i1', valor: 0 }, true)")
+        self.digitar({"ap": "total"}, "120000")
+        self.assertEqual(self.js("[T.AP.total, T.AP.valor]"), [1200, 200], "o total novo: aplica a diferença")
+        self.digitar({"ap": "valor"}, "")
+        self.digitar({"ap": "data"}, "2026-11-01")
+        self.js("(T.AP.inv = 'nada', true)")
+        self.digitar({"ap": "total"}, "100")
+        self.assertEqual(self.js("[T.AP.valor, T.AP.data]"), [0, "2026-11-01"])
+        self.js("(T.AP = null, T.AJ = { neg: false, abs: 0 }, true)")
+        self.assertEqual(self.digitar({"aj": "1"}, "-150"), "-1,50")
+        self.assertEqual(self.digitar({"aj": "1"}, "150"), "1,50", "sem o menos: positivo")
+        self.js("(T.AJ.neg = true, true)")
+        self.assertEqual(self.digitar({"aj": "1"}, ""), "-", "vazio: fica o sinal")
+        self.js("(T.AJ = null, T.PG = { valor: 0 }, true)")
+        self.digitar({"pg": "valor"}, "990")
+        self.digitar({"pg": "valor"}, "")
+        self.js("""(T.PG = null, T.DA = { x: { valor: 30, nome: 'X' }, valor: 0, data: '', erro: 'x' }, true)""")
+        self.digitar({"da": "valor"}, "30000")
+        self.digitar({"da": "valor"}, "")
+        self.digitar({"da": "data"}, "2026-12-01")
+        self.assertEqual(self.js("[T.DA.valor, T.DA.data, T.DA.erro]"), [0, "2026-12-01", ""])
+        self.js("(T.DA = null, true)")
+
+    def test_lancamento_descontos_e_descricao(self):
+        self.js("(T.abrirLancamento(null, { tipo: 'receita' }), true)")
+        self.esperar()
+        self.js("""(Object.assign(T.LF, { descontos: [{ id: 'x1', modo: 'pct', valor: 0, descricao: '' }, { id: 'x2', modo: 'fixo', valor: 0 }],
+            ligadosNovos: [{ descricao: 'Plano', valor: 9, sel: false }], partes: [] }), true)""")
+        self.digitar({"lfp": "valor", "i": "0"}, "1")
+        self.digitar({"lfd": "valor", "i": "0"}, "150")
+        self.digitar({"lfd": "valor", "i": "1"}, "990")
+        self.digitar({"lfd": "valor", "i": "1"}, "")
+        self.digitar({"lfd": "descricao", "i": "1"}, "INSS")
+        self.digitar({"lfd": "valor", "i": "9"}, "1")
+        self.digitar({"lfds": "categoria", "i": "0"}, "c-impostos")
+        self.digitar({"lfds": "categoria", "i": "9"}, "x")
+        self.digitar({"lfn": "0"}, True, "checkbox")
+        self.digitar({"lfv": "1"}, "r-sal")
+        self.assertEqual(self.js("[T.LF.descontos[0].valor, T.LF.descontos[1].valor, T.LF.descontos[1].descricao, T.LF.descontos[0].categoria, T.LF.ligadosNovos[0].sel, T.LF.vinculo]"),
+                         [100, 0, "INSS", "c-impostos", True, "r-sal"], "o % não passa de 100")
+        self.js("(T.LF.repete = 'parcelado', true)")
+        self.assertEqual(self.digitar({"lf": "valor"}, "2500"), "25,00")
+        self.digitar({"lf": "valor"}, "")
+        self.assertEqual(self.digitar({"lf": "vezes"}, "1a2b3c4"), "123")
+        self.js("(T.LF.novaCat = { nome: '' }, true)")
+        self.digitar({"lf": "novaCat"}, "Pet")
+        self.digitar({"lf": "data"}, "2026-11-03")
+        self.digitar({"lf": "obs"}, "nota")
+        self.assertEqual(self.js("[T.LF.novaCat.nome, T.LF.data, T.LF.obs]"), ["Pet", "2026-11-03", "nota"])
+        self.js("T.fecharFolha(true)")
+        self.js("(T.abrirLancamento(null, { tipo: 'despesa' }), true)")
+        self.esperar()
+        self.digitar({"lf": "descricao"}, "feira do bairro")
+        self.assertEqual(self.js("[T.LF.categoria, T.LF.conta, T.LF.contaAuto]"), ["c-mercado", "k-verde", True], "igual a um de antes: a categoria e a conta dele")
+        self.digitar({"lf": "descricao"}, "zzz")
+        self.assertEqual(self.js("[T.LF.categoria, T.LF.catAuto]"), ["", False], "nada aprendido: sai a categoria automática")
+        self.js("T.fecharFolha(true)")
+        for ds in ({"lf": "valor"}, {"lfd": "valor", "i": "0"}, {"pg": "valor"}, {"f": "valor"}, {"iae": "valor"}):
+            self.digitar(ds, "1")  # sem a janela: nada
+
+
 if __name__ == "__main__":
     unittest.main()
