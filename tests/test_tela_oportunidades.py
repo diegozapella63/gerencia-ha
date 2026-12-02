@@ -309,13 +309,18 @@ class TestAvisoNoCelular(TelaOport):
         self.assertIsNone(self.folha(), caminho + ": nenhuma janela aberta")
         return self.js("[T.S.ui.tab, T.S.ui.maisTela]")
 
-    @unittest.expectedFailure
     def test_caminho_de_uma_tela_de_mais_com_uma_janela_aberta(self):
-        """BUG: com uma janela aberta, o caminho de uma tela de Mais (/oportunidades, /beneficios, /promocoes, /relatorio)
-        fecha a janela e vai para a tela, mas o Voltar da janela (history.back) chega depois do pushState da tela
-        (marcarTela não espera o VOLTA, como o marcarHist espera) e o popstate devolve a pessoa para o Início."""
+        """1.120.1 (era bug): com uma janela aberta, o caminho de uma tela de Mais fecha a janela e fica na tela; antes, o
+        Voltar da janela chegava depois do pushState da tela e o popstate devolvia a pessoa para o Agora."""
         self.abrir(base(bancos=BANCOS), ui={"tab": "inicio"})
-        self.assertEqual(self.ir_caminho("/oportunidades"), ["mais", "invest"])
+        for caminho, tela in (("/oportunidades", "invest"), ("/beneficios", "beneficios"), ("/relatorio", "relatorio")):
+            self.ir("inicio")
+            self.assertEqual(self.ir_caminho(caminho), ["mais", tela], caminho)
+            self.pg.wait_for_timeout(300)
+            self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.maisTela, history.state && history.state.tela]"), ["mais", tela, tela],
+                             caminho + ": a tela continua, com a entrada dela no histórico")
+        self.voltar()
+        self.assertEqual(self.js("T.S.ui.maisTela"), "", "o Voltar do celular sai da tela de Mais")
 
     def test_menu_mais_fala_das_oportunidades(self):
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais"})

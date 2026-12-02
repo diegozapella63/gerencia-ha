@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.120.1
+
+- O toque num aviso do celular que abre uma tela de Mais (as Oportunidades, os Benefícios, o Relatório) com uma janela aberta no app agora fecha a janela e fica nessa tela. Antes, a janela fechava e o app voltava para a Agora.
+
 ## 1.120.0
 
 - O **Relatório de patrimônio** virou uma tela do app, como no InventarIA: no computador, ele fica na barra lateral e a barra continua à vista; em cima ficam o **‹ Mais**, o **Todos**, **Meus** ou **De terceiros**, o **Detalhar bens** e o **Baixar PDF**; o Voltar volta para a tela de onde você veio, sem sair do app nem carregar a página de novo. O relatório e o PDF continuam os mesmos.

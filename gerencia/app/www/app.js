@@ -4,7 +4,7 @@
 
 const DEMO = !!window.GERENCIA_DEMO;
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.120.0';
+const VERSAO = '1.120.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -6661,7 +6661,7 @@ const nivelHist = () => { try { return (history.state && history.state.g) || 0; 
 const nivel = () => (CAM ? CAM.h : FOLHA ? FOLHA.h : 0);
 // O Voltar que o app pede (history.go) chega depois, num popstate. Uma folha aberta antes disso (salvou uma e já abriu
 // outra) marcaria o histórico na entrada velha e o popstate a fecharia: ela espera o Voltar chegar para marcar a dela.
-let VOLTA = null, MARCAR = null, VOLTA_T = 0;
+let VOLTA = null, MARCAR = null, VOLTA_T = 0, TELA_PEND = false;  // TELA_PEND: a entrada de uma tela de Mais espera o Voltar que o app pediu
 const nivelAgora = () => (VOLTA !== null ? VOLTA : nivelHist());
 function voltarHist(h) {
   if (MARCAR !== null && h < MARCAR) MARCAR = null;  // a folha que esperava já fechou: nada a marcar
@@ -6678,6 +6678,8 @@ function chegouVolta() {
   const m = MARCAR;
   MARCAR = null;
   if (m !== null && nivel() >= m) marcarHist(m);
+  // 1.120.1: a tela de Mais aberta enquanto o Voltar não chegava (o caminho do painel com uma janela aberta) ganha a entrada agora
+  if (TELA_PEND) { TELA_PEND = false; marcarTela(); return true; }
   return m !== null;
 }
 function marcarHist(h) {
@@ -7611,6 +7613,7 @@ let TELA_VISTA = '', TELA_DE = null;
 const histTela = () => { try { return (history.state && history.state.tela) || ''; } catch (e) { return ''; } };
 function marcarTela() {
   if (FOLHA || CAM) return;
+  if (VOLTA !== null) { TELA_PEND = true; return; }  // o pushState antes do Voltar pendente: o Voltar o desfaria
   const agora = maisTela(), antes = TELA_VISTA;
   TELA_VISTA = agora;
   if (agora === antes) return;
