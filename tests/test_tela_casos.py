@@ -2553,5 +2553,106 @@ class TestUltimosCasos(Casos):
         self.assertEqual(self.dados()["metas"][-1]["valor"], 0)
 
 
+class TestMaisUltimos(Casos):
+    """Mais casos do fim: as versões sem a data e com cada motivo, o e-mail sem o resultado, a linha ligada sem nada, as
+    oportunidades com o aviso a cada tantos dias, a origem que sumiu, o remetente sem a categoria de despesa e sem as
+    regras, os saldos com o arquivo e o erro, o investimento de um tipo que não existe, a conferência com o cartão sem
+    cor e o recebimento com os descontos novos."""
+
+    def setUp(self):
+        self.abrir(base(
+            bancos=BANCOS + [{"id": "b-torto", "nome": "Banco Torto", "cor": "nada", "obs": "",
+                              "contas": [{"id": "k-torto", "pessoa": "Beto", "cartao": True, "cartao_nivel": "Black", "fechamento": 1, "vencimento": 10}]},
+                             {"id": "b-vazio", "nome": "Banco Vazio", "cor": "#3b82f6", "obs": ""}],
+            categorias=[{"id": "c-salario", "nome": "Salário", "cor": "#2f9e44", "tipo": "receita"}],
+            lancamentos=[{"id": "p1", "tipo": "despesa", "descricao": "TV", "valor": 100, "data": "2026-11-02", "pago": False, "grupo": "g1"}],
+            ajustes={"op_aviso": True, "op_dias": 3}))
+        self.js("(window.__apiAntes = window.__apiAntes || Object.assign({}, T.api), Object.assign(T.api, window.__apiAntes), true)")
+
+    def tearDown(self):
+        self.js("(T.fecharFolha(true), Object.assign(T.api, window.__apiAntes), true)")
+        super().tearDown()
+
+    def test_versoes_em_cada_jeito(self):
+        self.js("""(T.api.versoes = async () => [{ nome: 'v1.json', investimentos: 1, total: 10, motivo: 'antes-de-importar' },
+            { nome: 'v2.json', quando: '2026-11-01T10:00:00', investimentos: 2, total: 20, motivo: 'antes-de-apagar' }], T.abrirVersoes(), true)""")
+        self.esperar()
+        t = self.folha_texto()
+        self.assertIn("v1.json", t, "sem a data: o nome")
+        self.assertIn("antes de importar", t)
+        self.assertIn("antes de começar do zero", t)
+        self.js("T.fecharFolha(true)")
+        self.js("(T.api.versoes = async () => [], T.abrirVersoes(), true)")
+        self.esperar()
+        self.assertIn("Nenhuma versão anterior ainda.", self.folha_texto())
+        self.js("T.fecharFolha(true)")
+        self.js("(T.api.versoes = async () => { throw new Error('Sem acesso.'); }, T.abrirVersoes(), true)")
+        self.esperar()
+        self.assertIn("Sem acesso.", self.folha_texto())
+
+    def test_pedacos_com_pouco(self):
+        self.assertEqual(self.js("T.resumoEmail({})"), "0 investimentos")
+        self.assertEqual(self.js("T.resumoEmail({ resultado: { lancamentos: [{ tipo: 'despesa', descricao: 'Pão', valor: 1 }] } })"), "1 lançamento")
+        h = self.html("T.linhaLigada({ id: 'x', descricao: '', pago: true })")
+        self.assertIn("?", h)
+        self.assertIn("Sem categoria", h)
+        self.assertIn("a cada 3 dias", self.html("T.opcoesOport()"))
+        o = self.js("T.origensBeneficio('conta:k-sumiu')")
+        self.assertEqual(o[-1], ["conta:k-sumiu", "Conta apagada"])
+        self.assertIn(["conta:k-torto", "Banco Torto · Beto · cartão Black"], o)
+
+    def test_remetente_sem_categoria_de_despesa(self):
+        self.js("""(T.FREM = { acao: 'fixo', fixo: 'novo', novoNome: ' Loja Azul ', de: 'lojaazul.com', end: 'contas@lojaazul.com', dom: 'lojaazul.com',
+            dia: 5, ym: 'x', estado: 'feito', id: 'e1' }, T.persistir(d => { delete d.ajustes.email_remetentes; }), true)""")
+        self.esperar()
+        self.js("(T.salvarRemetente(), true)")
+        self.esperar()
+        d = self.dados()
+        r = [x for x in d["recorrencias"] if x["descricao"] == "Loja Azul"][0]
+        self.assertEqual((r["categoria"], r["inicio"]), ("", "2026-11"), "sem categoria de despesa: nenhuma; o mês que não é mês: o de agora")
+        self.assertEqual(d["ajustes"]["email_remetentes"], [{"de": "lojaazul.com", "acao": "fixo", "fixo": r["id"]}])
+        self.js("(T.api.save = async () => { throw new Error('Sem rede.'); }, T.FREM = { acao: 'nunca', de: 'x.com', end: 'a@x.com', dom: 'x.com' }, T.salvarRemetente(), true)")
+        self.esperar()
+
+    def test_saldos_com_arquivo_e_erro(self):
+        self.js("(T.abrirIA('invest', null, { saldos: true, pessoa: 'varios' }), true)")
+        self.esperar()
+        self.js("(Object.assign(T.IAS, { arquivo: { nome: 'print.png', pdf: false, dataUrl: 'data:,' }, erro: 'Não deu.' }), T.pintarFolha(), true)")
+        t = self.folha_texto()
+        self.assertIn("Não deu.", t)
+        self.assertIn("print.png", t)
+
+    def test_investimento_de_tipo_que_nao_existe(self):
+        self.js("(T.abrirInvestimento(null), true)")
+        self.esperar()
+        self.js("(Object.assign(T.F, { tipo: 'xx', indexador: 'xx' }), T.pintarFolha(), true)")
+        self.assertTrue(self.js("!!document.querySelector('#folhas [data-dobra=\"inv-tipo\"]')"))
+
+    def test_conferencia_com_cartao_sem_cor(self):
+        self.js("""(T.IAS = { dica: 'caixa', etapa: 'entrada', rec: 'off', arquivo: null, texto: 'x', erro: '', conta: '', cartao: false, situacao: 'pago',
+            futuras: true, ouvido: '', saldos: false, pessoa: '', soInvest: false, so: '', itens: [], invs: [] }, true)""")
+        self.js("T.iaResultado({ lancamentos: [{ tipo: 'despesa', descricao: 'TV', valor: 100, data: '2026-11-02', parcela_atual: 1, parcelas_total: 10, cartao: true, banco: 'Banco Torto' }] })")
+        self.js("T.abrirFolha(T.montarIA)")
+        self.esperar()
+        t = self.folha_texto()
+        self.assertIn("Lançar as próximas parcelas", t)
+        self.assertIn("parcela 1/10", t)
+
+    def test_recebimento_com_descontos_novos_e_apagar_parcela(self):
+        self.js("T.abrirLancamento(null, { tipo: 'receita' })")
+        self.esperar()
+        self.js("""(Object.assign(T.LF, { descricao: 'Salário', valor: 1000, categoria: 'c-salario', conta: '', data: '2026-11-02',
+            ligadosNovos: [{ sel: true, valor: 10, descricao: 'Luz', categoria: '' }] }), T.salvarLanc(), true)""")
+        self.esperar()
+        luz = [l for l in self.dados()["lancamentos"] if l["descricao"] == "Luz"][0]
+        self.assertEqual((luz["categoria"], luz["conta"], luz["valor"]), ("", "", 10))
+        self.js("T.abrirLancamento('p1')")
+        self.esperar()
+        self.js("T.excluirLanc()")
+        self.esperar()
+        self.assertEqual(self.folha(), "Apagar parcela")
+        self.assertIn("parcela .", self.folha_texto().replace("  ", " "))
+
+
 if __name__ == "__main__":
     unittest.main()
