@@ -596,5 +596,96 @@ class TestLuzReciboEPrevia(Casos):
         self.assertTrue(r)
 
 
+class TestBeneficiosComPouco(Casos):
+    """Os benefícios e as milhas: explicar, salvar e usar com o que falta, o que sobra e o que vem torto."""
+
+    def setUp(self):
+        self.abrir(base(bancos=BANCOS, beneficios=[
+            {"id": "bn-vip", "nome": "Sala VIP", "origem": "conta:k-ana", "tipo": "contagem", "total": 2, "renova": "ano", "desde": "2026-01-01", "usos": []},
+            {"id": "bn-cred", "nome": "Crédito", "origem": "", "tipo": "saldo", "total": 50, "moeda": "USD", "renova": "nunca", "desde": "2026-01-01", "usos": []},
+            {"id": "bn-m", "nome": "Voa Mais", "tipo": "milhas", "origem": "conta:k-ana", "pessoa": "Ana", "saldo": 1000, "saldo_em": "2026-10-01",
+             "usos": [{"id": "u1", "data": "2026-10-10", "qtd": 100}, {"id": "u0", "data": "2026-09-01", "qtd": 5}]}]))
+
+    def explicar(self, fben, resposta):
+        self.js("""(([f, r]) => { T.FBEN = f; T.api.beneficiosExplicar = async () => { if (r === 'erro') throw new Error('A IA não respondeu.'); return r; };
+            return true; })(a)""", [fben, resposta])
+        self.js("T.explicarBeneficio()")
+        self.esperar()
+        return self.aviso()
+
+    def test_explicar(self):
+        self.js("(T.FBEN = null, T.explicarBeneficio(), true)")
+        self.assertIsNone(self.aviso(), "sem a janela: nada")
+        self.assertIsNone(self.explicar({"nome": "X", "explicando": True}, {}), "já explicando: nada")
+        self.assertEqual(self.explicar({"nome": " "}, {}), "Dê um nome ao benefício.")
+        self.assertEqual(self.explicar({"nome": "Sala VIP", "descricao": "antes"}, {"descricao": "", "url": "https://bancoazul.example"}), "Explicado, com o site. Confira e salve.")
+        self.assertEqual(self.js("[T.FBEN.descricao, T.FBEN.url, T.FBEN.explicando]"), ["antes", "https://bancoazul.example", False], "sem a descrição: a de antes")
+        self.assertEqual(self.explicar({"nome": "Sala VIP"}, {"descricao": "Acesso"}), "Explicado. Confira e salve.")
+        self.assertEqual(self.explicar({"nome": "Sala VIP"}, "erro"), "A IA não respondeu.")
+
+    def salvar(self, fben):
+        self.js("(T.FBEN = a, T.salvarBeneficio(), true)", fben)
+        self.esperar()
+        return self.aviso()
+
+    def test_salvar_beneficio(self):
+        self.assertEqual(self.salvar({"nome": " ", "tipo": "vantagem"}), "Dê um nome ao benefício.")
+        self.assertEqual(self.salvar({"nome": "Vale", "tipo": "saldo", "total": ""}), "Diga o valor.")
+        self.assertEqual(self.salvar({"nome": "Vale", "tipo": "contagem", "total": "0"}), "Diga quantos.")
+        self.assertEqual(self.salvar({"nome": "Vale", "tipo": "vantagem", "url": "http://vale.example"}), "Use o endereço do site, começando com https://")
+        self.assertEqual(self.salvar({"nome": "Vale", "tipo": "saldo", "total": "27,50", "moeda": "EUR", "renova": "mes", "validade": "2026-12-31", "obs": " no app ",
+                                      "descricao": " Crédito da loja ", "url": "https://vale.example", "usos": []}), "Benefício cadastrado")
+        b = self.dados()["beneficios"][-1]
+        self.assertEqual((b["total"], b["moeda"], b["validade"], b["obs"], b["descricao"], b["url"]), (27.5, "BRL", "2026-12-31", "no app", "Crédito da loja", "https://vale.example"))
+        self.assertEqual(self.salvar({"id": "bn-vip", "nome": "Sala VIP", "tipo": "vantagem", "renova": "ano"}), "Benefício salvo")
+        b = next(x for x in self.dados()["beneficios"] if x["id"] == "bn-vip")
+        self.assertEqual((b["renova"], "total" in b, b["usos"]), ("nunca", False, []), "vantagem: não renova nem conta")
+
+    def test_salvar_milhas(self):
+        self.assertEqual(self.salvar({"tipo": "milhas", "nome": ""}), "Diga o programa.")
+        self.assertEqual(self.salvar({"tipo": "milhas", "nome": "Voa Sol", "saldo": "2.000", "saldo_antes": "2.000", "saldo_em": "2026-01-01", "pessoa": " Beto ",
+                                      "nivel": " ", "obs": "cartão", "url": "http://voasol.example", "prox_nivel": "Ouro", "prox_pede": "10", "prox_tem": "",
+                                      "prox_unidade": "trechos", "venc_qtd": "100", "venc_data": "2027-05-01", "vencem_mais": [{"qtd": 5, "data": "2027-01-01"}],
+                                      "vantagens": [{"nome": "Bagagem"}], "resgates": [], "como": ["Pelo site"]}), "Milhas cadastradas")
+        b = self.dados()["beneficios"][-1]
+        self.assertEqual((b["saldo"], b["saldo_em"], b["pessoa"], "nivel" in b, b["url"]), (2000, "2026-01-01", "Beto", False, "http://voasol.example"), "o mesmo saldo: a data de antes")
+        self.assertEqual(b["proximo"], {"nivel": "Ouro", "pede": 10, "tem": 0, "unidade": "trechos"})
+        self.assertEqual([v["data"] for v in b["vencem"]], ["2027-01-01", "2027-05-01"], "os lotes pela data")
+        self.assertEqual((b["vantagens"], "resgates" in b, b["como"]), ([{"nome": "Bagagem"}], False, ["Pelo site"]))
+        self.assertEqual(self.salvar({"id": "bn-m", "tipo": "milhas", "nome": "Voa Mais", "saldo": "900", "saldo_antes": "1000", "saldo_em": "2026-10-01",
+                                      "url": "nada", "prox_nivel": "Ouro", "prox_pede": "0"}), "Milhas salvas")
+        b = next(x for x in self.dados()["beneficios"] if x["id"] == "bn-m")
+        self.assertEqual((b["saldo_em"], "url" in b, "proximo" in b, "vencem" in b), ("2026-11-02", False, False, False), "o saldo mudou: hoje")
+
+    def test_usar(self):
+        self.js("T.usarBeneficio('nada')")
+        self.assertIsNone(self.folha())
+        self.js("T.usarBeneficio('bn-vip')")
+        self.esperar()
+        self.assertEqual(self.aviso(), "Sala VIP: restam 1")
+        self.js("T.usarBeneficio('bn-cred')")
+        self.esperar()
+        self.assertEqual(self.folha(), "Quanto usou de Crédito?")
+        self.assertIn("US$", self.folha_texto())
+        self.js("T.fecharFolha(true)")
+        self.js("T.usarBeneficio('bn-m')")
+        self.esperar()
+        self.assertEqual(self.folha(), "Quantas milhas resgatou de Voa Mais · Ana?")
+        self.js("T.fecharFolha(true)")
+
+    def test_janela_das_milhas_com_tudo(self):
+        self.js("T.abrirBeneficio('bn-m')")
+        self.esperar()
+        self.js("""(Object.assign(T.FBEN, { vencem_mais: [{ qtd: 50, data: '2027-02-01' }], prox_nivel: 'Ouro', prox_pede: '5000', prox_tem: '6000', prox_unidade: 'milhas',
+            erro: 'saldo' }), T.pintarFolha(), true)""")
+        t = self.folha_texto()
+        self.assertIn("Já dá para o Ouro.", t)
+        self.assertIn("Resgates depois do saldo", t, "o resgate de depois do saldo aparece; o de antes, não")
+        self.assertEqual(self.conta('#folhas [data-a="fmil-lote-rm"]'), 1)
+        self.js("(Object.assign(T.FBEN, { prox_tem: '1000', prox_unidade: 'trechos', usos: [] }), T.pintarFolha(), true)")
+        self.assertIn("Faltam 4.000 trechos qualificáveis", self.folha_texto())
+        self.js("T.fecharFolha(true)")
+
+
 if __name__ == "__main__":
     unittest.main()
