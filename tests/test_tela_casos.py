@@ -687,5 +687,96 @@ class TestBeneficiosComPouco(Casos):
         self.js("T.fecharFolha(true)")
 
 
+class TestOportunidadesComPouco(Casos):
+    """As oportunidades e as promoções em cada estado: o aviso no celular sem a pessoa, o Tesouro sem as taxas ou de
+    outro dia, as páginas dos bancos, as linhas com e sem os seus investimentos e as promoções sem os campos."""
+
+    def setUp(self):
+        bancos = [dict(BANCOS[0], ofertas="https://bancoazul.example/ofertas",
+                       contas=[dict(BANCOS[0]["contas"][0], meta_nivel="Ouro", meta_valor=50000)] + BANCOS[0]["contas"][1:])] + BANCOS[1:]
+        self.abrir(base(bancos=bancos, investimentos=[
+            {"id": "i1", "nome": "CDB Azul", "tipo": "cdb", "banco": "b-azul", "conta": "k-ana", "valor": 1000, "data_valor": "2026-11-01",
+             "indexador": "cdi_pct", "taxa": 100, "liquidez": "diaria", "titular": "meu"},
+            {"id": "i2", "nome": "CDB Verde", "tipo": "cdb", "banco": "b-verde", "conta": "k-verde", "valor": 1000, "data_valor": "2026-11-01",
+             "indexador": "cdi_pct", "taxa": 110, "liquidez": "diaria", "titular": "meu"}],
+            ajustes={"op_aviso": True, "op_dias": 3, "op_hora": "10:15"}))
+
+    def test_aviso_no_celular_sem_a_pessoa(self):
+        for pessoas, porque in ((None, None), ({"pessoas": []}, "Você não é uma pessoa da casa"), ({"pessoas": [{"eu": True}]}, "Sem celular ligado a você"),
+                                ({"pessoas": [{"eu": True, "celular": True}]}, None)):
+            self.js("(T.S.avisoPessoas = a, true)", pessoas)
+            h = self.js("T.opcoesOport()")
+            self.assertIn("a cada 3 dias", h)
+            self.assertIn('value="10:15" selected', h, "um horário fora da meia hora entra na lista")
+            if porque:
+                self.assertIn(porque, h)
+            else:
+                self.assertNotIn('title="', h.split('op-testar')[1].split('>')[0])
+        self.js("(T.S.d.ajustes.op_dias = 1, true)")
+        self.assertIn("As oportunidades que passam, no horário.", self.html("T.opcoesOport()"))
+
+    def card(self, oport):
+        self.js("(T.S.oport = a, true)", oport)
+        return self.html("T.cardOportunidades()")
+
+    def test_tesouro_e_paginas_em_cada_estado(self):
+        self.assertIn("Buscando as taxas do Tesouro Direto…", self.card(None))
+        self.assertIn("O Tesouro caiu. Taxas de 30/10/2026.", self.card({"tesouro": {"erro": "O Tesouro caiu.", "dia": "2026-10-30"}}))
+        self.assertIn("Buscando as taxas do Tesouro Direto…", self.card({"conferindo": True, "tesouro": {}}))
+        self.assertIn("Conferindo…", self.card({"conferindo": True, "tesouro": {}}))
+        self.assertIn("Ainda sem as taxas do Tesouro Direto.", self.card({"tesouro": {}}))
+        em = "2026-11-02T09:30:00-03:00"
+        self.assertIn("Tesouro Direto: taxas de 30/10/2026.", self.card({"tesouro": {"em": em, "dia": "2026-10-30"}}))
+        t = self.card({"tesouro": {"em": em, "dia": "2026-11-02"}, "paginas": [{"url": "https://bancoazul.example/ofertas", "status": "ok", "ofertas": 1}]})
+        self.assertIn("Tesouro Direto: taxas de hoje, às 09:30.", t)
+        self.assertIn("Banco Azul (1 oferta)", t)
+        self.assertIn("Sem página de ofertas: Banco Verde", t)
+        t = self.card({"conferindo": True, "tesouro": {"em": em}, "paginas": []})
+        self.assertIn("Banco Azul (lendo…)", t, "sem a leitura ainda, conferindo: lendo")
+        t = self.card({"tesouro": {"em": em}, "paginas": [{"url": "https://bancoazul.example/ofertas", "status": "estranho"}]})
+        self.assertIn("Banco Azul ()", t, "um estado que não há: nada")
+        self.js("(T.S.d.ajustes.ia = false, true)")
+        self.assertNotIn("Ofertas dos seus bancos", self.card({"tesouro": {"em": em}, "ofertas": [{"nome": "Oferta"}]}))
+        self.js("(T.S.d.ajustes.ia = true, T.S.d.bancos = [], true)")
+        self.assertIn("As ofertas vêm dos seus bancos", self.card({"tesouro": {"em": em}}))
+
+    def test_linhas_com_e_sem_os_seus(self):
+        linha = lambda x: self.html("T.linhaOport(a)", x)
+        t = linha({"nome": "LCI Azul", "origem": "pagina", "emissor": "Banco Azul", "fonte": "bancoazul.example", "indexador": "cdi_pct", "taxa": 95,
+                   "isento": True, "liquidez": "diaria", "condicao": "mínimo R$ 1 mil", "vencimento": "2028-01-01"})
+        for s in ("LCI Azul", "bancoazul.example · vence 01/01/2028 · liquidez diária · mínimo R$ 1 mil", "como CDB de", "para o Ouro no Banco Azul"):
+            self.assertIn(s, t)
+        t = linha({"nome": "Tesouro Selic", "origem": "tesouro", "indexador": "selic_mais", "taxa": 0.1})
+        self.assertIn("Tesouro Direto", t)
+        self.assertIn("a menos que o seu melhor", t)
+        self.assertIn("a mais que o seu melhor", linha({"nome": "Tesouro Selic", "origem": "tesouro", "indexador": "selic_mais", "taxa": 2}))
+        for taxa in (90, 105, 130):
+            self.assertIn("CDB", linha({"nome": "CDB", "origem": "pagina", "emissor": "Banco Nenhum", "fonte": "x", "indexador": "cdi_pct", "taxa": taxa}))
+        self.js("(T.S.d.investimentos = T.S.d.investimentos.slice(0, 1), true)")
+        for taxa in (90, 130):
+            self.assertIn("CDB", linha({"nome": "CDB", "origem": "pagina", "fonte": "x", "indexador": "cdi_pct", "taxa": taxa}))
+        self.js("(T.S.d.investimentos = [], true)")
+        self.assertIn("IPCA", linha({"nome": "IPCA", "origem": "tesouro", "indexador": "ipca_mais", "taxa": 7, "isento": True}))
+
+    def promos(self, p):
+        self.js("(T.S.promos = a, true)", p)
+        return self.html("T.blocoPromos()")
+
+    def test_promocoes_em_cada_estado(self):
+        self.assertEqual(self.promos(None), "")
+        self.assertEqual(self.promos({"ligado": False}), "")
+        t = self.promos({"ligado": True, "conferindo": True})
+        self.assertIn("Conferindo as páginas oficiais…", t)
+        self.assertNotIn("Conferir agora", t)
+        self.assertIn("Ainda não conferidas.", self.promos({"ligado": True}))
+        t = self.promos({"ligado": True, "atualizado": "2026-10-30T12:00:00-03:00", "aparelhos": [], "fora": ["Videogame"],
+                         "servicos": [{"status": "ok"}, {"status": "erro", "nome": "Cine Lua", "url": "https://example.com/cine"}, {"status": "pendente"}],
+                         "promocoes": [{"nome": "Cine Lua", "url": "https://example.com/cine", "preco": 9.9, "paga": 5, "busca": True, "visto": "2026-01-01"},
+                                       {"nome": "Som Azul", "url": "https://example.com/som", "preco": 4.9, "meses": 1, "normal": 19.9, "visto": "2026-11-01"}]})
+        for s in ("1 assinatura conferida em 30/10", "você paga R$ 5,00 · pela busca da IA", "por 1 mês", "de R$ 19,90", "Sem como conferir", "Fora dos seus aparelhos", "nova"):
+            self.assertIn(s, t)
+        self.assertNotIn("Nos seus aparelhos", t)
+
+
 if __name__ == "__main__":
     unittest.main()
