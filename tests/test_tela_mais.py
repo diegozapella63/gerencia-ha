@@ -1041,6 +1041,25 @@ class TestIntegracoes(TelaMais):
         self.assertEqual((self.js("T.S.ui.maisTela"), self.js("T.S.ui.maisAba")), ("config", "integracoes"), "continua nas Integrações")
         self.assertEqual(self.senhas(), [], "sem salvar")
 
+    def test_salvar_as_mudancas_tocar_fora_continua_e_salvar_salva(self):
+        """O PADROES.md, «Mudanças sem salvar»: tocar fora da pergunta continua editando; tocar na caixa da pergunta não
+        faz nada; o Salvar dela toca no Salvar da janela."""
+        self.abrir_int()
+        self.clicar('#senhas-pdf [data-a="senha-nova"]')
+        self.preencher("#sn-senha", "12345")
+        self.clicar('.folha-cab [data-a="fechar"]')
+        self.pg.locator(".sair-caixa h3, .sair-caixa").first.click(position={"x": 5, "y": 5})
+        self.esperar()
+        self.assertEqual(self.conta(".sair-fundo"), 1, "um toque dentro da caixa não fecha a pergunta")
+        self.pg.mouse.click(5, 5)  # fora da pergunta
+        self.esperar()
+        self.assertEqual((self.conta(".sair-fundo"), self.niveis()), (0, 1), "continua editando, com a janela aberta")
+        self.assertEqual(self.pg.input_value("#sn-senha"), "12345")
+        self.clicar('.folha-cab [data-a="fechar"]')
+        self.clicar('[data-a="sair-salvar"]')
+        self.pg.wait_for_function("document.querySelectorAll('#senhas-pdf .senha-l').length === 1")
+        self.assertEqual(self.niveis(), 0)
+
     # ---- CorrerIA (WhatsApp, Claude e Gemini leem e gravam pelas ferramentas)
     def test_correria_comeca_desligado_e_mostra_o_ultimo_uso(self):
         self.abrir_int()

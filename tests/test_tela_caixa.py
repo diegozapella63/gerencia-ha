@@ -312,6 +312,18 @@ class TestEditarExcluir(Caixa):
         self.assertEqual(self.conta('.folha [data-k="repete"]'), 0, "sem o Repetir, que é só do lançamento novo")
         self.assertEqual(self.textos('.folha-pe .btn'), ["Duplicar", "Salvar"])
 
+    def test_duplicar_abre_uma_nova_igual_e_salva_outra(self):
+        self.caixa(lancamentos=[PADARIA])
+        self.clicar('.lanc[data-id="l1"]')
+        self.clicar('.folha-pe [data-a="lf-duplicar"]')
+        self.assertEqual(self.folha(), "Nova despesa")
+        self.assertEqual((self.pg.input_value('#lf-valor'), self.pg.input_value('#lf-desc')), ("12,50", "Padaria"))
+        self.assertEqual(self.conta('.folha-cab [data-a="lf-excluir"]'), 0, "a cópia ainda não existe: sem a lixeira")
+        self.salvar()
+        ls = self.dados()["lancamentos"]
+        self.assertEqual([(l["descricao"], l["valor"]) for l in ls], [("Padaria", 12.5), ("Padaria", 12.5)])
+        self.assertNotEqual(ls[0]["id"], ls[1]["id"])
+
     def test_editar_muda_o_mesmo_lancamento(self):
         self.caixa(lancamentos=[PADARIA])
         self.clicar('.lanc[data-id="l1"]')
@@ -821,6 +833,21 @@ class TestSalario(Caixa):
         self.assertEqual(self.texto('#lfd-v-0'), "− R$ 550,00", "11% de 5.000")
         self.assertEqual(self.texto('#lf-desc-res').split("\n"),
                          ["Bruto", "R$ 5.000,00", "Descontos", "− R$ 550,00", "Líquido", "R$ 4.450,00", "cai na conta"])
+
+    def test_tirar_um_imposto_e_mudar_o_nome(self):
+        self.salario_com_inss()
+        self.clicar('.folha [data-a="lf-desc-add"][data-v="1"]')
+        self.assertEqual(self.conta('.folha [data-a="lf-desc-rm"]'), 2)
+        self.preencher('.folha [data-lfd="descricao"][data-i="1"]', "IR na fonte")
+        self.clicar('.folha [data-a="lf-desc-rm"][data-v="0"]')  # tira o INSS
+        self.assertEqual(self.conta('.folha [data-a="lf-desc-rm"]'), 1)
+        self.assertEqual(self.pg.input_value('.folha [data-lfd="descricao"][data-i="0"]'), "IR na fonte", "fica o outro, com o nome escrito")
+        self.digitar('.folha [data-lfd="valor"][data-i="0"]', '150')
+        self.assertEqual(self.texto('#lf-desc-res').split("\n")[3], "− R$ 5.000,00", "a porcentagem para em 100%")
+        self.digitar('.folha [data-lfd="valor"][data-i="0"]', '15')
+        self.assertEqual(self.texto('#lf-desc-res').split("\n")[3], "− R$ 750,00", "15% de 5.000")
+        self.salvar()
+        self.assertEqual([x["descricao"] for x in self.dados()["lancamentos"][0]["descontos"]], ["IR na fonte"])
 
     def test_imposto_fica_salvo_como_porcentagem_do_bruto(self):
         self.salario_com_inss()
