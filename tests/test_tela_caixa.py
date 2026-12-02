@@ -439,6 +439,19 @@ class TestParcelas(Caixa):
         self.assertEqual([l["id"] for l in self.dados()["lancamentos"]], ["p1"], "fica só a primeira")
         self.assertEqual(self.aviso(), "Parcelas apagadas")
 
+    def test_apagar_so_esta_parcela(self):
+        ps = [desp(f"p{k}", "Geladeira", 300, d, k == 1, parcela=f"{k}/3", grupo="g-gel")
+              for k, d in ((1, "2026-11-02"), (2, "2026-12-02"), (3, "2027-01-02"))]
+        self.caixa(lancamentos=ps)
+        self.mes(1)
+        self.clicar('.lanc[data-id="p2"]')
+        self.excluir()
+        self.assertIn("Geladeira, parcela 2/3.", self.folha_texto())
+        self.escolher("Só esta parcela")
+        self.assertEqual([l["id"] for l in self.dados()["lancamentos"]], ["p1", "p3"], "a de janeiro continua")
+        self.assertEqual(self.aviso(), "Parcela apagada")
+        self.assertEqual(self.ids(), [], "dezembro sem a parcela")
+
 
 # ---------------------------------------------------------------------------------------------------------------
 class TestCartao(Caixa):
@@ -675,6 +688,49 @@ class TestFixos(Caixa):
         self.assertEqual([l["id"] for l in d["lancamentos"]], ["l-merc"], "o resto do caixa fica")
         self.assertEqual(self.aviso(), "Fixo apagado")
         self.assertEqual(self.ids(), ["l-merc"])
+
+    def test_apagar_fixo_anual_so_deste_ano(self):
+        ipva = fixo("r-ipva", "IPVA", 1200, 15, "2025-11", freq="anual", categoria="c-impostos")
+        self.caixa(recorrencias=[ipva])
+        self.clicar('.lanc[data-id="v:r-ipva:2026-11"]')
+        self.excluir()
+        self.assertEqual(self.folha(), "Apagar fixo")
+        self.assertIn("IPVA é um gasto fixo, todo ano.", self.folha_texto())
+        self.assertEqual(self.opcoes(), ["Só o de 2026", "Parar a partir de novembro de 2026", "Apagar o fixo"])
+        self.escolher("Só o de 2026")
+        self.assertEqual(self.aviso(), "Apagado deste ano")
+        l = self.dados()["lancamentos"][0]
+        self.assertEqual((l["recorrencia"], l["competencia"], l["pulado"]), ("r-ipva", "2026-11", True))
+        self.assertEqual(self.ids(), [], "novembro sem o IPVA")
+
+    def test_parar_um_fixo_no_mes_em_que_comecou_apaga_o_fixo(self):
+        novo = fixo("r-acad", "Academia", 120, 10, "2026-11", categoria="c-saude")
+        self.caixa(recorrencias=[novo])
+        self.clicar('.lanc[data-id="v:r-acad:2026-11"]')
+        self.excluir()
+        self.escolher("Parar a partir de novembro")
+        self.assertEqual(self.dados()["recorrencias"], [], "nada ficou antes de novembro: o fixo sai")
+        self.assertEqual(self.ids(), [])
+
+    def test_so_deste_mes_num_fixo_ja_lancado_marca_o_lancamento_como_pulado(self):
+        nov = desp("l-nov", "Luz", 150, "2026-11-10", False, recorrencia="r-luz", competencia="2026-11", categoria="c-contas")
+        self.caixa(recorrencias=[LUZ], lancamentos=[nov])
+        self.clicar('.lanc[data-id="l-nov"]')
+        self.excluir()
+        self.escolher("Só o de novembro")
+        l = self.dados()["lancamentos"]
+        self.assertEqual([(x["id"], x.get("pulado")) for x in l], [("l-nov", True)], "o mesmo lançamento, pulado")
+        self.assertEqual(self.ids(), [])
+
+    def test_recebimento_fixo_apagado_solta_o_gasto_descontado_dele(self):
+        self.caixa(recorrencias=[SAL_FIXO, PLANO])
+        self.clicar('.lanc[data-id="v:r-sal:2026-11"]')
+        self.excluir()
+        self.assertIn("um recebimento fixo, todo mês", self.folha_texto())
+        self.escolher("Apagar o fixo")
+        d = self.dados()
+        self.assertEqual([r["id"] for r in d["recorrencias"]], ["r-plano"])
+        self.assertNotIn("vinculo", d["recorrencias"][0], "o plano de saúde fica por conta própria")
 
     def test_fixo_parado_sai_da_lista_de_fixos(self):
         self.caixa(recorrencias=[LUZ, fixo("r-net", "Internet", 99.9, 20, "2026-01", categoria="c-contas")])
