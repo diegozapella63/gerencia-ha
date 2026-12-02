@@ -367,6 +367,75 @@ class TestApiServidor(TelaServidor):
         self.assertEqual(p["cabecalhos"], {"X-Nome-Arquivo": "ger%C3%AAncia%20de%20mar%C3%A7o.json"}, "o nome com acento vai codificado")
         self.assertEqual(p["corpo"], {"arquivo": "gerência de março.json", "tamanho": 14, "tipo": "application/json"}, "o arquivo vai inteiro")
 
+    # as outras rotas (a conta de luz, as cotações, os benefícios, as milhas, a Memória da IA, as oportunidades, as
+    # promoções, os avisos, as senhas dos PDFs e as faturas por e-mail): a chamada, o método, a rota e o corpo
+    OUTRAS = [
+        ("T.api.previsao()", "GET", "api/previsao", None),
+        ("T.api.cambio()", "GET", "api/cambio", None),
+        ("T.api.energiaMudar({ ligado: true, extra: 20 })", "POST", "api/energia", {"ligado": True, "extra": 20}),
+        ("T.api.cotacoesMudar({ token: 'chave-de-teste-123' })", "POST", "api/cotacoes", {"token": "chave-de-teste-123"}),
+        ("T.api.beneficiosExplicar({ nome: 'Sala VIP' })", "POST", "api/beneficios/explicar", {"nome": "Sala VIP"}),
+        ("T.api.beneficiosLer({ texto: '2 acessos por ano', origem: 'conta:k-ana' })", "POST", "api/beneficios/ler",
+         {"texto": "2 acessos por ano", "origem": "conta:k-ana"}),
+        ("T.api.milhasLer({ texto: 'Saldo: 12.000 milhas' })", "POST", "api/milhas/ler", {"texto": "Saldo: 12.000 milhas"}),
+        ("T.api.memoriaMudar({ acao: 'nova', texto: 'O mercado é sempre Alimentação' })", "POST", "api/memoria-ia",
+         {"acao": "nova", "texto": "O mercado é sempre Alimentação"}),
+        ("T.api.oportConferir()", "POST", "api/oportunidades/conferir", {"forcar": True}),
+        ("T.api.oportConferir(false)", "POST", "api/oportunidades/conferir", {"forcar": False}),
+        ("T.api.oportTestar()", "POST", "api/oportunidades/testar", None),
+        ("T.api.promocoes()", "GET", "api/promocoes", None),
+        ("T.api.promosConferir()", "POST", "api/promocoes/conferir", None),
+        ("T.api.avisoPessoas()", "GET", "api/avisos/pessoas", None),
+        ("T.api.avisoTestar()", "POST", "api/avisos/testar", {}),
+        ("T.api.avisoTestar('oportunidades')", "POST", "api/avisos/testar", {"tipo": "oportunidades"}),
+        ("T.api.senhaNova('Cartão Azul', '1234')", "POST", "api/senhas", {"nome": "Cartão Azul", "senha": "1234"}),
+        ("T.api.senhaApagar('s-1')", "POST", "api/senhas/apagar", {"id": "s-1"}),
+        ("T.api.emails()", "GET", "api/emails", None),
+        ("T.api.emailPdf('e 1')", "GET", "api/emails/pdf", None),
+        ("T.api.emailAcao('ignorar', 'e-1')", "POST", "api/emails/ignorar", {"id": "e-1"}),
+        ("T.api.emailResto('e-1', { lancamentos: [0], investimentos: [] })", "POST", "api/emails/resto",
+         {"id": "e-1", "lancamentos": [0], "investimentos": []}),
+        ("T.api.emailProcurar()", "POST", "api/emails/procurar", {}),
+    ]
+
+    def test_as_outras_rotas_vao_certas_e_devolvem_o_que_o_servidor_respondeu(self):
+        self.abrir(base())
+        for chamada, metodo, rota, corpo in self.OUTRAS:
+            with self.subTest(chamada):
+                self.limpar_pedidos()
+                self.responder(f"{metodo} {rota}", 200, {"ok": rota})
+                self.assertEqual(self.js(chamada), {"ok": rota}, "a tela recebe o que o servidor mandou")
+                self.assertEqual(self.js("window.__srv.pedidos.length"), 1, "um pedido só")
+                p = self.ultimo()
+                self.assertEqual((p["metodo"], p["rota"], p["corpo"]), (metodo, rota, corpo))
+                if corpo is not None:
+                    self.assertEqual(p["cabecalhos"], {"Content-Type": "application/json"})
+                if metodo == "GET":
+                    self.assertEqual(p["cache"], "no-store", "o que o servidor guarda nunca vem do cache")
+
+    def test_o_endereco_leva_o_que_vai_na_rota(self):
+        """O forcar das faturas por e-mail e o id do PDF vão no endereço (o id codificado)."""
+        self.abrir(base())
+        urls = self.js("""(async () => {
+          const vistos = [], f = window.fetch;
+          window.fetch = (u, op) => { vistos.push(String(u)); return f(u, op); };
+          try { await T.api.emails(true).catch(() => 0); await T.api.emails().catch(() => 0); await T.api.emailPdf('fatura de março').catch(() => 0); }
+          finally { window.fetch = f; }
+          return vistos;
+        })()""")
+        self.assertEqual(urls, ["api/emails?forcar=1", "api/emails", "api/emails/pdf?id=fatura%20de%20mar%C3%A7o"])
+
+    def test_beneficios_e_milhas_zeram_o_relogio_do_uso_mesmo_com_erro(self):
+        self.abrir(base())
+        for chamada, chave in (("T.api.beneficiosLer({ texto: 'x' })", "POST api/beneficios/ler"),
+                               ("T.api.beneficiosExplicar({ nome: 'x' })", "POST api/beneficios/explicar"),
+                               ("T.api.milhasLer({ texto: 'x' })", "POST api/milhas/ler")):
+            with self.subTest(chamada):
+                self.responder(chave, 500, {"erro": "A IA não respondeu."})
+                self.js("(T.S.usoEm = 12345, true)")
+                self.assertEqual(self.erro_de(chamada), "A IA não respondeu.")
+                self.assertEqual(self.js("T.S.usoEm"), 0, "o uso da IA é buscado de novo na próxima vez")
+
     def test_fala_manda_o_audio_cru(self):
         self.abrir(base())
         r = self.js("T.api.vozTexto(new Int16Array(16000))")
