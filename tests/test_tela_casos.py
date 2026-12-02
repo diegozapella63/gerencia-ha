@@ -305,5 +305,78 @@ class TestToquesDiretos(Casos):
         self.js("T.fecharFolha(true)")
 
 
+class TestToquesDiretos2(TestToquesDiretos):
+    """Mais botões tocados direto: a leitura por IA já no meio, o banco, o índice e as verificações."""
+
+    test_sem_janela_aberta = test_ia_desligada_e_relatorio = test_nova_despesa_e_categoria_nova = test_novo_investimento = None
+
+    def test_revisao_da_leitura_por_ia(self):
+        self.js("""(T.IAS = { etapa: 'revisao', conta: '', cartao: true, futuras: false, itens: [{ tipo: 'despesa', conta: '' }, { tipo: 'receita', conta: '' }],
+            invs: [{ nome: 'CDB', marcado: true }], edit: { k: 0, r: { valor: 0, nome: ' ', banco: '' } } }, true)""")
+        self.tocar("iac-conta", v="k-verde")  # sem cartão: nenhuma no cartão
+        self.assertEqual(self.js("[T.IAS.cartao, T.IAS.itens.map(i => [i.conta, i.noCartao])]"), [False, [["k-verde", False], ["k-verde", False]]])
+        self.js("(T.IAS.cartao = true, true)")
+        self.tocar("iac-conta", v="k-ana")
+        self.assertEqual(self.js("T.IAS.itens.map(i => i.noCartao)"), [True, False], "a despesa no cartão; o recebimento, não")
+        self.tocar("iac-futuras")
+        self.tocar("ia-marca-inv", i="0")
+        self.assertEqual(self.js("[T.IAS.futuras, T.IAS.invs[0].marcado]"), [True, False])
+        self.tocar("iae-liq", v="diaria")
+        self.tocar("iae-ok")
+        self.assertEqual(self.aviso(), "Coloque o valor.")
+        self.js("(T.IAS.edit.r.valor = 50, true)")
+        self.tocar("iae-ok")  # sem nome nem banco: «Investimento»; a taxa vazia, zero
+        self.assertEqual(self.js("[T.IAS.invs[0].nome, T.IAS.invs[0].taxa, T.IAS.invs[0].liquidez, T.IAS.etapa, T.IAS.edit]"),
+                         ["Investimento", 0, "diaria", "revisao", None])
+        self.js("(T.IAS.edit = { k: 0, r: { valor: 5, nome: '', banco: 'Banco Azul', taxa: '1,5' } }, true)")
+        self.tocar("iae-ok")
+        self.assertEqual(self.js("[T.IAS.invs[0].nome, T.IAS.invs[0].taxa]"), ["Banco Azul", 1.5])
+        self.js("(T.IAS.edit = { k: 0, r: {} }, true)")
+        self.tocar("iae-voltar")
+        self.assertIsNone(self.js("T.IAS.edit"))
+        self.js("(T.IAS = null, true)")
+
+    def test_banco_investimento_e_indice(self):
+        self.js("(T.abrirBanco('b-azul'), true)")
+        self.esperar()
+        self.tocar("bc-global-adic", i="0")  # sem dizer qual: o do crédito
+        self.assertTrue(self.js("T.FB.contas[0].credito_global_adicional"))
+        self.tocar("bc-adic-add", i="0")
+        self.tocar("bc-adic-add", i="0")
+        self.assertEqual(self.js("T.FB.contas[0].adicionais.length"), 2)
+        self.js("T.fecharFolha(true)")
+        self.js("(T.abrirInvestimento(null), true)")
+        self.esperar()
+        self.js("(T.F.valor = 100, delete T.F.categoria_bem, true)")
+        self.tocar("f-dividir", v="1")
+        self.assertEqual(self.js("T.F.partes"), {"outros": 100}, "sem a categoria do bem: Outros")
+        self.js("(T.F.partes = null, T.F.valor = 0, true)")
+        self.tocar("f-dividir", v="1")
+        self.assertEqual(self.js("T.F.partes"), {})
+        self.tocar("f-dividir")
+        for idx, taxa in (("selic_mais", 0), ("cdi_pct", 100), ("ipca_mais", "")):
+            self.tocar("f-idx", v=idx)
+            self.assertEqual(self.js("T.F.taxa"), taxa, idx)
+        self.tocar("f-duplicar")
+        self.assertEqual(self.js("[T.F.nome, T.F.duplicando]"), ["", True], "sem nome: a cópia sem nome")
+        self.js("T.fecharFolha(true)")
+        self.js("(document.body.appendChild(Object.assign(document.createElement('input'), { id: 'i-v', value: 'x' })), true)")
+        self.tocar("i-salvar", v="cdi")
+        self.assertEqual(self.aviso(), "Valor inválido")
+        self.js("document.getElementById('i-v').remove()")
+
+    def test_verificar_memoria_e_busca(self):
+        self.tocar("voz-verificar")
+        self.tocar("ia-verificar")
+        self.tocar("indices-auto")
+        self.tocar("mem-add")  # sem o campo: vazio
+        self.tocar("mem-del", v="nao-existe")
+        self.js("(T.BUSCA.config = 'cor', T.BUSCA.mem = 'café', true)")
+        self.tocar("busca-x", v="config")
+        self.tocar("busca-x", v="mem")
+        self.assertEqual(self.js("[T.BUSCA.config, T.BUSCA.mem]"), [None, None])
+        self.pg.wait_for_timeout(300)
+
+
 if __name__ == "__main__":
     unittest.main()
