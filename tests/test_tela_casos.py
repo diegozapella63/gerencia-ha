@@ -378,5 +378,131 @@ class TestToquesDiretos2(TestToquesDiretos):
         self.pg.wait_for_timeout(300)
 
 
+class TestSalvarComPouco(Casos):
+    """O Salvar de cada janela com o que a tela de todo dia quase não manda: os bens divididos, o papel da bolsa, o banco
+    novo, a leitura dos benefícios trocando os de antes e o lançamento com os descontos e o vínculo."""
+
+    def setUp(self):
+        self.abrir(base(
+            bancos=BANCOS,
+            recorrencias=[{"id": "r-sal", "tipo": "receita", "descricao": "Salário", "valor": 3000, "dia": 5, "categoria": "", "conta": "k-verde", "inicio": "2026-01"}],
+            beneficios=[{"id": "bn-1", "nome": "Sala VIP", "origem": "conta:k-ana", "tipo": "contagem", "total": 2, "renova": "ano", "desde": "2026-01-01",
+                         "usos": [{"id": "u1", "data": "2026-02-01", "qtd": 1}]},
+                        {"id": "bn-m", "nome": "Voa Mais", "tipo": "milhas", "origem": "conta:k-ana", "pessoa": "Ana", "saldo": 100, "usos": []}],
+            metas=[{"id": "mt-1", "origem": "conta:k-ana", "tipo": "investido", "valor": 1000, "ganha": "Sala VIP"}]))
+
+    def salvar_inv(self, campos, outro=False):
+        self.js("(T.abrirInvestimento(null), true)")
+        self.esperar()
+        self.js(f"(Object.assign(T.F, a), T.salvarInvestimento({'true' if outro else ''}), true)", campos)
+        self.esperar()
+
+    def test_investimento_de_cada_jeito(self):
+        self.salvar_inv({"tipo": "bens", "dividir": True, "partes": {"eletronicos": 300, "moveis": 0}, "nome": ""})
+        inv = self.dados()["investimentos"][-1]
+        self.assertEqual((inv["valor"], inv["categoria_bem"], len(inv["partes"]), inv["banco"]), (300, "eletronicos", 1, ""), "uma parte só: a categoria dela")
+        self.salvar_inv({"tipo": "acoes", "ticker": "??", "valor": 0, "titular": "terceiros", "terceiro": " "})
+        self.assertEqual(self.aviso(), "Falta preencher 3 campos")
+        self.assertEqual(self.js("T.F.erros.ticker"), "O código é como PETR4 ou MXRF11.")
+        self.js("(Object.assign(T.F, { ticker: 'PETR4', qtd: '' }), T.salvarInvestimento(), true)")
+        self.assertEqual(self.js("T.F.erros.ticker"), "Coloque a quantidade.")
+        self.js("(Object.assign(T.F, { qtd: '10', titular: 'terceiros', terceiro: ' Beto ', original: { ticker: 'petr4', cotacao: { preco: 30, em: '2026-11-01' } } }), T.salvarInvestimento(), true)")
+        self.esperar()
+        inv = self.dados()["investimentos"][-1]
+        self.assertEqual((inv["ticker"], inv["qtd"], inv["cotacao"]["preco"], inv["terceiro"]), ("PETR4", 10, 30, "Beto"), "o mesmo papel: a cotação de antes fica")
+        self.salvar_inv({"tipo": "cdb", "valor": 500, "nome": "", "banco": "b-sol",
+                         "bancosNovos": [{"id": "b-sol", "nome": "Banco Sol", "cor": "#e5484d"}, {"id": "b-nada", "nome": "Nada", "cor": ""}]}, outro=True)
+        self.assertEqual(self.aviso(), "Salvo. Pode cadastrar o próximo.")
+        self.assertEqual(self.js("[T.F.banco, T.F.tipo]"), ["b-sol", "cdb"], "o próximo já com o banco e o tipo")
+        d = self.dados()
+        self.assertEqual(d["investimentos"][-1]["nome"], "CDB Banco Sol", "sem nome: o tipo e o banco")
+        self.assertEqual([b["id"] for b in d["bancos"]].count("b-sol"), 1)
+        self.assertNotIn("b-nada", [b["id"] for b in d["bancos"]], "o banco novo que ninguém usa não fica")
+        self.js("T.fecharFolha(true)")
+
+    def ler(self, bler):
+        self.js("(T.BLER = a, T.salvarLerBeneficios(), true)", bler)
+        self.esperar()
+        return self.aviso()
+
+    def test_leitura_dos_beneficios_troca_os_de_antes(self):
+        self.js("(T.abrirBanco('b-azul'), true)")
+        self.esperar()
+        msg = self.ler({"troca": True, "origem": "conta:k-ana",
+                        "itens": [{"on": True, "nome": "Sala vip", "tipo": "contagem", "total": "4", "renova": "ano", "obs": "no aeroporto", "descricao": "Acesso",
+                                   "url": "https://bancoazul.example/vip"},
+                                  {"on": True, "nome": "Seguro viagem", "tipo": "vantagem", "url": "http://sem-https"},
+                                  {"on": True, "nome": "Crédito", "tipo": "saldo", "total": 50, "moeda": "USD", "renova": "mes"},
+                                  {"on": False, "nome": "Fora", "tipo": "vantagem"}],
+                        "metas": [{"on": True, "tipo": "gasto", "valor": "3000", "ganha": "Pontos em dobro", "periodo": "ano", "trecho": "gaste 3 mil"},
+                                  {"on": True, "tipo": "plano", "valor": 10, "ganha": "Mais pontos", "plano": "Black"},
+                                  {"on": True, "tipo": "investido", "valor": 5, "ganha": "Isenção"}],
+                        "proximo": {"on": True, "nivel": "Ouro", "valor": "5000"}})
+        self.assertEqual(msg, "3 benefícios e 3 oportunidades cadastrados, no lugar dos 2 de antes; próximo nível: Ouro")
+        d = self.dados()
+        bs = {b["nome"]: b for b in d["beneficios"]}
+        self.assertEqual((bs["Sala vip"]["id"], len(bs["Sala vip"]["usos"]), bs["Sala vip"]["desde"]), ("bn-1", 1, "2026-01-01"), "o mesmo nome: os usos de antes")
+        self.assertNotIn("url", bs["Seguro viagem"], "só https")
+        self.assertEqual((bs["Seguro viagem"]["renova"], bs["Crédito"]["moeda"]), ("nunca", "USD"))
+        self.assertIn("Voa Mais", bs, "as milhas ficam")
+        ms = {m["tipo"]: m for m in d["metas"]}
+        self.assertEqual(len(d["metas"]), 3, "a oportunidade de antes saiu")
+        self.assertEqual((ms["gasto"]["periodo"], ms["plano"]["periodo"], ms["plano"]["plano"], "periodo" in ms["investido"]), ("ano", "mes", "Black", False))
+        conta = d["bancos"][0]["contas"][0]
+        self.assertEqual((conta["meta_nivel"], conta["meta_valor"]), ("Ouro", 5000))
+
+    def test_leitura_dos_beneficios_cada_mensagem(self):
+        um = lambda **x: dict({"on": True, "tipo": "investido", "valor": 1, "ganha": "G"}, **x)
+        self.assertEqual(self.ler({"origem": "", "itens": [], "metas": [um()], "proximo": None}), "Oportunidade cadastrada")
+        self.assertEqual(self.ler({"origem": "", "itens": [], "metas": [um(), um(tipo="gasto")], "proximo": None}), "2 oportunidades cadastradas")
+        self.assertEqual(self.ler({"origem": "", "itens": [{"on": True, "nome": "B", "tipo": "vantagem"}], "metas": [], "proximo": None}), "Benefício cadastrado")
+        self.assertEqual(self.ler({"origem": "conta:k-beto", "itens": [], "metas": [], "proximo": {"on": True, "nivel": "Prata"}}), "Próximo nível: Prata")
+        self.assertEqual(self.dados()["bancos"][0]["contas"][1]["meta_valor"], 0)
+        antes = self.dados()
+        self.ler({"origem": "fixo:r-sal", "itens": [], "metas": [], "proximo": {"on": True, "nivel": "X"}})
+        self.assertEqual(self.dados(), antes, "um fixo não tem nível: nada")
+        msg = self.ler({"troca": True, "origem": "conta:k-ana", "itens": [], "metas": [um()], "proximo": None})
+        self.assertEqual(msg, "Oportunidade cadastrada, no lugar dos 2 de antes")
+        msg = self.ler({"troca": True, "origem": "conta:k-ana", "itens": [{"on": True, "nome": "B", "tipo": "vantagem"}], "metas": [], "proximo": None})
+        self.assertEqual(msg, "Benefício cadastrado, no lugar do de antes")
+
+    def lanc(self, campos, alcance="", outro=False):
+        self.js("(T.abrirLancamento(null, { tipo: a.tipo || 'despesa' }), true)", campos)
+        self.esperar()
+        self.js(f"(Object.assign(T.LF, a), T.salvarLanc('{alcance}', {'true' if outro else 'false'}), true)", campos)
+        self.esperar()
+
+    def test_lancamento_com_descontos_ligados_e_vinculo(self):
+        self.lanc({"valor": 10, "data": "xx"})
+        self.assertEqual(self.js("T.LF.erros.valor"), "Data inválida.")
+        self.js("T.fecharFolha(true)")
+        self.lanc({"tipo": "receita", "valor": 1000, "descricao": "", "categoria": "", "data": "2026-11-02", "pago": True, "conta": "k-verde",
+                   "descontos": [{"id": "x1", "descricao": "", "modo": "pct", "valor": 0.1, "base": "nada"}, {"id": "x2", "modo": "fixo", "valor": 0}],
+                   "ligadosNovos": [{"sel": True, "valor": 20, "descricao": "Plano de saúde", "categoria": "c-saude"}, {"sel": False, "valor": 5, "descricao": "Fora"},
+                                    {"sel": True, "valor": 0, "descricao": "Zero"}]})
+        d = self.dados()
+        rec = next(l for l in d["lancamentos"] if l["tipo"] == "receita")
+        self.assertEqual((rec["descricao"], rec["descontos"][0]["descricao"], rec["descontos"][0]["base"]), ("Recebimento", "Desconto", ""))
+        lig = [l for l in d["lancamentos"] if l["tipo"] == "despesa"]
+        self.assertEqual([(l["descricao"], l["valor"], l["conta"], l["pago"]) for l in lig], [("Plano de saúde", 20, "k-verde", True)])
+        self.lanc({"tipo": "receita", "valor": 2000, "descricao": "Bônus", "data": "2026-11-03", "repete": "mensal",
+                   "descontos": [{"id": "x3", "descricao": "INSS", "modo": "fixo", "valor": 100}]}, outro=True)
+        self.assertEqual(self.aviso(), "Fixo cadastrado: aparece todo mês")
+        self.assertEqual(self.js("[T.LF.id, T.LF.valor, T.LF.repete]"), [None, 0, "nao"], "o próximo começa limpo")
+        self.js("T.fecharFolha(true)")
+        r = next(r for r in self.dados()["recorrencias"] if r["descricao"] == "Bônus")
+        self.assertEqual(r["descontos"][0]["descricao"], "INSS")
+        self.lanc({"valor": 50, "descricao": "Seguro", "data": "2026-11-05", "repete": "anual", "vinculo": "r-sal", "conta": "k-ana", "cartao": True})
+        r = next(r for r in self.dados()["recorrencias"] if r["descricao"] == "Seguro")
+        self.assertEqual((r["vinculo"], r["conta"], r["cartao"], r["freq"]), ("r-sal", "k-verde", False, "anual"), "com o vínculo: a conta do recebimento")
+        rid = r["id"]
+        self.js("(T.abrirLancamento(a), true)", f"v:{rid}:2026-11")
+        self.esperar()
+        self.js("(Object.assign(T.LF, { valor: 60, descricao: 'Seguro novo' }), T.salvarLanc('todos'), true)")
+        self.esperar()
+        r = next(r for r in self.dados()["recorrencias"] if r["id"] == rid)
+        self.assertEqual((r["valor"], r["vinculo"], "descontos" in r), (60, "r-sal", False), "de agora em diante: o vínculo fica, sem descontos")
+
+
 if __name__ == "__main__":
     unittest.main()
