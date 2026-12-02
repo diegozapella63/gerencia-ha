@@ -812,6 +812,83 @@ class TestCorDoDiaComOAppAberto(TelaSistema):
 
 
 # ---------------------------------------------------------------------------------------------------------------
+class TestApiDaPrevia(TelaSistema):
+    """A prévia (apiDemo) responde como o servidor: as mesmas recusas, com as mesmas mensagens, e o que ela simula."""
+
+    def erro_de(self, chamada):
+        return self.js(f"{chamada}.then(() => null, e => e.message)")
+
+    def test_conta_de_luz_recusa_como_o_servidor_e_calcula_ligada(self):
+        self.abrir(base(bancos=BANCOS, recorrencias=[{"id": "r-luz", "tipo": "despesa", "descricao": "Luz", "valor": 150, "dia": 10, "inicio": "2026-01"}]))
+        self.assertEqual(self.erro_de("T.api.energiaMudar({ buscar_preco: true, onde: 'SC' })"), "Diga a cidade (ou a distribuidora), como Joinville, SC.")
+        e = self.js("T.api.energiaMudar({ buscar_preco: true, onde: 'Joinville, SC' })")
+        self.assertEqual((e["onde"], e["preco"], e["tarifa"]["distribuidora"]), ("Joinville, SC", 0.98, "Distribuidora Exemplo"))
+        self.assertEqual(self.erro_de("T.api.energiaMudar({ preco: '25' })"), "O preço do kWh fica entre R$ 0,01 e R$ 10,00.")
+        self.assertEqual(self.erro_de("T.api.energiaMudar({ extra: '300' })"), "O percentual a mais vai de 0 a 200.")
+        self.assertEqual(self.erro_de("T.api.energiaMudar({ ligado: true })"), "Antes de ligar, escolha o fixo, o medidor e o preço do kWh.")
+        self.assertEqual(self.js("T.api.energiaMudar({ preco: '' }).then(e => e.preco)"), 0, "o preço apagado")
+        e = self.js("T.api.energiaMudar({ fixo: 'r-luz', sensor: 'sensor.energia_da_casa', preco: '1,00', extra: '20', ligado: true })")
+        self.assertTrue(e["ligado"])
+        self.assertEqual(e["fixos"], [{"id": "r-luz", "nome": "Luz"}])
+        u = e["ultimo"]
+        self.assertEqual((u["kwh"], u["atual"], u["dia"], u["dias"]), (120, 144, 2, 30), "120 kWh × R$ 1,00 + 20%, no dia 2 de novembro")
+        self.assertGreater(u["projetado"], u["atual"])
+
+    def test_senhas_recusa_vazia_e_mostra_so_o_fim(self):
+        self.abrir(base())
+        self.assertEqual(self.erro_de("T.api.senhaNova('Cartão', '  ')"), "Digite a senha.")
+        r = self.js("T.api.senhaNova('', '12')")
+        self.assertEqual([(s["nome"], s["fim"]) for s in r["senhas"]], [("Senha", "••••")], "sem nome, «Senha»; curta, nada do fim")
+        r = self.js("T.api.senhaNova('Fatura Azul', '123456')")
+        self.assertEqual(r["senhas"][1]["fim"], "••••56")
+        r = self.js("T.api.senhaApagar(a)", r["senhas"][0]["id"])
+        self.assertEqual([s["nome"] for s in r["senhas"]], ["Fatura Azul"])
+
+    def test_faturas_por_email_que_sumiram_e_o_resto_vazio(self):
+        self.abrir(base())
+        self.assertEqual(self.erro_de("T.api.emailAcao('ignorar', 'e-x')"), "Esse e-mail não está mais aqui.")
+        self.assertEqual(self.erro_de("T.api.emailResto('e-x', { lancamentos: [], investimentos: [] })"), "Esse e-mail não está mais aqui.")
+        self.js("(T.api._emails = [{ id: 'e-1', estado: 'conferir', endereco: 'fatura@banco-azul.exemplo', resultado: { lancamentos: [{ descricao: 'Mercado' }], investimentos: [] } }], true)")
+        self.js("T.api.emailResto('e-1', { lancamentos: [], investimentos: [] })")
+        self.assertEqual(self.js("[T.api._emails[0].estado, 'resultado' in T.api._emails[0]]"), ["feito", False], "nada que fica: feito")
+
+    def test_memoria_e_milhas_recusam_como_o_servidor(self):
+        self.abrir(base())
+        self.assertEqual(self.erro_de("T.api.memoriaMudar({ acao: 'nova', texto: ' a ' })"), "Escreva o que é para lembrar.")
+        self.assertEqual(self.erro_de("T.api.milhasLer({ texto: 'nada aqui' })"), "A IA não achou milhas aqui.")
+        r = self.js("T.api.milhasLer({ texto: 'programa-azul.exemplo/milhas' })")
+        self.assertEqual(r["url"], "https://programa-azul.exemplo/milhas", "a página sem https ganha o https")
+        self.assertEqual(self.js("T.api.beneficiosExplicar({}).then(r => r.descricao)"), ": benefício de exemplo, explicado pela IA simulada.")
+
+    def test_o_que_a_previa_nao_manda_avisa(self):
+        self.abrir(base())
+        self.assertEqual(self.erro_de("T.api.avisoTestar()"), "Na prévia o aviso não é enviado.")
+        self.assertEqual(self.js("T.api.oportConferir().then(r => Array.isArray(r.tesouro) || typeof r === 'object')"), True)
+        self.assertEqual(self.js("T.api.promosConferir().then(r => typeof r === 'object')"), True)
+
+    def test_dicas_da_previa_ja_anual_sem_plano_e_sem_vantagem(self):
+        """O preço que a pessoa paga contra a página: já anual, um valor que não bate com nenhum plano e um anual que custa quase o mesmo."""
+        rec = lambda id, desc, valor, freq="mensal": {"id": id, "tipo": "despesa", "descricao": desc, "valor": valor, "dia": 5, "inicio": "2026-01", "freq": freq}  # noqa: E731
+        self.abrir(base(recorrencias=[rec("r1", "Spotify", 239, "anual"), rec("r2", "Microsoft 365", 80), rec("r3", "Spotify Premium", 23.9)]))
+        r = self.js("T.api.dicas()")
+        st = {a["rid"]: a["status"] for a in r["assinaturas"]}
+        self.assertEqual(st, {"r1": "ja_anual", "r2": "plano_nao_bate"}, "o mensal do Spotify com o anual já cadastrado não entra")
+
+    def test_ler_saldos_e_investimentos_na_previa(self):
+        self.abrir(base(bancos=BANCOS, investimentos=[{"id": "cdb-azul", "nome": "CDB Azul", "banco": "b-azul", "tipo": "cdb", "valor": 1000,
+                                                        "data_valor": "2026-11-02", "indexador": "cdi_pct", "taxa": 100, "liquidez": "diaria"}]))
+        r = self.js("T.api.iaLer({ so_invest: true, texto: 'Banco Azul 30.350\\nem casa 2 mil\\n123' })")
+        self.assertEqual([(i["nome"], i["valor"], i["tipo"], i["existente"]) for i in r["investimentos"]],
+                         [("CDB Azul", 30350, "cdb", "cdb-azul"), ("Em casa", 2000, "dinheiro", "")], "o do Banco Azul é o CDB que já existe")
+        self.assertEqual(r["lancamentos"], [])
+        r = self.js("T.api.iaLer({ modo: 'invest', texto: 'olá' })")
+        self.assertEqual([i["nome"] for i in r["itens"]], ["CDB Sol 2028"], "sem nada no texto, o exemplo")
+        self.assertEqual(r["itens"][0]["existente"], "cdb-azul", "o CDB que já existe")
+        r = self.js("T.api.iaLer({ texto: 'gastei no mercado e recebi do joão' })")
+        self.assertEqual([l["descricao"] for l in r["lancamentos"]], ["Mercado", "Pix do João"])
+
+
+# ---------------------------------------------------------------------------------------------------------------
 class TestPrevia(TelaSistema):
     """A prévia (apiDemo): o que ela não faz avisa, e o que ela simula responde como o servidor."""
 
