@@ -52,6 +52,8 @@ if "--filho" in sys.argv:
         os._exit(0)
 
     signal.signal(signal.SIGTERM, parar)
+    if hasattr(signal, "SIGBREAK"):  # no Windows, o tests/base.py manda o Ctrl+Break
+        signal.signal(signal.SIGBREAK, parar)
     threading.settrace(rastro)
     sys.settrace(rastro)
     sys.argv = [alvo]

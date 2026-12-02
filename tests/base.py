@@ -1,5 +1,6 @@
 """Ajuda dos testes: o caminho do app e dados de exemplo (nada real)."""
 import os
+import signal
 import sys
 import tempfile
 
@@ -255,7 +256,9 @@ class Servidor:
         cmd = [sys.executable, "-u", os.path.join(APP, "server.py")]
         if os.environ.get("GERENCIA_COBERTURA"):  # tools/cobertura.py: conta as linhas deste processo também
             cmd[2:2] = [os.path.join(RAIZ, "tools", "cobertura.py"), "--filho", os.environ["GERENCIA_COBERTURA"]]
-        self.proc = subprocess.Popen(cmd, env=e, stdout=self.log, stderr=subprocess.STDOUT, cwd=APP)
+        # no Windows, o terminate não dá ao filho a chance de gravar: com a medida, ele ganha um grupo e o Ctrl+Break (SIGBREAK)
+        grupo = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) if os.environ.get("GERENCIA_COBERTURA") else 0
+        self.proc = subprocess.Popen(cmd, env=e, stdout=self.log, stderr=subprocess.STDOUT, cwd=APP, creationflags=grupo)
         self.url = f"http://127.0.0.1:{self.porta}"
         for _ in range(100):
             try:
@@ -288,7 +291,10 @@ class Servidor:
         return self.pedir("PUT", caminho, corpo, **kw)
 
     def parar(self):
-        self.proc.terminate()
+        if os.environ.get("GERENCIA_COBERTURA") and hasattr(signal, "CTRL_BREAK_EVENT"):
+            os.kill(self.proc.pid, signal.CTRL_BREAK_EVENT)  # o tools/cobertura.py grava as linhas no SIGBREAK
+        else:
+            self.proc.terminate()
         try:
             self.proc.wait(5)
         except subprocess.TimeoutExpired:
