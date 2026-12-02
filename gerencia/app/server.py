@@ -44,7 +44,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.120.1"
+VERSAO = "1.121.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -3709,9 +3709,65 @@ def correria_estado(d):
     return correria_ligada(d), correria_conversa(d)
 
 
+# 1.121.0 (o dono, no CorrerIA: "do lado do tela cheia quero um adicionar… ele deveria abrir a tela do próprio app"): o
+# Adicionar do CorrerIA abre a janela de cadastro daqui num quadro, em <tela>/?novo=<tipo>&janela=1 (o app.js, NOVOS).
+# tela: o endereço da tela no navegador, dentro do Home Assistant (/api/hassio_ingress/<token>), do cabeçalho
+# X-Ingress-Path que o ingress manda a cada pedido da tela (como a CronologIA 1.95.0); guardado em /data/tela.txt (600)
+# para depois de reiniciar, e o correria.json é gravado de novo quando muda. Sem saber ainda (o app não foi aberto
+# desde que instalou), o correria.json vai sem a chave.
+TELA_ARQ = os.path.join(DATA_DIR, "tela.txt")
+RE_INGRESS = re.compile(r"/api/hassio_ingress/[A-Za-z0-9_-]{8,128}")
+# novos: o que dá para criar aqui pela janela de cadastro ({tipo, nome, ic}), na ordem do + (Despesa, Recebimento, Aporte,
+# Investimento) e depois o que o + cria nas telas de Mais (Fixo, Banco, Benefício) e a Nova oportunidade. Nenhum depende
+# de uma opção. Os tipos são os do NOVOS do app.js (o tests/test_novo_correria.py confere).
+NOVOS = [{"tipo": "despesa", "nome": "Despesa", "ic": "receipt"}, {"tipo": "receita", "nome": "Recebimento", "ic": "banknote"},
+         {"tipo": "aporte", "nome": "Aporte", "ic": "piggy-bank"}, {"tipo": "investimento", "nome": "Investimento", "ic": "trending-up"},
+         {"tipo": "fixo", "nome": "Fixo", "ic": "repeat"}, {"tipo": "banco", "nome": "Banco", "ic": "landmark"},
+         {"tipo": "beneficio", "nome": "Benefício", "ic": "gift"}, {"tipo": "oportunidade", "nome": "Oportunidade", "ic": "target"}]
+
+
+def _tela_ler():
+    try:
+        with open(TELA_ARQ, encoding="utf-8") as f:
+            t = f.read().strip()
+    except OSError:
+        return ""
+    return t if RE_INGRESS.fullmatch(t) else ""
+
+
+TELA = {"v": _tela_ler()}
+
+
+def anotar_tela(cabecalhos):
+    """Um pedido da tela pelo ingress: o endereço dela no navegador (X-Ingress-Path). Mudou: guarda e grava o correria.json
+    de novo (com a opção ligada). True quando mudou."""
+    p = (cabecalhos.get("X-Ingress-Path") or "").strip().rstrip("/")
+    if not RE_INGRESS.fullmatch(p) or p == TELA["v"]:
+        return False
+    TELA["v"] = p
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = TELA_ARQ + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(p)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, TELA_ARQ)
+    except OSError as e:  # só depois de reiniciar ele falta, até a tela ser aberta de novo
+        log("Não guardei o endereço da tela:", e)
+    try:
+        d = ler()
+        if correria_ligada(d):
+            publicar_correria(d)
+    except Exception as e:  # noqa: BLE001 (o pedido da tela segue)
+        log("CorrerIA: não gravei o endereço da tela:", e)
+    return True
+
+
 def publicar_correria(d=None):
     d = d or ler()
-    extra = {"ferramentas": "/api/integracao/ferramentas"}
+    extra = {"ferramentas": "/api/integracao/ferramentas", "novos": [dict(n) for n in NOVOS]}
+    if TELA["v"]:
+        extra["tela"] = TELA["v"]
     # 1.102.1 (o dono: "Pq o preço kWh tá aqui [no CorrerIA]? Tem que estar no gerencia"): o preço do kWh da Conta de luz vai no
     # arquivo, e o CorrerIA conta a energia em reais com ele (lá não há mais onde escrever o preço)
     preco = _energia_ler().get("preco")
@@ -4051,10 +4107,8 @@ class Handler(BaseHTTPRequestHandler):
                 return True
             self.enviar(401, {"erro": "Chave inválida ou conexão com outros apps desligada no GerencIA."})
             return False
-        if DEV:
-            return True
-        ip = self.client_address[0].replace("::ffff:", "")
-        if ip in PERMITIDOS:
+        if DEV or self.client_address[0].replace("::ffff:", "") in PERMITIDOS:
+            anotar_tela(self.headers)  # 1.121.0: o endereço da tela no navegador, para o Adicionar do CorrerIA
             return True
         self.send_error(403, "Use o GerencIA pelo painel do Home Assistant.")
         return False

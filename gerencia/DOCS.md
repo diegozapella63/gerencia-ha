@@ -462,6 +462,7 @@ O [CorrerIA](https://github.com/diegozapella63/correria-ha) é um app da mesma f
 - **Benefícios**: "adiciona esse saldo de 27 reais da loja nos benefícios", "guarda esse vale de 50" ou "tenho 6 acessos à sala VIP por ano" cadastram em Mais › Benefícios (um saldo, uma quantidade de usos ou uma vantagem); também dá para mudar, apagar e anotar um uso. Uma foto que vem com um pedido desses é lida pela IA daqui antes (precisa da IA ligada).
 - Quem pode usar é escolhido no CorrerIA: as pessoas com o WhatsApp cadastrado e quem conectou uma IA com MCP (aprovado no painel do Home Assistant).
 - O cartão mostra o último uso ("Claude usou hoje às 9:41"). Desligado, o arquivo `share/gerencia/correria.json` (o endereço e uma chave só do CorrerIA) é apagado e a chave deixa de valer.
+- **Adicionar pelo CorrerIA**: o **Adicionar** do CorrerIA (ao lado do Tela cheia) mostra o que dá para criar aqui (**Despesa**, **Recebimento**, **Aporte**, **Investimento**, **Fixo**, **Banco**, **Benefício** e **Oportunidade**) e abre a janela de cadastro do GerencIA por cima dele, a mesma do +, com o que ela diria na Agora. Salvou, a janela fecha e o CorrerIA avisa; o X, o Cancelar, o Voltar e o Esc fecham sem salvar (com a pergunta **Salvar as mudanças?**, se você mudou algo). Para isso, o GerencIA guarda o endereço da tela dele no Home Assistant (em `/data/tela.txt`) e o põe no `correria.json`: antes de você abrir o GerencIA pela primeira vez, o CorrerIA leva ao app, já com a janela aberta.
 
 O CorrerIA usa, com `Authorization: Bearer <chave>`:
 
@@ -470,6 +471,8 @@ O CorrerIA usa, com `Authorization: Bearer <chave>`:
 | GET | `/api/integracao/ferramentas` | `{instrucoes, ferramentas: [{nome, titulo, descricao, entrada (JSON Schema), grava, apaga}]}`. |
 | POST | `/api/integracao/ferramentas` | `{nome, argumentos, pessoa: {id, nome}, cliente}` → `{texto}`; argumento inválido: 400 `{erro}` (diz o que vale). |
 | POST | `/api/integracao/conversa` | Só com a IA ligada: `{texto, historico, pessoa, canal, anexo?: {tipo, nome, b64}}` → `{resposta}`. O `correria.json` diz os tipos de anexo (`anexos`: PDF, JPG, PNG e WebP). |
+
+O `correria.json` leva também a `tela` (o endereço da tela no navegador, `/api/hassio_ingress/<token>`, do cabeçalho `X-Ingress-Path`; sem saber ainda, sem ela) e os `novos` (`[{tipo, nome, ic}]`: `despesa`, `receita`, `aporte`, `investimento`, `fixo`, `banco`, `beneficio` e `oportunidade`). `<tela>/?novo=<tipo>&janela=1` abre só a janela daquele tipo, sem entradas no histórico, e avisa a página em volta (`window.parent`, da mesma origem) com `{novo: "pronto"|"salvo"|"fechou", tipo, nome?}` (um tipo que não há: `fechou` com `erro: "tipo"`); a página em volta fecha com `{novo: "fechar"}`, como o X. `/app/<slug>/novo/<tipo>` abre o app com a janela já aberta.
 
 ## Procurar nas configurações e Salvar as mudanças?
 

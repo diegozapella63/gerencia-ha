@@ -1892,3 +1892,14 @@ html:not([data-foco="teclado"]) :has(> input:focus-visible) { outline: none !imp
 .rel-tools .btn { justify-content: center; text-decoration: none; }
 .rel-corpo { display: block; margin-top: 14px; }
 @media (min-width: 1000px) { .menu-list > li.na-lateral { display: none; } }
+/* 1.121.0 («Adicionar pelo CorrerIA»: ?novo=<tipo>&janela=1, o html[data-janela] do app.js): só a janela de cadastro, na
+   página toda (a página é a janela; o CorrerIA põe a moldura): sem a barra de baixo, a barra lateral e o app atrás, sem a
+   sombra escura, com o fundo do cartão */
+html[data-janela], html[data-janela] body { background: var(--card); }
+html[data-janela] body { padding: 0; }
+html[data-janela] #app:not(.falhou), html[data-janela] #nav, html[data-janela] #lado, html[data-janela] .veu { display: none; }
+html[data-janela] .folha {
+  inset: 0; width: auto; max-width: none; height: auto; max-height: none; margin: 0;
+  border-radius: 0; box-shadow: none; opacity: 1; transform: none; transition: none;
+}
+html[data-janela] #toast { left: 50%; }
