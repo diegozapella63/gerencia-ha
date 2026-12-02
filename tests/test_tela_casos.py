@@ -1448,5 +1448,91 @@ class TestTeclasEMudancas(Casos):
         self.espera_aviso("Mantém o valor")
 
 
+class TestLerBeneficiosComPouco(Casos):
+    """O Ler benefícios com IA: sem nada para ler, as fotos da câmera, a resposta que chega tarde ou com erro, o que já
+    está cadastrado e as milhas lidas para o formulário."""
+
+    def setUp(self):
+        bancos = [dict(BANCOS[0], contas=[dict(BANCOS[0]["contas"][0], meta_nivel="Ouro", meta_valor=50000)] + BANCOS[0]["contas"][1:])] + BANCOS[1:]
+        self.abrir(base(
+            bancos=bancos,
+            recorrencias=[{"id": "r-nuvem", "tipo": "despesa", "descricao": "Nuvem Sol", "valor": 30, "dia": 5, "categoria": "c-assinaturas", "inicio": "2026-01"}],
+            beneficios=[{"id": "bn-vip", "nome": "Sala VIP", "origem": "conta:k-ana", "tipo": "contagem", "total": 2, "renova": "ano", "desde": "2026-01-01", "usos": []}],
+            metas=[{"id": "mt-1", "origem": "conta:k-ana", "tipo": "investido", "valor": 1000, "ganha": "Isenção"}]))
+        self.js("(window.__apiAntes = window.__apiAntes || Object.assign({}, T.api), Object.assign(T.api, window.__apiAntes), true)")
+
+    def ler(self, bler, resposta, milhas=False):
+        self.js("""(([b, r, mil]) => { T.BLER = Object.assign({ etapa: 'entrada', origem: '', texto: '', arquivo: null, itens: [], metas: [], erro: '', foco: '' }, b);
+            const f = async () => { if (r === 'erro') throw new Error('A IA não respondeu.'); if (r === 'tarde') { T.BLER = null; return {}; } return r; };
+            if (mil) T.api.milhasLer = f; else T.api.beneficiosLer = f; return true; })(a)""", [bler, resposta, milhas])
+        self.js("T.blerLer()")
+        self.esperar()
+
+    def test_sem_nada_e_com_erro(self):
+        self.js("(T.BLER = null, T.blerLer(), true)")
+        self.ler({"foco": "milhas", "origem": "conta:k-ana"}, {})
+        self.assertEqual(self.js("T.BLER.etapa"), "entrada", "milhas sem nada para ler: nada")
+        self.ler({"texto": "beneficios.example"}, "erro")
+        self.assertEqual(self.js("[T.BLER.etapa, T.BLER.erro]"), ["entrada", "A IA não respondeu."])
+        self.ler({"texto": "x"}, "tarde")
+        self.assertIsNone(self.js("T.BLER"), "fechou antes: nada")
+        self.js("(T.BLER = null, T.blerFotos(['data:,']), true)")
+        self.js("(T.BLER = { etapa: 'entrada', origem: '', texto: '', arquivo: null, itens: [], metas: [] }, T.blerFotos([]), true)")
+        self.assertIsNone(self.js("T.BLER.arquivo"), "sem foto: nada")
+        self.js("(T.api.beneficiosLer = async c => ({ beneficios: [{ nome: c.anexos ? 'Várias' : 'Uma', tipo: 'vantagem' }] }), true)")
+        self.js("T.blerFotos(['data:,a', 'data:,b'])")
+        self.esperar()
+        self.assertEqual(self.js("[T.BLER.arquivo.nome, T.BLER.itens[0].nome]"), ["Fotos da câmera", "Várias"])
+        self.js("(T.BLER.etapa = 'entrada', T.blerFotos(['data:,a']), true)")
+        self.esperar()
+        self.assertEqual(self.js("[T.BLER.arquivo.nome, T.BLER.itens[0].nome]"), ["Foto da câmera", "Uma"])
+        self.js("(T.BLER = null, true)")
+
+    def test_o_que_ja_esta_cadastrado(self):
+        self.js("T.abrirLerBeneficios('conta:k-ana')")
+        self.esperar()
+        self.assertIn("Ler benefícios com IA", self.folha())
+        self.ler({"origem": "conta:k-ana", "memoria": False}, {
+            "memoria": True, "proximo": {"nivel": "Ouro", "valor": 50000},
+            "beneficios": [{"nome": "sala vip", "tipo": "contagem", "total": 2, "renova": "ano"}, {"nome": "Seguro", "tipo": "vantagem", "descricao": "Viagem"}],
+            "oportunidades": [{"tipo": "investido", "valor": 1000, "ganha": "Isenção"}, {"tipo": "gasto", "valor": 3000, "ganha": "Pontos", "periodo": "ano"}]})
+        self.assertEqual(self.js("[T.BLER.etapa, T.BLER.proximo.on, T.BLER.proximo.ja, T.BLER.itens.map(x => x.on), T.BLER.metas.map(x => x.on)]"),
+                         ["revisao", False, True, [False, True], [False, True]], "o que já está igual vem desmarcado")
+        self.js("T.pintarFolha()")
+        t = self.folha_texto()
+        self.assertIn("Do que a IA achou na internet sobre Banco Azul", t)
+        self.assertIn("Próximo nível da conta", t)
+        self.assertIn("Gastando", t)
+        self.js("T.fecharFolha(true)")
+        self.ler({"origem": "fixo:r-nuvem", "troca": True}, {"oportunidades": [{"tipo": "plano", "valor": 10, "ganha": "Mais", "plano": "Básico"},
+                                                                               {"tipo": "plano", "valor": 60, "ganha": "Mais espaço", "plano": "Família"}]})
+        self.assertEqual(self.js("T.BLER.metas.map(x => [x.plano, x.on])"), [["Família", True]], "um plano mais barato que o de agora não é oportunidade")
+        self.js("(T.BLER.etapa = 'lendo', T.abrirLerBeneficios('fixo:r-nuvem'), T.BLER.etapa = 'lendo', T.pintarFolha(), true)")
+        self.assertIn("Procurando os benefícios de Nuvem Sol", self.folha_texto())
+        self.js("(T.BLER.arquivo = { nome: 'a.pdf', pdf: true }, T.pintarFolha(), true)")
+        self.assertIn("Lendo o PDF", self.folha_texto())
+        self.js("T.fecharFolha(true)")
+
+    def test_milhas_lidas_para_o_formulario(self):
+        self.js("(T.FBEN = { tipo: 'milhas', nome: '', url: 'https://antes.example' }, true)")
+        self.ler({"foco": "milhas", "texto": "voamais.example"}, {
+            "programa": "Voa Mais", "saldo": 1234.4, "nivel": "Prata", "proximo": {"nivel": "Ouro", "pede": "10", "unidade": "trechos"}, "qualificaveis": 4,
+            "vencem": [{"qtd": 50, "data": "2027-02-01"}, {"qtd": 10, "data": "2027-01-01"}], "vantagens": [{"nome": "Bagagem"}],
+            "resgates": [{"nome": "T", "milhas": 100}, {"nome": "U", "milhas": 200}], "como": ["Pelo site"], "url": "https://voamais.example"}, milhas=True)
+        self.assertEqual(self.aviso(), "Lido: saldo, nível, próximo nível, o que vence, 1 vantagem, 2 trocas, como trocar. Confira e salve.")
+        self.assertEqual(self.js("[T.FBEN.nome, T.FBEN.saldo, T.FBEN.prox_tem, T.FBEN.venc_data, T.FBEN.vencem_mais.length, T.FBEN.url]"),
+                         ["Voa Mais", 1234, 4, "2027-01-01", 1, "https://antes.example"])
+        self.js("(T.FBEN = { tipo: 'milhas', nome: 'Voa Sol' }, true)")
+        self.ler({"foco": "milhas", "texto": "x"}, {"programa": "Outro", "qualificaveis": 3, "proximo": {"nivel": ""}}, milhas=True)
+        self.assertEqual(self.aviso(), "Lido: qualificáveis. Confira e salve.")
+        self.assertEqual(self.js("T.FBEN.nome"), "Voa Sol", "com nome: fica")
+        self.ler({"foco": "milhas", "texto": "x"}, {}, milhas=True)
+        self.assertEqual(self.aviso(), "Nada novo nessa leitura.")
+        self.js("(T.api.milhasLer = async () => { T.FBEN = null; return {}; }, T.BLER = { foco: 'milhas', texto: 'x', origem: '' }, T.FBEN = {}, true)")
+        self.js("T.blerLer()")
+        self.esperar()
+        self.js("(T.BLER = null, true)")
+
+
 if __name__ == "__main__":
     unittest.main()
