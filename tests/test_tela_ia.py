@@ -1351,6 +1351,34 @@ class TestCardsDaIAEmMais(TelaIA):
         self.assertEqual(self.js("[...document.querySelectorAll('#oportunidades .painel-lead a')].map(a => [a.textContent, a.href, a.target])"),
                          [["Tesouro Direto", "https://www.tesourodireto.com.br/", "_blank"]])
 
+    def test_uso_da_ia_sem_dados_com_erro_e_sem_cota(self):
+        self.abrir(base(bancos=BANCOS))
+        self.integracoes()
+        self.js("(T.S.uso = { today: null, days: [] }, T.S.usoEm = Date.now(), T.render(), true)")
+        self.assertEqual(self.texto("#uso-ia .status"), "Sem dados de uso ainda.")
+        uso = {"today": {"calls": 3, "errors": 1, "quota": 0, "tokens": 900},
+               "week": {"calls": 5, "errors": 0, "quota": 2, "tokens": 1500, "kinds": {}},
+               "month": {"calls": 9, "errors": 0, "quota": 1, "tokens": 2700},
+               "days": [{"day": "2026-11-01", "calls": 2, "errors": 1, "quota": 1}, {"day": "2026-11-02", "calls": 3, "errors": 1, "quota": 0}],
+               "recent": [{"at": "2026-11-02T09:00:00-03:00", "kind": "outro_tipo", "entity": "ai_task.ia_da_casa", "result": "falhou",
+                           "seconds": 2.5, "tokens": 800, "images": 2, "error": "A IA não respondeu a tempo."}]}
+        self.js("(T.S.uso = a, T.S.usoEm = Date.now(), T.render(), true)", uso)
+        tiles = self.js("[...document.querySelectorAll('#uso-ia .uso-tile')].map(t => [t.querySelector('.uk').textContent, t.querySelector('.v').textContent, t.querySelector('.s').textContent])")
+        self.assertEqual(tiles, [["Hoje", "3", "1 com erro"], ["7 dias", "5", "2 vezes sem cota"], ["Este mês", "9", "1 vez sem cota"]])
+        self.assertEqual(_limpo(self.texto("#uso-ia .uso-cap")), "Hoje: 3 chamadas, 1 com erro.")
+        self.clicar('#uso-ia [data-a="uso-dia"][data-v="2026-11-01"]')
+        self.assertEqual(_limpo(self.texto("#uso-ia .uso-cap")), "Dom, 01/11: 2 chamadas, 1 com erro, 1 sem cota.")
+        self.assertEqual(self.conta("#uso-ia .uso-tipos"), 0, "sem nenhum tipo na semana, sem a lista")
+        self.clicar("#uso-ia .uso-ult summary")  # abre as Últimas chamadas
+        ult = _limpo(self.texto("#uso-ia .uso-ult ul li"))
+        self.assertTrue(ult.startswith("outro_tipo"), ult)
+        self.assertIn("2,5 s", ult)
+        self.assertIn("2 anexos", ult)
+        self.assertIn("A IA não respondeu a tempo.", ult)
+        self.js("(T.S.uso.recent = [], T.render(), true)")
+        self.assertEqual(_limpo(self.texto("#uso-ia .uso-ult summary")), "Últimas chamadas")
+        self.assertEqual(self.js("document.querySelector('#uso-ia .uso-ult li').textContent"), "Nenhuma chamada ainda.")
+
     def test_uso_por_tipo_com_nomes_em_portugues(self):
         self.abrir(base(bancos=BANCOS))
         self.integracoes()
