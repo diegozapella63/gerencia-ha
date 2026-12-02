@@ -15,6 +15,15 @@ class Casos(Tela):
         cls.pg.add_style_tag(content=SEM_ANIMACAO)
         cls.pg.set_default_timeout(5000)
 
+    def espera_aviso(self, msg, nota=None):
+        """Espera o aviso chegar (a resposta do servidor é uma promessa) e confere."""
+        try:
+            self.pg.wait_for_function("m => { const e = document.getElementById('toast'); return !!e && e.classList.contains('on') && (e.querySelector('.toast-t') || e).textContent === m; }",
+                                      arg=msg, timeout=3000)
+        except Exception:
+            pass
+        self.assertEqual(self.aviso(), msg, nota)
+
     def html(self, expr, arg=None):
         """O HTML que a função devolve, como texto (sem as tags)."""
         return self.js(f"(h => {{ const d = document.createElement('div'); d.innerHTML = h; return d.textContent.replace(/\\s+/g, ' ').trim(); }})({expr})", arg)
@@ -908,33 +917,30 @@ class TestServidorRecusa(TestToquesDiretos):
                           ("indices-auto", "", "O servidor caiu."), ("backup", "", "Não consegui criar o backup. O servidor caiu."),
                           ("cot-salvar", "", "O servidor caiu."), ("en-atualizar", "", "O servidor caiu.")):
             self.tocar(a, v=v)
-            self.pg.wait_for_timeout(50)
-            self.assertEqual(self.aviso(), msg, a)
+            self.espera_aviso(msg, a)
         self.tocar("voz-verificar")
-        self.pg.wait_for_timeout(50)
+        self.pg.wait_for_function("() => !!window.GERENCIA_TESTE.S.voz")
         self.assertEqual(self.js("T.S.voz"), {"pronta": False, "motivo": "O servidor caiu."})
         self.js("(T.S.energia = { disponivel: true, ligado: true }, true)")
         self.tocar("en-ligar")
-        self.pg.wait_for_timeout(50)
+        self.espera_aviso("O servidor caiu.", "en-ligar")
         self.js("(T.S.energia = null, true)")
         self.tocar("en-buscar")
-        self.pg.wait_for_timeout(50)
+        self.pg.wait_for_function("() => !window.GERENCIA_TESTE.S.enBuscando")
         self.assertFalse(self.js("T.S.enBuscando"))
         for a, titulo, msg in (("restaurar", "Restaurar esta versão?", "O servidor caiu."), ("bk-restaurar", "Restaurar backup?", "Não consegui restaurar. O servidor caiu.")):
             self.tocar(a, v="x.json")
             self.assertEqual(self.folha(), titulo)
             self.clicar('#folhas [data-a="confirmar"]')
             self.esperar()
-            self.pg.wait_for_timeout(50)
-            self.assertEqual(self.aviso(), msg, a)
+            self.espera_aviso(msg, a)
             if self.folha():
                 self.js("T.fecharFolha(true)")
         self.js("T.abrirIndice('cdi')")
         self.esperar()
         self.pg.fill("#i-v", "12,5")
         self.tocar("i-salvar", v="cdi")
-        self.pg.wait_for_timeout(50)
-        self.assertEqual(self.aviso(), "O servidor caiu.")
+        self.espera_aviso("O servidor caiu.")
         self.js("T.fecharFolha(true)")
 
     def test_respostas_que_avisam(self):
@@ -944,11 +950,10 @@ class TestServidorRecusa(TestToquesDiretos):
         for a, msg in (("op-testar", "Aviso enviado para o seu celular (nada no alvo agora)."), ("ia-verificar", "IA não está pronta"),
                        ("voz-verificar", "Sem fala para texto"), ("en-atualizar", "Sem medidor."), ("cot-salvar", "Chave recusada.")):
             self.tocar(a)
-            self.pg.wait_for_timeout(50)
-            self.assertEqual(self.aviso(), msg, a)
+            self.espera_aviso(msg, a)
         self.js("(T.S.energia = { disponivel: true, ligado: false }, T.S.enRasc = { preco: '1', fixo: 'x' }, true)")
         self.tocar("en-ligar")
-        self.pg.wait_for_timeout(50)
+        self.pg.wait_for_function("() => Object.keys(window.GERENCIA_TESTE.S.enRasc || {}).length === 0")
         self.assertEqual(self.js("T.S.enRasc"), {}, "o que estava escrito foi junto")
 
 
