@@ -504,5 +504,97 @@ class TestSalvarComPouco(Casos):
         self.assertEqual((r["valor"], r["vinculo"], "descontos" in r), (60, "r-sal", False), "de agora em diante: o vínculo fica, sem descontos")
 
 
+class TestLuzReciboEPrevia(Casos):
+    """A Conta de luz em cada estado, o recibo lido (e o que não dá para ler), os descontos ligados a um recebimento e a
+    prévia sem servidor nos casos de borda."""
+
+    def setUp(self):
+        self.abrir(base(bancos=BANCOS))
+
+    def test_conta_de_luz_em_cada_estado(self):
+        card = lambda: self.html("T.cardEnergia()")
+        self.js("(T.S.energia = null, true)")
+        self.assertIn("Carregando…", card())
+        self.js("(T.S.energia = { disponivel: false }, true)")
+        self.assertIn("Só dentro do Home Assistant.", card())
+        self.js("""(T.S.energia = { disponivel: true, ligado: false, fixos: [{ id: 'r1', nome: 'Luz' }], fixo: '', medidores: [], sensor: '', preco: 0.95, extra: 20,
+            onde: '', tarifa: { distribuidora: 'Luz Sol', bandeira: 'verde', como: 'com impostos', fonte: 'https://luzsol.example' },
+            ultimo: { dia: 10, atual: 50, kwh: 52.3, projetado: 150, kwh_projetado: 156, pago: true }, erro: 'O medidor sumiu.' },
+            T.S.enRasc = { preco: '1,1', onde: 'Vila Azul' }, true)""")
+        t = card()
+        for s in ("Nenhum medidor no Home Assistant", "Luz Sol · bandeira verde · com impostos", "já está pago", "O medidor sumiu.", "52,3 kWh", "Buscar o preço com IA"):
+            self.assertIn(s, t)
+        self.assertNotIn("Atualizar agora", t, "desligado: sem o Atualizar")
+        h = self.js("T.cardEnergia()")
+        self.assertIn('value="1,1"', h, "o que está sendo escrito fica")
+        self.assertIn('value="Vila Azul"', h)
+        self.assertIn('value="20"', h, "sem rascunho: o guardado")
+        self.js("""(T.S.energia = { disponivel: true, ligado: true, medidores: [{ id: 'sensor.luz', nome: 'Luz da casa' }], sensor: 'sensor.luz', preco: 0, extra: 0,
+            tarifa: { como: 'só a tarifa' }, ultimo: null }, T.S.enRasc = null, T.S.enBuscando = true, true)""")
+        t = card()
+        self.assertIn("Buscando…", t)
+        self.assertIn("só a tarifa. Confira com a sua conta.", t, "sem a distribuidora nem a fonte")
+        self.assertIn("Atualizar agora", t)
+        self.js("(T.S.d.ajustes.ia = false, true)")
+        self.assertIn("Da conta de luz: o total dividido pelos kWh.", card(), "sem a IA: como achar o preço")
+        self.js("(T.S.energia = undefined, T.S.enBuscando = false, T.S.d.ajustes.ia = true, true)")
+
+    def test_descontos_ligados_ao_recebimento(self):
+        d = self.js("""(() => {
+            const d = { recorrencias: [
+                { id: 'r-igual', tipo: 'despesa', descricao: 'Plano', valor: 20, vinculo: 'r-sal' },
+                { id: 'r-pulado', tipo: 'despesa', descricao: 'Odonto', valor: 10, vinculo: 'r-sal', conta: 'k-ana' },
+                { id: 'r-sem', tipo: 'despesa', descricao: 'Vale', valor: 5, vinculo: 'r-sal', conta: 'k-ana' }],
+              lancamentos: [{ id: 'm1', recorrencia: 'r-pulado', competencia: '2026-11', valor: 10, pulado: true }] };
+            T.criarLigados(d, { ligadosNovos: [
+                { sel: true, valor: 20, descricao: 'plano' }, { sel: true, valor: 12, descricao: 'Odonto' }, { sel: true, valor: 6, descricao: 'Vale' },
+                { sel: true, valor: 3, descricao: 'Seguro', categoria: 'c-saude' }, { sel: false, valor: 9, descricao: 'Fora' }] },
+              'r-sal', { data: '2026-11', pago: true, conta: '' });
+            return d; })()""")
+        m1 = d["lancamentos"][0]
+        self.assertEqual((m1["valor"], "pulado" in m1, m1["pago"]), (12, False, True), "apagado só deste mês: volta")
+        vale = next(l for l in d["lancamentos"] if l.get("recorrencia") == "r-sem")
+        self.assertEqual((vale["valor"], vale["conta"], vale["competencia"]), (6, "k-ana", "2026-11"), "sem a conta do recebimento: a do fixo")
+        novo = d["recorrencias"][-1]
+        self.assertEqual((novo["descricao"], novo["dia"], novo["inicio"], novo["vinculo"]), ("Seguro", 1, "2026-11", "r-sal"), "a data sem o dia: dia 1")
+        self.assertEqual(len(d["recorrencias"]), 4)
+        self.assertEqual(len(d["lancamentos"]), 2, "o igual não muda nada")
+
+    def recibo(self, arquivo, resposta):
+        self.js("""(([arq, resp]) => {
+            T.escolherArquivo = () => Promise.resolve(arq && new File(['%PDF-1.4'], arq[0], { type: arq[1] }));
+            T.api.iaLer = async () => { if (resp === 'erro') throw new Error('Sem rede.'); return resp; };
+            return true; })(a)""", [arquivo, resposta])
+        self.js("T.lerRecibo()")
+        self.esperar()
+        return self.aviso()
+
+    def test_recibo_que_nao_da_para_ler(self):
+        self.js("(T.abrirLancamento(null, { tipo: 'receita' }), true)")
+        self.esperar()
+        self.assertIsNone(self.recibo(None, {}), "nada escolhido: nada")
+        self.assertEqual(self.recibo(["nota.txt", "text/plain"], {}), "Envie o recibo em PDF ou imagem.")
+        self.assertEqual(self.recibo(["recibo.pdf", "application/pdf"], {}), "A IA não achou o valor bruto nesse arquivo.")
+        self.assertEqual(self.recibo(["recibo.pdf", "application/pdf"], {"holerite": {"total_creditos": 0, "creditos": []}}), "A IA não achou o valor bruto nesse arquivo.")
+        self.assertEqual(self.recibo(["recibo.pdf", "application/pdf"], "erro"), "Não consegui ler o recibo. Sem rede.")
+        self.assertEqual(self.recibo(["RECIBO.PDF", ""], {"holerite": {"creditos": [{"descricao": "Salário", "valor": 3000}], "debitos": [{"descricao": "INSS", "valor": 300, "tipo": "imposto"}, {"descricao": "Plano", "valor": 90, "tipo": "saude"}], "data": "2026-11-05"}}),
+                         "Recibo lido. Confira antes de salvar.")
+        self.assertEqual(self.js("[T.LF.lendoRecibo, T.LF.valor, T.LF.data, T.LF.descontos.length, T.LF.ligadosNovos[0].categoria]"), [False, 3000, "2026-11-05", 1, "c-saude"])
+        self.js("T.fecharFolha(true)")
+
+    def test_previa_nos_casos_de_borda(self):
+        self.assertEqual(self.js("T.api.senhaNova('Banco Azul', ' ').then(() => 'ok', e => e.message)"), "Digite a senha.")
+        r = self.js("T.api.senhaNova('Banco Azul', '12')")
+        self.assertEqual(r["senhas"][-1]["fim"], "••••", "senha curta: nada do fim")
+        r = self.js("T.api.senhaApagar(a)", r["senhas"][-1]["id"])
+        self.assertEqual(r["senhas"], [])
+        m = self.js("T.api.milhasLer({ texto: 'voamais.example.com' })")
+        self.assertEqual(m["url"], "https://voamais.example.com", "o endereço sem o https: com ele")
+        m = self.js("T.api.milhasLer({ anexos: [{ b64: '' }] })")
+        self.assertNotIn("url", m)
+        r = self.js("T.api.chatEnviar({ texto: 'oi', anexos: [{ b64: '' }] })")
+        self.assertTrue(r)
+
+
 if __name__ == "__main__":
     unittest.main()
