@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.121.2
+
+- Nada muda na tela: o app acha o nome da máquina de um jeito que também funciona fora do Linux (os testes no computador).
+
 ## 1.121.1
 
 - Correção: no celular, o teclado não abre mais sozinho logo depois que uma janela abre. Havia um instante em que o app ainda conseguia pôr o cursor num campo sem você tocar nele.

@@ -92,6 +92,10 @@ class TestCelulares(unittest.TestCase):
         self.assertIsNone(A.endereco_app("meu-computador"))
         with mock.patch.dict(os.environ, {"GERENCIA_HOST": "e5f6a7b8-gerencia"}):
             self.assertEqual(A.endereco_app(), "/app/e5f6a7b8_gerencia", "o mesmo caminho do Atalho no celular (GERENCIA_HOST nos testes)")
+        # 1.121.2: sem o GERENCIA_HOST, o nome da máquina pelo socket.gethostname() (o os.uname não existe no Windows)
+        sem = {k: v for k, v in os.environ.items() if k != "GERENCIA_HOST"}
+        with mock.patch.dict(os.environ, sem, clear=True), mock.patch.object(A.socket, "gethostname", return_value="c9d0e1f2-gerencia"):
+            self.assertEqual(A.endereco_app(), "/app/c9d0e1f2_gerencia")
 
     def test_texto_do_aviso(self):
         um = A.texto_dicas([{"nome": "Spotify", "real": 31.4}])
