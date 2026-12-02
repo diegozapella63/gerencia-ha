@@ -1064,5 +1064,97 @@ class TestDicasEBeneficiosNaTela(Casos):
         self.assertIn("A conta não tem cartão", meta({"id": "m5", "tipo": "gasto", "valor": 100, "ganha": "G", "origem": "conta:k-verde"}))
 
 
+class TestSelecionarComPouco(Casos):
+    """O Selecionar do Caixa com os fixos do mês ainda não lançados, as parcelas, o cartão e o segurar o dedo numa
+    linha que não entra."""
+
+    def setUp(self):
+        self.abrir(base(
+            bancos=BANCOS,
+            recorrencias=[{"id": "r-luz", "tipo": "despesa", "descricao": "Luz", "valor": 100, "dia": 10, "categoria": "c-casa", "inicio": "2026-01"},
+                          {"id": "r-agua", "tipo": "despesa", "descricao": "Água", "valor": 50, "dia": 12, "categoria": "c-casa", "inicio": "2026-01"}],
+            lancamentos=[{"id": "l1", "tipo": "despesa", "descricao": "Feira", "valor": 10, "data": "2026-11-01", "categoria": "c-mercado", "pago": True},
+                         {"id": "l2", "tipo": "despesa", "descricao": "Sofá", "valor": 300, "data": "2026-11-01", "categoria": "", "pago": True, "grupo": "g1", "parcela": "1/2"},
+                         {"id": "l3", "tipo": "despesa", "descricao": "Sofá", "valor": 300, "data": "2026-12-01", "categoria": "", "pago": False, "grupo": "g1", "parcela": "2/2"},
+                         {"id": "l4", "tipo": "despesa", "descricao": "Loja", "valor": 40, "data": "2026-11-01", "categoria": "", "conta": "k-ana", "cartao": True, "pago": False},
+                         {"id": "l5", "tipo": "despesa", "descricao": "Ajuste", "valor": 5, "data": "2026-11-01", "categoria": "", "pago": True, "ajuste": True},
+                         {"id": "l6", "tipo": "despesa", "descricao": "Gás", "valor": 70, "data": "2026-11-01", "categoria": "c-casa", "pago": True, "recorrencia": "r-agua",
+                          "competencia": "2026-10"}]))
+
+    def marcar(self, *ids):
+        self.js("(T.S.lsel = new Set(a), true)", list(ids))
+
+    def test_apagar_com_fixos_e_parcelas(self):
+        self.marcar()
+        self.js("T.lselApagar()")
+        self.assertIsNone(self.folha(), "nada marcado: nada")
+        self.marcar("l1")
+        self.js("T.lselApagar()")
+        self.esperar()
+        self.assertEqual(self.folha(), "Apagar 1 lançamento?")
+        self.assertNotIn("só deste mês", self.folha_texto())
+        self.js("T.fecharFolha(true)")
+        self.marcar("v:r-luz:2026-11", "l2", "l6")
+        self.js("T.lselApagar()")
+        self.esperar()
+        self.assertIn("Os fixos saem só deste mês; a parcela, só ela.", self.folha_texto())
+        self.js("T.fecharFolha(true)")
+        self.marcar("v:r-luz:2026-11", "l2", "l3")
+        self.js("T.lselApagar()")
+        self.esperar()
+        self.assertIn("O fixo sai só deste mês; as parcelas, só elas.", self.folha_texto())
+        self.clicar('#folhas [data-a="confirmar"]')
+        self.espera_aviso("3 lançamentos apagados")
+        d = self.dados()
+        luz = next(l for l in d["lancamentos"] if l.get("recorrencia") == "r-luz")
+        self.assertTrue(luz["pulado"], "o fixo do mês: pulado")
+        self.assertEqual({l["id"] for l in d["lancamentos"]} & {"l2", "l3"}, set())
+        self.assertIsNone(self.js("T.S.lsel"))
+
+    def test_alterar_com_fixo_e_cartao(self):
+        self.marcar()
+        self.js("T.lselAlterar()")
+        self.assertIsNone(self.folha())
+        self.js("(T.LT = null, T.lselSalvar(), true)")
+        self.marcar("l1", "v:r-luz:2026-11")
+        self.js("T.lselAlterar()")
+        self.esperar()
+        self.assertEqual(self.folha(), "Alterar 2 lançamentos")
+        self.assertIn("Situação", self.folha_texto())
+        self.js("T.lselSalvar()")
+        self.esperar()
+        self.assertIsNone(self.folha(), "tudo em Manter: só fecha")
+        self.js("T.lselAlterar()")
+        self.esperar()
+        self.js("(T.LT.sit = 'aberto', T.LT.cat = 'c-casa', T.lselSalvar(), true)")
+        self.espera_aviso("2 lançamentos alterados")
+        d = self.dados()
+        l1 = next(l for l in d["lancamentos"] if l["id"] == "l1")
+        self.assertEqual((l1["pago"], l1["categoria"]), (False, "c-casa"))
+        self.assertFalse(any(l.get("recorrencia") == "r-luz" for l in d["lancamentos"]), "a Luz já era c-casa e a pagar: nada a lançar")
+        self.marcar("l4")
+        self.js("T.lselAlterar()")
+        self.esperar()
+        self.assertNotIn("Situação", self.folha_texto(), "no cartão: a fatura paga")
+        self.js("(T.LT.sit = 'pago', T.LT.cat = 'c-mercado', T.lselSalvar(), true)")
+        self.espera_aviso("1 lançamento alterado")
+        l4 = next(l for l in self.dados()["lancamentos"] if l["id"] == "l4")
+        self.assertEqual((l4["categoria"], l4["pago"]), ("c-mercado", False))
+
+    def test_segurar_o_dedo(self):
+        self.js("(T.S.ui.tab = 'caixa', T.S.ui.cxFiltro = 'tudo', T.render(), true)")
+        self.esperar()
+        segurar = lambda i: self.js("(id => { const r = document.querySelector(`.cx-lista .lanc[data-id=\"${id}\"]`); if (!r) return false; "
+                                    "r.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); return true; })(a)", i)
+        if segurar("l5"):
+            self.assertIsNone(self.js("T.S.lsel"), "o ajuste não entra")
+        self.assertTrue(segurar("l1"))
+        self.assertEqual(self.js("[...T.S.lsel]"), ["l1"])
+        segurar("l1")
+        self.assertEqual(self.js("[...T.S.lsel]"), ["l1"], "já selecionando: nada muda")
+        self.js("T.lselFim()")
+        self.esperar()
+
+
 if __name__ == "__main__":
     unittest.main()
