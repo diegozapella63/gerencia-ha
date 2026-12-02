@@ -2227,5 +2227,110 @@ class TestFuncoesComPouco(Casos):
         self.assertEqual(aps, [(10, False, "k-ana"), (5, True, "")], "para o futuro: a aplicar")
 
 
+class TestMaisFuncoesComPouco(Casos):
+    """Mais funções com o que quase não chega: o arquivo que não é imagem nem PDF, grande demais ou sem nome; o fixo
+    lançado pela leitura; o remetente do e-mail; a oportunidade sem a origem; a conta paga pela Conversa que já não está
+    em aberto; o exemplo da Conversa; os bancos sem nome e as Dicas em cada estado."""
+
+    def setUp(self):
+        self.abrir(base(
+            bancos=BANCOS + [{"id": "b-sem", "nome": "", "cor": "nada", "obs": "", "contas": []}],
+            investimentos=[{"id": "i1", "nome": "CDB Azul", "tipo": "cdb", "banco": "b-azul", "valor": 1000, "data_valor": "2026-11-02", "indexador": "pre",
+                            "taxa": 10, "liquidez": "diaria", "titular": "meu"}],
+            recorrencias=[{"id": "r-ap", "tipo": "despesa", "aporte": True, "descricao": "Aporte", "valor": 100, "dia": 20, "categoria": "c-investimentos", "inicio": "2026-01"}],
+            lancamentos=[{"id": "l-pago", "tipo": "despesa", "descricao": "Feira", "valor": 10, "data": "2026-11-01", "pago": True, "categoria": "c-mercado"},
+                         {"id": "l-luz", "tipo": "despesa", "descricao": "Luz", "data": "2026-11-12", "pago": False, "categoria": "c-mercado"}],
+            metas=[{"id": "mt-1", "origem": "conta:k-ana", "tipo": "investido", "valor": 1000, "ganha": "Sala VIP"}]))
+        self.js("(window.__apiAntes = window.__apiAntes || Object.assign({}, T.api), Object.assign(T.api, window.__apiAntes), true)")
+
+    def tearDown(self):
+        self.js("(T.fecharFolha(true), Object.assign(T.api, window.__apiAntes), true)")
+        super().tearDown()
+
+    def test_arquivo_para_a_ia(self):
+        self.assertIsNone(self.js("T.arquivoIA(null)"))
+        self.assertIsNone(self.js("T.arquivoIA(new File(['x'], 'nota.txt', { type: 'text/plain' }))"))
+        self.assertEqual(self.aviso(), "Envie uma imagem ou um PDF.")
+        self.assertIsNone(self.js("(() => { const f = new File(['x'], 'a.png', { type: 'image/png' }); Object.defineProperty(f, 'size', { value: 16 * 1024 * 1024 }); return T.arquivoIA(f); })()"))
+        self.assertEqual(self.aviso(), "Arquivo grande demais (máximo 15 MB).")
+        a = self.js("T.arquivoIA(new File(['%PDF-1.4'], '', { type: 'application/pdf' }))")
+        self.assertEqual((a["nome"], a["pdf"]), ("arquivo.pdf", True), "sem nome: arquivo.pdf")
+
+    def test_fixo_lancado_pela_leitura(self):
+        d = {"recorrencias": [{"id": "r1", "tipo": "despesa", "descricao": "Nuvem", "valor": 0, "dia": 5, "inicio": "2026-01", "categoria": "c-x", "conta": ""}],
+             "lancamentos": [{"id": "m", "tipo": "despesa", "recorrencia": "r1", "competencia": "2026-11", "conta": "k-ana", "categoria": "c-y", "pago": True,
+                              "pulado": True, "valor": 1, "data": "2026-11-05"}]}
+        r = self.js("""(d => { T.lancarNoFixo(d, { fixo: 'r1', valor: 30, data: '2026-11-06', conta: '', categoria: '' }, false, () => true);
+            T.lancarNoFixo(d, { fixo: 'r1', fixoMes: '2026-12', valor: 31, data: '2026-12-06', conta: 'k-ana', categoria: '' }, true, () => false); return d; })(a)""", d)
+        m = r["lancamentos"][0]
+        self.assertEqual((m["valor"], m["conta"], m["categoria"], m["pago"], "pulado" in m), (30, "k-ana", "c-y", True, False), "o do mês: o que já tinha fica")
+        self.assertEqual(r["recorrencias"][0]["valor"], 30, "o fixo sem valor fica com o lido")
+        novo = r["lancamentos"][1]
+        self.assertEqual((novo["competencia"], novo["valor"], novo["categoria"], novo["pago"]), ("2026-12", 31, "c-x", False))
+
+    def test_remetente_do_email(self):
+        self.js("(T.emailDeAdicionar(), true)")  # sem o campo: nada
+        self.js("T.persistir(d => { delete d.ajustes.email_de; })")
+        self.esperar()
+        self.js("""(() => { const i = document.createElement('input'); i.id = 'email-de'; i.hidden = true; document.body.appendChild(i); i.value = 'Loja Azul <Contas@LojaAzul.com>';
+            T.emailDeAdicionar(); i.value = ' @lojaazul.com '; T.emailDeAdicionar(); i.value = 'contas@lojaazul.com'; T.emailDeAdicionar(); i.value = ''; T.emailDeAdicionar(); i.remove(); return true; })()""")
+        self.esperar()
+        self.assertEqual(self.dados()["ajustes"]["email_de"], ["contas@lojaazul.com", "lojaazul.com"], "o mesmo de novo: uma vez só")
+
+    def test_oportunidade_sem_a_origem(self):
+        for tipo, msg in (("plano", "Escolha a assinatura."), ("gasto", "Escolha o cartão."), ("investido", "Escolha a conta.")):
+            self.js("(T.FMETA = { tipo: a, ganha: 'Sala VIP', valor: '100', origem: '' }, T.salvarMeta(), true)", tipo)
+            self.assertEqual(self.aviso(), msg)
+        self.js("(T.FMETA = { tipo: 'plano', ganha: 'Frete grátis', valor: '20', origem: 'fixo:r-ap', plano: ' Plus ', trecho: 'o trecho', periodo: 'ano' }, T.salvarMeta(), true)")
+        self.esperar()
+        m = self.dados()["metas"][-1]
+        self.assertEqual((m["plano"], m["trecho"], m["periodo"]), ("Plus", "o trecho", "ano"))
+        self.js("(T.FMETA = { id: 'mt-1', tipo: 'investido', ganha: 'Sala VIP', valor: '2000', origem: 'conta:k-ana' }, T.salvarMeta(), true)")
+        self.esperar()
+        self.assertEqual(self.dados()["metas"][0]["valor"], 2000)
+
+    def test_pagar_pela_conversa(self):
+        a = lambda i, v=0: {"lista": [{"id": i, "valor": v}], "m": {"id": "m1"}, "chave": "pagar"}
+        self.js("T.pagarDoChat(a)", a("f:k-ana|2026-11-10"))
+        self.assertEqual(self.aviso(), "Essa fatura não está mais em aberto.")
+        for i in ("l-sumiu", "l-pago"):
+            self.js("T.pagarDoChat(a)", a(i))
+            self.assertEqual(self.aviso(), "Essa conta não está mais em aberto.")
+        self.js("T.pagarDoChat(a)", a("v:r-ap:2026-11", 100))
+        self.esperar()
+        self.assertEqual(self.folha(), "Confirmar aporte", "o aporte: em qual investimento")
+        self.js("T.fecharFolha(true)")
+        self.js("(T.api.chatAcao = async () => ({}), true)")
+        self.js("T.pagarDoChat(a)", a("l-luz"))
+        self.espera_aviso("Pagamento confirmado")
+        luz = [l for l in self.dados()["lancamentos"] if l["id"] == "l-luz"][0]
+        self.assertTrue(luz["pago"])
+
+    def test_exemplo_da_conversa(self):
+        self.assertIn("Luz", self.js("T.chatDemo('quais contas vencem?').texto"))
+        r = self.js("T.chatDemo('paguei luz')")
+        self.assertEqual(r["acoes"]["pagar"][0]["vencimento"], "2026-11-12", "sem o dc: a data")
+        self.js("T.persistir(d => { d.lancamentos.forEach(l => { l.pago = true; }); d.recorrencias = []; })")
+        self.esperar()
+        self.assertEqual(self.js("T.chatDemo('a pagar').texto"), "Não tem conta a pagar nos próximos dias.")
+
+    def test_bancos_sem_nome_e_dicas(self):
+        self.js("(Object.assign(T.S.ui, { tab: 'mais', maisTela: 'bancos' }), T.render(), true)")
+        self.esperar()
+        self.assertIn("?", self.textos("#app .banco-row .ini"), "sem nome: o ponto de interrogação")
+        self.js("(Object.assign(T.S.ui, { tab: 'agora', maisTela: '' }), T.render(), true)")
+        self.js("T.persistir(d => { delete d.ajustes.dicas_fora; })")
+        self.esperar()
+        self.js("""(T.S.dicas = { atualizado: '2026-11-02T08:00:00', dolar: { valor: 5.4 }, assinaturas: [
+            { descricao: 'Nuvem Sol', nome: '', valor: 30, status: 'caro', texto: 'O anual sai mais caro.', origem: 'lancamentos', freq_anual: true },
+            { descricao: 'Spotify', nome: 'Spotify', valor: 20, status: 'ja_anual', texto: 'Já é anual.', conferido: '2026-11-01' }] }, true)""")
+        h = self.html("T.cardDicasMais()")
+        self.assertIn("R$ 30,00 por ano", h)
+        self.assertIn("nas faturas", h)
+        self.assertIn("Planos em dólar", h)
+        self.assertNotIn("Mostrar dispensadas", h)
+        self.js("(T.S.dicas = undefined, true)")
+
+
 if __name__ == "__main__":
     unittest.main()
