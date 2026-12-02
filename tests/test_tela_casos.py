@@ -1618,5 +1618,170 @@ class TestLeituraDoCaixa(Casos):
         self.assertEqual(self.js("window.__resto"), {"lancamentos": [1], "investimentos": [], "sem_fixo": False})
 
 
+class TestToquesDiretos3(TestToquesDiretos):
+    """Mais botões tocados direto, cada um com o que a tela de todo dia quase não deixa: o ajuste que não existe, a
+    janela que fechou antes da resposta, a câmera e a galeria que voltam vazias, o Falar e a busca."""
+
+    test_sem_janela_aberta = test_ia_desligada_e_relatorio = test_nova_despesa_e_categoria_nova = test_novo_investimento = None
+    FUNCOES = ("escolherArquivo", "abrirCamera", "enviarFoto", "comecarFala", "terminarFala")
+
+    def setUp(self):
+        super().setUp()
+        self.js("""(window.__apiAntes = window.__apiAntes || Object.assign({}, T.api),
+            window.__fnAntes = window.__fnAntes || Object.fromEntries(a.map(k => [k, T[k]])), true)""", list(self.FUNCOES))
+
+    def tearDown(self):
+        self.js("(T.fecharFolha(true), Object.assign(T.api, window.__apiAntes), Object.entries(window.__fnAntes).forEach(([k, f]) => { T[k] = f; }), true)")
+        super().tearDown()
+
+    def test_ajustes_que_nao_existem(self):
+        self.js("(T.S.lsel = new Set(['l1']), T.S.lselPodem = undefined, true)")
+        self.tocar("lsel-todos")
+        self.assertEqual(self.js("T.S.lsel ? T.S.lsel.size : 0"), 0, "nada para marcar: nada marcado")
+        self.js("(T.S.lsel = null, T.render(), true)")
+        self.js("T.persistir(d => { delete d.ajustes.email_de; delete d.ajustes.email_remetentes; d.ajustes.dicas_fora = ['Nuvem Sol']; })")
+        self.esperar()
+        self.tocar("email-de-rm", v="lojaazul.com")
+        self.tocar("email-regra-rm", v="nuvemsol.com")
+        self.tocar("dica-fora", v="Nuvem Sol")
+        aj = self.dados()["ajustes"]
+        self.assertEqual((aj["email_de"], aj["email_remetentes"], aj["dicas_fora"]), ([], [], ["Nuvem Sol"]))
+        self.tocar("desc-abrir", v="l1")
+        self.assertEqual(self.js("T.S.ui.descAberto"), "l1")
+        self.tocar("desc-abrir", v="l1")
+        self.assertIsNone(self.js("T.S.ui.descAberto"), "o mesmo de novo: fecha")
+        self.js("(T.api.oportTestar = async () => ({ passam: 2 }), true)")
+        self.tocar("op-testar")
+        self.espera_aviso("Aviso enviado para o seu celular.")
+        for k, v, campo, esperado in (("gIR", "1", "gIR", True), ("gSemBens", "", "gSemBens", False), ("gSel", "acoes", "gSel", "acoes"),
+                                      ("gSel", "acoes", "gSel", None), ("gModo", "composicao", "invModo", "divisao"), ("gModo", "linha", "invModo", "evolucao"),
+                                      ("gAgrup", "banco", "gSel", None), ("gEscopo", "meu", "gEscopo", "meu")):
+            self.tocar("g", k=k, v=v)
+            self.assertEqual(self.js("T.S.ui[a]", campo), esperado, k)
+
+    def test_abas_do_mais_com_a_pagina_rolada(self):
+        self.js("(Object.assign(T.S.ui, { tab: 'mais', maisTela: 'config', maisAba: 'integracoes' }), T.render(), true)")
+        self.esperar()
+        self.js("(window.scrollTo(0, document.documentElement.scrollHeight), true)")
+        self.tocar("mais-aba", v="integracoes")
+        self.assertGreaterEqual(self.js("Math.round(document.querySelector('.mais-abas').getBoundingClientRect().top)"), 0, "as abas voltam para a tela")
+        self.js("(T.BUSCA.config = 'senha', T.render(), true)")
+        self.tocar("busca-x", v="config")
+        self.assertFalse(self.js("T.temBusca('config')"))
+        self.js("(T.BUSCA.memoria = 'x', true)")
+        self.tocar("busca-x", v="memoria")  # sem o campo na tela: só esquece
+        self.assertNotIn("memoria", self.js("Object.keys(T.BUSCA)"))
+        self.js("(Object.assign(T.S.ui, { tab: 'agora', maisTela: '' }), T.render(), true)")
+
+    def test_restaurar_com_uma_janela_aberta(self):
+        self.js("(T.api.restaurarBackup = async () => { T.abrirIndice('cdi'); return T.clone(T.S.d); }, true)")
+        self.tocar("bk-restaurar", v="b.json")
+        self.clicar('#folhas [data-a="confirmar"]')
+        self.espera_aviso("Backup restaurado")
+        self.assertIsNone(self.folha(), "a janela que estava aberta fecha")
+
+    def test_conta_e_desconto_do_lancamento(self):
+        self.js("T.abrirLancamento('l1')")
+        self.esperar()
+        self.js("(T.LF.pagoMexido = true, true)")
+        self.tocar("lf-conta", v="k-nenhuma")
+        self.assertEqual(self.js("[T.LF.conta, T.LF.cartao, T.LF.pagoMexido]"), ["k-nenhuma", False, True], "editando: o que a pessoa mexeu fica")
+        self.js("T.fecharFolha(true)")
+        self.js("T.abrirLancamento(null, { tipo: 'receita' })")
+        self.esperar()
+        self.js("(T.LF.valor = 1000, T.LF.descontos = [{ id: 'x1', descricao: 'INSS', modo: 'valor', valor: 100 }], T.pintarFolha(), true)")
+        self.tocar("lf-desc-modo", i="0", v="pct")
+        self.assertEqual(self.js("[T.LF.descontos[0].modo, T.LF.descontos[0].valor]"), ["pct", 10])
+        self.tocar("lf-desc-modo", i="0", v="valor")
+        self.assertEqual(self.js("[T.LF.descontos[0].modo, T.LF.descontos[0].valor]"), ["valor", 100])
+
+    def test_falar(self):
+        self.js("(window.__fala = [], T.comecarFala = () => window.__fala.push('começa'), T.terminarFala = () => window.__fala.push('termina'), true)")
+        self.js("(T.S.voz = { pronta: false }, true)")
+        self.tocar("falar")
+        self.assertIsNone(self.folha(), "sem a fala para texto: nada")
+        self.tocar("ia-de", v="caixa", ini="voz")
+        self.assertIsNone(self.folha())
+        self.js("(T.S.voz = { pronta: true }, T.S.ui.tab = 'investimentos', true)")
+        self.tocar("falar")
+        self.assertEqual(self.js("T.IAS.dica"), "invest", "em Investimentos: os investimentos")
+        self.js("T.fecharFolha(true)")
+        self.js("(T.S.ui.tab = 'caixa', true)")
+        self.tocar("falar")
+        self.assertEqual(self.js("T.IAS.dica"), "caixa")
+        self.tocar("ia-falar")
+        self.js("(T.IAS.rec = 'on', true)")
+        self.tocar("fala-mic")
+        self.js("(T.IAS.rec = 'off', true)")
+        self.tocar("fala-mic")
+        self.js("(T.IAS.etapa = 'revisao', true)")
+        self.tocar("ia-voltar")
+        self.assertEqual(self.js("T.IAS.etapa"), "entrada")
+        self.assertEqual(self.js("window.__fala"), ["começa", "começa", "começa", "termina", "começa"])
+        self.js("(T.S.ui.tab = 'agora', true)")
+
+    def test_ler_da_galeria(self):
+        self.js("(T.escolherArquivo = async () => null, true)")
+        self.js("T.abrirLancamento(null, { tipo: 'despesa' })")
+        self.esperar()
+        self.tocar("ia-de", v="caixa", ini="arquivo")
+        self.assertEqual(self.folha(), "Nova despesa", "desistiu da galeria: continua na Nova despesa")
+        self.js("T.fecharFolha(true)")
+        self.js("""(T.escolherArquivo = () => new Promise(r => { const c = document.createElement('canvas'); c.width = c.height = 4;
+            c.toBlob(b => r(new File([b], 'print.png', { type: 'image/png' }))); }), true)""")
+        self.tocar("ia-de", v="caixa", ini="arquivo")  # sem janela aberta: nada
+        self.assertIsNone(self.folha())
+        self.js("T.abrirLancamento(null, { tipo: 'despesa' })")
+        self.esperar()
+        self.tocar("ia-de", v="caixa", ini="arquivo")
+        self.pg.wait_for_function("() => { const I = window.GERENCIA_TESTE.IAS; return !!(I && I.arquivo); }")
+        self.assertEqual(self.js("T.IAS.arquivo.nome"), "print.png")
+
+    def test_fotos_do_investimento(self):
+        self.js("(T.abrirInvestimento(null), true)")
+        self.esperar()
+        self.js("(T.F.fotos = undefined, true)")
+        self.tocar("f-foto-rm", v="a.jpg")
+        self.assertEqual(self.js("T.F.fotos"), [])
+        self.js("(T.F.fotos = undefined, T.escolherArquivo = async () => null, true)")
+        self.tocar("f-foto-add")
+        self.js("(T.escolherArquivo = async () => new File(['x'], 'a.jpg', { type: 'image/jpeg' }), T.enviarFoto = async () => 'n1.jpg', true)")
+        self.tocar("f-foto-add")
+        self.pg.wait_for_function("() => (window.GERENCIA_TESTE.F.fotos || []).length === 1")
+        self.assertEqual(self.js("T.F.fotos"), ["n1.jpg"])
+        self.js("(T.enviarFoto = async () => { throw new Error('Grande demais.'); }, true)")
+        self.tocar("f-foto-add")
+        self.espera_aviso("Não consegui enviar a imagem. Grande demais.")
+
+    def test_conversa_camera_e_nova(self):
+        self.js("T.abrirChat()")
+        self.esperar()
+        self.js("(T.abrirCamera = cb => { const c = T.CH; T.CH = null; cb(['data:,a']); T.CH = c; }, true)")
+        self.tocar("ch-camera")
+        self.assertEqual(self.js("T.CH.anexos"), [], "a conversa fechou antes da foto: nada")
+        self.js("(T.abrirCamera = cb => cb(['data:,a', 'data:,b']), true)")
+        self.tocar("ch-camera")
+        self.assertEqual(self.js("T.CH.anexos.map(a => a.nome)"), ["Foto 1.jpg", "Foto 2.jpg"])
+        self.js("(T.api.chatLimpar = async () => ({}), true)")
+        self.tocar("ch-nova")
+        self.pg.wait_for_function("() => window.GERENCIA_TESTE.CH && window.GERENCIA_TESTE.CH.msgs.length === 0")
+        self.js("(T.api.chatLimpar = async () => { throw {}; }, true)")
+        self.tocar("ch-nova")
+        self.espera_aviso("Não consegui começar uma nova conversa. ")
+        self.js("(T.api.chatLimpar = () => { T.fecharFolha(true); return Promise.resolve({ mensagens: [1] }); }, true)")
+        self.tocar("ch-nova")
+        self.esperar()
+        self.assertIsNone(self.js("T.CH"))
+        self.js("T.abrirChat()")
+        self.esperar()
+        self.js("(T.CH.editando = { lista: [...T.perguntasPadrao(), null, '  '] }, true)")
+        self.tocar("ch-ed-pronto")
+        self.assertEqual(self.js("T.perguntasChat()"), self.js("T.perguntasPadrao()"), "as de sempre: seguem a aba")
+        self.js("(T.CH.editando = { lista: ['Quanto gastei?'], rascunho: ' Quanto sobra? ' }, true)")
+        self.tocar("ch-ed-pronto")
+        self.assertEqual(self.js("T.perguntasChat()"), ["Quanto gastei?", "Quanto sobra?"])
+        self.js("(T.guardarPerguntas(null), true)")
+
+
 if __name__ == "__main__":
     unittest.main()
