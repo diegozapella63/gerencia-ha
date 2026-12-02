@@ -778,5 +778,113 @@ class TestOportunidadesComPouco(Casos):
         self.assertNotIn("Nos seus aparelhos", t)
 
 
+class TestChatComPouco(Casos):
+    """A Conversa: as respostas da prévia, o envio que falha ou chega tarde e as ações propostas (pagar, lançar,
+    aplicar) quando a conta já saiu, a fatura já foi paga ou parece repetido."""
+
+    def setUp(self):
+        self.abrir(base(
+            bancos=BANCOS,
+            lancamentos=[{"id": "l-luz", "tipo": "despesa", "descricao": "Luz", "valor": 100, "data": "2026-11-10", "categoria": "c-casa", "pago": False},
+                         {"id": "l-bico", "tipo": "receita", "descricao": "Bico", "valor": 200, "data": "2026-11-08", "categoria": "", "pago": False},
+                         {"id": "l-loja", "tipo": "despesa", "descricao": "Loja", "valor": 50, "data": "2026-11-01", "categoria": "", "conta": "k-ana", "cartao": True, "pago": False}],
+            investimentos=[{"id": "i1", "nome": "CDB Azul", "tipo": "cdb", "banco": "b-azul", "valor": 1000, "data_valor": "2026-11-01", "indexador": "cdi_pct",
+                            "taxa": 100, "liquidez": "diaria", "titular": "meu"},
+                           {"id": "i2", "nome": "CDB Verde", "tipo": "cdb", "banco": "b-verde", "valor": 500, "data_valor": "2026-11-01", "indexador": "cdi_pct",
+                            "taxa": 100, "liquidez": "diaria", "titular": "meu"}]))
+
+    def test_respostas_da_previa(self):
+        r = lambda t, n=0: self.js("T.chatDemo(a[0], a[1])", [t, n])
+        self.assertIn("Li o arquivo", r("oi", 1)["texto"])
+        self.assertEqual(r("paguei a luz 90")["acoes"]["pagar"][0]["valor"], 90)
+        self.assertEqual(r("paguei a luz")["acoes"]["pagar"][0]["valor"], 100, "sem o valor: o da conta")
+        self.assertEqual(r("apliquei 2 mil no cdb azul")["acoes"]["investimentos"][0]["aporte"], 2000)
+        x = r("gastei 30 no mercado no cartao")["acoes"]["lancamentos"][0]
+        self.assertEqual((x["descricao"], x["categoria"], x["cartao"]), ("Mercado", "c-mercado", True))
+        self.assertEqual(r("comprei 15")["acoes"]["lancamentos"][0]["descricao"], "Gasto")
+        self.assertIn("O saldo do caixa hoje é", r("qual o saldo")["texto"])
+        self.assertIn("- Luz: R$ 100,00", r("o que vence")["texto"])
+        self.assertIn("Na prévia eu respondo só exemplos", r("bom dia")["texto"])
+        self.js("T.persistir(d => d.lancamentos.forEach(l => { l.pago = true; }))")
+        self.esperar()
+        self.assertEqual(r("as contas")["texto"], "Não tem conta a pagar nos próximos dias.")
+
+    def test_envio_que_falha_ou_chega_tarde(self):
+        self.js("(T.CH = null, T.enviarChat('oi'), true)")
+        self.js("""(T.CH = { msgs: [], anexos: [{ nome: 'a.jpg', dataUrl: 'data:,' }], texto: '' },
+            T.api.chatEnviar = async () => { throw new Error(''); }, true)""")
+        self.js("T.enviarChat('')")
+        self.esperar()
+        self.assertEqual(self.js("[T.CH.erro, T.CH.anexos.length, T.CH.msgs.length, T.CH.enviando]"), ["Não consegui falar com a IA.", 1, 0, False],
+                         "deu errado: o anexo volta")
+        self.js("(T.api.chatEnviar = async () => ({}), true)")
+        self.js("T.enviarChat('oi', true)")
+        self.esperar()
+        self.assertEqual(self.js("[T.CH.msgs, T.CH.anexos.length]"), [[], 1], "falando: o anexo fica para depois")
+        self.js("(T.api.chatEnviar = async () => { T.CH = { msgs: [], anexos: [] }; return { mensagens: [{ id: 'x' }] }; }, true)")
+        self.js("T.enviarChat('oi')")
+        self.esperar()
+        self.assertEqual(self.js("T.CH.msgs"), [], "outra conversa: a resposta não entra nela")
+        self.js("(T.api.chatEnviar = async () => { T.CH = { msgs: [], anexos: [] }; throw new Error('x'); }, true)")
+        self.js("T.enviarChat('oi')")
+        self.esperar()
+        self.assertIsNone(self.js("T.CH.erro"))
+        self.js("(T.CH = null, true)")
+
+    def conversa(self, acoes):
+        self.js("(T.CH = { msgs: [{ id: 'm1', acoes: a, estado: {} }] }, T.api.chatAcao = async () => ({ mensagens: null }), true)", acoes)
+
+    def confirmar(self, chave):
+        self.js("T.confirmarAcaoChat('m1', a)", chave)
+        self.esperar()
+        return self.aviso()
+
+    def test_pagar_pelo_chat(self):
+        fat = self.js("T.faturasDe(T.lancamentosEntre('2026-10', '2027-01')).find(f => f.itens.some(l => l.id === 'l-loja')).k")
+        self.conversa({"pagar": [{"id": "l-luz", "valor": 0}, {"id": "l-bico", "valor": 150}, {"id": "nada"}, {"id": "f:k-beto|2026-12-05"}, {"id": "f:" + fat}]})
+        self.assertIsNone(self.js("T.acaoChat('nada', 'pagar')"))
+        self.assertIsNone(self.js("T.acaoChat('m1', 'outra')"))
+        self.assertIsNone(self.js("T.acaoChat('m1', 'pagar.9')"))
+        self.assertEqual(self.confirmar("pagar.0"), "Pagamento confirmado")
+        self.assertEqual(self.js("T.CH.msgs[0].estado"), {"pagar.0": "feito"})
+        self.assertIsNone(self.js("T.acaoChat('m1', 'pagar.0')"), "já feito: nada")
+        self.assertEqual(self.confirmar("pagar.1"), "Recebimento confirmado")
+        self.assertEqual(self.confirmar("pagar.2"), "Essa conta não está mais em aberto.")
+        self.assertEqual(self.confirmar("pagar.3"), "Essa fatura não está mais em aberto.")
+        self.js("T.editarAcaoChat('m1', 'pagar.4')")
+        self.esperar()
+        self.assertEqual(self.aviso(), "Fatura paga")
+        self.assertTrue(next(l for l in self.dados()["lancamentos"] if l["id"] == "l-loja")["pago"])
+        self.js("T.editarAcaoChat('nada', 'pagar')")
+
+    def test_lancar_e_aplicar_pelo_chat(self):
+        it = lambda **x: dict({"tipo": "despesa", "valor": 10, "data": "2026-11-02", "categoria": "", "situacao": "feito", "parcela_atual": 0, "parcelas_total": 0,
+                               "banco": "", "cartao": False, "confianca": "alta"}, **x)
+        inv = lambda i, **x: dict({"existente": i, "nome": "", "banco": "", "tipo": "cdb", "valor": 0, "aporte": 0, "indexador": "cdi_pct", "taxa": 100,
+                                   "vencimento": "", "liquidez": "diaria", "dono": "", "confianca": "alta"}, **x)
+        self.conversa({"lancamentos": [it(descricao="Feira"), it(descricao="Pão", valor=5)],
+                       "investimentos": [inv("i1", aporte=100)],
+                       "um": [it(descricao="Luz", valor=100, data="2026-11-10")],
+                       "dois": [inv("i1", valor=1200), inv("i2", valor=600)],
+                       "tres": [inv("i2", valor=700)]})
+        self.assertEqual(self.confirmar("lancamentos"), "2 lançamentos lançados")
+        self.assertEqual(self.confirmar("investimentos"), "Aporte aplicado")
+        self.js("T.CH.msgs[0].acoes.lancamentos = T.CH.msgs[0].acoes.um")
+        self.js("T.confirmarAcaoChat('m1', 'lancamentos.0')")
+        self.esperar()
+        self.assertIsNotNone(self.folha(), "parece repetido: abre a conferência")
+        self.js("T.fecharFolha(true)")
+        self.js("(T.CH.msgs[0].acoes.investimentos = T.CH.msgs[0].acoes.dois, T.CH.msgs[0].estado = {}, true)")
+        self.assertEqual(self.confirmar("investimentos"), "Investimentos atualizados")
+        self.js("(T.CH.msgs[0].acoes.investimentos = T.CH.msgs[0].acoes.tres, T.CH.msgs[0].estado = {}, true)")
+        self.assertEqual(self.confirmar("investimentos"), "Investimento atualizado")
+        self.js("(T.CH.msgs[0].estado = {}, true)")
+        self.js("T.editarAcaoChat('m1', 'investimentos')")
+        self.esperar()
+        self.assertIsNotNone(self.folha())
+        self.js("T.fecharFolha(true)")
+        self.js("(T.CH = null, true)")
+
+
 if __name__ == "__main__":
     unittest.main()
