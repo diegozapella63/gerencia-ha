@@ -1783,5 +1783,135 @@ class TestToquesDiretos3(TestToquesDiretos):
         self.js("(T.guardarPerguntas(null), true)")
 
 
+class TestGraficosECartoes(Casos):
+    """Os gráficos e os cartões de Integrações com o que a tela de todo dia quase não mostra: o gráfico fora da tela
+    (sem largura), muitos meses, o histórico longo, tudo zerado; as cotações e o câmbio em cada estado, as contas com o
+    cartão global, o Uso da IA sem um campo e o calendário com o começo e o fim."""
+
+    INVS = [{"id": "i1", "nome": "CDB Azul", "tipo": "cdb", "banco": "b-azul", "conta": "k-ana", "valor": 1000, "data_valor": "2026-11-02",
+             "indexador": "pre", "taxa": 10, "liquidez": "diaria", "titular": "meu"}]
+
+    def setUp(self):
+        self.abrir(base(bancos=BANCOS, investimentos=self.INVS))
+        self.js("(window.__apiAntes = window.__apiAntes || Object.assign({}, T.api), Object.assign(T.api, window.__apiAntes), true)")
+
+    def test_fluxo_e_saldo_fora_da_tela(self):
+        serie = []
+        for k in range(24):
+            ym = f"{2025 + k // 12}-{k % 12 + 1:02d}"
+            serie.append({"ym": ym, "ent": 0 if k == 3 else 1000 + k, "sai": 600, "apo": 0 if k % 2 else 100, "est": 50 if k >= 21 else 0,
+                          "net": 300, "saldo": -200 + k * 30, "prev": k >= 21, "atual": False})
+        self.js("""(s => { for (const id of ['ch-fluxo', 'ch-saldo']) { const d = document.createElement('div'); d.id = id; d.className = 'teste-graf'; d.hidden = true; document.body.prepend(d); }
+            T.CACHE.fluxo = s; T.desenharFluxo(); T.desenharSaldo(); return true; })(a)""", serie)
+        anos = self.js("[...document.querySelectorAll('#ch-fluxo svg text')].map(t => t.textContent)")
+        self.assertIn("2026", anos, "muitos meses: o ano no lugar de janeiro")
+        dicas = self.js("""(() => { const r = [];
+            for (const id of ['ch-fluxo', 'ch-saldo']) { const el = document.getElementById(id);
+              for (const [tipo, x] of [['pointerdown', 40], ['pointermove', 260]]) { el.dispatchEvent(new PointerEvent(tipo, { clientX: x })); r.push(el.querySelector('.tip').textContent); }
+              el.dispatchEvent(new PointerEvent('pointerleave')); r.push(el.querySelector('.tip').style.display); }
+            return r; })()""")
+        self.assertIn("Entradas", dicas[0])
+        self.assertIn("previsto", dicas[1], "o fim: os meses previstos")
+        self.assertIn("Dia a dia (média)", dicas[1])
+        self.assertEqual(dicas[2], "none")
+        self.assertIn("em caixa", dicas[3])
+        self.assertEqual(dicas[5], "none")
+        curta = [{"ym": f"2026-{m:02d}", "ent": 0, "sai": 0, "apo": 0, "est": 0, "net": 0, "saldo": 0, "prev": m > 11, "atual": m == 11} for m in range(7, 13)]
+        self.js("(T.CACHE.fluxo = a, T.desenharFluxo(), T.desenharSaldo(), true)", curta)
+        self.assertIn("hoje-t", self.js("document.querySelector('#ch-saldo svg').innerHTML"))
+        self.js("(document.querySelectorAll('.teste-graf').forEach(d => d.remove()), T.CACHE.fluxo = null, true)")
+
+    def test_evolucao_com_historico_longo_e_tudo_zerado(self):
+        hist = []
+        dia = 0
+        from datetime import date, timedelta
+        d0 = date(2023, 1, 2)
+        while d0 + timedelta(days=dia) < date(2026, 11, 1):
+            hist.append({"d": (d0 + timedelta(days=dia)).isoformat(), "total": 500 + dia, "meu": 500 + dia, "terceiros": 0})
+            dia += 7
+        self.abrir(base(bancos=BANCOS, investimentos=self.INVS, historico=hist), ui={"tab": "investimentos", "invModo": "evolucao", "gAnos": 5})
+        self.esperar()
+        d = self.js("document.querySelector('#ch-evo path.l-hist').getAttribute('d')")
+        self.assertLessEqual(d.count("L"), 141, "o histórico longo vira no máximo 140 pontos")
+        svg = self.pg.locator("#ch-evo svg")
+        svg.click(position={"x": 60, "y": 100})
+        self.assertIn("R$", self.texto("#ch-evo .tip"))
+        zero = [dict(self.INVS[0], valor=0, taxa=0)]
+        self.abrir(base(bancos=BANCOS, investimentos=zero), ui={"tab": "investimentos", "invModo": "evolucao", "gAnos": 5})
+        self.esperar()
+        self.assertTrue(self.js("!!document.querySelector('#ch-evo svg')"), "tudo zerado: o gráfico continua")
+        self.abrir(base(bancos=BANCOS, investimentos=self.INVS))
+
+    def test_cotacoes_em_cada_estado(self):
+        for c, esperado in (({"tem": True, "fim": "1234", "papeis": 1, "atualizado_em": "2026-11-02T09:00:00", "erro": "Limite da chave."},
+                             "Chave 1234 · 1 investimento com código · atualizado em 02/11/2026Limite da chave."),
+                            ({"tem": True, "fim": "1234", "papeis": 3}, "Chave 1234 · 3 investimentos com código · ainda não atualizou"),
+                            ({"tem": True, "fim": "1234", "papeis": 0}, "Chave 1234 · nenhum investimento com código ainda")):
+            self.js("(T.S.cotacoes = a, true)", c)
+            self.assertIn(esperado, self.html("T.cardCotacoes()"))
+        self.assertTrue(self.js("(h => h.includes('data-a=\"cot-atualizar\" disabled'))(T.cardCotacoes())"), "sem código: nada para atualizar")
+        self.js("(T.api.cotacoesMudar = async () => ({ tem: true, fim: '9', papeis: 0 }), true)")
+        self.js("T.cotacoesAcao({ atualizar: true }, 'Cotações atualizadas')")
+        self.espera_aviso("Cotações atualizadas")
+        self.js("(T.S.cotacoes = undefined, true)")
+
+    def test_cambio_e_contas_com_cartao_global(self):
+        self.assertEqual(self.js("[T.nomeMoedaGlobal('XYZ'), T.nomeMoedaGlobal(''), T.nomeMoedaGlobal('USD')]"), ["xyz", "", "dólar"])
+        self.js("(T.S.cambio = { moedas: { XYZ: { valor: 2 }, USD: { valor: 5.4321, data: '2026-11-27' } } }, true)")
+        self.assertEqual(self.html("T.linhaCambio('XYZ')"), "XYZ hoje: R$ 2,0000 · Banco Central")
+        self.assertEqual(self.html("T.linhaCambio('USD')"), "Dólar hoje: R$ 5,4321 · Banco Central, 27/11")
+        self.assertEqual(self.js("T.linhaCambio('EUR')"), "")
+        self.js("(T.S.cambio = undefined, T.S.cambioPedido = null, T.api.cambio = async () => { throw new Error('x'); }, T.linhaCambio('USD'), true)")
+        self.pg.wait_for_function("() => window.GERENCIA_TESTE.S.cambio !== undefined")
+        self.assertEqual(self.js("T.S.cambio"), {"moedas": {}}, "sem resposta: sem câmbio")
+        self.js("(T.carregarCambio(), true)")  # já pediu: não pede de novo
+        r = self.js("""T.resumoContas({ id: 'b-azul', contas: [
+            { id: 'k-ana', pessoa: 'Ana', debito_global: 'USD', debito_global_adicional: true, credito_global: 'EUR', credito_global_adicional: true,
+              credito_global_para: 'Beto', meta_nivel: 'Gold', meta_valor: 500 },
+            { id: 'k-x', pessoa: '', debito_global: 'XYZ', debito_global_adicional: true, debito_global_para: 'Ana', credito_global: 'GBP', meta_nivel: 'Black', meta_valor: 1e9 }] })""")
+        self.assertIn("Ana (débito global em dólar com adicional, crédito global em euro com adicional para Beto) · já dá para Gold", r)
+        self.assertIn("Conta (débito global em xyz com adicional para Ana, crédito global em libra) · faltam", r)
+        self.assertEqual(self.js("T.resumoContas({ id: 'b-q' })"), "")
+        self.js("(T.S.d.bancos.push({ id: 'b-sem', nome: 'Sem contas' }), true)")
+        self.assertEqual(sorted(self.js("T.pessoasContas()")), ["Ana", "Beto"])
+        self.js("(T.S.d.bancos.pop(), true)")
+        self.js("(T.salvarSenhaNova(), true)")  # sem a janela: nada
+
+    def test_uso_da_ia_sem_um_campo(self):
+        for u in ({}, {"today": {"calls": 1}}):
+            self.js("(T.S.uso = a, true)", u)
+            self.assertIn("Sem dados de uso ainda.", self.html("T.cardUsoIA()"))
+        self.js("(T.S.uso = { today: { calls: 0 }, week: { calls: 0 }, month: {}, days: [{ day: '2026-11-02', calls: 0 }] }, true)")
+        h = self.html("T.cardUsoIA()")
+        self.assertIn("Últimas chamadas", h)
+        self.assertIn("Nenhuma chamada ainda.", h)
+        self.assertNotIn("Últimas chamadas (", h)
+        self.js("(T.S.uso = undefined, true)")
+
+    def test_calendario_com_comeco_e_fim(self):
+        textos = self.js("""(() => { const r = [];
+            for (const [o, v] of [[{ mes: '2026-11', min: '2026-10-15', max: '2026-12-10' }, '2026-11-05'], [{ mes: '2026-11', min: '2026-11-01' }, ''],
+                                  [{ mes: '2026-11', max: '2026-11-30' }, '2026-11-30'], [{ mes: '2026-11', meses: true, min: '2026-03-10', max: '2026-09-01' }, '2026-05-01'],
+                                  [{ mes: '2026-11', meses: true, min: '2025-03-10' }, ''], [{ mes: '2026-11', meses: true, max: '2027-02-01' }, '2026-11-02'],
+                                  [{ mes: '2026-11', meses: true }, '']]) {
+              T.DC.dx = o; const d = document.createElement('div'); d.innerHTML = T.dcMes('dx', v);
+              r.push(d.querySelectorAll('button[disabled]').length); }
+            delete T.DC.dx; return r; })()""")
+        self.assertEqual(textos[0], 0, "de 15 de outubro a 10 de dezembro: novembro inteiro vale, e os dois lados também")
+        self.assertEqual(textos[2], 1, "até o fim de novembro: o próximo mês, não")
+        self.assertGreater(textos[3], 0, "os meses fora: desligados")
+        self.assertEqual(textos[6], 0)
+        r = self.js("""(() => { const box = document.createElement('div'); box.dataset.dc = 'dy'; box.innerHTML = '<div class="lbl">Quando</div>'; box.hidden = true;
+            document.body.appendChild(box); const r = [];
+            T.dcPintar('dy'); r.push(box.children.length);  // sem as opções: nada
+            T.DC.dy = { tipo: 'passado', min: '2027-01-10' }; T.dcPintar('dy'); r.push(!!box.querySelector('#dy'));
+            document.getElementById('dy').remove();
+            T.dcAcao('dc-cal', 'dy'); r.push(T.DC.dy.mes); T.dcAcao('dc-cal', 'dy'); r.push(T.DC.dy.mes);
+            T.DC.dy = { tipo: 'passado', max: '2026-01-10' }; T.dcAcao('dc-cal', 'dy'); r.push(T.DC.dy.mes);
+            T.dcEscolher('dy', '2026-01-05'); T.dcAcao('dc', 'dz', '2026-01-05');
+            box.remove(); delete T.DC.dy; return r; })()""")
+        self.assertEqual(r, [1, True, "2027-01", None, "2026-01"])
+
+
 if __name__ == "__main__":
     unittest.main()
