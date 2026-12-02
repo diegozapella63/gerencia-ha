@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.121.1
+
+- Correção: no celular, o teclado não abre mais sozinho logo depois que uma janela abre. Havia um instante em que o app ainda conseguia pôr o cursor num campo sem você tocar nele.
+
 ## 1.121.0
 
 - **Adicionar pelo CorrerIA**: o **Adicionar** do CorrerIA (ao lado do Tela cheia) mostra o que dá para criar aqui (**Despesa**, **Recebimento**, **Aporte**, **Investimento**, **Fixo**, **Banco**, **Benefício** e **Oportunidade**) e abre a janela de cadastro do próprio GerencIA por cima dele, a mesma do +, sem o resto do app atrás. Salvou, a janela fecha e o CorrerIA avisa. Antes de você abrir o GerencIA pela primeira vez, o CorrerIA leva ao app, já com a janela aberta.

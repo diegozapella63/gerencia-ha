@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.121.0';
+const VERSAO = '1.121.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -8782,7 +8782,8 @@ if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, j
       if (!pode() && !tocou(t)) { t.blur(); return; }
       escrevendo = t;
     }, true);
-    win.addEventListener("focusout", (e) => { if (texto(alvo(e))) { escrevendo = null; saiu = Date.now(); } }, true);
+    // só a saída do campo em que a pessoa escrevia abre o prazo de 1 s: o foco que o navegador pôs e saiu (acima) não abre
+    win.addEventListener("focusout", (e) => { const t = alvo(e); if (texto(t)) { if (t === escrevendo) saiu = Date.now(); escrevendo = null; } }, true);
     const focar = P.focus;
     P.focus = function () {
       if (texto(this) && !pode() && !tocou(this)) return;
