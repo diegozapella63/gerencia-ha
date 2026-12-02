@@ -1480,6 +1480,41 @@ class TestSelecionar(Caixa):
         self.desfazer()
         self.assertEqual(sorted(l["id"] for l in self.dados()["lancamentos"]), ["l-merc", "l-p2", "l-p3", "l1"])
 
+    def test_o_mais_com_o_filtro_entradas_abre_um_recebimento(self):
+        """O PADROES.md, «O Adicionar sabe onde está»: no Caixa filtrado em Entradas, o + já abre um recebimento."""
+        self.caixa(lancamentos=[PADARIA, FREELA], ui={"cxFiltro": "entradas"})
+        self.clicar('#nav [data-a="novo"]')
+        self.assertEqual(self.folha(), "Novo recebimento")
+        self.clicar('.folha-cab [data-a="fechar"]')
+        self.clicar('[data-a="cx-filtro"][data-v="saidas"]')
+        self.clicar('#nav [data-a="novo"]')
+        self.assertEqual(self.folha(), "Nova despesa")
+
+    def test_desmarcar_e_apagar_dois_fixos_e_duas_parcelas(self):
+        """Um segundo toque desmarca; os fixos (um ainda não lançado, um já lançado) saem só deste mês e as parcelas, só elas."""
+        net_fixo = fixo("r-net", "Internet", 99.9, 20, "2026-01", categoria="c-contas")
+        net_nov = desp("l-net-nov", "Internet", 99.9, "2026-11-20", False, recorrencia="r-net", competencia="2026-11", categoria="c-contas")
+        p1 = desp("l-p1", "Sofá", 300, "2026-11-08", False, conta="k-verde", categoria="c-compras", grupo="g-1", parcela="1/3")
+        p2 = desp("l-p2", "Mesa", 200, "2026-11-09", False, conta="k-verde", categoria="c-compras", grupo="g-2", parcela="1/2")
+        self.caixa(lancamentos=[PADARIA, net_nov, p1, p2], recorrencias=[LUZ, net_fixo])
+        self.comecar()
+        self.clicar('.lanc[data-id="l1"]')
+        self.assertEqual(self.texto('.lsum .sel-n'), "1 selecionado")
+        self.clicar('.lanc[data-id="l1"]')
+        self.assertEqual(self.texto('.lsum .sel-n'), "Selecionar", "o segundo toque desmarca")
+        for i in ("v:r-luz:2026-11", "l-net-nov", "l-p1", "l-p2"):
+            self.clicar(f'.lanc[data-id="{i}"]')
+        self.clicar('[data-a="lsel-apagar"]')
+        self.assertIn("Os fixos saem só deste mês; as parcelas, só elas.", self.folha_texto())
+        self.clicar('.folha-pe [data-a="confirmar"]')
+        self.assertEqual(self.aviso(), "4 lançamentos apagados")
+        ls = {l["id"]: l for l in self.dados()["lancamentos"]}
+        self.assertTrue(ls["l-net-nov"]["pulado"], "o fixo já lançado fica pulado")
+        self.assertEqual([l["competencia"] for l in ls.values() if l.get("recorrencia") == "r-luz"], ["2026-11"], "a Luz do mês, pulada")
+        self.assertNotIn("l-p1", ls)
+        self.assertNotIn("l-p2", ls)
+        self.assertEqual(self.ids(), ["l1"])
+
     def test_compras_do_cartao_mudam_so_a_categoria(self):
         self.caixa(lancamentos=[FARM, POSTO])
         self.comecar()
