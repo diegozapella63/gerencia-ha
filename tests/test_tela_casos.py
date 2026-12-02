@@ -1156,5 +1156,94 @@ class TestSelecionarComPouco(Casos):
         self.esperar()
 
 
+class TestAporteEPagar(Casos):
+    """O aporte pelo Caixa (em parcelas, todo mês e sem escolher onde), a janela de um fixo de aporte ou descontado
+    de um recebimento e o Paguei de cada tipo."""
+
+    def setUp(self):
+        self.abrir(base(
+            bancos=BANCOS,
+            recorrencias=[{"id": "r-apo", "tipo": "despesa", "descricao": "Guardar", "valor": 200, "dia": 15, "categoria": "c-investimentos", "aporte": True,
+                           "investimento": "i-saiu", "inicio": "2026-01", "freq": "anual"},
+                          {"id": "r-sal", "tipo": "receita", "descricao": "Salário", "valor": 3000, "dia": 5, "categoria": "", "inicio": "2026-01"},
+                          {"id": "r-plano", "tipo": "despesa", "descricao": "Plano", "valor": 90, "dia": 5, "categoria": "c-saude", "vinculo": "r-sal", "inicio": "2026-01"}],
+            lancamentos=[{"id": "l-luz", "tipo": "despesa", "descricao": "Luz", "valor": 100, "data": "2026-11-10", "categoria": "c-casa", "pago": False}],
+            investimentos=[{"id": "i1", "nome": "CDB Azul", "tipo": "cdb", "banco": "b-azul", "valor": 1000, "data_valor": "2026-11-02", "indexador": "cdi_pct",
+                            "taxa": 100, "liquidez": "diaria", "titular": "meu"},
+                           {"id": "i2", "nome": "CDB Verde", "tipo": "cdb", "banco": "b-verde", "valor": 500, "data_valor": "2026-11-02", "indexador": "cdi_pct",
+                            "taxa": 100, "liquidez": "diaria", "titular": "meu"}]))
+
+    def lanc(self, campos):
+        self.js("(T.abrirLancamento(null), true)")
+        self.esperar()
+        self.js("(Object.assign(T.LF, a), T.salvarLanc(''), true)", campos)
+        self.esperar()
+
+    def test_aporte_pelo_caixa(self):
+        self.js("T.abrirLancamento('nada')")
+        self.assertEqual(self.aviso(), "Esse lançamento não existe mais.")
+        self.js("(T.S.d.categorias = T.S.d.categorias.filter(c => c.id !== 'c-investimentos'), true)")
+        self.lanc({"aporte": True, "valor": 100, "pago": True, "pagoMexido": True, "data": "2026-11-02"})
+        self.assertEqual(self.js("T.LF.erros.investimento"), "Escolha em qual investimento o aporte foi aplicado.")
+        self.js("T.fecharFolha(true)")
+        self.lanc({"aporte": True, "valor": 100, "pago": True, "pagoMexido": True, "investimento": "i1", "repete": "parcelado", "vezes": 2, "data": "2026-11-02"})
+        self.assertEqual(self.aviso(), "2 parcelas lançadas")
+        d = self.dados()
+        self.assertEqual(next(i for i in d["investimentos"] if i["id"] == "i1")["valor"], 1050, "a parcela paga entra no investimento")
+        self.assertIn("c-investimentos", [c["id"] for c in d["categorias"]], "a categoria volta")
+        self.lanc({"aporte": True, "valor": 300, "pago": True, "pagoMexido": True, "investimento": "i1", "repete": "mensal", "data": "2026-11-02", "descricao": ""})
+        self.assertEqual(self.aviso(), "Aporte cadastrado: todo mês, também na projeção")
+        r = self.dados()["recorrencias"][-1]
+        self.assertEqual((r["descricao"], r["aporte"], r["investimento"], r["categoria"]), ("Aporte nos investimentos", True, "i1", "c-investimentos"))
+        self.js("(T.abrirLancamento(null), Object.assign(T.LF, { aporte: true, repete: 'nao' }), T.pintarFolha(), true)")
+        self.assertIn("Para entrar na projeção, escolha Todo mês.", self.folha_texto())
+        self.js("(T.LF.repete = 'anual', T.pintarFolha(), true)")
+        self.assertIn("Entra no aporte por mês da projeção.", self.folha_texto())
+        self.js("T.fecharFolha(true)")
+
+    def test_janela_dos_fixos(self):
+        self.js("T.abrirLancamento('v:r-apo:2026-11')")
+        self.esperar()
+        self.assertIn("Aporte nos seus investimentos, todo ano em janeiro, dia 15", self.folha_texto())
+        self.js("T.fecharFolha(true)")
+        self.js("T.abrirLancamento('v:r-plano:2026-11')")
+        self.esperar()
+        self.assertIn("Gasto fixo, descontado de Salário todo mês", self.folha_texto())
+        self.js("T.fecharFolha(true)")
+        self.js("(T.abrirLancamento('v:r-sal:2026-11'), T.LF.confirmando = true, T.pintarFolha(), true)")
+        self.assertEqual(self.folha(), "Confirmar recebimento")
+        self.js("T.fecharFolha(true)")
+
+    def test_paguei_de_cada_tipo(self):
+        self.js("T.abrirPagar('nada')")
+        self.assertIsNone(self.folha())
+        self.js("(T.S.d.recorrencias.find(r => r.id === 'r-apo').investimento = 'i-saiu', T.abrirPagar('v:r-apo:2026-11'), true)")
+        self.esperar()
+        self.assertEqual((self.folha(), self.js("T.PG.inv")), ("Confirmar aporte", ""), "o investimento do fixo saiu: nenhum")
+        self.js("(T.PG.valor = 0, T.confirmarPagar(), true)")
+        self.assertEqual(self.aviso(), "Coloque o valor.")
+        self.js("(T.PG.valor = 200, T.confirmarPagar(), true)")
+        self.assertEqual(self.js("T.PG.erroInv"), "Escolha em qual investimento o aporte foi aplicado.")
+        self.js("(T.PG.inv = 'i1', T.confirmarPagar(), true)")
+        self.espera_aviso("Aplicado em CDB Azul")
+        self.js("T.abrirPagar('v:r-sal:2026-11', null, 2900)")
+        self.esperar()
+        self.assertEqual(self.js("T.PG.valor"), 2900)
+        self.assertIn("Os próximos meses continuam com R$ 3.000,00", self.folha_texto())
+        self.js("T.confirmarPagar()")
+        self.espera_aviso("Recebimento confirmado")
+        self.js("(T.CH = { msgs: [{ id: 'm1', acoes: {}, estado: {} }] }, T.api.chatAcao = async () => ({}), true)")
+        self.js("T.abrirPagar('l-luz', { id: 'm1', chave: 'pagar.0' })")
+        self.esperar()
+        self.js("T.confirmarPagar()")
+        self.espera_aviso("Pagamento confirmado")
+        self.assertEqual(self.js("T.CH.msgs[0].estado"), {"pagar.0": "feito"}, "pelo chat: marcado lá")
+        self.js("(T.CH = null, true)")
+        self.js("(T.S.d.investimentos = [], T.abrirPagar('v:r-apo:2026-12'), true)")
+        self.esperar()
+        self.assertIn("Cadastre o investimento", self.folha_texto())
+        self.js("T.fecharFolha(true)")
+
+
 if __name__ == "__main__":
     unittest.main()
