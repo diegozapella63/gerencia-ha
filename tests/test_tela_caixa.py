@@ -1196,6 +1196,27 @@ class TestCategorias(Caixa):
         self.assertEqual(self.textos('.comp .sub'), ["1 lançamento · média R$ 600"])
         self.assertEqual(self.comps()[0][2], "100,0% · ▼ 50%", "metade da média")
 
+    def test_mais_de_8_categorias_juntam_o_resto_em_outras(self):
+        """Com mais de 8, as 7 maiores e «Outras (n)»; sem categoria, em «Sem categoria»; acima da média, ▲."""
+        cats = ["c-moradia", "c-mercado", "c-transporte", "c-saude", "c-contas", "c-restaurantes", "c-compras", "c-impostos", "c-educacao"]
+        lanc = [desp(f"g{k}", f"Gasto {k}", 1000 - 100 * k, "2026-11-03", True, categoria=c) for k, c in enumerate(cats)]
+        lanc.append(desp("g-sem", "Sem nada", 50, "2026-11-03", True))
+        lanc.append(desp("g-out", "Aluguel de outubro", 500, "2026-10-03", True, categoria="c-moradia"))
+        self.caixa(ui={"cxModo": "categorias"}, lancamentos=lanc)
+        comps = self.comps()
+        self.assertEqual(len(comps), 8)
+        self.assertEqual(comps[-1][:2], ["Outras (3)", "R$ 550"], "Impostos (300), Educação (200) e Sem categoria (50)")
+        self.assertEqual(comps[0][2], "18,3% · ▲ 500%", "a moradia de novembro contra a média dos 3 meses (500 / 3)")
+        self.clicar('.comp[data-v="_outras"]')
+        self.assertEqual(self.texto('.pilha-cap'), "Outras (3) · R$ 550 · 10,1%")
+        self.clicar('[data-a="cx-cat-tipo"][data-v="receita"]')
+        self.assertIn("Nenhum recebimento em novembro.", self.tela())
+
+    def test_lancamento_sem_categoria_fica_em_sem_categoria(self):
+        self.caixa(ui={"cxModo": "categorias"}, lancamentos=[desp("s1", "Sem nada", 50, "2026-11-03", True),
+                                                             desp("s2", "Presente", 30, "2026-11-03", True, categoria="c-que-saiu")])
+        self.assertEqual([c[0] for c in self.comps()], ["Sem categoria", "Sem categoria"], "sem categoria e com uma que foi apagada")
+
     def test_tocar_numa_categoria_mostra_o_valor(self):
         self.caixa(ui={"cxModo": "categorias"}, lancamentos=CATS)
         self.assertEqual(self.texto('.pilha-cap'), "Toque numa parte para ver o valor")
@@ -1540,6 +1561,33 @@ class TestAgruparPor(Caixa):
         self.clicar('[data-a="cx-agrupar"][data-v="data"]')
         self.assertGreater(self.conta('.dia-cab'), 0)
         self.assertEqual(self.conta('.cx-grupo'), 0)
+
+    def test_ajuste_sem_categoria_e_categoria_apagada(self):
+        """Por Categoria: o ajuste de saldo num grupo dele, o que não tem categoria (ou tem uma que foi apagada) em Sem
+        categoria; por Conta, o ajuste sem conta em Sem conta."""
+        ajuste = rec("l-aj", "Ajuste de saldo", 30, "2026-11-01", True, ajuste=True)
+        feira = desp("l-sc", "Feira", 40, "2026-11-01", True, conta="k-verde")
+        presente = desp("l-vc", "Presente", 70, "2026-11-01", True, conta="k-verde", categoria="c-que-saiu")
+        self.caixa(lancamentos=[ajuste, feira, presente, PADARIA])
+        self.clicar('[data-a="cx-agrupar"][data-v="categoria"]')
+        grupos = {t.split("\n")[0]: t for t in self.textos('.cx-grupo')}
+        self.assertIn("Ajuste de saldo", grupos)
+        self.assertIn("Sem categoria", grupos)
+        self.assertIn("2 lançamentos", grupos["Sem categoria"], "a Feira e o Presente")
+        self.clicar('[data-a="cx-agrupar"][data-v="conta"]')
+        self.assertEqual(self.textos('.cx-grupo-t b'), ["Banco Verde · Ana", "Sem conta"])
+
+    def test_filtros_fecham_com_o_escolhido_ao_lado(self):
+        self.caixa(lancamentos=[PADARIA, FREELA])
+        self.clicar('[data-a="cx-filtro"][data-v="entradas"]')
+        self.assertEqual(self.ids(), ["l-free"])
+        self.clicar('[data-a="filtros-dobra"][data-v="caixa"]')
+        self.assertEqual(self.conta('[data-a="cx-filtro"]'), 0, "fechado, sem os botões")
+        self.assertIn("Entradas", self.texto('#filtros-caixa'))
+        self.assertEqual(self.ids(), ["l-free"], "o filtro continua valendo")
+        self.assertEqual(self.js("JSON.parse(localStorage.getItem('gerencia.filtros-fechado')).caixa"), True, "o aparelho lembra")
+        self.clicar('[data-a="filtros-dobra"][data-v="caixa"]')
+        self.assertEqual(self.conta('[data-a="cx-filtro"]'), 4)
 
     def test_por_categoria_a_selecao_vale_nas_compras_do_cartao(self):
         self.caixa(lancamentos=[FARM, MERC])
