@@ -982,6 +982,7 @@ class TestDicasEBeneficiosNaTela(Casos):
                  "resgates": [{"nome": "Trecho", "milhas": 100}], "proximo": {"nivel": "Ouro", "pede": 100, "tem": 200}}]))
 
     def test_dica_do_plano_anual(self):
+        self.js("(T.carregarDicas = () => {}, true)")  # depois de salvar o app pede as dicas de novo: aqui ficam estas
         self.js("""(T.S.dicas = { dicas: [
             { id: 'd1', nome: 'Nuvem Sol', dia: 1, preco_anual: 300, valor: 30, fonte: 'https://nuvemsol.example', dominio: 'nuvemsol.example', origem: 'fixo',
               rid: 'r-nuvem', anual: 300, moeda: 'BRL', estimado: true, cartao: true, descricao: 'Nuvem Sol', categoria: 'c-assinaturas', conta: 'k-ana' },
