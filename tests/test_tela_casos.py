@@ -2654,5 +2654,61 @@ class TestMaisUltimos(Casos):
         self.assertIn("parcela .", self.folha_texto().replace("  ", " "))
 
 
+class TestFechamento(Casos):
+    """Os pedaços pequenos que faltavam: o nome da categoria do bem que vem do InventarIA, os bens sem correção e sem
+    a data, os descontos de um recebimento sem nada, o progresso de uma oportunidade, o Copiar sem a área de
+    transferência, os fixos encerrados, o fluxo com lançamentos sem valor e os cartões dos investimentos."""
+
+    def setUp(self):
+        self.abrir(base(
+            bancos=BANCOS,
+            recorrencias=[{"id": "r1", "tipo": "despesa", "descricao": "", "dia": 1, "inicio": "2025-01", "fim": "2025-06"},
+                          {"id": "r2", "tipo": "despesa", "descricao": "Água", "valor": 10, "dia": 2, "inicio": "2025-01", "fim": "2025-08"},
+                          {"id": "r3", "tipo": "despesa", "descricao": "Gás", "dia": 3, "inicio": "2026-01"}],
+            lancamentos=[{"id": "x1", "tipo": "receita", "descricao": "Extra", "data": "2026-11-02", "pago": True},
+                         {"id": "x2", "tipo": "despesa", "aporte": True, "descricao": "Aporte", "data": "2026-11-02", "pago": True},
+                         {"id": "x3", "tipo": "despesa", "descricao": "Pão", "data": "2026-11-02", "pago": True},
+                         {"id": "c1", "tipo": "despesa", "descricao": "Loja", "valor": 300, "data": "2026-09-10", "conta": "k-ana", "cartao": True, "pago": True},
+                         {"id": "c2", "tipo": "despesa", "descricao": "Loja", "valor": 300, "data": "2026-10-10", "conta": "k-ana", "cartao": True, "pago": True}],
+            investimentos=[{"id": "d1", "nome": "Carteira", "tipo": "dinheiro", "banco": "", "valor": 100, "data_valor": "2025-03-01", "indexador": "parado",
+                            "taxa": 0, "liquidez": "diaria", "titular": "meu"},
+                           {"id": "bn", "nome": "Casa", "tipo": "bens", "banco": "", "valor": 300, "data_valor": "2026-11-02", "indexador": "deprecia", "taxa": 10,
+                            "liquidez": "diaria", "titular": "meu", "partes": [{"categoria": "moveis", "valor": 100, "taxa": 10}, {"categoria": "eletronicos", "valor": 200, "taxa": 20}]}]))
+
+    def test_pedacos(self):
+        self.assertEqual(self.js("(T.S.bens = undefined, T.nomeCatBem('zz'))"), "Outros")
+        self.assertEqual(self.js("(T.S.bens = {}, T.nomeCatBem('zz'))"), "Outros")
+        self.assertEqual(self.js("(T.S.bens = { categorias: [{ id: 'zz', nome: 'Zeta' }] }, T.nomeCatBem('zz'))"), "Zeta")
+        self.js("(T.S.bens = undefined, true)")
+        self.js("(T.S.d.ajustes.corrigir = false, true)")
+        p = self.js("T.partesHoje({ partes: [{ categoria: 'x' }] })")
+        self.assertEqual((p[0]["v"], p[0]["r"]), (0, 0))
+        self.assertEqual(self.js("T.partesHoje({})"), [])
+        self.js("(delete T.S.d.ajustes.corrigir, true)")
+        self.assertEqual(self.js("T.blocoDescontos({ id: 'x', tipo: 'receita' })"), "")
+        self.assertIn("1 desconto", self.html("T.blocoDescontos({ id: 'x', tipo: 'receita' }, [{ id: 'y', descricao: 'Luz' }])"), "o ligado sem valor: conta, com zero")
+        self.assertEqual(self.js("T.textoProgMeta({ tipo: 'investido', valor: '0', origem: 'conta:k-ana' })"), "")
+        self.assertEqual(self.js("T.textoProgMeta({ tipo: 'gasto', valor: '100', origem: 'conta:k-verde' })"), "A conta não tem cartão.")
+        self.assertIn("Sua média no cartão", self.js("T.textoProgMeta({ tipo: 'gasto', valor: '100', origem: 'conta:k-ana' })"))
+        self.assertIn("Você tem aqui", self.js("T.textoProgMeta({ tipo: 'investido', valor: '100', origem: 'conta:k-ana' })"))
+
+    def test_copiar_sem_area_de_transferencia(self):
+        self.js("(T.copiarCampo('nada'), true)")
+        self.js("""(async () => { const i = document.createElement('input'); i.id = 'cp-x'; i.value = 'abc'; document.body.appendChild(i);
+            const antes = Object.getOwnPropertyDescriptor(Navigator.prototype, 'clipboard');
+            Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+            try { await T.copiarCampo('cp-x'); } finally { delete navigator.clipboard; i.remove(); } return !!antes; })()""")
+        self.assertEqual(self.aviso(), "Toque e segure no texto para copiar")
+
+    def test_fixos_fluxo_e_investimentos(self):
+        h = self.html("T.cardFixos()")
+        self.assertIn("Gás", h)
+        s = self.js("T.serieFluxo().find(m => m.ym === '2026-11')")
+        self.assertEqual((s["ent"], s["apo"]), (0, 0), "sem valor: zero")
+        self.assertIn("Em espécie", self.html("T.cardInv(a, 100)", self.js("T.S.d.investimentos[0]")))
+        self.assertIn("/25", self.html("T.cardInv(a, 100)", self.js("T.S.d.investimentos[0]")), "de outro ano: o ano junto")
+        self.assertIn("2 categorias", self.html("T.cardInv(a, 300)", self.js("T.S.d.investimentos[1]")))
+
+
 if __name__ == "__main__":
     unittest.main()
