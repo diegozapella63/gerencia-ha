@@ -1534,5 +1534,89 @@ class TestLerBeneficiosComPouco(Casos):
         self.js("(T.BLER = null, true)")
 
 
+class TestLeituraDoCaixa(Casos):
+    """A leitura por IA do Caixa: o que volta vazio, o PDF com senha, o banco que não está cadastrado, o pagamento da
+    fatura, o que parece repetido, a fatura do e-mail ligada a um fixo e o Salvar com as linhas que ficaram."""
+
+    def setUp(self):
+        self.abrir(base(
+            bancos=BANCOS,
+            recorrencias=[{"id": "r-nuvem", "tipo": "despesa", "descricao": "Nuvem Sol", "valor": 30, "dia": 5, "categoria": "c-assinaturas", "conta": "k-ana",
+                           "cartao": True, "inicio": "2026-01"}],
+            lancamentos=[{"id": "l1", "tipo": "despesa", "descricao": "Feira", "valor": 10, "data": "2026-11-01", "categoria": "c-mercado", "pago": True},
+                         {"id": "m1", "tipo": "despesa", "descricao": "Nuvem Sol", "valor": 30, "data": "2026-11-05", "categoria": "c-assinaturas", "pago": True,
+                          "recorrencia": "r-nuvem", "competencia": "2026-11"}],
+            investimentos=[{"id": "i1", "nome": "CDB Azul", "tipo": "cdb", "banco": "b-azul", "valor": 1000, "data_valor": "2026-11-02", "indexador": "cdi_pct",
+                            "taxa": 100, "liquidez": "diaria", "titular": "meu"}]))
+        self.js("(window.__apiAntes = window.__apiAntes || Object.assign({}, T.api), Object.assign(T.api, window.__apiAntes), true)")
+
+    def ias(self, **campos):
+        self.js("""(T.IAS = Object.assign({ dica: 'caixa', etapa: 'entrada', rec: 'off', arquivo: null, texto: 'x', erro: '', conta: '', cartao: false, situacao: 'auto',
+            futuras: true, ouvido: '', saldos: false, pessoa: '', soInvest: false, so: '', itens: [], invs: [] }, a), true)""", campos)
+
+    def test_o_que_volta_vazio_e_o_pdf_com_senha(self):
+        for campos, msg in (({"saldos": True}, "A IA não encontrou nenhum saldo"), ({"soInvest": True}, "A IA não encontrou investimento"), ({}, "A IA não")):
+            self.ias(**campos)
+            self.js("T.iaResultado(a)", {"lancamentos": [{"tipo": "despesa", "valor": 1}]} if campos else {})
+            self.assertIn(msg, self.js("T.IAS.erro"))
+            self.assertEqual(self.js("T.IAS.etapa"), "entrada")
+        self.js("T.abrirIA('caixa')")
+        self.esperar()
+        self.js("""(Object.assign(T.IAS, { arquivo: { nome: 'fatura.pdf', pdf: true, dataUrl: 'data:,', paginas: ['a', 'b'] }, ouvido: 'x' }),
+            T.api.iaLer = async () => { const e = new Error('O PDF tem senha.'); e.codigo = 'senha_pdf'; throw e; }, true)""")
+        self.js("T.iaLer()")
+        self.esperar()
+        self.assertEqual(self.js("[T.IAS.pedeSenha, T.IAS.erro]"), [True, "O PDF tem senha."])
+        self.assertIn("Senha do PDF", self.folha_texto())
+        self.js("(T.IAS.senha = ' 1234 ', T.api.iaLer = async c => { window.__corpo = c; return {}; }, true)")
+        self.js("T.iaLer()")
+        self.esperar()
+        self.assertEqual(self.js("[window.__corpo.senha, window.__corpo.guardar_senha, window.__corpo.anexos.length, window.__corpo.fala]"), ["1234", True, 2, None])
+        self.js("(T.api.iaLer = async () => { throw new Error('Sem rede.'); }, true)")
+        self.js("T.iaLer()")
+        self.esperar()
+        self.assertEqual(self.js("T.IAS.erro"), "Não consegui ler. Sem rede.")
+        self.js("(T.api.iaLer = async () => { T.IAS = null; throw new Error('x'); }, true)")
+        self.js("T.iaLer()")
+        self.esperar()
+        self.js("T.fecharFolha(true)")
+
+    def test_conferencia_da_fatura(self):
+        self.ias(fixoEmail="r-nuvem")
+        self.js("""T.iaResultado({ lancamentos: [
+            { tipo: 'despesa', descricao: 'Nuvem Sol', valor: 30, data: '2026-11-05', banco: 'Banco Laranja S.A.', cartao: true, categoria: 'c-que-saiu' },
+            { tipo: 'despesa', descricao: 'Feira livre', valor: 10, data: '2026-11-02', banco: '', cartao: true },
+            { tipo: 'receita', descricao: 'Pagamento online', valor: 500, data: '2026-11-03', banco: '', cartao: true },
+            { tipo: 'receita', descricao: 'Estorno', valor: 5, data: '2026-11-03', banco: 'Banco Azul', cartao: false }] })""")
+        it = self.js("T.IAS.itens.map(i => [i.conta, i.marcado, !!i.dup, !!i.desconsiderado, i.fixo || '', i.categoria])")
+        self.assertEqual(self.js("T.IAS.bancoNovo"), "Banco Laranja S.A.")
+        self.assertEqual(it[0], ["k-ana", False, True, False, "r-nuvem", "c-assinaturas"], "o fixo do e-mail já pago com o mesmo valor: parece lançado")
+        self.assertEqual(it[1][1:3], [False, True], "parece repetido")
+        self.assertEqual(it[2][1:4], [False, False, True], "o pagamento da fatura: desconsiderado")
+        self.assertEqual(it[3][0], "k-ana", "o banco visto: a conta dele")
+        self.js("T.abrirFolha(T.montarIA)")
+        self.esperar()
+        self.assertIn("Pagamentos desconsiderados", self.folha_texto())
+        self.js("T.fecharFolha(true)")
+
+    def test_saldos_e_salvar(self):
+        self.ias(saldos=True, pessoa="meu", email="e1")
+        self.js("T.iaResultado({ investimentos: [{ nome: 'CDB Azul', banco: 'Banco Azul', valor: 1200, aporte: 50, tipo: 'cdb', dono: '' }] })")
+        self.assertEqual(self.js("[T.IAS.invs[0].aporte, T.IAS.invs[0].existente]"), [0, "i1"], "saldos: sem aporte, o investimento que já existe")
+        self.js("(T.IAS.invs[0].marcado = false, T.salvarIA(), true)")
+        self.assertEqual(self.js("T.IAS.etapa"), "revisao", "nada marcado: nada")
+        self.js("""(T.IAS.invs[0].marcado = true, T.IAS.arquivo = { nome: 'print.png', pdf: false, dataUrl: 'data:,' },
+            T.api.foto = async () => { throw new Error('x'); }, T.api.emailAcao = async () => ({ itens: [] }), true)""")
+        self.js("T.salvarIA()")
+        self.espera_aviso("1 saldo atualizado · aportes R$ 200")
+        self.ias(email="e2")
+        self.js("T.iaResultado({ lancamentos: [{ tipo: 'despesa', descricao: 'Pão', valor: 7, data: '2026-11-02' }, { tipo: 'despesa', descricao: 'Leite', valor: 6, data: '2026-11-02' }] })")
+        self.js("(T.IAS.itens[1].marcado = false, T.api.emailResto = async (id, r) => { window.__resto = r; return { itens: [] }; }, true)")
+        self.js("T.salvarIA()")
+        self.espera_aviso("1 lançamento pela IA")
+        self.pg.wait_for_function("() => !!window.__resto")
+        self.assertEqual(self.js("window.__resto"), {"lancamentos": [1], "investimentos": [], "sem_fixo": False})
+
+
 if __name__ == "__main__":
     unittest.main()
