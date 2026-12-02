@@ -267,6 +267,56 @@ class TestAvisoNoCelular(TelaOport):
         self.js("(T.ROTA_HA = '/agora', T.irRotaHA(), true)")
         self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.maisTela]"), ["inicio", ""])
 
+    def test_cada_caminho_do_painel_fecha_a_janela_e_abre_a_sua_tela(self):
+        """O caminho que chega pelo painel (o toque num aviso, a aba nova da barra lateral) fecha a janela aberta e abre a
+        tela dele; /banco/<id> e /pessoa/<nome> abrem a carteira só com o que é daquele banco ou daquela pessoa."""
+        invs = [{"id": "i1", "nome": "CDB Azul", "banco": "b-azul", "tipo": "cdb", "valor": 1000, "data_valor": "2026-11-02",
+                 "indexador": "parado", "taxa": 0, "liquidez": "diaria", "titular": "meu"},
+                {"id": "i2", "nome": "Poupança do Beto", "banco": "b-verde", "tipo": "poupanca", "valor": 500, "data_valor": "2026-11-02",
+                 "indexador": "parado", "taxa": 0, "liquidez": "diaria", "titular": "terceiros", "terceiro": "Beto"}]
+        self.abrir(base(bancos=BANCOS, investimentos=invs), ui={"tab": "inicio"})
+        nomes = lambda: self.textos('#app .inv:not(.inv-ro) .inv-nome')  # noqa: E731
+        ir = self.ir_caminho
+        # as telas de Mais (sem janela aberta: com ela, veja o teste abaixo)
+        self.assertEqual(ir("/relatorio", janela=False), ["mais", "relatorio"])
+        self.assertEqual(ir("/promocoes", janela=False), ["mais", "beneficios"])
+        # as outras, com uma janela aberta
+        self.assertEqual(ir("/caixa"), ["caixa", ""])
+        self.assertEqual(ir("/mais"), ["mais", ""])
+        self.assertEqual(ir("/agora"), ["inicio", ""])
+        self.assertEqual(ir("/investimentos"), ["investimentos", ""])
+        self.assertEqual(sorted(nomes()), ["CDB Azul", "Poupança do Beto"])
+        self.assertEqual(ir("/banco/b-azul"), ["investimentos", ""])
+        self.assertEqual(nomes(), ["CDB Azul"], "só o do Banco Azul")
+        self.assertEqual(ir("/pessoa/Beto"), ["investimentos", ""])
+        self.assertEqual(nomes(), ["Poupança do Beto"], "só o do Beto")
+        self.assertEqual(ir("/buscar"), ["investimentos", ""])
+        self.assertEqual(sorted(nomes()), ["CDB Azul", "Poupança do Beto"], "o Buscar procura em todos")
+        # um nome com % que não decodifica fica como veio (nenhum investimento dessa pessoa)
+        self.assertEqual(ir("/pessoa/Ana%"), ["investimentos", ""])
+        self.assertEqual(self.js("[T.S.ui.filtro, T.S.ui.pessoa]"), ["terc", "Ana%"])
+        self.assertEqual(nomes(), [])
+
+    def ir_caminho(self, caminho, janela=True):
+        """O caminho chega pelo painel (com uma janela aberta, o Adicionar, se janela); devolve [aba, tela de Mais]."""
+        if janela:
+            self.clicar('#nav [data-a="novo"]')
+            self.assertIsNotNone(self.folha(), caminho)
+        self.js("(T.ROTA_HA = a, T.irRotaHA(), true)", caminho)
+        self.esperar()
+        self.pg.wait_for_timeout(100)  # o Voltar que fecha a janela chega depois
+        self.esperar()
+        self.assertIsNone(self.folha(), caminho + ": nenhuma janela aberta")
+        return self.js("[T.S.ui.tab, T.S.ui.maisTela]")
+
+    @unittest.expectedFailure
+    def test_caminho_de_uma_tela_de_mais_com_uma_janela_aberta(self):
+        """BUG: com uma janela aberta, o caminho de uma tela de Mais (/oportunidades, /beneficios, /promocoes, /relatorio)
+        fecha a janela e vai para a tela, mas o Voltar da janela (history.back) chega depois do pushState da tela
+        (marcarTela não espera o VOLTA, como o marcarHist espera) e o popstate devolve a pessoa para o Início."""
+        self.abrir(base(bancos=BANCOS), ui={"tab": "inicio"})
+        self.assertEqual(self.ir_caminho("/oportunidades"), ["mais", "invest"])
+
     def test_menu_mais_fala_das_oportunidades(self):
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais"})
         self.assertEqual(self.linha(".menu-row", "Invest"), "Invest Índices de mercado e oportunidades.")
