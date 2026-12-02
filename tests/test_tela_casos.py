@@ -886,5 +886,71 @@ class TestChatComPouco(Casos):
         self.js("(T.CH = null, true)")
 
 
+class TestServidorRecusa(TestToquesDiretos):
+    """Os botões que falam com o servidor quando ele recusa (ou responde com um erro): o aviso diz o motivo e a
+    tela continua de pé."""
+
+    test_sem_janela_aberta = test_ia_desligada_e_relatorio = test_nova_despesa_e_categoria_nova = test_novo_investimento = None
+
+    def setUp(self):
+        super().setUp()
+        self.js("(window.__apiAntes = window.__apiAntes || Object.assign({}, T.api), true)")
+
+    def tearDown(self):
+        self.js("(Object.assign(T.api, window.__apiAntes), true)")
+
+    def recusar(self, *nomes):
+        self.js("(a.forEach(k => { T.api[k] = async () => { throw new Error('O servidor caiu.'); }; }), true)", list(nomes))
+
+    def test_cada_botao_com_o_servidor_fora(self):
+        self.recusar("oportTestar", "senhaApagar", "vozStatus", "iaStatus", "indices", "backup", "restaurar", "restaurarBackup", "cotacoesMudar", "energiaMudar")
+        for a, v, msg in (("op-testar", "", "O servidor caiu."), ("senha-apagar", "s1", "O servidor caiu."), ("ia-verificar", "", "O servidor caiu."),
+                          ("indices-auto", "", "O servidor caiu."), ("backup", "", "Não consegui criar o backup. O servidor caiu."),
+                          ("cot-salvar", "", "O servidor caiu."), ("en-atualizar", "", "O servidor caiu.")):
+            self.tocar(a, v=v)
+            self.pg.wait_for_timeout(50)
+            self.assertEqual(self.aviso(), msg, a)
+        self.tocar("voz-verificar")
+        self.pg.wait_for_timeout(50)
+        self.assertEqual(self.js("T.S.voz"), {"pronta": False, "motivo": "O servidor caiu."})
+        self.js("(T.S.energia = { disponivel: true, ligado: true }, true)")
+        self.tocar("en-ligar")
+        self.pg.wait_for_timeout(50)
+        self.js("(T.S.energia = null, true)")
+        self.tocar("en-buscar")
+        self.pg.wait_for_timeout(50)
+        self.assertFalse(self.js("T.S.enBuscando"))
+        for a, titulo, msg in (("restaurar", "Restaurar esta versão?", "O servidor caiu."), ("bk-restaurar", "Restaurar backup?", "Não consegui restaurar. O servidor caiu.")):
+            self.tocar(a, v="x.json")
+            self.assertEqual(self.folha(), titulo)
+            self.clicar('#folhas [data-a="confirmar"]')
+            self.esperar()
+            self.pg.wait_for_timeout(50)
+            self.assertEqual(self.aviso(), msg, a)
+            if self.folha():
+                self.js("T.fecharFolha(true)")
+        self.js("T.abrirIndice('cdi')")
+        self.esperar()
+        self.pg.fill("#i-v", "12,5")
+        self.tocar("i-salvar", v="cdi")
+        self.pg.wait_for_timeout(50)
+        self.assertEqual(self.aviso(), "O servidor caiu.")
+        self.js("T.fecharFolha(true)")
+
+    def test_respostas_que_avisam(self):
+        self.js("""(T.api.oportTestar = async () => ({ passam: 0 }), T.api.iaStatus = async () => ({ pronta: false }),
+            T.api.vozStatus = async () => ({ pronta: false }), T.api.energiaMudar = async () => ({ disponivel: true, erro: 'Sem medidor.' }),
+            T.api.cotacoesMudar = async () => ({ erro: 'Chave recusada.' }), true)""")
+        for a, msg in (("op-testar", "Aviso enviado para o seu celular (nada no alvo agora)."), ("ia-verificar", "IA não está pronta"),
+                       ("voz-verificar", "Sem fala para texto"), ("en-atualizar", "Sem medidor."), ("cot-salvar", "Chave recusada.")):
+            self.tocar(a)
+            self.pg.wait_for_timeout(50)
+            self.assertEqual(self.aviso(), msg, a)
+        self.js("(T.S.energia = { disponivel: true, ligado: false }, T.S.enRasc = { preco: '1', fixo: 'x' }, true)")
+        self.tocar("en-ligar")
+        self.pg.wait_for_timeout(50)
+        self.assertEqual(self.js("T.S.enRasc"), {}, "o que estava escrito foi junto")
+
+
 if __name__ == "__main__":
     unittest.main()
