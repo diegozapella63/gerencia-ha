@@ -1489,6 +1489,28 @@ class TestComoODonoGosta(_TelaInvest):
 
 
 # ---------------------------------------------------------------------------------------------------------------
+class TestAdicionarSabeOnde(_TelaInvest):
+    """O PADROES.md, «O Adicionar sabe onde está»: o + do Invest vem com o banco e a pessoa escolhidos nos Filtros."""
+
+    def test_com_um_banco_escolhido_o_novo_investimento_ja_vem_nele(self):
+        self.abrir(base(bancos=BANCOS, investimentos=INVS), ui={"tab": "investimentos", "filtro": "todos", "banco": "b-verde"})
+        self.clicar('#nav [data-a="novo"]')
+        self.assertEqual(self.folha(), "Novo investimento")
+        self.assertEqual(self.js("T.F.banco"), "b-verde")
+        self.assertIn("Banco Verde", self.texto('.folha [data-a="f-banco"].on'))
+
+    def test_com_uma_pessoa_de_terceiros_ja_vem_de_terceiros_dela(self):
+        self.abrir(base(bancos=BANCOS, investimentos=INVS), ui={"tab": "investimentos", "filtro": "terc", "pessoa": "Beto", "banco": None})
+        self.clicar('#nav [data-a="novo"]')
+        self.assertEqual(self.js("[T.F.titular, T.F.terceiro]"), ["terceiros", "Beto"])
+
+    def test_um_banco_que_saiu_nao_vem_junto(self):
+        self.abrir(base(bancos=BANCOS, investimentos=INVS), ui={"tab": "investimentos", "filtro": "todos", "banco": "b-que-saiu"})
+        self.clicar('#nav [data-a="novo"]')
+        self.assertEqual(self.js("T.F.banco"), "b-azul", "o de sempre (o primeiro banco), não o que saiu")
+
+
+# ---------------------------------------------------------------------------------------------------------------
 class TestComputador(_TelaInvest):
     """Com 1000 px ou mais: barra lateral com Buscar, os bancos e as pessoas."""
     LARGURA, ALTURA = 1280, 900
