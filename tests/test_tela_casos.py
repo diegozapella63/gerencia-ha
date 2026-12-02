@@ -952,5 +952,112 @@ class TestServidorRecusa(TestToquesDiretos):
         self.assertEqual(self.js("T.S.enRasc"), {}, "o que estava escrito foi junto")
 
 
+class TestDicasEBeneficiosNaTela(Casos):
+    """A dica do plano anual do começo ao fim, os avisos dos benefícios no Início e as linhas dos benefícios, das
+    milhas e das oportunidades em cada estado."""
+
+    def setUp(self):
+        self.abrir(base(
+            bancos=BANCOS,
+            recorrencias=[{"id": "r-nuvem", "tipo": "despesa", "descricao": "Nuvem Sol", "valor": 30, "dia": 1, "categoria": "c-assinaturas", "conta": "k-ana",
+                           "cartao": True, "inicio": "2026-01"},
+                          {"id": "r-novo", "tipo": "despesa", "descricao": "Cine Lua", "valor": 20, "dia": 5, "categoria": "c-assinaturas", "inicio": "2026-12"}],
+            beneficios=[
+                {"id": "bn-a", "nome": "Sala VIP", "origem": "conta:k-ana", "tipo": "contagem", "total": 2, "renova": "nunca", "validade": "2026-11-20", "desde": "2026-01-01", "usos": []},
+                {"id": "bn-b", "nome": "Crédito", "origem": "", "tipo": "saldo", "total": 50, "moeda": "USD", "renova": "nunca", "validade": "2026-11-25", "desde": "2026-01-01", "usos": []},
+                {"id": "bn-c", "nome": "Seguro", "origem": "fixo:r-saiu", "tipo": "vantagem", "renova": "nunca", "desde": "2026-01-01", "usos": []},
+                {"id": "bn-d", "nome": "Lounge", "origem": "conta:k-saiu", "tipo": "contagem", "total": 1, "renova": "ano", "desde": "2026-01-01", "usos": []},
+                {"id": "bn-e", "nome": "Vencido", "origem": "", "tipo": "contagem", "total": 1, "renova": "nunca", "validade": "2026-10-01", "desde": "2026-01-01", "usos": []},
+                {"id": "bn-f", "nome": "Gasto", "origem": "", "tipo": "contagem", "total": 1, "renova": "mes", "desde": "2026-01-01",
+                 "usos": [{"id": "u1", "data": "2026-11-01", "qtd": 1}]},
+                {"id": "bn-m1", "nome": "Voa Mais", "tipo": "milhas", "pessoa": "Ana", "nivel": "Prata", "saldo": 30000, "saldo_em": "2026-11-01", "usos": [],
+                 "vencem": [{"qtd": 1000, "data": "2026-12-15"}], "resgates": [{"nome": "Trecho curto", "milhas": 10000}, {"nome": "Trecho longo", "milhas": 25000}],
+                 "proximo": {"nivel": "Ouro", "pede": 10, "tem": 4, "unidade": "trechos"}},
+                {"id": "bn-m2", "nome": "Voa Sol", "tipo": "milhas", "saldo": 0, "saldo_em": "2026-11-01", "usos": [], "vencem": [{"qtd": 500, "data": "2026-12-01"}],
+                 "resgates": [{"nome": "Trecho", "milhas": 100}], "proximo": {"nivel": "Ouro", "pede": 100, "tem": 200}}]))
+
+    def test_dica_do_plano_anual(self):
+        self.js("""(T.S.dicas = { dicas: [
+            { id: 'd1', nome: 'Nuvem Sol', dia: 1, preco_anual: 300, valor: 30, fonte: 'https://nuvemsol.example', dominio: 'nuvemsol.example', origem: 'fixo',
+              rid: 'r-nuvem', anual: 300, moeda: 'BRL', estimado: true, cartao: true, descricao: 'Nuvem Sol', categoria: 'c-assinaturas', conta: 'k-ana' },
+            { id: 'd2', nome: 'Som Azul', dia: 20, preco_anual: 100, valor: 10, fonte: 'https://somazul.example', dominio: 'somazul.example', origem: 'lanc',
+              anual: 20, moeda: 'USD' },
+            { id: 'd3', nome: 'Cine Lua', dia: 5, preco_anual: 200, valor: 20, fonte: 'https://cinelua.example', dominio: 'cinelua.example', origem: 'fixo', rid: 'r-novo',
+              anual: 200, moeda: 'BRL' }] }, true)""")
+        self.js("T.abrirDicaAnual('nada')")
+        self.assertEqual(self.aviso(), "Essa dica não está mais disponível.")
+        self.js("T.abrirDicaAnual('d1')")
+        self.esperar()
+        self.assertEqual(self.js("T.DA.data"), "2026-12-01", "o dia 1 já passou: o mês que vem")
+        t = self.folha_texto()
+        self.assertIn("Estimado no câmbio de hoje", t)
+        self.assertIn("na fatura do cartão", t)
+        self.assertIn("o fixo mensal para e entra um anual", t)
+        self.js("(T.DA.valor = 400, true)")
+        self.assertEqual(self.js("T.ecoDA()"), "Com esse valor, o anual não sai mais barato.")
+        self.js("(T.DA.valor = 0, T.confirmarDicaAnual(), true)")
+        self.assertEqual(self.js("T.DA.erro"), "Coloque o valor.")
+        self.js("(T.DA.valor = 300, T.DA.data = 'x', T.confirmarDicaAnual(), true)")
+        self.assertEqual(self.js("T.DA.erro"), "Data inválida.")
+        self.js("(T.DA.data = '2026-12-01', T.confirmarDicaAnual(), true)")
+        self.esperar()
+        self.assertEqual(self.aviso(), "Pronto: agora é anual")
+        rs = {r["descricao"]: r for r in self.dados()["recorrencias"] if r["id"] != "r-nuvem"} | {"velho": next(r for r in self.dados()["recorrencias"] if r["id"] == "r-nuvem")}
+        self.assertEqual(rs["velho"]["fim"], "2026-11")
+        self.assertEqual((rs["Nuvem Sol"]["freq"], rs["Nuvem Sol"]["conta"], rs["Nuvem Sol"]["cartao"], rs["Nuvem Sol"]["dia"]), ("anual", "k-ana", True, 1))
+        self.js("T.abrirDicaAnual('d2')")
+        self.esperar()
+        self.assertEqual(self.js("T.DA.data"), "2026-11-20")
+        self.assertIn("entra um fixo anual", self.folha_texto())
+        self.js("T.confirmarDicaAnual()")
+        self.esperar()
+        self.assertTrue(any(r["descricao"] == "Som Azul" and r["freq"] == "anual" for r in self.dados()["recorrencias"]), "sem o fixo: o nome da dica")
+        self.js("T.abrirDicaAnual('d3')")
+        self.esperar()
+        self.js("T.confirmarDicaAnual()")
+        self.esperar()
+        self.assertNotIn("r-novo", [r["id"] for r in self.dados()["recorrencias"]], "o fixo nem começou: sai")
+
+    def test_avisos_dos_beneficios(self):
+        t = self.html("T.avisosBeneficios(T.hoje()).join('')")
+        for s in ("2 benefícios que vão parar", "Seguro: o fixo", "Lounge: a conta saiu de Bancos", "2 benefícios para usar", "Sala VIP (2) até 20/11",
+                  "Crédito (US$ 50)", "Milhas que vencem em 2 programas", "Voa Mais · Ana: 1.000 em 15/12"):
+            self.assertIn(s, t)
+        self.js("(T.S.d.beneficios = T.S.d.beneficios.filter(b => ['bn-a', 'bn-c', 'bn-m1'].includes(b.id)), true)")
+        t = self.html("T.avisosBeneficios(T.hoje()).join('')")
+        for s in ("Benefício que vai parar", "Benefício para usar", "Milhas que vencem"):
+            self.assertIn(s, t)
+
+    def test_linhas_de_cada_beneficio(self):
+        linha = lambda i: self.html("T.linhaBeneficio(T.S.d.beneficios.find(b => b.id === a))", i)
+        self.assertIn("venceu em 01/10/2026", linha("bn-e"))
+        self.assertIn("acabou", linha("bn-f"))
+        self.assertIn("renova em", linha("bn-f"))
+        self.assertIn("vale até 20/11/2026", linha("bn-a"))
+        self.assertIn("restam US$ 50", linha("bn-b"))
+        self.assertIn("Vantagem", linha("bn-c"))
+        mil = lambda i: self.html("T.linhaMilhas(T.S.d.beneficios.find(b => b.id === a))", i)
+        self.assertIn("Prata · vencem 1.000 em 15/12/2026 · dá para 2 trocas", mil("bn-m1"))
+        self.assertIn("dá para 1 troca", self.html("T.linhaMilhas(a)", {"id": "x", "nome": "X", "tipo": "milhas", "saldo": 150, "saldo_em": "2026-11-01", "usos": [],
+                                                                         "resgates": [{"nome": "T", "milhas": 100}]}))
+        self.assertIn("Milhas", self.html("T.linhaMilhas(a)", {"id": "y", "tipo": "milhas", "saldo": 0, "usos": []}), "sem nada: Milhas")
+        self.assertIn("disabled", self.js("T.linhaMilhas(T.S.d.beneficios.find(b => b.id === 'bn-m2'))"), "sem saldo: sem o Resgatei")
+
+    def test_linhas_das_oportunidades(self):
+        meta = lambda m: self.html("T.linhaMeta(a)", m)
+        t = meta({"id": "m1", "tipo": "milhas", "milhas": "bn-m1", "ganha": "Ouro"})
+        self.assertIn("faltam 6", t)
+        self.assertIn("trechos · tem 4", t)
+        self.assertIn("com 10 trechos qualificáveis", t)
+        t = meta({"id": "m2", "tipo": "milhas", "milhas": "bn-m2", "ganha": "Ouro"})
+        self.assertIn("Já dá", t)
+        self.assertIn("Voa Sol", t)
+        self.assertIn("Sem origem", meta({"id": "m3", "tipo": "plano", "valor": 10, "ganha": "Mais", "origem": ""}))
+        t = meta({"id": "m4", "nivel": True, "tipo": "investido", "valor": 5000, "ganha": "Ouro", "origem": "conta:k-ana"})
+        self.assertIn("Nível Ouro", t)
+        self.assertIn('data-id="b-azul"', self.js("T.linhaMeta(a)", {"id": "m4", "nivel": True, "tipo": "investido", "valor": 5000, "ganha": "Ouro", "origem": "conta:k-ana"}))
+        self.assertIn("A conta não tem cartão", meta({"id": "m5", "tipo": "gasto", "valor": 100, "ganha": "G", "origem": "conta:k-verde"}))
+
+
 if __name__ == "__main__":
     unittest.main()

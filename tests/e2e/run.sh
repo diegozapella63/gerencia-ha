@@ -13,6 +13,9 @@
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
+# a tabela do Tesouro pelo file://: no Git Bash do Windows, o caminho /c/... não é um caminho do Windows (cygpath -m)
+TESOURO_CSV="file://$HERE/fixtures/tesouro-investir.csv"
+command -v cygpath >/dev/null 2>&1 && TESOURO_CSV="file:///$(cygpath -m "$HERE")/fixtures/tesouro-investir.csv"
 export E2E_INVENTARIA="${E2E_INVENTARIA:-$(dirname "$ROOT")/inventario-ha}"
 export E2E_TMP="${E2E_TMP:-$(mktemp -d)}"
 export TZ="${TZ:-America/Sao_Paulo}"
@@ -49,7 +52,7 @@ for t in "${names[@]}"; do
   fi
   (cd "$ROOT/gerencia/app" && GERENCIA_DEV=1 GERENCIA_DATA="$D/data" GERENCIA_SHARE="$D/share/gerencia" GERENCIA_MEDIA="$D/media" GERENCIA_IA_MOCK=1 \
     GERENCIA_FONTES_MOCK="$HERE/fixtures/fontes" GERENCIA_DOLAR=5.04 GERENCIA_BCB="http://127.0.0.1:9/{s}" \
-    GERENCIA_TESOURO="file://$HERE/fixtures/tesouro-investir.csv" GERENCIA_TESOURO_DADOS="http://127.0.0.1:9/dados.csv" GERENCIA_PROMOS_BASE="http://127.0.0.1:9/promo/" \
+    GERENCIA_TESOURO="$TESOURO_CSV" GERENCIA_TESOURO_DADOS="http://127.0.0.1:9/dados.csv" GERENCIA_PROMOS_BASE="http://127.0.0.1:9/promo/" \
     GERENCIA_INVENTARIO="$D/share/inventario/integracao.json" exec python3 server.py > "$D/server.log" 2>&1) &
   PIDS+=($!)
   esperar http://127.0.0.1:8099/api/rev || echo "   (o GerencIA demorou para subir)"
