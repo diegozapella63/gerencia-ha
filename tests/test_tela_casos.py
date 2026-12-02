@@ -2465,5 +2465,93 @@ class TestApiDaPrevia(Casos):
         self.assertIn("assinaturas", self.js("T.api.dicas()"))
 
 
+class TestUltimosCasos(Casos):
+    """Os últimos casos: as ações da Conversa já feitas, o ícone de cada caixa de seleção, a foto da janela para saber
+    se mudou, o Aplicar sem o investimento, a tela sem dados, o Uso da IA que não responde, a leitura do Caixa sem uma
+    categoria do tipo e com o repetido sem data, e a leitura dos benefícios sem a origem."""
+
+    def setUp(self):
+        self.abrir(base(
+            bancos=BANCOS,
+            categorias=[{"id": "c-mercado", "nome": "Mercado", "cor": "#2f9e44", "tipo": "despesa"}],
+            investimentos=[{"id": "i1", "nome": "CDB Azul", "tipo": "cdb", "banco": "b-azul", "valor": 1000, "data_valor": "2026-11-02", "indexador": "pre",
+                            "taxa": 10, "liquidez": "diaria", "titular": "meu"}],
+            recorrencias=[{"id": "r-nuvem", "tipo": "despesa", "descricao": "Nuvem Sol", "valor": 30, "dia": 5, "categoria": "c-mercado", "inicio": "2026-01"}],
+            lancamentos=[{"id": "l1", "tipo": "despesa", "descricao": "Pão", "valor": 7, "data": "", "categoria": "c-mercado", "pago": True},
+                         {"id": "m1", "tipo": "despesa", "descricao": "Nuvem Sol", "data": "2026-11-05", "categoria": "c-mercado", "pago": True,
+                          "recorrencia": "r-nuvem", "competencia": "2026-11"}],
+            beneficios=[{"id": "bv", "nome": "Sala VIP", "tipo": "contagem", "total": 1, "renova": "ano", "desde": "2026-01-01", "usos": []}]))
+        self.js("(window.__apiAntes = window.__apiAntes || Object.assign({}, T.api), Object.assign(T.api, window.__apiAntes), true)")
+
+    def tearDown(self):
+        self.js("(T.fecharFolha(true), Object.assign(T.api, window.__apiAntes), true)")
+        super().tearDown()
+
+    def test_acoes_da_conversa(self):
+        invs = [{"existente": "i1", "aporte": 50, "valor": 0}, {"existente": "i1", "valor": 1100}, {"nome": "LCI Rosa", "banco": "", "aporte": 20}]
+        for feito in (True, False):
+            h = self.html("T.linhasAcaoChat('investimentos', a[0], a[1])", [invs, feito])
+            self.assertIn("Aplicar em CDB Azul", h)
+            self.assertIn("Novo: LCI Rosa", h)
+            self.assertEqual("hoje R$" in h, not feito, "feito: sem o de hoje")
+        lanc = [{"descricao": "TV", "valor": 100, "data": "2026-11-02", "parcelas_total": 10, "parcela_atual": 1, "cartao": True, "categoria": "c-sumiu",
+                 "situacao": "pendente", "tipo": "despesa"}]
+        self.assertIn("TV · 1/10", self.html("T.linhasAcaoChat('lancamentos', a)", lanc))
+        m = {"id": "m1", "acoes": {"pagar": [{"tipo": "fatura", "descricao": "Fatura", "vencimento": "2026-11-10", "valor": 10, "valor_conta": 10}],
+                                   "lancamentos": lanc * 2, "investimentos": invs}, "estado": {"pagar": "dispensado"}}
+        self.assertIn("Pagar fatura", self.html("T.cartaoAcaoChat(a, 'pagar')", m))
+        self.assertIn("Deixado de lado", self.html("T.cartaoAcaoChat(a, 'pagar')", m))
+        self.assertIn("Lançar 2", self.html("T.cartaoAcaoChat(a, 'lancamentos')", m))
+        self.assertIn("Lançar", self.html("T.cartaoAcaoChat(a, 'lancamentos', 0)", m))
+
+    def test_icones_e_foto_da_janela(self):
+        r = self.js("""(() => { const f = window.__selectSheet && window.__selectSheet.icon; if (!f) return null;
+            const s = k => { const e = document.createElement('select'); Object.assign(e.dataset, k); return e; };
+            return [!!f(s({ iai: 'categoria' })), !!f(s({ iav: 'existente' })), !!f(s({ fbcs: 'nivel' })), f(s({}))]; })()""")
+        if r is not None:
+            self.assertEqual(r, [True, True, True, None])
+        self.assertEqual(self.js("[T.iconeCampo(null), T.iconeFolha(undefined)]"), ["edit", "edit"])
+        self.assertEqual(self.js("T.fotoFolha(null)"), "")
+        f = self.js("""(() => { const d = document.createElement('div');
+            d.innerHTML = '<div class="folha-corpo"><input type="checkbox" checked><input type="radio"><button class="sw on"></button><div class="chips"><button class="on">Tudo</button><button class="on" data-a="x" data-k="k"></button></div></div>';
+            return T.fotoFolha(d); })()""")
+        self.assertEqual(f, '[true,false,true,":Tudo","x:k"]')
+
+    def test_aplicar_sem_o_investimento_e_tela_sem_dados(self):
+        self.js("(T.AP = { inv: 'sumiu' }, true)")
+        self.assertEqual(self.js("T.montarAplicar()"), {"titulo": "Aplicar", "corpo": ""})
+        self.js("(T.AP = null, true)")
+        self.js("(window.__d = T.S.d, T.S.d = null, T.render(), T.S.d = window.__d, true)")
+        self.js("(T.api.iaUso = async () => { throw new Error('x'); }, T.S.uso = undefined, T.S.usoPedido = false, Object.assign(T.S.ui, { tab: 'mais', maisTela: 'config', maisAba: 'integracoes' }), T.render(), true)")
+        self.pg.wait_for_function("() => !!window.GERENCIA_TESTE.S.uso")
+        self.assertEqual(self.js("T.S.uso"), {"today": None, "days": []})
+        self.js("(Object.assign(T.S.ui, { tab: 'agora', maisTela: '' }), T.S.uso = undefined, T.render(), true)")
+
+    def test_leitura_do_caixa_sem_categoria_do_tipo(self):
+        self.js("""(T.IAS = { dica: 'caixa', etapa: 'entrada', rec: 'off', arquivo: null, texto: 'x', erro: '', conta: '', cartao: false, situacao: 'auto',
+            futuras: true, ouvido: '', saldos: false, pessoa: '', soInvest: false, so: '', itens: [], invs: [], fixoEmail: 'r-nuvem' }, true)""")
+        self.js("""T.iaResultado({ lancamentos: [{ tipo: 'receita', descricao: 'Pix da Ana', valor: 50, data: '2026-11-02' },
+            { tipo: 'despesa', descricao: 'Nuvem Sol', valor: 30, data: '2026-11-05' }, { tipo: 'despesa', descricao: 'Pão', valor: 7, data: '' }] })""")
+        it = self.js("T.IAS.itens.map(i => [i.categoria, !!i.dup])")
+        self.assertEqual(it[0][0], "", "nenhuma categoria de recebimento: sem categoria")
+        self.assertFalse(it[1][1], "o fixo do mês pago sem valor: não parece lançado")
+        self.assertTrue(it[2][1], "sem data dos dois lados: hoje, parece repetido")
+        self.js("(T.IAS = null, true)")
+
+    def test_leitura_dos_beneficios_sem_a_origem(self):
+        self.js("T.abrirLerBeneficios('')")
+        self.esperar()
+        self.js("(T.api.beneficiosLer = async () => ({ beneficios: [{ nome: 'Sala VIP', tipo: 'contagem', total: 1 }], oportunidades: [] }), T.BLER.texto = 'Sala VIP', T.blerLer(), true)")
+        self.pg.wait_for_function("() => window.GERENCIA_TESTE.BLER && window.GERENCIA_TESTE.BLER.etapa === 'revisao'")
+        self.assertEqual(self.js("[T.BLER.itens[0].ja, T.BLER.itens[0].on]"), [True, False], "o mesmo nome, sem origem dos dois lados: já existe")
+        self.js("""(Object.assign(T.BLER, { troca: false, origem: 'conta:k-ana', proximo: null,
+            itens: [{ nome: 'Cofre', tipo: 'saldo', moeda: 'USD', on: true }, { nome: 'Vale', tipo: 'contagem', on: true }],
+            metas: [{ tipo: 'investido', ganha: 'Sala', on: true }] }), T.salvarLerBeneficios(), true)""")
+        self.esperar()
+        bs = {b["nome"]: b for b in self.dados()["beneficios"]}
+        self.assertEqual((bs["Cofre"]["moeda"], bs["Cofre"]["total"], bs["Vale"]["total"]), ("USD", 0, 0))
+        self.assertEqual(self.dados()["metas"][-1]["valor"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
