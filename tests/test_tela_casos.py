@@ -1373,5 +1373,78 @@ class TestDigitarEmCadaCampo(Casos):
             self.digitar(ds, "1")  # sem a janela: nada
 
 
+class TestTeclasEMudancas(Casos):
+    """As teclas (o /, o Esc com a câmera ou a pergunta aberta, o Enter numa linha e num campo das oportunidades) e o
+    change dos campos das oportunidades, da escolha da IA e da perda dos bens, com o valor fora do que vale."""
+
+    def setUp(self):
+        self.abrir(base(bancos=BANCOS, investimentos=[
+            {"id": "i1", "nome": "CDB Azul", "tipo": "cdb", "banco": "b-azul", "valor": 1000, "data_valor": "2026-11-02", "indexador": "cdi_pct", "taxa": 100,
+             "liquidez": "diaria", "titular": "meu"},
+            {"id": "i2", "nome": "TV", "tipo": "bens", "valor": 2000, "data_valor": "2026-11-02", "indexador": "deprecia", "taxa": 10, "liquidez": "diaria", "titular": "meu"},
+            {"id": "i3", "nome": "Sala", "tipo": "bens", "valor": 3000, "data_valor": "2026-11-02", "indexador": "deprecia", "taxa": 10, "liquidez": "diaria", "titular": "meu",
+             "categoria_bem": "varias", "partes": [{"categoria": "moveis", "valor": 1000, "taxa": 10}, {"categoria": "outros", "valor": 2000, "taxa": 10}]}],
+            ajustes={"op_dias": 3, "op_simular": 10000, "op_cdi": 110}))
+
+    def tecla(self, tecla, alvo="document"):
+        self.js(f"({alvo}).dispatchEvent(new KeyboardEvent('keydown', {{ key: a, bubbles: true, cancelable: true }}))", tecla)
+        self.esperar()
+
+    def mudar(self, html, valor):
+        """Põe o campo (com o que houver em volta), muda o valor e solta o change."""
+        return self.js("""(([h, v]) => { const d = document.createElement('div'); d.hidden = true; d.innerHTML = h; document.body.appendChild(d);
+            const e = d.querySelector('input, select'); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); const r = e.value; d.remove(); return r; })(a)""", [html, valor])
+
+    def test_teclas(self):
+        self.tecla("/")
+        self.assertEqual(self.js("T.S.ui.tab"), "investimentos", "sem a busca na tela: vai para o Buscar")
+        self.js("document.activeElement.blur()")
+        self.tecla("/")
+        self.assertEqual(self.js("document.activeElement.id"), "q", "com a busca: o foco nela")
+        self.js("(T.CAM = { stream: { getTracks: () => [] } }, true)")
+        self.tecla("Escape")
+        self.assertIsNone(self.js("T.CAM"))
+        self.js("(T.SAIR = true, true)")
+        self.tecla("Escape")
+        self.assertFalse(self.js("T.SAIR"))
+        self.js("""(() => { const b = document.createElement('div'); b.setAttribute('role', 'button'); b.dataset.a = 'pessoa-f'; b.id = 'linha-teste';
+            document.body.appendChild(b); T.S.ui.pessoa = 'Ana'; return true; })()""")
+        self.tecla("Enter", "document.getElementById('linha-teste')")
+        self.assertIsNone(self.js("T.S.ui.pessoa"), "o Enter numa linha toca nela")
+        self.js("document.getElementById('linha-teste').remove()")
+        self.js("""(() => { const i = document.createElement('input'); i.dataset.opAlvo = 'op_cdi'; i.id = 'alvo-teste'; document.body.appendChild(i); i.focus(); return true; })()""")
+        self.tecla("Enter", "document.getElementById('alvo-teste')")
+        self.assertNotEqual(self.js("document.activeElement.id"), "alvo-teste", "o Enter num alvo: sai do campo")
+        self.js("document.getElementById('alvo-teste').remove()")
+
+    def test_campos_das_oportunidades(self):
+        self.mudar('<input data-op-simular>', "50")
+        self.assertEqual(self.aviso(), "Use um valor a partir de R$ 100.")
+        self.mudar('<input data-op-simular>', "10.000")
+        self.mudar('<input data-op-simular>', "20.000")
+        self.espera_aviso("Simulação com R$ 20.000")
+        self.mudar('<input data-op-dias>', "40")
+        self.assertEqual(self.aviso(), "Use de 1 a 30 dias.")
+        self.mudar('<input data-op-dias>', "1")
+        self.espera_aviso("Todo dia")
+        self.mudar('<input data-op-dias>', "5")
+        self.espera_aviso("A cada 5 dias")
+        self.mudar('<input data-op-alvo="op_cdi">', "500")
+        self.assertEqual(self.aviso(), "Use um número de 50 a 300.")
+        self.mudar('<input data-op-alvo="op_cdi">', "")
+        self.espera_aviso("Alvo tirado")
+        self.mudar('<select data-ajuste-sel="outra"><option value="ai_task.x">x</option></select>', "ai_task.x")
+        self.espera_aviso("IA escolhida")
+
+    def test_perda_dos_bens(self):
+        self.mudar('<div class="bens-tx"><button data-a="bens-dir" data-v="-1" class="on"></button><input data-bens-taxa="outros"></div>', "5")
+        self.espera_aviso("Valoriza 5% por ano")
+        d = {i["id"]: i for i in self.dados()["investimentos"]}
+        self.assertEqual(d["i2"]["taxa"], -5, "sem a categoria: Outros")
+        self.assertEqual(d["i3"]["partes"][1]["taxa"], -5)
+        self.mudar('<div class="bens-tx"><input data-bens-taxa="moveis"></div>', "0")
+        self.espera_aviso("Mantém o valor")
+
+
 if __name__ == "__main__":
     unittest.main()
