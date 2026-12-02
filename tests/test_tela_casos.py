@@ -2710,5 +2710,79 @@ class TestFechamento(Casos):
         self.assertIn("2 categorias", self.html("T.cardInv(a, 300)", self.js("T.S.d.investimentos[1]")))
 
 
+class TestFolga(Casos):
+    """Mais alguns casos com pouco: a fala que volta depois de a janela fechar, a parte do relatório sem as escolhas, os
+    benefícios de antes sem origem, as Dicas já pedidas, o Aplicar sem o investimento e sem conta, os Bens da casa sem
+    resposta e valorizando, o banco escolhido na conferência, os anexos da Conversa no limite e o e-mail que está
+    sendo lido."""
+
+    def setUp(self):
+        self.abrir(base(bancos=BANCOS, investimentos=[{"id": "i1", "nome": "CDB Azul", "tipo": "cdb", "banco": "b-azul", "valor": 1000,
+                                                        "data_valor": "2026-11-02", "indexador": "pre", "taxa": 10, "liquidez": "diaria", "titular": "meu"}]))
+        self.js("(window.__apiAntes = window.__apiAntes || Object.assign({}, T.api), Object.assign(T.api, window.__apiAntes), true)")
+
+    def tearDown(self):
+        self.js("(T.fecharFolha(true), Object.assign(T.api, window.__apiAntes), T.S.bens = undefined, T.S.emails = undefined, true)")
+        super().tearDown()
+
+    def test_fala_que_volta_tarde(self):
+        self.js("(T.GRAV = null, T.terminarFala(), true)")  # sem gravar: nada
+        grav = "T.GRAV = { stop: () => new Int16Array(T.VOZ_TAXA) }"
+        self.js("T.abrirIA('caixa')")
+        self.esperar()
+        self.js(f"({grav}, T.api.vozTexto = async () => {{ throw {{}}; }}, T.terminarFala(), true)")
+        self.pg.wait_for_function("() => window.GERENCIA_TESTE.IAS && window.GERENCIA_TESTE.IAS.erro === 'Não consegui transcrever.'")
+        self.js("T.fecharFolha(true)")
+        for fim in ("ok({ texto: 'x' })", "nao(new Error('x'))"):  # a resposta chega com a janela já fechada
+            self.js("T.abrirIA('caixa')")
+            self.esperar()
+            self.js(f"({grav}, T.api.vozTexto = () => new Promise((ok, nao) => {{ window.__voz = {{ ok, nao }}; }}), T.terminarFala(), true)")
+            self.js("T.fecharFolha(true)")
+            self.assertIsNone(self.js("T.IAS"))
+            self.js(f"(window.__voz.{fim}, true)")
+            self.pg.wait_for_timeout(50)
+            self.assertIsNone(self.js("T.IAS"))
+
+    def test_pedacos_do_fim(self):
+        self.assertIsNone(self.js("T.dadosDaParte(null)"))
+        self.assertEqual(self.js("T.dadosDaParte('<main class=\"x\" data-escolhas=\"{&quot;quem&quot;:&quot;meu&quot;}\">')"), {"quem": "meu"})
+        self.assertIsNone(self.js("T.dadosDaParte('<main data-escolhas=\"{nada\">')"), "o que não é JSON: nada")
+        self.assertEqual(self.js("T.velhosBen('')"), 0)
+        self.assertEqual(self.js("(window.__b = T.S.d.beneficios, window.__m = T.S.d.metas, T.S.d.beneficios = undefined, T.S.d.metas = undefined, T.velhosBen('conta:k-ana'))"), 0)
+        self.js("(T.S.d.beneficios = window.__b, T.S.d.metas = window.__m, true)")
+        self.assertEqual(self.js("(T.dicasPedido = Promise.resolve('já'), T.carregarDicas())"), "já", "já pedidas: a mesma resposta")
+        self.js("(T.dicasPedido = null, T.api.dicas = async () => { throw new Error('x'); }, T.carregarDicas())")
+        self.assertIsNone(self.js("T.dicasPedido"))
+        self.js("(T.abrirAplicar('sumiu'), true)")
+        self.assertIsNone(self.folha())
+        self.js("(window.__bs = T.S.d.bancos, T.S.d.bancos = [], T.abrirAplicar('i1'), true)")
+        self.assertEqual(self.js("T.AP.conta"), "", "sem nenhuma conta: nenhuma")
+        self.js("(T.fecharFolha(true), T.S.d.bancos = window.__bs, true)")
+        for b, txt in ((None, "Procurando o InventarIA…"), ({"ok": False}, "Procurando o InventarIA…"), ({"ok": False, "motivo": "Sem o InventarIA."}, "Sem o InventarIA.")):
+            self.js("(T.S.bens = a, true)", b)
+            self.assertIn(txt, self.html("T.montarBens().corpo"))
+        self.js("(T.S.bens = { ok: true, hoje: 100, registrado: 90, perde_ano: -5, n: 1, categorias: [{ nome: 'Arte', n: 1, taxa: -2, hoje: 100 }], comodos: [], itens: [] }, true)")
+        self.assertIn("Valorizam por ano", self.html("T.montarBens().corpo"))
+
+    def test_banco_na_conferencia_e_anexos(self):
+        self.js("(T.IAS = null, T.usarBancoNaRevisao(T.S.d.bancos[0]), true)")
+        self.js("""(T.IAS = { itens: [{ conta: 'k-beto', banco: '' }, { conta: '', banco: 'Banco Azul', cartao: true }, { conta: '', banco: '' }], cartaoMaioria: false },
+            T.usarBancoNaRevisao(T.S.d.bancos[0]), T.usarBancoNaRevisao(T.S.d.bancos[1]), true)""")
+        self.assertEqual(self.js("T.IAS.itens.map(i => i.conta)")[0], "k-beto", "a que já tem conta: fica")
+        self.js("(T.IAS = null, true)")
+        self.js("(T.anexarChat([]), true)")  # sem a conversa: nada
+        self.js("T.abrirChat()")
+        self.esperar()
+        self.js("(T.CH.anexos = [1, 2, 3, 4].map(i => ({ nome: 'f' + i, pdf: false, dataUrl: 'data:,' })), true)")
+        self.js("T.anexarChat([new File(['x'], 'a.png', { type: 'image/png' })])")
+        self.assertEqual(self.aviso(), "Até 4 arquivos por mensagem.")
+        self.js("(T.CH.anexos = [], true)")
+        self.js("T.anexarChat([new File(['x'], 'nota.txt', { type: 'text/plain' })])")
+        self.assertEqual(self.js("T.CH.anexos.length"), 0, "o que não é imagem nem PDF: fica de fora")
+        self.js("T.fecharFolha(true)")
+        self.js("(T.S.emails = undefined, T.abrirEmail('e1'), T.S.emails = { itens: [{ id: 'e1', estado: 'lendo' }] }, T.abrirEmail('e1'), true)")
+        self.assertIsNone(self.folha(), "sem e-mails ou sendo lido: nada abre")
+
+
 if __name__ == "__main__":
     unittest.main()
