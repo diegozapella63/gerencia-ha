@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.123.0
+
+- No Caixa › Lançamentos, o **Selecionar** fica à esquerda da linha da contagem, como em todos os apps, e a contagem vai para a direita.
+
 ## 1.122.0
 
 - Tocar no ícone ou no nome do app, no alto ou na barra lateral, leva ao **Agora**.

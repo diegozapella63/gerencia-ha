@@ -1751,7 +1751,8 @@ input[readonly] { opacity: .8; }
 .lsum.sel .sel-n { flex: 1; min-width: 0; color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lsum.sel b { color: var(--text); font: 600 17px/1 var(--font-d); white-space: nowrap; }
 .lsum .btn { flex: none; }
-/* 1.93.0 (PADROES.md): a contagem à esquerda, em 15 px, cinza; o Selecionar à direita, na cor do app, sem caixa */
+/* 1.93.0 (PADROES.md): a contagem em 15 px, cinza; o Selecionar na cor do app, sem caixa; 1.123.0 (o dono: "padronizar tudo
+   na esquerda, em todos os apps"): o Selecionar à esquerda, a contagem à direita */
 .lsum:not(.sel) { min-height: 40px; }
 .lsum:not(.sel) > .btn.peq { min-height: 40px; padding: 0 2px; border: 0; background: none; box-shadow: none; color: var(--accent-text); font: 600 15px var(--font); gap: 6px; }
 .lsum:not(.sel) > .btn.peq .ic-s { width: 18px; height: 18px; }

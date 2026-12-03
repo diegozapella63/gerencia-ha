@@ -1429,7 +1429,8 @@ class TestSelecionar(Caixa):
 
     def test_alterar_a_categoria_e_a_situacao_de_varios_com_desfazer(self):
         self.caixa(lancamentos=[PADARIA, MERC, NET, FREELA], recorrencias=[LUZ])
-        self.assertEqual(self.texto('.lsum'), "5 lançamentos\nSelecionar", "com o fixo do mês")
+        # 1.123.0 (o dono: "padronizar tudo na esquerda, em todos os apps"): o Selecionar primeiro, a contagem à direita
+        self.assertEqual(self.texto('.lsum'), "Selecionar\n5 lançamentos", "com o fixo do mês")
         self.comecar()
         self.assertEqual(self.texto('.lsum .sel-n'), "Selecionar")
         self.assertEqual(self.conta('.selbar [disabled]'), 2, "Apagar e Alterar só com algum marcado")
