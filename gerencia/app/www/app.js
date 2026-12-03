@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.121.2';
+const VERSAO = '1.122.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -1046,7 +1046,7 @@ const iconeApp = () => `<svg class="app-ic" viewBox="0 0 32 32" aria-hidden="tru
 const ICONE_TELA = { Agora: 'clock', Caixa: 'fluxo', Investimentos: 'trend', Mais: 'dots', Bancos: 'bank', Invest: 'trend', 'Benefícios': 'gift', 'Configurações': 'sliders', Sobre: 'info' };
 function cabecalho(titulo, acoes = '', status = null, volta = false) {
   const [cls, txt] = status || syncInfo();
-  return `<header class="cab"><div class="cab-topo"><p class="eyebrow"><span class="brand">${iconeApp()}Gerenc<span>IA</span></span>${S.usuario ? `<span class="eb-sep"> · </span>Olá, ${esc(S.usuario.split(' ')[0])}` : ''}</p>${botaoChat()}${botaoFalar()}</div>
+  return `<header class="cab"><div class="cab-topo"><p class="eyebrow"><button type="button" class="brand marca" data-a="tab" data-v="inicio" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${iconeApp()}Gerenc<span>IA</span></button>${S.usuario ? `<span class="eb-sep"> · </span>Olá, ${esc(S.usuario.split(' ')[0])}` : ''}</p>${botaoChat()}${botaoFalar()}</div>
     ${volta ? `<button class="uplink" data-a="mais-volta">${ic('chevL', 'ic-s')}Mais</button>` : ''}
     ${titulo || acoes ? `<div class="cab-linha"><h1>${ICONE_TELA[titulo] ? `<span class="mais-ic" aria-hidden="true">${ic(ICONE_TELA[titulo])}</span>` : ''}${titulo}</h1>${acoes}</div>` : ''}${acoesTopo(acoes)}</header>
     ${status === null && cls === 'erro' ? `<p class="sync ${cls}"><span class="dot" aria-hidden="true"></span><span>${txt}</span></p>` : ''}`;
@@ -7386,7 +7386,7 @@ function pintarLado() {
   const noRel = tab === 'mais' && maisTela() === 'relatorio';
   const link = (k, n, i, extra = '') => `<button class="side-link" data-a="tab" data-v="${k}" data-caminho="/${k === 'inicio' ? 'agora' : k}"${tab === k && !(k === 'investimentos' && itemAberto) && !(k === 'mais' && noRel) ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${extra}</button>`;
   const nAtr = temCaixa() ? memo('nAtr', () => { avisosCaixa(hoje()); return S.nAtrasadas || 0; }) : 0;
-  let h = `<div class="side-brand">${iconeApp()}Gerenc<span>IA</span></div><nav class="side-nav" aria-label="Seções">
+  let h = `<button type="button" class="side-brand marca" data-a="tab" data-v="inicio" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${iconeApp()}Gerenc<span>IA</span></button><nav class="side-nav" aria-label="Seções">
     ${link('inicio', 'Agora', 'clock')}
     ${d.investimentos.length ? `<button class="side-link" data-a="buscar" data-caminho="/buscar">${ic('search')}<span>Buscar</span><kbd aria-hidden="true">/</kbd></button>` : ''}
     ${link('caixa', 'Caixa', 'fluxo', nAtr ? `<span class="side-badge" title="${plural(nAtr, 'conta atrasada', 'contas atrasadas')}">${nAtr}</span>` : '')}

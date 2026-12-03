@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.122.0
+
+- Tocar no ícone ou no nome do app, no alto ou na barra lateral, leva ao **Agora**.
+- As escolhas em botões (Saída, Entrada, as abas, o Agrupar por, o Tema) têm a borda, como as outras escolhas; a marcada fica cheia na cor do app.
+- As grades de escolhas vão até a borda do campo.
+
 ## 1.121.2
 
 - Nada muda na tela: o app acha o nome da máquina de um jeito que também funciona fora do Linux (os testes no computador).

@@ -52,7 +52,7 @@ class TelaChat(Tela):
 class TestBotao(TelaChat):
     def test_ao_lado_do_microfone(self):
         self.abrir()
-        self.assertEqual([b.get_attribute("data-a") for b in self.pg.locator(".cab-topo button").all()], ["chat", "falar"])
+        self.assertEqual([b.get_attribute("data-a") for b in self.pg.locator(".cab-topo button:not(.marca)").all()], ["chat", "falar"])  # 1.122.0: a marca do alto é um botão
 
     def test_em_todas_as_abas(self):
         self.abrir()
