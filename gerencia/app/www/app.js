@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.124.0';
+const VERSAO = '1.125.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -1057,7 +1057,7 @@ function acoesTopo(acoes) {
   const olho = /data-a="olho"/.test(acoes)
     ? `<button class="icbtn" data-a="olho" aria-label="${S.oculto ? 'Mostrar' : 'Esconder'} valores" title="${S.oculto ? 'Mostrar' : 'Esconder'} valores">${ic(S.oculto ? 'eyeOff' : 'eye')}</button>` : '';
   const v = S.ui.tab === 'investimentos' ? 'invest' : 'caixa';
-  return `<div class="top-acts">${botaoChat()}${botaoFalar()}${olho}<button class="btn" data-a="ia" data-v="${v}">${ic('ia', 'ic-s')}Ler com IA</button>
+  return `<div class="top-acts">${botaoChat()}${botaoFalar()}${olho}<button class="btn" data-a="ia" data-v="${v}" aria-label="Ler com IA" title="Ler com IA">${ic('ia', 'ic-s')}<span class="top-lbl">Ler com IA</span></button>
     <button class="btn nova" data-a="novo">${ic('plus', 'ic-s')}Adicionar</button></div>`;
 }
 

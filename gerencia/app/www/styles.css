@@ -1201,7 +1201,11 @@ button.side-brand.marca { display: block; width: 100%; }
 
   /* cabeçalho: o nome do app fica na barra lateral ("Olá, Davi" continua); as ações no alto à direita */
   .eyebrow .brand, .eyebrow .eb-sep { display: none; }
-  .cab { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; align-items: start; }
+  /* 1.125.0 (o dono: "deixar o cabeçalho dos outros apps igual do correria, onde ele se adequa ao tamanho da tela, do
+     zoom"): o Olá e o título numa coluna, do tamanho deles; os botões no resto, à direita. Sem lugar para os nomes (a tela
+     estreita, o zoom), os botões ficam só com o ícone; sem lugar nem assim, vão para a linha de baixo. Nunca por cima do título. */
+  /* os botões ficam com o lugar deles só com o ícone (280 px): um título comprido quebra a linha */
+  .cab { display: grid; grid-template-columns: minmax(0, max-content) minmax(280px, 1fr); column-gap: 20px; align-items: start; }
   .cab-topo { grid-column: 1; grid-row: 1; min-height: 18px; }
   .cab-linha { grid-column: 1; grid-row: 2; }
   .cab > .uplink { grid-column: 1; grid-row: 2; justify-self: start; }
@@ -1209,13 +1213,18 @@ button.side-brand.marca { display: block; width: 100%; }
   .cab:has(> .uplink) > .top-acts { grid-row: 1 / span 3; }
   .cab-topo > .mic-top, .cab-linha > .icbtn { display: none; }
   .cab h1 { margin-top: 8px; font-size: 46px; }
-  .top-acts { grid-column: 2; grid-row: 1 / span 2; display: flex; align-items: center; gap: 8px; }
+  .top-acts { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; min-width: 0; container-type: inline-size; }
   .top-acts .btn { min-height: 40px; padding: 0 16px; border-radius: 10px; }
   .top-acts .btn:not(.pri):not(.nova) { background: transparent; }
   .top-acts .mic-top { margin: 0; width: 40px; height: 40px; }
   /* 1.111.0 (o PADROES.md; o dono: "em tela grande os botões lá de cima com labels"): o Conversar e o Falar com o nome */
   .top-acts .mic-top { display: inline-flex; align-items: center; gap: 8px; width: auto; height: 44px; padding: 0 16px 0 12px; border-radius: 10px; font-size: 14px; font-weight: 600; }
-  .top-acts .mic-top .top-lbl { display: inline; }
+  .top-acts .mic-top .top-lbl, .top-acts .btn .top-lbl { display: inline; }
+  @container (max-width: 560px) {
+    .top-acts .mic-top .top-lbl, .top-acts .btn[data-a="ia"] .top-lbl { display: none; }
+    .top-acts .mic-top { width: 44px; padding: 0; justify-content: center; border-radius: 50%; }
+    .top-acts .btn[data-a="ia"] { width: 44px; min-height: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 50%; }
+  }
   /* a Conversa na lateral direita, da altura da tela (o dono: "o botão de conversar deve abrir na lateral") */
   .folha.folha-chat { left: auto; right: 0; top: 0; bottom: 0; width: 440px; max-width: 440px; height: auto !important; max-height: none; margin: 0; border-radius: 0; border-left: 1px solid var(--line); transform: translateX(32px); }
   .folha.folha-chat.on { transform: none; }
