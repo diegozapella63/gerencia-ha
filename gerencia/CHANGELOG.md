@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.124.0
+
+- No Caixa › Lançamentos, o **Selecionar** volta para a direita da linha da contagem, como era. No Selecionar, a marca de cada lançamento fica na ponta esquerda da linha, antes da inicial, o mesmo lugar em todos os apps (antes ficava no fim, no lugar do círculo de pagar).
+
 ## 1.123.0
 
 - No Caixa › Lançamentos, o **Selecionar** fica à esquerda da linha da contagem, como em todos os apps, e a contagem vai para a direita.

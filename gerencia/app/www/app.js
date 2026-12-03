@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.123.0';
+const VERSAO = '1.124.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -2170,7 +2170,7 @@ function selLanc(lista, visiveis) {
   if (!LS) {
     LSEL_TIPO = '';
     const n = lista.filter(l => !l.desconto).length;
-    return { cab: lista.some(podeSel) ? `<div class="lsum"><button class="btn peq" data-a="lsel-comecar">${ic('list-checks', 'ic-s')}Selecionar</button><span>${plural(n, 'lançamento', 'lançamentos')}</span></div>` : '', pe: '' };
+    return { cab: lista.some(podeSel) ? `<div class="lsum"><span>${plural(n, 'lançamento', 'lançamentos')}</span><button class="btn peq" data-a="lsel-comecar">${ic('list-checks', 'ic-s')}Selecionar</button></div>` : '', pe: '' };
   }
   const daLista = new Map(lista.filter(podeSel).map(l => [l.id, l]));
   for (const id of [...LS]) if (!daLista.has(id)) LS.delete(id);
@@ -2287,11 +2287,14 @@ function linhaLanc(l, dentroFatura, op = {}) {
   const baixa = !dentroFatura && !l.desconto && !l.vinculo && !l.ajuste;
   const verbo = rec ? 'Recebi' : apo ? 'Apliquei' : 'Paguei', feito = rec ? 'Recebido' : apo ? 'Aplicado' : 'Pago';
   const LS = S.lsel, pode = LS && podeSel(l) && (!LSEL_TIPO || l.tipo === LSEL_TIPO), on = pode && LS.has(l.id);
-  const marca = LS ? (pode ? `<span class="lmarca${on ? ' on' : ''}" aria-hidden="true">${ic('check')}</span>` : '')
+  // 1.124.0 (o dono: "o check de seleção de cada linha fique em um lugar só na esquerda"): a marca do Selecionar é o
+  // primeiro da linha, antes da inicial; fora da seleção, o visto da baixa continua no fim
+  const selMarca = LS && pode ? `<span class="lmarca${on ? ' on' : ''}" aria-hidden="true">${ic('check')}</span>` : '';
+  const marca = LS ? ''
     : !baixa ? '' : l.pago ? `<span class="visto on" role="img" aria-label="${feito}" title="${feito}">${ic('check')}</span>`
     : `<button class="visto${atras ? ' atras' : ''}" data-a="lanc-pagar" data-id="${esc(l.id)}" aria-label="${verbo}: ${esc(l.descricao)}" title="${verbo}">${ic('check')}</button>`;
   const acao = !LS ? 'data-a="lanc"' : pode ? `data-a="lsel-marcar" aria-pressed="${on}"` : 'aria-disabled="true"';
-  return `<div class="lanc${dentroFatura === true ? ' sub' : ''}${baixa && l.pago ? ' feito' : ''}${LS && !pode ? ' fora' : ''}${on ? ' marcado' : ''}" ${acao} data-id="${esc(l.id)}" role="button" tabindex="0">
+  return `<div class="lanc${dentroFatura === true ? ' sub' : ''}${baixa && l.pago ? ' feito' : ''}${LS && !pode ? ' fora' : ''}${on ? ' marcado' : ''}" ${acao} data-id="${esc(l.id)}" role="button" tabindex="0">${selMarca}
     <span class="ini${apo ? ' apo' : ''}" style="--c:${corCat(l)}">${apo ? ic('wallet') : esc((l.descricao || '?').slice(0, 1).toUpperCase())}</span>
     <span class="lanc-t"><b>${esc(l.descricao)}</b><span>${esc([quando, op.semCat ? '' : nomeCat, conta, ...extras].filter(Boolean).join(' · '))}</span></span>
     <span class="lanc-d"><b class="${rec ? 'ent' : 'sai'}">${rec ? '+' : '−'} ${brl(+l.valor || 0)}</b>${estado}</span>${marca}
