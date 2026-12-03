@@ -1203,7 +1203,8 @@ button.side-brand.marca { display: block; width: 100%; }
     padding: 22px 14px 18px; overflow-y: auto; border-right: 1px solid var(--line); background: var(--bg);
   }
   #nav { display: none; }
-  #app { max-width: 1040px; padding: 28px 40px 72px; }
+  /* 1.126.0 (o dono: "quero que a tela inteira se adeque a tela do notebook, igual o correria faz"; "os outros ficam presos e sobram os lados"): a tela na largura toda, como a Conversa do CorrerIA */
+  #app { max-width: none; padding: 28px 40px 72px; }
 
   /* cabeçalho: o nome do app fica na barra lateral ("Olá, Davi" continua); as ações no alto à direita */
   .eyebrow .brand, .eyebrow .eb-sep { display: none; }
@@ -1295,7 +1296,6 @@ button.side-brand.marca { display: block; width: 100%; }
   .flap { max-width: 116px; height: min(150px, calc(100cqw / var(--n) * 1.5)); font-size: min(116px, calc(100cqw / var(--n) * 1.18)); }
 }
 @media (min-width: 1500px) {
-  #app { max-width: 1320px; }
   .inv-lista { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ini-g { gap: 0 48px; }
   .cx-duas { gap: 0 48px; }
@@ -2737,7 +2737,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.125.0';
+const VERSAO = '1.126.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
