@@ -921,7 +921,7 @@ class TestConferirInvestimentos(TelaIA):
         cdb = next(i for i in invs if i["id"] == "cdb-azul")
         self.assertEqual((cdb["valor"], cdb["data_valor"]), (1250, "2026-11-02"))
         self.assertEqual(self.aviso(), "1 investimento pela IA")
-        self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.invModo]"), ["investimentos", "carteira"], "mostra a Carteira")
+        self.assertEqual(self.js("T.S.ui.tab"), "investimentos", "mostra os Investimentos")
 
     def test_novo_cria_o_investimento_e_o_banco_que_faltava(self):
         self.abrir(self.DADOS)

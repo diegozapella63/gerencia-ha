@@ -1,0 +1,175 @@
+"""1.127.0: os pedidos do dono desta versão, na tela (dados inventados: Ana, Beto, Banco Azul...).
+
+- "a parte de carteira, evolução, são menus… fazer nesse modelo de opções com opção de retrair e de claro, abrir tudo e
+  fechar tudo": a Carteira, a Evolução e a Divisão são seções que fecham, com o Abrir tudo ao lado do Procurar;
+- "deve ficar dentro do grupo de filtros": o Ocultar bens e imóveis dentro do Filtros;
+- "na aba invest: opção de procurar e de abrir tudo/fechar tudo, aba caixa a mesma coisa, aba bancos a mesma coisa":
+  Mais › Bancos, Caixa, Invest e Benefícios com o Procurar e o Abrir tudo;
+- "ler com IA na mesma cor do tema"; "borda colada com o titulo"; "texto e icone na mesma linha";
+- o Relatório: "criar a parte de filtros igual o padrão das outras telas"; "o baixar pdf deve ficar do lado".
+"""
+import unittest
+
+from tests.tela_base import base, BANCOS
+from tests.test_tela_invest import _TelaInvest, INVS, BENS
+
+
+class TestInvestSecoes(_TelaInvest):
+    def test_carteira_evolucao_e_divisao_sao_secoes_que_fecham(self):
+        self.invest(bens=BENS)
+        self.assertEqual(self.conta('#app [data-a="inv-modo"]'), 0, "sem o menu Carteira | Evolução | Divisão")
+        ids = self.js("[...document.querySelectorAll('#app section.card.inv-sec')].map(c => c.id)")
+        self.assertEqual(ids, ["inv-carteira", "inv-evolucao", "inv-divisao"])
+        # o Abrir tudo à direita do Procurar
+        dt = '#app .inv-busca-linha > .dobrar-tudo'
+        self.assertEqual(self.conta('#app .inv-busca-linha > .inv-busca'), 1)
+        self.pg.wait_for_function("() => { const b = document.querySelector('#app .inv-busca-linha > .dobrar-tudo'); return b && !b.hidden; }")
+        self.assertEqual(self.texto(dt), "Fechar tudo")
+        self.clicar(dt)
+        self.assertEqual(self.js("[...document.querySelectorAll('#app .card.inv-sec')].map(c => c.classList.contains('fechada'))"), [True, True, True])
+        self.pg.wait_for_function("() => document.querySelector('#app .inv-busca-linha > .dobrar-tudo').textContent.includes('Abrir tudo')")
+        # aberta de novo, a Evolução desenha o gráfico
+        self.clicar('#inv-evolucao > .rot')
+        self.assertFalse(self.js("document.getElementById('inv-evolucao').classList.contains('fechada')"))
+        self.assertGreater(self.js("document.querySelectorAll('#ch-evo *').length"), 0, "o gráfico desenhado depois de abrir")
+        self.clicar(dt)
+        self.clicar(dt)
+
+    def test_ocultar_bens_dentro_do_filtros(self):
+        self.invest(bens=BENS)
+        self.assertEqual(self.conta('#app .card.alto-lista .filtros-corpo > .sem-bens'), 1)
+        self.assertEqual(self.conta('#app .sem-bens'), 1, "só dentro do Filtros")
+        self.assertGreater(self.conta('#app #inv-carteira .inv-ro'), 0, "os bens na Carteira")
+        self.clicar('#app .sem-bens [role="switch"]')
+        self.assertTrue(self.js("T.S.ui.gSemBens"))
+        self.assertEqual(self.conta('#app #inv-carteira .inv-ro'), 0, "ligado, os bens saem também da Carteira")
+        self.clicar('#filtros-invest')
+        self.assertIn("Sem bens", self.texto('#app .alto-lista .agrupar-val'))
+        self.clicar('#filtros-invest')
+        self.clicar('#app .sem-bens [role="switch"]')
+
+    def test_filtros_cabem_no_celular(self):
+        self.invest(bens=BENS)
+        largos = self.js("""(() => { const card = document.querySelector('#app .card.alto-lista'); const R = card.getBoundingClientRect().right;
+          return [...card.querySelectorAll('.filtros-corpo > *, .filtros-corpo .seg, .filtros-corpo .linha-sw')]
+            .filter(e => e.getBoundingClientRect().right > R + 0.5).map(e => e.className); })()""")
+        self.assertEqual(largos, [])
+        self.assertLessEqual(self.js("document.documentElement.scrollWidth"), 390)
+        # os bancos, que rolam, começam alinhados com os botões de cima
+        self.assertEqual(self.js("Math.round(document.querySelector('#app .filtros-corpo .chips.rola > .chip').getBoundingClientRect().left)"),
+                         self.js("Math.round(document.querySelector('#app .filtros-corpo .seg').getBoundingClientRect().left)"))
+
+
+class TestMaisProcurar(_TelaInvest):
+    def test_bancos_caixa_invest_e_beneficios_com_procurar_e_abrir_tudo(self):
+        for tela in ("bancos", "caixa", "invest", "beneficios"):
+            self.abrir(base(bancos=BANCOS, investimentos=INVS))
+            self.ir_mais(tela)
+            self.assertEqual(self.conta(f'#app .busca-linha input[data-busca="mais-{tela}"]'), 1, tela)
+            self.assertEqual(self.pg.get_attribute(f'#app input[data-busca="mais-{tela}"]', "placeholder"), "Procurar")
+            self.assertEqual(self.conta('#app .busca-linha > .dobrar-tudo'), 1, tela)
+
+    def test_procurar_esconde_o_que_nao_casa(self):
+        self.abrir(base(bancos=BANCOS, investimentos=INVS))
+        self.ir_mais("bancos")
+        self.preencher('#app input[data-busca="mais-bancos"]', "verde")
+        vis = self.js("[...document.querySelectorAll('#app .banco-row')].filter(r => !r.hidden).map(r => r.textContent)")
+        self.assertTrue(vis and all("Verde" in t for t in vis), vis)
+        self.preencher('#app input[data-busca="mais-bancos"]', "zzzz")
+        self.assertFalse(self.js("document.querySelector('#app [data-busca-nada=\"mais-bancos\"]').hidden"), "diz quando nada casa")
+        self.preencher('#app input[data-busca="mais-bancos"]', "")
+        self.assertTrue(self.js("[...document.querySelectorAll('#app .banco-row')].every(r => !r.hidden)"))
+
+    def test_caixa_fecha_tudo(self):
+        self.abrir(base(bancos=BANCOS, investimentos=INVS))
+        self.ir_mais("caixa")
+        self.pg.wait_for_function("() => { const b = document.querySelector('#app .busca-linha > .dobrar-tudo'); return b && !b.hidden; }")
+        self.clicar('#app .busca-linha > .dobrar-tudo')
+        self.assertTrue(self.js("[...document.querySelectorAll('#app .mais-painel > section.card')].every(c => c.classList.contains('fechada'))"))
+        self.clicar('#app .busca-linha > .dobrar-tudo')
+
+
+class TestAltoECampos(_TelaInvest):
+    def test_ler_com_ia_na_cor_do_app_e_o_respiro_do_titulo(self):
+        self.abrir(base(bancos=BANCOS, investimentos=INVS))
+        self.ir("caixa")
+        ia = '#app .top-acts [data-a="ia"]'
+        if self.conta(ia):
+            self.assertIn("mic-top", self.pg.get_attribute(ia, "class"))
+            self.assertEqual(self.js("getComputedStyle(document.querySelector(a)).backgroundColor", ia),
+                             self.js("getComputedStyle(document.querySelector('#app .top-acts [data-a=\"chat\"], #app .top-acts .mic-top')).backgroundColor"))
+        self.assertGreaterEqual(self.js("parseFloat(getComputedStyle(document.querySelector('#app header.cab')).marginBottom)"), 14)
+
+    def test_rotulo_do_campo_com_o_icone_na_mesma_linha(self):
+        self.abrir(base(bancos=BANCOS, investimentos=INVS))
+        self.js("""(() => { const d = document.createElement('div'); d.className = 'campo'; d.id = 'campo-teste';
+          d.innerHTML = '<b><svg class="ic-s" width="18" height="18"></svg>Cidade ou distribuidora com um nome comprido</b>';
+          document.getElementById('app').appendChild(d); return true; })()""")
+        self.assertEqual(self.js("getComputedStyle(document.querySelector('#campo-teste > b')).display"), "flex")
+
+
+class TestRelatorioFiltros(_TelaInvest):
+    def relatorio(self):
+        self.abrir(base(bancos=BANCOS, investimentos=INVS))
+        if self.LARGURA >= 1000:  # no computador, o Relatório fica na barra lateral
+            self.clicar('#lado .side-link[data-v="relatorio"]')
+        else:
+            self.ir_mais("relatorio")
+
+    def test_filtros_num_cartao_e_o_pdf_embaixo_no_celular(self):
+        self.relatorio()
+        self.assertEqual(self.conta('#app .rel-tools > .card.alto-lista > .agrupar.filtros .filtros-corpo > .seg.rel-quem'), 1)
+        self.assertEqual(self.textos('#app .rel-quem button'), ["Todos", "Meus", "De terceiros"])
+        self.assertEqual(self.conta('#app .rel-quem button svg'), 3, "cada escolha com o ícone")
+        card = self.js("(() => { const r = document.querySelector('#app .rel-tools > .card').getBoundingClientRect(); return [r.left, r.right, r.bottom]; })()")
+        pdf = self.js("(() => { const r = document.querySelector('#app [data-a=\"rel-pdf\"]').getBoundingClientRect(); return [r.left, r.right, r.top]; })()")
+        self.assertAlmostEqual(pdf[0], card[0], delta=1)
+        self.assertAlmostEqual(pdf[1], card[1], delta=1)
+        self.assertGreaterEqual(pdf[2], card[2], "no celular, o Baixar PDF embaixo do Filtros")
+        # fechado, o escolhido ao lado do nome
+        self.clicar('#app [data-a="rel-quem"][data-v="meus"]')
+        self.clicar('#filtros-relatorio')
+        self.assertEqual(self.texto('#app .rel-tools .agrupar-val'), "· Meus")
+        self.clicar('#filtros-relatorio')
+
+
+class TestRelatorioComputador(TestRelatorioFiltros):
+    LARGURA = 1400
+    ALTURA = 900
+
+    def test_filtros_num_cartao_e_o_pdf_embaixo_no_celular(self):  # noqa: D102 (no computador, é o teste de baixo)
+        pass
+
+    def test_no_computador_o_pdf_ao_lado(self):
+        self.relatorio()
+        card = self.js("(() => { const r = document.querySelector('#app .rel-tools > .card').getBoundingClientRect(); return [r.right, r.top]; })()")
+        pdf = self.js("(() => { const r = document.querySelector('#app [data-a=\"rel-pdf\"]').getBoundingClientRect(); return [r.left, r.top, r.width]; })()")
+        self.assertGreater(pdf[0], card[0], "à direita do Filtros")
+        self.assertAlmostEqual(pdf[1], card[1], delta=1)
+        self.assertAlmostEqual(pdf[2], 280, delta=1)
+
+
+class TestAltoMesmaAltura(_TelaInvest):
+    """o dono, com o print do alto: "os botoes tem tamanhos diferentes (altura diferente)"."""
+    LARGURA = 1400
+    ALTURA = 900
+
+    def test_todo_botao_do_alto_com_50_px(self):
+        self.abrir(base(bancos=BANCOS, investimentos=INVS))
+        for tela in ("caixa", "investimentos"):
+            self.clicar(f'#lado .side-link[data-v="{tela}"]')  # no computador, pela barra lateral
+            alt = self.js("[...document.querySelectorAll('#app .top-acts > *')].filter(b => b.offsetParent).map(b => Math.round(b.getBoundingClientRect().height))")
+            self.assertGreaterEqual(len(alt), 3, tela)
+            self.assertEqual(set(alt), {50}, tela)
+            letras = self.js("[...document.querySelectorAll('#app .top-acts .top-lbl, #app .top-acts .btn.nova')].filter(b => b.offsetParent).map(b => getComputedStyle(b).fontSize + ' ' + getComputedStyle(b).fontWeight)")
+            self.assertEqual(set(letras), {"14px 600"}, tela)
+
+    def test_filtro_do_relatorio_do_mesmo_tamanho(self):
+        self.abrir(base(bancos=BANCOS, investimentos=INVS))
+        self.clicar('#lado .side-link[data-v="relatorio"]')
+        larg = self.js("[...document.querySelectorAll('#app .rel-quem button')].map(b => Math.round(b.getBoundingClientRect().width))")
+        self.assertEqual(len(set(larg)), 1, larg)
+
+
+if __name__ == "__main__":
+    unittest.main()

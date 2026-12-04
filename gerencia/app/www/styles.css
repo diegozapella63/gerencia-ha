@@ -1640,6 +1640,16 @@ input[readonly] { opacity: .8; }
 .seg.temas button .ic { width: 18px; height: 18px; flex: none; }
 @media (max-width: 380px) { .seg.temas button .ic { display: none; } }
 @media (min-width: 1000px) { .top-acts .btn { min-height: var(--altura); } }
+/* 1.127.0 (o dono, com o print do alto: "os botoes tem tamanhos diferentes (altura diferente)"): no computador, todo botão
+   do alto (o Conversar, o Falar, o Ler com IA, o olho) com os 50 px do Adicionar, também redondos sem o nome, e o nome
+   de todos com a mesma letra */
+@media (min-width: 1000px) {
+  .top-acts .mic-top, .top-acts .icbtn { height: 50px; min-width: 50px; }
+  .top-acts .icbtn { width: 50px; }
+  .top-acts .btn.nova { font-size: 14px; }
+}
+/* 1.127.0: o Todos, o Meus e o De terceiros do Relatório do mesmo tamanho */
+.seg.rel-quem { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .chips:not(.rola) > .chip { padding-top: 6px; padding-bottom: 6px; }
 .folha-pe .btn { padding-top: 0; padding-bottom: 0; }
 .pref.grande { min-height: var(--altura); }
@@ -1681,7 +1691,9 @@ input[readonly] { opacity: .8; }
 .mes-nome { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .mes-nome .ic-s { color: var(--accent-text); }
 .chips:not(.rola) > .chip .ic-s { flex: none; }
-.chips.c4 > .chip:has(> .ic-s), .chips.c5 > .chip:has(> .ic-s) { flex-direction: column; gap: 3px; }
+.chips.c4 > .chip:has(> .ic-s), .chips.c5 > .chip:has(> .ic-s) { flex-direction: column; gap: 2px; padding: 3px 4px; font-size: 13.5px; line-height: 1.15; text-align: center; }
+/* 1.127.0: o Horizonte (1 ano… Outro), agora sempre à vista na Evolução, com os 50 px da família, como as barras de 4+ escolhas */
+.chips.c4 > .chip > .ic-s, .chips.c5 > .chip > .ic-s { width: 16px; height: 16px; }
 /* três escolhas lado a lado (Toda semana, A cada 15 dias, Todo mês): o ícone ao lado e o texto em até duas linhas, para caber */
 #op-dicas .op-freq button { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 5px; padding: 4px 6px; font-size: 14px; line-height: 1.15; white-space: normal; text-align: left; }
 #op-dicas .op-freq button > .ic-s { flex: none; width: 16px; height: 16px; }
@@ -1899,11 +1911,13 @@ html:not([data-foco="teclado"]) :has(> input:focus-visible) { outline: none !imp
 /* 1.120.0 (o dono: "pq o relatório do inventaria trás e deixa o menu lateral…"; "Igual ao InventarIA"): a tela do Relatório
    de patrimônio, como a do InventarIA: o De quem, o Detalhar e o Baixar PDF em cima e, embaixo, o relatório (#rel-corpo);
    no computador, o Relatório fica na barra lateral e sai do Mais */
-.rel-tools { display: grid; gap: 10px; margin: 6px 0 0; max-width: 560px; }
+/* 1.127.0: o Filtros num cartão (o De quem e o Detalhar) e o Baixar PDF: embaixo no celular, ao lado no computador */
+.rel-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; }
+.rel-tools > .card.alto-lista { margin: 0; }
 .rel-tools .seg { margin: 0; }
-.rel-tools .seg button { flex: 1; }
-.rel-tools .rel-det { padding: 4px 2px; }
+.rel-tools .rel-det { padding: 10px 0 2px; }
 .rel-tools .btn { justify-content: center; text-decoration: none; }
+@media (min-width: 1000px) { .rel-tools { grid-template-columns: minmax(0, 1fr) 280px; align-items: start; } }
 .rel-corpo { display: block; margin-top: 14px; }
 @media (min-width: 1000px) { .menu-list > li.na-lateral { display: none; } }
 /* 1.121.0 («Adicionar pelo CorrerIA»: ?novo=<tipo>&janela=1, o html[data-janela] do app.js): só a janela de cadastro, na
@@ -1917,3 +1931,27 @@ html[data-janela] .folha {
   border-radius: 0; box-shadow: none; opacity: 1; transform: none; transition: none;
 }
 html[data-janela] #toast { left: 50%; }
+
+/* 1.127.0 (o dono: "borda colada com o titulo ali, ajustar"; "as bordas entre titulo e procurar estão feias"): um respiro entre o
+   título da tela e o que vem embaixo */
+header.cab { margin-bottom: 14px; }
+@media (min-width: 1000px) { header.cab { margin-bottom: 18px; } }
+/* 1.127.0 (o dono: "texto e icone na mesma linha"): o ícone e o nome de um campo na mesma linha */
+.campo > b:has(> svg) { display: flex; align-items: center; gap: 8px; }
+/* 1.127.0: a Carteira, a Evolução e a Divisão são seções; os gráficos dentro delas, sem outro cartão em volta */
+.inv-busca-linha > .inv-busca { flex: 1; min-width: 0; margin: 0; }
+.card.inv-sec { margin-bottom: 14px; }
+.card.inv-sec > .rot > b { margin-left: auto; font: 600 19px/1 var(--font-d); white-space: nowrap; }
+.card.inv-sec .graf-card { border: 0; padding: 4px 0 0; margin-bottom: 8px; background: none; }
+/* a Ver tabela por ano dentro da seção: sem o cartão de dentro (o recuo duplo fazia a tabela rolar para o lado) */
+.card.inv-sec details.card { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 14px 0 0; background: none; box-shadow: none; }
+.card.inv-sec > .vazio { padding: 18px 0 8px; }
+/* num celular bem estreito, o recuo de antes dos gráficos (14 px), para os meses dos Vencimentos caberem */
+@media (max-width: 360px) { .card.inv-sec { padding-left: 14px; padding-right: 14px; } }
+/* sozinho (o Cadastrar aporte), o botão na largura do cartão, sem quebrar o texto */
+.card.inv-sec .btns-2 > .btn:only-child { grid-column: 1 / -1; }
+.filtros-corpo > .sem-bens { margin-top: 10px; }
+/* 1.127.0: os filtros do Investimentos dentro do cartão: a coluna não passa da largura dele (o 390 px) e os bancos, que
+   rolam, começam alinhados com os botões de cima */
+.filtros-corpo { grid-template-columns: minmax(0, 1fr); }
+.filtros-corpo > .chips.rola, .filtros-corpo .inv-filtros > .chips.rola { margin: 0 -16px; }

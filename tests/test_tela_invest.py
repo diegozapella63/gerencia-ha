@@ -82,10 +82,17 @@ class _TelaInvest(Tela):
         # sem as animações (janela que sobe, plaquinhas): o Playwright não precisa esperar cada clique "parar de mexer"
         cls.pg.add_style_tag(content="*, *::before, *::after { transition: none !important; animation: none !important; }")
 
+    # 1.127.0: a Carteira, a Evolução e a Divisão são seções da mesma tela; os números (stat) são os da seção em uso
+    sec = "evolucao"
+    ESCOPO = {"tudo": "todos", "meu": "meus", "terc": "terc"}  # o «De quem» dos gráficos é o Filtros
+
     def invest(self, d=None, ui=None, bens=None):
-        """Abre o app na aba Invest."""
+        """Abre o app na aba Invest; ui pode dizer a seção (sec) e o «De quem» dos gráficos (escopo), que viram o Filtros."""
         u = {"tab": "investimentos"}
         u.update(ui or {})
+        self.sec = u.pop("sec", "evolucao")
+        if "escopo" in u:
+            u["filtro"] = self.ESCOPO[u.pop("escopo")]
         self.abrir(d if d is not None else base(bancos=BANCOS, investimentos=INVS), ui=u, bens=bens)
 
     def nomes(self):
@@ -97,7 +104,7 @@ class _TelaInvest(Tela):
 
     def stat(self):
         """Os pares de números (Hoje e Em N anos; Total e Rende por mês): [(rótulo, valor, nota)]."""
-        return [tuple(x) for x in self.js("[...document.querySelectorAll('#app .stat-duo > div')].map(d => "
+        return [tuple(x) for x in self.js(f"[...document.querySelectorAll('#app #inv-{self.sec} .stat-duo > div')].map(d => "
                                           "[d.querySelector('span').textContent, d.querySelector('b').textContent, d.querySelector('small')?.textContent || ''])")]
 
     def comps(self):
@@ -106,7 +113,13 @@ class _TelaInvest(Tela):
                                           "c.querySelector('.sub').textContent, c.querySelector('.vl').firstChild.textContent, c.querySelector('.vl small').textContent])")]
 
     def modo(self, m):
-        self.clicar(f'#app [data-a="inv-modo"][data-v="{m}"]')
+        """Vai à seção (aberta)."""
+        self.sec = m
+        if self.js(f"document.getElementById('inv-{m}').classList.contains('fechada')"):
+            self.clicar(f'#inv-{m} > .rot')
+
+    def escopo(self, e):
+        self.clicar(f'#app [data-a="filtro"][data-v="{self.ESCOPO[e]}"]')
 
     def novo(self, d=None, ui=None):
         """Abre o Novo investimento pelo Adicionar da aba Invest."""
@@ -277,13 +290,11 @@ class TestBusca(_TelaInvest):
         self.preencher("#q", "marco")
         self.assertEqual(self.nomes(), ["LCI Verde"], "a observação também")
 
-    def test_digitar_na_busca_volta_para_a_carteira(self):
-        self.invest(ui={"invModo": "evolucao"})
+    def test_digitar_na_busca_filtra_a_carteira(self):
+        self.invest()
         self.pg.click("#q")
         self.pg.keyboard.type("cdb")
         self.esperar()
-        self.assertEqual(self.js("T.S.ui.invModo"), "carteira")
-        self.assertEqual(self.texto('#app .seg [data-a="inv-modo"].on'), "Carteira")
         self.assertEqual(self.nomes(), ["CDB Azul 2028"])
         self.assertEqual((self.js("document.activeElement.id"), self.pg.input_value("#q")), ("q", "cdb"), "o cursor continua na busca")
 
@@ -309,24 +320,23 @@ class TestBusca(_TelaInvest):
 # ---------------------------------------------------------------------------------------------------------------
 class TestEvolucao(_TelaInvest):
     def test_hoje_de_cada_escopo_bate_com_totais(self):
-        self.invest(base(bancos=BANCOS, investimentos=[CDB, LCI]), ui={"invModo": "evolucao"})
-        self.assertEqual(self.conta('#app [data-k="gEscopo"]'), 0, "sem terceiros, não há escopo para escolher")
-        self.invest(base(bancos=BANCOS, investimentos=INVS_VELHOS), ui={"invModo": "evolucao"})
-        self.assertEqual(self.textos('#app [data-k="gEscopo"]'), ["Tudo", "Só o meu", "De terceiros"])
+        """1.127.0: o «De quem» dos gráficos é o Filtros (Todos, Meus e Terceiros), sem uma escolha só deles."""
+        self.invest(base(bancos=BANCOS, investimentos=INVS_VELHOS))
+        self.assertEqual(self.conta('#app [data-k="gEscopo"]'), 0)
         t = self.js("T.totais()")
         for esc, k in (("tudo", "total"), ("meu", "meu"), ("terc", "terc")):
             with self.subTest(esc):
-                self.clicar(f'#app [data-k="gEscopo"][data-v="{esc}"]')
+                self.escopo(esc)
                 self.assertEqual(self.stat()[0][:2], ("Hoje", brl(t[k], 0)))
 
     def test_em_n_anos_bate_com_a_conta(self):
-        self.invest(base(bancos=BANCOS, investimentos=[PRE]), ui={"invModo": "evolucao", "gAnos": 5})
+        self.invest(base(bancos=BANCOS, investimentos=[PRE]), ui={"sec": "evolucao", "gAnos": 5})
         self.assertEqual(self.stat(), [("Hoje", "R$ 10.000", ""), ("Em 5 anos", brl(10000 * 1.12 ** 5, 0), "+R$ 7.623 de rendimento")])
         self.assertIn("rendimento médio de 12% a.a.", self.texto("#app .nota"))
         self.assertIn("CDI 13,65%, IPCA 4,5%", self.texto("#app .nota"))
 
     def test_horizonte_de_1_2_5_e_10_anos(self):
-        self.invest(base(bancos=BANCOS, investimentos=[PRE]), ui={"invModo": "evolucao"})
+        self.invest(base(bancos=BANCOS, investimentos=[PRE]), ui={"sec": "evolucao"})
         self.assertEqual(self.textos('#app [data-k="gAnos"]'), ["1 ano", "2 anos", "5 anos", "10 anos"])
         for anos, rot in ((1, "Em 1 ano"), (2, "Em 2 anos"), (10, "Em 10 anos")):
             with self.subTest(anos=anos):
@@ -336,7 +346,7 @@ class TestEvolucao(_TelaInvest):
                 self.assertEqual(self.texto('#app [data-k="gAnos"].on'), "1 ano" if anos == 1 else f"{anos} anos")
 
     def test_horizonte_outro(self):
-        self.invest(base(bancos=BANCOS, investimentos=[PRE]), ui={"invModo": "evolucao"})
+        self.invest(base(bancos=BANCOS, investimentos=[PRE]), ui={"sec": "evolucao"})
         self.clicar('#app [data-a="g-anos-outro"]')
         self.assertEqual(self.folha(), "Horizonte da projeção")
         self.assertEqual(self.textos('.folha [data-a="g-anos-pre"]'), ["3 anos", "15 anos", "20 anos", "25 anos", "30 anos", "40 anos"])
@@ -357,7 +367,7 @@ class TestEvolucao(_TelaInvest):
         self.assertEqual(self.ui_guardada().get("gAnos"), 7, "o horizonte fica guardado")
 
     def test_horizonte_outro_fora_de_1_a_50_nao_muda(self):
-        self.invest(base(bancos=BANCOS, investimentos=[PRE]), ui={"invModo": "evolucao", "gAnos": 5})
+        self.invest(base(bancos=BANCOS, investimentos=[PRE]), ui={"sec": "evolucao", "gAnos": 5})
         self.clicar('#app [data-a="g-anos-outro"]')
         for v in ("0", "51", "", "-3"):
             with self.subTest(v=v):
@@ -370,7 +380,7 @@ class TestEvolucao(_TelaInvest):
     def test_descontar_imposto_de_renda(self):
         """CDB de 10.000 a 12% por 1 ano: 1.200 de rendimento, 17,5% de IR (mais de 360 dias) = 10.990. LCI é isenta: 11.200."""
         lci = dict(PRE, id="lci", nome="LCI Prefixada", tipo="lci")
-        self.invest(base(bancos=BANCOS, investimentos=[PRE, lci]), ui={"invModo": "evolucao", "gAnos": 1})
+        self.invest(base(bancos=BANCOS, investimentos=[PRE, lci]), ui={"sec": "evolucao", "gAnos": 1})
         self.assertEqual(self.stat()[1][:2], ("Em 1 ano", "R$ 22.400"))
         self.assertEqual(self.conta('#app [data-k="gIR"].on'), 0, "começa desligado")
         self.clicar('#app [data-k="gIR"]')
@@ -381,39 +391,39 @@ class TestEvolucao(_TelaInvest):
 
     def test_aporte_por_mes_entra_na_projecao_so_do_meu(self):
         ap = {"id": "ap1", "tipo": "despesa", "aporte": True, "descricao": "Aporte", "valor": 500, "dia": 6, "inicio": "2026-01", "categoria": "c-investimentos"}
-        self.invest(base(bancos=BANCOS, investimentos=[PRE, POUP], recorrencias=[ap]), ui={"invModo": "evolucao", "gEscopo": "meu", "gAnos": 1})
+        self.invest(base(bancos=BANCOS, investimentos=[PRE, POUP], recorrencias=[ap]), ui={"sec": "evolucao", "escopo": "meu", "gAnos": 1})
         self.assertEqual(self.textos("#app .aporte-info > *"), ["R$ 500,00", "Todo dia 6."])
         self.assertEqual(self.textos("#app .btns-2 .btn"), ["Mudar o aporte", "Outro aporte"])
         f = 1.12 ** (1 / 12)
         com_aporte = 11200 + 500 * (f ** 12 - 1) / (f - 1)  # 12 aportes de 500 rendendo 12% a.a.
         self.assertEqual(self.stat()[1], ("Em 1 ano", brl(com_aporte, 0), f"+{brl(com_aporte - 16000, 0)} de rendimento"))
         self.assertIn("Investido + aportes", self.texto("#app .leg"))
-        self.clicar('#app [data-k="gEscopo"][data-v="terc"]')
+        self.escopo("terc")
         self.assertIn("Aportes contam só nos seus investimentos.", self.texto("#app .ctrl"))
         self.assertEqual(self.stat()[1][1], brl(1500 * (1 + taxa("poupanca")), 0), "o dinheiro de terceiros sem aporte")
         self.assertNotIn("Investido + aportes", self.texto("#app .leg"))
 
     def test_sem_aporte_oferece_cadastrar(self):
-        self.invest(base(bancos=BANCOS, investimentos=[PRE]), ui={"invModo": "evolucao"})
+        self.invest(base(bancos=BANCOS, investimentos=[PRE]), ui={"sec": "evolucao"})
         self.assertIn("Nenhum. Cadastre uma conta a pagar do tipo Aporte, todo mês.", self.texto("#app .ctrl"))
         self.clicar('#app [data-a="aporte-novo"]')
         self.assertEqual(self.folha(), "Novo aporte")
 
     def test_grafico_desenha_as_linhas_e_a_legenda(self):
-        self.invest(base(bancos=BANCOS, investimentos=[PRE]), ui={"invModo": "evolucao"})
+        self.invest(base(bancos=BANCOS, investimentos=[PRE]), ui={"sec": "evolucao"})
         classes = lambda: self.js("[...document.querySelectorAll('#ch-evo svg path')].map(p => p.getAttribute('class'))")
         self.assertEqual(classes(), ["a-proj", "l-apl", "l-real", "l-proj"])
         self.assertEqual(self.textos("#app .leg span"), ["Projetado", "Valor investido", "Em dinheiro de hoje"])
         self.assertEqual(self.js("document.querySelector('#ch-evo svg').getAttribute('width') == document.querySelector('#ch-evo').clientWidth"), True,
                          "o gráfico ocupa a largura do cartão")
         hist = [{"d": "2026-05-04", "total": 8000, "meu": 8000, "terceiros": 0}, {"d": "2026-08-03", "total": 9000, "meu": 9000, "terceiros": 0}]
-        self.invest(base(bancos=BANCOS, investimentos=[PRE], historico=hist), ui={"invModo": "evolucao"})
+        self.invest(base(bancos=BANCOS, investimentos=[PRE], historico=hist), ui={"sec": "evolucao"})
         self.assertIn("l-hist", classes(), "a linha do que foi registrado")
         self.assertIn("hoje", self.js("[...document.querySelectorAll('#ch-evo svg text')].map(t => t.textContent)"))
         self.assertEqual(self.textos("#app .leg span")[0], "Registrado")
 
     def test_tocar_no_grafico_mostra_os_valores(self):
-        self.invest(base(bancos=BANCOS, investimentos=[PRE]), ui={"invModo": "evolucao", "gAnos": 5})
+        self.invest(base(bancos=BANCOS, investimentos=[PRE]), ui={"sec": "evolucao", "gAnos": 5})
         svg = self.pg.locator("#ch-evo svg")
         w = svg.bounding_box()["width"]
         svg.click(position={"x": w - 11, "y": 100})
@@ -423,7 +433,7 @@ class TestEvolucao(_TelaInvest):
         self.assertEqual(self.texto("#ch-evo .tip").split("\n")[:3], ["Hoje", "R$ 10.000", "Projetado"])
 
     def test_tabela_por_ano(self):
-        self.invest(base(bancos=BANCOS, investimentos=[PRE]), ui={"invModo": "evolucao", "gAnos": 5})
+        self.invest(base(bancos=BANCOS, investimentos=[PRE]), ui={"sec": "evolucao", "gAnos": 5})
         self.clicar("#app details.card summary")
         self.assertEqual(self.textos("#app .tabela thead th"), ["Quando", "Projetado", "Rendeu", "Em dinheiro de hoje"])
         linhas = self.js("[...document.querySelectorAll('#app .tabela tbody tr')].map(r => [...r.cells].map(c => c.textContent))")
@@ -434,7 +444,7 @@ class TestEvolucao(_TelaInvest):
 # ---------------------------------------------------------------------------------------------------------------
 class TestDivisao(_TelaInvest):
     def test_divisao_por_banco(self):
-        self.invest(ui={"invModo": "divisao"})
+        self.invest(ui={"sec": "divisao"})
         self.assertEqual(self.textos('#app [data-k="gAgrup"]'), ["Banco", "De quem", "Tipo", "Liquidez"])
         self.assertEqual(self.texto('#app [data-k="gAgrup"].on'), "Banco")
         azul = RENDE["cdb"] + RENDE["tes"] + RENDE["cx"]
@@ -447,7 +457,7 @@ class TestDivisao(_TelaInvest):
         self.assertEqual([round(p, 4) for p in partes], [round(12800 / 19600, 4), round(6500 / 19600, 4), round(300 / 19600, 4)], "a barra na proporção")
 
     def test_divisao_por_dono_tipo_e_liquidez(self):
-        self.invest(ui={"invModo": "divisao"})
+        self.invest(ui={"sec": "divisao"})
         casos = {"dono": [("Seu", "R$ 17.300", "88,3%"), ("Beto", "R$ 1.500", "7,7%"), ("Carla", "R$ 800", "4,1%")],
                  "tipo": [("CDB", "R$ 10.000", "51,0%"), ("LCI/LCA", "R$ 5.000", "25,5%"), ("Tesouro", "R$ 2.000", "10,2%"),
                           ("Poupança", "R$ 1.500", "7,7%"), ("Caixinha", "R$ 800", "4,1%"), ("Dinheiro", "R$ 300", "1,5%")],
@@ -458,7 +468,7 @@ class TestDivisao(_TelaInvest):
                 self.assertEqual([(n, v, p) for n, _, v, p in self.comps()], esperado)
 
     def test_tocar_numa_parte_mostra_o_valor(self):
-        self.invest(ui={"invModo": "divisao"})
+        self.invest(ui={"sec": "divisao"})
         self.assertEqual(self.texto("#app .pilha-cap"), "Toque numa parte para ver o valor")
         self.clicar('#app .comp[data-v="b-verde"]')
         self.assertEqual(self.texto("#app .pilha-cap"), "Banco Verde · R$ 6.500 · 33,2%")
@@ -472,12 +482,13 @@ class TestDivisao(_TelaInvest):
         self.assertEqual(self.texto("#app .pilha-cap"), "Toque numa parte para ver o valor", "trocar o agrupamento desmarca")
 
     def test_maior_banco_do_inicio_abre_a_divisao(self):
-        self.abrir(base(bancos=BANCOS, investimentos=INVS), ui={"tab": "inicio", "invModo": "carteira", "gAgrup": "tipo", "gEscopo": "meu"})
+        self.abrir(base(bancos=BANCOS, investimentos=INVS), ui={"tab": "inicio", "gAgrup": "tipo", "filtro": "meus"})
         linha = '#app .hl-row[data-a="graf-comp"]'
         self.assertEqual(self.textos(linha + " .hl-k, " + linha + " .hl-v"), ["Maior banco", "Banco Azul"])
         self.assertEqual(self.texto(linha + " .hl-n"), "65%\nR$ 12.800")
         self.clicar(linha)
-        self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.invModo, T.S.ui.gAgrup, T.S.ui.gEscopo]"), ["investimentos", "divisao", "banco", "tudo"])
+        self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.gAgrup, T.S.ui.filtro]"), ["investimentos", "banco", "todos"])
+        self.assertFalse(self.js("document.getElementById('inv-divisao').classList.contains('fechada')"), "a Divisão aberta")
         self.assertEqual(self.comps()[0][0], "Banco Azul")
 
 
@@ -498,7 +509,7 @@ class TestVencimentos(_TelaInvest):
     CARD = "#app .venc-card"
 
     def liq(self, invs=COM_DATA, **ui):
-        self.invest(base(bancos=BANCOS, investimentos=invs), ui=dict({"invModo": "divisao", "gAgrup": "liq"}, **ui))
+        self.invest(base(bancos=BANCOS, investimentos=invs), ui=dict({"sec": "divisao", "gAgrup": "liq"}, **ui))
 
     def cap(self):
         return self.texto(self.CARD + " .venc-cap")
@@ -530,7 +541,7 @@ class TestVencimentos(_TelaInvest):
                              ([VELHO, TES], "só o que já venceu")):
             self.liq(invs)
             self.assertEqual(self.conta(self.CARD), 0, f"{porque}: tudo imediato, não aparece")
-        self.liq(gEscopo="terc")
+        self.liq(escopo="terc")
         self.assertEqual(self.conta(self.CARD), 0, "De terceiros: só os deles, e nenhum tem data")
 
     def test_por_ano(self):
@@ -708,13 +719,12 @@ class TestGuardadoEDesligado(_TelaInvest):
         self.clicar('#app [data-k="gAgrup"][data-v="tipo"]')
         self.modo("evolucao")
         self.clicar('#app [data-k="gAnos"][data-v="10"]')
-        self.clicar('#app [data-k="gEscopo"][data-v="meu"]')
         ui = self.ui_guardada()
-        self.assertEqual({k: ui.get(k) for k in ("tab", "filtro", "invModo", "gAgrup", "gAnos", "gEscopo")},
-                         {"tab": "investimentos", "filtro": "terc", "invModo": "evolucao", "gAgrup": "tipo", "gAnos": 10, "gEscopo": "meu"})
+        self.assertEqual({k: ui.get(k) for k in ("tab", "filtro", "gAgrup", "gAnos")}, {"tab": "investimentos", "filtro": "terc", "gAgrup": "tipo", "gAnos": 10})
+        self.assertFalse({"invModo", "gEscopo"} & set(ui), "1.127.0: sem o menu e sem o «De quem» próprio dos gráficos")
 
     def test_descontar_ir_e_ocultar_bens_nao_ficam_guardados(self):
-        self.invest(base(bancos=BANCOS, investimentos=INVS), ui={"invModo": "evolucao"}, bens=BENS)
+        self.invest(base(bancos=BANCOS, investimentos=INVS), ui={"sec": "evolucao"}, bens=BENS)
         self.clicar('#app [data-k="gIR"]')
         self.clicar('#app [data-k="gSemBens"]')
         self.assertEqual(self.js("[T.S.ui.gIR, T.S.ui.gSemBens]"), [True, True], "ligados agora")
@@ -734,7 +744,7 @@ class TestGuardadoEDesligado(_TelaInvest):
             p2.goto(INDEX)
             p2.wait_for_function("window.GERENCIA_TESTE && window.GERENCIA_TESTE.S && window.GERENCIA_TESTE.S.d && document.querySelector('#app .seg')")
             ui = p2.evaluate("() => { const u = window.GERENCIA_TESTE.S.ui; return [u.gIR, u.gSemBens, u.filtro, u.invModo, u.gEscopo, u.gAnos, u.gAgrup]; }")
-            self.assertEqual(ui, [False, False, "terc", "evolucao", "meu", 10, "tipo"])
+            self.assertEqual(ui, [False, False, "terc", None, None, 10, "tipo"], "o invModo e o gEscopo de antes da 1.127.0 saem")
             self.assertEqual(p2.locator('[data-k="gIR"]').count(), 1)
             self.assertEqual(p2.locator('[data-k="gIR"].on').count(), 0, "a chave aparece desligada")
         finally:
@@ -1367,8 +1377,9 @@ class TestBensDaCasa(_TelaInvest):
         self.assertEqual((self.conta("#app .inv-ro"), self.nomes()), (1, []), "buscar bens acha o cartão")
 
     def test_janela_bens_da_casa(self):
-        self.invest(bens=BENS, ui={"gEscopo": "terc"})
+        self.invest(bens=BENS)
         self.clicar("#app .inv-ro")
+        self.js("(T.S.ui.filtro = 'terc', true)")  # como se a pessoa estivesse em Terceiros
         self.assertEqual(self.folha(), "Bens da casa")
         self.assertEqual(self.textos(".folha .bens-evo b"), [brl(BENS_1, 0), brl(BENS_5, 0), brl(BENS_10, 0)], "quanto valem em 1, 5 e 10 anos")
         self.assertEqual(self.textos(".folha .stat-duo b"), ["R$ 12.000", "R$ 1.700"])
@@ -1377,7 +1388,8 @@ class TestBensDaCasa(_TelaInvest):
                                                            ["Sala", "4 itens", "R$ 8.000"], ["Quarto", "3 itens", "R$ 4.000"]])
         self.clicar('.folha [data-a="bens-evolucao"]')
         self.assertIsNone(self.folha())
-        self.assertEqual(self.js("[T.S.ui.invModo, T.S.ui.gEscopo]"), ["evolucao", "meu"], "de terceiros não tem bens: vai para o meu")
+        self.assertEqual(self.js("T.S.ui.filtro"), "meus", "de terceiros não tem bens: vai para os meus")
+        self.assertFalse(self.js("document.getElementById('inv-evolucao').classList.contains('fechada')"), "a Evolução aberta")
         self.assertEqual(self.conta("#ch-evo .l-bens"), 1)
 
     def test_patrimonio_com_e_sem_os_bens(self):
@@ -1399,22 +1411,22 @@ class TestBensDaCasa(_TelaInvest):
         self.assertEqual(cols[:2], [("Investido", "R$ 17.300"), ("Bens", "R$ 8.000")])
 
     def test_evolucao_soma_os_bens(self):
-        self.invest(bens=BENS, ui={"invModo": "evolucao", "gAnos": 5})
+        self.invest(bens=BENS, ui={"sec": "evolucao", "gAnos": 5})
         hoje, em5 = self.stat()
         self.assertEqual(hoje, ("Hoje", "R$ 31.600", "com R$ 12.000 em bens"))
         self.assertTrue(em5[2].endswith(f"bens −{brl(12000 - BENS_5, 0)}"), em5[2])
         self.assertIn("Bens", self.textos("#app .leg span"))
         self.assertEqual(self.conta("#ch-evo .l-bens"), 1)
         self.assertEqual(self.tc("#app .tabela thead th")[-1], "Bens", "a coluna Bens na tabela por ano")
-        self.clicar('#app [data-k="gEscopo"][data-v="terc"]')
+        self.escopo("terc")
         self.assertEqual(self.stat()[0][:2], ("Hoje", "R$ 2.300"), "os bens são seus: fora de De terceiros")
         self.assertEqual(self.conta("#ch-evo .l-bens"), 0)
 
     def test_ocultar_bens_na_evolucao(self):
-        self.invest(ui={"invModo": "evolucao"})
+        self.invest(ui={"sec": "evolucao"})
         self.assertEqual(self.conta('#app [data-k="gSemBens"]'), 0, "sem bens, sem a chave")
         moto = inv("moto", "Moto", 8000, "deprecia", 15, tipo="bens", categoria_bem="veiculos", liquidez="diaria")
-        self.invest(base(bancos=BANCOS, investimentos=INVS + [moto]), bens=BENS, ui={"invModo": "evolucao"})
+        self.invest(base(bancos=BANCOS, investimentos=INVS + [moto]), bens=BENS, ui={"sec": "evolucao"})
         self.assertEqual(self.stat()[0][1], "R$ 39.600", "19.600 + 8.000 da moto + 12.000 da casa")
         self.assertEqual(self.pg.get_attribute('#app [data-k="gSemBens"]', "aria-checked"), "false", "começa desligado")
         self.clicar('#app [data-k="gSemBens"]')
@@ -1424,7 +1436,7 @@ class TestBensDaCasa(_TelaInvest):
         self.assertEqual(self.pg.get_attribute('#app [data-k="gSemBens"]', "aria-checked"), "true")
 
     def test_ocultar_bens_na_divisao(self):
-        self.invest(bens=BENS, ui={"invModo": "divisao"})
+        self.invest(bens=BENS, ui={"sec": "divisao"})
         self.assertEqual(self.comps()[1], ("Bens da casa", "7 itens · perdem ≈ R$ 1.700/ano", "R$ 12.000", "38,0%"))
         self.assertEqual(self.stat()[0][1], "R$ 31.600")
         self.clicar('#app [data-k="gSemBens"]')
@@ -1433,7 +1445,7 @@ class TestBensDaCasa(_TelaInvest):
 
     def test_so_bens_na_evolucao(self):
         """Sem investimentos seus nem aporte: só a linha dos bens perdendo valor."""
-        self.invest(base(bancos=BANCOS, investimentos=[POUP]), bens=BENS, ui={"invModo": "evolucao", "gEscopo": "meu", "gAnos": 5})
+        self.invest(base(bancos=BANCOS, investimentos=[POUP]), bens=BENS, ui={"sec": "evolucao", "escopo": "meu", "gAnos": 5})
         self.assertEqual(self.stat(), [("Bens hoje", "R$ 12.000", ""), ("Em 5 anos", brl(BENS_5, 0), f"perdem {brl(12000 - BENS_5, 0)}")])
         self.assertEqual(self.textos("#app .leg span"), ["Bens"])
         self.assertEqual(self.js("[...document.querySelectorAll('#ch-evo svg path')].map(p => p.getAttribute('class'))"), ["l-bens so"])
@@ -1452,9 +1464,9 @@ class TestBensDaCasa(_TelaInvest):
 class TestComoODonoGosta(_TelaInvest):
     def test_numeros_grandes_cabem(self):
         grande = inv("g", "CDB Grande", 98765432.1, "pre", 12, banco="b-azul")
-        self.invest(base(bancos=BANCOS, investimentos=[grande, PRE]), ui={"invModo": "evolucao", "gAnos": 50})
+        self.invest(base(bancos=BANCOS, investimentos=[grande, PRE]), ui={"sec": "evolucao", "gAnos": 50})
         self.assertTrue(self.cabe("#app .stat-duo b"), f"Hoje e Em 50 anos inteiros: {self.stat()}")
-        tamanhos = self.js("[...document.querySelectorAll('#app .stat-duo b')].map(b => getComputedStyle(b).fontSize)")
+        tamanhos = self.js("[...document.querySelectorAll('#app #inv-evolucao .stat-duo b')].map(b => getComputedStyle(b).fontSize)")
         self.assertEqual(len(set(tamanhos)), 1, f"os dois do mesmo tamanho ({tamanhos})")
         self.modo("carteira")
         self.assertTrue(self.cabe("#app .inv-valor"), self.textos("#app .inv-valor"))
@@ -1462,7 +1474,7 @@ class TestComoODonoGosta(_TelaInvest):
     def test_botoes_lado_a_lado_alinhados(self):
         caixa = lambda sel: self.js("[...document.querySelectorAll(a)].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), Math.round(r.width)]; })", sel)
         ap = {"id": "ap1", "tipo": "despesa", "aporte": True, "descricao": "Aporte", "valor": 500, "dia": 6, "inicio": "2026-01"}
-        self.invest(base(bancos=BANCOS, investimentos=[PRE], recorrencias=[ap]), ui={"invModo": "evolucao"})
+        self.invest(base(bancos=BANCOS, investimentos=[PRE], recorrencias=[ap]), ui={"sec": "evolucao"})
         for sel in ("#app .btns-2 .btn", "#app .chips.c5 .chip"):
             with self.subTest(sel):
                 cx = caixa(sel)
@@ -1518,7 +1530,7 @@ class TestComputador(_TelaInvest):
     def test_buscar_da_barra_lateral_abre_a_carteira_com_o_cursor(self):
         self.abrir(base(bancos=BANCOS, investimentos=INVS))
         self.clicar('#lado [data-a="buscar"]')
-        self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.invModo, document.activeElement.id]"), ["investimentos", "carteira", "q"])
+        self.assertEqual(self.js("[T.S.ui.tab, document.activeElement.id]"), ["investimentos", "q"])
 
     # (era bug até a 1.24.0)
     def test_buscar_da_barra_lateral_procura_em_todos(self):

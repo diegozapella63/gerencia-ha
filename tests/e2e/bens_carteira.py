@@ -41,6 +41,6 @@ with sync_playwright() as p:
     pg.screenshot(path=f'{SP}/shots/bens-janela2.png')
     pg.click('[data-a="bens-evolucao"]'); pg.wait_for_timeout(600)
     igual(pg.locator('.folha').count(), 0, 'Ver na Evolução fecha a janela')
-    igual(pg.locator('[data-a="inv-modo"].on').first.inner_text(), 'Evolução', 'e abre a Evolução')
+    igual(pg.locator('#inv-evolucao.fechada').count(), 0, 'e abre a Evolução')
     igual(pg.locator('#ch-evo .l-bens').count(), 1, 'com a linha dos bens')
     print('ERROS', erros); b.close()

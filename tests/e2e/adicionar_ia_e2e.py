@@ -16,7 +16,7 @@ with sync_playwright() as p:
     pg.click('[data-a="carregar-exemplo"]'); pg.wait_for_timeout(1500)
     for tab in ('inicio', 'caixa', 'investimentos', 'mais'):
         pg.click(f'#nav [data-v="{tab}"]'); pg.wait_for_timeout(400)
-        vis = [x for x in pg.locator('.cab button').all() if x.is_visible()]
+        vis = [x for x in pg.locator('.cab button:not(.marca)').all() if x.is_visible()]
         igual([x.get_attribute('data-a') for x in vis], ['chat', 'falar', 'olho'] if OLHO[tab] else ['chat', 'falar'], f'cabeçalho de {tab}: chat ao lado do microfone')
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(300)
     pg.screenshot(path=f'{SP}/shots/ai-invest-cab.png', clip={'x': 0, 'y': 0, 'width': 412, 'height': 260})

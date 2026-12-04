@@ -13,12 +13,10 @@ with sync_playwright() as p:
     pg.goto('http://localhost:8099/'); pg.wait_for_timeout(800)
     if pg.locator('[data-a="carregar-exemplo"]').count(): pg.click('[data-a="carregar-exemplo"]'); pg.wait_for_timeout(1000)
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(500)
-    yb = pg.locator('.inv-busca').bounding_box()['y']; ys = pg.locator('[data-a="inv-modo"]').first.bounding_box()['y']
+    yb = pg.locator('.inv-busca').bounding_box()['y']; ys = pg.locator('#inv-carteira').bounding_box()['y']
     sim(yb < ys, 'a busca fica acima de Carteira, Evolução e Divisão', (yb, ys))
     pg.screenshot(path=f'{SP}/shots/invest-topo.png')
-    pg.click('[data-a="inv-modo"][data-v="evolucao"] >> nth=-1'); pg.wait_for_timeout(500)
     pg.click('#q'); pg.keyboard.type('cdb'); pg.wait_for_timeout(500)
-    igual(pg.locator('[data-a="inv-modo"].on').inner_text(), 'Carteira', 'digitar na Evolução abre a Carteira')
     esperado = sorted(i['nome'] for i in estado(pg)['investimentos'] if 'cdb' in i['nome'].lower())
     igual(sorted(pg.locator('.inv .inv-nome').all_inner_texts()), esperado, 'mostra os CDBs')
     igual((pg.evaluate('document.activeElement.id'), pg.input_value('#q')), ('q', 'cdb'), 'o cursor continua na busca, com o que foi digitado')

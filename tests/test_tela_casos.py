@@ -1654,8 +1654,7 @@ class TestToquesDiretos3(TestToquesDiretos):
         self.tocar("op-testar")
         self.espera_aviso("Aviso enviado para o seu celular.")
         for k, v, campo, esperado in (("gIR", "1", "gIR", True), ("gSemBens", "", "gSemBens", False), ("gSel", "acoes", "gSel", "acoes"),
-                                      ("gSel", "acoes", "gSel", None), ("gModo", "composicao", "invModo", "divisao"), ("gModo", "linha", "invModo", "evolucao"),
-                                      ("gAgrup", "banco", "gSel", None), ("gEscopo", "meu", "gEscopo", "meu")):
+                                      ("gSel", "acoes", "gSel", None), ("gAgrup", "banco", "gSel", None)):
             self.tocar("g", k=k, v=v)
             self.assertEqual(self.js("T.S.ui[a]", campo), esperado, k)
 
@@ -1829,7 +1828,7 @@ class TestGraficosECartoes(Casos):
         while d0 + timedelta(days=dia) < date(2026, 11, 1):
             hist.append({"d": (d0 + timedelta(days=dia)).isoformat(), "total": 500 + dia, "meu": 500 + dia, "terceiros": 0})
             dia += 7
-        self.abrir(base(bancos=BANCOS, investimentos=self.INVS, historico=hist), ui={"tab": "investimentos", "invModo": "evolucao", "gAnos": 5})
+        self.abrir(base(bancos=BANCOS, investimentos=self.INVS, historico=hist), ui={"tab": "investimentos", "gAnos": 5})
         self.esperar()
         d = self.js("document.querySelector('#ch-evo path.l-hist').getAttribute('d')")
         self.assertLessEqual(d.count("L"), 141, "o histórico longo vira no máximo 140 pontos")
@@ -1837,7 +1836,7 @@ class TestGraficosECartoes(Casos):
         svg.click(position={"x": 60, "y": 100})
         self.assertIn("R$", self.texto("#ch-evo .tip"))
         zero = [dict(self.INVS[0], valor=0, taxa=0)]
-        self.abrir(base(bancos=BANCOS, investimentos=zero), ui={"tab": "investimentos", "invModo": "evolucao", "gAnos": 5})
+        self.abrir(base(bancos=BANCOS, investimentos=zero), ui={"tab": "investimentos", "gAnos": 5})
         self.esperar()
         self.assertTrue(self.js("!!document.querySelector('#ch-evo svg')"), "tudo zerado: o gráfico continua")
         self.abrir(base(bancos=BANCOS, investimentos=self.INVS))

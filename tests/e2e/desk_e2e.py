@@ -50,7 +50,7 @@ with sync_playwright() as p:
     nu = [i for i in st['investimentos'] if i.get('banco') == 'b-lua']
     pg.click('#lado [data-a="lado-banco"][data-v="b-lua"]'); pg.wait_for_timeout(400)
     igual(sorted(pg.locator('.inv .inv-nome').all_inner_texts()), sorted(i['nome'] for i in nu), 'Banco Lua na barra: a Carteira só com os do Banco Lua')
-    igual(pg.inner_text('.chip.on >> nth=-1'), 'Banco Lua', 'com o filtro do banco')
+    igual(pg.inner_text('.filtros-corpo .chip.on >> nth=-1'), 'Banco Lua', 'com o filtro do banco')
     marc = pg.locator('#lado [aria-current="page"]').all_inner_texts()
     sim(len(marc) == 1 and 'Banco Lua' in marc[0], 'só o Banco Lua marcado na barra', marc)
     igual(len(pg.evaluate("getComputedStyle(document.querySelector('.inv-lista')).gridTemplateColumns").split()), 2, 'Carteira em duas colunas')

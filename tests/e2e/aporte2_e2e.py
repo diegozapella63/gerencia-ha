@@ -24,7 +24,7 @@ with sync_playwright() as p:
     pagar0 = a_pagar()
     # 1 Evolução: sem campo; mostra o aporte das contas a pagar
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(300)
-    pg.click('[data-a="inv-modo"][data-v="evolucao"]'); pg.wait_for_timeout(500)
+    pg.locator('#inv-evolucao').scroll_into_view_if_needed(); pg.wait_for_timeout(500)
     igual(pg.locator('#aporte').count(), 0, 'Evolução sem campo para digitar o aporte')
     igual(pg.inner_text('.aporte-info').split('\n'), ['R$ 800,00', 'Todo dia 6, saindo de Banco Coral · Ana.'], 'o aporte fixo do exemplo, com dia e conta')
     igual([x.strip() for x in pg.locator('.ctrl .btns-2 .btn').all_inner_texts()], ['Mudar o aporte', 'Outro aporte'], 'botões do aporte')
@@ -94,8 +94,8 @@ with sync_playwright() as p:
     sim(any(not c['pago'] and c['vencimento'] == hoje.isoformat() and c['valor'] == 200 for c in aps.values()), 'CronologIA: o aporte novo é conta a pagar de hoje', list(aps.values()))
     # 7 terceiros
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(300)
-    pg.click('[data-a="inv-modo"][data-v="evolucao"]'); pg.wait_for_timeout(300)
-    pg.click('[data-a="g"][data-k="gEscopo"][data-v="terc"]'); pg.wait_for_timeout(300)
+    pg.locator('#inv-evolucao').scroll_into_view_if_needed(); pg.wait_for_timeout(300)
+    pg.click('[data-a="filtro"][data-v="terc"]'); pg.wait_for_timeout(300)
     ctrl = pg.inner_text('.ctrl')
     tem(ctrl, 'Aportes contam só nos seus investimentos.', 'De terceiros: o aporte não entra')
     igual(pg.locator('[data-a="aporte-ajustar"]').count(), 0, 'De terceiros: sem Mudar o aporte')

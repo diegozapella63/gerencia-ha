@@ -206,12 +206,15 @@ class TestInicio(TelaMais):
 
     def test_rende_por_mes_e_em_1_ano_abrem_a_evolucao(self):
         inv = {"id": "i1", "nome": "CDB Azul", "banco": BANCOS[0]["id"], "tipo": "cdb", "valor": 10000, "data_valor": "2026-11-02", "indexador": "cdi_pct", "taxa": 100, "liquidez": "diaria"}
-        self.abrir(base(bancos=BANCOS, investimentos=[inv]))
+        self.abrir(base(bancos=BANCOS, investimentos=[inv]), ui={"tab": "investimentos"})
+        self.clicar('#inv-evolucao > .rot')  # a Evolução fechada
+        self.ir("inicio")
         linhas = self.textos('#app [data-a="inv-modo"][data-v="evolucao"]')
         self.assertEqual([l.split("\n")[0] for l in linhas], ["Rende por mês", "Seu dinheiro em 1 ano"])
         self.clicar('#app [data-a="inv-modo"][data-v="evolucao"]')
-        self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.invModo]"), ["investimentos", "evolucao"])
-        self.assertEqual(self.texto('#app [data-a="inv-modo"].on'), "Evolução")
+        self.assertEqual(self.js("T.S.ui.tab"), "investimentos")
+        self.assertFalse(self.js("document.getElementById('inv-evolucao').classList.contains('fechada')"), "1.127.0: leva à seção Evolução, aberta")
+        self.clicar('#inv-evolucao > .rot')  # fechada de novo, como estava
 
     def test_aviso_de_conta_atrasada_com_o_valor(self):
         self.abrir(base(bancos=BANCOS, lancamentos=LANC))
@@ -2128,21 +2131,20 @@ class TestNavegacao(TelaMais):
         self.clicar('[data-a="cx-modo"][data-v="fluxo"]')
         self.ir("investimentos")
         self.clicar('[data-a="filtro"][data-v="meus"]')
-        self.clicar('[data-a="inv-modo"][data-v="evolucao"]')
         self.ir_mais("config", "dados")
         g = self.guardado()
-        self.assertEqual((g["tab"], g["cxModo"], g["filtro"], g["invModo"], g["maisTela"], g["maisAba"]), ("mais", "fluxo", "meus", "evolucao", "config", "dados"))
+        self.assertEqual((g["tab"], g["cxModo"], g["filtro"], g["maisTela"], g["maisAba"]), ("mais", "fluxo", "meus", "config", "dados"))
 
     def test_descontar_ir_e_ocultar_bens_nao_ficam_guardados(self):
         carro = {"id": "carro", "nome": "Carro", "tipo": "bens", "valor": 30000, "data_valor": "2026-11-02", "indexador": "deprecia", "taxa": 15, "categoria_bem": "veiculos"}
-        self.abrir(base(bancos=BANCOS, investimentos=[INV_CDB, carro]), ui={"tab": "investimentos", "invModo": "evolucao"})
+        self.abrir(base(bancos=BANCOS, investimentos=[INV_CDB, carro]), ui={"tab": "investimentos", "gAnos": 10})
         self.clicar('[data-a="g"][data-k="gIR"]')
         self.clicar('[data-a="g"][data-k="gSemBens"]')
         self.assertEqual(self.js("[T.S.ui.gIR, T.S.ui.gSemBens]"), [True, True], "ligados na tela")
         g = self.guardado()
         self.assertNotIn("gIR", g)
         self.assertNotIn("gSemBens", g)
-        self.assertEqual(g["invModo"], "evolucao", "o resto fica guardado")
+        self.assertEqual(g["gAnos"], 10, "o resto fica guardado")
 
     def test_voltar_do_celular_fecha_so_a_janela_de_cima(self):
         self.nova_despesa_com_colar()
@@ -2202,7 +2204,7 @@ class TestNavegacao(TelaMais):
         self.assertEqual(self.esperar_aviso("IA"), "1 lançamento pela IA")
 
     def test_busca_no_invest_filtra_e_limpa(self):
-        self.abrir(base(bancos=BANCOS, investimentos=INVS), ui={"tab": "investimentos", "invModo": "carteira"})
+        self.abrir(base(bancos=BANCOS, investimentos=INVS), ui={"tab": "investimentos"})
         self.preencher("#q", "carla")
         self.assertEqual(self.textos(".inv .inv-nome"), ["Poupança da Carla"], "acha pela pessoa")
         self.preencher("#q", "banco verde")
@@ -2213,10 +2215,9 @@ class TestNavegacao(TelaMais):
         self.assertEqual(self.conta(".inv"), 3)
         self.assertEqual(self.js("document.activeElement.id"), "q", "o cursor continua na busca")
 
-    def test_digitar_na_busca_da_evolucao_volta_para_a_carteira(self):
-        self.abrir(base(bancos=BANCOS, investimentos=INVS), ui={"tab": "investimentos", "invModo": "evolucao"})
+    def test_digitar_na_busca_filtra_a_carteira(self):
+        self.abrir(base(bancos=BANCOS, investimentos=INVS), ui={"tab": "investimentos"})
         self.preencher("#q", "cdb")
-        self.assertEqual(self.js("T.S.ui.invModo"), "carteira")
         self.assertEqual(self.textos(".inv .inv-nome"), ["CDB Azul"])
 
 
@@ -2229,7 +2230,7 @@ class TestComputador(TelaMais):
         self.abrir(base(bancos=BANCOS, investimentos=INVS))
         self.assertTrue(self.visivel("#lado"))
         self.assertFalse(self.visivel("#nav"))
-        self.assertEqual([t.strip() for t in self.textos(".top-acts .btn")], ["Ler com IA", "Adicionar"], "as ações no alto à direita")
+        self.assertEqual([t.strip() for t in self.textos(".top-acts .btn, .top-acts .ia-top")], ["Ler com IA", "Adicionar"], "as ações no alto à direita")
         nomes = self.js("[...document.querySelectorAll('#lado .side-nav .side-link span:first-of-type')].map(s => s.textContent)")
         self.assertEqual(nomes, ["Agora", "Buscar", "Caixa", "Investimentos", "Relatório", "Mais"], "1.120.0: o Relatório também na barra")
         self.clicar('#lado [data-a="tab"][data-v="mais"]')
@@ -2251,7 +2252,7 @@ class TestComputador(TelaMais):
         self.assertEqual(self.js("[...document.querySelectorAll('#lado [data-a=\"lado-banco\"] .sl-nome')].map(s => s.textContent)"), ["Banco Azul", "Banco Verde"])
         self.clicar('#lado [data-a="lado-banco"][data-v="b-verde"]')
         u = self.js("T.S.ui")
-        self.assertEqual((u["tab"], u["invModo"], u["filtro"], u["banco"]), ("investimentos", "carteira", "todos", "b-verde"))
+        self.assertEqual((u["tab"], u["filtro"], u["banco"]), ("investimentos", "todos", "b-verde"))
         self.assertEqual(sorted(self.textos(".inv .inv-nome")), ["Poupança da Carla", "Tesouro Verde"])
         self.clicar('#lado [data-a="pessoa"][data-v="Carla"]')
         self.assertEqual(self.textos(".inv .inv-nome"), ["Poupança da Carla"])
@@ -2262,7 +2263,7 @@ class TestComputador(TelaMais):
         self.abrir(base(bancos=BANCOS, investimentos=INVS))
         self.pg.keyboard.press("/")
         self.esperar()
-        self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.invModo, document.activeElement.id]"), ["investimentos", "carteira", "q"])
+        self.assertEqual(self.js("[T.S.ui.tab, document.activeElement.id]"), ["investimentos", "q"])
 
     def test_janelas_abrem_no_meio_da_tela(self):
         self.abrir(base(bancos=BANCOS, investimentos=INVS))
@@ -2294,9 +2295,9 @@ class TestReabrir(TelaMais):
         self.esperar()
 
     def test_reabrir_volta_na_aba_e_nos_modos_guardados(self):
-        self.reabrir({"tab": "caixa", "cxModo": "fluxo", "invModo": "divisao", "maisTela": "", "maisAba": "dados", "filtro": "terc"})
+        self.reabrir({"tab": "caixa", "cxModo": "fluxo", "gAnos": 10, "maisTela": "", "maisAba": "dados", "filtro": "terc"})
         u = self.js("T.S.ui")
-        self.assertEqual((u["tab"], u["cxModo"], u["invModo"], u["maisAba"], u["filtro"]), ("caixa", "fluxo", "divisao", "dados", "terc"))
+        self.assertEqual((u["tab"], u["cxModo"], u["gAnos"], u["maisAba"], u["filtro"]), ("caixa", "fluxo", 10, "dados", "terc"))
         self.assertEqual(self.js("document.querySelector('.cab h1').textContent"), "Caixa")
         self.assertEqual(self.js("T.iso(T.hoje())"), "2026-11-02", "o relógio continua parado")
 
@@ -2319,8 +2320,8 @@ class TestReabrir(TelaMais):
         self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.maisTela, T.S.ui.maisAba]"), ["caixa", "", "aparencia"], "fora de Mais, Mais abre no menu")
 
     def test_reabrir_descontar_ir_e_ocultar_bens_comecam_desligados(self):
-        self.reabrir({"tab": "investimentos", "invModo": "evolucao", "gIR": True, "gSemBens": True})
-        self.assertEqual(self.js("[T.S.ui.gIR, T.S.ui.gSemBens, T.S.ui.invModo]"), [False, False, "evolucao"])
+        self.reabrir({"tab": "investimentos", "gAnos": 10, "gIR": True, "gSemBens": True})
+        self.assertEqual(self.js("[T.S.ui.gIR, T.S.ui.gSemBens, T.S.ui.gAnos]"), [False, False, 10])
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -2367,7 +2368,7 @@ class TestConflitoAvisosENumeros(TelaMais):
         self.assertEqual(self.cortados(".hl-n"), [], "nenhum número cortado")
 
     def test_numeros_longos_cabem_na_carteira_sem_cobrir_o_nome(self):
-        self.abrir(base(bancos=BANCOS, investimentos=[dict(INV_CDB, valor=987654321.98), INV_TES]), ui={"tab": "investimentos", "invModo": "carteira"})
+        self.abrir(base(bancos=BANCOS, investimentos=[dict(INV_CDB, valor=987654321.98), INV_TES]), ui={"tab": "investimentos"})
         self.assertEqual(self.js("document.querySelector('.inv-valor').textContent"), "R$ 987.654.321,98")
         self.assertEqual(self.cortados(".inv-valor"), [])
         nome, valor = self.pg.locator(".inv .inv-nome").first.bounding_box(), self.pg.locator(".inv .inv-valor").first.bounding_box()

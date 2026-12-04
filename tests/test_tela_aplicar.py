@@ -716,7 +716,7 @@ class TestGraficos(_Tela):
     def test_evolucao_tocar_num_valor_registrado(self):
         pre = inv("i-pre", "CDB Prefixado", 10000, indexador="pre", taxa=12)
         hist = [{"d": "2026-05-04", "total": 8000, "meu": 8000, "terceiros": 0}, {"d": "2026-08-03", "total": 9000, "meu": 9000, "terceiros": 0}]
-        self.abrir(base(bancos=BANCOS, investimentos=[pre], historico=hist), ui={"tab": "investimentos", "invModo": "evolucao", "gAnos": 1})
+        self.abrir(base(bancos=BANCOS, investimentos=[pre], historico=hist), ui={"tab": "investimentos", "gAnos": 1})
         svg = self.pg.locator("#ch-evo svg")
         svg.scroll_into_view_if_needed()
         svg.click(position={"x": 51, "y": 100})

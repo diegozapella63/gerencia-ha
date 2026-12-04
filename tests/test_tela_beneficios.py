@@ -466,7 +466,7 @@ class TestOportunidades(TelaBen):
 
     def test_lista_da_mais_perto_para_a_mais_longe(self):
         self.abrir_metas([self.CASHBACK, self.ESPACO, self.VIP, self.ANUIDADE])
-        self.assertEqual(self.texto("#metas .mais-head h2"), "Oportunidades")
+        self.assertEqual(self.texto("#metas .mais-head h2"), "Para ganhar mais", "1.127.0: o cartão com o nome do que tem")
         self.assertEqual(self.metas(), [
             ["Sem anuidade", "Banco Azul · Ana · com R$ 50 mil investidos", "faltam R$ 5.000", "tem R$ 45 mil"],
             ["Sala VIP", "Banco Azul · Ana · gastando R$ 3.000 por mês no cartão", "faltam R$ 500", "média R$ 2.500"],
@@ -688,22 +688,25 @@ class TestPromocoes(TelaBen):
 
     def test_no_alto_das_oportunidades(self):
         self.abrir_p()
-        self.assertEqual(self.textos("#metas .ben-grupo-cab b"), ["Assinaturas em promoção", "Para ganhar mais"])
-        self.assertEqual(self.texto("#metas .painel-lead"), "Assinaturas em promoção e o que falta para ganhar mais.")
-        linhas = self.js("""[...document.querySelectorAll('#metas .promo-row')].map(r => [r.querySelector('.ben-t b').textContent, r.querySelector('.ben-t > span').textContent,
+        # 1.127.0 (o dono: "assinaturas em promoção e para ganhar mais são seções… nos padrões das outras telas"): dois cartões
+        self.assertEqual(self.texto("#promocoes .mais-head h2"), "Assinaturas em promoção")
+        self.assertEqual(self.texto("#metas .mais-head h2"), "Para ganhar mais")
+        self.assertEqual(self.js("document.getElementById('promocoes').nextElementSibling.id"), "metas", "a promoção logo antes")
+        self.assertEqual(self.conta("#metas .ben-grupo-cab"), 0, "sem os grupos de dentro de antes")
+        self.assertEqual(self.texto("#metas .painel-lead"), "O que falta para ganhar mais: investindo, gastando no cartão ou mudando de plano.")
+        linhas = self.js("""[...document.querySelectorAll('#promocoes .promo-row')].map(r => [r.querySelector('.ben-t b').textContent, r.querySelector('.ben-t > span').textContent,
             r.querySelector('.ben-v b').textContent, r.querySelector('.ben-v small').textContent, r.querySelector('a').getAttribute('href'), r.querySelector('a').target])""")
         self.assertEqual([[" ".join(x.split()) for x in l[:4]] + l[4:] for l in linhas], [
             ["Cine Luanova", "Padrão · por 3 meses · novos assinantes · até 30/11", "R$ 9,90", "de R$ 29,90", "https://example.com/cine-lua", "_blank"],
             ["Nuvem Jogos", "Mensal · você paga R$ 39,90", "R$ 19,90", "de R$ 39,90", "https://example.com/nuvem", "_blank"]], "o toque abre a página oficial")
-        st = " ".join(self.texto("#metas .promo-st").split())
+        st = " ".join(self.texto("#promocoes .promo-st").split())
         self.assertEqual(st, "2 assinaturas conferidas hoje, às 08:01. Nos seus aparelhos: TV LG, PlayStation e celular. Conferir agora")
-        self.assertEqual(self.textos("#metas .recolhido-t"), ["Sem como conferir (2)", "Fora dos seus aparelhos (1)"], "recolhidos no fim")
-        self.clicar('#metas [data-a="recolher"][data-v="promo-sem"]')
-        self.assertEqual([" ".join(x.split()) for x in self.textos("#metas .promo-sem-l")],
+        self.assertEqual(self.textos("#promocoes .recolhido-t"), ["Sem como conferir (2)", "Fora dos seus aparelhos (1)"], "recolhidos no fim")
+        self.clicar('#promocoes [data-a="recolher"][data-v="promo-sem"]')
+        self.assertEqual([" ".join(x.split()) for x in self.textos("#promocoes .promo-sem-l")],
                          ["Tela Azul o preço em reais só aparece no navegador", "Som Mais o site não deixa o app abrir a página"],
                          "1.70.0: o motivo escrito pelo que acontece")
-        self.assertEqual(self.js("document.querySelectorAll('#metas .ben-grupo')[1].querySelector('.vazio').textContent"), "Nenhuma oportunidade ainda.",
-                         "as oportunidades de antes continuam embaixo, no grupo delas")
+        self.assertEqual(self.texto("#metas .vazio"), "Nenhuma oportunidade ainda.", "as oportunidades de antes continuam, no cartão delas")
 
     def test_1_70_achada_pela_busca_da_ia(self):
         """A página não trouxe o preço em reais: a busca da IA achou; a linha diz e o toque abre a página onde ela viu."""
@@ -712,41 +715,41 @@ class TestPromocoes(TelaBen):
         servs = [dict(x, status="ok", busca=True, promocoes=1) if x["id"] == "tela" else x for x in PROMOS["servicos"]]
         servs.append({"id": "jogo", "nome": "Jogo Mais", "tipo": "jogos", "url": "https://example.com/jogo", "status": "busca_vazia", "promocoes": 0, "busca": True})
         self.abrir_p(dict(PROMOS, promocoes=[busca] + PROMOS["promocoes"], servicos=servs))
-        r = self.js("""(() => { const r = document.querySelector('#metas .promo-row'); return [r.querySelector('.ben-t > span').textContent, r.querySelector('a').getAttribute('href')]; })()""")
+        r = self.js("""(() => { const r = document.querySelector('#promocoes .promo-row'); return [r.querySelector('.ben-t > span').textContent, r.querySelector('a').getAttribute('href')]; })()""")
         self.assertEqual(r, ["Padrão · por 2 meses · pela busca da IA", "https://www.example.com/tela/planos"])
-        self.assertIn("3 assinaturas conferidas hoje", " ".join(self.texto("#metas .promo-st").split()), "a achada pela busca conta como conferida")
-        self.clicar('#metas [data-a="recolher"][data-v="promo-sem"]')
-        self.assertEqual([" ".join(x.split()) for x in self.textos("#metas .promo-sem-l")],
+        self.assertIn("3 assinaturas conferidas hoje", " ".join(self.texto("#promocoes .promo-st").split()), "a achada pela busca conta como conferida")
+        self.clicar('#promocoes [data-a="recolher"][data-v="promo-sem"]')
+        self.assertEqual([" ".join(x.split()) for x in self.textos("#promocoes .promo-sem-l")],
                          ["Som Mais o site não deixa o app abrir a página", "Jogo Mais nem a busca da IA achou o preço por mês"])
-        self.clicar('#metas [data-a="recolher"][data-v="promo-sem"]')  # recolhe de novo (fica aberto até sair do app)
+        self.clicar('#promocoes [data-a="recolher"][data-v="promo-sem"]')  # recolhe de novo (fica aberto até sair do app)
 
     def test_nenhuma_e_conferindo(self):
         self.abrir_p(dict(PROMOS, promocoes=[], fora=[]))
-        self.assertEqual(self.texto("#metas .promo-vazio"), "Nenhuma agora.")
-        self.assertEqual(self.textos("#metas .recolhido-t"), ["Sem como conferir (2)"])
+        self.assertEqual(self.texto("#promocoes .promo-vazio"), "Nenhuma agora.")
+        self.assertEqual(self.textos("#promocoes .recolhido-t"), ["Sem como conferir (2)"])
         self.abrir_p(dict(PROMOS, promocoes=[], conferindo=True, atualizado=None, aparelhos=[]))
-        self.assertEqual(self.texto("#metas .promo-vazio"), "Conferindo as páginas oficiais…")
-        self.assertEqual(" ".join(self.texto("#metas .promo-st").split()), "Conferindo as páginas oficiais…", "sem o Conferir agora enquanto confere")
+        self.assertEqual(self.texto("#promocoes .promo-vazio"), "Conferindo as páginas oficiais…")
+        self.assertEqual(" ".join(self.texto("#promocoes .promo-st").split()), "Conferindo as páginas oficiais…", "sem o Conferir agora enquanto confere")
         self.abrir_p(dict(PROMOS, atualizado="2026-10-30T09:00:00-03:00", aparelhos=[]))
-        self.assertEqual(" ".join(self.texto("#metas .promo-st").split()), "2 assinaturas conferidas em 30/10. Conferir agora", "sem o InventarIA, sem os aparelhos")
+        self.assertEqual(" ".join(self.texto("#promocoes .promo-st").split()), "2 assinaturas conferidas em 30/10. Conferir agora", "sem o InventarIA, sem os aparelhos")
 
     def test_conferir_agora(self):
         self.abrir_p()
         self.js("(window.__nConf = 0, T.api.promosConferir = async () => { window.__nConf++; return Object.assign({}, T.S.promos, {conferindo: false, promocoes: []}); }, true)")
-        self.clicar('#metas [data-a="promo-conferir"]')
-        self.pg.wait_for_function("window.__nConf === 1 && !!document.querySelector('#metas .promo-vazio')")
-        self.assertEqual(self.texto("#metas .promo-vazio"), "Nenhuma agora.")
+        self.clicar('#promocoes [data-a="promo-conferir"]')
+        self.pg.wait_for_function("window.__nConf === 1 && !!document.querySelector('#promocoes .promo-vazio')")
+        self.assertEqual(self.texto("#promocoes .promo-vazio"), "Nenhuma agora.")
 
     def test_some_sem_ia(self):
         self.abrir_p(ia=False)
-        self.assertEqual(self.js("document.querySelectorAll('#metas .promo-grupo').length"), 0)
-        self.assertEqual(self.textos("#metas .ben-grupo-cab b"), [])
+        self.assertEqual(self.js("document.querySelectorAll('#app .promo-grupo').length"), 0)
+        self.assertEqual(self.conta("#promocoes"), 0)
         self.abrir_p(dicas=False)
-        self.assertEqual(self.js("document.querySelectorAll('#metas .promo-grupo').length"), 1, "1.64.2: não dependem das Dicas de economia")
+        self.assertEqual(self.js("document.querySelectorAll('#app .promo-grupo').length"), 1, "1.64.2: não dependem das Dicas de economia")
 
     def test_desligado_no_servidor(self):
         self.abrir_p({"ligado": False})
-        self.assertEqual(self.js("document.querySelectorAll('#metas .promo-grupo').length"), 0)
+        self.assertEqual(self.js("document.querySelectorAll('#app .promo-grupo').length"), 0)
 
     def test_a_nova_vai_para_os_avisos_da_agora(self):
         self.abrir_p(ui={"tab": "inicio"})
@@ -767,6 +770,6 @@ class TestPromocoes(TelaBen):
     def test_na_previa_vem_o_exemplo(self):
         self.abrir_p(ui=BENS)
         self.js("(T.S.promos = undefined, T.render(), true)")
-        self.pg.wait_for_function("!!document.querySelector('#metas .promo-row')")
-        self.assertEqual(self.textos("#metas .promo-row .ben-t b")[1], "Nuvem Jogos", "os serviços inventados da prévia")
+        self.pg.wait_for_function("!!document.querySelector('#promocoes .promo-row')")
+        self.assertEqual(self.textos("#promocoes .promo-row .ben-t b")[1], "Nuvem Jogos", "os serviços inventados da prévia")
         self.js("(T.S.promos = null, true)")

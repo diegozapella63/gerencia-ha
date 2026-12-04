@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.127.0
+
+- **Investimentos**: a Carteira, a Evolução e a Divisão viram seções na mesma tela, uma embaixo da outra, cada uma fecha num toque no título. Ao lado do Procurar, o **Abrir tudo** e o **Fechar tudo**. Os Filtros (Todos, Meus, Terceiros, a pessoa e o banco) valem para as três. O **Ocultar bens e imóveis** fica dentro do Filtros e tira os bens também da Carteira.
+- **Mais › Bancos, Caixa, Invest e Benefícios**: o **Procurar** no alto, com o **Abrir tudo** e o **Fechar tudo** ao lado.
+- **Benefícios**: as **Assinaturas em promoção** e o **Para ganhar mais** são seções, cada uma no seu cartão, como nas outras telas.
+- **Relatório de patrimônio**: o De quem e o Detalhar bens e imóveis ficam no **Filtros**, num cartão, como no alto das listas; o **Baixar PDF** fica ao lado no computador e embaixo no celular.
+- O **Ler com IA** do alto tem a cor do app, como o Conversar e o Falar. O título da tela tem mais espaço até o que vem embaixo. Nos campos da Conta de luz, o ícone e o nome ficam na mesma linha.
+- No computador, os botões do alto (Conversar, Falar, Ler com IA, Adicionar) têm todos a mesma altura e o nome com a mesma letra. Sem lugar para o nome, o botão redondo fica do mesmo tamanho. No Relatório, o Todos, o Meus e o De terceiros têm a mesma largura.
+
 ## 1.126.0
 
 - No computador, as telas usam a largura toda da janela, como no CorrerIA: os lados não sobram mais vazios. As janelas continuam do tamanho delas.

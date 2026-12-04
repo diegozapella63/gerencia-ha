@@ -1516,7 +1516,7 @@ class TestOpcoes(TelaSistema):
         self.assertTrue(self.js("T.serieFluxo().every(m => m.est === 0)"))
 
     def test_desligar_corrigir_mostra_o_valor_informado(self):
-        self.abrir(self.casa(), ui={"tab": "investimentos", "invModo": "carteira"})
+        self.abrir(self.casa(), ui={"tab": "investimentos"})
         corrigido = self.js("T.valorHoje(T.S.d.investimentos[0])")
         self.assertGreater(corrigido, 10500, "100% do CDI desde maio")
         self.ir_mais("config", "opcoes")
@@ -1628,7 +1628,7 @@ class TestBens(TelaSistema):
         self.assertEqual(self.dados()["investimentos"][1]["partes"][0]["taxa"], -10, "e vale para os bens daqui")
         self.assertEqual(self.esperar_aviso("Valoriza"), "Valoriza 10% por ano")
         self.assertEqual((self.dir_on("moveis"), self.pg.input_value('#perda-bens [data-bens-taxa="moveis"]')), ("Valoriza", "10"))
-        self.perda("moveis", "3")
+        self.perda("moveis", "3", -3)
         self.assertEqual(self.dados()["ajustes"]["bens_taxas"]["moveis"], -3, "com Valoriza marcado, a % digitada valoriza")
         self.clicar('#perda-bens [data-a="bens-dir"][data-k="moveis"][data-v="1"]')
         self.esperar()
@@ -1724,7 +1724,7 @@ class TestFormularios(TelaSistema):
                          [("Mercado", 45, "k-verde", "c-mercado", "Feira de domingo"), ("Padaria", 12, "k-verde", "c-mercado", "")])
 
     def test_mudar_o_aporte_abre_o_aporte_fixo_do_proximo_mes(self):
-        self.abrir(base(bancos=BANCOS, investimentos=[CDB], recorrencias=[APORTE]), ui={"tab": "investimentos", "invModo": "evolucao"})
+        self.abrir(base(bancos=BANCOS, investimentos=[CDB], recorrencias=[APORTE]), ui={"tab": "investimentos"})
         self.assertEqual(self.limpo('#app [data-a="aporte-ajustar"]'), "Mudar o aporte")
         self.clicar('#app [data-a="aporte-ajustar"]')
         self.assertEqual(self.folha(), "Aporte")
@@ -1733,7 +1733,7 @@ class TestFormularios(TelaSistema):
 
     def test_ver_os_aportes_leva_aos_fixos(self):
         outro = dict(APORTE, id="r-apo2", descricao="Aporte do décimo terceiro", valor=2400, freq="anual", inicio="2026-12", dia=20)
-        self.abrir(base(bancos=BANCOS, investimentos=[CDB], recorrencias=[APORTE, outro]), ui={"tab": "investimentos", "invModo": "evolucao"})
+        self.abrir(base(bancos=BANCOS, investimentos=[CDB], recorrencias=[APORTE, outro]), ui={"tab": "investimentos"})
         self.assertEqual(self.limpo('#app [data-a="aporte-ajustar"]'), "Ver os aportes")
         self.clicar('#app [data-a="aporte-ajustar"]')
         self.assertIsNone(self.folha())

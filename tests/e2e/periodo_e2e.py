@@ -66,7 +66,7 @@ with sync_playwright() as p:
     igual(pontos(), 12, '6 + 6: 12 meses')
     # invest
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(500)
-    pg.click('.seg [data-a="inv-modo"][data-v="evolucao"], [data-a="inv-modo"][data-v="evolucao"] >> nth=-1')
+    pg.locator('#inv-evolucao').scroll_into_view_if_needed()
     pg.wait_for_timeout(500)
     igual(pg.locator('.chips.c5 .chip').all_inner_texts(), ['1 ano', '2 anos', '5 anos', '10 anos', 'Outro'], 'Horizonte: 1, 2, 5, 10 anos e Outro')
     pg.click('[data-a="g-anos-outro"]'); pg.wait_for_timeout(400)

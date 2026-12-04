@@ -41,9 +41,9 @@ with sync_playwright() as p:
     sim(abs(sum(pcts) - 100) <= 0.1 * len(pcts), 'Categorias: as porcentagens somam 100%', pcts)
     pg.screenshot(path=f'{SP}/shots/c4-cat.png', full_page=True)
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(400)
-    pg.click('[data-a="inv-modo"][data-v="evolucao"]'); pg.wait_for_timeout(400)
+    pg.locator('#inv-evolucao').scroll_into_view_if_needed(); pg.wait_for_timeout(400)
     igual(pg.locator('#ch-evo svg').count(), 1, 'Evolução: o gráfico')
-    duo = pg.inner_text('.stat-duo')
+    duo = pg.inner_text('#inv-evolucao .stat-duo')
     tem(duo, 'Em 5 anos', 'Evolução: projeção de 5 anos')
     h, f = valores(duo)[:2]
     sim(f > h > 0, 'Evolução: em 5 anos vale mais que hoje', (h, f))

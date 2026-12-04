@@ -1646,6 +1646,16 @@ input[readonly] { opacity: .8; }
 .seg.temas button .ic { width: 18px; height: 18px; flex: none; }
 @media (max-width: 380px) { .seg.temas button .ic { display: none; } }
 @media (min-width: 1000px) { .top-acts .btn { min-height: var(--altura); } }
+/* 1.127.0 (o dono, com o print do alto: "os botoes tem tamanhos diferentes (altura diferente)"): no computador, todo botão
+   do alto (o Conversar, o Falar, o Ler com IA, o olho) com os 50 px do Adicionar, também redondos sem o nome, e o nome
+   de todos com a mesma letra */
+@media (min-width: 1000px) {
+  .top-acts .mic-top, .top-acts .icbtn { height: 50px; min-width: 50px; }
+  .top-acts .icbtn { width: 50px; }
+  .top-acts .btn.nova { font-size: 14px; }
+}
+/* 1.127.0: o Todos, o Meus e o De terceiros do Relatório do mesmo tamanho */
+.seg.rel-quem { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .chips:not(.rola) > .chip { padding-top: 6px; padding-bottom: 6px; }
 .folha-pe .btn { padding-top: 0; padding-bottom: 0; }
 .pref.grande { min-height: var(--altura); }
@@ -1687,7 +1697,9 @@ input[readonly] { opacity: .8; }
 .mes-nome { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .mes-nome .ic-s { color: var(--accent-text); }
 .chips:not(.rola) > .chip .ic-s { flex: none; }
-.chips.c4 > .chip:has(> .ic-s), .chips.c5 > .chip:has(> .ic-s) { flex-direction: column; gap: 3px; }
+.chips.c4 > .chip:has(> .ic-s), .chips.c5 > .chip:has(> .ic-s) { flex-direction: column; gap: 2px; padding: 3px 4px; font-size: 13.5px; line-height: 1.15; text-align: center; }
+/* 1.127.0: o Horizonte (1 ano… Outro), agora sempre à vista na Evolução, com os 50 px da família, como as barras de 4+ escolhas */
+.chips.c4 > .chip > .ic-s, .chips.c5 > .chip > .ic-s { width: 16px; height: 16px; }
 /* três escolhas lado a lado (Toda semana, A cada 15 dias, Todo mês): o ícone ao lado e o texto em até duas linhas, para caber */
 #op-dicas .op-freq button { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 5px; padding: 4px 6px; font-size: 14px; line-height: 1.15; white-space: normal; text-align: left; }
 #op-dicas .op-freq button > .ic-s { flex: none; width: 16px; height: 16px; }
@@ -1905,11 +1917,13 @@ html:not([data-foco="teclado"]) :has(> input:focus-visible) { outline: none !imp
 /* 1.120.0 (o dono: "pq o relatório do inventaria trás e deixa o menu lateral…"; "Igual ao InventarIA"): a tela do Relatório
    de patrimônio, como a do InventarIA: o De quem, o Detalhar e o Baixar PDF em cima e, embaixo, o relatório (#rel-corpo);
    no computador, o Relatório fica na barra lateral e sai do Mais */
-.rel-tools { display: grid; gap: 10px; margin: 6px 0 0; max-width: 560px; }
+/* 1.127.0: o Filtros num cartão (o De quem e o Detalhar) e o Baixar PDF: embaixo no celular, ao lado no computador */
+.rel-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; }
+.rel-tools > .card.alto-lista { margin: 0; }
 .rel-tools .seg { margin: 0; }
-.rel-tools .seg button { flex: 1; }
-.rel-tools .rel-det { padding: 4px 2px; }
+.rel-tools .rel-det { padding: 10px 0 2px; }
 .rel-tools .btn { justify-content: center; text-decoration: none; }
+@media (min-width: 1000px) { .rel-tools { grid-template-columns: minmax(0, 1fr) 280px; align-items: start; } }
 .rel-corpo { display: block; margin-top: 14px; }
 @media (min-width: 1000px) { .menu-list > li.na-lateral { display: none; } }
 /* 1.121.0 («Adicionar pelo CorrerIA»: ?novo=<tipo>&janela=1, o html[data-janela] do app.js): só a janela de cadastro, na
@@ -1923,6 +1937,30 @@ html[data-janela] .folha {
   border-radius: 0; box-shadow: none; opacity: 1; transform: none; transition: none;
 }
 html[data-janela] #toast { left: 50%; }
+
+/* 1.127.0 (o dono: "borda colada com o titulo ali, ajustar"; "as bordas entre titulo e procurar estão feias"): um respiro entre o
+   título da tela e o que vem embaixo */
+header.cab { margin-bottom: 14px; }
+@media (min-width: 1000px) { header.cab { margin-bottom: 18px; } }
+/* 1.127.0 (o dono: "texto e icone na mesma linha"): o ícone e o nome de um campo na mesma linha */
+.campo > b:has(> svg) { display: flex; align-items: center; gap: 8px; }
+/* 1.127.0: a Carteira, a Evolução e a Divisão são seções; os gráficos dentro delas, sem outro cartão em volta */
+.inv-busca-linha > .inv-busca { flex: 1; min-width: 0; margin: 0; }
+.card.inv-sec { margin-bottom: 14px; }
+.card.inv-sec > .rot > b { margin-left: auto; font: 600 19px/1 var(--font-d); white-space: nowrap; }
+.card.inv-sec .graf-card { border: 0; padding: 4px 0 0; margin-bottom: 8px; background: none; }
+/* a Ver tabela por ano dentro da seção: sem o cartão de dentro (o recuo duplo fazia a tabela rolar para o lado) */
+.card.inv-sec details.card { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 14px 0 0; background: none; box-shadow: none; }
+.card.inv-sec > .vazio { padding: 18px 0 8px; }
+/* num celular bem estreito, o recuo de antes dos gráficos (14 px), para os meses dos Vencimentos caberem */
+@media (max-width: 360px) { .card.inv-sec { padding-left: 14px; padding-right: 14px; } }
+/* sozinho (o Cadastrar aporte), o botão na largura do cartão, sem quebrar o texto */
+.card.inv-sec .btns-2 > .btn:only-child { grid-column: 1 / -1; }
+.filtros-corpo > .sem-bens { margin-top: 10px; }
+/* 1.127.0: os filtros do Investimentos dentro do cartão: a coluna não passa da largura dele (o 390 px) e os bancos, que
+   rolam, começam alinhados com os botões de cima */
+.filtros-corpo { grid-template-columns: minmax(0, 1fr); }
+.filtros-corpo > .chips.rola, .filtros-corpo .inv-filtros > .chips.rola { margin: 0 -16px; }
 
 </style>
 <main id="app" aria-live="polite"></main>
@@ -2737,7 +2775,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.126.0';
+const VERSAO = '1.127.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -3071,7 +3109,7 @@ const S = {
   oculto: store.get('oculto', false),
   ui: Object.assign({
     tab: 'inicio', filtro: 'todos', pessoa: null, banco: null, busca: '', buscaAberta: false,
-    invModo: 'carteira', gEscopo: 'tudo', gAnos: 5, gIR: false, gSemBens: false, gAgrup: 'banco', gSel: null, gVenc: '', gVencSel: null,
+    gAnos: 5, gIR: false, gSemBens: false, gAgrup: 'banco', gSel: null, gVenc: '', gVencSel: null,
     cxModo: 'lista', cxMes: null, cxFiltro: 'tudo', cxPeriodo: 'meio', cxAtras: 24, cxFrente: 0, cxCatTipo: 'despesa', cxSel: null, faturaAberta: null,
     maisTela: '', maisAba: 'integracoes',
   }, uiGuardada(), { gIR: false, gSemBens: false }), // Descontar IR e Ocultar bens começam desligados toda vez
@@ -3083,8 +3121,8 @@ const S = {
 if (JANELA) Object.assign(S.ui, { tab: 'inicio', maisTela: '' });
 const salvarUI = () => {
   if (JANELA) return;
-  const { tab, filtro, invModo, gEscopo, gAnos, gAgrup, gVenc, cxModo, cxFiltro, cxPeriodo, cxAtras, cxFrente, cxCatTipo, maisTela, maisAba } = S.ui;
-  store.set('ui', { tab, filtro, invModo, gEscopo, gAnos, gAgrup, gVenc, cxModo, cxFiltro, cxPeriodo, cxAtras, cxFrente, cxCatTipo, maisTela, maisAba });
+  const { tab, filtro, gAnos, gAgrup, gVenc, cxModo, cxFiltro, cxPeriodo, cxAtras, cxFrente, cxCatTipo, maisTela, maisAba } = S.ui;
+  store.set('ui', { tab, filtro, gAnos, gAgrup, gVenc, cxModo, cxFiltro, cxPeriodo, cxAtras, cxFrente, cxCatTipo, maisTela, maisAba });
 };
 
 function normalizar(d) {
@@ -3677,10 +3715,15 @@ function dadosDaParte(t) {
 }
 function telaRelatorio() {
   const e = REL.escolhas || { quem: REL.quem, detalhar: REL.detalhar, tem_bens: false, rotulo_det: 'Detalhar bens', pdf: 'patrimonio.pdf' };
-  const quem = [['todos', 'Todos'], ['meus', 'Meus'], ['terceiros', 'De terceiros']];
+  const quem = [['todos', 'Todos', 'layers'], ['meus', 'Meus', 'user'], ['terceiros', 'De terceiros', 'users']];
+  // 1.127.0 (o dono: "o relatório do gerencia está com 3 linhas, criar a parte de filtros igual o padrão das outras telas e
+  // principalmente do inventaria"; "o baixar pdf deve ficar do lado igual nos outros apps"): o De quem e o Detalhar no
+  // Filtros, num cartão (o alto das listas), e o Baixar PDF ao lado, com 280 px no computador
+  const corpo = `<div class="seg rel-quem" role="group" aria-label="De quem">${quem.map(([k, n, i]) => `<button data-a="rel-quem" data-v="${k}" aria-pressed="${REL.quem === k}"${REL.quem === k ? ' class="on"' : ''}>${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div>
+    ${e.tem_bens ? `<div class="linha-sw rel-det"><div>${tituloLinha('sofa', esc(e.rotulo_det))}</div>${`<button class="sw${REL.detalhar ? ' on' : ''}" data-a="rel-det" role="switch" aria-checked="${REL.detalhar}" aria-label="${esc(e.rotulo_det)}"></button>`}</div>` : ''}`;
+  const val = [(quem.find(([k]) => k === REL.quem) || quem[0])[1], e.tem_bens && REL.detalhar ? e.rotulo_det : ''].filter(Boolean).join(' · ');
   return `<div class="rel-tools">
-    <div class="seg rel-quem" role="group" aria-label="De quem">${quem.map(([k, n]) => `<button data-a="rel-quem" data-v="${k}" aria-pressed="${REL.quem === k}"${REL.quem === k ? ' class="on"' : ''}>${n}</button>`).join('')}</div>
-    ${e.tem_bens ? `<div class="linha-sw rel-det"><div>${tituloLinha('sofa', esc(e.rotulo_det))}</div>${`<button class="sw${REL.detalhar ? ' on' : ''}" data-a="rel-det" role="switch" aria-checked="${REL.detalhar}" aria-label="${esc(e.rotulo_det)}"></button>`}</div>` : ''}
+    <div class="card alto-lista">${filtrosHtml('relatorio', val, corpo)}</div>
     <a class="btn pri" data-a="rel-pdf" href="relatorio.pdf?${esc(relQuery(false))}" download="${esc(e.pdf)}">${ic('download', 'ic-s')}Baixar PDF</a>
   </div><div id="rel-corpo" class="rel-corpo"></div>`;
 }
@@ -3779,7 +3822,7 @@ function acoesTopo(acoes) {
   const olho = /data-a="olho"/.test(acoes)
     ? `<button class="icbtn" data-a="olho" aria-label="${S.oculto ? 'Mostrar' : 'Esconder'} valores" title="${S.oculto ? 'Mostrar' : 'Esconder'} valores">${ic(S.oculto ? 'eyeOff' : 'eye')}</button>` : '';
   const v = S.ui.tab === 'investimentos' ? 'invest' : 'caixa';
-  return `<div class="top-acts">${botaoChat()}${botaoFalar()}${olho}<button class="btn" data-a="ia" data-v="${v}" aria-label="Ler com IA" title="Ler com IA">${ic('ia', 'ic-s')}<span class="top-lbl">Ler com IA</span></button>
+  return `<div class="top-acts">${botaoChat()}${botaoFalar()}${olho}<button class="mic-top ia-top" data-a="ia" data-v="${v}" aria-label="Ler com IA" title="Ler com IA">${ic('ia')}<span class="top-lbl">Ler com IA</span></button>
     <button class="btn nova" data-a="novo">${ic('plus', 'ic-s')}Adicionar</button></div>`;
 }
 
@@ -3999,6 +4042,7 @@ function listaFiltrada() {
   let l = porEscopo(u.filtro === 'meus' ? 'meu' : u.filtro === 'terc' ? 'terc' : 'tudo');
   if (u.filtro === 'terc' && u.pessoa) l = l.filter(i => dono(i) === u.pessoa);
   if (u.banco) l = l.filter(i => (i.banco || '-') === u.banco); // "-": Sem banco
+  if (u.gSemBens) l = l.filter(i => i.tipo !== 'bens');
   const q = semAcento(u.busca);
   if (q) l = l.filter(i => semAcento([i.nome, bancoDe(i.banco)?.nome, tipoDe(i.tipo).nome, dono(i), i.obs].join(' ')).includes(q));
   return l.map(i => ({ i, v: valorHoje(i) })).sort((a, b) => b.v - a.v);
@@ -4012,13 +4056,14 @@ function telaInvest() {
       <button class="btn" data-a="ia" data-v="invest">${ic('ia')}Ler print com IA</button></div></div>`;
   }
   const nMeu = porEscopo('meu').length, nTerc = porEscopo('terc').length;
+  // 1.127.0 (o dono: "a parte de carteira, evolução, são menus… colocar eles no mesmo padrão dos outros locais… com opção de
+  // retrair e de claro, abrir tudo e fechar tudo"): a Carteira, a Evolução e a Divisão são seções (cartões que fecham), e o
+  // Filtros vale para as três (o «De quem» dos gráficos é o Todos, Meus e Terceiros dele)
   let html = cabecalho('Investimentos', `<button class="icbtn" data-a="olho" aria-label="${S.oculto ? 'Mostrar' : 'Esconder'} valores">${ic(S.oculto ? 'eyeOff' : 'eye')}</button>`);
-  // Buscar no alto, sempre à mostra, como no ResolvIA (digitar nele volta para a Carteira); no computador, a tecla / põe o cursor nele
-  html += `<div class="busca inv-busca">${ic('search', 'ic-s')}<input id="q" type="search" data-ui="busca" value="${esc(u.busca)}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="Procurar por nome, banco ou pessoa">
-    ${u.busca ? `<button class="icbtn mini" data-a="busca-limpar" aria-label="Limpar busca">${ic('x', 'ic-s')}</button>` : '<kbd aria-hidden="true">/</kbd>'}</div>`;
-  html += `<div class="seg">${[['carteira', 'Carteira'], ['evolucao', 'Evolução'], ['divisao', 'Divisão']].map(([k, n]) =>
-    `<button class="${u.invModo === k ? 'on' : ''}" data-a="inv-modo" data-v="${k}">${ic({ carteira: 'wallet', evolucao: 'trend', divisao: 'chart-column' }[k], 'ic-s')}${n}</button>`).join('')}</div>`;
-  if (u.invModo !== 'carteira') return html + invGraficos();
+  // Buscar no alto, sempre à mostra, como no ResolvIA; no computador, a tecla / põe o cursor nele; à direita, o Abrir tudo
+  html += `<div class="busca-linha inv-busca-linha"><div class="busca inv-busca">${ic('search', 'ic-s')}<input id="q" type="search" data-ui="busca" value="${esc(u.busca)}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="Procurar por nome, banco ou pessoa">
+    ${u.busca ? `<button class="icbtn mini" data-a="busca-limpar" aria-label="Limpar busca">${ic('x', 'ic-s')}</button>` : '<kbd aria-hidden="true">/</kbd>'}</div>
+    <button type="button" class="dobrar-tudo" data-cabecas=".card.inv-sec > .rot" data-escopo="#app" data-min="1" hidden></button></div>`;
   let fil = `<div class="inv-filtros"><div class="seg">
     <button class="${u.filtro === 'todos' ? 'on' : ''}" data-a="filtro" data-v="todos">${ic('layers', 'ic-s')}Todos <small>${d.investimentos.length}</small></button>
     <button class="${u.filtro === 'meus' ? 'on' : ''}" data-a="filtro" data-v="meus">${ic('user', 'ic-s')}Meus <small>${nMeu}</small></button>
@@ -4033,8 +4078,10 @@ function telaInvest() {
     fil += `<div class="chips rola"><button class="chip${!u.banco ? ' on' : ''}" data-a="banco-f" data-v="">${ic('bank', 'ic-s')}Todos os bancos</button>
       ${usados.map(id => { const b = bancoDe(id); return `<button class="chip${u.banco === (id || '-') ? ' on' : ''}" data-a="banco-f" data-v="${esc(id || '-')}" style="--c:${corOk(b?.cor) || 'var(--c0)'}"><span class="bol"></span>${esc(b?.nome || 'Sem banco')}</button>`; }).join('')}</div>`;
   }
+  // 1.127.0 (o dono: "deve ficar dentro do grupo de filtros"): o Ocultar bens e imóveis, dentro do Filtros
+  fil += chaveSemBens();
   const filVal = [{ todos: 'Todos', meus: 'Meus', terc: 'Terceiros' }[u.filtro] || 'Todos', u.filtro === 'terc' && u.pessoa ? u.pessoa : '',
-    u.banco ? (u.banco === '-' ? 'Sem banco' : (bancoDe(u.banco) || {}).nome || '') : 'Todos os bancos'].filter(Boolean).join(' · ');
+    u.banco ? (u.banco === '-' ? 'Sem banco' : (bancoDe(u.banco) || {}).nome || '') : 'Todos os bancos', u.gSemBens ? 'Sem bens' : ''].filter(Boolean).join(' · ');
   // 1.115.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos apps"): o
   // Filtros num cartão (.card.alto-lista); no Caixa, ele já fica dentro do cartão dos lançamentos
   html += `<div class="card alto-lista">${filtrosHtml('invest', filVal, fil)}</div>`;
@@ -4042,12 +4089,35 @@ function telaInvest() {
   const l = listaFiltrada();
   const soma = l.reduce((s, x) => s + x.v, 0);
   const mes = l.reduce((s, x) => s + rendeMes(x.v, taxaAnual(x.i)), 0);
-  html += `<div class="resumo-lista"><span>${plural(l.length, 'investimento', 'investimentos')} · rende ≈ ${brl(mes, 0)}/mês</span><b>${brl(soma, 0)}</b></div>`;
   // os bens do InventarIA aparecem como um cartão só de leitura (o valor muda lá), nos seus e em Todos
   const q = semAcento(u.busca || '');
-  const bensCard = bensOn() && u.filtro !== 'terc' && !u.banco && !u.pessoa && (!q || ['bens da casa', 'inventaria'].some(t => t.includes(q)));
-  html += l.length || bensCard ? `<div class="inv-lista">${l.map(x => cardInv(x.i, x.v)).join('')}${bensCard ? cardBensInventaria() : ''}</div>` : '<div class="vazio">Nenhum investimento com esse filtro.</div>';
-  return html;
+  const bensCard = bensOn() && !u.gSemBens && u.filtro !== 'terc' && !u.banco && !u.pessoa && (!q || ['bens da casa', 'inventaria'].some(t => t.includes(q)));
+  html += `<section class="card inv-sec" id="inv-carteira"><div class="rot">${rotIc('wallet')}<span class="rot-t">Carteira</span><b>${brl(soma + (bensCard ? S.bens.hoje || 0 : 0), 0)}</b></div>
+    <div class="resumo-lista"><span>${plural(l.length, 'investimento', 'investimentos')} · rende ≈ ${brl(mes, 0)}/mês</span><b>${brl(soma, 0)}</b></div>
+    ${l.length || bensCard ? `<div class="inv-lista">${l.map(x => cardInv(x.i, x.v)).join('')}${bensCard ? cardBensInventaria() : ''}</div>` : '<div class="vazio">Nenhum investimento com esse filtro.</div>'}</section>`;
+  const g = listaGraf();
+  const sec = (id, icone, titulo, corpo) => `<section class="card inv-sec" id="inv-${id}"><div class="rot">${rotIc(icone)}<span class="rot-t">${titulo}</span></div>${corpo}</section>`;
+  if (!g.length && !comBensG()) return html + sec('evolucao', 'trend', 'Evolução', '<div class="vazio">Nada nesse filtro.</div>');
+  return html + sec('evolucao', 'trend', 'Evolução', grafEvolucao(g)) + sec('divisao', 'chart-column', 'Divisão', grafComposicao(g));
+}
+// o «De quem» dos gráficos sai do Filtros; com um banco ou uma pessoa, só os dele
+const escopoFiltro = () => S.ui.filtro === 'meus' ? 'meu' : S.ui.filtro === 'terc' ? 'terc' : 'tudo';
+function listaGraf() {
+  const u = S.ui;
+  let l = porEscopo(escopoFiltro()).filter(i => !(u.gSemBens && i.tipo === 'bens'));
+  if (u.filtro === 'terc' && u.pessoa) l = l.filter(i => dono(i) === u.pessoa);
+  if (u.banco) l = l.filter(i => (i.banco || '-') === u.banco);
+  return l;
+}
+// 1.127.0: o Abrir tudo e um toque num atalho (o Rende por mês do Agora, o Maior banco) levam à seção, aberta
+function focoInvest() {
+  const k = S.invFoco;
+  S.invFoco = null;
+  if (!k || S.ui.tab !== 'investimentos') return;
+  const card = document.getElementById('inv-' + k);
+  if (!card) return;
+  if (card.classList.contains('fechada')) alternarDobra(card.querySelector(':scope > .rot'));
+  card.scrollIntoView({ block: 'start' });
 }
 function cardBensInventaria() {
   const b = S.bens;
@@ -4081,35 +4151,23 @@ function cardInv(i, v) {
 }
 
 /* ------------------------------------------------------------------ Invest: gráficos */
-function invGraficos() {
-  const u = S.ui;
-  let html = '';
-  const temTerc = porEscopo('terc').length > 0;
-  if (temTerc) {
-    html += `<div class="chips c3">${[['tudo', 'Tudo'], ['meu', 'Só o meu'], ['terc', 'De terceiros']].map(([k, n]) =>
-      `<button class="chip${u.gEscopo === k ? ' on' : ''}" data-a="g" data-k="gEscopo" data-v="${k}">${ic({ tudo: 'layers', meu: 'user', terc: 'users' }[k], 'ic-s')}${n}</button>`).join('')}</div>`;
-  } else if (u.gEscopo !== 'tudo') u.gEscopo = 'tudo';
-  const lista = porEscopo(u.gEscopo).filter(i => !(u.gSemBens && i.tipo === 'bens'));
-  if (!lista.length && !comBensG()) return html + '<div class="vazio">Nada nesse filtro.</div>' + chaveSemBens();
-  return html + (u.invModo === 'divisao' ? grafComposicao(lista) : grafEvolucao(lista));
-}
-
 // os bens da casa (InventarIA) entram na Divisão e na Evolução em Tudo e em Só o meu; perdem valor por categoria
-const comBensG = () => bensOn() && S.ui.gEscopo !== 'terc' && !S.ui.gSemBens;
+const comBensG = () => bensOn() && escopoFiltro() !== 'terc' && !S.ui.gSemBens && !S.ui.banco;
 // a chave só aparece quando há bens (do InventarIA ou do tipo Bens) no que está na tela
-const temBensG = () => (bensOn() && S.ui.gEscopo !== 'terc') || porEscopo(S.ui.gEscopo).some(i => i.tipo === 'bens');
-const chaveSemBens = (estilo = '') => temBensG() ? `<div class="linha-sw"${estilo}><div>${tituloLinha('eye', 'Ocultar bens e imóveis')}<span>Só os investimentos, sem os bens do InventarIA e os do tipo Bens.</span></div>
+const temBensG = () => (bensOn() && escopoFiltro() !== 'terc') || porEscopo(escopoFiltro()).some(i => i.tipo === 'bens');
+const chaveSemBens = () => temBensG() ? `<div class="linha-sw sem-bens"><div>${tituloLinha('eye', 'Ocultar bens e imóveis')}<span>Só os investimentos, sem os bens do InventarIA e os do tipo Bens.</span></div>
       <button class="sw${S.ui.gSemBens ? ' on' : ''}" data-a="g" data-k="gSemBens" data-v="${S.ui.gSemBens ? '' : '1'}" role="switch" aria-checked="${!!S.ui.gSemBens}" aria-label="Ocultar bens e imóveis"></button></div>` : '';
 const bensEm = m => (S.bens.categorias || []).reduce((a, c) => a + c.hoje * Math.pow(1 - (c.taxa || 0) / 100, m / 12), 0);
 
 let CACHE = {};
 function grafEvolucao(lista) {
   const u = S.ui;
-  const ap = u.gEscopo === 'terc' ? 0 : aporteMensal();
+  const escopo = escopoFiltro();
+  const ap = escopo === 'terc' ? 0 : aporteMensal();
   const pj = projetar(lista, u.gAnos, ap, u.gIR);
   CACHE.proj = pj;
   const fim = pj.pts[pj.pts.length - 1];
-  const campo = u.gEscopo === 'meu' ? 'meu' : u.gEscopo === 'terc' ? 'terceiros' : 'total';
+  const campo = escopo === 'meu' ? 'meu' : escopo === 'terc' ? 'terceiros' : 'total';
   CACHE.hist = S.d.historico.filter(h => h.d < iso(hoje())).map(h => ({ t: pData(h.d).getTime(), v: +h[campo] || 0 }));
   CACHE.bens = comBensG() ? pj.pts.map(p => ({ t: p.t, v: bensEm(p.m) })) : null;
   const b0 = CACHE.bens ? CACHE.bens[0].v : 0, bN = CACHE.bens ? CACHE.bens[CACHE.bens.length - 1].v : 0;
@@ -4118,7 +4176,7 @@ function grafEvolucao(lista) {
   const biN = lb.reduce((a, i) => a + (i.partes && i.partes.length ? partesHoje(i).reduce((x, p) => x + p.v * Math.pow(1 + p.r, u.gAnos), 0)
     : valorHoje(i) * Math.pow(1 + taxaAnual(i), u.gAnos)), 0);
   const rend = fim.valor - fim.aplicado + (bi0 - biN), perdaBens = (bi0 - biN) + (b0 - bN);
-  if (soBens) CACHE.hist = [];
+  if (soBens || u.banco || (u.filtro === 'terc' && u.pessoa)) CACHE.hist = [];
   const anosTxt = u.gAnos === 1 ? '1 ano' : `${u.gAnos} anos`;
   let html = `<div class="graf-card">
     <div class="stat-duo"><div><span>${soBens ? 'Bens hoje' : 'Hoje'}</span><b>${brl(pj.pts[0].valor + b0, 0)}</b>${CACHE.bens && !soBens ? `<small class="neutro">com ${brl(b0, 0)} em bens</small>` : ''}</div>
@@ -4134,11 +4192,10 @@ function grafEvolucao(lista) {
   const outroAnos = !HZ_FIXOS.includes(u.gAnos);
   html += `<div class="ctrl"><div class="lbl">Horizonte</div><div class="chips c5">${HZ_FIXOS.map(a =>
     `<button class="chip${u.gAnos === a ? ' on' : ''}" data-a="g" data-k="gAnos" data-v="${a}">${ic('calendar', 'ic-s')}${a === 1 ? '1 ano' : a + ' anos'}</button>`).join('')}<button class="chip${outroAnos ? ' on' : ''}" data-a="g-anos-outro" aria-label="Outro horizonte">${ic('sliders', 'ic-s')}${outroAnos ? u.gAnos + ' anos' : 'Outro'}</button></div>
-    ${u.gEscopo === 'terc' ? `<div class="lbl">Aporte por mês</div><p class="ajuda" style="margin:0">Aportes contam só nos seus investimentos.</p>` : aporteInfo(ap)}
+    ${escopo === 'terc' ? `<div class="lbl">Aporte por mês</div><p class="ajuda" style="margin:0">Aportes contam só nos seus investimentos.</p>` : aporteInfo(ap)}
     <div class="sep" style="margin:18px 0"></div>
     <div class="linha-sw"><div>${tituloLinha('percent', 'Descontar imposto de renda')}<span>Tabela regressiva na renda fixa e 15% em ações. LCI, LCA e poupança são isentas.</span></div>
       <button class="sw${u.gIR ? ' on' : ''}" data-a="g" data-k="gIR" data-v="${u.gIR ? '' : '1'}" aria-label="Descontar IR"></button></div>
-    ${chaveSemBens(' style="margin-top:14px"')}
   </div>
   <p class="nota">Com os índices de hoje (CDI ${pct(S.d.indices.cdi)}%, IPCA ${pct(S.d.indices.ipca)}%): rendimento médio de ${pct(pj.rMed * 100)}% a.a. "Em dinheiro de hoje" desconta a inflação.</p>
   <details class="card" style="margin-top:16px"><summary style="cursor:pointer;font-weight:600">Ver tabela por ano</summary>
@@ -4336,7 +4393,7 @@ function grafComposicao(lista) {
       <div class="vl">${brl(g.v, 0)}<small>${pct1(g.v / total * 100)}%</small></div>
       <div class="barra"><i style="width:${(g.v / gs[0].v * 100).toFixed(1)}%"></i></div></div>`).join('')}</div>
   </div>`;
-  return html + (u.gAgrup === 'liq' ? grafVencimentos(lista) : '') + (temBensG() ? `<div class="ctrl">${chaveSemBens()}</div>` : '');
+  return html + (u.gAgrup === 'liq' ? grafVencimentos(lista) : '');
 }
 
 // Divisão › Liquidez: quando o dinheiro libera. Por ano, a coluna Imediato (liquidez diária, sem vencimento ou já vencido) e
@@ -6718,7 +6775,7 @@ async function salvarIA() {
     }
     if (s.chat) { fecharFolha(false, true); marcarAcaoChat(s.chat.id, s.chat.chave); return; } // aberta do chat: volta para a conversa
     fecharFolha();
-    if (ml.length) { S.ui.tab = 'caixa'; S.ui.cxModo = 'lista'; } else { S.ui.tab = 'investimentos'; S.ui.invModo = 'carteira'; }
+    if (ml.length) { S.ui.tab = 'caixa'; S.ui.cxModo = 'lista'; } else S.ui.tab = 'investimentos';
     render();
   });
 }
@@ -8031,6 +8088,12 @@ function aplicarBuscas() {
     const k = inp.dataset.busca, q = dobraTxt(BUSCA[k]);
     const x = inp.parentNode.querySelector('[data-a="busca-x"]');
     if (x) x.hidden = !BUSCA[k];
+    if (k.startsWith('mais-')) {
+      const algum = buscaNasLinhas(q);
+      const nada = document.querySelector(`#app [data-busca-nada="${k}"]`);
+      if (nada) nada.hidden = !q || algum;
+      continue;
+    }
     const alvos = k === 'config' ? [...document.querySelectorAll('#app .mais-painel.abas > section.card, #app .mais-painel.config-tudo > section.card')]
       : k === 'mem' ? [...document.querySelectorAll('#memoria-ia .mem-lista > .senha-l')] : [];
     let algum = false;
@@ -8088,7 +8151,28 @@ function telaMais() {
       <span class="abas-fim esq" aria-hidden="true">${ic('back', 'ic-s')}</span><span class="abas-fim dir" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>
       <div class="mais-painel abas" role="tabpanel" aria-label="${CONFIG_ABAS.find(([k]) => k === aba)[1]}">${painel}</div>`;
   }
+  // 1.127.0 (o dono: "na aba invest: opção de procurar e de abrir tudo/fechar tudo, aba caixa a mesma coisa, aba bancos a
+  // mesma coisa"; nos Benefícios também): o campo no alto, com o Abrir tudo à direita; procura nas linhas dos cartões
+  if (BUSCA_MAIS[tela]) corpo = campoBusca('mais-' + tela, BUSCA_MAIS[tela], 'Nada com isso.',
+    '<button type="button" class="dobrar-tudo" data-cabecas=".card > .mais-head" data-escopo=".mais-painel" hidden></button>') + corpo;
   return `${cabecalho(MAIS_TELAS[tela], '', status, true)}${corpo}`;
+}
+const BUSCA_MAIS = { bancos: 'Procurar nos bancos', caixa: 'Procurar nos fixos, categorias e dicas', invest: 'Procurar nos índices e oportunidades', beneficios: 'Procurar nos benefícios' };
+// o que a busca de uma tela do Mais esconde: a linha que não casa; o grupo e o cartão sem nenhuma (o título do cartão casando,
+// o cartão fica inteiro)
+const LINHAS_BUSCA = '.banco-row, .ben-row, .idx-row, .ass-row, .op, .bens-tx, .chip[data-a="categoria"], .chip[data-a="banco-sug"], .linha-sw';
+function buscaNasLinhas(q) {
+  let algum = false;
+  for (const card of document.querySelectorAll('#app .mais-painel > section.card')) {
+    const cab = card.querySelector(':scope > .mais-head');
+    const inteiro = !q || (cab && dobraTxt(cab.textContent).includes(q));
+    let tem = inteiro;
+    for (const l of card.querySelectorAll(LINHAS_BUSCA)) { const ok = inteiro || dobraTxt(l.textContent).includes(q); l.hidden = !ok; if (ok) tem = true; }
+    for (const gr of card.querySelectorAll('.ben-grupo, .op-grupo, .chips, .recolhido')) gr.hidden = !inteiro && !gr.querySelector(`${LINHAS_BUSCA.split(', ').map(x => x + ':not([hidden])').join(', ')}`);
+    card.hidden = !tem;
+    if (tem) algum = true;
+  }
+  return algum;
 }
 
 /* --------- o menu: uma linha por função (o ícone no quadradinho dos títulos das seções), Configurações e Sobre por último */
@@ -8603,12 +8687,13 @@ function blocoPromos() {
   const st = P.conferindo ? 'Conferindo as páginas oficiais…' : !quando ? 'Ainda não conferidas.'
     : `${plural(lidas, 'assinatura conferida', 'assinaturas conferidas')} ${iso(quando) === iso(hoje()) ? 'hoje, às ' + hora : 'em ' + fDataC(quando)}.`;
   const ap = (P.aparelhos || []).length ? ` Nos seus aparelhos: ${juntarE(P.aparelhos)}.` : '';
-  let h = `<div class="ben-grupo promo-grupo dobra-c" data-dobra="ben-g:promo"><div class="ben-grupo-cab">${ic('percent', 'ic-s')}<b>Assinaturas em promoção</b>${lista.length ? `<span class="fl-val">${lista.length}</span>` : ''}</div>
+  // 1.127.0 (o dono: "assinaturas em promoção e para ganhar mais são seções… nos padrões das outras telas"): um cartão
+  let h = `<section class="card promo-grupo" id="promocoes">${maisCab('percent', 'Assinaturas em promoção', lista.length ? String(lista.length) : '')}
     ${lista.length ? lista.map(linhaPromo).join('') : `<p class="vazio promo-vazio">${P.conferindo && !quando ? 'Conferindo as páginas oficiais…' : 'Nenhuma agora.'}</p>`}
     <p class="dica-quando promo-st">${ic(P.conferindo ? 'refresh' : 'clock', 'ic ic-s')}<span>${esc(st + ap)} ${P.conferindo ? '' : `<button class="link-in" data-a="promo-conferir">${ic('refresh', 'ic-s')}Conferir agora</button>`}</span></p>`;
   h += recolhido('promo-sem', 'Sem como conferir', sem.length, sem.map(x => `<p class="promo-sem-l"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.nome)}</a> <small>${esc(ST_PROMO[x.status] || '')}</small></p>`).join(''), 'alert');
   h += recolhido('promo-fora', 'Fora dos seus aparelhos', (P.fora || []).length, `<p class="nota">${esc(juntarE(P.fora || []))}</p>`, 'smartphone');
-  return h + '</div>';
+  return h + '</section>';
 }
 function promosDemo() {
   const h = hoje(), d = n => iso(new Date(h.getTime() + n * 86400000));
@@ -8627,8 +8712,8 @@ function cardMetas() {
   L.sort((a, b) => ordem(a) - ordem(b) || b.p.pct - a.p.pct || a.p.falta - b.p.falta);
   const promos = promosOn() ? blocoPromos() : '';
   const metas = L.length ? L.map(x => linhaMeta(x.m)).join('') : '<p class="vazio">Nenhuma oportunidade ainda.</p>';
-  return `<section class="card" id="metas">${maisCab('trend', 'Oportunidades')}${maisLead(promos ? 'Assinaturas em promoção e o que falta para ganhar mais.' : 'O que falta para ganhar mais: investindo, gastando no cartão ou mudando de plano.')}
-    ${promos ? `${promos}<div class="ben-grupo dobra-c" data-dobra="ben-g:metas"><div class="ben-grupo-cab">${ic('trend', 'ic-s')}<b>Para ganhar mais</b>${L.length ? `<span class="fl-val">${L.length}</span>` : ''}</div>${metas}</div>` : metas}
+  return `${promos}<section class="card" id="metas">${maisCab('trend', 'Para ganhar mais', L.length ? String(L.length) : '')}${maisLead('O que falta para ganhar mais: investindo, gastando no cartão ou mudando de plano.')}
+    ${metas}
     ${iaOn() ? `<div class="btns-2 ben-botoes"><button class="btn nova" data-a="meta-nova">${ic('plus', 'ic-s')}Nova oportunidade</button><button class="btn out" data-a="meta-ler">${ic('ia', 'ic-s')}Ler com IA</button></div>`
     : `<button class="btn nova larga" data-a="meta-nova">${ic('plus')}Nova oportunidade</button>`}</section>`;
 }
@@ -10096,7 +10181,7 @@ function pintarNav() {
 // Seções, Buscar (tecla /), os bancos e as pessoas com dinheiro aqui; cada um abre a Carteira já filtrada.
 function irBuscar() {
   // como o Buscar dos outros apps: procura em todos os investimentos
-  Object.assign(S.ui, { tab: 'investimentos', invModo: 'carteira', filtro: 'todos', pessoa: null, banco: null });
+  Object.assign(S.ui, { tab: 'investimentos', filtro: 'todos', pessoa: null, banco: null });
   salvarUI(); render(); window.scrollTo(0, 0);
   const q = $('#q'); if (q) q.focus();
 }
@@ -10105,7 +10190,7 @@ function pintarLado() {
   if (!el) { el = document.createElement('aside'); el.id = 'lado'; el.setAttribute('aria-label', 'Menu'); document.body.prepend(el); }
   const d = S.d, u = S.ui, tab = u.tab;
   // com um banco ou uma pessoa aberta, só ele fica marcado (como a lista aberta no ResolvIA)
-  const naCarteira = tab === 'investimentos' && u.invModo === 'carteira';
+  const naCarteira = tab === 'investimentos';
   const itemAberto = naCarteira && ((u.banco && u.filtro === 'todos') || (u.filtro === 'terc' && u.pessoa && !u.banco));
   // 1.113.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
   const noRel = tab === 'mais' && maisTela() === 'relatorio';
@@ -10167,7 +10252,7 @@ function ajustarTextos() {
   });
 }
 function desenharGraficos() {
-  if (S.ui.tab === 'investimentos' && S.ui.invModo === 'evolucao') desenharEvolucao();
+  if (S.ui.tab === 'investimentos' && $('#ch-evo')) desenharEvolucao();
   if (S.ui.tab === 'caixa' && S.ui.cxModo === 'fluxo') { desenharFluxo(); desenharSaldo(); }
 }
 try { document.fonts.ready.then(() => { ajustarTextos(); desenharGraficos(); }); } catch (e) { /* ok */ }
@@ -10222,6 +10307,7 @@ function alternarDobra(cab) {
   try { localStorage.setItem(DOBRA_KEY, JSON.stringify([...f])); } catch (e) { /* janela anônima: só por agora */ }
   aplicarDobras();
   ajustarTextos();
+  desenharGraficos();
 }
 const cabDobra = ev => {
   const cab = ev.target.closest && ev.target.closest('.card.dobra > .mais-head, .card.dobra > .rot');
@@ -10315,7 +10401,7 @@ function render() {
   aplicarTema();
   const telas = { inicio: telaInicio, caixa: telaCaixa, investimentos: telaInvest, mais: telaMais };
   if (S.lsel && !(S.ui.tab === 'caixa' && S.ui.cxModo === 'lista' && temCaixa())) S.lsel = null;
-  if (maisTela() !== 'config') for (const k of Object.keys(BUSCA)) delete BUSCA[k];  // 1.110.0: a busca é da tela de onde se saiu
+  if (maisTela() !== 'config') for (const k of Object.keys(BUSCA)) if (k !== 'mais-' + maisTela()) delete BUSCA[k];  // 1.110.0: a busca é da tela de onde se saiu
   const foco = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.ui;
   const pos = foco ? document.activeElement.selectionStart : null;
   $('#app').innerHTML = (telas[S.ui.tab] || telaInicio)();
@@ -10346,6 +10432,7 @@ function render() {
   }
   if (foco) { const el = $(`[data-ui="${foco}"]`); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) { /* ok */ } } }
   aplicarBuscas();  // 1.110.0
+  focoInvest();  // 1.127.0
   pintarRelatorio();  // 1.120.0
   if (FOLHA) pintarFolha();
 }
@@ -10475,7 +10562,7 @@ document.addEventListener('click', ev => {
     case 'cx-cat-tipo': S.ui.cxCatTipo = v; S.ui.cxSel = null; salvarUI(); render(); break;
     case 'cx-sel': S.ui.cxSel = S.ui.cxSel === v ? null : v; render(); break;
     case 'cx-ir': S.ui.cxModo = 'lista'; S.ui.cxMes = null; S.ui.cxFiltro = v || 'tudo'; irPara('caixa'); break;
-    case 'inv-modo': S.ui.invModo = v; salvarUI(); if (S.ui.tab !== 'investimentos') irPara('investimentos'); else render(); break;
+    case 'inv-modo': S.invFoco = v; if (S.ui.tab !== 'investimentos') irPara('investimentos'); else render(); break;
     case 'escolha': { const o = FOLHA && FOLHA.opcoes && FOLHA.opcoes[+v]; fecharFolha(); if (o) o.acao(); break; }
     case 'fixo': { const r = S.d.recorrencias.find(x => x.id === id); if (r) abrirLancamento(`v:${r.id}:${proximaYm(r)}`); break; }
     case 'dica-anual': abrirDicaAnual(v); break;
@@ -10673,16 +10760,15 @@ document.addEventListener('click', ev => {
     case 'pessoa-f': S.ui.pessoa = v || null; render(); break;
     case 'banco-f': S.ui.banco = v || null; render(); break;
     case 'buscar': irBuscar(); break;
-    case 'lado-banco': Object.assign(S.ui, { invModo: 'carteira', filtro: 'todos', pessoa: null, banco: v, busca: '' }); irPara('investimentos'); break;
-    case 'pessoa': S.ui.filtro = 'terc'; S.ui.pessoa = v; S.ui.banco = null; S.ui.invModo = 'carteira'; irPara('investimentos'); break;
-    case 'graf-comp': S.ui.invModo = 'divisao'; S.ui.gAgrup = v; S.ui.gEscopo = 'tudo'; salvarUI(); irPara('investimentos'); break;
+    case 'lado-banco': Object.assign(S.ui, { filtro: 'todos', pessoa: null, banco: v, busca: '' }); irPara('investimentos'); break;
+    case 'pessoa': S.ui.filtro = 'terc'; S.ui.pessoa = v; S.ui.banco = null; irPara('investimentos'); break;
+    case 'graf-comp': S.invFoco = 'divisao'; Object.assign(S.ui, { gAgrup: v, filtro: 'todos', pessoa: null, banco: null }); salvarUI(); irPara('investimentos'); break;
     case 'g': {
       const k = el.dataset.k;
       if (k === 'gAnos') S.ui.gAnos = +v;
       else if (k === 'gIR') S.ui.gIR = !!v;
       else if (k === 'gSemBens') S.ui.gSemBens = !!v;
       else if (k === 'gSel') S.ui.gSel = S.ui.gSel === v ? null : v;
-      else if (k === 'gModo') S.ui.invModo = v === 'composicao' ? 'divisao' : 'evolucao';
       else { S.ui[k] = v; if (k === 'gAgrup') S.ui.gSel = null; }
       salvarUI(); render(); break;
     }
@@ -10727,7 +10813,7 @@ document.addEventListener('click', ev => {
     }
     case 'banco': abrirBanco(id); break;
     case 'bens': abrirFolha(montarBens); break;
-    case 'bens-evolucao': fecharFolha(); Object.assign(S.ui, { tab: 'investimentos', invModo: 'evolucao', gEscopo: S.ui.gEscopo === 'terc' ? 'meu' : S.ui.gEscopo }); salvarUI(); render(); window.scrollTo(0, 0); break;
+    case 'bens-evolucao': fecharFolha(); S.invFoco = 'evolucao'; Object.assign(S.ui, { tab: 'investimentos', filtro: S.ui.filtro === 'terc' ? 'meus' : S.ui.filtro, pessoa: null, banco: null }); salvarUI(); render(); break;
     case 'bens-atualizar': S.bens = null; render(); if (FOLHA) pintarFolha(); carregarBens(true); break;
     case 'bens-dir': { const t = taxaBem(el.dataset.k), v = Math.abs(t) * +el.dataset.v; if (v !== t && Math.abs(t)) salvarTaxaBem(el.dataset.k, v); else if (!Math.abs(t)) { el.parentNode.querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === el); x.setAttribute('aria-pressed', x === el); }); } break; }
     case 'banco-sug': abrirBanco(null, v); break;
@@ -11085,7 +11171,7 @@ document.addEventListener('input', ev => {
     else LF[k] = el.value;
     return;
   }
-  if (el.dataset.ui === 'busca') { S.ui.busca = el.value; if (S.ui.invModo !== 'carteira' && el.value) { S.ui.invModo = 'carteira'; salvarUI(); } render(); return; }
+  if (el.dataset.ui === 'busca') { S.ui.busca = el.value; render(); return; }
 });
 
 // Arrastar para o lado troca de aba no celular, como no ResolvIA, no CronologIA e no InventarIA: Início ⇄ Caixa ⇄ Invest ⇄ Mais
@@ -11339,9 +11425,9 @@ async function iniciar() {
     $('#app').innerHTML = `<div class="vazio">Não consegui abrir os dados.<br>${esc(e.message)}<br><br><button class="btn" onclick="location.reload()">${ic('refresh')}Tentar de novo</button></div>`;
     return;
   }
-  if (S.ui.tab === 'graficos') { S.ui.tab = 'investimentos'; S.ui.invModo = 'evolucao'; }
+  if (S.ui.tab === 'graficos') { S.ui.tab = 'investimentos'; S.invFoco = 'evolucao'; }
   if (!['inicio', 'caixa', 'investimentos', 'mais'].includes(S.ui.tab)) S.ui.tab = 'inicio';
-  if (!['carteira', 'evolucao', 'divisao'].includes(S.ui.invModo)) S.ui.invModo = 'carteira';
+  delete S.ui.invModo; delete S.ui.gEscopo;  // 1.127.0: sem o menu; o «De quem» sai do Filtros
   S.ui.cxMes = null; S.ui.faturaAberta = null; S.ui.cxSel = null;
   S.ui.busca = ''; S.ui.buscaAberta = false; S.ui.gSel = null;
   render();
@@ -11377,8 +11463,8 @@ function irRotaHA() {
     let v = m[2];
     try { v = decodeURIComponent(v); } catch (e) { /* como veio */ }
     if (FOLHA) fecharFolha();
-    if (m[1] === 'banco') Object.assign(S.ui, { invModo: 'carteira', filtro: 'todos', pessoa: null, banco: v, busca: '' });
-    else Object.assign(S.ui, { filtro: 'terc', pessoa: v, banco: null, invModo: 'carteira' });
+    if (m[1] === 'banco') Object.assign(S.ui, { filtro: 'todos', pessoa: null, banco: v, busca: '' });
+    else Object.assign(S.ui, { filtro: 'terc', pessoa: v, banco: null });
     irPara('investimentos');
   }
 }

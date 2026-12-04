@@ -14,7 +14,7 @@ TELAS = {  # tela: (título, as seções)
     'bancos': ('Bancos', ['Bancos']),  # 1.71: o cartão com o cabeçalho
     'caixa': ('Caixa', ['Fixos', 'Categorias', 'Dicas de economia']),
     'invest': ('Invest', ['Índices de mercado', 'Oportunidades']),
-    'beneficios': ('Benefícios', ['Benefícios', 'Oportunidades']),  # 1.54: as oportunidades embaixo; 1.70: os benefícios com o cabeçalho
+    'beneficios': ('Benefícios', ['Benefícios', 'Assinaturas em promoção', 'Para ganhar mais']),  # 1.54: as oportunidades embaixo; 1.70: os benefícios com o cabeçalho; 1.127: cada grupo um cartão
 }
 ABAS = {
     'Integrações': ['Contas no CronologIA', 'Bens no InventarIA', 'CorrerIA', 'IA', 'Memória da IA', 'Falar', 'Uso da IA', 'Faturas por e-mail', 'Senhas dos PDFs', 'Conta de luz', 'Cotações da B3', 'Sensores no Home Assistant'],
@@ -115,7 +115,7 @@ with sync_playwright() as p:
     except urllib.error.HTTPError as e: igual((e.code, json.loads(e.read())['erro']), (400, 'A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações.'), 'desligada: o servidor recusa a leitura por IA')
     # Invest: busca sempre à mostra
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(400)
-    pg.click('[data-a="inv-modo"][data-v="carteira"]'); pg.wait_for_timeout(300)
+    pg.locator('#inv-carteira').scroll_into_view_if_needed(); pg.wait_for_timeout(300)
     igual(pg.locator('#q').is_visible(), True, 'Carteira: a busca à mostra')
     pg.fill('#q','tesouro'); pg.wait_for_timeout(400)
     igual(sorted(pg.locator('.inv .inv-nome').all_inner_texts()), sorted(i['nome'] for i in d0['investimentos'] if 'tesouro' in i['nome'].lower()), 'busca: os Tesouros')

@@ -60,7 +60,7 @@ with sync_playwright() as p:
     igual(sorted(x['parcela'] for x in d4['lancamentos'] if x['descricao']=='Magazine Luiza'), ['2/6', '3/6', '4/6', '5/6', '6/6'], 'compra parcelada vira as parcelas que faltam')
     # 5) IA nos investimentos (imagem)
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(300)
-    pg.click('[data-a="inv-modo"][data-v="carteira"]'); pg.wait_for_timeout(200)
+    pg.locator('#inv-carteira').scroll_into_view_if_needed(); pg.wait_for_timeout(200)
     pg.click('#nav [data-a="novo"]'); pg.wait_for_timeout(300)
     with pg.expect_file_chooser() as fc: pg.click('[data-a="ia-de"][data-ini="arquivo"]')
     fc.value.set_files(f'{SP}/print.jpg'); pg.wait_for_timeout(700)

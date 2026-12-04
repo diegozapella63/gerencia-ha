@@ -46,13 +46,13 @@ with sync_playwright() as p:
     inv = [i for i in st['investimentos'] if i['nome'] == 'Carro da mãe'][0]
     igual((inv['taxa'], st['ajustes'].get('bens_taxas')), (12, {'veiculos': 12}), 'mudar a taxa da categoria muda o carro')
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(300)
-    pg.click('[data-a="inv-modo"][data-v="evolucao"] >> nth=-1'); pg.wait_for_timeout(400)
-    pg.click('[data-a="g"][data-k="gEscopo"][data-v="terc"]'); pg.wait_for_timeout(500)
+    pg.locator('#inv-evolucao').scroll_into_view_if_needed(); pg.wait_for_timeout(400)
+    pg.click('[data-a="filtro"][data-v="terc"]'); pg.wait_for_timeout(500)
     anos = int(pg.inner_text('.chips.c5 .chip.on').split()[0])
-    duo = pg.inner_text('.stat-duo')
+    duo = pg.inner_text('#inv-evolucao .stat-duo')
     hoje_terc = valores(duo)[0]
     perto(valores(duo.split('bens −')[-1])[0] if 'bens −' in duo else None, round(60000 - 60000 * 0.88 ** anos), f'Evolução de terceiros: o carro perde 12% a.a. em {anos} anos', tol=0.6)
-    pg.click('[data-a="inv-modo"][data-v="divisao"] >> nth=-1'); pg.wait_for_timeout(400)
+    pg.locator('#inv-divisao').scroll_into_view_if_needed(); pg.wait_for_timeout(400)
     pg.click('[data-a="g"][data-k="gAgrup"][data-v="tipo"]'); pg.wait_for_timeout(400)
     comps = pg.locator('.comp').all_inner_texts()
     igual([x.split('\n')[0] for x in comps], ['Bens', 'Poupança', 'CDB', 'Caixinha'], 'Divisão de terceiros por tipo, Bens primeiro')

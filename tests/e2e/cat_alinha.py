@@ -4,7 +4,7 @@ import re, sys
 from playwright.sync_api import sync_playwright
 from _confere import igual, tem, sim
 SP = sys.argv[1]; erros = []
-TOPOS = "() => [...document.querySelectorAll('.stat-duo')].map(d => [...d.querySelectorAll(':scope > div > b')].map(b => Math.round(b.getBoundingClientRect().top)))"
+TOPOS = "() => [...document.querySelectorAll('.stat-duo')].filter(d => d.offsetParent).map(d => [...d.querySelectorAll(':scope > div > b')].map(b => Math.round(b.getBoundingClientRect().top)))"
 with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_page(viewport={'width': 412, 'height': 900}, color_scheme='dark', device_scale_factor=2)
@@ -32,6 +32,6 @@ with sync_playwright() as p:
     pg.click('#nav [data-v="inicio"]'); pg.wait_for_timeout(400)
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(400)
     for modo, nome in (('evolucao', 'Evolução'), ('divisao', 'Divisão')):
-        pg.click(f'[data-a="inv-modo"][data-v="{modo}"] >> nth=-1'); pg.wait_for_timeout(500)
+        pg.locator(f'#inv-{modo}').scroll_into_view_if_needed(); pg.wait_for_timeout(500)
         pares(f'Invest › {nome}')
     print('ERROS', erros); b.close()
