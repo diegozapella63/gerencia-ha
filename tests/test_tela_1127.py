@@ -171,5 +171,82 @@ class TestAltoMesmaAltura(_TelaInvest):
         self.assertEqual(len(set(larg)), 1, larg)
 
 
+class TestOlhoEIR(_TelaInvest):
+    """1.127.1 (o dono: "esse olho ali coloca na cor do tema e coloca o label"; o Descontar imposto de renda: "colocar na parte dos filtros")."""
+    LARGURA = 1400
+    ALTURA = 900
+
+    def test_o_olho_com_o_nome_e_a_cor_do_conversar(self):
+        self.abrir(base(bancos=BANCOS, investimentos=INVS))
+        self.clicar('#lado .side-link[data-v="investimentos"]')
+        olho, chat = '#app .top-acts [data-a="olho"]', '#app .top-acts [data-a="ia"]'
+        self.assertEqual(self.texto(olho), "Esconder valores")
+        cor = "(s) => { const c = getComputedStyle(document.querySelector(s)); return [c.backgroundColor, c.color]; }"
+        self.assertEqual(self.pg.evaluate(cor, olho), self.pg.evaluate(cor, chat))
+        self.clicar(olho)
+        self.assertEqual(self.texto(olho), "Mostrar valores")
+        self.clicar(olho)
+
+    def test_descontar_ir_dentro_do_filtros(self):
+        self.invest(ui={"sec": "evolucao"})
+        self.assertEqual(self.conta('#app .filtros-corpo [data-k="gIR"]'), 1, "no Filtros")
+        self.assertEqual(self.conta('#app #inv-evolucao [data-k="gIR"]'), 0, "não mais embaixo da Evolução")
+        self.clicar('#app [data-k="gIR"]')
+        self.clicar('#filtros-invest')  # fechado, o escolhido ao lado do título
+        self.assertIn("Sem o IR", self.texto('#app .alto-lista .agrupar-val'))
+        self.clicar('#filtros-invest')
+        self.clicar('#app [data-k="gIR"]')
+
+
+class TestLinhasFixas(_TelaInvest):
+    """1.127.1 (o dono, na Nova despesa: "deve ter a linha separadora acima e no final dos campos que nunca retraem (normalmente
+    a descrição)"; "só tem que cuidar para não duplicar as linhas… aqui na parte de cima já tem a linha")."""
+
+    LINHAS = """[...document.querySelector('#folhas .folha-corpo').children].filter(e => e.offsetParent).map(e => [
+        (e.querySelector(':scope > .lbl, :scope > label, :scope > .abre') || {textContent: e.className.split(' ')[0]}).textContent.split('·')[0].trim(),
+        getComputedStyle(e).borderTopWidth !== '0px', getComputedStyle(e).borderBottomWidth !== '0px'])"""
+
+    def test_nova_despesa_uma_linha_em_cima_e_uma_no_fim(self):
+        self.abrir(base(bancos=BANCOS))
+        self.ir("caixa")
+        self.clicar('#nav [data-a="novo"]')
+        linhas = self.js(self.LINHAS)
+        por = {n: (cima, baixo) for n, cima, baixo in linhas}
+        self.assertEqual(por["Trazer de mensagem ou imagem"], (False, True), "a linha que já existia")
+        self.assertEqual(por["seg"], (False, False), "sem outra linha logo embaixo dela")
+        self.assertEqual(por["Descrição"], (False, True), "a linha no fim dos que nunca fecham")
+        self.assertEqual(por["Categoria"], (False, False))
+        self.assertEqual(por["Observação"], (False, False), "a Observação abre no botão dela: não é um campo fixo")
+        # nenhuma linha dobrada: duas linhas seguidas (a de baixo de um e a de cima do seguinte)
+        for (n1, _, baixo), (n2, cima, _) in zip(linhas, linhas[1:]):
+            self.assertFalse(baixo and cima, f"linha dobrada entre {n1} e {n2}")
+
+    def test_o_bloco_logo_no_alto_sem_a_linha_de_cima(self):
+        """O nome (que nunca fecha) logo depois do Fechar tudo, que já tem a linha: só a do fim."""
+        self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "bancos"})
+        self.clicar('#app [data-a="banco"]')
+        linhas = self.js(self.LINHAS)
+        self.assertFalse(linhas[0][1], "o primeiro sem a linha de cima")
+        for (n1, _, baixo), (n2, cima, _) in zip(linhas, linhas[1:]):
+            self.assertFalse(baixo and cima, f"linha dobrada entre {n1} e {n2}")
+        self.assertTrue(any(baixo for _, _, baixo in linhas), "a linha embaixo do bloco que nunca fecha")
+
+
+class TestTestarNaLargura(_TelaInvest):
+    """1.127.1 (o dono: "testar no meu celular o botão não deveria ser a largura como é nos outros apps?")."""
+    LARGURA = 1400
+    ALTURA = 900
+
+    def test_o_testar_na_largura_do_quadro(self):
+        self.abrir(base(bancos=BANCOS, ajustes={"op_aviso": True, "op_para": ["person.ana"]}), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})
+        self.pg.wait_for_selector("#op-oport .op-testar")
+        larg = self.js("""[...document.querySelectorAll('.op-testar')].filter(b => b.offsetParent).map(b => {
+            const p = b.parentElement, c = getComputedStyle(p);
+            return [Math.round(b.getBoundingClientRect().width), Math.round(p.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight))]; })""")
+        self.assertTrue(larg, "algum Testar à vista")
+        for b, q in larg:
+            self.assertEqual(b, q, larg)
+
+
 if __name__ == "__main__":
     unittest.main()

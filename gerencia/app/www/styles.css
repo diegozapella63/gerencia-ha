@@ -816,6 +816,8 @@ details summary { list-style-position: inside; }
    no computador, os botões numa linha embaixo do texto, à direita, com 280 px */
 @media (min-width: 1000px) {
   .mais-painel .card > .btn:not(.peq), .mais-painel .sub-box > .btn:not(.peq) { display: flex; width: 280px; margin-left: auto; }
+  /* 1.127.1 (o dono, com o print das Faturas por e-mail: "testar no meu celular o botão não deveria ser a largura como é nos outros apps?"): o Testar no meu celular na largura do quadro, como nos outros apps */
+  .mais-painel .sub-box > .btn.op-testar { width: 100%; margin-left: 0; }
   .mais-painel .opts .btn { width: 280px; }
   .mais-painel .dica-btns { justify-content: flex-end; }
   .mais-painel .dica-btns .btn { width: 280px; }
@@ -1451,6 +1453,7 @@ input[readonly] { opacity: .8; }
 .quem-p.on .ic { color: var(--accent); }
 #op-dicas .nota { margin: 8px 0 0; }
 .op-testar { width: 100%; margin-top: 14px; }
+.mais-painel .sub-box > .btn.op-testar { width: 100%; flex: 1 1 100%; }
 
 /* Senhas dos PDFs (Integrações) e a senha pedida na leitura por IA */
 .senhas { display: flex; flex-direction: column; }
@@ -1694,6 +1697,8 @@ input[readonly] { opacity: .8; }
 .chips.c4 > .chip:has(> .ic-s), .chips.c5 > .chip:has(> .ic-s) { flex-direction: column; gap: 2px; padding: 3px 4px; font-size: 13.5px; line-height: 1.15; text-align: center; }
 /* 1.127.0: o Horizonte (1 ano… Outro), agora sempre à vista na Evolução, com os 50 px da família, como as barras de 4+ escolhas */
 .chips.c4 > .chip > .ic-s, .chips.c5 > .chip > .ic-s { width: 16px; height: 16px; }
+/* 1.127.1: num celular estreito (360 px ou menos), as cinco do Horizonte sem o ícone: com ele, «2 anos» ia a duas linhas e a 57 px */
+@media (max-width: 360px) { .chips.c5 > .chip:has(> .ic-s) { padding: 3px 2px; } .chips.c5 > .chip > .ic-s { display: none; } }
 /* três escolhas lado a lado (Toda semana, A cada 15 dias, Todo mês): o ícone ao lado e o texto em até duas linhas, para caber */
 #op-dicas .op-freq button { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 5px; padding: 4px 6px; font-size: 14px; line-height: 1.15; white-space: normal; text-align: left; }
 #op-dicas .op-freq button > .ic-s { flex: none; width: 16px; height: 16px; }
@@ -1740,6 +1745,10 @@ input[readonly] { opacity: .8; }
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 20px no-repeat;
 }
 .dobra-c.shut > .lbl::after { transform: rotate(-90deg); }
+/* 1.127.1 (o PADROES.md, «Campos sempre abertos»): a linha fina acima e no fim do trecho que nunca fecha */
+.folha-corpo > .fixo-ini { border-top: 1px solid var(--line); padding-top: 18px; }
+.folha-corpo > .fixo-fim { border-bottom: 1px solid var(--line); padding-bottom: 18px; margin-bottom: 18px; }
+.folha-corpo > .imp-campo + .fixo-ini { border-top: 0; padding-top: 0; }
 .dobra-c.shut > .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dobra-c.shut > :not(.lbl):not(.ben-grupo-cab) { display: none !important; }
 .dobra-c > .lbl > .fl-val { display: none; }
@@ -1950,7 +1959,7 @@ header.cab { margin-bottom: 14px; }
 @media (max-width: 360px) { .card.inv-sec { padding-left: 14px; padding-right: 14px; } }
 /* sozinho (o Cadastrar aporte), o botão na largura do cartão, sem quebrar o texto */
 .card.inv-sec .btns-2 > .btn:only-child { grid-column: 1 / -1; }
-.filtros-corpo > .sem-bens { margin-top: 10px; }
+.filtros-corpo > .sem-bens, .filtros-corpo > .com-ir { margin-top: 10px; }
 /* 1.127.0: os filtros do Investimentos dentro do cartão: a coluna não passa da largura dele (o 390 px) e os bancos, que
    rolam, começam alinhados com os botões de cima */
 .filtros-corpo { grid-template-columns: minmax(0, 1fr); }

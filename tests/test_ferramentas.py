@@ -468,7 +468,11 @@ class TestNovas1104(unittest.TestCase):
         self.erro("apagar_investimento", {"id": "i2"}, "Veja os ids em gerencia_investimentos")
 
     def test_oportunidades_dos_beneficios(self):
+        # 1.127.1 (o dono: "o investindo deve só mostrar as contas e não cartões de crédito")
+        self.erro("nova_meta", {"tipo": "investido", "origem": "Banco Azul", "valor": 50000, "ganha": "Sala VIP"}, "é um cartão de crédito")
+        self.d["bancos"][0]["contas"][0]["cartao"] = False
         t = chamar("nova_meta", {"tipo": "investido", "origem": "Banco Azul", "valor": 50000, "ganha": " Sala VIP  ilimitada "}, self.d)[0]
+        self.d["bancos"][0]["contas"][0]["cartao"] = True
         self.assertEqual(t, "Oportunidade cadastrada em Mais › Benefícios: Sala VIP ilimitada: com R$ 50.000,00 investidos.")
         m = self.d["metas"][0]
         self.assertEqual({k: v for k, v in m.items() if k != "id"}, {"tipo": "investido", "origem": "conta:cc", "valor": 50000.0, "ganha": "Sala VIP ilimitada"})

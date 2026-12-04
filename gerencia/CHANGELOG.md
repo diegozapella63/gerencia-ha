@@ -1,5 +1,17 @@
 # Mudanças
 
+## 1.127.1
+
+- Nas janelas, os campos de texto também fecham pelo título, com o que está escrito ao lado (a senha aparece como ••••). O nome do que se cria não fecha. O Pede investido, o Plano e o Preço fecham também.
+- Linhas finas separam os campos que ficam sempre abertos dos que fecham, sem linha dobrada.
+- Numa oportunidade de Investindo, só as contas aparecem, sem os cartões de crédito.
+- O **Testar no meu celular** ocupa a largura do cartão.
+- O **Atualizar sozinho** foi para Configurações › Opções.
+- O olho do alto tem a cor do app e o nome ao lado: «Esconder valores» ou «Mostrar valores».
+- **Investimentos**: o **Descontar imposto de renda** foi para dentro do Filtros. Ligado, o Filtros fechado diz «Sem o IR».
+- No computador, a barra lateral não tem mais o Buscar: ele só abria os Investimentos. A tecla / continua.
+- Num celular estreito, as escolhas do Horizonte ficam sem o ícone, para caber na altura dos outros botões.
+
 ## 1.127.0
 
 - **Investimentos**: a Carteira, a Evolução e a Divisão viram seções na mesma tela, uma embaixo da outra, cada uma fecha num toque no título. Ao lado do Procurar, o **Abrir tudo** e o **Fechar tudo**. Os Filtros (Todos, Meus, Terceiros, a pessoa e o banco) valem para as três. O **Ocultar bens e imóveis** fica dentro do Filtros e tira os bens também da Carteira.

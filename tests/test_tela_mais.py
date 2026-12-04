@@ -976,6 +976,19 @@ class TestIntegracoes(TelaMais):
         self.abrir(base(bancos=BANCOS, ajustes={"ia": False}), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"})
         self.assertEqual(self.conta("#senhas-pdf"), 0, "sem a IA, as senhas não servem para nada")
 
+    def test_1_127_1_a_senha_fecha_e_o_nome_nao(self):
+        """1.127.1 (o dono, na Nova senha: "opcao de fechar tudo e de retrair aqui"; à pergunta, "Todos menos o nome")."""
+        self.abrir_int()
+        self.clicar('#senhas-pdf [data-a="senha-nova"]')
+        self.assertEqual(self.conta('.folha .campo:has(#sn-nome).dobra-c'), 0, "o nome do que se cria não fecha")
+        self.preencher("#sn-senha", "12345")
+        self.clicar('.folha .campo:has(#sn-senha) > label')
+        self.assertEqual(self.conta('.folha .campo:has(#sn-senha).shut'), 1)
+        self.assertEqual(self.texto('.folha .campo:has(#sn-senha) > label .fl-val'), "· ••••", "a senha nunca aparece")
+        self.assertEqual(self.js("[...document.querySelectorAll('.folha .dobrar-tudo')].filter(b => b.offsetParent).length"), 0, "um campo só: sem o Fechar tudo")
+        self.clicar('.folha .campo:has(#sn-senha) > label')  # aberto de novo (o aparelho lembra, e os outros testes escrevem nele)
+        self.assertEqual(self.conta('.folha .campo:has(#sn-senha).shut'), 0)
+
     def test_cadastrar_senha_mostra_so_o_fim(self):
         self.abrir_int()
         self.clicar('#senhas-pdf [data-a="senha-nova"]')
@@ -2232,7 +2245,7 @@ class TestComputador(TelaMais):
         self.assertFalse(self.visivel("#nav"))
         self.assertEqual([t.strip() for t in self.textos(".top-acts .btn, .top-acts .ia-top")], ["Ler com IA", "Adicionar"], "as ações no alto à direita")
         nomes = self.js("[...document.querySelectorAll('#lado .side-nav .side-link span:first-of-type')].map(s => s.textContent)")
-        self.assertEqual(nomes, ["Agora", "Buscar", "Caixa", "Investimentos", "Relatório", "Mais"], "1.120.0: o Relatório também na barra")
+        self.assertEqual(nomes, ["Agora", "Caixa", "Investimentos", "Relatório", "Mais"], "1.120.0: o Relatório também na barra; 1.127.1: sem o Buscar")
         self.clicar('#lado [data-a="tab"][data-v="mais"]')
         self.assertEqual(self.js("[...document.querySelectorAll('#lado [aria-current=\"page\"]')].map(e => e.textContent.trim())"), ["Mais"], "a seção aberta marcada")
         self.clicar('#app .menu-row[data-v="config"]')

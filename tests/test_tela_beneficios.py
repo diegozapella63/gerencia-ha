@@ -506,12 +506,42 @@ class TestOportunidades(TelaBen):
         self.assertEqual(self.texto("#metas .vazio"), "Nenhuma oportunidade ainda.")
         self.assertEqual(self.textos("#metas > .btn"), ["Nova oportunidade"])
 
+    def test_1_127_1_os_campos_de_texto_fecham(self):
+        """1.127.1 (o dono: "pede investido deve estar dentro do retraior"; "faltou opção de retrair aqui", no Plano): todo campo
+        com título fecha, também os de texto, com o escrito ao lado; o O que ganha (o nome do que se cria) não fecha."""
+        self.abrir_metas(bancos=BANCOS)
+        self.clicar('#metas [data-a="meta-nova"]')
+        self.assertEqual(self.conta('.folha .campo:has(#fmeta-ganha).dobra-c'), 0, "o nome não fecha")
+        self.preencher("#fmeta-valor", "50.000")
+        self.clicar('.folha .campo:has(#fmeta-valor) > label')
+        self.assertEqual(self.conta('.folha .campo:has(#fmeta-valor).dobra-c.shut'), 1, "o Pede investido fecha")
+        self.assertEqual(self.texto('.folha .campo:has(#fmeta-valor) > label .fl-val'), "· R$ 50.000")
+        self.assertNotEqual(self.js("document.activeElement && document.activeElement.id"), "fmeta-valor", "o toque no título não põe o foco no campo")
+        self.clicar('.folha .campo:has(#fmeta-valor) > label')
+        self.assertEqual(self.conta('.folha .campo:has(#fmeta-valor).shut'), 0)
+        self.clicar('.folha [data-a="fmeta-seg"][data-k="tipo"][data-v="plano"]')
+        self.assertEqual(self.conta('.folha .campo:has(#fmeta-plano).dobra-c'), 1, "o Plano fecha")
+        self.assertEqual(self.conta('.folha .campo:has(#fmeta-valor).dobra-c'), 1, "o Preço do plano fecha")
+        self.assertEqual(self.texto('.folha .campo:has(#fmeta-plano) > label .fl-val'), "· Nenhum", "sem nada escrito; sem o (opcional)")
+        # com o erro, o campo fica aberto
+        self.preencher("#fmeta-valor", "")
+        self.preencher("#fmeta-ganha", "Sala VIP")
+        self.clicar('.folha .campo:has(#fmeta-valor) > label')
+        self.assertEqual(self.conta('.folha .campo:has(#fmeta-valor).shut'), 1)
+        self.clicar('.folha [data-a="fmeta-salvar"]')
+        self.esperar_aviso("Diga o valor")
+        self.assertEqual(self.conta('.folha .campo:has(#fmeta-valor).shut'), 0, "com o erro, aberto")
+        self.assertEqual(self.js("JSON.parse(localStorage.getItem('gerencia.campos') || '[]').filter(k => /Preço|Pede/.test(k))"), ["c:Preço do plano"], "o aparelho lembra; aberto só pelo erro")
+        self.clicar('.folha .campo:has(#fmeta-valor) > label')  # o toque tira do que o aparelho lembra (os outros testes escrevem nele)
+        self.assertEqual(self.js("JSON.parse(localStorage.getItem('gerencia.campos') || '[]').filter(k => /Preço|Pede/.test(k))"), [])
+
     def test_cadastrar_editar_e_apagar(self):
         self.abrir_metas(bancos=BANCOS)
         self.clicar('#metas [data-a="meta-nova"]')
         self.assertEqual(self.folha(), "Nova oportunidade")
         origens = lambda: self.textos('.folha [data-a="fmeta-origem"]')  # noqa: E731
-        self.assertEqual(origens(), ["Banco Azul · Ana · cartão", "Banco Azul · Beto · cartão", "Banco Verde · Ana"], "investindo: as contas")
+        # 1.127.1 (o dono: "o investindo deve só mostrar as contas e não cartões de crédito")
+        self.assertEqual(origens(), ["Banco Verde · Ana"], "investindo: só as contas, sem os cartões")
         self.clicar('.folha [data-a="fmeta-salvar"]')
         self.assertEqual(self.esperar_aviso("Diga"), "Diga o que ganha.")
         self.preencher("#fmeta-ganha", "Sala VIP")

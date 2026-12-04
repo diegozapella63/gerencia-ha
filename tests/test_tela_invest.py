@@ -1276,7 +1276,6 @@ class TestIndices(_TelaInvest):
         self.assertEqual((ind["cdi"], ind["fonte"], ind["auto"]), (14.15, "manual", False))
         self.assertEqual(self.texto("#indices .idx-row .vl"), "14,15%")
         self.assertEqual(self.texto("#indices .status"), "Valores digitados à mão em 02/11/2026.")
-        self.assertEqual(self.pg.get_attribute('#indices [data-a="indices-auto"]', "aria-checked"), "false")
         self.ir("investimentos")
         self.assertEqual(self.textos('#app .inv[data-id="cdb"] .inv-pe span')[0], f"≈ {brl(rende_mes(10000, 0.1415 * 1.1))} por mês", "o investimento rende pelo índice novo")
 
@@ -1291,14 +1290,17 @@ class TestIndices(_TelaInvest):
         self.assertEqual(self.js("T.S.d.indices.ipca"), 4.5)
 
     def test_atualizar_sozinho_liga_e_desliga(self):
-        self.mais_invest()
+        # 1.127.1 (o dono: "a opção atualizar sozinho deve estar nas opções"): em Configurações › Opções › Investimentos
+        self.abrir(base(bancos=BANCOS, investimentos=[CDB]), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})
         self.js("T.api.indices({ auto: false }).then(d => { T.S.d = T.normalizar(d); T.render(); return true; })")
-        chave = '#indices [data-a="indices-auto"]'
+        chave = '#op-invest [data-a="indices-auto"]'
         self.assertEqual(self.pg.get_attribute(chave, "aria-checked"), "false")
         self.clicar(chave)
         self.assertEqual((self.pg.get_attribute(chave, "aria-checked"), self.js("T.S.d.indices.auto")), ("true", True))
         self.clicar(chave)
         self.assertEqual((self.pg.get_attribute(chave, "aria-checked"), self.js("T.S.d.indices.auto")), ("false", False))
+        self.mais_invest()
+        self.assertEqual(self.conta('#indices [data-a="indices-auto"]'), 0, "não fica mais nos Índices de mercado")
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1524,20 +1526,15 @@ class TestAdicionarSabeOnde(_TelaInvest):
 
 # ---------------------------------------------------------------------------------------------------------------
 class TestComputador(_TelaInvest):
-    """Com 1000 px ou mais: barra lateral com Buscar, os bancos e as pessoas."""
+    """Com 1000 px ou mais: barra lateral com os bancos e as pessoas."""
     LARGURA, ALTURA = 1280, 900
 
-    def test_buscar_da_barra_lateral_abre_a_carteira_com_o_cursor(self):
+    def test_1_127_1_sem_o_buscar_na_barra_lateral(self):
+        """o dono: "eliminar o Buscar do gerencia… pq ele nada mais abre do que os investimentos"."""
         self.abrir(base(bancos=BANCOS, investimentos=INVS))
-        self.clicar('#lado [data-a="buscar"]')
-        self.assertEqual(self.js("[T.S.ui.tab, document.activeElement.id]"), ["investimentos", "q"])
-
-    # (era bug até a 1.24.0)
-    def test_buscar_da_barra_lateral_procura_em_todos(self):
-        self.abrir(base(bancos=BANCOS, investimentos=INVS), ui={"tab": "investimentos", "filtro": "terc", "banco": "b-verde"})
-        self.clicar('#lado [data-a="buscar"]')
-        self.assertEqual(self.js("[T.S.ui.filtro, T.S.ui.banco]"), ["todos", None])
-        self.assertEqual(len(self.nomes()), 6)
+        self.assertEqual(self.conta('#lado [data-a="buscar"]'), 0)
+        self.assertEqual(self.js("[...document.querySelectorAll('#lado .side-nav > *')].map(e => e.textContent.trim())"),
+                         ["Agora", "Caixa", "Investimentos", "Relatório", "Mais"])
 
     def test_tecla_barra_abre_a_busca_em_todos(self):
         self.abrir(base(bancos=BANCOS, investimentos=INVS), ui={"filtro": "terc", "banco": "b-verde"})

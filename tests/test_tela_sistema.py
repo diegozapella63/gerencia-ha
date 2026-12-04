@@ -709,13 +709,14 @@ class TestTelaComServidor(TelaServidor):
         del d["indices"]  # sem mexer nos índices do servidor
         self.js("(Object.assign(window.__srv.d.indices, { auto: true, fonte: 'padrao', atualizado_em: null, erro: null }), true)")
         self.addCleanup(lambda: self.js("(window.__srv.d.indices.auto = true)"))
-        self.abrir(d, ui={"tab": "mais", "maisTela": "invest"})
+        self.abrir(d, ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})  # 1.127.1: a chave fica nas Opções
         # 1.111.0 (o dono: "pode eliminar para sempre essa linha"): a linha embaixo do título só aparece sem conexão com o
         # Banco Central; esperando (ou sem o Atualizar sozinho), nenhuma linha
         self.assertEqual(self.conta("#app .sync"), 0)
-        self.clicar('#indices [data-a="indices-auto"]')
+        self.clicar('#op-invest [data-a="indices-auto"]')
         self.assertEqual(self.js("T.S.d.indices.auto"), False)
         self.assertEqual(self.conta("#app .sync"), 0)
+        self.js("(T.S.ui.maisTela = 'invest', T.render(), true)")
         self.assertEqual(self.limpo("#indices .status"), "Valores de partida (outubro de 2026).")
         self.ir("inicio")
         self.assertEqual(self.conta("#app .sync"), 0, "nas outras telas também")
@@ -1469,16 +1470,17 @@ class TestOpcoes(TelaSistema):
     def test_as_tres_chaves_comecam_ligadas_com_o_que_fazem(self):
         self.abrir(self.casa(), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})
         self.assertEqual(self.textos("#app .mais-painel .linha-sw b"), ["Dicas de economia", "Conferir sozinho", "Avisar no celular",
-                                                                      "Prever o dia a dia", "Corrigir valores pelo rendimento", "Avisar no celular"])
+                                                                      "Prever o dia a dia", "Corrigir valores pelo rendimento", "Atualizar sozinho", "Avisar no celular"])
         self.assertEqual(self.textos_opcoes(), [
             "Na Agora, planos anuais mais baratos e categorias acima da média.",
             "Uma assinatura nova é conferida logo, sem esperar o Conferir agora.",
             "Avisa quando aparece uma dica nova.",  # 1.107.0: o que faz, sem «Ligado» nem «Desligado»
             "Os próximos meses somam a média do dia a dia, R$ 617 por mês, além dos fixos, das parcelas e das faturas.",  # (450 + 500 + 900) / 3
             "Estima o valor de hoje desde o último informado. Renda variável não muda.",
+            "Busca os índices (CDI, Selic, IPCA e TR) no Banco Central a cada 12 horas.",  # 1.127.1: nas Opções
             "As oportunidades que passam, no horário."])
         self.assertEqual(self.js("[...document.querySelectorAll('#app .mais-painel .sw')].map(b => b.getAttribute('aria-checked'))"),
-                         ["true", "true", "false", "true", "true", "false"])
+                         ["true", "true", "false", "true", "true", "false", "false"])
 
     def test_com_a_ia_desligada_as_dicas_explicam_que_planos_anuais_precisam_dela(self):
         self.abrir(self.casa(ia=False), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})

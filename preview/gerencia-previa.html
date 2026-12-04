@@ -822,6 +822,8 @@ details summary { list-style-position: inside; }
    no computador, os botões numa linha embaixo do texto, à direita, com 280 px */
 @media (min-width: 1000px) {
   .mais-painel .card > .btn:not(.peq), .mais-painel .sub-box > .btn:not(.peq) { display: flex; width: 280px; margin-left: auto; }
+  /* 1.127.1 (o dono, com o print das Faturas por e-mail: "testar no meu celular o botão não deveria ser a largura como é nos outros apps?"): o Testar no meu celular na largura do quadro, como nos outros apps */
+  .mais-painel .sub-box > .btn.op-testar { width: 100%; margin-left: 0; }
   .mais-painel .opts .btn { width: 280px; }
   .mais-painel .dica-btns { justify-content: flex-end; }
   .mais-painel .dica-btns .btn { width: 280px; }
@@ -1457,6 +1459,7 @@ input[readonly] { opacity: .8; }
 .quem-p.on .ic { color: var(--accent); }
 #op-dicas .nota { margin: 8px 0 0; }
 .op-testar { width: 100%; margin-top: 14px; }
+.mais-painel .sub-box > .btn.op-testar { width: 100%; flex: 1 1 100%; }
 
 /* Senhas dos PDFs (Integrações) e a senha pedida na leitura por IA */
 .senhas { display: flex; flex-direction: column; }
@@ -1700,6 +1703,8 @@ input[readonly] { opacity: .8; }
 .chips.c4 > .chip:has(> .ic-s), .chips.c5 > .chip:has(> .ic-s) { flex-direction: column; gap: 2px; padding: 3px 4px; font-size: 13.5px; line-height: 1.15; text-align: center; }
 /* 1.127.0: o Horizonte (1 ano… Outro), agora sempre à vista na Evolução, com os 50 px da família, como as barras de 4+ escolhas */
 .chips.c4 > .chip > .ic-s, .chips.c5 > .chip > .ic-s { width: 16px; height: 16px; }
+/* 1.127.1: num celular estreito (360 px ou menos), as cinco do Horizonte sem o ícone: com ele, «2 anos» ia a duas linhas e a 57 px */
+@media (max-width: 360px) { .chips.c5 > .chip:has(> .ic-s) { padding: 3px 2px; } .chips.c5 > .chip > .ic-s { display: none; } }
 /* três escolhas lado a lado (Toda semana, A cada 15 dias, Todo mês): o ícone ao lado e o texto em até duas linhas, para caber */
 #op-dicas .op-freq button { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 5px; padding: 4px 6px; font-size: 14px; line-height: 1.15; white-space: normal; text-align: left; }
 #op-dicas .op-freq button > .ic-s { flex: none; width: 16px; height: 16px; }
@@ -1746,6 +1751,10 @@ input[readonly] { opacity: .8; }
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 20px no-repeat;
 }
 .dobra-c.shut > .lbl::after { transform: rotate(-90deg); }
+/* 1.127.1 (o PADROES.md, «Campos sempre abertos»): a linha fina acima e no fim do trecho que nunca fecha */
+.folha-corpo > .fixo-ini { border-top: 1px solid var(--line); padding-top: 18px; }
+.folha-corpo > .fixo-fim { border-bottom: 1px solid var(--line); padding-bottom: 18px; margin-bottom: 18px; }
+.folha-corpo > .imp-campo + .fixo-ini { border-top: 0; padding-top: 0; }
 .dobra-c.shut > .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dobra-c.shut > :not(.lbl):not(.ben-grupo-cab) { display: none !important; }
 .dobra-c > .lbl > .fl-val { display: none; }
@@ -1956,7 +1965,7 @@ header.cab { margin-bottom: 14px; }
 @media (max-width: 360px) { .card.inv-sec { padding-left: 14px; padding-right: 14px; } }
 /* sozinho (o Cadastrar aporte), o botão na largura do cartão, sem quebrar o texto */
 .card.inv-sec .btns-2 > .btn:only-child { grid-column: 1 / -1; }
-.filtros-corpo > .sem-bens { margin-top: 10px; }
+.filtros-corpo > .sem-bens, .filtros-corpo > .com-ir { margin-top: 10px; }
 /* 1.127.0: os filtros do Investimentos dentro do cartão: a coluna não passa da largura dele (o 390 px) e os bancos, que
    rolam, começam alinhados com os botões de cima */
 .filtros-corpo { grid-template-columns: minmax(0, 1fr); }
@@ -2775,7 +2784,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.127.0';
+const VERSAO = '1.127.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -3820,7 +3829,7 @@ function cabecalho(titulo, acoes = '', status = null, volta = false) {
 // No computador, as ações ficam no alto à direita, como no ResolvIA e no CronologIA: Falar, esconder valores, Ler com IA e Adicionar.
 function acoesTopo(acoes) {
   const olho = /data-a="olho"/.test(acoes)
-    ? `<button class="icbtn" data-a="olho" aria-label="${S.oculto ? 'Mostrar' : 'Esconder'} valores" title="${S.oculto ? 'Mostrar' : 'Esconder'} valores">${ic(S.oculto ? 'eyeOff' : 'eye')}</button>` : '';
+    ? `<button class="mic-top olho-top" data-a="olho" aria-label="${S.oculto ? 'Mostrar' : 'Esconder'} valores" title="${S.oculto ? 'Mostrar' : 'Esconder'} valores">${ic(S.oculto ? 'eyeOff' : 'eye')}<span class="top-lbl">${S.oculto ? 'Mostrar' : 'Esconder'} valores</span></button>` : ''; // 1.127.1 (o dono: "esse olho ali coloca na cor do tema e coloca o label")
   const v = S.ui.tab === 'investimentos' ? 'invest' : 'caixa';
   return `<div class="top-acts">${botaoChat()}${botaoFalar()}${olho}<button class="mic-top ia-top" data-a="ia" data-v="${v}" aria-label="Ler com IA" title="Ler com IA">${ic('ia')}<span class="top-lbl">Ler com IA</span></button>
     <button class="btn nova" data-a="novo">${ic('plus', 'ic-s')}Adicionar</button></div>`;
@@ -4079,9 +4088,9 @@ function telaInvest() {
       ${usados.map(id => { const b = bancoDe(id); return `<button class="chip${u.banco === (id || '-') ? ' on' : ''}" data-a="banco-f" data-v="${esc(id || '-')}" style="--c:${corOk(b?.cor) || 'var(--c0)'}"><span class="bol"></span>${esc(b?.nome || 'Sem banco')}</button>`; }).join('')}</div>`;
   }
   // 1.127.0 (o dono: "deve ficar dentro do grupo de filtros"): o Ocultar bens e imóveis, dentro do Filtros
-  fil += chaveSemBens();
+  fil += chaveSemBens() + chaveIR();
   const filVal = [{ todos: 'Todos', meus: 'Meus', terc: 'Terceiros' }[u.filtro] || 'Todos', u.filtro === 'terc' && u.pessoa ? u.pessoa : '',
-    u.banco ? (u.banco === '-' ? 'Sem banco' : (bancoDe(u.banco) || {}).nome || '') : 'Todos os bancos', u.gSemBens ? 'Sem bens' : ''].filter(Boolean).join(' · ');
+    u.banco ? (u.banco === '-' ? 'Sem banco' : (bancoDe(u.banco) || {}).nome || '') : 'Todos os bancos', u.gSemBens ? 'Sem bens' : '', u.gIR ? 'Sem o IR' : ''].filter(Boolean).join(' · ');
   // 1.115.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos apps"): o
   // Filtros num cartão (.card.alto-lista); no Caixa, ele já fica dentro do cartão dos lançamentos
   html += `<div class="card alto-lista">${filtrosHtml('invest', filVal, fil)}</div>`;
@@ -4157,6 +4166,9 @@ const comBensG = () => bensOn() && escopoFiltro() !== 'terc' && !S.ui.gSemBens &
 const temBensG = () => (bensOn() && escopoFiltro() !== 'terc') || porEscopo(escopoFiltro()).some(i => i.tipo === 'bens');
 const chaveSemBens = () => temBensG() ? `<div class="linha-sw sem-bens"><div>${tituloLinha('eye', 'Ocultar bens e imóveis')}<span>Só os investimentos, sem os bens do InventarIA e os do tipo Bens.</span></div>
       <button class="sw${S.ui.gSemBens ? ' on' : ''}" data-a="g" data-k="gSemBens" data-v="${S.ui.gSemBens ? '' : '1'}" role="switch" aria-checked="${!!S.ui.gSemBens}" aria-label="Ocultar bens e imóveis"></button></div>` : '';
+// 1.127.1 (o dono, com o print do Descontar imposto de renda embaixo da Evolução: "colocar na parte dos filtros")
+const chaveIR = () => `<div class="linha-sw com-ir"><div>${tituloLinha('percent', 'Descontar imposto de renda')}<span>Tabela regressiva na renda fixa e 15% em ações. LCI, LCA e poupança são isentas.</span></div>
+      <button class="sw${S.ui.gIR ? ' on' : ''}" data-a="g" data-k="gIR" data-v="${S.ui.gIR ? '' : '1'}" role="switch" aria-checked="${!!S.ui.gIR}" aria-label="Descontar imposto de renda"></button></div>`;
 const bensEm = m => (S.bens.categorias || []).reduce((a, c) => a + c.hoje * Math.pow(1 - (c.taxa || 0) / 100, m / 12), 0);
 
 let CACHE = {};
@@ -4193,9 +4205,6 @@ function grafEvolucao(lista) {
   html += `<div class="ctrl"><div class="lbl">Horizonte</div><div class="chips c5">${HZ_FIXOS.map(a =>
     `<button class="chip${u.gAnos === a ? ' on' : ''}" data-a="g" data-k="gAnos" data-v="${a}">${ic('calendar', 'ic-s')}${a === 1 ? '1 ano' : a + ' anos'}</button>`).join('')}<button class="chip${outroAnos ? ' on' : ''}" data-a="g-anos-outro" aria-label="Outro horizonte">${ic('sliders', 'ic-s')}${outroAnos ? u.gAnos + ' anos' : 'Outro'}</button></div>
     ${escopo === 'terc' ? `<div class="lbl">Aporte por mês</div><p class="ajuda" style="margin:0">Aportes contam só nos seus investimentos.</p>` : aporteInfo(ap)}
-    <div class="sep" style="margin:18px 0"></div>
-    <div class="linha-sw"><div>${tituloLinha('percent', 'Descontar imposto de renda')}<span>Tabela regressiva na renda fixa e 15% em ações. LCI, LCA e poupança são isentas.</span></div>
-      <button class="sw${u.gIR ? ' on' : ''}" data-a="g" data-k="gIR" data-v="${u.gIR ? '' : '1'}" aria-label="Descontar IR"></button></div>
   </div>
   <p class="nota">Com os índices de hoje (CDI ${pct(S.d.indices.cdi)}%, IPCA ${pct(S.d.indices.ipca)}%): rendimento médio de ${pct(pj.rMed * 100)}% a.a. "Em dinheiro de hoje" desconta a inflação.</p>
   <details class="card" style="margin-top:16px"><summary style="cursor:pointer;font-weight:600">Ver tabela por ano</summary>
@@ -8264,7 +8273,6 @@ function maisInvest() {
     ${[['cdi', 'CDI', 'Taxa DI, ao ano'], ['selic', 'Selic', 'Meta do Copom, ao ano'], ['ipca', 'IPCA', 'Inflação dos últimos 12 meses'], ['tr', 'TR', 'Taxa referencial, ao mês (poupança)']].map(([k, n, s]) =>
       `<button class="idx-row" data-a="indice" data-v="${k}"><div><b>${n}</b><span>${s}</span></div><span class="vl">${pct(+I[k] || 0)}%</span>${ic('chev', 'chev')}</button>`).join('')}
     <div class="status ${st[0]}">${st[1]}</div>
-    ${linhaChaveIdx(I)}
     <button class="btn out" data-a="indices-atualizar" style="margin-top:6px">${ic('refresh')}Atualizar agora</button></section>${cardOportunidades()}${cardPerdaBens()}`;
 }
 // perda de valor por ano, por categoria: vale para os bens do InventarIA e para os investimentos do tipo Bens (de terceiros, um carro…)
@@ -8454,7 +8462,7 @@ function opcoesOport() {
   }
   return h + '</section>';
 }
-const linhaChaveIdx = I => `<div class="linha-sw" style="margin-bottom:12px"><div>${tituloLinha('refresh', 'Atualizar sozinho')}<span>Busca no Banco Central a cada 12 horas.</span></div>
+const linhaChaveIdx = I => `<div class="linha-sw" style="margin-bottom:12px"><div>${tituloLinha('refresh', 'Atualizar sozinho')}<span>Busca os índices (CDI, Selic, IPCA e TR) no Banco Central a cada 12 horas.</span></div>
   <button class="sw${I.auto ? ' on' : ''}" data-a="indices-auto" role="switch" aria-checked="${!!I.auto}" aria-label="Atualizar sozinho"></button></div>`;
 
 /* --------- Benefícios: o que você ganha por pagar um plano (um fixo) ou ter uma conta ou um cartão (Mais › Bancos):
@@ -8733,7 +8741,7 @@ function abrirMeta(id) {
   FMETA = m ? clone(m) : { id: null, tipo: 'investido', origem: '', valor: '', periodo: 'mes', ganha: '', plano: '' };
   FMETA.erro = '';
   abrirFolha(() => {
-    const f = FMETA, so = f.tipo === 'plano' ? (v => v.startsWith('fixo:')) : f.tipo === 'gasto' ? (v => v.startsWith('conta:') && !!(contaDe(v.slice(6)) || {}).cartao) : (v => v.startsWith('conta:'));
+    const f = FMETA, so = f.tipo === 'plano' ? (v => v.startsWith('fixo:')) : f.tipo === 'gasto' ? (v => v.startsWith('conta:') && !!(contaDe(v.slice(6)) || {}).cartao) : (v => v.startsWith('conta:') && !(contaDe(v.slice(6)) || {}).cartao);  // 1.127.1 (o dono: "o investindo deve só mostrar as contas e não cartões de crédito")
     const seg = (k, opts) => `<div class="seg mini" role="radiogroup">${opts.map(([v, t]) => `<button type="button" class="${f[k] === v ? 'on' : ''}" role="radio" aria-checked="${f[k] === v}" data-a="fmeta-seg" data-k="${k}" data-v="${v}">${ic(SEG_IC[v] || 'chev', 'ic-s')}${t}</button>`).join('')}</div>`;
     const rot = { investido: 'Pede investido', gasto: 'Gasto no cartão', plano: 'Preço do plano' }[f.tipo];
     return {
@@ -9401,7 +9409,8 @@ function maisOpcoes() {
     <section class="card" id="op-caixa">${maisCab('fluxo', 'Fluxo de caixa')}
       ${linhaChave('prever_dia', a.prever_dia !== false, 'Prever o dia a dia', `Os próximos meses somam a média do dia a dia, ${brl(mediaVariaveis(), 0)} por mês, além dos fixos, das parcelas e das faturas.`)}</section>
     <section class="card" id="op-invest">${maisCab('wallet', 'Investimentos')}
-      ${linhaChave('corrigir', a.corrigir !== false, 'Corrigir valores pelo rendimento', 'Estima o valor de hoje desde o último informado. Renda variável não muda.')}</section>
+      ${linhaChave('corrigir', a.corrigir !== false, 'Corrigir valores pelo rendimento', 'Estima o valor de hoje desde o último informado. Renda variável não muda.')}
+      ${linhaChaveIdx(S.d.indices)}</section>
     ${opcoesOport()}
     ${opcoesAtalho()}`;
 }
@@ -10198,8 +10207,7 @@ function pintarLado() {
   const nAtr = temCaixa() ? memo('nAtr', () => { avisosCaixa(hoje()); return S.nAtrasadas || 0; }) : 0;
   let h = `<button type="button" class="side-brand marca" data-a="tab" data-v="inicio" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${iconeApp()}Gerenc<span>IA</span></button><nav class="side-nav" aria-label="Seções">
     ${link('inicio', 'Agora', 'clock')}
-    ${d.investimentos.length ? `<button class="side-link" data-a="buscar" data-caminho="/buscar">${ic('search')}<span>Buscar</span><kbd aria-hidden="true">/</kbd></button>` : ''}
-    ${link('caixa', 'Caixa', 'fluxo', nAtr ? `<span class="side-badge" title="${plural(nAtr, 'conta atrasada', 'contas atrasadas')}">${nAtr}</span>` : '')}
+    ${/* 1.127.1 (o dono: "eliminar o Buscar do gerencia… pq ele nada mais abre do que os investimentos"): sem o Buscar; a tecla / continua */ ''}    ${link('caixa', 'Caixa', 'fluxo', nAtr ? `<span class="side-badge" title="${plural(nAtr, 'conta atrasada', 'contas atrasadas')}">${nAtr}</span>` : '')}
     ${link('investimentos', 'Investimentos', 'wallet')}
     ${/* 1.120.0 (o PADROES.md, «Tela grande»: o Relatório na barra lateral; o Mais não repete) */ ''}<button class="side-link" data-a="mais-tela" data-v="relatorio" data-caminho="/relatorio"${noRel ? ' aria-current="page"' : ''}>${ic('file')}<span>Relatório</span></button>
     ${link('mais', 'Mais', 'dots')}</nav>`;
@@ -10341,8 +10349,23 @@ function valorCampo(c) {
   const v = [...c.querySelectorAll('.on, [aria-pressed="true"], [aria-checked="true"]')]
     .filter(b => meu(b) && b.matches('button, .chip, .op, [role="radio"]'))
     .map(b => textoBotao(b) || b.getAttribute('title') || b.getAttribute('aria-label') || '').filter(Boolean);
-  return [...new Set(v)].join(', ');
+  return [...new Set([textoCampo(c), ...v].filter(Boolean))].join(', ');
 }
+// 1.127.1: o escrito num campo de texto (com o R$ da frente); a senha nunca aparece
+function textoCampo(c) {
+  const meu = el => el.closest('.campo') === c && !el.closest('.lbl');
+  const i = [...c.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select')].find(meu);
+  const lido = !i && [...c.querySelectorAll('.pref > b')].find(meu);
+  const v = i ? String(i.tagName === 'SELECT' ? ((i.selectedOptions || [])[0] || {}).textContent || '' : i.value || '').replace(/\s+/g, ' ').trim() : lido ? lido.textContent.trim() : '';
+  if (!v) return '';
+  if (i && (i.type === 'password' || i.id === 'sn-senha')) return '••••';
+  const pre = (i || lido).closest('.pref'), sp = pre && pre.querySelector(':scope > span');
+  return (sp ? sp.textContent.trim() + ' ' : '') + v;
+}
+// 1.127.1 (o dono, na Nova senha: "opcao de fechar tudo e de retrair aqui"; à pergunta, "Todos menos o nome"): numa janela,
+// todo campo com título fecha, também os de texto, menos o nome do que se cria (o PADROES.md: "O nome do que se cria não fecha")
+const NOME_CAMPO = '#lf-valor, #sn-nome, #b-nome, #cat-nome, #fmeta-ganha, #frem-nome, #iae-nome, #f-nome, #lf-desc, #nb-nome, [data-fben="nome"]';
+const nomeDoTitulo = t => [...t.childNodes].filter(n => n.nodeType === 3 || (n.nodeType === 1 && !n.matches('.fl-val, .opc') && n.tagName !== 'svg')).map(n => n.textContent).join('').trim();
 // sem nada escolhido: «Sem categoria», «Ninguém» (Quem…), «Nenhuma» (uma palavra feminina) ou «Nenhum», como nos outros apps
 function vazioDe(titulo) {
   const t = String(titulo || '').trim();
@@ -10352,10 +10375,11 @@ function vazioDe(titulo) {
 }
 function camposDeEscolha(raiz) {
   for (const c of raiz.querySelectorAll('.folha .campo:not(.dobra-c)')) {
-    const t = c.querySelector(':scope > .lbl');
-    if (!t || !c.querySelector(ESCOLHAS_C) || c.parentElement.closest('.campo')) continue;
-    const nome = [...t.childNodes].filter(n => n.nodeType === 3 || (n.nodeType === 1 && !n.matches('.fl-val') && n.tagName !== 'svg')).map(n => n.textContent).join('').trim();
+    const t = c.querySelector(':scope > .lbl, :scope > label');
+    if (!t || c.parentElement.closest('.campo') || c.querySelector(NOME_CAMPO)) continue;
+    const nome = nomeDoTitulo(t);
     if (!nome) continue;
+    t.classList.add('lbl');  // o <label> do campo de texto vira o título que fecha, como o .lbl
     c.classList.add('dobra-c');
     c.dataset.dobra = 'c:' + nome;
   }
@@ -10363,7 +10387,7 @@ function camposDeEscolha(raiz) {
     const t = c.querySelector(':scope > .lbl');
     if (!t || t.querySelector(':scope > .fl-val:not(.fl-auto)')) continue;
     // 1.93.2 (o dono: "quando retraído sem selecionar nada deve estar como nenhum… em todos os apps")
-    const nome = [...t.childNodes].filter(n => n.nodeType === 3 || (n.nodeType === 1 && !n.matches('.fl-val') && n.tagName !== 'svg')).map(n => n.textContent).join('').trim();
+    const nome = nomeDoTitulo(t);
     const v = valorCampo(c) || vazioDe(nome), span = t.querySelector(':scope > .fl-auto');
     if (span) span.textContent = '· ' + v;
     else t.insertAdjacentHTML('beforeend', `<span class="fl-val fl-auto">· ${esc(v)}</span>`);
@@ -10375,11 +10399,35 @@ function aplicarCampos(raiz = document) {
   for (const c of raiz.querySelectorAll('.dobra-c')) {
     const t = c.querySelector(':scope > .lbl, :scope > .ben-grupo-cab'), k = c.dataset.dobra;
     if (!t || !k) continue;
-    const off = f.has(k);
+    const off = f.has(k) && !c.querySelector('.erro, [aria-invalid="true"], .msg-erro');  // com erro, aberto
     c.classList.toggle('shut', off);
     t.setAttribute('role', 'button');
     t.tabIndex = -1;
     t.setAttribute('aria-expanded', off ? 'false' : 'true');
+  }
+  linhasFixas(raiz);
+}
+/* 1.127.1 (o dono: "deve ter a linha separadora acima e no final dos campos que nunca retraem (normalmente a descrição)…
+   vale para qualquer outro app, é um padrão"): numa janela, o trecho do que nunca fecha (o tipo, o valor, a descrição) entre
+   dois campos que fecham tem a linha fina acima (.fixo-ini) e no fim (.fixo-fim); no começo ou no fim da janela, só a do
+   lado de dentro */
+function linhasFixas(raiz) {
+  const corpos = raiz.matches && raiz.matches('.folha-corpo') ? [raiz] : [...raiz.querySelectorAll('.folha-corpo')];
+  for (const corpo of corpos) {
+    const filhos = [...corpo.children].filter(e => !e.matches('datalist, .dobrar-linha, script, template') && getComputedStyle(e).display !== 'none');
+    for (const e of filhos) e.classList.remove('fixo-ini', 'fixo-fim');
+    // o que fecha: o campo que fecha pelo título e o que abre num botão dele (a Observação)
+    const dobra = e => e.matches('.dobra-c, .campo:has(> .abre)');
+    // o dono: "só tem que cuidar para não duplicar as linhas… aqui na parte de cima já tem a linha então não é para criar outra"
+    const borda = (e, lado) => parseFloat(getComputedStyle(e)[lado]) > 0;
+    filhos.forEach((e, i) => {
+      if (dobra(e) || !e.matches('.campo')) return;
+      let a = i, z = i;
+      while (a > 0 && !dobra(filhos[a - 1])) a--;
+      while (z < filhos.length - 1 && !dobra(filhos[z + 1])) z++;
+      if (a > 0 && !borda(filhos[a - 1], 'borderBottomWidth')) filhos[a].classList.add('fixo-ini');
+      if (z < filhos.length - 1 && !borda(filhos[z + 1], 'borderTopWidth')) filhos[z].classList.add('fixo-fim');
+    });
   }
 }
 function alternarCampo(t) {
@@ -10389,7 +10437,7 @@ function alternarCampo(t) {
   aplicarCampos();
 }
 const tituloCampo = ev => ev.target.closest && !ev.target.closest('button, a, input, select, textarea, [data-a]') ? ev.target.closest('.dobra-c > .lbl, .dobra-c > .ben-grupo-cab') : null;
-document.addEventListener('click', ev => { const t = tituloCampo(ev); if (t) alternarCampo(t); });
+document.addEventListener('click', ev => { const t = tituloCampo(ev); if (t) { ev.preventDefault(); alternarCampo(t); } });  // o <label> não põe o foco no campo (o teclado do celular)
 document.addEventListener('keydown', ev => {
   if (ev.key !== 'Enter' && ev.key !== ' ') return;
   const t = tituloCampo(ev);

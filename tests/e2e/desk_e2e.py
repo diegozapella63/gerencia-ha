@@ -67,8 +67,7 @@ with sync_playwright() as p:
     igual((pg.evaluate("document.activeElement.id"), pg.inner_text('.cab h1')), ('q', 'Investimentos'), 'tecla /: abre a Carteira com o cursor na busca')
     pg.keyboard.type('tesouro'); pg.wait_for_timeout(400)
     igual(sorted(pg.locator('.inv .inv-nome').all_inner_texts()), sorted(i['nome'] for i in st['investimentos'] if 'tesouro' in i['nome'].lower()), 'busca: os Tesouros')
-    pg.click('#lado [data-a="buscar"]'); pg.wait_for_timeout(300)
-    igual(pg.evaluate("document.activeElement.id"), 'q', 'Buscar na barra: cursor na busca')
+    igual(pg.locator('#lado [data-a="buscar"]').count(), 0, '1.127.1: sem o Buscar na barra')
     # Adicionar no alto: janela no meio
     pg.click('#lado [data-v="inicio"]'); pg.wait_for_timeout(300)
     pg.click('.top-acts [data-a="novo"]'); pg.wait_for_timeout(500)

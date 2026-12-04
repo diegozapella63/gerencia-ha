@@ -1741,6 +1741,9 @@ def _nova_meta(d, a, hoje):
         raise ErroFerramenta("origem: o nome de um fixo cadastrado (a assinatura)." if tipo == "plano" else "origem: o nome de um banco cadastrado em Bancos.")
     if tipo == "gasto" and not next((c for c in calc.mapa_contas(d).values() if c.get("id") == origem[6:] and c.get("cartao")), None):
         raise ErroFerramenta("Essa conta não tem cartão de crédito: o tipo gasto é o gasto no cartão.")
+    # 1.127.1 (o dono: "o investindo deve só mostrar as contas e não cartões de crédito"): investido, só numa conta sem cartão
+    if tipo == "investido" and next((c for c in calc.mapa_contas(d).values() if c.get("id") == origem[6:] and c.get("cartao")), None):
+        raise ErroFerramenta("Essa conta é um cartão de crédito: o tipo investido é o investido numa conta.")
     ms = d.setdefault("metas", [])
     if len(ms) >= MAX_METAS:
         raise ErroFerramenta(f"Já há {MAX_METAS} oportunidades cadastradas.")
