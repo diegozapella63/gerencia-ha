@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.130.3';
+const VERSAO = '1.131.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -5645,8 +5645,10 @@ function linhaOport(x) {
 }
 function inputAlvo(grupo) {
   const k = ALVO_GRUPO[grupo], v = alvoDe(grupo), val = v == null ? '' : String(v).replace('.', ',');
-  const inp = `<input data-op-alvo="${k}" inputmode="decimal" value="${val}" placeholder="—" aria-label="Alvo ${GRUPOS_OP.find(g => g[0] === grupo)[1]}">`;
-  return `<label class="op-alvo"><span class="op-alvo-t">Alvo</span><span class="pref mini">${grupo === 'ipca' ? `<span>IPCA +</span>${inp}<span>%</span>` : `${inp}<span>${grupo === 'pos' ? '% do CDI' : '% ao ano'}</span>`}</span></label>`;
+  const inp = `<input id="op-alvo-${k}" data-op-alvo="${k}" inputmode="decimal" value="${val}" placeholder="—" aria-label="Alvo ${GRUPOS_OP.find(g => g[0] === grupo)[1]}">`;
+  // o X tira o alvo (o dono: um X para limpar o campo), só com um alvo salvo
+  const x = val ? `<button type="button" class="op-alvo-x" tabindex="-1" data-a="op-alvo-limpar" data-k="${k}" aria-label="Tirar o alvo">${ic('x', 'ic-s')}</button>` : '';
+  return `<span class="op-alvo"><label class="op-alvo-t" for="op-alvo-${k}">Alvo</label><span class="pref mini">${grupo === 'ipca' ? `<span>IPCA +</span>${inp}<span>%</span>` : `${inp}<span>${grupo === 'pos' ? '% do CDI' : '% ao ano'}</span>`}${x}</span></span>`;
 }
 function cardOportunidades() {
   const O = S.oport;
@@ -5656,11 +5658,14 @@ function cardOportunidades() {
     ${maisLead(`Taxas de hoje do ${site('https://www.tesourodireto.com.br/', 'Tesouro Direto')}${iaOn() ? ' e dos seus bancos' : ''}, perto do seu alvo e dos seus investimentos. Sem alvo, vale o que render mais que os seus.`)}
     <label class="op-sim"><span>Simular com</span><span class="pref mini larga"><span>R$</span><input data-op-simular inputmode="decimal" value="${NF0.format(+S.d.ajustes.op_simular || 10000)}" aria-label="Valor da simulação, em reais"></span></label>`;
   let escondidas = 0;
+  // os grupos fecham pelo título, e o Abrir tudo e o Fechar tudo no fim da linha fina, à direita (o aparelho lembra)
+  const fechados = new Set(store.get('op-grupos', []));
+  h += '<div class="dobrar-linha op-dobrar"><button type="button" class="dobrar-tudo" data-cabecas=".op-grupo .op-grupo-h" data-escopo="#oportunidades" data-min="1" hidden></button></div>';
   for (const [g, nome] of GRUPOS_OP) {
     const lista = ops.map(x => [x, equivalente(x)]).filter(([, e]) => e && e.grupo === g).sort((a, b) => b[1].valor - a[1].valor || a[0].nome.localeCompare(b[0].nome)).map(([x]) => x);
-    const mostrar = OP_TODAS ? lista : lista.slice(0, 3);
-    escondidas += lista.length - mostrar.length;
-    h += `<div class="op-grupo" data-grupo="${g}"><div class="op-grupo-cab"><b>${nome}</b>${inputAlvo(g)}</div>${mostrar.map(linhaOport).join('')}</div>`;
+    const off = fechados.has(g), mostrar = off ? [] : OP_TODAS ? lista : lista.slice(0, 3);
+    escondidas += off ? 0 : lista.length - mostrar.length;
+    h += `<div class="op-grupo${off ? ' fechado' : ''}" data-grupo="${g}"><div class="op-grupo-cab"><button type="button" class="op-grupo-h" tabindex="-1" data-a="op-grupo" data-v="${g}" aria-expanded="${!off}">${ic({ pos: 'percent', pre: 'calendar', ipca: 'trend' }[g], 'ic ic-s')}<b>${nome}</b><span>${plural(lista.length, 'oferta', 'ofertas')}</span></button>${inputAlvo(g)}</div>${mostrar.map(linhaOport).join('')}</div>`;
   }
   if (escondidas || OP_TODAS) h += `<button class="link op-todas" data-a="op-todas">${ic('chev', 'ic-s')}${OP_TODAS ? 'Ver menos' : `Ver mais ${escondidas}`}</button>`;
   const T = (O && O.tesouro) || {}, quando = T.em ? new Date(T.em) : null;
@@ -7858,6 +7863,8 @@ document.addEventListener('click', ev => {
     case 'dicas-conferir': if (S.dicas) S.dicas.conferindo = true; render(); carregarDicas(true); break;
     case 'op-conferir': if (S.oport) S.oport.conferindo = true; render(); carregarOport(true); break;
     case 'op-todas': OP_TODAS = !OP_TODAS; render(); break;
+    case 'op-grupo': { const f = new Set(store.get('op-grupos', [])); f.has(v) ? f.delete(v) : f.add(v); store.set('op-grupos', [...f]); render(); break; }
+    case 'op-alvo-limpar': { const k = el.dataset.k; if (FAIXA_ALVO[k] && S.d.ajustes[k] != null) persistir(d => { d.ajustes[k] = null; }, 'Alvo tirado'); break; }
     case 'promo-conferir': if (S.promos) S.promos.conferindo = true; render(); carregarPromos(true); break;
     case 'op-testar': api.oportTestar().then(r => toast(r.passam ? 'Aviso enviado para o seu celular.' : 'Aviso enviado para o seu celular (nada no alvo agora).'), e => toast(e.message)); break;
     case 'dicas-voltar': persistir(d => { d.ajustes.dicas_fora = []; }, 'Dicas de volta'); break;

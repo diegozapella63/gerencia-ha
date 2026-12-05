@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.131.0
+
+- **Oportunidades**: cada grupo (Pós-fixado, Prefixado e IPCA+) fecha pelo título, com quantas ofertas tem, e o **Abrir
+  tudo** e o **Fechar tudo** ficam acima deles.
+- O **X** ao lado do **Alvo** tira o alvo.
+
 ## 1.130.3
 
 - O **Relatório de patrimônio** mostra o título no alto, com o ícone, como as outras telas.

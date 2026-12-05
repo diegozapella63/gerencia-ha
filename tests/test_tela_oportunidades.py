@@ -36,7 +36,7 @@ class TestCartao(TelaOport):
     def test_as_tres_familias_com_as_melhores_taxas(self):
         self.abrir_invest()
         self.assertEqual(self.texto("#oportunidades h2"), "Oportunidades")
-        self.assertEqual(self.textos("#oportunidades .op-grupo-cab > b"), ["Pós-fixado", "Prefixado", "IPCA+"])
+        self.assertEqual(self.textos("#oportunidades .op-grupo-h > b"), ["Pós-fixado", "Prefixado", "IPCA+"])
         self.assertEqual(self.grupo("pos"), [["Tesouro Selic 2031", "Selic + 0,09%", "101,5% do CDI", "R$ 28 a menos que o seu melhor", False],
                                              ["Tesouro Reserva 2036", "Selic", "100,7% do CDI", "R$ 37 a menos que o seu melhor", False]],
                          "perto do seu CDB de 104% (o de terceiros, de 200%, não conta como seu)")
@@ -80,6 +80,33 @@ class TestCartao(TelaOport):
         self.clicar('#oportunidades [data-a="op-todas"]')
         self.assertEqual(len(self.grupo("pos")), 5)
         self.assertEqual(self.texto("#oportunidades .op-todas"), "Ver menos")
+
+    def test_1_131_os_grupos_fecham_com_abrir_e_fechar_tudo(self):
+        # o dono: os grupos das Oportunidades fecham, com o Abrir tudo e o Fechar tudo
+        self.abrir_invest()
+        self.assertEqual(self.textos("#oportunidades .op-grupo-h > span"), ["2 ofertas", "2 ofertas", "3 ofertas"])
+        self.clicar('#oportunidades [data-a="op-grupo"][data-v="pre"]')
+        self.assertEqual(self.grupo("pre"), [], "fechado, sem as linhas")
+        self.assertEqual(self.pg.get_attribute('#oportunidades [data-v="pre"]', "aria-expanded"), "false")
+        self.assertEqual(len(self.grupo("pos")), 2, "os outros continuam abertos")
+        self.assertEqual(self.texto("#oportunidades .dobrar-tudo"), "Fechar tudo")
+        self.clicar("#oportunidades .dobrar-tudo")
+        self.pg.wait_for_function("document.querySelectorAll('#oportunidades .op-row').length === 0")
+        self.assertEqual(self.texto("#oportunidades .dobrar-tudo"), "Abrir tudo")
+        self.clicar("#oportunidades .dobrar-tudo")
+        self.pg.wait_for_function("document.querySelectorAll('#oportunidades .op-grupo.fechado').length === 0")
+        self.assertEqual(len(self.grupo("ipca")), 3)
+
+    def test_1_131_o_x_tira_o_alvo(self):
+        # o dono: um X para limpar o alvo
+        self.abrir_invest(op_pre=13.5)
+        self.assertEqual(self.conta('#oportunidades .op-alvo-x'), 1, "só no grupo com alvo")
+        self.clicar('#oportunidades [data-a="op-alvo-limpar"][data-k="op_pre"]')
+        self.esperar()
+        self.assertIsNone(self.dados()["ajustes"]["op_pre"])
+        self.assertEqual(self.esperar_aviso("Alvo tirado"), "Alvo tirado")
+        self.assertEqual(self.conta('#oportunidades .op-alvo-x'), 0)
+        self.assertEqual(self.pg.input_value('[data-op-alvo="op_pre"]'), "")
 
     def test_ofertas_das_paginas_com_o_equivalente_em_cdb(self):
         self.abrir_invest(sol=True, op_cdi=110)

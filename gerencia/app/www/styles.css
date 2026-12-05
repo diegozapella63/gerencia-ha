@@ -1512,7 +1512,19 @@ input[readonly] { opacity: .8; }
 /* Oportunidades de investimento (Mais › Invest): cada família com o alvo ao lado do nome e as melhores taxas */
 .op-grupo { margin-top: 16px; }
 .op-grupo-cab { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-.op-grupo-cab > b { font: 600 17px/1.2 var(--font-d); }
+.op-grupo-h { flex: 1 1 160px; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0; text-align: left; -webkit-tap-highlight-color: transparent; }
+.op-grupo-h > .ic { flex: none; width: 18px; height: 18px; color: var(--accent); }
+.op-grupo-h > b { font: 600 17px/1.2 var(--font-d); color: var(--text); }
+.op-grupo-h > span { color: var(--muted); font-size: 14px; }
+.op-grupo-h::after {
+  content: ""; flex: none; width: 20px; height: 20px; background: var(--muted); transition: transform .2s;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 20px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 20px no-repeat;
+}
+.op-grupo.fechado .op-grupo-h::after { transform: rotate(-90deg); }
+.op-dobrar { margin-top: 8px; }
+.op-dobrar + .op-grupo { margin-top: 4px; }
+.op-alvo-x { flex: none; width: 32px; height: 32px; display: grid; place-items: center; margin-right: -6px; color: var(--muted); }
 .op-alvo { display: inline-flex; align-items: center; gap: 8px; }
 .op-alvo-t { color: var(--muted); font-size: 14px; }
 .op-alvo .pref.mini { width: auto; min-width: 120px; }
