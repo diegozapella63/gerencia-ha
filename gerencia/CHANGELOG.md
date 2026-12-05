@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.130.3
+
+- O **Relatório de patrimônio** mostra o título no alto, com o ícone, como as outras telas.
+- No computador, o Relatório aberto pela barra lateral não mostra mais o **‹ Mais**.
+
 ## 1.130.2
 
 - Um cartão fechado (o Caixa do Agora, o Filtros do Invest e do Relatório) fica com o mesmo respiro em cima e embaixo do título.

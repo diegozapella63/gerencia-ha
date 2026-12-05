@@ -2022,6 +2022,9 @@ header.cab::after {
 .sb-pagina > .sobre-topo:first-child { margin-top: 0; }
 .lsum + .dia-cab { margin-top: 8px; }
 
+/* 1.130.3: o ‹ Mais de uma tela que fica na barra lateral (o Relatório) só no celular */
+@media (min-width: 1000px) { .uplink.na-lateral { display: none; } }
+
 </style>
 <main id="app" aria-live="polite"></main>
 <nav id="nav" aria-label="Menu principal"><div class="in"></div></nav>
@@ -2837,7 +2840,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.130.2';
+const VERSAO = '1.130.3';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -3870,11 +3873,11 @@ const iconeApp = () => `<svg class="app-ic" viewBox="0 0 32 32" aria-hidden="tru
 // status: [classe, texto] da linha embaixo do título (sem ele, a dos índices; false, sem a linha);
 // volta: numa tela de Mais, o caminho de volta para o menu no alto ("‹ Mais"), como no InventarIA
 // 1.71.0 (padrão da família): o título de cada tela com o ícone (o da aba de baixo ou o da linha do Mais), como as seções
-const ICONE_TELA = { Agora: 'clock', Caixa: 'fluxo', Investimentos: 'trend', Mais: 'dots', Bancos: 'bank', Invest: 'trend', 'Benefícios': 'gift', 'Configurações': 'sliders', Sobre: 'info' };
+const ICONE_TELA = { Agora: 'clock', Caixa: 'fluxo', Investimentos: 'trend', Mais: 'dots', Bancos: 'bank', Invest: 'trend', 'Benefícios': 'gift', 'Configurações': 'sliders', Sobre: 'info', 'Relatório de patrimônio': 'file' };
 function cabecalho(titulo, acoes = '', status = null, volta = false) {
   const [cls, txt] = status || syncInfo();
   return `<header class="cab"><div class="cab-topo"><p class="eyebrow"><button type="button" class="brand marca" data-a="tab" data-v="inicio" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${iconeApp()}Gerenc<span>IA</span></button>${S.usuario ? `<span class="eb-sep"> · </span>Olá, ${esc(S.usuario.split(' ')[0])}` : ''}</p>${botaoChat()}${botaoFalar()}</div>
-    ${volta ? `<button class="uplink" data-a="mais-volta">${ic('chevL', 'ic-s')}Mais</button>` : ''}
+    ${volta ? `<button class="uplink${volta === 'lateral' ? ' na-lateral' : ''}" data-a="mais-volta">${ic('chevL', 'ic-s')}Mais</button>` : ''}
     ${titulo || acoes ? `<div class="cab-linha"><h1>${ICONE_TELA[titulo] ? `<span class="mais-ic" aria-hidden="true">${ic(ICONE_TELA[titulo])}</span>` : ''}${titulo}</h1>${acoes}</div>` : ''}${acoesTopo(acoes)}</header>
     ${status === null && cls === 'erro' ? `<p class="sync ${cls}"><span class="dot" aria-hidden="true"></span><span>${txt}</span></p>` : ''}`;
 }
@@ -8199,8 +8202,9 @@ function telaMais() {
     const n = d.beneficios.length;
     status = ['', n ? plural(n, 'benefício', 'benefícios') : 'Nenhum benefício ainda'];
     corpo = `<div class="mais-painel">${maisBeneficios()}</div>`;
-  } else if (tela === 'relatorio') { // 1.120.0: o relatório é uma tela do app (o título é o do cabeçalho do relatório)
-    return `${cabecalho('', '', false, true)}${telaRelatorio()}`;
+  } else if (tela === 'relatorio') { // 1.120.0: o relatório é uma tela do app; 1.130.3: com o título, como as outras, e o
+    // ‹ Mais só no celular (no computador ele vem da barra lateral, não do Mais)
+    return `${cabecalho(MAIS_TELAS.relatorio, '', false, 'lateral')}${telaRelatorio()}`;
   } else if (tela === 'sobre') { // a versão já está em "Este app": sem a linha embaixo do título nem o rodapé
     return `${cabecalho('Sobre', '', false, true)}<div class="mais-painel sb-pagina">${maisSobre()}</div>`;
   } else {

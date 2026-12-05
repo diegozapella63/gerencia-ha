@@ -48,6 +48,9 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     igual(pg.url, url0, 'uma tela do app: a página é a mesma')
     igual(pg.locator('#app .uplink').inner_text().strip(), 'Mais', 'o ‹ Mais no alto')
+    # 1.130.3 (o dono: "os relatórios também não mostram o titulo, devem mostrar igual as outras abas")
+    igual(pg.inner_text('#app .cab-linha h1').strip(), 'Relatório de patrimônio', 'o título da tela, como nas outras abas')
+    igual(pg.locator('#app .cab-linha h1 .mais-ic svg').count(), 1, 'o título com o ícone')
     igual(pg.evaluate("getComputedStyle(document.getElementById('rel-corpo').shadowRoot.querySelector('.cab')).backgroundColor"), 'rgb(28, 28, 28)', 'no tema do app (escuro)')
     igual(pg.inner_text('#rel-corpo .cab h1'), 'Relatório de patrimônio', 'título no cabeçalho')
     igual(pg.inner_text('#rel-corpo .cab .app'), 'GerencIA · finanças', 'o app')
@@ -161,6 +164,9 @@ with sync_playwright() as p:
     pg3.click('#lado .side-link[data-v="relatorio"]')
     pg3.locator('#rel-corpo .cab h1').wait_for()
     igual(pg3.inner_text('#lado .side-link[aria-current="page"]').strip(), 'Relatório', 'computador: o Relatório marcado na barra lateral')
+    # 1.130.3 (o dono: "pq o gráfico mostra o mais, se ele não veio da sessão mais?"): no computador, sem o ‹ Mais
+    igual(pg3.locator('#app .uplink').is_visible(), False, 'computador: sem o ‹ Mais (veio da barra lateral)')
+    igual(pg3.inner_text('#app .cab-linha h1').strip(), 'Relatório de patrimônio', 'computador: o título da tela')
     sim(pg3.locator('#lado').is_visible(), 'computador: a barra lateral à vista no relatório')
     # o Voltar volta para a tela de onde saiu (o Caixa), sem sair do app
     pg3.go_back(); pg3.wait_for_timeout(600)

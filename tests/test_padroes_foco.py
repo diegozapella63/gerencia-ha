@@ -86,7 +86,10 @@ class Relatorio(unittest.TestCase):
     def test_uma_tela_do_app(self):
         app = ler("app.js")
         self.assertIn("relatorio: 'Relatório de patrimônio'", app)
-        self.assertIn("return `${cabecalho('', '', false, true)}${telaRelatorio()}`;", app)  # o ‹ Mais, sem outro título
+        # 1.130.3: com o título, como as outras telas, e o ‹ Mais só no celular (no computador, ele vem da barra lateral)
+        self.assertIn("return `${cabecalho(MAIS_TELAS.relatorio, '', false, 'lateral')}${telaRelatorio()}`;", app)
+        self.assertIn("'Relatório de patrimônio': 'file'", app)
+        self.assertIn("@media (min-width: 1000px) { .uplink.na-lateral { display: none; } }", ler("styles.css"))
         self.assertNotIn("location.href = urlRelatorio()", app)
         self.assertIn("""<button class="side-link" data-a="mais-tela" data-v="relatorio" data-caminho="/relatorio\"""", app)
         self.assertIn("else if (r === '/relatorio') { if (FOLHA) fecharFolha(); irPara('mais', null, 'relatorio'); }", app)
