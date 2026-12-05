@@ -282,9 +282,9 @@ class TestLerComIA(TelaBen):
         self.assertEqual(self.texto('#folhas .ben-row .ben-v b'), "restam 4", "a lista se refaz")
         self.clicar('#folhas [data-a="ben-editar"]')
         self.assertEqual(self.folha(), "Editar benefício")
-        self.clicar('#folhas .folha-pe [data-a="fechar"]')
+        self.clicar('#folhas .folha-cab [data-a="fechar"]')  # 1.130.2: o X (o pé não tem o Cancelar)
         self.assertEqual(self.folha(), "Benefícios de Banco Azul · Ana", "volta para a lista")
-        self.clicar('#folhas .folha-pe [data-a="fechar"]')
+        self.clicar('#folhas .folha-cab [data-a="fechar"]')
         self.assertEqual(self.folha(), "Editar banco", "e o Voltar, para o banco")
 
     def test_o_que_e_cada_um(self):

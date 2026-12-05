@@ -862,7 +862,7 @@ class TestConferirLancamentos(TelaIA):
         self.assertEqual(self.texto('#folhas [data-a="iac-banco-novo"]'), "Banco", "sem banco visto: + Banco")
         self.clicar('#folhas [data-a="iac-banco-novo"]')
         self.assertEqual(self.pg.input_value("#b-nome"), "")
-        self.clicar('#folhas .folha-pe [data-a="fechar"]')
+        self.clicar('#folhas .folha-cab [data-a="fechar"]')  # 1.130.2: o X (o pé não tem o Cancelar)
         self.assertEqual((self.folha(), self.niveis()), ("Conferir lançamentos", 1))
         self.assertEqual(self.contas_das_linhas(), ["k-ana"], "a conta não mudou")
         self.assertEqual(len(self.dados()["bancos"]), 2)
