@@ -733,13 +733,13 @@ class TestConferirLancamentos(TelaIA):
         self.assertEqual(self.nomes(), ["Feira do bairro", "Pix do Beto"])
         self.assertEqual(self.detalhes(), ["01/11", "02/11"])
         self.assertEqual([_limpo(t) for t in self.textos("#folhas .ia-item > b")], ["− R$ 45,00", "+ R$ 150,00"])
-        self.assertEqual(self.botao_salvar(), "Lançar 2 · R$ 105", "150 que entram menos 45 que saem")
+        self.assertEqual(self.botao_salvar(), "Adicionar 2 · R$ 105", "150 que entram menos 45 que saem")
 
     def test_salvar_lanca_so_o_que_esta_marcado_e_vai_para_o_caixa(self):
         self.abrir(base(bancos=BANCOS))
         self.ler([FEIRA, PIX])
         self.clicar('#folhas [data-a="ia-marca"]', 1)
-        self.assertEqual(self.botao_salvar(), "Lançar 1 · −R$ 45")
+        self.assertEqual(self.botao_salvar(), "Adicionar 1 · −R$ 45")
         self.salvar_ia()
         l = self.dados()["lancamentos"]
         self.assertEqual(len(l), 1, "o desmarcado não entra")
@@ -755,7 +755,7 @@ class TestConferirLancamentos(TelaIA):
         self.ler([FEIRA, PIX])
         self.assertIn("off", self.pg.get_attribute("#folhas .ia-item >> nth=0", "class"), "a Feira vem desmarcada")
         self.assertEqual(self.detalhes()[0], "01/11 · parece já lançado")
-        self.assertEqual(self.botao_salvar(), "Lançar 1 · R$ 150")
+        self.assertEqual(self.botao_salvar(), "Adicionar 1 · R$ 150")
 
     def test_marcar_todos_e_desmarcar_todos(self):
         self.abrir(base(bancos=BANCOS, lancamentos=[{"id": "ja", "tipo": "despesa", "descricao": "FEIRA DO BAIRRO LTDA", "valor": 45,
@@ -766,15 +766,15 @@ class TestConferirLancamentos(TelaIA):
         marcar, desmarcar = '#folhas [data-a="ia-todos"][data-v="1"]', '#folhas [data-a="ia-todos"][data-v=""]'
         self.assertTrue(self.pg.locator(marcar).is_disabled(), "tudo o que dá para marcar já está marcado (a Feira parece já lançada)")
         self.clicar(desmarcar)
-        self.assertEqual(self.botao_salvar(), "Lançar 0 · R$ 0")
+        self.assertEqual(self.botao_salvar(), "Adicionar 0 · R$ 0")
         self.assertEqual(self.conta("#folhas .ia-item.off"), 3)
         self.assertTrue(self.pg.locator(desmarcar).is_disabled(), "nada marcado: Desmarcar todos fica inativo")
         self.clicar(marcar)
-        self.assertEqual(self.botao_salvar(), "Lançar 2 · R$ 70", "marca todos, menos o que parece já lançado")
+        self.assertEqual(self.botao_salvar(), "Adicionar 2 · R$ 70", "marca todos, menos o que parece já lançado")
         self.assertIn("off", self.pg.get_attribute("#folhas .ia-item >> nth=0", "class"))
         self.clicar('#folhas [data-a="ia-marca"]', 0)  # a pessoa marca o parecido na mão: Marcar todos não desmarca
         self.assertTrue(self.pg.locator(marcar).is_disabled())
-        self.assertEqual(self.botao_salvar(), "Lançar 3 · R$ 25")
+        self.assertEqual(self.botao_salvar(), "Adicionar 3 · R$ 25")
 
     def test_uma_linha_sem_marcar_todos(self):
         self.abrir(base(bancos=BANCOS))
@@ -891,7 +891,7 @@ class TestConferirLancamentos(TelaIA):
         self.assertEqual(self.folha(), "Conferir o que a IA leu")
         self.assertEqual(_limpo(self.texto("#folhas .folha-corpo > p")), "Achei 1 lançamento e 1 investimento. Desmarque o que não quiser.")
         self.assertEqual([_limpo(t) for t in self.textos("#folhas .ia-sec")], ["Lançamentos", "Investimentos"])
-        self.assertEqual(self.botao_salvar(), "Salvar 2")
+        self.assertEqual(self.botao_salvar(), "Adicionar 2")
         self.salvar_ia()
         d = self.dados()
         self.assertEqual(([l["descricao"] for l in d["lancamentos"]], [i["nome"] for i in d["investimentos"]]), (["Feira do bairro"], ["Tesouro Selic 2029"]))
@@ -910,7 +910,7 @@ class TestConferirInvestimentos(TelaIA):
         self.assertEqual(self.folha(), "Conferir investimentos")
         self.assertEqual(_limpo(self.texto("#folhas .ia-atualiza")), "Aporte de R$ 250,00: R$ 1.000,00 → R$ 1.250,00")
         self.assertEqual(_limpo(self.texto("#folhas .ia-item > b")), "+ R$ 250,00")
-        self.assertEqual(self.botao_salvar(), "Salvar 1")
+        self.assertEqual(self.botao_salvar(), "Adicionar 1")
 
     def test_salvar_grava_o_saldo_novo_no_existente(self):
         self.abrir(self.DADOS)

@@ -194,9 +194,9 @@ class TestLerComIA(TelaBen):
         self.assertIn("De Banco Azul · Ana.", self.texto("#folhas .da-intro"))
         self.assertEqual(self.itens(), [[False, "Sala VIP", "6 por ano", "já cadastrado"], [True, "Créditos de uso", "US$ 100 por mês", ""],
                                         [True, "Frete grátis", "Vantagem", ""]], "a anuidade é preço, não benefício")
-        self.assertEqual(self.texto('#folhas [data-a="bler-salvar"]'), "Cadastrar 2")
+        self.assertEqual(self.texto('#folhas [data-a="bler-salvar"]'), "Adicionar 2")
         self.clicar('#folhas [data-a="bler-marca"][data-v="2"]')
-        self.assertEqual(self.texto('#folhas [data-a="bler-salvar"]'), "Cadastrar 1")
+        self.assertEqual(self.texto('#folhas [data-a="bler-salvar"]'), "Adicionar 1")
         self.clicar('#folhas [data-a="bler-salvar"]')
         self.assertEqual(self.esperar_aviso("cadastrado"), "Benefício cadastrado")
         self.assertIsNone(self.folha())
@@ -401,7 +401,7 @@ class TestLerComIA(TelaBen):
         self.assertEqual(self.texto("#folhas .bler-sec"), "Oportunidades")
         self.assertEqual(self.itens(), [[True, "Frete grátis", "Vantagem", ""], [True, "Sem anuidade", "Investindo R$ 50 mil", ""],
                                         [False, "Sala VIP", "Gastando R$ 3.000 por mês no cartão", "já cadastrado"]])
-        self.assertEqual(self.texto('#folhas [data-a="bler-salvar"]'), "Cadastrar 2")
+        self.assertEqual(self.texto('#folhas [data-a="bler-salvar"]'), "Adicionar 2")
         self.clicar('#folhas [data-a="bler-salvar"]')
         self.assertEqual(self.esperar_aviso("cadastrad"), "1 benefício e 1 oportunidade cadastrados")
         m = self.dados()["metas"][1]

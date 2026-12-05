@@ -21,7 +21,7 @@ with sync_playwright() as p:
     igual(pg.inner_text('.folha-cab h2'), 'Conferir o que a IA leu', 'janela de conferir')
     tem(pg.inner_text('.folha-corpo p'), 'Achei 1 lançamento e 1 investimento', 'diz o que achou')
     igual(pg.locator('.ia-sec').all_inner_texts(), ['Lançamentos', 'Investimentos'], 'separa em duas partes')
-    igual(pg.inner_text('[data-a="ia-salvar"]'), 'Salvar 2', 'salva os dois')
+    igual(pg.inner_text('[data-a="ia-salvar"]'), 'Adicionar 2', 'salva os dois')
     pg.screenshot(path=f'{SP}/shots/ia-auto-conferir.png', full_page=True)
     n0 = len(get('api/state')['lancamentos']); i0 = len(get('api/state')['investimentos'])
     pg.click('[data-a="ia-salvar"]'); pg.wait_for_timeout(1000)
@@ -35,7 +35,7 @@ with sync_playwright() as p:
     pg.fill('#ia-txt', 'saldo da LCA do Banco Mar e do CDB do Banco Sol'); pg.click('[data-a="ia-ler"]'); pg.wait_for_timeout(2600)
     igual(pg.inner_text('.folha-cab h2'), 'Conferir investimentos', 'da tela de investimentos: só investimentos')
     igual(pg.locator('.ia-sec').count(), 0, 'sem a parte de lançamentos')
-    igual(pg.inner_text('[data-a="ia-salvar"]'), 'Salvar 2', 'os dois investimentos')
+    igual(pg.inner_text('[data-a="ia-salvar"]'), 'Adicionar 2', 'os dois investimentos')
     pg.click('.folha-cab [data-a="fechar"]'); pg.wait_for_timeout(400)
     # Falar, sem escolher
     igual(get('api/ia/uso')['today'].get('kinds', {}).get('ler'), 2, 'as duas leituras contam no uso da IA')

@@ -106,7 +106,7 @@ class TestConferir(TelaEmail):
         self.clicar('[data-a="email-abrir"]')
         self.assertEqual(self.folha(), "Conferir lançamentos")
         self.assertEqual(self.textos("#folhas .ia-item-t b"), ["Mercado Bom", "Farmácia Sol"])
-        self.assertEqual(self.textos("#folhas .folha-pe .btn"), ["Ignorar", "Lançar 2 · −R$ 169"])
+        self.assertEqual(self.textos("#folhas .folha-pe .btn"), ["Ignorar", "Adicionar 2 · −R$ 169"])
 
     def test_lancar_grava_e_marca_a_fatura_como_lancada(self):
         self.abrir_com([email(1, "conferir")])
@@ -125,7 +125,7 @@ class TestConferir(TelaEmail):
         self.abrir_com([email(1, "conferir")])
         self.clicar('[data-a="email-abrir"]')
         self.clicar('#folhas [data-a="ia-marca"][data-i="1"]')
-        self.assertEqual(self.textos("#folhas .folha-pe .btn"), ["Ignorar", "Lançar 1 · −R$ 123"])
+        self.assertEqual(self.textos("#folhas .folha-pe .btn"), ["Ignorar", "Adicionar 1 · −R$ 123"])
         self.clicar('#folhas [data-a="ia-salvar"]')
         self.pg.wait_for_function("() => !window.GERENCIA_TESTE.FOLHA")
         self.pg.wait_for_function("() => (window.GERENCIA_TESTE.api._emails[0].resultado || {lancamentos: []}).lancamentos.length === 1")
@@ -524,17 +524,17 @@ class TestRemetente(TelaEmail):
         secoes = self.js("[...document.querySelectorAll('#folhas .ia-itens')].map(g => [...g.querySelectorAll('.ia-item-t > b')].map(b => b.textContent))")
         self.assertEqual(secoes, [["Mercado Bom", "Farmácia Sol"], ["Pagamento online", "Crédito recebido"]])
         self.assertEqual(self.js("[...document.querySelectorAll('#folhas .ia-itens')][1].querySelectorAll('.ia-check.on').length"), 0, "desmarcados")
-        self.assertEqual(self.texto('#folhas [data-a="ia-salvar"]'), "Lançar 2 · −R$ 169")
+        self.assertEqual(self.texto('#folhas [data-a="ia-salvar"]'), "Adicionar 2 · −R$ 169")
         # (era bug na 1.47.0: o aviso no Início descontava o pagamento do total da fatura)
         self.assertEqual(self.js("[T.totalEmail(T.api._emails[0]), T.resumoEmail(T.api._emails[0])]"), [169.35, "2 lançamentos"])
         self.clicar('#folhas .ia-itens:last-of-type [data-a="ia-marca"]')
-        self.assertEqual(self.texto('#folhas [data-a="ia-salvar"]'), "Lançar 3 · R$ 1.031", "marcado, entra")
+        self.assertEqual(self.texto('#folhas [data-a="ia-salvar"]'), "Adicionar 3 · R$ 1.031", "marcado, entra")
         # fora de uma fatura de cartão, um recebimento com "pagamento" no nome continua normal
         res2 = {"lancamentos": [dict(lanc("Aluguel", 900), cartao=False), pix], "investimentos": []}
         self.abrir_com([email(2, "conferir", resultado=res2)])
         self.clicar('[data-a="email-abrir"]')
         self.assertEqual(self.conta('#folhas [data-v="ia-fora"]'), 0)
-        self.assertEqual(self.texto('#folhas [data-a="ia-salvar"]'), "Lançar 2 · −R$ 820")
+        self.assertEqual(self.texto('#folhas [data-a="ia-salvar"]'), "Adicionar 2 · −R$ 820")
 
     def test_pagamento_da_fatura_igual_ao_servidor(self):
         import calc

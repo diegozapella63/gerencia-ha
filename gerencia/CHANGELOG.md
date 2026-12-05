@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.131.2
+
+- O botão verde das janelas diz **Adicionar** quando cria uma coisa nova (lançamento, investimento, categoria, banco,
+  benefício, oportunidade, senha e o que a IA leu) e **Salvar** quando muda uma que já existe.
+
 ## 1.131.1
 
 - **Oportunidades**: a linha das taxas do Tesouro Direto tem a bolinha verde quando as taxas de hoje chegaram, como nos

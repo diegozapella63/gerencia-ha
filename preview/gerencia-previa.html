@@ -2855,7 +2855,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.131.1';
+const VERSAO = '1.131.2';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -5608,7 +5608,9 @@ function montarFormLanc() {
   if (r && !rec && !r.aporte && iaOn()) c += `<div class="campo">${botaoBen('fixo:' + r.id)}</div>`;
   const cab = f.id ? `<button class="icbtn" data-a="lf-excluir" aria-label="Apagar" style="color:var(--danger)">${ic('trash')}</button>` : '';
   let pe;
-  if (!f.id) pe = `<button class="btn" data-a="lf-salvar" data-mais="1">${ic('plus')}Salvar e lançar outro</button><button class="btn pri" data-a="lf-salvar">${ic('check')}Salvar</button>`;
+  // 1.131.2 (o dono: "os botões verdes de gravar, devem mostrar Adicionar, se de fato estou adicionando, se não deve mostrar
+  // SALVAR"): o novo (também o duplicado) com o Adicionar
+  if (!f.id) pe = `<button class="btn" data-a="lf-salvar" data-mais="1">${ic('plus')}Adicionar e lançar outro</button><button class="btn pri" data-a="lf-salvar">${ic('plus')}Adicionar</button>`;
   else if (f.recorrencia) pe = anualR ? `<button class="btn" data-a="lf-salvar" data-v="este">${ic('calendar')}Só este ano</button><button class="btn pri" data-a="lf-salvar" data-v="todos">${ic('calendar')}Todos os anos</button>`
     : `<button class="btn" data-a="lf-salvar" data-v="este">${ic('calendar-days')}Só este mês</button><button class="btn pri" data-a="lf-salvar" data-v="todos">${ic('calendar')}Todos os meses</button>`;
   else pe = `<button class="btn" data-a="lf-duplicar">${ic('copy', 'ic-s')}Duplicar</button><button class="btn pri" data-a="lf-salvar">${ic('check')}Salvar</button>`;
@@ -5859,7 +5861,7 @@ function abrirCategoria(id, tipo) {
         <div class="campo"><label for="cat-nome">Nome</label><textarea id="cat-nome" rows="1" class="inp grow${FC.erro ? ' erro' : ''}" data-fc="nome" aria-required="true" placeholder="${FC.tipo === 'despesa' ? 'Ex.: Farmácia, Viagens' : 'Ex.: Aluguel recebido'}" autocomplete="off">${esc(FC.nome)}</textarea>${FC.erro ? `<div class="msg-erro">${FC.erro}</div>` : ''}</div>
         <div class="campo dobra-c" data-dobra="cat-cor"><div class="lbl">Cor<span class="fl-val cor-val" style="--c:${FC.cor}" aria-hidden="true"></span></div><div class="cores p">${PALETA.map(cr => `<button class="cor${corNaPaleta(FC.cor) === cr ? ' on' : ''}" style="--c:${cr}" data-a="cat-cor" data-v="${cr}" aria-label="Cor ${nomeCor(cr)}">${corNaPaleta(FC.cor) === cr ? ic('check', 'ic-s') : ''}</button>`).join('')}</div></div>
         ${n ? `<p style="color:var(--muted);margin:0">${plural(n, 'lançamento usa', 'lançamentos usam')} esta categoria.</p>` : ''}`,
-      pe: `<button class="btn pri" data-a="cat-salvar">${ic('check')}Salvar</button>`,
+      pe: `<button class="btn pri" data-a="cat-salvar">${FC.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
     };
   });
 }
@@ -6765,9 +6767,9 @@ function revisaoIA() {
   if (ni) corpo += `${nl ? `<h3 class="ia-sec">${ic('wallet', 'ic-s')}Investimentos</h3>` : ''}${revisaoInvest()}`;
   const total = ml.reduce((a, i) => a + (i.tipo === 'receita' ? i.valor : -i.valor), 0);
   const n = ml.length + mi.length;
-  const rot = s.saldos ? `Atualizar ${n}` : ni && !nl ? `Salvar ${n}` : nl && !ni ? `Lançar ${n} · ${total < 0 ? '−' : ''}${brl(Math.abs(total), 0)}` : `Salvar ${n}`;
+  const rot = s.saldos ? `Atualizar ${n}` : nl && !ni ? `Adicionar ${n} · ${total < 0 ? '−' : ''}${brl(Math.abs(total), 0)}` : `Adicionar ${n}`;  // 1.131.2
   return { titulo: s.saldos ? 'Conferir os saldos' : nl && ni ? 'Conferir o que a IA leu' : nl ? 'Conferir lançamentos' : 'Conferir investimentos', corpo,
-    pe: `${s.email ? `<button class="btn" data-a="email-ignorar">${ic('x')}Ignorar</button>` : `<button class="btn" data-a="ia-voltar">${ic('back')}Voltar</button>`}<button class="btn pri" data-a="ia-salvar"${n ? '' : ' disabled'}>${ic('check')}${rot}</button>` };
+    pe: `${s.email ? `<button class="btn" data-a="email-ignorar">${ic('x')}Ignorar</button>` : `<button class="btn" data-a="ia-voltar">${ic('back')}Voltar</button>`}<button class="btn pri" data-a="ia-salvar"${n ? '' : ' disabled'}>${ic(s.saldos ? 'check' : 'plus')}${rot}</button>` };
 }
 // o lançamento fica pago ou pendente: Automática segue o que a IA viu (conta a pagar, a receber) e, sem isso, a data
 function iaPago(it, data) {
@@ -7820,7 +7822,7 @@ function abrirSenhaNova() {
     corpo: `<div class="campo"><label for="sn-nome">Nome</label><input id="sn-nome" class="inp" data-fs="nome" value="${esc(FS.nome)}" placeholder="Ex.: CPF da Ana" autocomplete="off"></div>
       <div class="campo"><label for="sn-senha">Senha</label><input id="sn-senha" class="inp${FS.erro ? ' erro' : ''}" data-fs="senha" aria-required="true" value="${esc(FS.senha)}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Ex.: os 5 primeiros dígitos do CPF"></div>
       ${FS.erro ? `<div class="msg-erro">${esc(FS.erro)}</div>` : ''}`,
-    pe: `<button class="btn pri" data-a="senha-salvar">${ic('check')}Salvar</button>`,
+    pe: `<button class="btn pri" data-a="senha-salvar">${ic('plus')}Adicionar</button>`,
   }), () => { FS = null; });
   setTimeout(() => { const i = $('#sn-nome'); if (i) i.focus(); }, 60);
 }
@@ -8033,7 +8035,7 @@ function abrirBanco(id, nome, sobre) {
             placeholder="${paginaPronta(FB.nome) ? 'Automática: ' + esc(dominioUrl(paginaPronta(FB.nome))) : 'https://…'}">
           ${FB.erroOf ? `<div class="msg-erro">${FB.erroOf}</div>` : '<p class="ajuda">As taxas desta página entram nas Oportunidades.</p>'}</div>` : ''}
         ${n ? `<p style="color:var(--muted);margin:0">${plural(n, 'investimento usa', 'investimentos usam')} este banco.</p>` : ''}`,
-      pe: `<button class="btn pri" data-a="b-salvar">${ic('check')}Salvar</button>`,
+      pe: `<button class="btn pri" data-a="b-salvar">${FB.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
     };
   }, null, sobre);
 }
@@ -8841,7 +8843,7 @@ function abrirMeta(id) {
           <div class="pref${f.erro === 'valor' ? ' erro' : ''}"><span>R$</span><input id="fmeta-valor" inputmode="decimal" data-fmeta="valor" aria-required="true" value="${esc(typeof f.valor === 'number' ? NF2.format(f.valor).replace(/,00$/, '') : String(f.valor ?? ''))}" placeholder="${f.tipo === 'investido' ? '50.000' : f.tipo === 'gasto' ? '3.000' : '120'}"></div>
           ${f.tipo === 'investido' ? '<div></div>' : seg('periodo', [['mes', 'Por mês'], ['ano', 'Por ano']])}</div>
           <div class="ajuda" id="fmeta-st" aria-live="polite">${esc(textoProgMeta(f))}</div></div>`,
-      pe: `<button class="btn pri" data-a="fmeta-salvar">${ic('check')}Salvar</button>`,
+      pe: `<button class="btn pri" data-a="fmeta-salvar">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
     };
   });
 }
@@ -8952,7 +8954,7 @@ function abrirBeneficio(id, sobre = false) {
       return { titulo: f.id ? 'Editar milhas' : 'Novas milhas',
         cab: f.id ? `<button class="icbtn" data-a="fben-excluir" aria-label="Apagar" style="color:var(--danger)">${ic('trash')}</button>` : '',
         corpo: `${f.id ? '' : `<div class="campo"><div class="lbl">Tipo</div>${tipos}</div>`}${corpoMilhas(f, seg)}`,
-        pe: `<button class="btn pri" data-a="fben-salvar">${ic('check')}Salvar</button>` };
+        pe: `<button class="btn pri" data-a="fben-salvar">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>` };
     }
     const usos = (f.usos || []).filter(u => { const d = pData(u.data); return c && d && d >= pData(c.inicio) && (!c.fim || d < pData(c.fim)); });
     return {
@@ -8971,7 +8973,7 @@ function abrirBeneficio(id, sobre = false) {
         <div class="campo"><label for="fben-obs">Observação <span style="color:var(--muted);font-weight:400">(opcional)</span></label><textarea id="fben-obs" class="inp grow" rows="1" data-fben="obs" placeholder="Ex.: com 1 acompanhante" autocomplete="off">${esc(f.obs || '')}</textarea></div>
         ${campoSobreBen(f)}
         ${f.id && conta ? `<div class="campo"><div class="lbl">Usos deste período · ${esc(qtdBen(f, c.usado))} de ${esc(qtdBen(f, +f.total || 0))}</div>${usos.length ? usos.map(u => `<div class="ben-uso"><span>${fData(pData(u.data))}</span><b>${esc(qtdBen(f, +u.qtd || 0))}</b><button class="icbtn" data-a="fben-uso-rm" data-v="${esc(u.id)}" aria-label="Tirar este uso">${ic('x', 'ic-s')}</button></div>`).join('') : '<p class="nota" style="margin:0">Nenhum uso ainda.</p>'}</div>` : ''}`,
-      pe: `<button class="btn pri" data-a="fben-salvar">${ic('check')}Salvar</button>`,
+      pe: `<button class="btn pri" data-a="fben-salvar">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
     };
   }, null, sobre);
 }
@@ -9105,7 +9107,7 @@ function montarLerBeneficios() {
         ${s.proximo ? `${s.itens.length || s.metas.length ? '<div class="lbl bler-sec">Próximo nível da conta</div>' : ''}<div class="bler-lista">${item('bler-prox', 0, s.proximo, 'Nível ' + s.proximo.nivel, 'Pede ' + brlCurto(+s.proximo.valor || 0) + ' investidos')}</div>${s.itens.length ? '<div class="lbl bler-sec">Benefícios</div>' : ''}` : ''}
         ${s.itens.length ? `<div class="bler-lista">${s.itens.map((x, k) => item('bler-marca', k, x, x.nome, subBen(x))).join('')}</div>` : ''}
         ${s.metas.length ? `${s.itens.length ? '<div class="lbl bler-sec">Oportunidades</div>' : ''}<div class="bler-lista">${s.metas.map((x, k) => item('bler-meta', k, x, x.ganha, subMetaLida(x))).join('')}</div>` : ''}`,
-      pe: `<button class="btn" data-a="bler-voltar">${ic('back')}Voltar</button><button class="btn pri" data-a="bler-salvar"${n ? '' : ' disabled'}>${ic('check')}Cadastrar${n ? ' ' + n : ''}</button>`,
+      pe: `<button class="btn" data-a="bler-voltar">${ic('back')}Voltar</button><button class="btn pri" data-a="bler-salvar"${n ? '' : ' disabled'}>${ic('plus')}Adicionar${n ? ' ' + n : ''}</button>`,
     };
   }
   const aviso = S.ia && S.ia.pronta === false ? `<div class="aviso-fixo alerta">${ic('alert', 'ic-s')}<span>${esc(S.ia.motivo || 'A IA não está pronta.')} Veja em Mais › Configurações › Integrações.</span></div>` : '';
@@ -10122,7 +10124,7 @@ function montarFormInv() {
   const cab = f.id ? `<button class="icbtn" data-a="f-excluir" aria-label="Apagar" style="color:var(--danger)">${ic('trash')}</button>` : '';
   const pe = f.id
     ? `<button class="btn" data-a="f-duplicar">${ic('copy', 'ic-s')}Duplicar</button><button class="btn pri" data-a="f-salvar">${ic('check')}Salvar</button>`
-    : `<button class="btn" data-a="f-salvar" data-mais="1">${ic('plus')}Salvar e adicionar outro</button><button class="btn pri" data-a="f-salvar">${ic('check')}Salvar</button>`;
+    : `<button class="btn" data-a="f-salvar" data-mais="1">${ic('plus')}Adicionar e abrir outro</button><button class="btn pri" data-a="f-salvar">${ic('plus')}Adicionar</button>`;
   return { titulo, corpo: c, pe, cab, depois: ajudasForm };
 }
 
