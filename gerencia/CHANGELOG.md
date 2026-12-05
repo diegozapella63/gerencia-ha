@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.131.1
+
+- **Oportunidades**: a linha das taxas do Tesouro Direto tem a bolinha verde quando as taxas de hoje chegaram, como nos
+  Índices de mercado. Buscando ou com as de outro dia, a bolinha fica cinza.
+
 ## 1.131.0
 
 - **Oportunidades**: cada grupo (Pós-fixado, Prefixado e IPCA+) fecha pelo título, com quantas ofertas tem, e o **Abrir

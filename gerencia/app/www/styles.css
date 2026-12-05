@@ -1076,6 +1076,9 @@ details summary { list-style-position: inside; }
 
 .dica-quando { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; color: var(--muted); font-size: 14px; }
 .dica-quando .ic-s { width: 16px; height: 16px; }
+/* 1.131.1: a bolinha das taxas do Tesouro Direto, como a dos Índices de mercado (verde com as de hoje) */
+.dica-quando .pt { flex: none; width: 10px; height: 10px; margin: 0 3px; border-radius: 50%; background: var(--terc); }
+.dica-quando.ok .pt { background: var(--good); }
 
 /* Conferir o que a IA leu: lançamentos e investimentos na mesma janela */
 .ia-sec { display: flex; align-items: center; gap: 8px; margin: 22px 0 12px; padding-top: 16px; border-top: 1px solid var(--line); font: 600 19px/1.2 var(--font-d); }

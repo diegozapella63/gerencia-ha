@@ -45,6 +45,11 @@ class TestCartao(TelaOport):
         self.assertEqual([r[0] for r in self.grupo("ipca")], ["Tesouro IPCA+ 2032", "Tesouro IPCA+ 2040", "Tesouro IPCA+ com Juros Semestrais 2045"])
         self.assertTrue(self.grupo("ipca")[0][3].endswith("a mais que o seu melhor"))
         self.assertIn("Tesouro Direto: taxas de hoje", self.texto("#oportunidades .dica-quando"))
+        # 1.131.1: com as taxas de hoje, a bolinha verde (a dos Índices de mercado), sem o relógio
+        self.assertIn("ok", self.pg.get_attribute("#oportunidades .td-st", "class"))
+        self.assertEqual(self.js("getComputedStyle(document.querySelector('#oportunidades .td-st .pt')).backgroundColor"),
+                         self.js("(() => { const d = document.createElement('i'); d.style.background = 'var(--good)'; document.querySelector('#oportunidades').append(d); "
+                                 "const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })()"))
         self.assertIn("Não é recomendação", self.texto("#oportunidades .op-nota"))
 
     def test_alvo_marca_o_que_passou_e_fica_guardado(self):
@@ -222,6 +227,7 @@ class TestPaginas(TelaOport):
         self.pg.wait_for_function("() => (document.querySelector('#oportunidades .dica-quando') || {}).textContent.includes('Não consegui')")
         self.assertEqual(self.texto("#oportunidades .dica-quando"), "Não consegui ler as taxas do Tesouro Direto. Taxas de 30/10/2026.")
         self.assertIn("erro", self.pg.get_attribute("#oportunidades .dica-quando", "class"))
+        self.assertEqual(self.js("document.querySelectorAll('#oportunidades .td-st .pt').length"), 0, "no erro, o alerta no lugar da bolinha")
 
 
 class TestAvisoNoCelular(TelaOport):

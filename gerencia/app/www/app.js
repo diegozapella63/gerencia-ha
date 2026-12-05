@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.131.0';
+const VERSAO = '1.131.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -5672,7 +5672,10 @@ function cardOportunidades() {
   const st = !O ? 'Buscando as taxas do Tesouro Direto…' : T.erro ? `${T.erro}${T.dia ? ` Taxas de ${fData(pData(T.dia))}.` : ''}`
     : O.conferindo && !quando ? 'Buscando as taxas do Tesouro Direto…' : !quando ? 'Ainda sem as taxas do Tesouro Direto.'
       : T.dia && T.dia !== iso(hoje()) ? `Tesouro Direto: taxas de ${fData(pData(T.dia))}.` : `Tesouro Direto: taxas de hoje, às ${quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`;
-  h += `<p class="dica-quando${T.erro ? ' erro' : ''}">${ic(T.erro ? 'alert' : 'clock', 'ic ic-s')}<span>${esc(st)}</span></p>`;
+  // 1.131.1 (o dono: "coloca o icone de verde se conseguiu atualizar, igual a parte de indices de mercado"): a bolinha
+  // verde com as taxas de hoje, cinza buscando ou com as de outro dia, e o alerta no erro
+  const tdOk = !T.erro && quando && (!T.dia || T.dia === iso(hoje()));
+  h += `<p class="dica-quando td-st${T.erro ? ' erro' : tdOk ? ' ok' : ''}">${T.erro ? ic('alert', 'ic ic-s') : '<span class="pt" aria-hidden="true"></span>'}<span>${esc(st)}</span></p>`;
   if (iaOn()) {
     // as ofertas dos bancos cadastrados (Mais › Bancos): quantas cada um tem; o banco sem página abre o formulário dele
     const { paginas, sem } = paginasDosBancos(), lidas = (O && O.paginas) || [];
