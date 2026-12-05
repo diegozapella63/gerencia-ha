@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.130.2
+
+- Um cartão fechado (o Caixa do Agora, o Filtros do Invest e do Relatório) fica com o mesmo respiro em cima e embaixo do título.
+- As janelas não têm mais o **Cancelar** embaixo: o X, o toque fora e o Voltar do celular fecham. As confirmações continuam com ele.
+
 ## 1.130.1
 
 - Nas Configurações, o **Abrir tudo** e o **Fechar tudo** ficam à vista também numa aba com um cartão só: eles valem para os cartões de todas as abas.
