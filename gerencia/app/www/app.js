@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.127.2';
+const VERSAO = '1.128.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -2189,7 +2189,11 @@ function selLanc(lista, visiveis) {
   if (!LS) {
     LSEL_TIPO = '';
     const n = lista.filter(l => !l.desconto).length;
-    return { cab: lista.some(podeSel) ? `<div class="lsum"><span>${plural(n, 'lançamento', 'lançamentos')}</span><button class="btn peq" data-a="lsel-comecar">${ic('list-checks', 'ic-s')}Selecionar</button></div>` : '', pe: '' };
+    // 1.128.0 (o PADROES.md, «Abrir tudo e Fechar tudo»: sem busca, na linha da contagem, logo à esquerda do Selecionar;
+    // o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir"): agrupado, o dos grupos, já com um
+    const dobrar = cxAgrupar() !== 'data' ? '<button type="button" class="dobrar-tudo" data-cabecas=".cx-grupo > .cx-grupo-h" data-escopo="#app" data-min="1" hidden></button>' : '';
+    const selBt = lista.some(podeSel) ? `<button class="btn peq" data-a="lsel-comecar">${ic('list-checks', 'ic-s')}Selecionar</button>` : '';
+    return { cab: selBt || dobrar ? `<div class="lsum"><span>${plural(n, 'lançamento', 'lançamentos')}</span>${dobrar}${selBt}</div>` : '', pe: '' };
   }
   const daLista = new Map(lista.filter(podeSel).map(l => [l.id, l]));
   for (const id of [...LS]) if (!daLista.has(id)) LS.delete(id);

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.128.0
+
+- **Caixa › Lançamentos**, agrupado por Categoria, Conta ou Situação: o **Abrir tudo** e o **Fechar tudo** na linha da contagem, ao lado do **Selecionar**, abrem e fecham todos os grupos de uma vez.
+
 ## 1.127.2
 
 - As abas das Configurações têm os mesmos espaços e letras das abas do CorrerIA no celular.

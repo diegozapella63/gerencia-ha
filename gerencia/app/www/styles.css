@@ -1795,6 +1795,8 @@ input[readonly] { opacity: .8; }
 .lsum .btn { flex: none; }
 /* 1.93.0 (PADROES.md): a contagem à esquerda, em 15 px, cinza; o Selecionar à direita, na cor do app, sem caixa */
 .lsum:not(.sel) { min-height: 40px; }
+.lsum > span:first-child { flex: 1; min-width: 0; }
+.lsum > .dobrar-tudo { flex: none; }
 .lsum:not(.sel) > .btn.peq { min-height: 40px; padding: 0 2px; border: 0; background: none; box-shadow: none; color: var(--accent-text); font: 600 15px var(--font); gap: 6px; }
 .lsum:not(.sel) > .btn.peq .ic-s { width: 18px; height: 18px; }
 .lmarca { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--line); color: transparent; }

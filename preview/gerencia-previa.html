@@ -1801,6 +1801,8 @@ input[readonly] { opacity: .8; }
 .lsum .btn { flex: none; }
 /* 1.93.0 (PADROES.md): a contagem à esquerda, em 15 px, cinza; o Selecionar à direita, na cor do app, sem caixa */
 .lsum:not(.sel) { min-height: 40px; }
+.lsum > span:first-child { flex: 1; min-width: 0; }
+.lsum > .dobrar-tudo { flex: none; }
 .lsum:not(.sel) > .btn.peq { min-height: 40px; padding: 0 2px; border: 0; background: none; box-shadow: none; color: var(--accent-text); font: 600 15px var(--font); gap: 6px; }
 .lsum:not(.sel) > .btn.peq .ic-s { width: 18px; height: 18px; }
 .lmarca { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--line); color: transparent; }
@@ -2796,7 +2798,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.127.2';
+const VERSAO = '1.128.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -4970,7 +4972,11 @@ function selLanc(lista, visiveis) {
   if (!LS) {
     LSEL_TIPO = '';
     const n = lista.filter(l => !l.desconto).length;
-    return { cab: lista.some(podeSel) ? `<div class="lsum"><span>${plural(n, 'lançamento', 'lançamentos')}</span><button class="btn peq" data-a="lsel-comecar">${ic('list-checks', 'ic-s')}Selecionar</button></div>` : '', pe: '' };
+    // 1.128.0 (o PADROES.md, «Abrir tudo e Fechar tudo»: sem busca, na linha da contagem, logo à esquerda do Selecionar;
+    // o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir"): agrupado, o dos grupos, já com um
+    const dobrar = cxAgrupar() !== 'data' ? '<button type="button" class="dobrar-tudo" data-cabecas=".cx-grupo > .cx-grupo-h" data-escopo="#app" data-min="1" hidden></button>' : '';
+    const selBt = lista.some(podeSel) ? `<button class="btn peq" data-a="lsel-comecar">${ic('list-checks', 'ic-s')}Selecionar</button>` : '';
+    return { cab: selBt || dobrar ? `<div class="lsum"><span>${plural(n, 'lançamento', 'lançamentos')}</span>${dobrar}${selBt}</div>` : '', pe: '' };
   }
   const daLista = new Map(lista.filter(podeSel).map(l => [l.id, l]));
   for (const id of [...LS]) if (!daLista.has(id)) LS.delete(id);
