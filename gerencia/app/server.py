@@ -44,7 +44,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.131.2"
+VERSAO = "1.132.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -2357,8 +2357,9 @@ def ia_ler(corpo):
 
 # ---------------------------------------------------------------- ler benefícios com a IA (Mais › Benefícios)
 
-def _anexos(corpo, maximo=4):
-    """Os arquivos que a tela mandou (anexo ou anexos, em base64): [(bytes, mime)]; o PDF com senha abre com as cadastradas."""
+def _anexos(corpo, maximo=4, varios_pdf=False):
+    """Os arquivos que a tela mandou (anexo ou anexos, em base64): [(bytes, mime)]; o PDF com senha abre com as cadastradas.
+    varios_pdf: a Conversa (1.132.0) aceita vários PDFs junto com as fotos; a leitura dos benefícios, um PDF por vez."""
     lista = corpo.get("anexos") if isinstance(corpo.get("anexos"), list) else [corpo.get("anexo") or {}]
     arquivos = []
     for anexo in lista[:maximo]:
@@ -2372,11 +2373,9 @@ def _anexos(corpo, maximo=4):
         if not m:
             raise ValueError("Envie uma imagem (JPG, PNG ou WebP) ou um PDF.")
         arquivos.append((b, m))
-    if len(arquivos) > 1 and any(m == "application/pdf" for _, m in arquivos):
+    if not varios_pdf and len(arquivos) > 1 and any(m == "application/pdf" for _, m in arquivos):
         raise ValueError("Envie um PDF por vez.")
-    if arquivos and arquivos[0][1] == "application/pdf":
-        arquivos[0] = (abrir_pdf(arquivos[0][0]), "application/pdf")
-    return arquivos
+    return [(abrir_pdf(b), m) if m == "application/pdf" else (b, m) for b, m in arquivos]
 
 
 def ia_tarefa(d, tipo_uso, nome, instrucoes, arquivos=(), timeout=240, uso=None):
@@ -2612,6 +2611,10 @@ def chat_acoes(cruas, d):
     return {k: v for k, v in a.items() if v}
 
 
+# 1.132.0 (o dono: "Não tem como no chat mandar várias fotos de uma vez?"; "pode enviar vários arquivos de uma vez"): até 6
+CHAT_MAX_ARQ = 6
+
+
 def chat_enviar(corpo, usuario=None):
     d = ler()
     if not ia_ligada(d):
@@ -2619,7 +2622,7 @@ def chat_enviar(corpo, usuario=None):
     texto = str(corpo.get("texto") or "").strip()[:chat.MAX_TEXTO]
     # 1.73.0: fotos e PDF junto (Tirar foto, Escolher fotos, Escolher arquivo), como no Ler com IA (o PDF com senha abre
     # com as cadastradas); só o nome fica na conversa
-    arquivos = _anexos(corpo)
+    arquivos = _anexos(corpo, CHAT_MAX_ARQ, varios_pdf=True)
     if not texto and not arquivos:
         raise ValueError("Escreva uma mensagem.")
     eu = {"id": chat.uid(), "papel": "eu", "texto": texto, "em": chat.agora()}

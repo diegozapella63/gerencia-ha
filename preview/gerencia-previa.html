@@ -1427,6 +1427,8 @@ input[readonly] { opacity: .8; }
 .ch-prev img, .ch-prev .ia-pdf { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; flex: none; display: grid; place-items: center; }
 .ch-prev > span:not(.ia-pdf) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch-prev .icbtn { width: 36px; height: 36px; color: var(--muted); }
+/* 1.132.0: Adicionar mais (outro arquivo do mesmo jeito: a câmera, as fotos ou os arquivos) */
+.ch-mais { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1.5px dashed var(--line-2); border-radius: 12px; background: none; color: var(--accent-text, var(--accent)); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .ch-anexo { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; }
 .ch-anexo + .ch-anexo { margin-top: 2px; }
 .ch-rapidas { max-height: 42vh; overflow-y: auto; padding: 10px 6px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); text-align: center; }
@@ -2855,7 +2857,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.131.2';
+const VERSAO = '1.132.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -6154,18 +6156,32 @@ function perguntaNova() {
   ed.lista.push(t); ed.rascunho = ''; pintarFolha();
   const inp = $('#ch-ed-txt'); if (inp) inp.focus();
 }
-// Tirar foto, Escolher fotos e Escolher arquivo: até 4 imagens ou um PDF, que vão junto com a próxima mensagem
-const CH_MAX_ARQ = 4;
+// Tirar foto, Escolher fotos e Escolher arquivo: até 6 fotos e PDFs, que vão junto com a próxima mensagem; 1.132.0 (o dono:
+// "Não tem como no chat mandar várias fotos de uma vez?"; "pode enviar vários arquivos de uma vez e não só um por um"):
+// vários de uma vez, os PDFs junto com as fotos, e o Adicionar mais traz outro do mesmo jeito
+const CH_MAX_ARQ = 6;
 async function anexarChat(files) {
   if (!CH) return;
   for (const f of files) {
     if (CH.anexos.length >= CH_MAX_ARQ) { toast(`Até ${CH_MAX_ARQ} arquivos por mensagem.`); break; }
     const a = await arquivoIA(f);
     if (!a || !CH) continue;
-    if (a.pdf || CH.anexos.some(x => x.pdf)) CH.anexos = [];  // um PDF vai sozinho
     CH.anexos.push(a);
   }
   if (CH) { CH.erro = ''; pintarFolha(1e9); }
+}
+function fotosNoChat(fotos) {
+  if (!CH) return;
+  const cabem = CH_MAX_ARQ - CH.anexos.length, n0 = CH.anexos.length;
+  if (fotos.length > cabem) toast(`Até ${CH_MAX_ARQ} arquivos por mensagem.`);
+  fotos.slice(0, Math.max(0, cabem)).forEach((f, i) => CH.anexos.push({ nome: `Foto ${n0 + i + 1}.jpg`, pdf: false, dataUrl: f }));
+  CH.erro = ''; pintarFolha(1e9);
+}
+function anexoDe(fonte) {
+  if (!CH) return;
+  CH.menu = false; CH.fonte = fonte; pintarFolha();
+  if (fonte === 'camera') abrirCamera(fotosNoChat);
+  else escolherVarios(fonte === 'galeria' ? 'image/*' : 'image/*,application/pdf').then(anexarChat);
 }
 // 1.91.1 (o dono, no ResolvIA: "Escolher fotos abre, escolho a foto, mas nada acontece"): o app do Home Assistant no Android
 // perde o que se escolhe com multiple; lá, uma foto de cada vez
@@ -6180,7 +6196,7 @@ function escolherVarios(accept) {
 }
 function abrirChat() {
   if (CH) return;
-  CH = { msgs: null, texto: '', enviando: false, erro: '', rec: 'off', anexos: [], menu: false, rapidas: false, editando: null };
+  CH = { msgs: null, texto: '', enviando: false, erro: '', rec: 'off', anexos: [], fonte: '', menu: false, rapidas: false, editando: null };
   abrirFolha(montarChat, () => { pararDitado(); CH = null; });
   const s = CH;
   api.chat().then(r => { if (CH !== s) return; s.msgs = r.mensagens || []; pintarFolha(1e9); focarChat(); })
@@ -6245,24 +6261,31 @@ function montarChat() {
   // o clipe (Tirar foto, Escolher fotos, Escolher arquivo) à esquerda; o ✨ das perguntas prontas com a conversa andando;
   // o botão redondo da direita: o microfone com a caixa vazia (ouvindo, o visto), o Enviar com texto ou arquivo;
   // 1.81.0: ouvindo, o clipe dá lugar ao Cancelar (o microfone para e nada é transcrito nem enviado)
-  const rap = !ocupado && s.msgs && s.msgs.length, aberto = rap && (s.rapidas || s.editando);
+  const rap = !ocupado && s.msgs && s.msgs.length && !s.anexos.length, aberto = rap && (s.rapidas || s.editando);
   const menu = s.menu && !ocupado ? `<div class="ch-menu" role="menu">
       <button class="ch-op" role="menuitem" data-a="ch-camera">${ic('camera')}Tirar foto</button>
       <button class="ch-op" role="menuitem" data-a="ch-galeria">${ic('image')}Escolher fotos</button>
       <button class="ch-op" role="menuitem" data-a="ch-arquivo">${ic('file')}Escolher arquivo</button></div>` : '';
-  const prev = s.anexos.length ? `<div class="ch-prevs">${s.anexos.map((a, i) => `<div class="ch-prev">${a.pdf ? `<span class="ia-pdf">${ic('file')}</span>` : `<img src="${a.dataUrl}" alt="">`}<span>${esc(a.nome)}</span><button class="icbtn" data-a="ch-anexo-rm" data-v="${i}" aria-label="Tirar ${esc(a.nome)}">${ic('x')}</button></div>`).join('')}</div>` : '';
+  const prev = s.anexos.length ? `<div class="ch-prevs">${s.anexos.map((a, i) => `<div class="ch-prev">${a.pdf ? `<span class="ia-pdf">${ic('file')}</span>` : `<img src="${a.dataUrl}" alt="">`}<span>${esc(a.nome)}</span><button class="icbtn" data-a="ch-anexo-rm" data-v="${i}" aria-label="Tirar ${esc(a.nome)}" tabindex="-1">${ic('x')}</button></div>`).join('')}${s.anexos.length < CH_MAX_ARQ && !ocupado ? `<button class="ch-mais" data-a="ch-mais">${ic('plus', 'ic-s')}<span>Adicionar mais</span></button>` : ''}</div>` : '';
   const pe = `<div class="ch-pe">${aberto ? `<div class="ch-rapidas">${blocoPerguntas()}</div>` : ''}${menu}${prev}${s.erro ? `<div class="msg-erro">${esc(s.erro)}</div>` : ''}<div class="ch-campo">
         ${on ? `<button class="icbtn ch-cancelar" data-a="ch-mic-cancelar" aria-label="Cancelar: não enviar o que falei" title="Cancelar">${ic('x')}<span class="cb-n">Cancelar</span></button>` : ''}
         ${ocupado ? '' : `<button class="icbtn ch-clip${s.menu ? ' on' : ''}" data-a="ch-menu" aria-label="Anexar" title="Anexar" aria-expanded="${s.menu ? 'true' : 'false'}"${s.enviando ? ' disabled' : ''}>${ic('clip')}<span class="cb-n">Anexar</span></button>`}
         <textarea id="ch-txt" data-ch="texto" rows="1" data-size="off" enterkeyhint="${noCelular() ? 'enter' : 'send'}" aria-label="Mensagem para a IA" placeholder="${ph}"${ocupado ? ' disabled' : ''}>${esc(s.texto)}</textarea>
         ${rap ? `<button class="icbtn ch-qbt${aberto ? ' on' : ''}" data-a="ch-rapidas" aria-label="Perguntas prontas" title="Perguntas prontas" aria-expanded="${aberto ? 'true' : 'false'}">${ic('ia')}<span class="cb-n">Perguntas prontas</span></button>` : ''}
-        ${botaoChat1()}</div></div>`;
+        ${botaoFalar2()}${botaoChat1()}</div></div>`;
   return {
     titulo: 'Conversar com a IA',
     cab: s.msgs && s.msgs.length ? `<button class="icbtn" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('edit')}</button>` : '',
     corpo, pe,
     depois: el => { const t = $('#ch-txt', el); if (t) ajustarAlturaChat(t); },
   };
+}
+// com um arquivo e a caixa vazia, o Falar ao lado do Enviar (o dono: "se eu coloco uma foto mesmo assim puder mandar um
+// áudio junto?"): o que se fala vai junto com os arquivos
+function botaoFalar2() {
+  const s = CH;
+  return s && vozPronta() && s.rec === 'off' && s.anexos.length && !s.texto.trim()
+    ? `<button class="icbtn ch-mic ch-falar2" data-a="ch-mic" aria-label="Falar: junto com os arquivos" title="Falar"${s.enviando ? ' disabled' : ''}>${ic('mic')}<span class="cb-n">Falar</span></button>` : '';
 }
 function botaoChat1() {
   const s = CH, on = s.rec === 'on', ocupado = on || s.rec === 'starting' || s.rec === 'transcrevendo';
@@ -6278,10 +6301,10 @@ function textoTela() {
 async function enviarChat(texto, fala) {
   const s = CH;
   texto = String(texto || '').trim();
-  const anexos = fala ? [] : s ? s.anexos : [];
+  const anexos = s ? s.anexos : [];
   if (!s || s.enviando || !(texto || anexos.length) || !s.msgs) return;
   const temp = { id: 'enviando', papel: 'eu', texto, fala: !!fala, anexos: anexos.map(a => a.nome) };
-  Object.assign(s, { msgs: [...s.msgs, temp], enviando: true, erro: '', texto: '', anexos: fala ? s.anexos : [], menu: false, rapidas: false, editando: null });
+  Object.assign(s, { msgs: [...s.msgs, temp], enviando: true, erro: '', texto: '', anexos: [], menu: false, rapidas: false, editando: null });
   pintarFolha(1e9);
   try {
     const corpo = { texto, tela: textoTela(), aba: S.ui.tab, fala: !!fala };
@@ -10808,9 +10831,10 @@ document.addEventListener('click', ev => {
       CH.editando = null; pintarFolha();
     } break;
     case 'ch-menu': if (CH) { CH.menu = !CH.menu; if (CH.menu) CH.rapidas = false; pintarFolha(1e9); } break;
-    case 'ch-camera': if (CH) { CH.menu = false; pintarFolha(); abrirCamera(fotos => { if (!CH) return; CH.anexos = fotos.slice(0, CH_MAX_ARQ).map((f, i) => ({ nome: `Foto ${i + 1}.jpg`, pdf: false, dataUrl: f })); CH.erro = ''; pintarFolha(1e9); }); } break;
-    case 'ch-galeria': if (CH) { CH.menu = false; pintarFolha(); escolherVarios('image/*').then(anexarChat); } break;
-    case 'ch-arquivo': if (CH) { CH.menu = false; pintarFolha(); escolherArquivo('image/*,application/pdf').then(f => f && anexarChat([f])); } break;
+    case 'ch-camera': anexoDe('camera'); break;
+    case 'ch-galeria': anexoDe('galeria'); break;
+    case 'ch-arquivo': anexoDe('arquivo'); break;
+    case 'ch-mais': if (CH) anexoDe(CH.fonte || 'galeria'); break;
     case 'ch-anexo-rm': if (CH) { CH.anexos.splice(+v, 1); pintarFolha(); } break;
     case 'ch-mic': if (CH && CH.rec === 'on') terminarDitado(); else comecarDitado(); break;
     case 'ch-mic-cancelar': if (CH && CH.rec === 'on') { pararDitado(); Object.assign(CH, { rec: 'off', erro: '' }); pintarFolha(); } break;
@@ -11115,6 +11139,9 @@ document.addEventListener('input', ev => {
     const b = $('.ch-pri'), novo = botaoChat1();
     if (b && !novo.includes(`data-a="${b.dataset.a}"`)) b.outerHTML = novo;
     else if (b && b.dataset.a === 'ch-enviar') b.disabled = CH.enviando || !(CH.texto.trim() || CH.anexos.length);
+    const f2 = $('.ch-falar2'), quer2 = botaoFalar2();
+    if (f2 && !quer2) f2.remove();
+    else if (!f2 && quer2 && $('.ch-pri')) $('.ch-pri').insertAdjacentHTML('beforebegin', quer2);
     return;
   }
   if (el.dataset.ch === 'rascunho' && CH && CH.editando) { CH.editando.rascunho = el.value; return; }

@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.132.0
+
+- Conversa: escolha várias fotos e vários arquivos de uma vez, também PDFs junto com fotos, até 6 por mensagem. A câmera tira várias fotos seguidas.
+- Embaixo dos arquivos, o **Adicionar mais** abre de novo a câmera, as fotos ou os arquivos.
+- Com um arquivo e a caixa vazia, o **Falar** fica ao lado do **Enviar**: o que você fala vai junto com os arquivos.
+- No app do Home Assistant no Android, um arquivo de cada vez (o app perde o que se escolhe de uma vez): use o Adicionar mais.
+
 ## 1.131.2
 
 - O botão verde das janelas diz **Adicionar** quando cria uma coisa nova (lançamento, investimento, categoria, banco,

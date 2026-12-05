@@ -364,6 +364,15 @@ class TestEnviarSimulado(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "imagem .* ou um PDF"):
             S.chat_enviar({"texto": "oi", "anexos": [{"nome": "x.txt", "b64": base64.b64encode(b"texto").decode()}]})
 
+    def test_varios_pdfs_e_fotos_junto(self):
+        """1.132.0 (o dono: "pode enviar vários arquivos de uma vez e não só um por um"): PDFs junto com fotos, até 6."""
+        jpg = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0" + b"\1" * 50 + b"\xff\xd9").decode()
+        pdf = base64.b64encode(b"%PDF-1.4 x").decode()
+        anexos = [{"nome": "a.pdf", "b64": pdf}, {"nome": "b.pdf", "b64": pdf}] + [{"nome": f"f{i}.jpg", "b64": jpg} for i in range(5)]
+        eu = S.chat_enviar({"texto": "lança", "anexos": anexos})["mensagens"][0]
+        self.assertEqual(eu["anexos"], ["a.pdf", "b.pdf", "f0.jpg", "f1.jpg", "f2.jpg", "f3.jpg"], "os PDFs junto, só os 6 primeiros")
+        self.assertEqual(S.CHAT_MAX_ARQ, 6)
+
 
 class TestEnviarIAReal(unittest.TestCase):
     """O pedido ai_task.generate_data de verdade, num Home Assistant de mentira."""

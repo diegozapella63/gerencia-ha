@@ -249,14 +249,64 @@ class TestConversar(TelaChat):
         self.assertIn("Li o arquivo", self.bolhas()[1])
         self.assertEqual(self.conta('.ch-acao [data-a="ch-ok"]'), 1, "e o lançamento para confirmar")
         self.assertEqual(self.conta(".ch-prev"), 0, "o arquivo foi junto")
-        # Escolher arquivo: um PDF vai sozinho
+        # 1.132.0 (o dono: "pode enviar vários arquivos de uma vez e não só um por um"): Escolher arquivo, vários; os PDFs
+        # junto com as fotos; o Adicionar mais abre o mesmo de novo
         self.clicar('[data-a="ch-menu"]')
         with self.pg.expect_file_chooser() as fc:
             self.clicar('[data-a="ch-arquivo"]')
-        self.assertFalse(fc.value.is_multiple())
-        fc.value.set_files(files=[{"name": "fatura.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 x"}])
-        self.pg.wait_for_selector(".ch-prev .ia-pdf")
-        self.assertEqual(self.textos(".ch-prev > span:not(.ia-pdf)"), ["fatura.pdf"])
+        self.assertTrue(fc.value.is_multiple(), "Escolher arquivo: vários de uma vez")
+        fc.value.set_files(files=[{"name": "fatura.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 x"},
+                                  {"name": "boleto.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 y"}])
+        self.pg.wait_for_function("document.querySelectorAll('.ch-prev .ia-pdf').length === 2")
+        self.assertEqual(self.textos(".ch-prev > span:not(.ia-pdf)"), ["fatura.pdf", "boleto.pdf"])
+        self.assertEqual(self.texto(".ch-mais"), "Adicionar mais")
+        with self.pg.expect_file_chooser() as fc:
+            self.clicar('[data-a="ch-mais"]')
+        self.assertTrue(fc.value.is_multiple())
+        self.assertEqual(fc.value.element.get_attribute("accept"), "image/*,application/pdf", "o mesmo de antes")
+        fc.value.set_files(files=[dict(jpg, name="nota.jpg")])
+        self.pg.wait_for_function("document.querySelectorAll('.ch-prev').length === 3")
+        self.assertEqual(self.conta(".ch-qbt"), 0, "com arquivo, sem as perguntas prontas")
+        # até 6: o sétimo não entra e o Adicionar mais some
+        with self.pg.expect_file_chooser() as fc:
+            self.clicar('[data-a="ch-mais"]')
+        fc.value.set_files(files=[dict(jpg, name=f"f{i}.jpg") for i in range(4)])
+        self.pg.wait_for_function("document.querySelectorAll('.ch-prev').length === 6")
+        self.assertEqual((self.conta(".ch-mais"), self.texto("#toast")), (0, "Até 6 arquivos por mensagem."))
+        self.falsa("chatEnviar", "c => (window.__corpo = c, Promise.resolve({ mensagens: [] }))")
+        self.clicar('[data-a="ch-enviar"]')
+        self.pg.wait_for_function("window.__corpo")
+        self.assertEqual([a["nome"] for a in self.js("window.__corpo.anexos")], ["fatura.pdf", "boleto.pdf", "nota.jpg", "f0.jpg", "f1.jpg", "f2.jpg"])
+
+    def test_falar_junto_com_o_arquivo(self):
+        """1.132.0 (o dono: "se eu coloco uma foto mesmo assim puder mandar um áudio junto?"): com arquivo e a caixa vazia, o
+        Falar ao lado do Enviar; o que se fala vai junto com os arquivos."""
+        self.abrir()
+        self.js("(T.S.voz = { pronta: true }, true)")
+        self.abrir_chat()
+        self.falsa("vozTexto", "() => Promise.resolve({ texto: 'lança essas duas' })")
+        self.falsa("chatEnviar", "c => (window.__corpo = c, Promise.resolve({ mensagens: [] }))")
+        self.js("""(window.__G = T.Gravador, T.Gravador = class { async start() {} segundos() { return 2; } stop() { return new Int16Array(32000); } cancel() {} }, true)""")
+        self.addCleanup(lambda: self.js("(T.Gravador = window.__G, true)"))
+        self.assertEqual(self.conta(".ch-falar2"), 0, "sem arquivo, o microfone de sempre")
+        self.clicar('[data-a="ch-menu"]')
+        with self.pg.expect_file_chooser() as fc:
+            self.clicar('[data-a="ch-galeria"]')
+        fc.value.set_files(files=[{"name": "a.jpg", "mimeType": "image/jpeg", "buffer": JPG}, {"name": "b.jpg", "mimeType": "image/jpeg", "buffer": JPG}])
+        self.pg.wait_for_function("document.querySelectorAll('.ch-prev').length === 2")
+        self.assertEqual((self.conta(".ch-falar2"), self.pg.get_attribute(".ch-pri", "data-a")), (1, "ch-enviar"), "o Falar ao lado do Enviar")
+        self.assertEqual(self.pg.get_attribute(".ch-falar2", "aria-label"), "Falar: junto com os arquivos")
+        self.preencher("#ch-txt", "oi")
+        self.assertEqual(self.conta(".ch-falar2"), 0, "escrevendo, só o Enviar")
+        self.preencher("#ch-txt", "")
+        self.assertEqual(self.conta(".ch-falar2"), 1, "a caixa vazia, o Falar de novo")
+        self.clicar(".ch-falar2")
+        self.pg.wait_for_function("window.GERENCIA_TESTE.CH.rec === 'on'")
+        self.assertEqual((self.conta(".ch-falar2"), self.conta(".ch-prev")), (0, 2), "ouvindo: os arquivos ficam")
+        self.clicar('[data-a="ch-mic"]')
+        self.pg.wait_for_function("window.__corpo")
+        c = self.js("window.__corpo")
+        self.assertEqual((c["texto"], c["fala"], [a["nome"] for a in c["anexos"]]), ("lança essas duas", True, ["a.jpg", "b.jpg"]))
 
     def test_shift_enter_quebra_a_linha(self):
         self.abrir()
