@@ -1978,3 +1978,19 @@ header.cab { margin-bottom: 14px; }
    rolam, começam alinhados com os botões de cima */
 .filtros-corpo { grid-template-columns: minmax(0, 1fr); }
 .filtros-corpo > .chips.rola, .filtros-corpo .inv-filtros > .chips.rola { margin: 0 -16px; }
+
+/* 1.129.0 (o dono: "Espaçamentos devem ser padrões… veja o espaçamento do card filtrar e agrupar e dos botões de
+   selecionar e fechar"; o PADROES.md, «Espaçamentos»): entre dois blocos de uma tela, 18 px; a linha sem cartão (a da
+   contagem com o Selecionar, a do Abrir tudo sozinha, a do mês) com 8 px em cima e embaixo. */
+header.cab { margin-bottom: 18px; }
+.busca-linha, .busca-nada, .card.alto-lista, .card.inv-sec, .exemplo, .placar, .hl, #app > .seg, .cx-resumo, .cx-saldo { margin-bottom: 18px; }
+.placar { margin-top: 0; }
+.menu-list { margin-top: 0; }
+.cx-lado .cx-saldo { margin-bottom: 18px; }
+#app > .dobrar-linha, .mes-nav, .lsum:not(.sel) { margin-top: -10px; margin-bottom: 8px; }
+.lsum.sel { margin-bottom: 8px; }
+.cx-grupo-h { margin-top: 18px; }
+.cx-grupo:first-of-type .cx-grupo-h { margin-top: 0; }
+.card.alto-lista > .agrupar:last-child { margin-bottom: 4px; }
+#app > .chips, #app > .graf-card, #app > details.card { margin-bottom: 18px; }
+.cx-lado > .mes-nav:first-child { margin-top: 0; }

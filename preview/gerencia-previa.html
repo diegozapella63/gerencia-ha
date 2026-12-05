@@ -1985,6 +1985,22 @@ header.cab { margin-bottom: 14px; }
 .filtros-corpo { grid-template-columns: minmax(0, 1fr); }
 .filtros-corpo > .chips.rola, .filtros-corpo .inv-filtros > .chips.rola { margin: 0 -16px; }
 
+/* 1.129.0 (o dono: "Espaçamentos devem ser padrões… veja o espaçamento do card filtrar e agrupar e dos botões de
+   selecionar e fechar"; o PADROES.md, «Espaçamentos»): entre dois blocos de uma tela, 18 px; a linha sem cartão (a da
+   contagem com o Selecionar, a do Abrir tudo sozinha, a do mês) com 8 px em cima e embaixo. */
+header.cab { margin-bottom: 18px; }
+.busca-linha, .busca-nada, .card.alto-lista, .card.inv-sec, .exemplo, .placar, .hl, #app > .seg, .cx-resumo, .cx-saldo { margin-bottom: 18px; }
+.placar { margin-top: 0; }
+.menu-list { margin-top: 0; }
+.cx-lado .cx-saldo { margin-bottom: 18px; }
+#app > .dobrar-linha, .mes-nav, .lsum:not(.sel) { margin-top: -10px; margin-bottom: 8px; }
+.lsum.sel { margin-bottom: 8px; }
+.cx-grupo-h { margin-top: 18px; }
+.cx-grupo:first-of-type .cx-grupo-h { margin-top: 0; }
+.card.alto-lista > .agrupar:last-child { margin-bottom: 4px; }
+#app > .chips, #app > .graf-card, #app > details.card { margin-bottom: 18px; }
+.cx-lado > .mes-nav:first-child { margin-top: 0; }
+
 </style>
 <main id="app" aria-live="polite"></main>
 <nav id="nav" aria-label="Menu principal"><div class="in"></div></nav>
@@ -2798,7 +2814,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.128.0';
+const VERSAO = '1.129.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -4106,7 +4122,7 @@ function telaInvest() {
   const filVal = [{ todos: 'Todos', meus: 'Meus', terc: 'Terceiros' }[u.filtro] || 'Todos', u.filtro === 'terc' && u.pessoa ? u.pessoa : '',
     u.banco ? (u.banco === '-' ? 'Sem banco' : (bancoDe(u.banco) || {}).nome || '') : 'Todos os bancos', u.gSemBens ? 'Sem bens' : '', u.gIR ? 'Sem o IR' : ''].filter(Boolean).join(' · ');
   // 1.115.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos apps"): o
-  // Filtros num cartão (.card.alto-lista); no Caixa, ele já fica dentro do cartão dos lançamentos
+  // Filtros num cartão (.card.alto-lista), como no Caixa
   html += `<div class="card alto-lista">${filtrosHtml('invest', filVal, fil)}</div>`;
   if (u.filtro === 'terc' && nTerc && iaOn()) html += `<button class="btn out larga ia-saldos-btn" data-a="ia-saldos" data-v="${esc(u.pessoa || '')}">${ic('ia', 'ic-s')}Atualizar saldos${u.pessoa ? ' de ' + esc(u.pessoa) : ''} com IA</button>`;
   const l = listaFiltrada();
@@ -4859,7 +4875,8 @@ function caixaLista() {
   html += `<div class="cx-saldo"><div><span>${saldoTxt}</span><b>${brl(saldoV)}</b>${atual ? `<small>No fim do mês: ${brl(saldoPrevisto(ym), 0)}</small>` : ''}</div>
     ${atual ? `<button class="btn peq" data-a="cx-ajuste">${ic('sliders', 'ic-s')}Ajustar saldo</button>` : ''}</div></div><div class="cx-lista">`;
   const CX_F = [['tudo', 'Tudo'], ['entradas', 'Entradas'], ['saidas', 'Saídas'], ['pendentes', 'A pagar e receber']];
-  html += filtrosHtml('caixa', (CX_F.find(([k]) => k === u.cxFiltro) || CX_F[0])[1], `<div class="chips c4">${CX_F.map(([k, n]) =>
+  // 1.129.0 (o PADROES.md, «O alto das listas»): o Filtros e o Agrupar por num cartão só (.card.alto-lista)
+  const filHtml = filtrosHtml('caixa', (CX_F.find(([k]) => k === u.cxFiltro) || CX_F[0])[1], `<div class="chips c4">${CX_F.map(([k, n]) =>
     `<button class="chip${u.cxFiltro === k ? ' on' : ''}" data-a="cx-filtro" data-v="${k}">${ic({ tudo: 'layers', entradas: 'plus', saidas: 'minus', pendentes: 'clock' }[k], 'ic-s')}${n}</button>`).join('')}</div>`);
   let lista = lancamentosEntre(ym, ym);
   if (u.cxFiltro === 'entradas') lista = lista.filter(ehRec);
@@ -4894,10 +4911,10 @@ function caixaLista() {
       : faturas.map(f => ({ dc: f.dc, html: linhaFatura(f), net: -f.total, ord: 2, f }))),
   ].sort((a, b) => a.dc < b.dc ? -1 : a.dc > b.dc ? 1 : a.ord - b.ord);
   if (!entradas.length) {
-    return html + `<div class="vazio">Nada ${u.cxFiltro === 'tudo' ? 'lançado' : 'com esse filtro'} em ${nomeMes(ym).split(' ')[0]}.<br><br>
+    return html + `<div class="card alto-lista">${filHtml}</div><div class="vazio">Nada ${u.cxFiltro === 'tudo' ? 'lançado' : 'com esse filtro'} em ${nomeMes(ym).split(' ')[0]}.<br><br>
       <button class="btn" data-a="lanc-novo" data-v="despesa">${ic('plus')}Lançar</button></div></div></div>`;
   }
-  html += cxAgruparHtml() + sel.cab;
+  html += `<div class="card alto-lista">${filHtml}${cxAgruparHtml()}</div>` + sel.cab;
   if (como !== 'data') return html + gruposCaixa(entradas, como, hj) + sel.pe + '</div></div>';
   let dia = null;
   for (const e of entradas) {

@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.129.0
+
+- Os espaços entre as partes de cada tela ficaram iguais: 18 px entre um bloco e outro (o título, a busca, o cartão dos Filtros e do Agrupar por, as abas, os cartões e os grupos), no celular e no computador.
+- A linha da contagem com o Selecionar e a do Abrir tudo ficam com o mesmo espaço em cima e embaixo.
+- No Caixa, o Filtros e o Agrupar por ficam num cartão, como nos outros apps.
+
 ## 1.128.0
 
 - **Caixa › Lançamentos**, agrupado por Categoria, Conta ou Situação: o **Abrir tudo** e o **Fechar tudo** na linha da contagem, ao lado do **Selecionar**, abrem e fecham todos os grupos de uma vez.
