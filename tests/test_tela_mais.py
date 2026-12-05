@@ -2182,9 +2182,10 @@ class TestNavegacao(TelaMais):
         self.clicar('.folha-cab [data-a="fechar"]')
         self.assertEqual((self.folha(), self.niveis()), ("Nova despesa", 1))
 
-    def test_cancelar_volta_para_a_janela_de_baixo(self):
+    def test_tocar_fora_volta_para_a_janela_de_baixo(self):
+        # 1.130.2: sem o Cancelar no pé; o toque fora fecha só a de cima, como o X
         self.nova_despesa_com_colar()
-        self.clicar('.folha-pe [data-a="fechar"]')
+        self.pg.mouse.click(5, 5)
         self.assertEqual((self.folha(), self.niveis()), ("Nova despesa", 1))
 
     def test_o_que_foi_digitado_na_janela_de_baixo_continua_ao_voltar(self):

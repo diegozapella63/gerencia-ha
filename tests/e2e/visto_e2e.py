@@ -36,7 +36,7 @@ with sync_playwright() as p:
         igual(lid, f'v:r-alug:{mes(1)}', 'o fixo ainda não lançado tem o id do mês')
         btn.scroll_into_view_if_needed(); btn.click(); pg.wait_for_timeout(600)
         igual(pg.locator('.folha-cab h2').all_inner_texts(), ['Confirmar pagamento'], 'tocar no círculo abre a confirmação')
-        igual([x.strip() for x in pg.locator('.folha-pe .btn').all_inner_texts()], ['Cancelar', 'Paguei'], 'botões: Cancelar e Paguei')
+        igual([x.strip() for x in pg.locator('.folha-pe .btn').all_inner_texts()], ['Paguei'], 'botões: só o Paguei (1.130.2: sem o Cancelar)')
         pg.locator('.folha-pe .btn.pri').last.click(); pg.wait_for_timeout(900)
         igual(pg.locator('.folha-cab h2').all_inner_texts(), [], 'Paguei fecha a janela')
         l = [x for x in get('api/state')['lancamentos'] if x.get('recorrencia') == 'r-alug' and x.get('competencia') == mes(1)]

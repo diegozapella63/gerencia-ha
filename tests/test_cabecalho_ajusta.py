@@ -34,7 +34,8 @@ class TestCabecalhoAjusta(unittest.TestCase):
         self.assertIn(".top-acts .mic-top { width: 44px; padding: 0;", bloco)
 
     def test_o_ler_com_ia_tem_o_nome_que_some(self):
-        self.assertIn('aria-label="Ler com IA" title="Ler com IA">${ic(\'ia\', \'ic-s\')}<span class="top-lbl">Ler com IA</span>', APP)
+        # 1.127.0: o Ler com IA é um .mic-top (a cor do tema), com o nome que some como o dos outros
+        self.assertIn('<button class="mic-top ia-top" data-a="ia" data-v="${v}" aria-label="Ler com IA" title="Ler com IA">${ic(\'ia\')}<span class="top-lbl">Ler com IA</span>', APP)
 
 
 if __name__ == "__main__":

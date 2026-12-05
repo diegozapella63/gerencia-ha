@@ -162,7 +162,7 @@ class TestJanelaDoCorreria(unittest.TestCase):
         self.assertEqual(self.avisos()[-1], {"novo": "fechou", "tipo": "banco"})
         self.abrir("?novo=banco&janela=1")
         self.fr.locator("#b-nome").fill("Banco Azul")
-        self.fr.locator('.folha-pe [data-a="fechar"]').click()
+        self.fr.locator('.folha-cab [data-a="fechar"]').click()
         self.fr.locator('.sair-caixa [data-a="sair-descartar"]').click()
         self.esperar_aviso("fechou")
         self.assertEqual(self.avisos(), [{"novo": "pronto", "tipo": "banco"}, {"novo": "fechou", "tipo": "banco"}])

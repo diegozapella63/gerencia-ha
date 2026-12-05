@@ -60,6 +60,6 @@ with sync_playwright() as p:
     # computador: Ler com IA continua no alto à direita; 1.111.0 (o PADROES.md, «O alto das telas»): o Conversar e o Falar
     # vão junto, com o nome ao lado do ícone, e o Adicionar por último
     pg.set_viewport_size({'width': 1366, 'height': 860}); pg.wait_for_timeout(300)
-    igual([x.strip() for x in pg.locator('.top-acts > *').all_inner_texts() if x.strip()], ['Conversar', 'Falar', 'Ler com IA', 'Adicionar'], 'no computador, os botões no alto à direita')
+    igual([x.strip() for x in pg.locator('.top-acts > *').all_inner_texts() if x.strip()], ['Conversar', 'Falar', 'Esconder valores', 'Ler com IA', 'Adicionar'], 'no computador, os botões no alto à direita')
     igual(pg.locator('.top-acts [data-a="chat"]').count(), 1, 'e o chat no alto à direita')
     print('ERROS', erros); b.close()

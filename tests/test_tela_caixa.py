@@ -932,7 +932,7 @@ class TestPagar(Caixa):
         self.assertEqual(self.folha(), "Confirmar pagamento")
         self.assertIn("Internet · 20/11/2026", self.folha_texto())
         self.assertEqual(self.pg.input_value('#pg-v'), "99,90", "com o valor lançado")
-        self.assertEqual(self.textos('.folha-pe .btn'), ["Cancelar", "Paguei"])
+        self.assertEqual(self.textos('.folha-pe .btn'), ["Paguei"], "1.130.2: sem o Cancelar no pé")
 
     def test_paguei_com_outro_valor_fica_pago_e_verde(self):
         self.caixa(lancamentos=[NET])
@@ -963,7 +963,7 @@ class TestPagar(Caixa):
         self.clicar('button.visto[data-id="l-fr"]')
         self.assertEqual(self.folha(), "Confirmar recebimento")
         self.assertIn("Quanto entrou", self.folha_texto())
-        self.assertEqual(self.textos('.folha-pe .btn'), ["Cancelar", "Recebi"])
+        self.assertEqual(self.textos('.folha-pe .btn'), ["Recebi"])
         self.clicar('.folha-pe [data-a="pg-ok"]')
         self.assertTrue(self.lanc("l-fr")["pago"])
         self.assertEqual(self.aviso(), "Recebimento confirmado")

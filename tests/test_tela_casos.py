@@ -826,10 +826,12 @@ class TestChatComPouco(Casos):
         self.esperar()
         self.assertEqual(self.js("[T.CH.erro, T.CH.anexos.length, T.CH.msgs.length, T.CH.enviando]"), ["Não consegui falar com a IA.", 1, 0, False],
                          "deu errado: o anexo volta")
-        self.js("(T.api.chatEnviar = async () => ({}), true)")
+        self.js("(T.api.chatEnviar = async c => { window.__corpo = c; return {}; }, true)")
         self.js("T.enviarChat('oi', true)")
         self.esperar()
-        self.assertEqual(self.js("[T.CH.msgs, T.CH.anexos.length]"), [[], 1], "falando: o anexo fica para depois")
+        # 1.132.0 (o dono: "se eu coloco uma foto mesmo assim puder mandar um áudio junto?"): o falado leva o anexo junto
+        self.assertEqual(self.js("[T.CH.msgs, T.CH.anexos.length, window.__corpo.fala, window.__corpo.anexos.length]"), [[], 0, True, 1],
+                         "falando: o anexo vai junto")
         self.js("(T.api.chatEnviar = async () => { T.CH = { msgs: [], anexos: [] }; return { mensagens: [{ id: 'x' }] }; }, true)")
         self.js("T.enviarChat('oi')")
         self.esperar()
@@ -2772,9 +2774,9 @@ class TestFolga(Casos):
         self.js("(T.anexarChat([]), true)")  # sem a conversa: nada
         self.js("T.abrirChat()")
         self.esperar()
-        self.js("(T.CH.anexos = [1, 2, 3, 4].map(i => ({ nome: 'f' + i, pdf: false, dataUrl: 'data:,' })), true)")
+        self.js("(T.CH.anexos = [1, 2, 3, 4, 5, 6].map(i => ({ nome: 'f' + i, pdf: false, dataUrl: 'data:,' })), true)")
         self.js("T.anexarChat([new File(['x'], 'a.png', { type: 'image/png' })])")
-        self.assertEqual(self.aviso(), "Até 4 arquivos por mensagem.")
+        self.assertEqual(self.aviso(), "Até 6 arquivos por mensagem.", "1.132.0: até 6")
         self.js("(T.CH.anexos = [], true)")
         self.js("T.anexarChat([new File(['x'], 'nota.txt', { type: 'text/plain' })])")
         self.assertEqual(self.js("T.CH.anexos.length"), 0, "o que não é imagem nem PDF: fica de fora")

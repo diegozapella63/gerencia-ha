@@ -1,4 +1,4 @@
-"""Escolher fotos ou PDF e Digitalizar com IA a partir da Nova despesa: Voltar, X e Cancelar voltam para ela; a câmera
+"""Escolher fotos ou PDF e Digitalizar com IA a partir da Nova despesa: Voltar e X voltam para ela; a câmera
 tira várias páginas e manda todas para a IA."""
 import sys, json
 from playwright.sync_api import sync_playwright
@@ -32,8 +32,8 @@ with sync_playwright() as p:
     igual((titulo(), pg.evaluate('history.state && history.state.g')), ('Nova despesa', 1), 'Voltar do celular volta para a Nova despesa')
     with pg.expect_file_chooser() as fc: pg.click('[data-a="ia-de"][data-ini="arquivo"]')
     fc.value.set_files(f'{SP}/print.jpg'); pg.wait_for_timeout(900)
-    pg.click('.folha-pe [data-a="fechar"]'); pg.wait_for_timeout(400)
-    igual((titulo(), pg.evaluate('history.state && history.state.g')), ('Nova despesa', 1), 'Cancelar volta para a Nova despesa')
+    pg.click('.folha-cab [data-a="fechar"]'); pg.wait_for_timeout(400)
+    igual((titulo(), pg.evaluate('history.state && history.state.g')), ('Nova despesa', 1), 'o X volta para a Nova despesa')
     # Digitalizar com IA: câmera, 2 páginas, Pronto lê na hora
     pg.click('[data-a="ia-de"][data-ini="camera"]'); pg.wait_for_timeout(1500)
     igual(pg.locator('#camera').count(), 1, 'a câmera abre')

@@ -2857,7 +2857,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.132.0';
+const VERSAO = '1.132.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -9779,7 +9779,12 @@ function fotoFolha(el) {
     .map(x => x.matches('input, textarea, select') ? (x.type === 'checkbox' || x.type === 'radio' ? x.checked : x.value)
       : x.matches('.sw') ? x.classList.contains('on') : `${x.dataset.a || ''}:${x.dataset.v || x.dataset.k || x.textContent.trim()}`));
 }
-const salvarDaFolha = el => { const b = el && [...el.querySelectorAll('.folha-pe .btn.pri')].find(x => /^Salvar/.test(x.textContent.trim())); return b ? b.dataset.a : ''; };
+// 1.132.1: o botão que grava diz Salvar ou, numa janela que cria, Adicionar (1.131.2); o «Adicionar e lançar outro» fica por último
+const salvarDaFolha = el => {
+  const bs = el ? [...el.querySelectorAll('.folha-pe .btn.pri')].filter(x => /^(Salvar|Adicionar)\b/.test(x.textContent.trim())) : [];
+  const b = bs.find(x => !/ e /.test(x.textContent.trim())) || bs[0];
+  return b ? b.dataset.a : '';
+};
 const mudouFolha = () => !!(FOLHA && FOLHA.foto && FOLHA.foto !== fotoFolha($('#folhas .folha')));
 function pintarSair() {
   const root = $('#folhas'), velho = root && $('.sair-fundo', root);

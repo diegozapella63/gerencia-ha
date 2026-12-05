@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.132.1
+
+- Numa janela que cria (Nova despesa, Novo investimento, Nova categoria…), mudar algo e tocar no X, fora ou no Voltar volta a perguntar «Salvar as mudanças?». Desde que o botão passou a dizer Adicionar, a pergunta só aparecia ao editar.
+
 ## 1.132.0
 
 - Conversa: escolha várias fotos e vários arquivos de uma vez, também PDFs junto com fotos, até 6 por mensagem. A câmera tira várias fotos seguidas.

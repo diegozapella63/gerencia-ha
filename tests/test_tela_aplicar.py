@@ -353,16 +353,17 @@ class TestAplicar(_Tela):
         cdb = self.investimento("i-cdb")
         self.assertEqual((cdb["valor"], cdb["data_valor"]), (round(hoje + 1000, 2), HOJE_ISO), "o valor de hoje mais o aporte, com a data de hoje")
 
-    def test_cancelar_nao_grava(self):
+    def test_fechar_nao_grava(self):
+        # 1.130.2: sem o Cancelar no pé (o X, o toque fora e o Voltar fecham)
         self.aplicar(base(bancos=BANCOS, investimentos=[CDB]))
         self.digitar('#ap-v', '100000')
-        self.clicar('.folha-pe [data-a="fechar"]')
+        self.clicar('.folha-cab [data-a="fechar"]')
         self.assertEqual((self.investimento("i-cdb")["valor"], self.dados()["lancamentos"]), (10000, []))
 
     # (era bug até a 1.24.2)
-    def test_cancelar_volta_para_o_investimento(self):
+    def test_fechar_volta_para_o_investimento(self):
         self.aplicar(base(bancos=BANCOS, investimentos=[CDB, TES]))
-        self.clicar('.folha-pe [data-a="fechar"]')
+        self.clicar('.folha-cab [data-a="fechar"]')
         self.assertEqual(self.folha(), "Editar investimento")
 
     # (era bug até a 1.24.2)
@@ -578,8 +579,8 @@ class TestTransferir(_Tela):
         self.transferir(base(bancos=BANCOS, investimentos=[CDB, TES]))
         self.digitar('#tr-v', '100000')
         self.clicar('.folha [data-a="tr-para"][data-v="i-tes"]')
-        self.clicar('.folha-pe [data-a="fechar"]')
-        self.assertEqual(self.folha(), "Editar investimento", "Cancelar volta para o investimento")
+        self.clicar('.folha-cab [data-a="fechar"]')
+        self.assertEqual(self.folha(), "Editar investimento", "o X volta para o investimento")
         self.assertIsNone(self.js("T.TR"), "fechar esquece a transferência")
         self.assertEqual({i["id"]: i["valor"] for i in self.dados()["investimentos"]}, {"i-cdb": 10000, "i-tes": 4000})
 

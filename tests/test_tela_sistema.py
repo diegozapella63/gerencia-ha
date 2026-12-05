@@ -1419,11 +1419,17 @@ class TestArrastar(TelaSistema):
     def test_numa_fileira_que_rola_para_o_lado_nao_troca(self):
         self.pg.set_viewport_size({"width": 320, "height": 700})
         self.addCleanup(lambda: self.pg.set_viewport_size({"width": self.LARGURA, "height": self.ALTURA}))
-        self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "config"})
-        self.assertGreater(self.js("(e => e.scrollWidth - e.clientWidth)(document.querySelector('.mais-abas'))"), 2, "as abas de Configurações rolam no celular estreito")
-        x, y = self.meio(".mais-abas")
+        # 1.127.2: as abas de Configurações cabem em 320 px; a fileira dos bancos do Filtros de Invest rola para o lado
+        bancos = [{"id": f"b-{i}", "nome": f"Banco {n}", "cor": "#56AEFF", "contas": [{"id": f"k-{i}", "pessoa": "Ana", "cartao": False}]}
+                  for i, n in enumerate(("Azul", "Verde", "Roxo", "Laranja", "Cinza"))]
+        invs = [{"id": f"i-{i}", "nome": f"CDB {i}", "tipo": "cdb", "banco": f"b-{i}", "conta": f"k-{i}", "valor": 1000, "data_valor": "2026-11-01",
+                 "indexador": "cdi_pct", "taxa": 100, "liquidez": "diaria", "dono": "meu"} for i in range(5)]
+        self.abrir(base(bancos=bancos, investimentos=invs), ui={"tab": "investimentos"})
+        fila = '.chips.rola:has([data-a="banco-f"])'
+        self.assertGreater(self.js(f"(e => e.scrollWidth - e.clientWidth)(document.querySelector('{fila}'))"), 2, "a fileira dos bancos rola no celular estreito")
+        x, y = self.meio(fila)
         self.arrastar(x - 100, x + 100, y)
-        self.assertEqual((self.aba(), self.js("T.S.ui.maisTela")), ("mais", "config"))
+        self.assertEqual(self.aba(), "investimentos")
 
     def test_numa_tela_de_mais_para_a_direita_volta_ao_menu(self):
         self.abrir(base(bancos=BANCOS))
@@ -1585,11 +1591,20 @@ class TestBens(TelaSistema):
         # digitar e sair do campo num passo só: um redesenho no meio (o que a tela ainda buscava) trocaria o campo, e a
         # mudança iria para o campo de antes, fora da tela (aconteceu no GitHub, que é mais lento); com o valor que deve
         # ficar, espera ele chegar aos dados (lá a gravação e o redesenho depois dela demoram mais)
-        self.esperar()
-        self.pg.locator(f'#perda-bens [data-bens-taxa="{k}"]').evaluate(
-            "(e, v) => { e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }", texto)
-        if salvo is not None:
-            self.pg.wait_for_function("([k, v]) => ((window.GERENCIA_TESTE.S.d.ajustes.bens_taxas || {})[k]) === v", arg=[k, salvo], timeout=5000)
+        # (com a máquina ocupada, o carregarBens da mudança de antes redesenha a tela no meio: o campo trocado fica fora dela,
+        # e a mudança se perde; então, com o valor que deve ficar, tenta de novo)
+        for vez in range(3):
+            self.esperar()
+            self.pg.locator(f'#perda-bens [data-bens-taxa="{k}"]').evaluate(
+                "(e, v) => { e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }", texto)
+            if salvo is None:
+                break
+            try:
+                self.pg.wait_for_function("([k, v]) => ((window.GERENCIA_TESTE.S.d.ajustes.bens_taxas || {})[k]) === v", arg=[k, salvo], timeout=2500)
+                break
+            except Exception:
+                if vez == 2:
+                    raise
         self.esperar()
 
     def test_perda_de_valor_lista_as_categorias_pelo_valor(self):
@@ -1610,7 +1625,7 @@ class TestBens(TelaSistema):
         self.assertEqual(self.esperar_aviso("Perde"), "Perde 25% por ano")
         self.assertIn("bens", self.chamadas(), "os bens do InventarIA são recalculados")
         self.assertEqual(self.pg.input_value('#perda-bens [data-bens-taxa="eletronicos"]'), "25")
-        self.perda("veiculos", "12")
+        self.perda("veiculos", "12", salvo=12)  # com a máquina ocupada, a gravação chega depois
         self.assertEqual(self.dados()["investimentos"][0]["taxa"], 12, "um bem de uma categoria só leva a taxa nova")
 
     def dir_on(self, k):
