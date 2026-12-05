@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.127.2
+
+- As abas das Configurações têm os mesmos espaços e letras das abas do CorrerIA no celular.
+- Editar banco: **Conta**, **Cartões** e **Global** de cada pessoa viraram abas na barra cinza, como as das Configurações, e não mais botões com borda.
+
 ## 1.127.1
 
 - Nas janelas, os campos de texto também fecham pelo título, com o que está escrito ao lado (a senha aparece como ••••). O nome do que se cria não fecha. O Pede investido, o Plano e o Preço fecham também.

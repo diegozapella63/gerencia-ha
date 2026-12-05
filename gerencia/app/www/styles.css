@@ -702,6 +702,15 @@ details summary { list-style-position: inside; }
 .bc-abas button { position: relative; }
 .bc-ponto { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
 .seg.mini button { padding: 9px 10px; font-size: 14px; }
+/* 1.127.2 (o PADROES.md, «Abas»: abas não são escolhas em botões): as abas de cada pessoa do banco são a barra do CorrerIA,
+   o fundo cinza e a escolhida um tom acima, sem a cor do app */
+.seg.bc-abas { gap: 2px; padding: 4px; min-height: var(--altura); align-items: center; border: 1px solid var(--line); border-radius: 14px; background: var(--card-2); }
+.seg.bc-abas button { height: 40px; padding: 0 6px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: 500 15px/1 var(--font); }
+.seg.bc-abas button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
+:root[data-theme="dark"] .seg.bc-abas button.on { background: color-mix(in srgb, var(--card) 84%, var(--text)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .seg.bc-abas button.on { background: color-mix(in srgb, var(--card) 84%, var(--text)); } }
+@media (max-width: 600px) { .seg.bc-abas .ic-s { display: none; } }
+@media (max-width: 360px) { .seg.bc-abas { gap: 0; padding: 3px; } .seg.bc-abas button { padding: 0 4px; font-size: 13.5px; } }
 .aviso-fixo { display: flex; gap: 10px; align-items: flex-start; background: var(--card-2); border-radius: 12px; padding: 10px 12px; margin-bottom: 16px; font-size: 14px; color: var(--text-2); }
 .aviso-fixo svg { flex: none; margin-top: 1px; color: var(--accent-text); }
 .aviso-fixo.alerta svg { color: var(--danger); }
@@ -938,7 +947,10 @@ details summary { list-style-position: inside; }
 :root[data-theme="dark"] .mais-abas button.on { background: color-mix(in srgb, var(--card) 84%, var(--text)); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mais-abas button.on { background: color-mix(in srgb, var(--card) 84%, var(--text)); } }
 .mais-abas .ic-s { width: 17px; height: 17px; }
-@media (max-width: 600px) { .mais-abas .ic-s { display: none; } .mais-abas button { padding: 0 8px; font-size: 14.5px; } }
+@media (max-width: 600px) { .mais-abas .ic-s { display: none; } }
+/* 1.127.2 (o dono: "Padronizar em todos os apps da tela de config o padrão ali do correria"): os mesmos espaços do CorrerIA */
+@media (max-width: 400px) { .mais-abas button { padding: 0 6px; font-size: 14.5px; } }
+@media (max-width: 360px) { .mais-abas { gap: 0; padding: 3px; } .mais-abas button { padding: 0 4px; font-size: 13.5px; } }
 .mais-painel.abas { min-height: calc(100dvh - 160px); }
 .mais-head { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; }
 .mais-head h2 { flex: 1; min-width: 0; margin: 0; font: 700 23px/1.1 var(--font-d); letter-spacing: .005em; }
