@@ -168,7 +168,7 @@ FERRAMENTAS = [
      "entrada": _obj({})},
     # 1.103.0: a foto ou o PDF da conversa, lido pela IA daqui (o CorrerIA manda o arquivo em anexo, fora dos argumentos)
     {"nome": "ler_arquivo", "titulo": "Ler a foto ou o PDF", "grava": False, "anexo": ["image/jpeg", "image/png", "application/pdf"],
-     "descricao": "Lê a foto, o print ou o PDF que a pessoa mandou e devolve o que achou, sem gravar nada. o_que lancamentos (padrão): "
+     "descricao": "Lê as fotos, os prints ou os PDFs que a pessoa mandou (todos da mensagem) e devolve o que achou, sem gravar nada. o_que lancamentos (padrão): "
                   "os gastos, os recebimentos e os investimentos de uma nota, um comprovante ou uma fatura. o_que beneficios: um saldo, "
                   "um crédito, um vale, um cupom ou os benefícios de um cartão ou plano. Depois, proponha a mudança com gerencia_lancar, "
                   "gerencia_novo_beneficio ou a que couber.",

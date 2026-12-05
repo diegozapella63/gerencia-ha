@@ -44,7 +44,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.132.1"
+VERSAO = "1.133.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -3778,7 +3778,7 @@ def publicar_correria(d=None):
         extra["kwh_preco"] = preco
     _kwh_publicado["v"] = extra.get("kwh_preco")
     if correria_conversa(d):
-        extra.update(rota="/api/integracao/conversa", anexos=sorted(EXT_ANEXO))
+        extra.update(rota="/api/integracao/conversa", anexos=sorted(EXT_ANEXO), anexos_max=MAX_ARQ_CORRERIA)  # 1.133.0: lê todos de uma vez
     CORRERIA.publicar(correria_ligada(d), extra)
 
 
@@ -3841,23 +3841,15 @@ def usar_ferramenta(corpo):
                                                          a.get("so_as_que_passam") is True, ia_ligada(d), aviso)}
     if nome == "ler_arquivo":  # 1.103.0: a foto ou o PDF da conversa, lido pela IA daqui, sem gravar
         a = corpo.get("argumentos") if isinstance(corpo.get("argumentos"), dict) else {}
-        anexo = corpo.get("anexo") if isinstance(corpo.get("anexo"), dict) else {}
-        if not anexo.get("b64"):
+        lista = arquivos_correria(corpo)  # 1.133.0: todas as fotos e os PDFs da mensagem
+        if not lista:
             raise ValueError("Não veio arquivo nenhum: peça para a pessoa mandar a foto ou o PDF de novo.")
         o_que = a.get("o_que") or "lancamentos"
         if o_que not in ("lancamentos", "beneficios"):
             raise ValueError("o_que: lancamentos ou beneficios.")
         CORRERIA_USO["ultimo"] = {"app": cliente, "em": agora_iso(), "nome": nome}
         try:
-            if o_que == "beneficios":
-                try:
-                    r = beneficios_ler({"anexo": {"b64": anexo["b64"]}})
-                except ValueError as e:
-                    if "não achou" not in str(e) and "ignorou" not in str(e):
-                        raise
-                    r = {}
-            else:
-                r = ia_ler({"modo": "auto", "dica": "caixa", "nome_arquivo": str(anexo.get("nome") or "")[:120], "anexo": {"b64": anexo["b64"]}})
+            r = ler_arquivos_correria(lista, o_que)
         except ErroSenhaPdf:
             raise ValueError("Esse PDF tem senha, e nenhuma das senhas cadastradas abre. Cadastre a senha no GerencIA (Mais › Configurações › "
                              "Integrações › Senhas dos PDFs).") from None
@@ -3986,10 +3978,50 @@ def ferramenta_email(nome, a):
 PERGUNTA_RE = re.compile(r"\?|^(quanto|quantos|quantas|qual|quais|quando|onde|como|o que|que|por que|porque|tem|é|e)\b", re.I)
 
 
+MAX_ARQ_CORRERIA = 6  # 1.133.0: as fotos e os PDFs de uma mensagem do CorrerIA
+
+
+def arquivos_correria(corpo):
+    """1.133.0: os arquivos que o CorrerIA mandou: os anexos (todos da mensagem) ou o anexo (um só), os que têm o b64."""
+    lista = corpo.get("anexos") if isinstance(corpo.get("anexos"), list) and corpo.get("anexos") else [corpo.get("anexo")]
+    return [a for a in lista if isinstance(a, dict) and a.get("b64")][:MAX_ARQ_CORRERIA]
+
+
+def ler_arquivos_correria(lista, o_que="lancamentos"):
+    """1.133.0 (o dono: "Mandei 4 fotos… ele só fez um cadastro?"; "Veja se tem outros apps assim que só vai deixar uma foto"):
+    as fotos juntas numa leitura (as páginas de uma fatura, várias notas) e cada PDF na dele; o que a IA achou, somado."""
+    fotos, pdfs = [], []
+    for a in lista:
+        try:
+            b = base64.b64decode(str(a["b64"]).split(",", 1)[-1], validate=True)
+        except (ValueError, TypeError):
+            raise ValueError("Arquivo inválido.") from None
+        (pdfs if mime_anexo(b) == "application/pdf" else fotos).append(a)
+    grupos = ([{"anexos": [{"b64": a["b64"]} for a in fotos], "nome_arquivo": str(fotos[0].get("nome") or "")[:120]}] if fotos else [])
+    grupos += [{"anexo": {"b64": a["b64"]}, "nome_arquivo": str(a.get("nome") or "")[:120]} for a in pdfs]
+    junto = {}
+    for g in grupos:
+        if o_que == "beneficios":
+            try:
+                r = beneficios_ler(g)
+            except ValueError as e:
+                if "não achou" not in str(e) and "ignorou" not in str(e):
+                    raise
+                r = {}
+        else:
+            r = ia_ler({"modo": "auto", "dica": "caixa", **g})
+        for k, v in (r or {}).items():
+            if isinstance(v, list):
+                junto.setdefault(k, []).extend(v)
+            else:
+                junto.setdefault(k, v)
+    return junto
+
+
 def conversa_correria(corpo):
     """Uma pergunta que veio pelo WhatsApp (o CorrerIA manda a conversa daquela pessoa): só a resposta, sem ações e sem
     mexer na conversa do app. Com um anexo (foto ou PDF), lê com a IA e o que achar fica para conferir no Início."""
-    if isinstance(corpo.get("anexo"), dict) and corpo["anexo"].get("b64"):
+    if arquivos_correria(corpo):
         return conversa_anexo(corpo)
     d = ler()
     texto = str(corpo.get("texto") or "").strip()[:chat.MAX_TEXTO]
@@ -4040,28 +4072,34 @@ def conversa_anexo(corpo):
     """Uma foto ou um PDF pelo WhatsApp: a IA lê como no Ler com IA (o PDF com senha abre com as Senhas dos PDFs). O que
     achar fica para conferir no Início, como as faturas por e-mail (nada é lançado sozinho). Com uma pergunta junto
     ("quanto deu essa nota?"), a IA responde com o que leu."""
-    anexo = corpo["anexo"]
     texto = str(corpo.get("texto") or "").strip()[:chat.MAX_TEXTO]
     pessoa = corpo.get("pessoa") if isinstance(corpo.get("pessoa"), dict) else {}
     nome = str(pessoa.get("nome") or "")[:60]
-    arquivo = str(anexo.get("nome") or "").strip()[:120]
-    try:
-        bruto = base64.b64decode(str(anexo["b64"]).split(",", 1)[-1], validate=True)
-    except (ValueError, TypeError):
-        raise ValueError("Arquivo inválido.") from None
-    mime = mime_anexo(bruto)
-    if not mime:
+    lista, mimes = [], []  # 1.133.0: todas as fotos e os PDFs da mensagem (os que não são foto nem PDF ficam de fora)
+    for anexo in arquivos_correria(corpo):
+        try:
+            bruto = base64.b64decode(str(anexo["b64"]).split(",", 1)[-1], validate=True)
+        except (ValueError, TypeError):
+            raise ValueError("Arquivo inválido.") from None
+        mime = mime_anexo(bruto)
+        if mime:
+            lista.append({"nome": anexo.get("nome"), "b64": f"data:{mime};base64," + base64.b64encode(bruto).decode()})
+            mimes.append(mime)
+    if not lista:
         return {"resposta": "Esse tipo de arquivo eu não leio. Mande uma foto ou um PDF."}
+    arquivo = str(lista[0].get("nome") or "").strip()[:120] if len(lista) == 1 else f"{len(lista)} arquivos"
     try:
-        r = ia_ler({"modo": "auto", "dica": "caixa", "nome_arquivo": arquivo,
-                    "anexo": {"b64": f"data:{mime};base64," + base64.b64encode(bruto).decode()}})
+        r = ler_arquivos_correria(lista)
     except ErroSenhaPdf:
         return {"resposta": "Esse PDF tem senha, e nenhuma das senhas cadastradas abre. Cadastre a senha no GerencIA "
                             "(Mais › Configurações › Integrações › Senhas dos PDFs) e mande de novo."}
     lanc, invs = r.get("lancamentos") or [], r.get("investimentos") or []
-    oque = "o PDF" if mime == "application/pdf" else "a foto"
+    if len(lista) > 1:
+        oque = f"as {len(lista)} fotos" if "application/pdf" not in mimes else f"os {len(lista)} arquivos"
+    else:
+        oque = "o PDF" if mimes[0] == "application/pdf" else "a foto"
     if lanc or invs:
-        it = pendente_whatsapp(nome, texto, arquivo or ("PDF" if mime == "application/pdf" else "Foto"), {"lancamentos": lanc, "investimentos": invs})
+        it = pendente_whatsapp(nome, texto, arquivo or ("PDF" if mimes[0] == "application/pdf" else "Foto"), {"lancamentos": lanc, "investimentos": invs})
         lido = f"Li {_resumo_fatura(it)} n{oque}:\n{_linhas_lidas(lanc, invs)}"
         fim = "Para lançar, confira no GerencIA: está nos Avisos do Início."
     else:

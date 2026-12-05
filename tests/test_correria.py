@@ -272,6 +272,17 @@ class TestRota(unittest.TestCase):
         st, _, e = self.s.get("/api/emails")
         it = next(x for x in e["itens"] if x["de"] == "Beto")
         self.assertEqual((it["origem"], it["estado"]), ("whatsapp", "conferir"))
+        # 1.133.0: todas as fotos da mensagem, e a rota diz que lê até 6 de uma vez
+        st, _, r = self.s.post("/api/integracao/conversa", {"texto": "", "pessoa": {"nome": "Ana"},
+                                                             "anexos": [{"tipo": "image/jpeg", "b64": b64(JPG)}, {"tipo": "image/jpeg", "b64": b64(JPG)}]}, cabecalhos=cab)
+        self.assertEqual(st, 200, r)
+        self.assertTrue(r["resposta"].startswith("Li ") and " nas 2 fotos:" in r["resposta"], r)
+        st, _, e = self.s.get("/api/emails")
+        self.assertEqual(next(x for x in e["itens"] if x["de"] == "Ana")["arquivo"], "2 arquivos")
+        st, _, r = self.s.post("/api/integracao/conversa", {"texto": "", "anexos": [{"tipo": "text/plain", "b64": b64(b"oi")}]}, cabecalhos=cab)
+        self.assertEqual(r["resposta"], "Esse tipo de arquivo eu não leio. Mande uma foto ou um PDF.")
+        with open(self.arq, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["anexos_max"], 6)
 
     def test_ferramentas(self):
         self.ligar(True, ia=False)

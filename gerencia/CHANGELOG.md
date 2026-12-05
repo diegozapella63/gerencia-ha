@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.133.0
+
+- Pelo CorrerIA, a IA do GerencIA lê todas as fotos e PDFs que você manda numa mensagem, não só um: um gasto em várias fotos, ou a fatura e um print juntos.
+
 ## 1.132.1
 
 - Numa janela que cria (Nova despesa, Novo investimento, Nova categoria…), mudar algo e tocar no X, fora ou no Voltar volta a perguntar «Salvar as mudanças?». Desde que o botão passou a dizer Adicionar, a pergunta só aparecia ao editar.

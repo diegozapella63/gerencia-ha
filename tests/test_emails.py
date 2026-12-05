@@ -1054,6 +1054,20 @@ class TestOportunidadesPeloCorrerIA(ComServidor):
             S.usar_ferramenta({"nome": "ler_arquivo", "argumentos": {"o_que": "beneficios"}, "anexo": foto})
         with mock.patch.object(S, "ia_ler", side_effect=S.ErroSenhaPdf("x")), self.assertRaisesRegex(ValueError, "tem senha"):
             S.usar_ferramenta({"nome": "ler_arquivo", "argumentos": {}, "anexo": foto})
+        # 1.133.0 (o dono: "Veja se tem outros apps assim que só vai deixar uma foto"): todas as fotos e os PDFs da mensagem;
+        # as fotos numa leitura, cada PDF na dele, e o que a IA achou somado
+        pdf = {"tipo": "application/pdf", "nome": "fatura.pdf", "b64": base64.b64encode(b"%PDF-1.4 x").decode()}
+        lidos = iter([{"lancamentos": [{"descricao": "Padaria", "valor": 12}, {"descricao": "Feira", "valor": 30}], "modo": "caixa"},
+                      {"lancamentos": [{"descricao": "Luz", "valor": 150}], "investimentos": [], "modo": "caixa"}])
+        with mock.patch.object(S, "ia_ler", side_effect=lambda c: next(lidos)) as il:
+            t = S.usar_ferramenta({"nome": "ler_arquivo", "argumentos": {}, "anexo": pdf, "anexos": [foto, foto, pdf, {"b64": ""}]})["texto"]
+        self.assertEqual([(len(c.args[0].get("anexos") or []), "anexo" in c.args[0]) for c in il.call_args_list], [(2, False), (0, True)])
+        self.assertEqual(il.call_args_list[1].args[0]["nome_arquivo"], "fatura.pdf")
+        for nome in ("Padaria", "Feira", "Luz"):
+            self.assertIn(nome, t)
+        with mock.patch.object(S, "beneficios_ler", side_effect=[{"beneficios": [{"nome": "Vale", "tipo": "saldo", "total": 27}]}, ValueError("A IA ignorou.")]):
+            t = S.usar_ferramenta({"nome": "ler_arquivo", "argumentos": {"o_que": "beneficios"}, "anexos": [foto, pdf]})["texto"]
+        self.assertIn("- Vale: R$ 27,00", t)
         # 1.95.0: as dicas de economia, sem conferir nada agora
         with mock.patch.object(S, "iniciar_conferencia", side_effect=AssertionError("não confere")):
             t = S.usar_ferramenta({"nome": "dicas", "argumentos": {}, "cliente": "CorrerIA"})["texto"]
