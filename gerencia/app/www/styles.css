@@ -1994,3 +1994,22 @@ header.cab { margin-bottom: 18px; }
 .card.alto-lista > .agrupar:last-child { margin-bottom: 4px; }
 #app > .chips, #app > .graf-card, #app > details.card { margin-bottom: 18px; }
 .cx-lado > .mes-nav:first-child { margin-top: 0; }
+
+/* 1.130.0 (o dono, com o print da tela de uma lista do ResolvIA: "Gostei dessa linha abaixo do título principal lá em cima…
+   coloca esse divisor do título em todos os apps"; o PADROES.md, «O alto das telas»): embaixo do título, a linha de 6 px,
+   com os cantos redondos, no cinza dos campos, na largura toda. */
+header.cab::after {
+  content: "";
+  display: block;
+  grid-column: 1 / -1;
+  height: 6px;
+  margin-top: 14px;
+  border-radius: 3px;
+  background: var(--card-2);
+}
+/* 1.130.0 (o dono: "Os espaçamentos não estão no padrão, você não arrumou em todos os apps?"): 18 px também no Relatório
+   (entre os filtros, o Baixar PDF e o relatório) e no Sobre; a lista do Caixa a 8 px da linha da contagem. */
+.rel-tools { gap: 18px; }
+.rel-corpo { margin-top: 18px; }
+.sb-pagina > .sobre-topo:first-child { margin-top: 0; }
+.lsum + .dia-cab { margin-top: 8px; }

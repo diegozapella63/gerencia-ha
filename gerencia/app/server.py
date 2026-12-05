@@ -44,7 +44,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.129.0"
+VERSAO = "1.130.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -743,21 +743,21 @@ def notas_relatorio(r):
 
 # O visual do relatório (o cabeçalho, os números, as seções, as notas e a marca), o mesmo na página e na tela do app
 # (1.120.0: o relatório é uma tela do app, com a parte da página dentro dela)
-CSS_RELATORIO = """.cab{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--linha);border-left:6px solid var(--a);border-radius:16px;padding:16px 18px;margin-bottom:14px}
+CSS_RELATORIO = """.cab{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--linha);border-left:6px solid var(--a);border-radius:16px;padding:16px 18px;margin-bottom:18px}
 .cab .ic{width:52px;height:52px;flex:none}
 .cab .app{font:600 13.5px/1.2 Barlow,sans-serif;color:var(--mut)}
 .cab .app .wm{font:700 19px/1 "Barlow Condensed",Barlow,sans-serif;color:var(--fg);letter-spacing:.01em}
 .cab .app .wm b{color:var(--a)}
 .cab h1{font:700 30px/1.05 "Barlow Condensed",Barlow,sans-serif;margin:4px 0;letter-spacing:-.01em}
 .cab p{margin:0;color:var(--mut);font-size:13.5px}
-.resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:6px}
+.resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:18px;margin-bottom:0}
 .resumo div{background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:10px 12px}
 .resumo b{display:block;font:700 26px/1.1 "Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
 .resumo span{color:var(--mut);font-size:13px}
 .vazio,.aviso{color:var(--mut)}
 .vazio{margin:20px 0}
 .aviso{margin:10px 0 0;font-size:13px}
-section{background:var(--card);border:1px solid var(--linha);border-radius:16px;padding:6px 16px 10px;margin-top:14px}
+section{background:var(--card);border:1px solid var(--linha);border-radius:16px;padding:6px 16px 10px;margin-top:18px}
 h2{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;border-bottom:2px solid var(--a);padding:8px 0 6px;margin:0 0 4px}
 h2 span,h2 b{font:700 20px/1.2 "Barlow Condensed",Barlow,sans-serif}
 h2 > span:first-child{display:inline-flex;align-items:center;gap:10px}

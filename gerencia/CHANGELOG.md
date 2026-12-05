@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.130.0
+
+- Embaixo do título de toda tela, uma linha divisória, como nos outros apps.
+- O Relatório de patrimônio e o Sobre com 18 px entre os blocos, como as outras telas.
+- No Caixa, a lista começa mais perto da linha da contagem.
+
 ## 1.129.0
 
 - Os espaços entre as partes de cada tela ficaram iguais: 18 px entre um bloco e outro (o título, a busca, o cartão dos Filtros e do Agrupar por, as abas, os cartões e os grupos), no celular e no computador.
