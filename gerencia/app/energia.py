@@ -11,15 +11,48 @@ from datetime import datetime
 UNIDADES = {"kwh": 1.0, "wh": 0.001, "mwh": 1000.0}
 
 
-def medidores(estados):
-    """Os medidores de energia que somam o consumo: [{id, nome}], pelo nome."""
+def ids_medidores(estados):
+    """Os ids dos medidores de energia que somam o consumo."""
     out = []
     for s in estados if isinstance(estados, list) else []:
         a = s.get("attributes") if isinstance(s, dict) and isinstance(s.get("attributes"), dict) else {}
         eid = str(s.get("entity_id") or "") if isinstance(s, dict) else ""
         if (eid.startswith("sensor.") and a.get("device_class") == "energy" and a.get("state_class") in ("total_increasing", "total")
                 and str(a.get("unit_of_measurement") or "").lower() in UNIDADES):
-            out.append({"id": eid, "nome": str(a.get("friendly_name") or eid)[:80]})
+            out.append(eid)
+    return out
+
+
+def rotulo(nome, aparelho="", area=""):
+    """1.133.2: o nome do medidor com o aparelho e o cômodo (a área do Home Assistant), sem repetir o que o nome já diz:
+    «Consumo total · Geladeira · Cozinha»."""
+    partes = [nome]
+    for p in (aparelho, area):
+        p = " ".join(str(p or "").split())
+        if p and all(p.lower() not in x.lower() for x in partes):
+            partes.append(p)
+    return " · ".join(partes)[:100]
+
+
+def medidores(estados, onde=None):
+    """Os medidores de energia que somam o consumo: [{id, nome}], pelo nome. `onde` ({id: [aparelho, área]}) põe o aparelho
+    e o cômodo no nome (1.133.2: vários «Consumo total» iguais não se distinguiam); o que ainda ficar igual leva o id."""
+    onde = onde if isinstance(onde, dict) else {}
+    nomes = {}
+    for s in estados if isinstance(estados, list) else []:
+        if isinstance(s, dict) and isinstance(s.get("attributes"), dict):
+            nomes[str(s.get("entity_id") or "")] = s["attributes"].get("friendly_name")
+    out = []
+    for eid in ids_medidores(estados):
+        v = onde.get(eid)
+        ap, ar = ((v if isinstance(v, list) else []) + ["", ""])[:2]
+        out.append({"id": eid, "nome": rotulo(str(nomes.get(eid) or eid)[:80], ap, ar)})
+    vezes = {}
+    for x in out:
+        vezes[x["nome"].lower()] = vezes.get(x["nome"].lower(), 0) + 1
+    for x in out:
+        if vezes[x["nome"].lower()] > 1:
+            x["nome"] = f'{x["nome"]} ({x["id"].split(".", 1)[1]})'
     return sorted(out, key=lambda x: x["nome"].lower())[:60]
 
 

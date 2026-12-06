@@ -841,6 +841,13 @@ class TestIntegracoes(TelaMais):
         self.abrir(d or base(bancos=BANCOS, investimentos=[INV_CDB]), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"}, bens=bens)
         self.carregou()
 
+    def guardou(self):
+        """Espera o campo da Conta de luz ser guardado (250 ms depois do change) e o pedido voltar: o «Guardado» que chega
+        depois passa por cima do aviso que o teste lê."""
+        self.pg.wait_for_function("!window.GERENCIA_TESTE.enT")
+        self.pg.evaluate("async () => { try { await window.GERENCIA_TESTE.enPedido; } catch (e) { /* ok */ } }")
+        self.esperar()
+
     def carregou(self):
         """Espera os cartões das Integrações terminarem de carregar: cada um redesenha a tela (e uma janela aberta) quando
         chega, e um redesenho no meio de um fill do Playwright perde o que foi escrito (a senha que voltava «Nenhum»)."""
@@ -922,6 +929,7 @@ class TestIntegracoes(TelaMais):
         fixo = {"id": "r-luz", "tipo": "despesa", "descricao": "Conta de luz", "valor": 200, "dia": 10, "inicio": "2026-01"}
         self.abrir(base(bancos=BANCOS, recorrencias=[fixo]), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"})
         self.pg.wait_for_selector("#energia #en-fixo")
+        self.carregou()
         self.assertEqual(self.texto("#energia h2"), "Conta de luz")
         self.assertEqual(self.pg.locator("#energia .sw").get_attribute("aria-checked"), "false")
         self.clicar('#energia [data-a="en-ligar"]')
@@ -930,6 +938,7 @@ class TestIntegracoes(TelaMais):
         self.pg.wait_for_function("document.querySelector('#en-fixo').value === 'r-luz'")
         self.pg.select_option("#en-sensor", "sensor.energia_da_casa")
         self.pg.wait_for_function("document.querySelector('#en-sensor').value === 'sensor.energia_da_casa'")
+        self.guardou()
         self.assertEqual(self.conta("#en-conta"), 0)
         # com a IA, o preço vem da busca (e continua um campo que se pode mudar)
         self.clicar('#energia [data-a="en-buscar"]')
@@ -940,7 +949,7 @@ class TestIntegracoes(TelaMais):
         self.assertIn("Distribuidora Exemplo · bandeira verde", self.texto("#en-tarifa"))
         self.pg.fill("#en-extra", "20")
         self.pg.dispatch_event("#en-extra", "change")
-        self.pg.wait_for_timeout(900)  # o campo é guardado 250 ms depois e a tela é redesenhada: só então o toque no Ligar
+        self.guardou()  # o campo é guardado 250 ms depois e a tela é redesenhada: só então o toque no Ligar
         self.clicar('#energia [data-a="en-ligar"]')
         self.pg.wait_for_selector("#en-conta", timeout=15000)
         self.assertEqual(self.pg.locator("#energia .sw").get_attribute("aria-checked"), "true")
@@ -958,13 +967,15 @@ class TestIntegracoes(TelaMais):
         self.assertEqual((self.conta('#energia [data-a="en-buscar"]'), self.conta("#en-onde")), (0, 0))
         self.pg.fill("#en-preco", "1,05")
         self.pg.dispatch_event("#en-preco", "change")
-        self.pg.wait_for_function("document.body.innerText.includes('Guardado')")
+        self.guardou()
+        self.assertEqual(self.pg.evaluate("document.querySelector('#toast').textContent"), "Guardado")
 
     def test_1_133_1_fixo_criado_depois_aparece_na_conta_de_luz(self):
         """1.133.1: o Fixo (a conta de luz) lista os fixos de agora: um fixo criado com as Configurações já abertas aparece,
         pelo nome; uma receita e um que acabou, não."""
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"})
         self.pg.wait_for_selector("#energia #en-fixo")
+        self.carregou()
         self.assertEqual(self.js("[...document.querySelectorAll('#en-fixo option')].map(o => o.textContent)"), ["Escolha"])
         novos = [{"id": "r-luz", "tipo": "despesa", "descricao": "Luz Exemplo", "valor": 0.01, "dia": 10, "inicio": "2026-01"},
                  {"id": "r-agua", "tipo": "despesa", "descricao": "Água", "valor": 80, "dia": 5, "inicio": "2026-01"},
@@ -976,7 +987,7 @@ class TestIntegracoes(TelaMais):
         self.pg.select_option("#en-fixo", "r-luz")
         # o campo é guardado 250 ms depois e a tela redesenhada: espera aqui, para não cair no meio do teste seguinte
         self.pg.wait_for_function("window.GERENCIA_TESTE.S.energia && window.GERENCIA_TESTE.S.energia.fixo === 'r-luz'")
-        self.esperar()
+        self.guardou()
         self.assertEqual(self.pg.locator("#en-fixo").input_value(), "r-luz")
 
     def test_1_99_cotacoes_da_b3(self):
@@ -984,10 +995,12 @@ class TestIntegracoes(TelaMais):
         papel = dict(INV_CDB, id="p1", tipo="acoes", ticker="BOLA3", qtd=10)
         self.abrir(base(bancos=BANCOS, investimentos=[INV_CDB, papel], ajustes={"ia": False}), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"})
         self.pg.wait_for_selector("#cotacoes #brapi-token")
+        self.carregou()
         self.assertEqual(self.texto("#cotacoes h2"), "Cotações da B3")
         self.assertEqual(self.pg.get_attribute("#cotacoes .painel-lead a", "href"), "https://brapi.dev")
         self.clicar('#cotacoes [data-a="cot-salvar"]')
-        self.pg.wait_for_function("document.body.innerText.includes('Cole a chave da brapi')")
+        # o aviso some em 3,2 s: com a máquina ocupada, o texto do aviso (que fica até o próximo) é o que vale
+        self.pg.wait_for_function("(document.querySelector('#toast') || {}).textContent?.includes('Cole a chave da brapi')")
         self.pg.fill("#brapi-token", "chave-de-teste-abcd")
         self.js("(T.render(), true)")  # 1.133.1: outro cartão que termina de carregar redesenha a tela; a chave colada fica
         self.assertEqual(self.pg.locator("#brapi-token").input_value(), "chave-de-teste-abcd")
@@ -1001,6 +1014,7 @@ class TestIntegracoes(TelaMais):
         self.pg.wait_for_function("document.querySelector('#cot-status').textContent.includes('atualizado em')")
         self.clicar('#cotacoes [data-a="cot-apagar"]')
         self.pg.wait_for_selector("#cotacoes #brapi-token")
+        self.carregou()
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
 
     def test_senhas_dos_pdfs_comeca_vazio_e_some_sem_ia(self):

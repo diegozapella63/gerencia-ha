@@ -59,6 +59,28 @@ class Modulo(unittest.TestCase):
         for vazio in ({}, {"sensor.a": []}, {"sensor.a": [{"change": 0}]}, None, {"sensor.a": "x"}):
             self.assertIsNone(E.kwh_da_resposta(vazio, "sensor.a"))
 
+    def test_1_133_2_o_aparelho_e_o_comodo_no_nome(self):
+        def med(eid, nome):
+            return {"entity_id": eid, "attributes": {"friendly_name": nome, "device_class": "energy", "state_class": "total_increasing", "unit_of_measurement": "kWh"}}
+        est = [med("sensor.geladeira_consumo", "Consumo total"), med("sensor.chuveiro_consumo", "Consumo total"),
+               med("sensor.tomada_a", "Consumo total"), med("sensor.tomada_b", "Consumo total"),
+               med("sensor.forno", "Forno Consumo total"), med("sensor.sem_onde", "Casa")]
+        self.assertEqual(E.ids_medidores(est), [x["entity_id"] for x in est])
+        onde = {"sensor.geladeira_consumo": ["Geladeira", "Cozinha"], "sensor.chuveiro_consumo": ["Chuveiro", "Banheiro"],
+                "sensor.tomada_a": ["Tomada", ""], "sensor.tomada_b": ["Tomada", None], "sensor.forno": ["Forno", "Cozinha"],
+                "sensor.sem_onde": "x"}
+        self.assertEqual(E.medidores(est, onde), [
+            {"id": "sensor.sem_onde", "nome": "Casa"},
+            {"id": "sensor.chuveiro_consumo", "nome": "Consumo total · Chuveiro · Banheiro"},
+            {"id": "sensor.geladeira_consumo", "nome": "Consumo total · Geladeira · Cozinha"},
+            {"id": "sensor.tomada_a", "nome": "Consumo total · Tomada (tomada_a)"},
+            {"id": "sensor.tomada_b", "nome": "Consumo total · Tomada (tomada_b)"},
+            {"id": "sensor.forno", "nome": "Forno Consumo total · Cozinha"}])
+        self.assertEqual([x["nome"] for x in E.medidores(est[:2])],
+                         ["Consumo total (chuveiro_consumo)", "Consumo total (geladeira_consumo)"], "sem o onde, o id distingue")
+        self.assertEqual(E.rotulo("Sala", "  sala ", "Sala de estar"), "Sala · Sala de estar")
+        self.assertEqual(len(E.rotulo("x" * 80, "y" * 30)), 100)
+
     def test_conta_atual_e_projetada(self):
         c = E.conta(120, 0.95, 20, datetime(2026, 11, 16, 12, 0))
         self.assertEqual(c, {"kwh": 120, "atual": 136.8, "projetado": 264.77, "dia": 16, "dias": 30, "kwh_projetado": 232.3})
@@ -247,6 +269,21 @@ class Real(unittest.TestCase):
             self.assertEqual(S.energia_medidores(), [{"id": "sensor.e", "nome": "Medidor"}])
         with mock.patch.object(S, "ha_request", side_effect=S.ErroHA("x")):
             self.assertEqual(S.energia_medidores(), [])
+        # 1.133.2: o aparelho e o cômodo, num pedido só (o modelo do Home Assistant)
+        pedidos = []
+
+        def ha(metodo, caminho, corpo=None):
+            pedidos.append((metodo, caminho, corpo))
+            return est if caminho == "/states" else '{"sensor.e": ["Geladeira", "Cozinha"], "ruim": "x"}'
+        with mock.patch.object(S, "ha_request", side_effect=ha):
+            self.assertEqual(S.energia_medidores(), [{"id": "sensor.e", "nome": "Medidor · Geladeira · Cozinha"}])
+        self.assertEqual((pedidos[1][0], pedidos[1][1], pedidos[1][2]["variables"]), ("POST", "/template", {"ids": ["sensor.e"]}))
+        self.assertIn("area_name(e)", pedidos[1][2]["template"])
+        with mock.patch.object(S, "ha_request", side_effect=lambda m, c, b=None: est if c == "/states" else (_ for _ in ()).throw(S.ErroHA("sem modelo"))):
+            self.assertEqual(S.energia_medidores(), [{"id": "sensor.e", "nome": "Medidor"}], "sem o modelo, o nome de sempre")
+        with mock.patch.object(S, "ha_request", side_effect=lambda m, c, b=None: est if c == "/states" else {"sensor.e": ["Aparelho", ""]}):
+            self.assertEqual(S.energia_medidores(), [{"id": "sensor.e", "nome": "Medidor · Aparelho"}])
+        self.assertEqual(S.energia_onde([]), {})
         with mock.patch.object(S, "ENERGIA_MOCK", "ruim"):
             self.assertIsNone(S._energia_mock())
         with mock.patch.object(S, "ENERGIA_MOCK", json.dumps({"medidores": [{"id": "sensor.x", "nome": "X"}, 1], "kwh": 7})):

@@ -44,7 +44,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.133.1"
+VERSAO = "1.133.2"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -1945,15 +1945,36 @@ def _energia_mock():
     return m if isinstance(m, dict) else None
 
 
+# 1.133.2: o aparelho e a área (o cômodo) de cada medidor, num pedido só ao Home Assistant
+ENERGIA_ONDE = ("{% set ns = namespace(o={}) %}{% for e in ids %}{% set ns.o = dict(ns.o, **{e: "
+                "[device_attr(e, 'name_by_user') or device_attr(e, 'name') or '', area_name(e) or '']}) %}{% endfor %}"
+                "{{ ns.o | tojson }}")
+
+
+def energia_onde(ids):
+    """{id: [aparelho, área]} dos medidores; sem a resposta, {} (os nomes ficam só com o nome do medidor)."""
+    if not ids:
+        return {}
+    try:
+        r = ha_request("POST", "/template", {"template": ENERGIA_ONDE, "variables": {"ids": ids}})
+        if isinstance(r, str):
+            r = json.loads(r)
+        return {k: v for k, v in r.items() if isinstance(v, list)} if isinstance(r, dict) else {}
+    except Exception as e:  # noqa: BLE001
+        log("Energia: o aparelho e a área dos medidores:", e)
+        return {}
+
+
 def energia_medidores():
     m = _energia_mock()
     if m is not None:
         return [x for x in m.get("medidores") or [] if isinstance(x, dict)]
     try:
-        return energia.medidores(ha_request("GET", "/states"))
+        est = ha_request("GET", "/states")
     except Exception as e:  # noqa: BLE001
         log("Energia: os medidores:", e)
         return []
+    return energia.medidores(est, energia_onde(energia.ids_medidores(est)))
 
 
 def energia_kwh(sensor, agora):

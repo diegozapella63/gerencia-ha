@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.133.2
+
+Na Conta de luz, cada medidor de energia aparece com o aparelho e o cômodo dele no Home Assistant («Consumo total · Geladeira · Cozinha»). Vários medidores com o mesmo nome agora se distinguem.
+
 ## 1.133.1
 
 - **Conta de luz**: o **Fixo (a conta de luz)** mostra os gastos fixos de agora. Um fixo criado com as Configurações já abertas não aparecia na lista; agora aparece, em ordem alfabética, e um fixo que vale até um mês que ainda vem também entra.

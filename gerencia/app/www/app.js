@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.133.1';
+const VERSAO = '1.133.2';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -615,7 +615,7 @@ function apiDemo() {
     async energia() {
       const e = this._en = this._en || { ligado: false, fixo: '', sensor: '', preco: 0, extra: 0, onde: '', tarifa: null, ultimo: null, erro: '' };
       return Object.assign({}, e, { fixos: (d ? d.recorrencias : []).filter(r => r.tipo !== 'receita' && !r.fim).map(r => ({ id: r.id, nome: r.descricao })),
-        medidores: [{ id: 'sensor.energia_da_casa', nome: 'Energia da casa' }], disponivel: true, ia: !d || d.ajustes.ia !== false });
+        medidores: [{ id: 'sensor.energia_da_casa', nome: 'Energia da casa · Quadro de luz · Lavanderia' }, { id: 'sensor.consumo_geladeira', nome: 'Consumo total · Geladeira · Cozinha' }], disponivel: true, ia: !d || d.ajustes.ia !== false });
     },
     async energiaMudar(c) {
       const e = (await this.energia(), this._en), num = v => Number(String(v).replace(/[^0-9,.]/g, '').replace(',', '.')) || 0;
@@ -4955,8 +4955,9 @@ function carregarEnergia() {
   if (S.energiaPedido) return;
   S.energiaPedido = api.energia().then(r => r, () => null).then(r => { S.energia = r || { disponivel: false }; S.energiaPedido = null; if (S.ui.maisTela === 'config') render(); });
 }
+let enT = null, enPedido = null;  // o campo que espera para ser guardado e o pedido a caminho (os testes esperam os dois)
 function energiaAcao(corpo, ok) {
-  return api.energiaMudar(corpo).then(r => { S.energia = r; for (const k of Object.keys(corpo)) delete (S.enRasc || {})[k === 'buscar_preco' ? 'preco' : k]; if (ok) toast(r.erro || ok); if (!DEMO) return api.state().then(d => { S.d = normalizar(d); }); })
+  return enPedido = api.energiaMudar(corpo).then(r => { S.energia = r; for (const k of Object.keys(corpo)) delete (S.enRasc || {})[k === 'buscar_preco' ? 'preco' : k]; if (ok) toast(r.erro || ok); if (!DEMO) return api.state().then(d => { S.d = normalizar(d); }); })
     .catch(e => { toast(e.message || 'Não deu certo.'); }).then(() => { S.enBuscando = false; render(); });
 }
 function cardCotacoes() {
@@ -8566,7 +8567,7 @@ document.addEventListener('keydown', ev => {
 document.addEventListener('change', ev => {
   const el = ev.target;
   // um instante depois: o toque que tirou o foco do campo (o Ligar, o Buscar) acontece antes de a tela ser redesenhada
-  if (el.dataset.en) { const k = el.dataset.en, v = el.value; setTimeout(() => energiaAcao({ [k]: v }, 'Guardado'), 250); return; }
+  if (el.dataset.en) { const k = el.dataset.en, v = el.value; enT = setTimeout(() => { enT = null; energiaAcao({ [k]: v }, 'Guardado'); }, 250); return; }
   if (el.dataset.bensTaxa) {
     // a % vai com o Perde ou Valoriza escolhido ao lado; digitar um número negativo também vira Valoriza
     const k = el.dataset.bensTaxa, n = Number(String(el.value).replace(',', '.').replace('−', '-')) || 0;
