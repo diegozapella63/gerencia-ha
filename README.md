@@ -59,7 +59,7 @@ A primeira instalação leva alguns minutos, porque o app é montado no próprio
 - **Imagens** nos investimentos (comprovante, print do banco).
 - **Sensores** no Home Assistant, se quiser: patrimônio, seu dinheiro, de terceiros, rendimento, saldo em caixa, entradas e saídas do mês, bens, uso da IA, a próxima conta, a conta vencida e a fatura de cada cartão (com o uso do limite).
 - **Contas no CronologIA**: com o [CronologIA](https://github.com/diegozapella63/cronologia-ha) instalado, as contas a pagar e as faturas aparecem na agenda, com o **Paguei** que dá baixa aqui. Liga em **Mais › Configurações › Integrações**.
-- **Mais**, um menu: Bancos, Caixa (fixos e categorias), Invest (índices, oportunidades e dicas de economia), Benefícios, Relatório de patrimônio (com **Baixar PDF**), Configurações e Sobre, na mesma ordem dos outros apps da família.
+- **Mais**, um menu: Bancos, Caixa (fixos e categorias), Invest (índices, oportunidades e dicas de economia), Benefícios, Relatório de patrimônio e Relatório de oportunidades e benefícios (os dois com **Baixar PDF**), Configurações e Sobre, na mesma ordem dos outros apps da família.
 - **Tema claro e escuro** (escolhido em cada aparelho) e **Cor do dia**: a cor do app muda todo dia, ou fica a que você escolher entre as 12 cores da família.
 - **No computador**, uma barra lateral com as seções, os bancos e as pessoas, as telas em duas colunas e as janelas no meio da tela, como nos outros apps.
 - **Dados**: exportação em CSV, JSON e ZIP, backup em `share/gerencia`, importar, versões anteriores e começar do zero.
@@ -86,7 +86,7 @@ gerencia/app/oportunidades.py oportunidades de investimento (Tesouro Direto e as
 gerencia/app/beneficios.py    benefícios lidos pela IA
 gerencia/app/emails.py        faturas por e-mail (o evento imap_content do Home Assistant)
 gerencia/app/pdfsenha.py      abre PDF com senha (só biblioteca padrão)
-gerencia/app/pdf.py           o PDF do Relatório de patrimônio
+gerencia/app/pdf.py           o PDF dos relatórios (patrimônio, oportunidades e benefícios)
 gerencia/app/avisos.py        avisos no celular das pessoas da casa
 gerencia/app/ferramentas.py   as ferramentas do CorrerIA
 gerencia/app/www/             interface (HTML, CSS e JavaScript, sem etapa de build)

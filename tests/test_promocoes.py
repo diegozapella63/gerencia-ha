@@ -215,9 +215,46 @@ class TestBusca(unittest.TestCase):
         self.assertEqual(lido["planos"], [{"plano": "Essencial", "mensal": 24.9}], "o de dólar fica de fora")
         self.assertEqual([(x["preco"], x["meses"], x["normal"]) for x in lido["promocoes"]], [(12.45, 3, 24.9)])
         self.assertEqual(rec, 1)
-        lido, rec, fonte = P.limpar_busca(dict(BUSCA_PARAMOUNT, fonte="https://comparador.exemplo/paramount"), P.POR_ID["paramount"], HOJE)
-        self.assertEqual((lido, rec, fonte), ({"planos": [], "promocoes": []}, 3, ""), "fora do site oficial: nada")
         self.assertEqual(P.limpar_busca("lixo", P.POR_ID["paramount"], HOJE), ({"planos": [], "promocoes": []}, 0, ""))
+
+    def test_1_143_fora_do_site_oficial_com_onde_foi_visto(self):
+        """1.143.0 (o dono: a promoção de uma assinatura de jogos que a IA achou numa conversa e o app não, "nem a busca da IA achou o preço por
+        mês"): sem o preço no site oficial, a busca traz o de outras páginas (uma notícia, uma loja), com onde foi visto."""
+        lido, rec, fonte = P.limpar_busca(dict(BUSCA_PARAMOUNT, fonte="https://comparador.exemplo/paramount"), P.POR_ID["paramount"], HOJE)
+        self.assertEqual((fonte, rec), ("https://comparador.exemplo/paramount", 1), "o de dólar continua fora")
+        self.assertEqual(lido["planos"], [{"plano": "Essencial", "mensal": 24.9, "onde": "comparador.exemplo", "fonte": "https://comparador.exemplo/paramount"}])
+        self.assertEqual([(x["preco"], x["onde"]) for x in lido["promocoes"]], [(12.45, "comparador.exemplo")])
+        # cada preço com a página dele: o site oficial vale mais (o plano repetido fica o dele) e vem primeiro
+        misto = {"planos": [{"plano": "Essencial", "mensal": 26.9, "fonte": "https://noticias.exemplo.com.br/paramount", "trecho": "Essencial sai por R$ 26,90 por mês"},
+                            {"plano": "Essencial", "mensal": 24.9, "fonte": "https://www.paramountplus.com/br/planos/", "trecho": "Essencial R$ 24,90/mês"},
+                            {"plano": "Premium", "mensal": 34.9, "fonte": "http://noticias.exemplo.com.br/x", "trecho": "Premium R$ 34,90"},
+                            {"plano": "Premium", "mensal": 34.9, "trecho": "Premium R$ 34,90"}],
+                 "promocoes": [{"plano": "Essencial", "preco": 9.9, "meses": 2, "fonte": "https://loja.exemplo.com.br/oferta",
+                                "trecho": "Oferta por tempo limitado: Paramount+ Essencial por R$ 9,90 nos 2 primeiros meses"},
+                               {"plano": "Essencial", "preco": 9.9, "meses": 2, "fonte": "https://outra.exemplo.com/oferta",
+                                "trecho": "Promoção: Essencial por R$ 9,90 nos 2 primeiros meses"}]}
+        lido, rec, fonte = P.limpar_busca(misto, P.POR_ID["paramount"], HOJE)
+        self.assertEqual(fonte, "https://www.paramountplus.com/br/planos/")
+        self.assertEqual(lido["planos"], [{"plano": "Essencial", "mensal": 24.9}], "o do site oficial; sem https nem página: fora")
+        self.assertEqual(rec, 2)
+        self.assertEqual([(x["preco"], x["normal"], x["onde"]) for x in lido["promocoes"]], [(9.9, 24.9, "exemplo.com.br")], "a repetida, uma vez")
+        lido, rec, _ = P.limpar_busca(dict(misto, fonte=""), P.POR_ID["paramount"], HOJE, so_https=False)
+        self.assertEqual(rec, 1, "nos testes (so_https desligado), o http vale")
+        self.assertIn("primeiro no site oficial (https://www.paramountplus.com/br/", P.prompt_busca(P.POR_ID["paramount"]))
+        self.assertIn("notícias desta semana", P.prompt_busca(P.POR_ID["paramount"]))
+
+    def test_1_143_conferido_na_pagina_de_fora(self):
+        lido, _, _ = P.limpar_busca(dict(BUSCA_PARAMOUNT, fonte="https://comparador.exemplo/paramount"), P.POR_ID["paramount"], HOJE)
+        f = "https://comparador.exemplo/paramount"
+        ok, fora = P.conferir_de_fora(lido, {f: (f, "Essencial: R$ 24,90 por mês\nOferta: R$ 12,45 nos 3 primeiros meses")}, P.POR_ID["paramount"])
+        self.assertEqual((len(ok["planos"]), len(ok["promocoes"]), fora), (1, 1, 0), "o preço está na página")
+        ok, fora = P.conferir_de_fora(lido, {f: (f, "Essencial: R$ 29,90 por mês")}, P.POR_ID["paramount"])
+        self.assertEqual((ok, fora), ({"planos": [], "promocoes": []}, 2), "a página abre sem o preço: sai")
+        ok, fora = P.conferir_de_fora(lido, {f: None}, P.POR_ID["paramount"])
+        self.assertEqual((ok, fora), (lido, 0), "a que não abre fica, com o trecho da IA")
+        ok, _ = P.conferir_de_fora(lido, {f: ("https://www.paramountplus.com/br/planos/", "R$ 24,90 e R$ 12,45")}, P.POR_ID["paramount"])
+        self.assertEqual(ok["planos"], [{"plano": "Essencial", "mensal": 24.9}], "redirecionou para o site oficial: é dele")
+        self.assertNotIn("onde", ok["promocoes"][0])
         self.assertIn("Use a busca na web agora.", P.prompt_busca(P.POR_ID["paramount"]))
         self.assertIn("https://www.paramountplus.com/br/", P.prompt_busca(P.POR_ID["paramount"]))
 
@@ -317,6 +354,21 @@ class TestServidor(unittest.TestCase):
         self.assertTrue(S._promo_velha(dict(lidas["netflix"], em=ontem)))
         tres = (date.today() - timedelta(days=3)).isoformat() + "T08:00:00"
         self.assertTrue(S._promo_velha(dict(lidas["disney"], em=tres)))
+        # 1.143.0: fora do site oficial, a página é aberta para conferir o preço (aqui, a do servidor de mentira)
+        noticia = self.falso.url + "/noticia"
+        fora = {"planos": [{"plano": "Padrão", "mensal": 39.9, "fonte": noticia, "trecho": "Disney+ Padrão custa R$ 39,90 por mês"}],
+                "promocoes": [{"plano": "Padrão", "preco": 19.9, "meses": 3, "fonte": noticia,
+                               "trecho": "Oferta por tempo limitado: Disney+ Padrão por R$ 19,90 nos 3 primeiros meses"}]}
+        self.falso.rotas["/disney-busca"] = (200, json.dumps(fora))
+        self.falso.rotas["/noticia"] = (200, "<p>Disney+ Padrão custa R$ 39,90 por mês.</p><p>Oferta por tempo limitado: Disney+ Padrão por R$ 19,90 nos 3 primeiros meses.</p>")
+        lida = S.ler_pagina_promo(P.POR_ID["disney"], S.ler())
+        self.assertEqual((lida["status"], lida["planos"][0]["onde"], lida["promocoes"][0]["onde"]), ("ok", "127.0.0.1", "127.0.0.1"))
+        S.promos_gravar(dict(S.promos_ler(), servicos=dict(S.promos_ler()["servicos"], disney=lida)))
+        p = next(x for x in S.promos_estado(S.ler(), disparar=False)["promocoes"] if x["servico"] == "disney")
+        self.assertEqual((p["url"], p["onde"], "fonte" in p), (noticia, "127.0.0.1", False), "o toque abre a página onde foi vista")
+        self.assertIn(", em 127.0.0.1", P.linha(p["nome"], p))
+        self.falso.rotas["/noticia"] = (200, "<p>Disney+ Padrão custa R$ 44,90 por mês.</p>")
+        self.assertEqual(S.ler_pagina_promo(P.POR_ID["disney"], S.ler())["status"], "nao_confere", "a página abre sem o preço: não confere")
         # a resposta estragada: fica o motivo de antes
         self.falso.rotas["/paramount-busca"] = (200, "não é JSON")
         self.assertEqual(S.ler_pagina_promo(P.POR_ID["paramount"], S.ler())["status"], "sem_precos")

@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.143.0
+
+- **Relatório de oportunidades e benefícios**, em Mais (no computador, **Oportunidades** na barra lateral): a mesma tela do Relatório de patrimônio, com os benefícios e o que resta de cada um, as milhas, o que falta para ganhar mais, as ofertas de investimento (Pós-fixado, Prefixado e IPCA+, com quanto rendem em um ano), as assinaturas em promoção e as dicas de economia. Nos **Filtros**, **Tudo**, **Benefícios** ou **Oportunidades**; **Baixar PDF** baixa o arquivo.
+- **Assinaturas em promoção**: sem o preço no site oficial, a busca da IA procura também em outras páginas de agora (notícias, lojas, operadoras), como numa conversa com a IA. O app abre a página e confere o preço antes de mostrar; a linha diz onde ele foi visto.
+- **Editar benefício**: a leitura com IA (**Colar mensagem**, **Escolher fotos ou PDF** e **Digitalizar com IA**) fica no alto também ao editar uma quantidade, um saldo ou uma vantagem. O que a IA lê vai para o próprio benefício, para você conferir e salvar. Num saldo que não renova, o valor lido é o que resta a partir de hoje.
+- No programa de milhas, **Saldo e nível** e **Próximo nível** fecham pelo título, como os outros campos; fechados, mostram o que está escrito («Ouro, pede 25.000, tem 3.200»).
+- No Relatório de patrimônio, o nome do PDF acompanha o filtro logo depois de trocar.
+
 ## 1.142.0
 
 - **Novo benefício**, **Nova oportunidade** e o programa de milhas: a leitura com IA fica no alto da janela, nos quadrinhos **Colar mensagem**, **Escolher fotos ou PDF** e **Digitalizar com IA**, como no Adicionar do Caixa. Os botões **Ler com IA** separados saíram. O **Explicar com IA** fica sempre embaixo, no formulário do benefício.

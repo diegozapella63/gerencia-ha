@@ -346,6 +346,7 @@ class TestAvisoNoCelular(TelaOport):
         ir = self.ir_caminho
         # as telas de Mais (sem janela aberta: com ela, veja o teste abaixo)
         self.assertEqual(ir("/relatorio", janela=False), ["mais", "relatorio"])
+        self.assertEqual(ir("/relatorio-oportunidades", janela=False), ["mais", "relob"])  # 1.143.0
         self.assertEqual(ir("/promocoes", janela=False), ["mais", "beneficios"])
         # as outras, com uma janela aberta
         self.assertEqual(ir("/caixa"), ["caixa", ""])
@@ -380,7 +381,8 @@ class TestAvisoNoCelular(TelaOport):
         """1.120.1 (era bug): com uma janela aberta, o caminho de uma tela de Mais fecha a janela e fica na tela; antes, o
         Voltar da janela chegava depois do pushState da tela e o popstate devolvia a pessoa para o Agora."""
         self.abrir(base(bancos=BANCOS), ui={"tab": "inicio"})
-        for caminho, tela in (("/oportunidades", "invest"), ("/beneficios", "beneficios"), ("/relatorio", "relatorio")):
+        for caminho, tela in (("/oportunidades", "invest"), ("/beneficios", "beneficios"), ("/relatorio", "relatorio"),
+                              ("/relatorio-oportunidades", "relob")):
             self.ir("inicio")
             self.assertEqual(self.ir_caminho(caminho), ["mais", tela], caminho)
             self.pg.wait_for_timeout(300)

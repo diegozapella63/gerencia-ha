@@ -160,6 +160,23 @@ class TestHTTP(unittest.TestCase):
         self.assertNotIn("X-Falso", cab)
         self.assertRegex(cab["Content-Disposition"], r'filename="patrimonio-\d{4}-\d{2}-\d{2}\.pdf"$')
 
+    def test_relatorio_de_oportunidades(self):
+        """1.143.0: a página, a parte da tela e o PDF, pelas rotas."""
+        st, cab, h = self.s.get("/relatorio-oportunidades?mostrar=beneficios&tema=escuro")
+        self.assertEqual((st, cab["Content-Type"]), (200, "text/html; charset=utf-8"))
+        self.assertIn(b'data-theme="dark"', h)
+        self.assertIn("Relatório de oportunidades e benefícios".encode(), h)
+        self.assertIn(b"class=on aria-current=page>Benef", h)
+        self.assertTrue(self.s.get("/relatorio-oportunidades?parte=1")[2].startswith(b"<style>:host"))
+        self.assertEqual(self.s.get("/relatorio-oportunidades.html")[0], 200)
+        st, cab, corpo = self.s.get("/relatorio-oportunidades.pdf?mostrar=oportunidades")
+        self.assertEqual((st, cab["Content-Type"]), (200, "application/pdf"))
+        self.assertRegex(cab["Content-Disposition"], r'^attachment; filename="oportunidades-\d{4}-\d{2}-\d{2}-oportunidades\.pdf"$')
+        self.assertTrue(corpo.startswith(b"%PDF-1.4"))
+        st, cab, _ = self.s.get("/relatorio-oportunidades.pdf?mostrar=x%22%0D%0AX-Falso:%201")
+        self.assertNotIn("X-Falso", cab)
+        self.assertRegex(cab["Content-Disposition"], r'filename="oportunidades-\d{4}-\d{2}-\d{2}\.pdf"$')
+
     def test_backup_na_pasta_share_e_restaurar(self):
         self.estado(investimentos=[{"id": "i1", "nome": "Antes do backup", "valor": 1, "indexador": "parado"}])
         st, _, r = self.s.post("/api/backup")

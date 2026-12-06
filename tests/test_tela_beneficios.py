@@ -1131,7 +1131,7 @@ class TestBeneficios1139(TelaBen):
         self.assertEqual(self.conta('#folhas .imp-campo'), 1)
         self.clicar('#folhas [data-a="fben-seg"][data-k="tipo"][data-v="contagem"]')
         self.assertEqual(self.folha(), "Editar benefício")
-        self.assertEqual(self.conta('#folhas .imp-campo'), 0, "editando um benefício, só o Explicar com IA, embaixo")
+        self.assertEqual(self.conta("#folhas .imp-campo"), 1, "1.143.0: a leitura com IA no alto também ao editar")
         self.assertEqual(self.pg.input_value("#fben-nome"), "Sala VIP")
         self.assertEqual(self.pg.input_value("#fben-total"), "6", "o que estava continua")
         self.clicar('#folhas [data-a="fben-salvar"]')
@@ -1176,4 +1176,90 @@ class TestBeneficios1139(TelaBen):
         self.assertEqual(self.textos('#folhas [data-a="fben-cartao"].on'), ["Nenhum"], "o crédito da outra não vale aqui")
         self.clicar('#folhas [data-a="origem-modo"][data-f="fben"][data-v=""]')
         self.assertEqual(self.conta('#folhas [data-a="fben-cartao"]'), 0)
+        self.assertEqual(self.erros, [])
+
+
+class TestEditarComIA1143(TelaBen):
+    """1.143.0 (o dono: "deixa habilitado ali da ia também para vantagem saldo e quantidade"): no Editar benefício, de todo
+    tipo, os quadrinhos da leitura com IA no alto; o que a IA lê vai para o formulário, para conferir e salvar."""
+
+    def ler(self, texto):
+        self.clicar('#folhas [data-a="ia-de"][data-ini="texto"]')
+        self.assertEqual(self.folha(), "Colar mensagem")
+        self.preencher("#bler-txt", texto)
+        self.clicar('#folhas [data-a="bler-ler"]')
+        self.pg.wait_for_function("() => { const s = window.GERENCIA_TESTE.BLER; return !s || s.etapa !== 'lendo'; }")
+        self.esperar()
+
+    def test_quantos_lidos_no_beneficio_aberto(self):
+        self.abrir_ben([VIP])
+        self.clicar('#beneficios [data-a="ben-editar"]')
+        self.assertEqual(self.folha(), "Editar benefício")
+        self.assertTrue(self.js("document.querySelector('#folhas .folha-corpo .campo').matches('.imp-campo')"), "a leitura no alto")
+        self.ler("10 acessos à sala VIP por ano, com 1 acompanhante")
+        self.assertEqual(self.folha(), "Editar benefício", "volta para o benefício, sem cadastrar outro")
+        self.assertEqual(self.esperar_aviso("Lido"), "Lido: quantos, observação. Confira e salve.")
+        self.assertEqual(self.pg.input_value("#fben-total"), "10")
+        self.assertEqual(self.pg.input_value("#fben-obs"), "com 1 acompanhante")
+        self.assertEqual(len(self.dados()["beneficios"]), 1, "nada salvo antes do Salvar")
+        self.clicar('#folhas [data-a="fben-salvar"]')
+        self.esperar()
+        b = self.dados()["beneficios"]
+        self.assertEqual(len(b), 1)
+        self.assertEqual((b[0]["id"], b[0]["total"], b[0]["desde"], len(b[0]["usos"])), ("bn-vip", 10, "2026-03-15", 2), "os usos e o desde ficam")
+        self.assertEqual(self.erros, [])
+
+    def test_saldo_lido_conta_de_hoje(self):
+        saldo = {"id": "bn-loja", "nome": "Saldo da loja de teste", "origem": "", "tipo": "saldo", "total": 40, "moeda": "BRL", "renova": "nunca",
+                 "desde": "2026-05-01", "usos": [{"id": "u9", "data": "2026-06-10", "qtd": 15}]}
+        self.abrir_ben([saldo])
+        self.clicar('#beneficios [data-a="ben-editar"]')
+        self.ler("Saldo de R$ 12,50 para usar")
+        self.assertEqual(self.esperar_aviso("Lido"), "Lido de Saldo: valor, desde hoje. Confira e salve.")
+        self.assertEqual(self.pg.input_value("#fben-total"), "12,5")
+        self.assertEqual(self.pg.input_value("#fben-nome"), "Saldo da loja de teste", "o nome fica")
+        self.clicar('#folhas [data-a="fben-salvar"]')
+        self.esperar()
+        b = self.dados()["beneficios"][0]
+        self.assertEqual((b["total"], b["desde"]), (12.5, "2026-11-02"))
+        self.assertEqual(self.js("T.cicloBeneficio(T.S.d.beneficios[0]).restante"), 12.5, "o que resta é o lido")
+
+    def test_vantagem_lida_nao_apaga_o_total(self):
+        self.abrir_ben([VIP])
+        self.clicar('#beneficios [data-a="ben-editar"]')
+        self.ler("Acesso à sala VIP")
+        self.assertEqual(self.esperar_aviso("Nada"), "Nada novo nessa leitura.")
+        self.assertEqual(self.pg.input_value("#fben-total"), "6")
+        self.assertEqual(self.folha(), "Editar benefício")
+
+    def test_nada_lido_fica_na_leitura(self):
+        self.abrir_ben([VIP])
+        self.clicar('#beneficios [data-a="ben-editar"]')
+        self.ler("Próximo nível: Ouro, a partir de R$ 250 mil investidos")
+        self.assertEqual(self.folha(), "Colar mensagem")
+        self.assertIn("A IA não achou um benefício nessa leitura.", self.folha_texto())
+
+    def test_o_novo_benefício_continua_cadastrando(self):
+        self.abrir_ben([VIP])
+        self.clicar('#beneficios [data-a="ben-novo"]')
+        self.ler("2 acessos à sala VIP por ano")
+        self.assertEqual(self.folha(), "Benefícios encontrados", "no Novo benefício, a lista para cadastrar")
+
+    def test_milhas_campos_que_fecham(self):
+        """O dono, com o print das milhas (Saldo, Nível, Próximo nível, Conta, Pede, Você tem): "também deve ficar retraivel"."""
+        mil = {"id": "bn-mil", "tipo": "milhas", "nome": "Voa Teste", "pessoa": "Ana", "origem": "", "saldo": 12300, "saldo_em": "2026-10-01",
+               "nivel": "Prata", "proximo": {"nivel": "Ouro", "pede": 25000, "tem": 3200, "unidade": "milhas"}, "usos": []}
+        self.abrir_ben([mil])
+        self.clicar('#beneficios [data-a="ben-editar"]')
+        for nome, val in [("Saldo e nível", "· 12.300 milhas, Prata"), ("Próximo nível", "· Ouro, pede 25.000, tem 3.200")]:
+            sel = f'#folhas .dobra-c[data-dobra="c:{nome}"]'
+            self.assertEqual(self.conta(sel), 1, nome)
+            self.clicar(sel + " > .lbl")
+            self.assertTrue(self.js(f"document.querySelector('{sel}').classList.contains('shut')"), nome)
+            self.assertEqual(self.texto(sel + " > .lbl > .fl-val"), val)
+            self.assertFalse(self.js(f"document.querySelector('{sel} #fben-saldo, {sel} #fben-pede')?.offsetParent"), "fechado, os campos somem")
+        self.clicar('#folhas .dobra-c[data-dobra="c:Saldo e nível"] > .lbl')
+        self.preencher("#fben-saldo", "9.000")
+        self.clicar('#folhas .dobra-c[data-dobra="c:Saldo e nível"] > .lbl')
+        self.assertEqual(self.texto('#folhas .dobra-c[data-dobra="c:Saldo e nível"] > .lbl > .fl-val'), "· 9.000 milhas, Prata", "o que foi escrito")
         self.assertEqual(self.erros, [])

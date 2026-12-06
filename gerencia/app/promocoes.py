@@ -213,24 +213,30 @@ def prompt(serv, t):
 
 
 # 1.70.0: a página não abriu (o site recusa o app) ou não trouxe o preço em reais (só aparece no navegador, depois dos
-# scripts): a IA busca na web, no site oficial. Fica só o que tem o preço em reais no trecho e a fonte no site do serviço.
-PROMPT_BUSCA = """Use a busca na web agora. Procure no site oficial de {nome} no Brasil ({url} ou outra página do mesmo
-site) os preços em reais das assinaturas de {nome}, como estão hoje.
+# scripts): a IA busca na web. 1.143.0 (o dono, com a resposta de uma conversa com a IA sobre uma assinatura de jogos e o app dizendo
+# "nem a busca da IA achou o preço por mês": a mesma pergunta do 1.141.0, "se você encontra aqui, pq não encontra dentro do
+# APP?"): primeiro o site oficial e, sem o preço lá (o site que só mostra no navegador), as outras páginas de hoje
+# (notícias, lojas, operadoras); cada preço com a página dele, que o app abre para conferir (o servidor, promo_busca).
+PROMPT_BUSCA = """Use a busca na web agora. Procure os preços em reais das assinaturas de {nome} no Brasil, como estão hoje:
+primeiro no site oficial ({url} ou outra página do mesmo site); se lá o preço não aparecer, em outras páginas atuais
+(notícias desta semana, lojas, operadoras, comparadores).
 Responda só com JSON válido, sem texto antes ou depois:
-{{"fonte": "o endereço da página oficial onde você viu os preços",
- "planos": [{{"plano": "nome do plano", "mensal": 29.9, "trecho": "..."}}],
+{{"fonte": "o endereço da página oficial, se você abriu uma",
+ "planos": [{{"plano": "nome do plano", "mensal": 29.9, "fonte": "o endereço da página onde você viu", "trecho": "..."}}],
  "promocoes": [{{"plano": "nome do plano", "preco": 9.9, "total": 0, "meses": 3, "depois": 29.9, "ate": "AAAA-MM-DD",
-   "quem": "para quem vale, curto", "trecho": "..."}}]}}
+   "quem": "para quem vale, curto", "fonte": "o endereço da página onde você viu", "trecho": "..."}}]}}
 Regras:
-- Só o site oficial de {nome}: nada de notícias, lojas, cupons ou comparadores. Só preços em reais (R$), nunca de memória.
+- Só preços em reais (R$) que você viu hoje numa página, nunca de memória; o site oficial vale mais que as outras.
 - planos: o preço de sempre de cada plano pago mês a mês (o número escrito; não calcule).
-- promocoes: só preços promocionais por tempo limitado: os primeiros meses mais baratos, um desconto até uma data, Black
-  Friday. O plano anual ou semestral de sempre não é promoção, nem teste grátis.
+- promocoes: só preços promocionais por tempo limitado que valem hoje: os primeiros meses mais baratos, um desconto até
+  uma data, Black Friday. Uma promoção que já acabou não entra. O plano anual ou semestral de sempre não é promoção, nem
+  teste grátis.
 - preco: o preço por mês na promoção, como está escrito; se a página só escrever o total, deixe 0 e ponha o total em "total".
 - meses, depois, ate e quem: como estão escritos (senão 0 ou "").
+- fonte: o endereço completo (https) da página de cada preço, como está no navegador.
 - trecho: copie exatamente o pedaço da página com o preço em reais (até 160 caracteres), com as palavras em volta
   (como "oferta por tempo limitado" ou "até 30/11").
-Se não conseguir buscar na web, responda {{"erro": "sem_busca"}}. Sem preço em reais no site oficial, "planos": [] e
+Se não conseguir buscar na web, responda {{"erro": "sem_busca"}}. Sem preço em reais em nenhuma página, "planos": [] e
 "promocoes": []."""
 
 
@@ -254,20 +260,66 @@ def fonte_oficial(serv, fonte):
     return u.scheme == "https" and bool(base) and (host == base or host.endswith("." + base))
 
 
-def limpar_busca(parsed, serv, hoje=None, antes=None):
-    """O que a busca da IA achou: sem a fonte no site do serviço, nada; os trechos sem R$, fora; o resto com as mesmas
-    regras da página (o número no trecho, por tempo limitado, mais barata), com os trechos fazendo as vezes da página.
-    Devolve ({planos, promocoes}, recusados, fonte)."""
+def limpar_busca(parsed, serv, hoje=None, antes=None, so_https=True):
+    """O que a busca da IA achou. Cada plano e cada promoção com a página dele (a "fonte" de cada um, ou a de cima): os
+    trechos sem R$ ou sem uma página https ficam fora; o resto com as mesmas regras da página (o número no trecho, por
+    tempo limitado, mais barata), com os trechos de cada página fazendo as vezes dela. 1.143.0: o que veio de fora do site
+    do serviço (uma notícia, uma loja) fica, com "onde" (o site) e "fonte" (a página, que o servidor abre para conferir o
+    preço). Devolve ({planos, promocoes}, recusados, fonte): a fonte do site oficial, se houver, senão a primeira."""
     p = parsed if isinstance(parsed, dict) else {}
-    fonte = str(p.get("fonte") or "").strip()[:300]
-    if not fonte_oficial(serv, fonte):
-        return {"planos": [], "promocoes": []}, len(p.get("planos") or []) + len(p.get("promocoes") or []), ""
-    com_rs = lambda L: [x for x in (L if isinstance(L, list) else [])[:16] if isinstance(x, dict) and _PRECO_BR.search(str(x.get("trecho") or ""))]  # noqa: E731
-    planos, promos = com_rs(p.get("planos")), com_rs(p.get("promocoes"))
-    texto = "\n\n".join(_linha(x.get("trecho"), 200) for x in planos + promos)  # uma linha cada, separadas
-    lido, recusados = limpar({"planos": planos, "promocoes": promos}, texto, hoje, antes)
-    sem_rs = len(p.get("planos") or []) + len(p.get("promocoes") or []) - len(planos) - len(promos)
-    return lido, recusados + max(0, sem_rs), fonte
+    topo = str(p.get("fonte") or "").strip()[:300]
+    por, recusados = {}, 0
+    for k in ("planos", "promocoes"):
+        for x in (p.get(k) if isinstance(p.get(k), list) else [])[:16]:
+            if not isinstance(x, dict):
+                continue
+            f = str(x.get("fonte") or topo).strip()[:300]
+            u = urllib.parse.urlparse(f)
+            if u.scheme not in (("https",) if so_https else ("https", "http")) or not u.hostname or not _PRECO_BR.search(str(x.get("trecho") or "")):
+                recusados += 1
+                continue
+            por.setdefault(f, {"planos": [], "promocoes": []})[k].append(x)
+    out = {"planos": [], "promocoes": []}
+    fontes = sorted(por, key=lambda f: not fonte_oficial(serv, f))  # o site oficial primeiro: os planos dele valem
+    for f in fontes:
+        grupo = por[f]
+        texto = "\n\n".join(_linha(x.get("trecho"), 200) for x in grupo["planos"] + grupo["promocoes"])  # uma linha cada
+        ref = dict(antes or {})
+        ref.update({assinaturas.normal(y["plano"]): y["mensal"] for y in out["planos"]})
+        lido, rec = limpar(grupo, texto, hoje, ref)
+        recusados += rec
+        host = urllib.parse.urlparse(f).hostname or ""
+        de_fora = {} if fonte_oficial(serv, f) else {"onde": host if re.fullmatch(r"[\d.]+", host) else _dominio(f) or host, "fonte": f}
+        for y in lido["planos"]:
+            if all(assinaturas.normal(y["plano"]) != assinaturas.normal(z["plano"]) for z in out["planos"]):
+                out["planos"].append({**y, **de_fora})
+        vistos = {(assinaturas.normal(z["plano"]), z["preco"], z["meses"]) for z in out["promocoes"]}
+        out["promocoes"] += [{**y, **de_fora} for y in lido["promocoes"] if (assinaturas.normal(y["plano"]), y["preco"], y["meses"]) not in vistos]
+    oficial = next((f for f in fontes if fonte_oficial(serv, f)), fontes[0] if fontes else "")
+    return out, recusados, oficial
+
+
+def conferir_de_fora(lido, paginas, serv):
+    """1.143.0: o que a busca achou fora do site oficial, conferido nas páginas abertas (paginas: {fonte: (endereço final,
+    texto) ou None, quando não abriu}). A página que abre e não tem o preço em reais sai; a que redireciona para o site
+    do serviço vira dele (sem o onde); a que não abre fica, com o trecho que a IA copiou. Devolve (lido, quantos saíram)."""
+    fora = 0
+
+    def vale(x, valor):
+        nonlocal fora
+        pg = paginas.get(x.get("fonte")) if x.get("onde") else None
+        if not pg:
+            return x
+        final, texto = pg
+        if not _trecho_preco(valor, texto):
+            fora += 1
+            return None
+        if fonte_oficial(serv, final):
+            return {k: v for k, v in x.items() if k not in ("onde", "fonte")}
+        return x
+    planos = [y for y in (vale(x, x["mensal"]) for x in lido["planos"]) if y]
+    promos = [y for y in (vale(x, x["preco"]) for x in lido["promocoes"]) if y]
+    return {"planos": planos, "promocoes": promos}, fora
 
 
 # 1.136.0 (o dono, com a promoção da Disney+ no Omelete Shop: "o app passa a aceitar promoção de parceiro… mostrando onde

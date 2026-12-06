@@ -44,7 +44,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.142.0"
+VERSAO = "1.143.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -907,6 +907,59 @@ def _brl_sinal(v):
     return ("−" if v < 0 else "") + calc.fmt_brl(abs(v))
 
 
+# as cores do PDF (sempre claro): o texto, o cinza, as linhas e o fundo do cartão
+PDF_TXT, PDF_MUT, PDF_LIN, PDF_LIN2 = (0.08, 0.10, 0.13), (0.36, 0.40, 0.45), (0.85, 0.87, 0.90), (0.92, 0.93, 0.95)
+
+
+def _pdf_cartao(doc, M, W, COR, titulo, linha):
+    """O alto da primeira página dos relatórios (o dos apps, como no ResolvIA): o cartão com a faixa na cor do app, o
+    ícone, Gerenc IA · finanças, o título e a linha de baixo (a contagem e quando). Devolve onde o resto começa."""
+    t0, TXT, MUT = 32, PDF_TXT, PDF_MUT
+    doc.retangulo(M, t0, W, 88, borda=PDF_LIN, fundo=pdf.cor_rgb("#f6f7f9"), raio=10)
+    doc.retangulo(M, t0, 5, 88, fundo=COR)
+    _icone_pdf(doc, M + 18, t0 + 18, 52, COR)
+    tx = M + 84
+    doc.texto(tx, t0 + 24, "Gerenc", 15, True, TXT)
+    w1 = pdf.largura("Gerenc", 15, True)
+    doc.texto(tx + w1, t0 + 24, "IA", 15, True, COR)
+    w2 = pdf.largura("IA", 15, True)
+    doc.texto(tx + w1 + w2 + 6, t0 + 24, "· finanças", 10, False, MUT)
+    doc.texto(tx, t0 + 52, titulo, 22, True, TXT)
+    doc.texto(tx, t0 + 72, pdf.cortar(linha, W - 100, 10), 10, False, MUT)
+    return t0 + 88 + 14
+
+
+def _pdf_pe(doc, M, DIR, COR):
+    """O pé de cada página dos relatórios."""
+    TXT, MUT, LIN = PDF_TXT, PDF_MUT, PDF_LIN
+    # no pé de cada página: a marca da CorrerIA Code como no Mais › Sobre (a mesma do ResolvIA e do InventarIA), com uma
+    # linha em cima e, com mais de uma página, o número dela
+    n = len(doc.paginas)
+    oque = "DESENVOLVIMENTO DE SOFTWARES"
+    bloco = 16 + 8 + max(pdf.largura("CorrerIA Code", 10.5, True), pdf.largura(oque, 6, True) + 0.9 * (len(oque) - 1))
+    ang = math.radians(-8)
+    for k in range(n):
+        doc.ir_para(k)
+        fy = doc.altura_pagina - 30
+        doc.linha(M, fy - 16, DIR, fy - 16, LIN, 0.8)
+        bx = doc.largura_pagina / 2 - bloco / 2
+        cx, cy = bx + 8, fy + 1
+
+        def gira(px, py):
+            return (cx + px * math.cos(ang) - py * math.sin(ang), cy + px * math.sin(ang) + py * math.cos(ang))
+        quadrado = [gira(ox + 4 * math.cos(math.radians(ini + j * 15)), oy + 4 * math.sin(math.radians(ini + j * 15)))
+                    for ox, oy, ini in ((4, 4, 0), (-4, 4, 90), (-4, -4, 180), (4, -4, 270)) for j in range(7)]
+        doc.poligono(quadrado, COR)
+        doc.poligono([gira((x - 12) * 0.46, (y - 12) * 0.46) for x, y in RAIO], (0.04, 0.06, 0.08))
+        tx = bx + 24
+        doc.texto(tx, fy, "Correr", 10.5, True, TXT)
+        doc.texto(tx + pdf.largura("Correr", 10.5, True), fy, "IA", 10.5, True, COR)
+        doc.texto(tx + pdf.largura("CorrerIA", 10.5, True), fy, " Code", 10.5, True, TXT)
+        doc.texto(tx, fy + 9, oque, 6, True, MUT, espaco=0.9)
+        if n > 1:
+            doc.texto(DIR, fy + 4, f"página {k + 1} de {n}", 8, False, MUT, "direita")
+
+
 def gerar_relatorio_pdf(d, quem="todos", inventario=None, detalhar=False, usuario=""):
     """O mesmo relatório em PDF (A4 deitada, sempre claro), para baixar e compartilhar: o cabeçalho dos relatórios dos
     apps (o ícone, GerencIA, o título, a contagem e quando, como no ResolvIA), o resumo, os investimentos e os bens (com
@@ -931,19 +984,7 @@ def gerar_relatorio_pdf(d, quem="todos", inventario=None, detalhar=False, usuari
     def topo(primeira=False, continua=None):
         """O alto da página: na primeira, o cartão com o app (como no ResolvIA); nas outras, uma linha com o nome."""
         if primeira:
-            t0 = 32
-            doc.retangulo(M, t0, W, 88, borda=LIN, fundo=CARTAO, raio=10)
-            doc.retangulo(M, t0, 5, 88, fundo=COR)
-            _icone_pdf(doc, M + 18, t0 + 18, 52, COR)
-            tx = M + 84
-            doc.texto(tx, t0 + 24, "Gerenc", 15, True, TXT)
-            w1 = pdf.largura("Gerenc", 15, True)
-            doc.texto(tx + w1, t0 + 24, "IA", 15, True, COR)
-            w2 = pdf.largura("IA", 15, True)
-            doc.texto(tx + w1 + w2 + 6, t0 + 24, "· finanças", 10, False, MUT)
-            doc.texto(tx, t0 + 52, "Relatório de patrimônio", 22, True, TXT)
-            doc.texto(tx, t0 + 72, f"{FILTRO_SUB[r['quem']]}{_contagem(r)} · {r['gerado']}", 10, False, MUT)
-            y[0] = t0 + 88 + 14
+            y[0] = _pdf_cartao(doc, M, W, COR, "Relatório de patrimônio", f"{FILTRO_SUB[r['quem']]}{_contagem(r)} · {r['gerado']}")
             return
         doc.texto(M, 42, "Relatório de patrimônio · GerencIA", 9, False, MUT)
         y[0] = 68
@@ -1042,32 +1083,413 @@ def gerar_relatorio_pdf(d, quem="todos", inventario=None, detalhar=False, usuari
     for t in linhas:
         doc.texto(M, y[0], t, 8, False, MUT)
         y[0] += 11
-    # no pé de cada página: a marca da CorrerIA Code como no Mais › Sobre (a mesma do ResolvIA e do InventarIA), com uma
-    # linha em cima e, com mais de uma página, o número dela
-    n = len(doc.paginas)
-    oque = "DESENVOLVIMENTO DE SOFTWARES"
-    bloco = 16 + 8 + max(pdf.largura("CorrerIA Code", 10.5, True), pdf.largura(oque, 6, True) + 0.9 * (len(oque) - 1))
-    ang = math.radians(-8)
-    for k in range(n):
-        doc.ir_para(k)
-        fy = doc.altura_pagina - 30
-        doc.linha(M, fy - 16, DIR, fy - 16, LIN, 0.8)
-        bx = doc.largura_pagina / 2 - bloco / 2
-        cx, cy = bx + 8, fy + 1
+    _pdf_pe(doc, M, DIR, COR)
+    return doc.bytes()
 
-        def gira(px, py):
-            return (cx + px * math.cos(ang) - py * math.sin(ang), cy + px * math.sin(ang) + py * math.cos(ang))
-        quadrado = [gira(ox + 4 * math.cos(math.radians(ini + j * 15)), oy + 4 * math.sin(math.radians(ini + j * 15)))
-                    for ox, oy, ini in ((4, 4, 0), (-4, 4, 90), (-4, -4, 180), (4, -4, 270)) for j in range(7)]
-        doc.poligono(quadrado, COR)
-        doc.poligono([gira((x - 12) * 0.46, (y - 12) * 0.46) for x, y in RAIO], (0.04, 0.06, 0.08))
-        tx = bx + 24
-        doc.texto(tx, fy, "Correr", 10.5, True, TXT)
-        doc.texto(tx + pdf.largura("Correr", 10.5, True), fy, "IA", 10.5, True, COR)
-        doc.texto(tx + pdf.largura("CorrerIA", 10.5, True), fy, " Code", 10.5, True, TXT)
-        doc.texto(tx, fy + 9, oque, 6, True, MUT, espaco=0.9)
-        if n > 1:
-            doc.texto(DIR, fy + 4, f"página {k + 1} de {n}", 8, False, MUT, "direita")
+
+# ---------------------------------------------------------------- relatório de oportunidades e benefícios
+# 1.143.0 (o dono: "do mesmo jeito que temos o relatório de patrimonio, quero um relatório de oportunidades e
+# beneficios"): o que vem de Mais › Benefícios (os benefícios com o que resta, as milhas e o Para ganhar mais) e das
+# Oportunidades (as taxas do Tesouro e dos bancos, as assinaturas em promoção e as dicas de economia), numa página e no
+# PDF, com o cabeçalho, os números e a marca dos relatórios dos apps.
+MOSTRAR_OB = {"tudo": "Tudo", "beneficios": "Benefícios", "oportunidades": "Oportunidades"}
+SUB_OB = {"tudo": "", "beneficios": "Só os benefícios · ", "oportunidades": "Só as oportunidades · "}
+NOME_GRUPO_OB = {"pos": "Pós-fixado", "pre": "Prefixado", "ipca": "IPCA+"}
+IC_GRUPO_OB = {"pos": "percent", "pre": "calendar", "ipca": "trend"}
+MAX_OFERTAS_OB = 12  # de cada família, as melhores
+MSG_SEM_META_OB = {"origem": "Diga de onde vem", "cartao": "A conta não tem esse cartão", "faturas": "Sem gastos nos últimos 3 meses"}
+
+
+def nome_relatorio_ob(mostrar):
+    """oportunidades-AAAA-MM-DD.pdf (tudo) ou com -beneficios / -oportunidades; outra coisa no pedido vale como tudo."""
+    return f"oportunidades-{date.today().isoformat()}" + (f"-{mostrar}" if mostrar in ("beneficios", "oportunidades") else "") + ".pdf"
+
+
+def insumos_ob(d):
+    """O que o relatório lê fora do gerencia.json, como a tela: as oportunidades de investimento de agora, avaliadas, o
+    dia das taxas do Tesouro, as assinaturas em promoção e as dicas de economia (essas duas, só com a IA ligada)."""
+    c = oport_ler()
+    ia = ia_ligada(d)
+    return {"avaliadas": oportunidades.avaliar(oport_todas(d, c), d), "tesouro_dia": str((c.get("tesouro") or {}).get("dia") or ""),
+            "promos": (promos_estado(d, disparar=False).get("promocoes") or []) if promos_on(d) else [],
+            "dicas": dicas_que_valem(d) if ia and d["ajustes"].get("dicas") is not False else [], "ia": ia}
+
+
+def _data_br(s):
+    x = calc.parse_data(s)
+    return x.strftime("%d/%m/%Y") if x else ""
+
+
+def _qtd_ben(b, v):
+    """10 · R$ 50 · US$ 12,50: o que um benefício tem (o qtdBen do app.js)."""
+    if b.get("tipo") == "saldo":
+        t = calc.fmt_num(v, 2)
+        return f"{'US$' if b.get('moeda') == 'USD' else 'R$'} {t[:-3] if t.endswith(',00') else t}"
+    return calc.fmt_num(v, 0)
+
+
+def _nome_milhas(b):
+    return str(b.get("nome") or "Milhas") + (f" · {b['pessoa']}" if b.get("pessoa") else "")
+
+
+def _cond_meta(m, p, mil):
+    """Como se ganha (o condMeta do app.js)."""
+    if m.get("tipo") == "investido":
+        cart = calc.nome_cartoes(m.get("cartoes")) if m.get("cartoes") else ""
+        return f"com {calc.fmt_brl(p['pede'], 0)} investidos" + (f" · {cart}" if cart else "")
+    if m.get("tipo") == "gasto":
+        return f"gastando {calc.fmt_brl(p['pede'], 0)} por mês {calc.no_cartoes(m.get('cartoes'))}".strip()
+    if m.get("tipo") == "milhas":
+        pr = calc.milhas_de(mil, None)["proximo"] if mil else None
+        return f"com {calc.fmt_num(p['pede'], 0)} {pr['unidade'] if pr else 'milhas'} qualificáveis"
+    return f"{(str(m.get('plano') or '') + ' ').lstrip()}por {calc.fmt_brl(p['pede'])} por mês"
+
+
+def dados_relatorio_ob(d, mostrar="tudo", agora=None, insumos=None):
+    """O que vai no Relatório de oportunidades e benefícios (na página e no PDF). mostrar: tudo, beneficios ou
+    oportunidades. insumos: o que insumos_ob lê (nos testes, à mão). Cada seção tem quatro colunas: o nome (com uma linha
+    embaixo), duas no meio e o valor à direita; pct desenha a barra (o que já foi usado, o que já tem)."""
+    mostrar = mostrar if mostrar in MOSTRAR_OB else "tudo"
+    agora = agora or datetime.now()
+    hoje = agora.date()
+    ins = insumos if insumos is not None else insumos_ob(d)
+    ben, opo = mostrar in ("tudo", "beneficios"), mostrar in ("tudo", "oportunidades")
+    secoes, resumo, notas, conta = [], [], [], []
+    bs = [b for b in d.get("beneficios") or [] if isinstance(b, dict)]
+    mil = [b for b in bs if b.get("tipo") == "milhas"]
+    if ben:
+        def encerrado(b):
+            return calc.ciclo_beneficio(b, hoje)["vencido"] or (bool(b.get("origem")) and not calc.origem_beneficio(b, d, hoje)["ativa"])
+        valendo = [b for b in bs if b.get("tipo") != "milhas" and not encerrado(b)]
+        fora = sum(1 for b in bs if b.get("tipo") != "milhas" and encerrado(b))
+        linhas, saldo = [], 0.0
+        for b in valendo:
+            c, o = calc.ciclo_beneficio(b, hoje), calc.origem_beneficio(b, d, hoje)
+            total = calc.num(b.get("total"))
+            conta_b = c["restante"] is not None
+            quando = (f"renova em {_data_br(c['fim'])}" if b.get("renova") in ("mes", "ano") and c.get("fim")
+                      else f"vale até {_data_br(c['ate'])}" if c.get("ate") else "")
+            per = " ".join(x for x in (_qtd_ben(b, total), {"mes": "por mês", "ano": "por ano"}.get(b.get("renova"), "")) if x) if conta_b else "Vantagem"
+            if b.get("tipo") == "saldo" and b.get("moeda", "BRL") != "USD":
+                saldo += c["restante"] or 0
+            linhas.append({"nome": str(b.get("nome") or ""), "sub": " ".join(str(b.get("descricao") or "").split())[:160],
+                           "c1": o["nome"] or "Sem origem", "c2": " · ".join(x for x in (per, quando) if x),
+                           "valor": ("restam " + _qtd_ben(b, c["restante"]) if c["restante"] > 0 else "acabou") if conta_b else "Vantagem",
+                           "valor_sub": f"de {_qtd_ben(b, total)}" if conta_b else "",
+                           "pct": min(100.0, c["usado"] / total * 100) if conta_b and total > 0 else None, "_o": o["nome"] or "~"})
+        linhas.sort(key=lambda l: (calc._sem_acento(l.pop("_o")), calc._sem_acento(l["nome"])))
+        if linhas:
+            secoes.append({"titulo": "Benefícios", "ic": "gift", "total": str(len(linhas)),
+                           "colunas": ["Benefício", "De onde", "Período", "O que resta"], "linhas": linhas})
+        if valendo:
+            resumo.append(("Benefícios", str(len(valendo))))
+            conta.append(f"{len(valendo)} {'benefício' if len(valendo) == 1 else 'benefícios'}")
+        if saldo > 0:
+            resumo.append(("Saldo para usar", calc.fmt_brl(saldo)))
+        if fora:
+            notas.append(f"{fora} {'benefício encerrado ficou' if fora == 1 else 'benefícios encerrados ficaram'} de fora: {'vencido' if fora == 1 else 'vencidos'}, de um fixo que acabou ou de uma conta que saiu.")
+        if linhas:
+            notas.append("Benefícios: o que resta no período de agora; a barra mostra o que já foi usado.")
+        if mil:
+            lm, soma = [], 0
+            for b in mil:
+                m = calc.milhas_de(b, hoje)
+                soma += m["saldo"]
+                pr = m["proximo"]
+                lm.append({"nome": _nome_milhas(b), "sub": (f"{pr['nivel']}: já dá" if pr["ja"] else f"{pr['nivel']}: faltam {calc.fmt_num(pr['falta'], 0)} {pr['unidade']}") if pr else "",
+                           "c1": str(b.get("nivel") or "") or "—",
+                           "c2": f"{calc.fmt_num(m['vence']['qtd'], 0)} em {_data_br(m['vence']['data'])}" if m["vence"] else "—",
+                           "valor": calc.fmt_num(m["saldo"], 0), "valor_sub": "milhas", "pct": pr["pct"] if pr else None})
+            secoes.append({"titulo": "Milhas", "ic": "plane", "total": f"{calc.fmt_num(soma, 0)} milhas",
+                           "colunas": ["Programa", "Nível", "Vencem", "Saldo"], "linhas": lm})
+            resumo.append(("Milhas", calc.fmt_num(soma, 0)))
+            conta.append(f"{len(mil)} {'programa' if len(mil) == 1 else 'programas'} de milhas")
+        metas = [m for m in d.get("metas") or [] if isinstance(m, dict)] + calc.metas_conta(d) + calc.metas_milhas(d, hoje)
+        if metas:
+            por_id = {b.get("id"): b for b in mil}
+            ps = [(m, calc.progresso_meta(m, d, hoje)) for m in metas]
+            ps.sort(key=lambda x: (2 if x[1]["ja"] else 1 if x[1]["sem"] else 0, -(x[1]["pct"] or 0), x[1]["falta"] or 0))
+            lt = []
+            for m, p in ps:
+                mb = por_id.get(m.get("milhas")) if m.get("tipo") == "milhas" else None
+                pede_milhas = m.get("tipo") == "milhas"
+                tem = (f"tem {calc.fmt_num(p['tem'] or 0, 0)}" if pede_milhas else f"média {calc.fmt_brl(p['tem'] or 0, 0)}" if m.get("tipo") == "gasto"
+                       else "" if m.get("tipo") == "plano" else f"tem {calc.fmt_brl(p['tem'] or 0, 0)}")
+                valor = ("Sem como saber" if p["sem"] else "Já dá" if p["ja"]
+                         else f"+{calc.fmt_brl(p['falta'])} por mês" if m.get("tipo") == "plano"
+                         else f"faltam {calc.fmt_num(p['falta'], 0)}" if pede_milhas else f"faltam {calc.fmt_brl(p['falta'], 0)}")
+                lt.append({"nome": ("Nível " if m.get("nivel") or pede_milhas else "") + str(m.get("ganha") or ""), "sub": _cond_meta(m, p, mb),
+                           "c1": _nome_milhas(mb) if mb else calc.origem_beneficio(m, d, hoje)["nome"] or "Sem origem",
+                           "c2": "", "valor": valor, "valor_sub": MSG_SEM_META_OB.get(p["sem"], "") if p["sem"] else tem,
+                           "pct": p["pct"] if p["tem"] is not None and m.get("tipo") != "plano" and not p["sem"] else None, "ja": bool(p["ja"])})
+            ja = sum(1 for _, p in ps if p["ja"])
+            secoes.append({"titulo": "Para ganhar mais", "ic": "trend", "total": f"{ja} de {len(ps)} já dão" if ja else str(len(ps)),
+                           "colunas": ["O que ganha", "De onde", "", "Situação"], "linhas": lt})
+            resumo.append(("Metas que já dão", f"{ja} de {len(ps)}"))
+            conta.append(f"{len(ps)} {'meta' if len(ps) == 1 else 'metas'}")
+    if opo:
+        ind, aj = d.get("indices") or {}, d.get("ajustes") or {}
+        simular = calc.num(aj.get("op_simular")) or 10000
+        av = ins.get("avaliadas") or []
+        passam = 0
+        for g in ("pos", "pre", "ipca"):
+            lista = [x for x in av if x["eq"]["grupo"] == g][:MAX_OFERTAS_OB]
+            if not lista:
+                continue
+            lo = []
+            for x in lista:
+                eq, m = x["eq"], x.get("meus")
+                onde = ("Tesouro Direto" if x.get("origem") == "tesouro" else f"{x.get('banco') or ''} · vista em {x.get('fonte') or ''}".strip(" ·")
+                        if x.get("origem") == "busca" else str(x.get("fonte") or ""))
+                extra = (f"como CDB de {oportunidades.valor_txt(g, eq['valor'])}" if x.get("isento")
+                         else oportunidades.valor_txt("pos", eq["valor"]) if x.get("indexador") in ("selic_mais", "cdi_mais") else "")
+                ganho = calc.rende_um_ano(g, eq["valor"], simular, ind)
+                dif = ganho - calc.rende_um_ano(g, m["melhor"]["valor"], simular, ind) if m else 0
+                passa = x.get("passa")
+                passam += 1 if passa else 0
+                lo.append({"nome": str(x.get("nome") or ""), "sub": " · ".join(t for t in (onde, f"vence {_data_br(x['vencimento'])}" if x.get("vencimento") else "",
+                                                                                     "liquidez diária" if x.get("origem") != "tesouro" and x.get("liquidez") == "diaria" else "",
+                                                                                     str(x.get("condicao") or "")) if t),
+                           "c1": oportunidades.taxa_txt(x), "c2": extra, "valor": f"+{calc.fmt_brl(ganho, 0)}",
+                           "valor_sub": (f"{calc.fmt_brl(abs(dif), 0)} {'a mais' if dif > 0 else 'a menos'} que o seu melhor" if m and abs(dif) >= 1 else ""),
+                           "tag": ("No alvo" if passa == "alvo" else "Melhor que os seus" if passa == "meus" else ""), "pct": None})
+            n = sum(1 for x in av if x["eq"]["grupo"] == g)
+            secoes.append({"titulo": NOME_GRUPO_OB[g], "ic": IC_GRUPO_OB[g], "total": f"{n} {'oferta' if n == 1 else 'ofertas'}",
+                           "colunas": ["Oferta", "Taxa", "Equivale a", "Em 1 ano"], "linhas": lo})
+        if av:
+            resumo.append(("Investimentos no alvo", str(passam)))
+            conta.append(f"{len(av)} {'oferta' if len(av) == 1 else 'ofertas'} de investimento")
+            notas.append(f"Em 1 ano: quanto {calc.fmt_brl(simular, 0)} rendem em um ano, já sem o imposto de renda, com as taxas de hoje "
+                         f"(CDI {calc.fmt_pct(calc.num(ind.get('cdi')))}% a.a., IPCA {calc.fmt_pct(calc.num(ind.get('ipca')))}% em 12 meses)."
+                         + (f" Tesouro Direto: taxas de {_data_br(ins['tesouro_dia'])}." if ins.get("tesouro_dia") else "")
+                         + (f" De cada tipo, as {MAX_OFERTAS_OB} melhores." if any(sum(1 for x in av if x['eq']['grupo'] == g) > MAX_OFERTAS_OB for g in ("pos", "pre", "ipca")) else ""))
+        promos = ins.get("promos") or []
+        if promos:
+            lp = []
+            for x in promos:
+                meses = int(x.get("meses") or 0)
+                lp.append({"nome": str(x.get("nome") or ""), "sub": " · ".join(t for t in (str(x.get("plano") or ""), f"em {x['onde']}" if x.get("onde") else "",
+                                                                                     f"até {_data_br(x['ate'])}" if x.get("ate") else "") if t),
+                           "c1": f"por {meses} {'mês' if meses == 1 else 'meses'}" if meses else "—",
+                           "c2": f"{calc.fmt_brl(x['normal'])} por mês" if x.get("normal") else "",
+                           "valor": calc.fmt_brl(calc.num(x.get("preco"))), "valor_sub": "por mês", "pct": None})
+            secoes.append({"titulo": "Assinaturas em promoção", "ic": "percent", "total": str(len(lp)),
+                           "colunas": ["Assinatura", "Por quanto tempo", "Depois", "Preço"], "linhas": lp})
+            resumo.append(("Promoções", str(len(lp))))
+            conta.append(f"{len(lp)} {'promoção' if len(lp) == 1 else 'promoções'}")
+        dicas = ins.get("dicas") or []
+        if dicas:
+            ld = [{"nome": str(x.get("nome") or ""), "sub": f"preço conferido em {_data_br(str(x['conferido'])[:10])}" if x.get("conferido") else "",
+                   "c1": f"{calc.fmt_brl(calc.num(x.get('valor')))} por mês", "c2": f"{calc.fmt_brl(calc.num(x.get('preco_anual')))} por ano",
+                   "valor": calc.fmt_brl(calc.num(x.get("real")), 0), "valor_sub": "por ano", "pct": None} for x in dicas]
+            soma = sum(calc.num(x.get("real")) for x in dicas)
+            secoes.append({"titulo": "Dicas de economia", "ic": "wallet", "total": f"{calc.fmt_brl(soma, 0)} por ano",
+                           "colunas": ["Assinatura", "Paga hoje", "Plano anual", "Sobra"], "linhas": ld})
+            resumo.append(("Sobra com as dicas", f"{calc.fmt_brl(soma, 0)} por ano"))
+            notas.append("Dicas de economia: pagar o plano anual; a sobra já desconta o que o dinheiro renderia guardado.")
+        if not ins.get("ia"):
+            notas.append("Com a IA desligada, ficam de fora as ofertas dos bancos, as assinaturas em promoção e as dicas de economia.")
+    vazio = {"tudo": "Nenhum benefício nem oportunidade ainda.", "beneficios": "Nenhum benefício ainda.",
+             "oportunidades": "Nenhuma oportunidade agora."}[mostrar]
+    return {"mostrar": mostrar, "gerado": agora.strftime("%d/%m/%Y às %H:%M"), "secoes": secoes, "resumo": resumo,
+            "notas": notas, "contagem": " · ".join(conta), "cor": calc.cor_app(d["ajustes"]), "vazio": vazio}
+
+
+ICONES_REL.update({
+    "gift": '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+    "plane": '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
+    "percent": '<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
+    "calendar": '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    "wallet": '<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1V7Z"/><path d="M4 7V6a2 2 0 0 1 2-2h10"/>',
+})
+# o que só este relatório tem: a barra embaixo do nome, a etiqueta do que passa e, no celular, a 3ª coluna embaixo do nome
+CSS_OB = """.obar{display:block;height:6px;max-width:240px;margin-top:7px;border-radius:3px;background:var(--linha2);overflow:hidden}
+.obar i{display:block;height:100%;border-radius:3px;background:var(--a)}
+.otag{display:inline-block;margin-top:4px;padding:1px 8px;border-radius:99px;font-size:11.5px;font-weight:600;color:var(--fg);background:color-mix(in srgb,var(--a) 24%,transparent)}
+td.n small{white-space:normal}
+tr.ja td:first-child{opacity:.75}
+@media (max-width:600px){.ob .c1,.ob .c2{display:none}}"""
+
+
+def _parte_ob(r, e):
+    """As seções, as notas e a marca: o mesmo na página e na tela do app. No celular, as duas colunas do meio vão para
+    a linha embaixo do nome (.bm): fica o nome e o valor."""
+    partes = []
+    for s in r["secoes"]:
+        tem3 = any(l["c2"] for l in s["linhas"])
+        def meio(l):
+            t = " · ".join(x for x in (l["c1"], l["c2"]) if x and x != "—")
+            return f'<span class=bm>{" · " if l["sub"] and t else ""}{e(t)}</span>' if t else ""
+        linhas = "".join(
+            '<tr{}><td>{}{}{}</td><td class=c1>{}</td>{}<td class=n>{}{}{}</td></tr>'.format(
+                ' class=ja' if l.get("ja") else "", e(l["nome"]),
+                f'<small>{e(l["sub"])}{meio(l)}</small>' if l["sub"] or meio(l) else "",
+                f'<span class=obar aria-hidden=true><i style="width:{max(0.0, min(100.0, l["pct"])):.1f}%"></i></span>' if l.get("pct") is not None else "",
+                e(l["c1"]), f"<td class=c2>{e(l['c2'])}</td>" if tem3 else "", e(l["valor"]),
+                f'<small>{e(l["valor_sub"])}</small>' if l["valor_sub"] else "",
+                f'<span class=otag>{e(l["tag"])}</span>' if l.get("tag") else "")
+            for l in s["linhas"])
+        cab = f"<th>{e(s['colunas'][0])}</th><th class=c1>{e(s['colunas'][1])}</th>" + (f"<th class=c2>{e(s['colunas'][2])}</th>" if tem3 else "")
+        partes.append(f"<section><h2><span><span class=hic>{svg_rel(s['ic'])}</span>{e(s['titulo'])}</span><b>{e(s['total'])}</b></h2>"
+                      f"<table class=ob><thead><tr>{cab}<th class=n>{e(s['colunas'][3])}</th></tr></thead><tbody>{linhas}</tbody></table></section>")
+    if not r["secoes"]:
+        partes.append(f'<p class="vazio">{e(r["vazio"])}</p>')
+    notas = "".join(f"<p>{e(n)}</p>" for n in r["notas"])
+    return "".join(partes) + (f'\n<div class="notas">{notas}</div>' if notas else "") + f"\n{MARCA}"
+
+
+def gerar_relatorio_ob(d, tema=None, mostrar="tudo", parte=False, insumos=None):
+    """O Relatório de oportunidades e benefícios em HTML (como o gerar_relatorio): a página para ver, ou a parte que vai
+    dentro da tela do app (parte), com as escolhas em data-escolhas."""
+    tema = tema if tema in ("claro", "escuro") else d["ajustes"].get("tema") if d["ajustes"].get("tema") in ("claro", "escuro") else None
+    r = dados_relatorio_ob(d, mostrar, insumos=insumos)
+    e = html.escape
+    q_tema = f"&tema={tema}" if tema else ""
+    resumo = "".join(f"<div><span>{e(n)}</span><b>{e(v)}</b></div>" for n, v in r["resumo"])
+    cabecalho = (f'<header class="cab">{ICONE_SVG}<div><div class="app"><span class="wm">Gerenc<b>IA</b></span> · finanças</div>'
+                 f'<h1>Relatório de oportunidades e benefícios</h1><p>{SUB_OB[r["mostrar"]]}{e(r["contagem"]) + " · " if r["contagem"] else ""}{r["gerado"]}</p></div></header>')
+    claro = "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--seg:#e9edf1"
+    escuro = "--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051;--seg:#0b0f14"
+    corpo = cabecalho + (f'\n<div class="resumo">{resumo}</div>' if resumo else "") + "\n" + _parte_ob(r, e)
+    if parte:
+        escolhas = {"mostrar": r["mostrar"], "pdf": nome_relatorio_ob(r["mostrar"])}
+        return (f'<style>:host{{display:block;--a:{r["cor"]};{escuro if tema == "escuro" else claro};color:var(--fg);'
+                f'font:15px/1.45 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}}\n*{{box-sizing:border-box}}\nmain{{display:block}}\n'
+                f'{CSS_RELATORIO}\n{CSS_OB}</style><main class="relatorio" data-escolhas="{e(json.dumps(escolhas, ensure_ascii=False))}">'
+                f'{corpo}\n</main>').encode("utf-8")
+    filtro = "".join(f'<a href="relatorio-oportunidades?mostrar={k}{q_tema}" onclick="location.replace(this.href);return false"'
+                     f'{" class=on aria-current=page" if k == r["mostrar"] else ""}>{n}</a>' for k, n in MOSTRAR_OB.items())
+    script_tema = "" if tema else """<script>try{var h=parent!==window?parent.document.querySelector('home-assistant'):null,m=h&&h.hass&&h.hass.themes?h.hass.themes.darkMode:null;
+if(typeof m==='boolean')document.documentElement.setAttribute('data-theme',m?'dark':'light')}catch(e){}</script>"""
+    attr_tema = {"claro": ' data-theme="light"', "escuro": ' data-theme="dark"'}.get(tema, "")
+    return f"""<!doctype html><html lang="pt-BR"{attr_tema}><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Relatório de oportunidades e benefícios · GerencIA</title>{script_tema}<script src="hatema.js"></script>
+<style>
+:root{{--a:{r['cor']};{claro};color-scheme:light}}
+:root[data-theme="dark"]{{{escuro};color-scheme:dark}}
+@media (prefers-color-scheme:dark){{:root:not([data-theme="light"]){{{escuro};color-scheme:dark}}}}
+@font-face{{font-family:Barlow;font-weight:400;src:url(fonts/barlow-400.woff2) format("woff2")}}
+@font-face{{font-family:Barlow;font-weight:600;src:url(fonts/barlow-600.woff2) format("woff2")}}
+@font-face{{font-family:"Barlow Condensed";font-weight:700;src:url(fonts/barlow-condensed-700.woff2) format("woff2")}}
+*{{box-sizing:border-box}}
+@media (hover:hover) and (pointer:fine){{*::-webkit-scrollbar{{width:10px;height:10px}}*::-webkit-scrollbar-track,*::-webkit-scrollbar-corner{{background:transparent}}*::-webkit-scrollbar-thumb{{background:color-mix(in srgb,currentColor 22%,transparent);border:3px solid transparent;border-radius:99px;background-clip:padding-box}}*::-webkit-scrollbar-button{{display:none}}@supports not selector(::-webkit-scrollbar){{*{{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,currentColor 25%,transparent) transparent}}}}}}
+body{{font:15px/1.45 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:var(--bg);margin:0;padding:20px 16px 48px}}
+main{{max-width:860px;margin:0 auto}}
+.filtro{{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--seg);border:1px solid var(--linha);margin:0 0 8px}}
+.filtro a{{flex:1;text-align:center;padding:8px 6px;border-radius:9px;color:var(--mut);text-decoration:none;font-weight:600;font-size:14px}}
+.filtro a.on{{background:var(--card);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.15)}}
+.barra{{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px}}
+.barra a{{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;font:inherit;font-size:14px;font-weight:600;padding:8px 10px;border-radius:12px;border:1px solid var(--borda);background:var(--card);color:var(--fg);text-decoration:none}}
+.barra a.pri{{background:var(--a);border-color:transparent;color:#0b0f14}}
+{CSS_RELATORIO}
+{CSS_OB}
+@media print{{:root,:root[data-theme],:root:not([data-theme="light"]){{{claro};--bg:#fff;color-scheme:light}} .barra,.filtro{{display:none}} body{{padding:0}} section,.marca{{break-inside:avoid-page}} .cab,section,.resumo div{{border-color:#d6dbe2}} .raio{{box-shadow:none}}}}
+</style></head><body><main>
+<nav class="filtro" aria-label="Mostrar">{filtro}</nav>
+<div class="barra"><a href="./" onclick="if(history.length>1){{history.back();return false}}">{svg_rel("back")}<span>Voltar</span></a><a class="pri" href="relatorio-oportunidades.pdf?mostrar={r['mostrar']}" download="{nome_relatorio_ob(r['mostrar'])}" onclick="{BAIXAR}">{svg_rel("download")}<span>Baixar PDF</span></a></div>
+{corpo}
+</main></body></html>""".encode("utf-8")
+
+
+def gerar_relatorio_ob_pdf(d, mostrar="tudo", insumos=None):
+    """O mesmo relatório em PDF (A4 deitada, sempre claro): o cabeçalho dos relatórios, os números, cada seção numa
+    tabela de quatro colunas (com a barra do que já foi usado ou do que já tem) e, no pé de cada página, a marca."""
+    r = dados_relatorio_ob(d, mostrar, insumos=insumos)
+    doc = pdf.Documento("Relatório de oportunidades e benefícios · GerencIA", deitada=True)
+    TXT, MUT, LIN, LIN2 = PDF_TXT, PDF_MUT, PDF_LIN, PDF_LIN2
+    COR = pdf.cor_rgb(r["cor"])
+
+    def tom(a):
+        return tuple(1 - a * (1 - c) for c in COR)
+
+    M, W, FIM = 36, doc.largura_pagina - 72, doc.altura_pagina - 62
+    DIR = M + W
+    COLS = [(M + 6, 262), (M + 278, 150), (M + 438, 196)]  # o nome, a 2ª e a 3ª coluna: (x, largura)
+    y = [0]
+
+    def topo(continua=None):
+        doc.texto(M, 42, "Relatório de oportunidades e benefícios · GerencIA", 9, False, MUT)
+        y[0] = 68
+        if continua:
+            doc.texto(M, y[0], continua + " (continuação)", 11, True, MUT)
+            y[0] += 18
+
+    def cabeca(s):
+        doc.retangulo(M, y[0] - 12, W, 19, fundo=(0.955, 0.962, 0.972), raio=3)
+        for (x, _), t in zip(COLS, s["colunas"][:3]):
+            doc.texto(x, y[0], t.upper(), 7.5, True, MUT)
+        doc.texto(DIR - 6, y[0], s["colunas"][3].upper(), 7.5, True, MUT, "direita")
+        y[0] += 21
+
+    def cabe(altura, s=None):
+        if y[0] + altura > FIM:
+            doc.nova_pagina()
+            topo(s["titulo"] if s else None)
+            if s:
+                cabeca(s)
+
+    y[0] = _pdf_cartao(doc, M, W, COR, "Relatório de oportunidades e benefícios", f"{SUB_OB[r['mostrar']]}{r['contagem'] + ' · ' if r['contagem'] else ''}{r['gerado']}")
+    for i in range(0, len(r["resumo"]), 4):  # os números, até 4 por linha
+        linha = r["resumo"][i:i + 4]
+        larg = (W - 10 * 3) / 4
+        for k, (n, v) in enumerate(linha):
+            x = M + k * (larg + 10)
+            if i == 0 and k == 0:
+                doc.retangulo(x, y[0], larg, 50, borda=tom(0.45), fundo=tom(0.12), raio=8)
+            else:
+                doc.retangulo(x, y[0], larg, 50, borda=LIN, raio=8)
+            doc.texto(x + 12, y[0] + 18, pdf.cortar(n, larg - 24, 8.5), 8.5, False, MUT)
+            doc.texto(x + 12, y[0] + 38, pdf.cortar(v, larg - 24, 15, True), 15, True, TXT)
+        y[0] += 62
+    y[0] += 14
+
+    for s in r["secoes"]:
+        cabe(80)
+        doc.texto(M, y[0], s["titulo"], 12.5, True, TXT)
+        doc.texto(DIR, y[0], s["total"], 12.5, True, TXT, "direita")
+        y[0] += 6
+        doc.linha(M, y[0], DIR, y[0], COR, 1.6)
+        y[0] += 18
+        cabeca(s)
+        for l in s["linhas"]:
+            alto = 26 + (10 if l["sub"] else 0) + (8 if l.get("pct") is not None else 0)
+            cabe(alto, s)
+            doc.texto(COLS[0][0], y[0], pdf.cortar(l["nome"], COLS[0][1], 9.5), 9.5, bool(l.get("tag")), TXT)
+            for (x, w), t in zip(COLS[1:], (l["c1"], l["c2"])):
+                doc.texto(x, y[0], pdf.cortar(t, w, 9), 9, False, TXT)
+            doc.texto(DIR - 6, y[0], pdf.cortar(l["valor"], 110, 9.5, True), 9.5, True, TXT, "direita")
+            yy = y[0]
+            if l["sub"]:
+                yy += 11
+                doc.texto(COLS[0][0], yy, pdf.cortar(l["sub"], COLS[0][1], 7.5), 7.5, False, MUT)
+            if l["valor_sub"]:
+                doc.texto(DIR - 6, y[0] + 11, pdf.cortar(l["valor_sub"], 190, 7.5), 7.5, False, MUT, "direita")
+            if l.get("tag"):  # No alvo, Melhor que os seus: embaixo da taxa
+                doc.texto(COLS[1][0], y[0] + 11, pdf.cortar(l["tag"], COLS[1][1], 7.5, True), 7.5, True, COR if sum(COR) < 1.6 else TXT)
+            if l.get("pct") is not None:
+                yy += 7
+                doc.retangulo(COLS[0][0], yy, 180, 5, fundo=LIN2, raio=2.5)
+                p = max(0.0, min(100.0, l["pct"]))
+                if p > 0:
+                    doc.retangulo(COLS[0][0], yy, max(5, 180 * p / 100), 5, fundo=COR, raio=2.5)
+                yy += 5
+            y[0] = max(yy, y[0] + 11) + 4
+            doc.linha(M, y[0], DIR, y[0], LIN2, 0.5)
+            y[0] += 13
+        y[0] += 12
+    if not r["secoes"]:
+        doc.texto(M, y[0], r["vazio"], 10.5, False, MUT)
+        y[0] += 20
+    linhas = [t for n in r["notas"] for t in pdf.quebrar(n, W, 8)]
+    if linhas:
+        cabe(12 + 11 * (len(linhas) - 1))
+        y[0] += 10
+        for t in linhas:
+            doc.texto(M, y[0], t, 8, False, MUT)
+            y[0] += 11
+    _pdf_pe(doc, M, DIR, COR)
     return doc.bytes()
 
 
@@ -3555,12 +3977,21 @@ def promo_busca(serv, d, base, velho, motivo):
         if not isinstance(parsed, dict) or parsed.get("erro"):
             return {**base, "status": motivo, "planos": velhos if motivo == "sem_acesso" else []}
         antes = {assinaturas.normal(x["plano"]): x["mensal"] for x in velhos if isinstance(x, dict)}
-        lido, _, fonte = promocoes.limpar_busca(parsed, serv, date.today(), antes)
+        lido, recusados, fonte = promocoes.limpar_busca(parsed, serv, date.today(), antes, so_https=not IA_MOCK)
     except (ErroHA, ValueError) as e:
         log("Promoções: busca da IA em", serv["nome"], e)
         return {**base, "status": motivo, "planos": velhos if motivo == "sem_acesso" else []}
+    # 1.143.0: o que veio de fora do site oficial (uma notícia, uma loja): cada página é aberta para conferir o preço
+    paginas = {}
+    for f in {x["fonte"] for x in lido["planos"] + lido["promocoes"] if x.get("onde")}:
+        try:
+            with _abrir_url(f, timeout=15) as r:
+                paginas[f] = (r.geturl(), promocoes.texto_pagina(r.read(4 * 1024 * 1024).decode(r.headers.get_content_charset() or "utf-8", "replace")))
+        except Exception:  # noqa: BLE001  (a página que não abre, como uma que pede o login, fica)
+            paginas[f] = None
+    lido, fora = promocoes.conferir_de_fora(lido, paginas, serv)
     if not lido["planos"] and not lido["promocoes"]:
-        return {**base, "status": "busca_vazia", "via": "busca"}
+        return {**base, "status": "nao_confere" if recusados or fora else "busca_vazia", "via": "busca"}
     return {**base, "status": "ok", "via": "busca", "fonte": fonte, "planos": lido["planos"], "promocoes": lido["promocoes"]}
 
 
@@ -3610,7 +4041,9 @@ def _lista_promos(c, dentro, vistas=None, paga=None):
         busca = l.get("via") == "busca"  # 1.70.0: achada pela busca da IA: o toque abre a página onde ela viu
         for x in promocoes.valendo(l):
             pid = promocoes.id_promo(s["id"], x)
-            lista.append({**x, "id": pid, "servico": s["id"], "nome": s["nome"], "url": (busca and l.get("fonte")) or s["url"], "visto": vistas.get(pid, ""),
+            # 1.143.0: a vista fora do site oficial abre a página dela
+            lista.append({**{k: v for k, v in x.items() if k != "fonte"}, "id": pid, "servico": s["id"], "nome": s["nome"],
+                          "url": x.get("fonte") or (busca and l.get("fonte")) or s["url"], "visto": vistas.get(pid, ""),
                           **({"paga": paga[s["id"]]} if s["id"] in paga else {}), **({"busca": True} if busca else {})})
     oficiais = {(x["servico"], x["preco"], x.get("meses") or 0) for x in lista}
     por_id = {s["id"]: s for s in dentro}
@@ -4479,6 +4912,12 @@ class Handler(BaseHTTPRequestHandler):
                 quem, d = (q.get("quem") or ["todos"])[0], ler()
                 return self.baixar(gerar_relatorio_pdf(d, quem, bens_relatorio(d), (q.get("detalhar") or [""])[0] == "1", self.quem_usa()),
                                    "application/pdf", nome_relatorio(quem))
+            if p == "/relatorio-oportunidades.pdf":  # 1.143.0
+                mostrar, d = (q.get("mostrar") or ["tudo"])[0], ler()
+                return self.baixar(gerar_relatorio_ob_pdf(d, mostrar), "application/pdf", nome_relatorio_ob(mostrar))
+            if p in ("/relatorio-oportunidades", "/relatorio-oportunidades.html"):
+                return self.enviar(200, gerar_relatorio_ob(ler(), (q.get("tema") or [None])[0], (q.get("mostrar") or ["tudo"])[0],
+                                                           (q.get("parte") or [""])[0] == "1"), "text/html; charset=utf-8")
             if p in ("/relatorio", "/relatorio.html"):
                 d = ler()
                 corpo = gerar_relatorio(d, (q.get("tema") or [None])[0], (q.get("quem") or ["todos"])[0], bens_relatorio(d),

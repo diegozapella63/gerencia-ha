@@ -1862,7 +1862,7 @@ class TestAtalhosParaMais(TelaMais):
 
     def test_ancora_desconhecida_abre_o_menu(self):
         self.assertEqual(self.atalho("outra"), ["", "aparencia"])
-        self.assertEqual(self.conta("#app .menu-row"), 7)
+        self.assertEqual(self.conta("#app .menu-row"), 8)
 
 
 class TestMenuMais(TelaMais):
@@ -1872,6 +1872,7 @@ class TestMenuMais(TelaMais):
     LINHAS = [("Bancos", "Quem tem conta e os cartões."), ("Caixa", "Fixos e categorias."),
               ("Invest", "Índices de mercado, oportunidades e dicas de economia."), ("Benefícios", "Salas VIP, créditos e vantagens dos seus planos e cartões."),
               ("Relatório de patrimônio", "Para imprimir ou salvar em PDF."),
+              ("Relatório de oportunidades e benefícios", "Benefícios, milhas, metas, taxas e promoções, em PDF."),
               ("Configurações", "Integrações, dados, aparência e opções."), ("Sobre", "CorrerIA Code, os apps e o GitHub.")]
     # tela: (título, os quadros que ela tem)
     TELAS = {"bancos": ("Bancos", ["bancos"]), "caixa": ("Caixa", ["fixos", "categorias"]),
@@ -1891,10 +1892,10 @@ class TestMenuMais(TelaMais):
         linhas = self.js("[...document.querySelectorAll('#app .menu-row')].map(r => [r.querySelector('b').textContent, r.querySelector('.mb > span').textContent])")
         self.assertEqual([tuple(x) for x in linhas], self.LINHAS)
         self.assertEqual(self.js("[...document.querySelectorAll('#app .menu-row')].map(r => r.dataset.v || r.dataset.a)"),
-                         ["bancos", "caixa", "invest", "beneficios", "relatorio", "config", "sobre"])
-        self.assertEqual(self.conta("#app .menu-row .mais-ic svg"), 7, "cada linha com o ícone no quadradinho")
+                         ["bancos", "caixa", "invest", "beneficios", "relatorio", "relob", "config", "sobre"])
+        self.assertEqual(self.conta("#app .menu-row .mais-ic svg"), 8, "cada linha com o ícone no quadradinho")
         # 1.105.1 (o PADROES.md, o Mais): um cartão, com a linha fina entre as linhas e nenhuma no fim
-        caixa = self.js("(() => { const u = getComputedStyle(document.querySelector('#app .menu-list')); const rs = [...document.querySelectorAll('#app .menu-row')].map(r => getComputedStyle(r)); return [u.borderTopWidth, parseFloat(u.borderRadius) > 0, rs[0].borderTopWidth, rs[1].borderTopWidth, rs[6].borderBottomWidth]; })()")
+        caixa = self.js("(() => { const u = getComputedStyle(document.querySelector('#app .menu-list')); const rs = [...document.querySelectorAll('#app .menu-row')].map(r => getComputedStyle(r)); return [u.borderTopWidth, parseFloat(u.borderRadius) > 0, rs[0].borderTopWidth, rs[1].borderTopWidth, rs[7].borderBottomWidth]; })()")
         self.assertEqual(caixa, ["1px", True, "0px", "1px", "0px"])
         # o balão do Conversar é o redondo dos outros apps, sem os pontinhos
         self.assertEqual(self.js("T.P.chat.split('<path').length - 1"), 1)
@@ -2056,6 +2057,32 @@ class TestMenuMais(TelaMais):
         self.assertEqual(self.js("document.getElementById('rel-corpo').shadowRoot.querySelector('p').textContent"), "Na prévia, o relatório não abre.")
         self.clicar("#app .uplink")
         self.assertTrue(self.no_menu(), "o ‹ Mais volta ao menu")
+
+    def test_1_143_relatorio_de_oportunidades_e_uma_tela_do_mais(self):
+        """1.143.0 (o dono: "dom mesmo jeito que temos o relatório de patrimonio, quero um relatório de oportunidades e
+        beneficios"): a mesma tela do Relatório de patrimônio, com o Mostrar (Tudo, Benefícios, Oportunidades) nos Filtros."""
+        self.abrir(base(bancos=BANCOS), ui={"tab": "mais"})
+        self.clicar('#app .menu-row[data-v="relob"]')
+        self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.maisTela, history.state && history.state.tela]"), ["mais", "relob", "relob"])
+        self.assertEqual(self.texto("#app .cab h1"), "Relatório de oportunidades e benefícios")
+        self.assertEqual(self.texto("#app .uplink").strip(), "Mais")
+        self.assertEqual(self.textos("#app .rel-ob button"), ["Tudo", "Benefícios", "Oportunidades"])
+        self.assertEqual(self.js("[...document.querySelectorAll('#app .rel-ob button')].map(b => b.getAttribute('aria-pressed'))"), ["true", "false", "false"])
+        self.assertIn("Baixar PDF", self.texto("#app .rel-tools"))
+        self.assertEqual(self.js("document.querySelector('#app .rel-tools a').getAttribute('href')"), "relatorio-oportunidades.pdf?mostrar=tudo")
+        self.assertEqual(self.js("document.getElementById('rel-corpo').shadowRoot.querySelector('p').textContent"), "Na prévia, o relatório não abre.")
+        self.clicar('#app .rel-ob button[data-v="oportunidades"]')
+        self.assertEqual(self.js("document.querySelector('#app .rel-tools a').getAttribute('href')"), "relatorio-oportunidades.pdf?mostrar=oportunidades")
+        self.assertEqual(self.js("document.querySelector('#app .rel-ob .on').dataset.v"), "oportunidades")
+        self.clicar("#filtros-relob")
+        self.assertEqual(self.texto("#filtros-relob .agrupar-val"), "· Oportunidades", "fechado, o Filtros diz o escolhido")
+        self.clicar("#filtros-relob")
+        for w in (390, 320):
+            self.pg.set_viewport_size({"width": w, "height": 700})
+            self.assertLessEqual(self.js("document.documentElement.scrollWidth"), w, "o Mostrar cabe")
+        self.pg.set_viewport_size({"width": self.LARGURA, "height": self.ALTURA})
+        self.clicar("#app .uplink")
+        self.assertTrue(self.no_menu())
 
     def test_nada_passa_da_largura_no_celular_estreito(self):
         self.pg.set_viewport_size({"width": 320, "height": 700})
@@ -2333,7 +2360,8 @@ class TestComputador(TelaMais):
         self.assertFalse(self.visivel("#nav"))
         self.assertEqual([t.strip() for t in self.textos(".top-acts .btn, .top-acts .ia-top")], ["Ler com IA", "Adicionar"], "as ações no alto à direita")
         nomes = self.js("[...document.querySelectorAll('#lado .side-nav .side-link span:first-of-type')].map(s => s.textContent)")
-        self.assertEqual(nomes, ["Agora", "Caixa", "Investimentos", "Relatório", "Mais"], "1.120.0: o Relatório também na barra; 1.127.1: sem o Buscar")
+        self.assertEqual(nomes, ["Agora", "Caixa", "Investimentos", "Relatório", "Oportunidades", "Mais"],
+                         "1.120.0: o Relatório também na barra; 1.127.1: sem o Buscar; 1.143.0: o de oportunidades e benefícios")
         self.clicar('#lado [data-a="tab"][data-v="mais"]')
         self.assertEqual(self.js("[...document.querySelectorAll('#lado [aria-current=\"page\"]')].map(e => e.textContent.trim())"), ["Mais"], "a seção aberta marcada")
         self.clicar('#app .menu-row[data-v="config"]')

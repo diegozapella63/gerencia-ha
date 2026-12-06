@@ -1714,6 +1714,8 @@ input[readonly] { opacity: .8; }
 }
 /* 1.127.0: o Todos, o Meus e o De terceiros do Relatório do mesmo tamanho */
 .seg.rel-quem { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* 1.143.0: o Mostrar do Relatório de oportunidades e benefícios, sem os ícones onde «Oportunidades» não cabe com ele */
+@media (max-width: 430px) { .seg.rel-ob svg { display: none; } }
 .chips:not(.rola) > .chip { padding-top: 6px; padding-bottom: 6px; }
 .folha-pe .btn { padding-top: 0; padding-bottom: 0; }
 .pref.grande { min-height: var(--altura); }
@@ -2990,7 +2992,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.142.0';
+const VERSAO = '1.143.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -3948,25 +3950,51 @@ function telaRelatorio() {
     <a class="btn pri" data-a="rel-pdf" href="relatorio.pdf?${esc(relQuery(false))}" download="${esc(e.pdf)}">${ic('download', 'ic-s')}Baixar PDF</a>
   </div><div id="rel-corpo" class="rel-corpo"></div>`;
 }
+/* 1.143.0 (o dono: "do mesmo jeito que temos o relatório de patrimonio, quero um relatório de oportunidades e
+   beneficios"): Mais › Relatório de oportunidades e benefícios, a mesma tela (S.ui.maisTela 'relob'): em cima, o Mostrar
+   (Tudo, Benefícios, Oportunidades) no Filtros e o Baixar PDF; embaixo, a parte do servidor (relatorio-oportunidades?parte=1). */
+const REL_OB = { mostrar: 'tudo', chave: null, html: '', escolhas: null };
+const MOSTRAR_OB = [['tudo', 'Tudo', 'layers'], ['beneficios', 'Benefícios', 'gift'], ['oportunidades', 'Oportunidades', 'target']];
+const relObQuery = (parte) => {
+  const q = new URLSearchParams({ mostrar: REL_OB.mostrar });
+  if (parte) q.set('tema', document.documentElement.dataset.theme === 'light' ? 'claro' : 'escuro'), q.set('parte', '1');
+  return q.toString();
+};
+function telaRelatorioOB() {
+  const e = REL_OB.escolhas || { mostrar: REL_OB.mostrar, pdf: 'oportunidades.pdf' };
+  const corpo = `<div class="seg rel-quem rel-ob" role="group" aria-label="Mostrar">${MOSTRAR_OB.map(([k, n, i]) => `<button data-a="relob-mostrar" data-v="${k}" aria-pressed="${REL_OB.mostrar === k}"${REL_OB.mostrar === k ? ' class="on"' : ''}>${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div>`;
+  const val = (MOSTRAR_OB.find(([k]) => k === REL_OB.mostrar) || MOSTRAR_OB[0])[1];
+  return `<div class="rel-tools">
+    <div class="card alto-lista">${filtrosHtml('relob', val, corpo)}</div>
+    <a class="btn pri" data-a="rel-pdf" href="relatorio-oportunidades.pdf?${esc(relObQuery(false))}" download="${esc(e.pdf)}">${ic('download', 'ic-s')}Baixar PDF</a>
+  </div><div id="rel-corpo" class="rel-corpo"></div>`;
+}
 // depois de cada render: o #rel-corpo é novo, então a parte vai de novo para ele; pede ao servidor quando a escolha muda
 function pintarRelatorio() {
+  // a tela de novo quando muda o que ela mostra (o Detalhar, o nome do PDF que o Baixar PDF dá)
+  const mudou = (a, b) => !a || a.pdf !== b.pdf || !!a.tem_bens !== !!b.tem_bens;
+  pintarParteRel(REL, 'relatorio', 'relatorio', relQuery, mudou);
+  pintarParteRel(REL_OB, 'relob', 'relatorio-oportunidades', relObQuery, mudou);
+}
+// R: a escolha e a parte de um relatório; tela: a do Mais; url: a página do servidor; mudou: as escolhas novas pedem a tela de novo
+function pintarParteRel(R, tela, url, query, mudou) {
   const el = document.getElementById('rel-corpo');
-  if (maisTela() !== 'relatorio' || !el) { if (maisTela() !== 'relatorio') REL.chave = null; return; }
+  if (maisTela() !== tela || !el) { if (maisTela() !== tela) R.chave = null; return; }
   const raiz = el.shadowRoot || el.attachShadow({ mode: 'open' });
   if (DEMO) { raiz.innerHTML = REL_AVISO('Na prévia, o relatório não abre.'); return; }
-  const chave = relQuery(true);
-  if (REL.chave !== chave) {
-    REL.chave = chave;
-    if (!REL.html) REL.html = REL_AVISO('Abrindo o relatório…');
-    fetch('relatorio?' + chave).then(r => (r.ok ? r.text() : Promise.reject(new Error(r.status)))).then(t => {
-      if (REL.chave !== chave) return;
-      const antes = REL.escolhas && REL.escolhas.tem_bens;
-      REL.html = t;
-      REL.escolhas = dadosDaParte(t);
-      if (REL.escolhas && !!REL.escolhas.tem_bens !== !!antes) render(); else pintarRelatorio();
-    }).catch(() => { if (REL.chave !== chave) return; REL.chave = null; REL.html = REL_AVISO('Não deu para abrir o relatório. Tente de novo.'); pintarRelatorio(); });
+  const chave = query(true);
+  if (R.chave !== chave) {
+    R.chave = chave;
+    if (!R.html) R.html = REL_AVISO('Abrindo o relatório…');
+    fetch(url + '?' + chave).then(r => (r.ok ? r.text() : Promise.reject(new Error(r.status)))).then(t => {
+      if (R.chave !== chave) return;
+      const antes = R.escolhas;
+      R.html = t;
+      R.escolhas = dadosDaParte(t);
+      if (R.escolhas && mudou(antes, R.escolhas)) render(); else pintarParteRel(R, tela, url, query, mudou);
+    }).catch(() => { if (R.chave !== chave) return; R.chave = null; R.html = REL_AVISO('Não deu para abrir o relatório. Tente de novo.'); pintarParteRel(R, tela, url, query, mudou); });
   }
-  if (raiz.innerHTML !== REL.html) raiz.innerHTML = REL.html;
+  if (raiz.innerHTML !== R.html) raiz.innerHTML = R.html;
 }
 // o Baixar PDF pela página do Home Assistant (o app do Android só baixa o que ela pede); na prévia, o aviso
 function baixarPdfRelatorio(ev, a) {
@@ -4029,7 +4057,7 @@ const iconeApp = () => `<svg class="app-ic" viewBox="0 0 32 32" aria-hidden="tru
 // status: [classe, texto] da linha embaixo do título (sem ele, a dos índices; false, sem a linha);
 // volta: numa tela de Mais, o caminho de volta para o menu no alto ("‹ Mais"), como no InventarIA
 // 1.71.0 (padrão da família): o título de cada tela com o ícone (o da aba de baixo ou o da linha do Mais), como as seções
-const ICONE_TELA = { Agora: 'clock', Caixa: 'fluxo', Investimentos: 'trend', Mais: 'dots', Bancos: 'bank', Invest: 'trend', 'Benefícios': 'gift', 'Configurações': 'sliders', Sobre: 'info', 'Relatório de patrimônio': 'file' };
+const ICONE_TELA = { Agora: 'clock', Caixa: 'fluxo', Investimentos: 'trend', Mais: 'dots', Bancos: 'bank', Invest: 'trend', 'Benefícios': 'gift', 'Configurações': 'sliders', Sobre: 'info', 'Relatório de patrimônio': 'file', 'Relatório de oportunidades e benefícios': 'target' };
 function cabecalho(titulo, acoes = '', status = null, volta = false) {
   const [cls, txt] = status || syncInfo();
   return `<header class="cab"><div class="cab-topo"><p class="eyebrow"><button type="button" class="brand marca" data-a="tab" data-v="inicio" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${iconeApp()}Gerenc<span>IA</span></button>${S.usuario ? `<span class="eb-sep"> · </span>Olá, ${esc(S.usuario.split(' ')[0])}` : ''}</p>${botaoChat()}${botaoFalar()}</div>
@@ -8308,7 +8336,7 @@ function salvarBanco() {
 // Mais abre um menu: cada função tem a sua linha e a sua tela (Bancos, Caixa, Invest), o Relatório de patrimônio abre
 // direto, depois Configurações, com as abas Integrações, Dados, Aparência e Opções, e Sobre por último.
 // A tela aberta fica em S.ui.maisTela ('' é o menu); a aba de Configurações, em S.ui.maisAba.
-const MAIS_TELAS = { bancos: 'Bancos', caixa: 'Caixa', invest: 'Invest', beneficios: 'Benefícios', relatorio: 'Relatório de patrimônio', config: 'Configurações', sobre: 'Sobre' };
+const MAIS_TELAS = { bancos: 'Bancos', caixa: 'Caixa', invest: 'Invest', beneficios: 'Benefícios', relatorio: 'Relatório de patrimônio', relob: 'Relatório de oportunidades e benefícios', config: 'Configurações', sobre: 'Sobre' };
 const CONFIG_ABAS = [
   ['integracoes', 'Integrações', 'blocks'], ['dados', 'Dados', 'archive'], ['aparencia', 'Aparência', 'palette'], ['opcoes', 'Opções', 'toggle-right'],
 ];
@@ -8405,6 +8433,8 @@ function telaMais() {
   } else if (tela === 'relatorio') { // 1.120.0: o relatório é uma tela do app; 1.130.3: com o título, como as outras, e o
     // ‹ Mais só no celular (no computador ele vem da barra lateral, não do Mais)
     return `${cabecalho(MAIS_TELAS.relatorio, '', false, 'lateral')}${telaRelatorio()}`;
+  } else if (tela === 'relob') { // 1.143.0: o Relatório de oportunidades e benefícios, a mesma tela
+    return `${cabecalho(MAIS_TELAS.relob, '', false, 'lateral')}${telaRelatorioOB()}`;
   } else if (tela === 'sobre') { // a versão já está em "Este app": sem a linha embaixo do título nem o rodapé
     return `${cabecalho('Sobre', '', false, true)}<div class="mais-painel sb-pagina">${maisSobre()}</div>`;
   } else {
@@ -8454,11 +8484,12 @@ function menuMais() {
     ['invest', 'trend', 'Invest', 'Índices de mercado, oportunidades e dicas de economia.'],
     ['beneficios', 'gift', 'Benefícios', 'Salas VIP, créditos e vantagens dos seus planos e cartões.'],
     ['relatorio', 'file', 'Relatório de patrimônio', 'Para imprimir ou salvar em PDF.'],
+    ['relob', 'target', 'Relatório de oportunidades e benefícios', 'Benefícios, milhas, metas, taxas e promoções, em PDF.'],
     ['config', 'sliders', 'Configurações', 'Integrações, dados, aparência e opções.'],
     ['sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.'],
   ];
   return `${cabecalho('Mais', '', false)}
-    <nav aria-label="Mais"><ul class="menu-list">${linhas.map(([k, i, t, s]) => `<li${k === 'relatorio' ? ' class="na-lateral"' : ''}><button class="menu-row" data-a="mais-tela" data-v="${k}">
+    <nav aria-label="Mais"><ul class="menu-list">${linhas.map(([k, i, t, s]) => `<li${k === 'relatorio' || k === 'relob' ? ' class="na-lateral"' : ''}><button class="menu-row" data-a="mais-tela" data-v="${k}">
       <span class="mais-ic" aria-hidden="true">${ic(i)}</span><span class="mb"><b>${t}</b><span>${s}</span></span>${ic('chev', 'chev')}</button></li>`).join('')}</ul></nav>
     ${maisPe()}`;
 }
@@ -9206,12 +9237,12 @@ function corpoMilhas(f, seg, tipo = '') {
     ${tipo}
     <div class="campo"><label for="fben-pessoa">De quem</label><input id="fben-pessoa" class="inp" data-fben="pessoa" value="${esc(f.pessoa || '')}" placeholder="Ex.: Ana" data-sug="dl-mil-p" autocomplete="off">
       <datalist id="dl-mil-p">${pessoasContas().map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
-    <div class="campo"><div class="duo"><div><label for="fben-saldo">Saldo</label><div class="pref${f.erro === 'saldo' ? ' erro' : ''}">${inp('fben-saldo', 'saldo', f.saldo, '12.300')}<span>milhas</span></div></div>
+    <div class="campo" data-junta><div class="lbl">Saldo e nível</div><div class="duo"><div><label for="fben-saldo">Saldo</label><div class="pref${f.erro === 'saldo' ? ' erro' : ''}">${inp('fben-saldo', 'saldo', f.saldo, '12.300')}<span>milhas</span></div></div>
       <div><label for="fben-nivel">Nível</label><input id="fben-nivel" class="inp" data-fben="nivel" value="${esc(f.nivel || '')}" placeholder="Ex.: Prata" autocomplete="off"></div></div>
       ${resg.length ? `<div class="ajuda">Hoje: ${esc(NF0.format(m.saldo))} milhas, com os resgates.</div>` : ''}</div>
-    <div class="campo"><div class="duo"><div><label for="fben-prox">Próximo nível</label><input id="fben-prox" class="inp" data-fben="prox_nivel" value="${esc(f.prox_nivel || '')}" placeholder="Ex.: Ouro" autocomplete="off"></div>
+    <div class="campo" data-junta><div class="lbl">Próximo nível</div><div class="duo"><div><label for="fben-prox">Nível</label><input id="fben-prox" class="inp" data-fben="prox_nivel" value="${esc(f.prox_nivel || '')}" placeholder="Ex.: Ouro" autocomplete="off"></div>
       <div><div class="lbl">Conta</div>${seg('prox_unidade', [['milhas', 'Milhas'], ['trechos', 'Trechos']])}</div></div>
-      <div class="duo"><div><label for="fben-pede">Pede</label>${inp('fben-pede', 'prox_pede', f.prox_pede, '25.000')}</div><div><label for="fben-tem">Você tem</label>${inp('fben-tem', 'prox_tem', f.prox_tem, '3.200')}</div></div>
+      <div class="duo"><div><label for="fben-pede">Pede</label>${inp('fben-pede', 'prox_pede', f.prox_pede, '25.000', ' data-rot="pede"')}</div><div><label for="fben-tem">Você tem</label>${inp('fben-tem', 'prox_tem', f.prox_tem, '3.200', ' data-rot="tem"')}</div></div>
       ${p ? `<div class="ajuda" id="fmil-st">${p.ja ? 'Já dá para o ' + esc(p.nivel) + '.' : `Faltam ${esc(NF0.format(p.falta))} ${p.unidade} qualificáveis para o ${esc(p.nivel)}.`}</div>` : ''}</div>
     <div class="campo"><label for="fben-venc">Milhas que vencem <span class="opc">(opcional)</span></label>${inp('fben-venc', 'venc_qtd', f.venc_qtd, '2.000')}</div>
     ${campoData('fben-venc-data', 'Vencem em', f.venc_data || '', 'data-fben="venc_data"', { opcional: true })}
@@ -9240,7 +9271,9 @@ function abrirBeneficio(id, sobre = false) {
     // finalidade, deixa ele sempre lá embaixo, mas a busca com IA deve ficar sempre acima"): a leitura com IA no alto (ao
     // criar e nas milhas, onde ela atualiza o saldo), o Explicar com IA embaixo; e (o dono: "não entendi pq editar benefício
     // vira editar milha, é tudo benefício") o mesmo título para todo tipo, com o Nome e o Tipo nos mesmos lugares
-    const titulo = f.id ? 'Editar benefício' : 'Novo benefício', ia = !f.id || ehMilhas(f) ? tilesIA(ehMilhas(f) ? 'milhas' : 'ben') : '';
+    // 1.143.0 (o dono: "deixa habilitado ali da ia também para vantagem saldo e quantidade"): no Editar benefício também, de
+    // todo tipo; o que a IA lê vai para o formulário, para conferir e salvar (como nas milhas: aplicarBen)
+    const titulo = f.id ? 'Editar benefício' : 'Novo benefício', ia = tilesIA(ehMilhas(f) ? 'milhas' : 'ben');
     if (ehMilhas(f)) {
       return { titulo,
         // 1.139.0 (o dono: "quando seleciono milha a tela buga e não deixa eu alterar o tipo de volta até fechar e abrir"):
@@ -9413,7 +9446,9 @@ function abrirLerBeneficios(origem = '', sobre = false, foco = '', troca = false
 function benDe(ini, modo, arquivo) {
   const foco = modo === 'ben' ? '' : modo, form = modo === 'metas' ? FMETA : FBEN;
   const origem = modo === 'milhas' ? '' : (form && form.origem) || '';
-  const abrir = so => abrirLerBeneficios(origem, true, foco, false, so);
+  // 1.143.0: no Editar benefício, a leitura preenche o benefício aberto em vez de cadastrar outro
+  const edita = modo === 'ben' && form && form.id ? form : null;
+  const abrir = so => { abrirLerBeneficios(origem, true, foco, false, so); if (edita && BLER) BLER.edita = edita; };
   if (arquivo) { abrir('arquivo'); blerPegarArquivo(arquivo); return; }
   if (ini === 'arquivo') { escolherArquivo('image/*,application/pdf').then(f => { if (!f || !FOLHA) return; abrir('arquivo'); blerPegarArquivo(f); }); return; }
   if (ini === 'camera') { abrirCamera(fotos => { abrir('arquivo'); blerFotos(fotos); }); return; }
@@ -9503,6 +9538,15 @@ async function blerLer() {
     }
     const r = await api.beneficiosLer(corpo);
     if (BLER !== s) return;
+    if (s.edita) {  // 1.143.0: o Editar benefício, embaixo, fica com o que a IA leu (o do mesmo nome, ou o primeiro)
+      const f = s.edita, x = lidoDoBen(r.beneficios || [], f.nome);
+      if (FBEN !== f) return;
+      if (!x) { s.etapa = 'entrada'; s.erro = 'A IA não achou um benefício nessa leitura.'; pintarFolha(); return; }
+      const novo = aplicarBen(f, x), de = semAcento(x.nome) === semAcento(f.nome) ? '' : ` de ${x.nome}`;
+      fecharFolha(false, true);
+      toast(novo.length ? `Lido${de}: ${novo.join(', ')}. Confira e salve.` : 'Nada novo nessa leitura.');
+      return;
+    }
     s.memoria = !!r.memoria;
     // o próximo nível da conta e quanto pede (vai para Editar banco); já igual, vem desmarcado
     const kc = String(s.origem).startsWith('conta:') && contas().find(k => k.id === String(s.origem).slice(6));
@@ -9529,6 +9573,29 @@ async function blerLer() {
     s.etapa = 'entrada'; s.erro = e.message;
   }
   pintarFolha();
+}
+// 1.143.0: no Editar benefício, o lido do mesmo nome (ou um nome dentro do outro); senão o primeiro
+function lidoDoBen(itens, nome) {
+  const n = semAcento(nome), mesmo = x => semAcento(x.nome) === n, dentro = x => { const m = semAcento(x.nome); return !!n && !!m && (m.includes(n) || n.includes(m)); };
+  return itens.find(mesmo) || itens.find(dentro) || itens[0] || null;
+}
+// o que a IA leu entra no benefício aberto: o tipo, o total, a moeda e o renova quando ela achou o número (uma vantagem lida
+// não apaga o total de antes); a condição, o que é, o site e de onde vem só onde estavam vazios. Um saldo que não renova
+// conta o que resta a partir de hoje (o valor lido é o de agora). Devolve o que mudou, em palavras
+function aplicarBen(f, x) {
+  const novo = [], vazio = k => !String(f[k] || '').trim();
+  if (x.tipo !== 'vantagem' && +x.total > 0) {
+    if (f.tipo !== x.tipo) { f.tipo = x.tipo; novo.push('tipo'); }
+    if (numDinheiro(f.total) !== +x.total) { f.total = +x.total; novo.push(x.tipo === 'saldo' ? 'valor' : 'quantos'); }
+    if (x.tipo === 'saldo' && x.moeda && (f.moeda || 'BRL') !== x.moeda) { f.moeda = x.moeda; novo.push('moeda'); }
+    if (x.renova && f.renova !== x.renova) { f.renova = x.renova; novo.push('renova'); }
+    if (f.tipo === 'saldo' && f.renova === 'nunca' && novo.includes('valor') && f.desde !== iso(hoje())) { f.desde = iso(hoje()); novo.push('desde hoje'); }
+  }
+  if (x.obs && vazio('obs')) { f.obs = String(x.obs).slice(0, 80); novo.push('observação'); }
+  if (x.descricao && vazio('descricao')) { f.descricao = String(x.descricao).slice(0, 200); novo.push('o que é'); }
+  if (/^https:\/\/\S+$/.test(x.url || '') && vazio('url')) { f.url = String(x.url).slice(0, 300); novo.push('site'); }
+  if (x.origem && vazio('origem')) { f.origem = x.origem; novo.push('de onde vem'); }
+  return novo;
 }
 // o que a IA leu das milhas entra no formulário (o print traz saldo, nível, qualificáveis e o que vence; a página traz o
 // próximo nível, as vantagens, a tabela de resgate e como trocar); devolve o que mudou, em palavras
@@ -10659,14 +10726,15 @@ function pintarLado() {
   const naCarteira = tab === 'investimentos';
   const itemAberto = naCarteira && ((u.banco && u.filtro === 'todos') || (u.filtro === 'terc' && u.pessoa && !u.banco));
   // 1.113.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
-  const noRel = tab === 'mais' && maisTela() === 'relatorio';
-  const link = (k, n, i, extra = '') => `<button class="side-link" data-a="tab" data-v="${k}" data-caminho="/${k === 'inicio' ? 'agora' : k}"${tab === k && !(k === 'investimentos' && itemAberto) && !(k === 'mais' && noRel) ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${extra}</button>`;
+  const noRel = tab === 'mais' && maisTela() === 'relatorio', noRelOb = tab === 'mais' && maisTela() === 'relob';
+  const link = (k, n, i, extra = '') => `<button class="side-link" data-a="tab" data-v="${k}" data-caminho="/${k === 'inicio' ? 'agora' : k}"${tab === k && !(k === 'investimentos' && itemAberto) && !(k === 'mais' && (noRel || noRelOb)) ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${extra}</button>`;
   const nAtr = temCaixa() ? memo('nAtr', () => { avisosCaixa(hoje()); return S.nAtrasadas || 0; }) : 0;
   let h = `<button type="button" class="side-brand marca" data-a="tab" data-v="inicio" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${iconeApp()}Gerenc<span>IA</span></button><nav class="side-nav" aria-label="Seções">
     ${link('inicio', 'Agora', 'clock')}
     ${/* 1.127.1 (o dono: "eliminar o Buscar do gerencia… pq ele nada mais abre do que os investimentos"): sem o Buscar; a tecla / continua */ ''}    ${link('caixa', 'Caixa', 'fluxo', nAtr ? `<span class="side-badge" title="${plural(nAtr, 'conta atrasada', 'contas atrasadas')}">${nAtr}</span>` : '')}
     ${link('investimentos', 'Investimentos', 'wallet')}
     ${/* 1.120.0 (o PADROES.md, «Tela grande»: o Relatório na barra lateral; o Mais não repete) */ ''}<button class="side-link" data-a="mais-tela" data-v="relatorio" data-caminho="/relatorio"${noRel ? ' aria-current="page"' : ''}>${ic('file')}<span>Relatório</span></button>
+    ${/* 1.143.0: o Relatório de oportunidades e benefícios */ ''}<button class="side-link" data-a="mais-tela" data-v="relob" data-caminho="/relatorio-oportunidades" title="Relatório de oportunidades e benefícios"${noRelOb ? ' aria-current="page"' : ''}>${ic('target')}<span>Oportunidades</span></button>
     ${link('mais', 'Mais', 'dots')}</nav>`;
   const pb = new Map();
   for (const i of d.investimentos) pb.set(i.banco || '', (pb.get(i.banco || '') || 0) + valorHoje(i));
@@ -10803,6 +10871,14 @@ const textoBotao = b => [...b.childNodes].filter(n => n.nodeType === 3 || (n.nod
   .map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
 function valorCampo(c) {
   const meu = el => el.closest('.campo') === c && !el.closest('.lbl');
+  // 1.143.0 (o dono, com o print das milhas: "também deve ficar retraivel"): um campo que junta vários (Saldo e nível,
+  // Próximo nível) diz o escrito em cada um, com a unidade e o rótulo curto (data-rot): «Ouro, pede 25.000, tem 3.200»
+  if (c.hasAttribute('data-junta')) return [...c.querySelectorAll('input.inp, input[inputmode]')].filter(meu).map(i => {
+    const t = String(i.value || '').trim(), n = i.inputMode === 'numeric' ? numInt(t) : NaN, v = n > 0 ? NF0.format(n) : t, pre = i.closest('.pref'), sp = pre && pre.querySelector(':scope > span');
+    if (!v) return '';
+    const antes = sp && sp.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_FOLLOWING;
+    return [i.dataset.rot, antes ? sp.textContent.trim() : '', v, sp && !antes ? sp.textContent.trim() : ''].filter(Boolean).join(' ');
+  }).filter(Boolean).join(', ');
   const v = [...c.querySelectorAll('.on, [aria-pressed="true"], [aria-checked="true"]')]
     .filter(b => meu(b) && b.matches('button, .chip, .op, [role="radio"]'))
     .map(b => textoBotao(b) || b.getAttribute('title') || b.getAttribute('aria-label') || '').filter(Boolean);
@@ -11336,6 +11412,7 @@ document.addEventListener('click', ev => {
     case 'relatorio': irPara('mais', null, 'relatorio'); break;  // 1.120.0: a tela do relatório
     case 'rel-quem': REL.quem = v; render(); break;
     case 'rel-det': REL.detalhar = !REL.detalhar; render(); break;
+    case 'relob-mostrar': REL_OB.mostrar = v; render(); break;  // 1.143.0
     case 'rel-pdf': baixarPdfRelatorio(ev, el); break;
     case 'demo-arq': toast('Na prévia os arquivos não são baixados.'); break;
     case 'backup': api.backup().then(r => { toast(`Backup salvo em ${r.pasta}/${r.arquivo}`); S.backups = null; render(); }).catch(e => toast('Não consegui criar o backup. ' + e.message)); break;
@@ -11978,6 +12055,7 @@ function irRotaHA() {
   // 1.113.0: as telas da barra lateral (a aba nova do botão do meio do mouse)
   else if (['/caixa', '/investimentos', '/mais'].includes(r)) { if (FOLHA) fecharFolha(); irPara(r.slice(1)); }
   else if (r === '/relatorio') { if (FOLHA) fecharFolha(); irPara('mais', null, 'relatorio'); }  // 1.120.0
+  else if (r === '/relatorio-oportunidades') { if (FOLHA) fecharFolha(); irPara('mais', null, 'relob'); }  // 1.143.0
   else if (r === '/buscar') { if (FOLHA) fecharFolha(); irBuscar(); }
   // 1.121.0: o Adicionar do CorrerIA sem o endereço da tela leva a /app/<slug>/novo/<tipo>: o app abre como sempre, com a
   // janela de cadastro daquele tipo já aberta (com a entrada no histórico de sempre); um tipo que não há só abre o app
