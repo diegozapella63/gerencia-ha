@@ -12,8 +12,8 @@ def get(p): return json.loads(urllib.request.urlopen(B+p).read())
 LINHAS = ['Bancos', 'Caixa', 'Invest', 'Benefícios', 'Relatório de patrimônio', 'Configurações', 'Sobre']
 TELAS = {  # tela: (título, as seções)
     'bancos': ('Bancos', ['Bancos']),  # 1.71: o cartão com o cabeçalho
-    'caixa': ('Caixa', ['Fixos', 'Categorias', 'Dicas de economia']),
-    'invest': ('Invest', ['Índices de mercado', 'Oportunidades']),
+    'caixa': ('Caixa', ['Fixos', 'Categorias']),
+    'invest': ('Invest', ['Índices de mercado', 'Oportunidades', 'Dicas de economia']),  # 1.140.0: as Dicas no Invest
     'beneficios': ('Benefícios', ['Benefícios', 'Assinaturas em promoção', 'Para ganhar mais']),  # 1.54: as oportunidades embaixo; 1.70: os benefícios com o cabeçalho; 1.127: cada grupo um cartão
 }
 ABAS = {
