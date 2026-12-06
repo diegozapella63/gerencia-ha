@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.143.2';
+const VERSAO = '1.144.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -4213,7 +4213,15 @@ function revisarItemHTML() {
 }
 document.addEventListener('paste', ev => {
   if (!iaOn()) return;
-  const f = [...(ev.clipboardData?.files || [])].find(x => /^image\//.test(x.type) || x.type === 'application/pdf');
+  // 1.144.0 (o dono: "nas conversas não tem como o CTRL V anexar a foto que está no clipboard?"): com a Conversa aberta,
+  // as fotos e os PDFs colados vão junto da próxima mensagem (como o clipe); o texto colado continua indo para a caixa
+  const fs = [...(ev.clipboardData?.files || [])].filter(x => /^image\//.test(x.type) || x.type === 'application/pdf');
+  if (fs.length && CH && FOLHA && FOLHA.montar === montarChat) {
+    ev.preventDefault();
+    if (CH.rec !== 'on' && CH.rec !== 'starting' && CH.rec !== 'transcrevendo') { CH.fonte = CH.fonte || 'arquivo'; anexarChat(fs); }
+    return;
+  }
+  const f = fs[0];
   if (!f) return;
   if (IAS && IAS.etapa === 'entrada') { ev.preventDefault(); iaPegarArquivo(f); return; }
   if (BLER && BLER.etapa === 'entrada' && FOLHA && FOLHA.montar === montarLerBeneficios) { ev.preventDefault(); blerPegarArquivo(f); return; }

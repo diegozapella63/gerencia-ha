@@ -278,6 +278,37 @@ class TestConversar(TelaChat):
         self.pg.wait_for_function("window.__corpo")
         self.assertEqual([a["nome"] for a in self.js("window.__corpo.anexos")], ["fatura.pdf", "boleto.pdf", "nota.jpg", "f0.jpg", "f1.jpg", "f2.jpg"])
 
+    def test_1_144_colar_a_foto(self):
+        """1.144.0 (o dono: "nas conversas não tem como o CTRL V anexar a foto que está no clipboard?"): o Ctrl+V com uma foto
+        ou um PDF na área de transferência anexa como o clipe; o texto colado continua indo para a caixa."""
+        self.abrir()
+        self.abrir_chat()
+        colar = """async tipos => {
+          const c = document.createElement('canvas'); c.width = c.height = 8; c.getContext('2d').fillRect(0, 0, 8, 8);
+          const jpg = await new Promise(r => c.toBlob(r, 'image/jpeg'));
+          const dt = new DataTransfer();
+          for (const t of tipos) {
+            if (t === 'texto') dt.setData('text/plain', 'oi');
+            else dt.items.add(t === 'pdf' ? new File(['%PDF-1.4 x'], 'fatura.pdf', {type: 'application/pdf'}) : new File([jpg], 'image.jpg', {type: 'image/jpeg'}));
+          }
+          const ev = new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true});
+          (document.querySelector('#ch-txt') || document.body).dispatchEvent(ev);
+          return ev.defaultPrevented;
+        }"""
+        self.assertFalse(self.pg.evaluate(colar, ["texto"]), "só texto: a caixa recebe")
+        self.assertEqual(self.conta(".ch-prev"), 0)
+        self.assertTrue(self.pg.evaluate(colar, ["foto"]))
+        self.pg.wait_for_function("document.querySelectorAll('.ch-prev').length === 1")
+        self.assertTrue(self.pg.evaluate(colar, ["foto", "pdf"]), "uma foto e um PDF de uma vez")
+        self.pg.wait_for_function("document.querySelectorAll('.ch-prev').length === 3")
+        self.assertEqual(self.conta(".ch-prev .ia-pdf"), 1)
+        self.assertEqual(self.pg.get_attribute(".ch-pri", "data-a"), "ch-enviar", "com arquivo, o Enviar")
+        self.assertEqual(self.conta(".ch-mais"), 1, "o Adicionar mais continua")
+        self.assertEqual(self.js("T.CH.fonte"), "arquivo")
+        self.clicar('[data-a="ch-enviar"]')
+        self.pg.wait_for_function("!window.GERENCIA_TESTE.CH.enviando")
+        self.assertEqual(self.conta(".ch-msg.eu .ch-anexo"), 3, "foram junto com a mensagem")
+
     def test_falar_junto_com_o_arquivo(self):
         """1.132.0 (o dono: "se eu coloco uma foto mesmo assim puder mandar um áudio junto?"): com arquivo e a caixa vazia, o
         Falar ao lado do Enviar; o que se fala vai junto com os arquivos."""

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.144.0
+
+- **Conversa**: o **Ctrl+V** com uma foto ou um PDF copiado anexa como o clipe, até 6 por mensagem. O texto colado continua indo para a caixa.
+
 ## 1.143.2
 
 - **Conta de luz pelo consumo**: no começo do mês, com a projeção ainda zerada, a Despesa travada salva as outras mudanças (a descrição, a categoria) sem pedir o valor.
