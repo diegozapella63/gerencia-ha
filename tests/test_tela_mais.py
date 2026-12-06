@@ -508,6 +508,12 @@ class TestMaisBancos(TelaMais):
         self.preencher('.folha [data-fbc="credito_global_para"]', "Beto")
         self.clicar('.folha [data-a="bc-global-adic"][data-k="debito_global_adicional"]')
         self.assertEqual(self.conta('.folha [data-grupo="debito_global"] .bc-op [data-fbc="debito_global_para"]'), 1, "o débito global também")
+        # 1.141.2 (o dono: "o para quem não deveria ficar com recuo organizado?"): no quadro recuado, embaixo da chave
+        rec = self.js("""[...document.querySelectorAll('.folha [data-a="bc-global-adic"]')].map(sw => {
+            const linha = sw.closest('.linha-sw'), box = linha.nextElementSibling && linha.nextElementSibling.querySelector(':scope > .sub-box');
+            return box ? [!!box.querySelector('.bc-para input'), Math.round(box.getBoundingClientRect().left - linha.getBoundingClientRect().left),
+              Math.round(linha.closest('.bc-grupo').getBoundingClientRect().right - box.getBoundingClientRect().right)] : null; })""")
+        self.assertEqual(rec, [[True, 26, 13], [True, 26, 13]], "o Para quem no quadro recuado, até a borda do grupo")
         self.preencher('.folha [data-fbc="debito_global_para"]', "Ana")
         med = self.js("[...document.querySelectorAll('.folha .bc-moeda')[0].querySelectorAll('button')].map(b => [Math.round(b.getBoundingClientRect().width), Math.round(b.getBoundingClientRect().top)])")
         self.assertTrue(len(med) == 3 and len({w for w, _ in med}) == 1 and len({t for _, t in med}) == 1, f"as moedas lado a lado, do mesmo tamanho ({med})")
@@ -580,6 +586,12 @@ class TestMaisBancos(TelaMais):
         self.preencher('[data-fba="limite"][data-i="0"][data-j="0"]', "1.500")
         self.clicar('.folha [data-a="bc-adic-add"][data-i="0"]')
         self.preencher('[data-fba="pessoa"][data-i="0"][data-j="1"]', "Carla")
+        # 1.141.2: os adicionais no quadro recuado, com a linha fina entre um e outro e o Outro adicional dentro
+        self.assertEqual(self.js("""(() => { const box = document.querySelector('.folha [data-grupo="credito"] .sub-op > .sub-box');
+            const it = [...box.querySelectorAll(':scope > .adic-item')];
+            return [it.length, it.map(x => getComputedStyle(x).borderTopStyle), !!box.querySelector(':scope > [data-a="bc-adic-add"]'),
+              Math.round(box.getBoundingClientRect().left - box.closest('.bc-op').getBoundingClientRect().left)]; })()"""),
+                         [2, ["none", "solid"], True, 26])
         self.clicar('.folha [data-a="bc-adic-add"][data-i="0"]')  # um vazio: não é gravado
         self.clicar('[data-a="b-salvar"]')
         c = self.banco("b-azul")["contas"][0]

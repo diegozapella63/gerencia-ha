@@ -745,7 +745,16 @@ details summary { list-style-position: inside; }
 .bc-op > .linha-sw { margin-top: 10px; }
 .bc-op .bc-moeda-l { margin-top: 0; }
 .bc-op .bc-moeda-c { margin: 0; }
-.bc-op .bc-para { margin: 8px 0 0; }
+.bc-op .bc-para { margin: 0; }
+/* 1.141.2: o quadro recuado do adicional dentro do grupo do cartão: sem o vão de baixo (o grupo já tem) e um tom acima */
+.bc-op .sub-op { padding: 8px 0 0 26px; }
+.bc-grupo .sub-box { background: var(--card); }
+.sub-box > .adic-item + .adic-item { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sub-box > .adic-item:first-child > .nivel-l { margin-top: 0; }
+@media (max-width: 600px) {  /* no celular, o Para quem e o Limite de cada adicional um embaixo do outro: lado a lado, não cabiam no recuo */
+  .sub-box > .adic-item > .duo.adic { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
+@media (max-width: 360px) { .bc-op .sub-op { padding-left: 10px; } }
 @media (max-width: 360px) { .bc-grupo { padding: 2px 10px 10px; } }
 
 /* ---------- imagens */
@@ -2980,7 +2989,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.141.1';
+const VERSAO = '1.141.2';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -8013,7 +8022,9 @@ function abasConta(c, i) {
     `<button type="button" role="tab" class="${aba === v ? 'on' : ''}" aria-selected="${aba === v}" data-a="bc-aba" data-i="${i}" data-v="${v}">${ic({ conta: 'bank', cartoes: 'card', global: 'plane' }[v], 'ic-s')}${t}${tem[v] ? '<i class="bc-ponto" aria-hidden="true"></i>' : ''}</button>`).join('')}</div>`;
 }
 // 1.77.0: cada cartão num grupo (o quadro com o fundo), com a chave no alto e, ligada, o que é só dele embaixo: no
-// global, a moeda e o adicional (o do débito também, com para quem é)
+// global, a moeda e o adicional (o do débito também, com para quem é). 1.141.2 (o dono: "sub opções exemplo o para quem
+// não deveria ficar com recuo organizado?"): o que só vale com o Tem cartão adicional ligado fica no quadro recuado
+// (o subOpcoes), também os adicionais da aba Cartões, com a linha fina entre um e outro
 const grupoCartao = (g, cab, corpo) => `<div class="bc-grupo" data-grupo="${g}">${cab}${corpo ? `<div class="bc-op">${corpo}</div>` : ''}</div>`;
 // 1.100.0: a cotação de hoje da moeda do cartão global (a PTAX de venda do Banco Central), embaixo da Moeda
 function carregarCambio() {
@@ -8035,7 +8046,7 @@ function campoGlobal(c, i, k, rotulo) {
     on ? `<div class="campo bc-moeda-c"><div class="lbl bc-moeda-l">Moeda</div><div class="seg mini bc-moeda" role="radiogroup" aria-label="Moeda do ${nome} global">${MOEDAS_GLOBAL.map(([v, t]) =>
       `<button type="button" class="${c[k] === v ? 'on' : ''}" role="radio" aria-checked="${c[k] === v}" data-a="bc-moeda" data-k="${k}" data-i="${i}" data-v="${v}">${ic('wallet', 'ic-s')}${t}</button>`).join('')}</div>${linhaCambio(c[k])}</div>
       <div class="linha-sw"><div>${tituloLinha('users', 'Tem cartão adicional?')}</div><button class="sw${c[ak] ? ' on' : ''}" data-a="bc-global-adic" data-k="${ak}" data-i="${i}" aria-label="Tem cartão adicional do ${nome} global"></button></div>
-      ${c[ak] ? `<div class="campo bc-para"><div class="lbl">Para quem</div><input class="inp" data-fbc="${pk}" data-i="${i}" value="${esc(c[pk] || '')}" placeholder="Nome, ex.: Beto" data-sug="dl-pessoas" autocomplete="off" aria-label="Para quem é o adicional do ${nome} global"></div>` : ''}` : '');
+      ${c[ak] ? subOpcoes(`<div class="campo bc-para"><div class="lbl">Para quem</div><input class="inp" data-fbc="${pk}" data-i="${i}" value="${esc(c[pk] || '')}" placeholder="Nome, ex.: Beto" data-sug="dl-pessoas" autocomplete="off" aria-label="Para quem é o adicional do ${nome} global"></div>`) : ''}` : '');
 }
 const semCartao = k => (k && k.debito === false ? 'Pix' : 'Débito ou Pix');
 const pessoasContas = () => [...new Set(S.d.bancos.flatMap(b => (b.contas || []).map(c => c.pessoa)).filter(Boolean))];
@@ -8173,11 +8184,11 @@ function abrirBanco(id, nome, sobre) {
               <div><div class="lbl">Limite</div><div class="pref"><span>R$</span><input inputmode="decimal" data-fbc="limite" data-i="${i}" value="${typeof c.limite === 'number' ? NF0.format(c.limite) : esc(c.limite || '')}" placeholder="0" aria-label="Limite do cartão"></div></div></div>
             <p class="ajuda limite-disp" data-lim="${i}">${textoLimite(c)}</p>
             <div class="linha-sw"><div>${tituloLinha('users', 'Tem cartão adicional?')}</div><button class="sw${(c.adicionais || []).length ? ' on' : ''}" data-a="bc-adic" data-i="${i}" aria-label="Tem cartão adicional"></button></div>
-            ${(c.adicionais || []).map((a, j) => `<div class="duo nivel-l adic"><div><div class="lbl">Para quem</div><input class="inp" data-fba="pessoa" data-i="${i}" data-j="${j}" value="${esc(a.pessoa || '')}" placeholder="Nome, ex.: Beto" data-sug="dl-pessoas" autocomplete="off" aria-label="Para quem é o adicional"></div>
+            ${(c.adicionais || []).length ? subOpcoes(`${c.adicionais.map((a, j) => `<div class="adic-item"><div class="duo nivel-l adic"><div><div class="lbl">Para quem</div><input class="inp" data-fba="pessoa" data-i="${i}" data-j="${j}" value="${esc(a.pessoa || '')}" placeholder="Nome, ex.: Beto" data-sug="dl-pessoas" autocomplete="off" aria-label="Para quem é o adicional"></div>
               <div><div class="lbl">Limite</div><div class="adic-l"><div class="pref${a.mesmo_limite ? ' ro' : ''}"><span>R$</span><input inputmode="decimal" data-fba="limite" data-i="${i}" data-j="${j}" value="${a.mesmo_limite ? (numDinheiro(c.limite) > 0 ? NF0.format(numDinheiro(c.limite)) : '') : typeof a.limite === 'number' ? NF0.format(a.limite) : esc(a.limite || '')}" placeholder="${a.mesmo_limite ? 'o do principal' : '0'}"${a.mesmo_limite ? ' readonly aria-readonly="true"' : ''} aria-label="Limite do adicional"></div>
                 <button class="icbtn" data-a="bc-adic-rm" data-i="${i}" data-j="${j}" tabindex="-1" aria-label="Tirar este adicional">${ic('trash', 'ic-s')}</button></div></div></div>
-            <div class="linha-sw adic-mesmo"><div>${tituloLinha('card', 'Mesmo limite do principal')}</div><button class="sw${a.mesmo_limite ? ' on' : ''}" data-a="bc-adic-mesmo" data-i="${i}" data-j="${j}" aria-label="Mesmo limite do cartão principal"></button></div>`).join('')}
-            ${(c.adicionais || []).length ? `<button class="chip add adic-add" data-a="bc-adic-add" data-i="${i}">${ic('plus', 'ic-s')}Outro adicional</button>` : ''}` : '')}` : ''}
+            <div class="linha-sw adic-mesmo"><div>${tituloLinha('card', 'Mesmo limite do principal')}</div><button class="sw${a.mesmo_limite ? ' on' : ''}" data-a="bc-adic-mesmo" data-i="${i}" data-j="${j}" aria-label="Mesmo limite do cartão principal"></button></div></div>`).join('')}
+            <button class="chip add adic-add" data-a="bc-adic-add" data-i="${i}">${ic('plus', 'ic-s')}Outro adicional</button>`) : ''}` : '')}` : ''}
             ${c._aba === 'global' ? `${campoGlobal(c, i, 'debito_global', 'Tem cartão de débito global?')}
             ${campoGlobal(c, i, 'credito_global', 'Tem cartão de crédito global?')}` : ''}
           </div>`).join('')}

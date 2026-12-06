@@ -739,7 +739,16 @@ details summary { list-style-position: inside; }
 .bc-op > .linha-sw { margin-top: 10px; }
 .bc-op .bc-moeda-l { margin-top: 0; }
 .bc-op .bc-moeda-c { margin: 0; }
-.bc-op .bc-para { margin: 8px 0 0; }
+.bc-op .bc-para { margin: 0; }
+/* 1.141.2: o quadro recuado do adicional dentro do grupo do cartão: sem o vão de baixo (o grupo já tem) e um tom acima */
+.bc-op .sub-op { padding: 8px 0 0 26px; }
+.bc-grupo .sub-box { background: var(--card); }
+.sub-box > .adic-item + .adic-item { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sub-box > .adic-item:first-child > .nivel-l { margin-top: 0; }
+@media (max-width: 600px) {  /* no celular, o Para quem e o Limite de cada adicional um embaixo do outro: lado a lado, não cabiam no recuo */
+  .sub-box > .adic-item > .duo.adic { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
+@media (max-width: 360px) { .bc-op .sub-op { padding-left: 10px; } }
 @media (max-width: 360px) { .bc-grupo { padding: 2px 10px 10px; } }
 
 /* ---------- imagens */

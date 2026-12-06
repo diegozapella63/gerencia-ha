@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.141.2
+
+No Editar banco, o que só vale com **Tem cartão adicional?** ligado fica no quadro recuado logo abaixo da chave: o **Para quem** dos cartões globais e, na aba Cartões, os adicionais, com uma linha fina entre um e outro e o **Outro adicional** dentro do quadro.
+
 ## 1.141.1
 
 - **Mais › Bancos** mostra só o nome de cada banco. Quem tem conta, os cartões e o nível aparecem ao abrir o banco.
