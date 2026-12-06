@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.136.0
+
+- **Assinaturas em promoção**: o app confere o preço em reais na página oficial, e não mais a frase inteira que a IA copiou. Promoções que a IA leu certo, mas escreveu com outras palavras, agora aparecem.
+- **Promoções de parceiros**: a IA **Para pesquisar na internet** procura também as promoções das suas assinaturas fora do site oficial (uma loja, um banco, uma operadora). A linha diz onde ela foi vista, e tocar abre essa página. Sem a busca na web, fica em **Sem como conferir**.
+
 ## 1.135.1
 
 - **Explicar com IA** (no benefício): sem achar na internet, a IA explica pelo que sabe. O que ela escreveu abre o campo **O que é**, e se não deu, o motivo fica escrito embaixo do botão (antes, só um aviso que sumia).

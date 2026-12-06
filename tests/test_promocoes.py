@@ -137,10 +137,34 @@ class TestLimpar(unittest.TestCase):
         self.assertEqual((lido["planos"], rec), ([{"plano": "Padrão", "mensal": 29.9}], 1))
         self.assertEqual(P.limpar(None, "", HOJE), ({"planos": [], "promocoes": []}, 0))
 
+    def test_1_136_o_preco_na_pagina_sem_a_frase_igual(self):
+        """1.136.0 (o dono: "a conferência passa a procurar o preço (R$ e o número) na página, e não a frase inteira copiada")."""
+        lido, rec = self.limpar([self.promo(trecho="Padrão sai R$9,90/mês por 3 meses (oferta)")],
+                                planos=[{"plano": "Padrão", "mensal": 29.9, "trecho": "Padrão custa R$29,90 mensais"}])
+        self.assertEqual(rec, 0)
+        self.assertEqual(lido["planos"], [{"plano": "Padrão", "mensal": 29.9}], "o plano: o R$ 29,90 está na página")
+        oferta = TEXTO.splitlines()[4]
+        self.assertEqual([(x["preco"], x["meses"], x["normal"], x["ate"], x["trecho"]) for x in lido["promocoes"]],
+                         [(9.9, 3, 29.9, "2026-11-30", oferta[:160])], "o trecho vira o pedaço da página com o preço")
+        lido, rec = self.limpar([self.promo(trecho="o anual sai R$22,90", preco=22.9, meses=12, depois=0, ate="")], planos=[])
+        self.assertEqual((lido["promocoes"], rec), ([], 0), "o preço está na página, mas não diz que é por tempo limitado")
+        lido, rec = self.limpar([self.promo(trecho="Padrão por R$ 7,90", preco=7.9)], planos=[{"plano": "Y", "mensal": 7.9, "trecho": "Y R$7,90"}])
+        self.assertEqual((lido, rec), ({"planos": [], "promocoes": []}, 2), "o preço que não está na página continua de fora")
+
+    def test_1_136_o_pedaco_da_pagina_com_o_preco(self):
+        self.assertTrue(P._trecho_preco(29.9, TEXTO).startswith("Oferta por tempo limitado"), "o que diz que é por tempo limitado primeiro")
+        self.assertEqual(P._trecho_preco(49.9, TEXTO), "Plano Premium: R$ 49,90 por mês", "sem ele, o primeiro")
+        self.assertEqual(P._trecho_preco(5, TEXTO), "")
+        longa = "x" * 300 + " Promoção: R$ 12,90 no primeiro mês " + "y" * 300
+        t = P._trecho_preco(12.9, longa)
+        self.assertTrue(len(t) <= 160 and "R$ 12,90" in t and t.startswith("Promoção") and not t.endswith("y"), "da linha comprida, só o pedaço em volta do R$")
+        self.assertEqual(P._trecho_preco(1.5, "x" * 300 + "R$ 1,50"), "R$ 1,50", "sem espaço antes: do R$")
+
     def test_textos_e_ids(self):
         x = {"plano": "Padrão", "preco": 9.9, "meses": 3, "normal": 29.9}
         self.assertEqual(P.linha("HBO Max", x), "HBO Max: R$ 9,90 por mês por 3 meses (depois R$ 29,90)")
         self.assertEqual(P.linha("X", {"preco": 5, "meses": 1}), "X: R$ 5,00 por mês por 1 mês")
+        self.assertEqual(P.linha("X", {"preco": 5, "onde": "Loja Exemplo"}), "X: R$ 5,00 por mês, em Loja Exemplo", "1.136.0: a de um parceiro diz onde")
         self.assertEqual(P.id_promo("hbo_max", x), P.id_promo("hbo_max", dict(x, plano="padrao")))
         self.assertNotEqual(P.id_promo("hbo_max", x), P.id_promo("hbo_max", dict(x, preco=8.9)))
         self.assertEqual(P.valendo({"promocoes": [{"ate": "2026-11-01"}, {"ate": ""}, {"ate": "2026-12-01"}]}, HOJE), [{"ate": ""}, {"ate": "2026-12-01"}])
@@ -196,6 +220,40 @@ class TestBusca(unittest.TestCase):
         self.assertEqual(P.limpar_busca("lixo", P.POR_ID["paramount"], HOJE), ({"planos": [], "promocoes": []}, 0, ""))
         self.assertIn("Use a busca na web agora.", P.prompt_busca(P.POR_ID["paramount"]))
         self.assertIn("https://www.paramountplus.com/br/", P.prompt_busca(P.POR_ID["paramount"]))
+
+
+# 1.136.0: o que a busca das promoções de parceiros devolve (lojas e endereços inventados; os nomes, os do catálogo)
+PARCEIROS = {"promocoes": [
+    {"servico": "Disney+", "onde": "Loja Exemplo", "fonte": "https://loja.exemplo.com.br/disney", "plano": "Padrão", "preco": 14.95, "meses": 3,
+     "depois": 0, "ate": "", "quem": "", "trecho": "Oferta por tempo limitado: Disney+ Padrão por R$ 14,95 por mês nos 3 primeiros meses"},
+    {"servico": "disney plus", "onde": "Outra Loja", "fonte": "https://outra.exemplo.com/d", "plano": "padrão", "preco": 14.95, "meses": 3,
+     "trecho": "Promoção: Padrão por R$ 14,95 nos 3 primeiros meses"},                                  # a mesma: uma vez só
+    {"servico": "Spotify", "onde": "", "fonte": "https://www.spotify.com/br-pt/premium/", "plano": "Individual", "preco": 5.9, "meses": 2,
+     "trecho": "Oferta: Individual por R$ 5,90 nos 2 primeiros meses"},                                 # no site oficial: sem o onde
+    {"servico": "Netflix", "onde": "", "fonte": "https://banco.exemplo.com/netflix", "plano": "Padrão", "preco": 9.9, "meses": 3,
+     "trecho": "Black Friday: Netflix Padrão por R$ 9,90 por mês nos 3 primeiros meses"},              # o onde vazio: o site
+    {"servico": "Cine Lua", "fonte": "https://x.exemplo.com", "preco": 1, "trecho": "Oferta R$ 1,00"},   # não é do catálogo
+    {"servico": "HBO Max", "fonte": "http://x.exemplo.com", "preco": 1, "trecho": "Oferta R$ 1,00"},    # sem https
+    {"servico": "HBO Max", "fonte": "https://x.exemplo.com", "preco": 1, "trecho": "Oferta 1,00"},       # sem R$
+    {"servico": "HBO Max", "fonte": "https://x.exemplo.com", "plano": "Básico", "preco": 29.9, "trecho": "HBO Max Básico R$ 29,90 por mês"},  # o de sempre
+    {"servico": "Nintendo Switch Online", "fonte": "https://x.exemplo.com", "plano": "Individual", "preco": 1, "trecho": "Oferta R$ 1,00"},  # fora dos aparelhos
+    "lixo"]}
+
+
+class TestParceiros(unittest.TestCase):
+    def test_conferidas_pelo_trecho(self):
+        servs = [P.POR_ID[k] for k in ("disney", "spotify", "netflix", "hbo_max")]
+        lista = P.limpar_parceiros(PARCEIROS, servs, HOJE, {"disney": {"padrao": 29.9}})
+        self.assertEqual([(x["servico"], x["preco"], x["meses"], x["normal"], x["onde"]) for x in lista],
+                         [("spotify", 5.9, 2, 0, ""), ("netflix", 9.9, 3, 0, "exemplo.com"), ("disney", 14.95, 3, 29.9, "Loja Exemplo")])
+        self.assertEqual(lista[-1]["fonte"], "https://loja.exemplo.com.br/disney")
+        self.assertEqual(P.limpar_parceiros("lixo", servs, HOJE), [])
+        self.assertEqual(P.limpar_parceiros({"promocoes": "x"}, servs, HOJE), [])
+        self.assertEqual(len(P.limpar_parceiros({"promocoes": [dict(PARCEIROS["promocoes"][0], preco=1 + i / 100, trecho=f"Oferta: Padrão por R$ {1 + i / 100:.2f}".replace(".", ","))
+                                                               for i in range(30)]}, servs, HOJE)), P.MAX_PARCEIROS)
+        pr = P.prompt_parceiros(servs)
+        self.assertIn("Disney+, Spotify, Netflix, HBO Max.", pr)
+        self.assertIn("Use a busca na web agora.", pr)
 
 
 class TestServidor(unittest.TestCase):
@@ -292,6 +350,62 @@ class TestServidor(unittest.TestCase):
         resposta["v"] = None
         Trocar(self, ia_chamar=lambda *a, **k: {})
         self.assertEqual(S.ler_pagina_promo(P.POR_ID["paramount"], d)["status"], "sem_precos", "a IA sem resposta")
+
+    def test_1_136_promocoes_de_parceiros(self):
+        """1.136.0 (o dono: "o app passa a aceitar promoção de parceiro… mostrando onde ela foi vista"; "ou usar a IA se a IA é
+        capaz de saber o preço"): uma busca na web só, para as assinaturas dos aparelhos."""
+        S._conferir_promos()
+        c = S.promos_ler()
+        self.assertEqual((c["parceiros"]["status"], c["parceiros"]["promocoes"]), ("sem_busca", []), "a IA simulada sem a página da busca: não busca")
+        self.assertEqual(S.promos_estado(S.ler(), disparar=False)["parceiros"], "sem_busca")
+        self.falso.rotas["/parceiros"] = (200, json.dumps(PARCEIROS))
+        S._conferir_promos(forcar=True, avisar=True)
+        est = S.promos_estado(S.ler(), disparar=False)
+        self.assertEqual(est["parceiros"], "ok")
+        par = [x for x in est["promocoes"] if x.get("parceiro")]
+        self.assertEqual(sorted((x["servico"], x["preco"], x.get("onde", ""), x["url"], bool(x.get("busca"))) for x in par),
+                         [("disney", 14.95, "Loja Exemplo", "https://loja.exemplo.com.br/disney", False),
+                          ("spotify", 5.9, "", "https://www.spotify.com/br-pt/premium/", True)],
+                         "a da Netflix é a mesma da página oficial: uma vez só; o toque abre onde a IA viu")
+        self.assertTrue(all(x["visto"] == date.today().isoformat() for x in par), "entram como novas")
+        self.assertNotIn("fonte", par[0])
+        msg = self.av.enviados[-1][1]["message"]
+        self.assertIn("• Disney+: R$ 14,95 por mês por 3 meses, em Loja Exemplo", msg)
+        # a busca de 3 em 3 dias; a que falhou, depois de 6 horas, com as de antes
+        ontem = (date.today() - timedelta(days=1)).isoformat() + "T08:00:00"
+        self.assertFalse(S._parceiros_velha(dict(S.promos_ler()["parceiros"], em=ontem)))
+        self.assertFalse(S._parceiros_velha({"em": ontem, "status": "sem_busca"}))
+        self.assertTrue(S._parceiros_velha({"em": ontem, "status": "erro_ia"}))
+        self.assertTrue(S._parceiros_velha(None))
+        self.falso.rotas["/parceiros"] = (200, "não é JSON")
+        velho = S.promos_ler()["parceiros"]
+        r = S.promo_parceiros([P.POR_ID["disney"]], S.ler(), {}, velho)
+        self.assertEqual((r["status"], r["promocoes"]), ("erro_ia", velho["promocoes"]))
+
+    def test_1_136_parceiros_com_a_ia_de_verdade(self):
+        pedidos, resposta = [], {"v": json.dumps(PARCEIROS)}
+
+        def chamar(tipo, payload, n, timeout=None):
+            pedidos.append((tipo, payload))
+            if isinstance(resposta["v"], Exception):
+                raise resposta["v"]
+            return {"service_response": {"data": resposta["v"]}}
+        Trocar(self, IA_MOCK=False, ia_disponivel=lambda d: True, ia_chamar=chamar)
+        d = S.ler()
+        d["ajustes"]["ia_pesquisa"] = "ai_task.pesquisa"
+        lidas = {"disney": {"planos": [{"plano": "Padrão", "mensal": 29.9}, "x"]}}
+        r = S.promo_parceiros([P.POR_ID["disney"], P.POR_ID["netflix"]], d, lidas)
+        self.assertEqual((r["status"], [(x["servico"], x["normal"]) for x in r["promocoes"]]), ("ok", [("netflix", 0), ("disney", 29.9)]))
+        self.assertEqual((pedidos[0][1]["task_name"], pedidos[0][1]["entity_id"]), ("GerencIA: promoções de parceiros", "ai_task.pesquisa"))
+        self.assertIn("Disney+, Netflix.", pedidos[0][1]["instructions"])
+        d["ajustes"]["ia_pesquisa"] = ""
+        resposta["v"] = '{"erro": "sem_busca"}'
+        self.assertEqual(S.promo_parceiros([P.POR_ID["disney"]], d, {})["status"], "sem_busca")
+        self.assertNotIn("entity_id", pedidos[-1][1], "sem IA escolhida: a padrão do Home Assistant")
+        resposta["v"] = S.ErroHA("caiu")
+        self.assertEqual(S.promo_parceiros([P.POR_ID["disney"]], d, {})["status"], "erro_ia")
+        Trocar(self, ia_chamar=lambda *a, **k: {})
+        self.assertEqual(S.promo_parceiros([P.POR_ID["disney"]], d, {})["status"], "erro_ia", "a IA sem resposta")
 
     def test_a_ia_so_le_a_pagina_que_mudou(self):
         S._conferir_promos()

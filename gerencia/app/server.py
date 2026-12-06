@@ -44,7 +44,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.135.1"
+VERSAO = "1.136.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -3476,6 +3476,67 @@ def promo_busca(serv, d, base, velho, motivo):
     return {**base, "status": "ok", "via": "busca", "fonte": fonte, "planos": lido["planos"], "promocoes": lido["promocoes"]}
 
 
+def promo_parceiros(dentro, d, lidas, velho=None):
+    """1.136.0: as promoções de parceiros (lojas, operadoras, bancos), numa busca na web só, pela IA Para pesquisar na
+    internet. A IA que não busca na web: sem_busca; a que falhou: erro_ia, com as de antes."""
+    base = {"em": agora_iso(), "status": "erro_ia", "promocoes": (velho or {}).get("promocoes") or []}
+    try:
+        if IA_MOCK:  # nos testes, a resposta da "busca" é a página <base>parceiros (sem ela, a IA simulada não busca)
+            try:
+                with _abrir_url(PROMOS_BASE + "parceiros") as r:
+                    dados = r.read(256 * 1024).decode("utf-8", "replace")
+            except Exception:  # noqa: BLE001
+                dados = '{"erro": "sem_busca"}'
+            registrar_uso("promocoes", "ai_task.simulada", 600, 400, 0, 0.5, "ok")
+        else:
+            payload = {"task_name": "GerencIA: promoções de parceiros", "instructions": promocoes.prompt_parceiros(dentro)}
+            if ia_ent(d, "pesquisa"):
+                payload["entity_id"] = ia_ent(d, "pesquisa")
+            dados = ((ia_chamar("promocoes", payload, 0) or {}).get("service_response") or {}).get("data")
+        parsed = extrair_json(dados) if dados is not None else None
+        if not isinstance(parsed, dict):
+            raise ValueError("A IA não devolveu resposta.")
+        if parsed.get("erro"):
+            return {**base, "status": "sem_busca", "promocoes": []}
+        refs = {s["id"]: {assinaturas.normal(x["plano"]): x["mensal"] for x in (lidas.get(s["id"]) or {}).get("planos") or [] if isinstance(x, dict)}
+                for s in dentro}
+        return {**base, "status": "ok", "promocoes": promocoes.limpar_parceiros(parsed, dentro, date.today(), refs)}
+    except (ErroHA, ValueError) as e:
+        log("Promoções de parceiros:", e)
+        return base
+
+
+def _parceiros_velha(p, forcar=False, dias=1):
+    """A busca dos parceiros, como a busca da IA: de 3 em 3 dias (ou A cada); a que falhou, depois de 6 horas."""
+    if p and p.get("status") in ("ok", "sem_busca"):
+        p = dict(p, status="ok", via="busca")
+    return _promo_velha(p, forcar, dias)
+
+
+def _lista_promos(c, dentro, vistas=None, paga=None):
+    """As promoções que valem nos aparelhos: as das páginas oficiais e as de parceiros (1.136.0), sem repetir uma oficial."""
+    lidas, vistas, paga = c.get("servicos") or {}, vistas or {}, paga or {}
+    lista = []
+    for s in dentro:
+        l = lidas.get(s["id"]) or {}
+        busca = l.get("via") == "busca"  # 1.70.0: achada pela busca da IA: o toque abre a página onde ela viu
+        for x in promocoes.valendo(l):
+            pid = promocoes.id_promo(s["id"], x)
+            lista.append({**x, "id": pid, "servico": s["id"], "nome": s["nome"], "url": (busca and l.get("fonte")) or s["url"], "visto": vistas.get(pid, ""),
+                          **({"paga": paga[s["id"]]} if s["id"] in paga else {}), **({"busca": True} if busca else {})})
+    oficiais = {(x["servico"], x["preco"], x.get("meses") or 0) for x in lista}
+    por_id = {s["id"]: s for s in dentro}
+    for x in promocoes.valendo(c.get("parceiros")):
+        s = por_id.get(x.get("servico"))
+        if not s or (s["id"], x.get("preco"), x.get("meses") or 0) in oficiais:
+            continue
+        pid = promocoes.id_promo(s["id"] + ":p", x)
+        lista.append({**{k: v for k, v in x.items() if k != "fonte"}, "id": pid, "servico": s["id"], "nome": s["nome"], "url": x.get("fonte") or s["url"],
+                      "visto": vistas.get(pid, ""), "parceiro": True, **({"paga": paga[s["id"]]} if s["id"] in paga else {}),
+                      **({} if x.get("onde") else {"busca": True})})
+    return lista
+
+
 def _promo_velha(p, forcar=False, dias=1):
     """Ler de novo? Passados os dias das oportunidades (1: num outro dia); a página que não abriu ou a IA que falhou,
     depois de 6 horas."""
@@ -3502,12 +3563,19 @@ def _conferir_promos(forcar=False, avisar=False):
             if _promo_velha(lidas.get(s["id"]), forcar, promos_dias(d)):
                 lidas[s["id"]] = ler_pagina_promo(s, d, lidas.get(s["id"]))
                 log("Promoções:", s["nome"], lidas[s["id"]]["status"], len(lidas[s["id"]]["promocoes"]))
+        parc = promos_ler().get("parceiros")
+        if dentro and _parceiros_velha(parc, forcar, promos_dias(d)):
+            parc = promo_parceiros(dentro, d, lidas, parc)
+            log("Promoções de parceiros:", parc["status"], len(parc["promocoes"]))
         hoje = date.today().isoformat()
         with _trava_promos_arq:
             c = promos_ler()
             c["servicos"] = {k: v for k, v in lidas.items() if k in promocoes.POR_ID}
+            if parc:
+                c["parceiros"] = parc
             vistas = c.get("vistas") or {}
             atuais = {promocoes.id_promo(k, x) for k, v in c["servicos"].items() for x in promocoes.valendo(v)}
+            atuais |= {x["id"] for x in _lista_promos(c, dentro) if x.get("parceiro")}
             c["vistas"] = {k: vistas.get(k, hoje) for k in atuais}  # quando cada promoção apareceu
             c["em"] = agora_iso()
             if avisar:
@@ -3553,21 +3621,18 @@ def promos_estado(d, disparar=True):
     dentro, fora = promocoes.servicos(tem)
     c = promos_ler()
     lidas, vistas, paga = c.get("servicos") or {}, c.get("vistas") or {}, promocoes.de_quem_paga(d)
-    disparou = bool(disparar and any(_promo_velha(lidas.get(s["id"]), dias=promos_dias(d)) for s in dentro) and iniciar_promos())
-    lista, servs = [], []
+    disparou = bool(disparar and (any(_promo_velha(lidas.get(s["id"]), dias=promos_dias(d)) for s in dentro)
+                                  or (dentro and _parceiros_velha(c.get("parceiros"), dias=promos_dias(d)))) and iniciar_promos())
+    servs = []
     for s in dentro:
         l = lidas.get(s["id"]) or {}
-        vale = promocoes.valendo(l)
-        busca = l.get("via") == "busca"  # 1.70.0: achada pela busca da IA: o toque abre a página onde ela viu
         servs.append({"id": s["id"], "nome": s["nome"], "tipo": s["tipo"], "url": s["url"], "status": l.get("status") or "pendente",
-                      "em": l.get("em"), "promocoes": len(vale), **({"busca": True} if busca else {})})
-        for x in vale:
-            pid = promocoes.id_promo(s["id"], x)
-            lista.append({**x, "id": pid, "servico": s["id"], "nome": s["nome"], "url": (busca and l.get("fonte")) or s["url"], "visto": vistas.get(pid, ""),
-                          **({"paga": paga[s["id"]]} if s["id"] in paga else {}), **({"busca": True} if busca else {})})
+                      "em": l.get("em"), "promocoes": len(promocoes.valendo(l)), **({"busca": True} if l.get("via") == "busca" else {})})
+    lista = _lista_promos(c, dentro, vistas, paga)
     lista.sort(key=lambda x: (x["nome"], x["preco"]))
     lista.sort(key=lambda x: x["visto"] or "", reverse=True)  # as mais novas primeiro
     return {"ligado": True, "promocoes": lista, "servicos": servs, "fora": [s["nome"] for s in fora],
+            "parceiros": (c.get("parceiros") or {}).get("status") or "pendente",
             "aparelhos": promocoes.nomes_aparelhos(tem) if tem else [], "inventaria": inv,
             "conferindo": disparou or _promos_conferindo.is_set(), "atualizado": c.get("em")}
 

@@ -270,6 +270,60 @@ def limpar_busca(parsed, serv, hoje=None, antes=None):
     return lido, recusados + max(0, sem_rs), fonte
 
 
+# 1.136.0 (o dono, com a promoção da Disney+ no Omelete Shop: "o app passa a aceitar promoção de parceiro… mostrando onde
+# ela foi vista"; "ou usar a IA se a IA é capaz de saber o preço"): uma busca na web só, para todas as assinaturas dos
+# aparelhos, das promoções vendidas por parceiros (lojas, operadoras, bancos). Fica o que tem o preço em reais no
+# trecho, por tempo limitado e mais barato que o preço de sempre (as mesmas regras do limpar, com o trecho como página).
+PROMPT_PARCEIROS = """Use a busca na web agora. Procure as promoções que valem hoje no Brasil destas assinaturas, também as
+vendidas por parceiros (lojas, operadoras de celular e internet, bancos, cartões, clubes de vantagens):
+{nomes}.
+Responda só com JSON válido, sem texto antes ou depois:
+{{"promocoes": [{{"servico": "o nome da assinatura, como na lista", "onde": "quem vende (a loja, a operadora...)",
+   "fonte": "o endereço da página onde você viu", "plano": "nome do plano", "preco": 9.9, "total": 0, "meses": 3,
+   "depois": 29.9, "ate": "AAAA-MM-DD", "quem": "para quem vale, curto", "trecho": "..."}}]}}
+Regras:
+- Só o que você viu hoje numa página, com o preço em reais (R$); nunca preços de memória.
+- Só preços promocionais por tempo limitado e mais baratos que o de sempre: os primeiros meses mais baratos, um
+  desconto até uma data, Black Friday. O plano anual de sempre não é promoção, nem teste grátis, sorteio ou cashback.
+- preco: o preço por mês na promoção, como está escrito; se a página só escrever o total, deixe 0 e ponha o total em "total".
+- meses, depois, ate e quem: como estão escritos (senão 0 ou "").
+- trecho: copie o pedaço da página com o preço em reais (até 160 caracteres), com as palavras em volta (como "oferta por
+  tempo limitado" ou "até 30/11").
+Se não conseguir buscar na web, responda {{"erro": "sem_busca"}}. Sem promoção, "promocoes": []."""
+MAX_PARCEIROS = 20
+
+
+def prompt_parceiros(servs):
+    return PROMPT_PARCEIROS.format(nomes=", ".join(s["nome"] for s in servs))
+
+
+def limpar_parceiros(parsed, servs, hoje=None, refs=None):
+    """As promoções de parceiros que a busca achou: a assinatura pelo nome (das que funcionam nos aparelhos), a fonte em
+    https, o trecho com o preço em reais conferido como uma página (limpar). refs: {id: {plano normalizado: preço de
+    sempre}} das páginas oficiais. Cada uma com servico, fonte e onde (quem vende; vazio no site oficial)."""
+    p = parsed if isinstance(parsed, dict) else {}
+    out, vistos = [], set()
+    for x in (p.get("promocoes") if isinstance(p.get("promocoes"), list) else [])[:40]:
+        if not isinstance(x, dict):
+            continue
+        n = assinaturas.normal(x.get("servico"))
+        serv = next((s for s in servs if n and re.search(s["padrao"], n)), None)
+        fonte = str(x.get("fonte") or "").strip()[:300]
+        u = urllib.parse.urlparse(fonte)
+        trecho = _linha(x.get("trecho"), 200)
+        if not serv or u.scheme != "https" or not u.hostname or not _PRECO_BR.search(trecho):
+            continue
+        lido, _ = limpar({"promocoes": [x]}, trecho, hoje, (refs or {}).get(serv["id"]))
+        for y in lido["promocoes"]:
+            chave = (serv["id"], assinaturas.normal(y["plano"]), y["preco"], y["meses"])
+            if chave in vistos:
+                continue
+            vistos.add(chave)
+            onde = "" if fonte_oficial(serv, fonte) else (_linha(x.get("onde"), 40) or _dominio(fonte))
+            out.append({**y, "servico": serv["id"], "fonte": fonte, "onde": onde})
+    return sorted(out, key=lambda y: y["preco"])[:MAX_PARCEIROS]
+
+
 # ---------------------------------------------------------------- o que a IA leu, conferido
 
 # o que diz que é por tempo limitado (perto do preço, na página)
@@ -301,6 +355,33 @@ def _data_escrita(d, perto):
     return bool(re.search(rf"\b0?{d.day}/0?{d.month}\b", perto) or re.search(rf"\b0?{d.day} de {_MESES[d.month - 1]}\b", n))
 
 
+_RS_VALOR = re.compile(r"R\$\s?(\d[\d.,]*\d|\d)")
+
+
+
+def _trecho_preco(valor, texto):
+    """1.136.0 (o dono: "a conferência passa a procurar o preço (R$ e o número) na página, e não a frase inteira
+    copiada"): o pedaço da página com esse valor em reais (até 160 caracteres em volta do R$), de preferência o que diz
+    que é por tempo limitado perto dele; sem o valor na página, ""."""
+    achados = []
+    for ln in str(texto or "").splitlines():
+        for m in _RS_VALOR.finditer(ln):
+            if any(abs(n - valor) < 0.006 for n in assinaturas.numeros(m.group(1))):
+                a = max(0, min(m.start() - 70, len(ln) - 160))  # a linha que cabe, inteira
+                if a:  # começa e termina numa palavra inteira
+                    sp = ln.find(" ", a, m.start())
+                    a = sp + 1 if sp >= 0 else m.start()
+                t = ln[a:a + 160]
+                if a + 160 < len(ln) and t.rfind(" ") > m.end() - a:
+                    t = t[:t.rfind(" ")]
+                achados.append(_linha(t, 160))
+                break
+    for t in achados:
+        if _LIMITADA.search(assinaturas.normal(_perto(assinaturas.para_comparar(t), texto))):
+            return t
+    return achados[0] if achados else ""
+
+
 def limpar(parsed, texto, hoje=None, antes=None):
     """Fica só com o que a página confirma. antes: {plano normalizado: preço de sempre} de uma leitura anterior (a
     página da promoção às vezes não mostra o preço de sempre). Devolve ({planos, promocoes}, recusados)."""
@@ -315,7 +396,7 @@ def limpar(parsed, texto, hoje=None, antes=None):
         v = round(calc.num_br(x.get("mensal")), 2)
         if v <= 0:
             continue
-        if not assinaturas.confere(str(x.get("trecho") or ""), v, cmp):
+        if not assinaturas.confere(str(x.get("trecho") or ""), v, cmp) and not _trecho_preco(v, texto):
             recusados += 1
             continue
         nome = _linha(x.get("plano"), 50) or "Plano"
@@ -330,6 +411,10 @@ def limpar(parsed, texto, hoje=None, antes=None):
         trecho = _linha(x.get("trecho"), 200)
         tc = assinaturas.para_comparar(trecho)
         preco, total = round(calc.num_br(x.get("preco")), 2), round(calc.num_br(x.get("total")), 2)
+        if (len(tc) < 3 or tc not in cmp) and (preco > 0 or total > 0):
+            # 1.136.0: a IA não copiou o trecho igual à página: vale o pedaço da página com o preço em reais
+            trecho = _trecho_preco(preco if preco > 0 else total, texto) or trecho
+            tc = assinaturas.para_comparar(trecho)
         meses = int(calc.num_br(x.get("meses")))
         nums = assinaturas.numeros(trecho)
         if not (1 <= meses <= 36 and any(abs(n - meses) < 0.01 for n in nums)):
@@ -384,6 +469,8 @@ def linha(nome, x):
         t += f" por {x['meses']} {'mês' if x['meses'] == 1 else 'meses'}"
     if x.get("normal"):
         t += f" (depois {calc.fmt_brl(x['normal'])})"
+    if x.get("onde"):
+        t += f", em {x['onde']}"  # 1.136.0: a de um parceiro diz onde
     return t
 
 

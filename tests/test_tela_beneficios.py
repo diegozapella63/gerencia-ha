@@ -843,6 +843,20 @@ class TestPromocoes(TelaBen):
                          ["Som Mais o site não deixa o app abrir a página", "Jogo Mais nem a busca da IA achou o preço por mês"])
         self.clicar('#promocoes [data-a="recolher"][data-v="promo-sem"]')  # recolhe de novo (fica aberto até sair do app)
 
+    def test_1_136_de_parceiro(self):
+        """1.136.0 (o dono: "o app passa a aceitar promoção de parceiro… mostrando onde ela foi vista"): a linha diz onde e o
+        toque abre a página onde a IA viu; a busca que não deu fica em Sem como conferir."""
+        parc = {"id": "promo:som:p:d", "servico": "som", "nome": "Som Mais", "url": "https://loja.exemplo.com/som", "plano": "Individual",
+                "preco": 4.9, "meses": 3, "normal": 21.9, "ate": "", "quem": "", "visto": "2026-11-02", "onde": "Loja Exemplo", "parceiro": True}
+        self.abrir_p(dict(PROMOS, promocoes=[parc] + PROMOS["promocoes"], parceiros="sem_busca"))
+        r = self.js("""(() => { const r = document.querySelector('#promocoes .promo-row'); return [r.querySelector('.ben-t > span').textContent, r.querySelector('a').getAttribute('href')]; })()""")
+        self.assertEqual(r, ["Individual · por 3 meses · em Loja Exemplo", "https://loja.exemplo.com/som"])
+        self.assertEqual(self.textos("#promocoes .recolhido-t"), ["Sem como conferir (3)"])
+        self.clicar('#promocoes [data-a="recolher"][data-v="promo-sem"]')
+        self.assertEqual([" ".join(x.split()) for x in self.textos("#promocoes .promo-sem-l")][-1], "Promoções de parceiros a IA não busca na web")
+        self.assertEqual(self.conta("#promocoes .promo-sem-l:last-child a"), 0, "sem link")
+        self.clicar('#promocoes [data-a="recolher"][data-v="promo-sem"]')
+
     def test_nenhuma_e_conferindo(self):
         self.abrir_p(dict(PROMOS, promocoes=[], fora=[]))
         self.assertEqual(self.texto("#promocoes .promo-vazio"), "Nenhuma agora.")

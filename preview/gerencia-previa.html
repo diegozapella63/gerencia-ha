@@ -2952,7 +2952,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.135.1';
+const VERSAO = '1.136.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -8896,7 +8896,7 @@ const promosOn = () => iaOn();  // 1.64.2: a frequência e o aviso são os das o
 // tenta antes de cair aqui
 const ST_PROMO = { sem_acesso: 'o site não deixa o app abrir a página', sem_precos: 'o preço em reais só aparece no navegador', erro_ia: 'a IA não respondeu',
   nao_confere: 'os preços não bateram com a página', sem_ia: 'sem IA no Home Assistant', ia_desligada: 'IA desligada', pendente: 'ainda não conferida',
-  busca_vazia: 'nem a busca da IA achou o preço por mês' };
+  busca_vazia: 'nem a busca da IA achou o preço por mês', sem_busca: 'a IA não busca na web' };
 let promosPedido = null, promosTimer = null;
 function carregarPromos(forcar) {
   if (promosPedido && !forcar) return promosPedido;
@@ -8914,7 +8914,7 @@ const promoNova = (x, h = hoje()) => !!x.visto && diasEntre(pData(x.visto), h) <
 const mesesTxt = m => m ? `por ${m} ${m === 1 ? 'mês' : 'meses'}` : '';
 function linhaPromo(x) {
   const sub = [x.plano, mesesTxt(x.meses), x.quem, x.ate ? 'até ' + fDataC(pData(x.ate)) : '', x.paga ? `você paga ${brl(x.paga)}` : '',
-    x.busca ? 'pela busca da IA' : ''].filter(Boolean).join(' · ');  // 1.70.0: não conferida na página (o site só mostra no navegador)
+    x.onde ? 'em ' + x.onde : x.busca ? 'pela busca da IA' : ''].filter(Boolean).join(' · ');  // 1.70.0: não conferida na página (o site só mostra no navegador); 1.136.0: a de um parceiro diz onde
   return `<div class="ben-row promo-row"><a class="ben-t" href="${esc(x.url)}" target="_blank" rel="noopener"><b>${esc(x.nome)}${promoNova(x) ? '<i class="promo-nova">nova</i>' : ''}</b><span>${esc(sub)}</span></a>
     <div class="ben-v"><b>${esc(brl(x.preco))}</b><small>${x.normal ? 'de ' + esc(brl(x.normal)) : 'por mês'}</small></div></div>`;
 }
@@ -8924,6 +8924,7 @@ function blocoPromos() {
   if (!P || !P.ligado) return '';
   const lista = P.promocoes || [], servs = P.servicos || [];
   const sem = servs.filter(x => !['ok', 'pendente'].includes(x.status)), lidas = servs.filter(x => x.status === 'ok').length;
+  if (P.parceiros && !['ok', 'pendente'].includes(P.parceiros)) sem.push({ nome: 'Promoções de parceiros', status: P.parceiros });  // 1.136.0
   const quando = P.atualizado ? new Date(P.atualizado) : null;
   const hora = quando ? quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
   const st = P.conferindo ? 'Conferindo as páginas oficiais…' : !quando ? 'Ainda não conferidas.'
@@ -8933,7 +8934,7 @@ function blocoPromos() {
   let h = `<section class="card promo-grupo" id="promocoes">${maisCab('percent', 'Assinaturas em promoção', lista.length ? String(lista.length) : '')}
     ${lista.length ? lista.map(linhaPromo).join('') : `<p class="vazio promo-vazio">${P.conferindo && !quando ? 'Conferindo as páginas oficiais…' : 'Nenhuma agora.'}</p>`}
     <p class="dica-quando promo-st">${ic(P.conferindo ? 'refresh' : 'clock', 'ic ic-s')}<span>${esc(st + ap)} ${P.conferindo ? '' : `<button class="link-in" data-a="promo-conferir">${ic('refresh', 'ic-s')}Conferir agora</button>`}</span></p>`;
-  h += recolhido('promo-sem', 'Sem como conferir', sem.length, sem.map(x => `<p class="promo-sem-l"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.nome)}</a> <small>${esc(ST_PROMO[x.status] || '')}</small></p>`).join(''), 'alert');
+  h += recolhido('promo-sem', 'Sem como conferir', sem.length, sem.map(x => `<p class="promo-sem-l">${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.nome)}</a>` : esc(x.nome)} <small>${esc(ST_PROMO[x.status] || '')}</small></p>`).join(''), 'alert');
   return h + '</section>';
 }
 function promosDemo() {
@@ -8941,7 +8942,10 @@ function promosDemo() {
   const S1 = { id: 'cine_lua', nome: 'Cine Lua', url: 'https://example.com/cine-lua' }, S2 = { id: 'nuvem_jogos', nome: 'Nuvem Jogos', url: 'https://example.com/nuvem-jogos' };
   return { ligado: true, conferindo: false, atualizado: new Date(h.getTime() - 2 * 3600000).toISOString(), inventaria: true, aparelhos: ['TV LG', 'PlayStation', 'celular'],
     promocoes: [Object.assign({ id: 'promo:cine_lua:1', servico: S1.id, plano: 'Padrão', preco: 9.9, meses: 3, normal: 29.9, ate: d(20), quem: 'novos assinantes', visto: d(0) }, S1),
-      Object.assign({ id: 'promo:nuvem_jogos:1', servico: S2.id, plano: 'Mensal', preco: 19.9, meses: 0, normal: 39.9, ate: '', quem: '', visto: d(-12), paga: 39.9 }, S2)],
+      Object.assign({ id: 'promo:nuvem_jogos:1', servico: S2.id, plano: 'Mensal', preco: 19.9, meses: 0, normal: 39.9, ate: '', quem: '', visto: d(-12), paga: 39.9 }, S2),
+      { id: 'promo:som_mais:p:1', servico: 'som_mais', nome: 'Som Mais', url: 'https://example.com/loja-exemplo', plano: 'Individual', preco: 4.9, meses: 3, normal: 21.9,
+        ate: '', quem: '', onde: 'Loja Exemplo', parceiro: true, visto: d(-2) }],
+    parceiros: 'ok',
     servicos: [Object.assign({ tipo: 'video', status: 'ok', promocoes: 1 }, S1), Object.assign({ tipo: 'jogos', status: 'ok', promocoes: 1 }, S2),
       { id: 'som_mais', nome: 'Som Mais', tipo: 'musica', url: 'https://example.com/som-mais', status: 'ok', promocoes: 0 },
       { id: 'tela_azul', nome: 'Tela Azul', tipo: 'video', url: 'https://example.com/tela-azul', status: 'sem_precos', promocoes: 0 }],
