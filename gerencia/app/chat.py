@@ -257,7 +257,7 @@ def beneficios_linhas(d, hoje):
                 mb = next((x for x in mil if x.get("id") == m.get("milhas")), {})
                 L.append(f"nível {m.get('ganha')} | {mb.get('nome', '')}{' · ' + mb['pessoa'] if mb.get('pessoa') else ''} | {cond} | {sit}")
                 continue
-            cond = (f"{_brl(pr['pede'])} investidos" if m.get("tipo") == "investido" else f"gastar {_brl(pr['pede'])} por mês no cartão"
+            cond = (f"{_brl(pr['pede'])} investidos" if m.get("tipo") == "investido" else f"gastar {_brl(pr['pede'])} por mês {calc.no_cartoes(m.get('cartoes'))}"
                     if m.get("tipo") == "gasto" else f"plano {m.get('plano') or ''} de {_brl(pr['pede'])} por mês".replace("  ", " "))
             sit = ("sem como saber" if pr["sem"] else "já dá" if pr["ja"] else f"custa {_brl(pr['falta'])} a mais por mês" if m.get("tipo") == "plano"
                    else f"faltam {_brl(pr['falta'])} (tem {_brl(pr['tem'])}{' de média' if m.get('tipo') == 'gasto' else ''})")

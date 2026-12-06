@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.135.0
+
+- **Nova oportunidade**: em **Qual conta**, só a conta (o banco e a pessoa), sem o cartão. No **Gastando**, embaixo da conta, **Quais cartões**: o **Débito**, o **Crédito** ou os dois. A média soma os escolhidos; no débito, contam os gastos da conta fora do cartão, sem os fixos, os ajustes, os aportes e o pagamento da fatura.
+- **O que ganha** sem sugestões: escreva do seu jeito.
+- **De onde vem** (nos benefícios e no Ler com IA): primeiro **Nenhum**, **Conta** ou **Fixo**. As contas ficam em botões; os fixos, numa caixa de seleção, que com 8 ou mais tem o **Procurar**. A **Qual assinatura** do Outro plano também é uma caixa de seleção.
+- A lixeira das janelas de editar (lançamento, investimento, banco, categoria, benefício, oportunidade) fica embaixo, à esquerda do **Salvar**, só com o ícone.
+- No Ler com IA, o campo **Fotos ou PDF** fecha num toque no título.
+- As **Assinaturas em promoção** não mostram mais as que não funcionam nos seus aparelhos.
+
 ## 1.134.0
 
 Nas caixas de seleção com 8 opções ou mais, a janela tem o **Procurar** no alto. Ele filtra enquanto você escreve, sem acento nem maiúscula, e diz quando nada casa; o X limpa e a lista volta inteira. A janela não muda de altura. No celular, o teclado só abre quando você toca no campo. No computador, é só começar a escrever com a janela aberta, e o Enter escolhe a primeira opção que sobrou.

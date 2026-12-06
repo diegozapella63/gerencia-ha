@@ -153,7 +153,8 @@ class TestIASimuladaDaPrevia(Casos):
             ("investido", 10, "Benefício", None, None)])
         lida = lambda x: self.js("T.subMetaLida(a)", x)
         self.assertEqual(lida({"tipo": "investido"}), "Investindo R$ 0")
-        self.assertIn("por ano no cartão", lida({"tipo": "gasto", "valor": 3000, "periodo": "ano"}))
+        self.assertIn("por ano no crédito", lida({"tipo": "gasto", "valor": 3000, "periodo": "ano"}))
+        self.assertIn("por mês no débito e no crédito", lida({"tipo": "gasto", "valor": 3000, "cartoes": ["debito", "credito"]}))
         self.assertEqual(lida({"tipo": "plano", "valor": 34.99}), "Outro plano por R$ 34,99 por mês")
         self.assertTrue(lida({"tipo": "plano", "plano": "2 TB"}).startswith("Plano 2 TB por R$ 0,00"))
 
@@ -782,8 +783,9 @@ class TestOportunidadesComPouco(Casos):
                          "servicos": [{"status": "ok"}, {"status": "erro", "nome": "Cine Lua", "url": "https://example.com/cine"}, {"status": "pendente"}],
                          "promocoes": [{"nome": "Cine Lua", "url": "https://example.com/cine", "preco": 9.9, "paga": 5, "busca": True, "visto": "2026-01-01"},
                                        {"nome": "Som Azul", "url": "https://example.com/som", "preco": 4.9, "meses": 1, "normal": 19.9, "visto": "2026-11-01"}]})
-        for s in ("1 assinatura conferida em 30/10", "você paga R$ 5,00 · pela busca da IA", "por 1 mês", "de R$ 19,90", "Sem como conferir", "Fora dos seus aparelhos", "nova"):
+        for s in ("1 assinatura conferida em 30/10", "você paga R$ 5,00 · pela busca da IA", "por 1 mês", "de R$ 19,90", "Sem como conferir", "nova"):
             self.assertIn(s, t)
+        self.assertNotIn("Fora dos seus aparelhos", t)
         self.assertNotIn("Nos seus aparelhos", t)
 
 
@@ -1065,7 +1067,7 @@ class TestDicasEBeneficiosNaTela(Casos):
         t = meta({"id": "m4", "nivel": True, "tipo": "investido", "valor": 5000, "ganha": "Ouro", "origem": "conta:k-ana"})
         self.assertIn("Nível Ouro", t)
         self.assertIn('data-id="b-azul"', self.js("T.linhaMeta(a)", {"id": "m4", "nivel": True, "tipo": "investido", "valor": 5000, "ganha": "Ouro", "origem": "conta:k-ana"}))
-        self.assertIn("A conta não tem cartão", meta({"id": "m5", "tipo": "gasto", "valor": 100, "ganha": "G", "origem": "conta:k-verde"}))
+        self.assertIn("A conta não tem esse cartão", meta({"id": "m5", "tipo": "gasto", "valor": 100, "ganha": "G", "origem": "conta:k-verde"}))
 
 
 class TestSelecionarComPouco(Casos):
@@ -2279,7 +2281,7 @@ class TestMaisFuncoesComPouco(Casos):
         self.assertEqual(self.dados()["ajustes"]["email_de"], ["contas@lojaazul.com", "lojaazul.com"], "o mesmo de novo: uma vez só")
 
     def test_oportunidade_sem_a_origem(self):
-        for tipo, msg in (("plano", "Escolha a assinatura."), ("gasto", "Escolha o cartão."), ("investido", "Escolha a conta.")):
+        for tipo, msg in (("plano", "Escolha a assinatura."), ("gasto", "Escolha a conta."), ("investido", "Escolha a conta.")):
             self.js("(T.FMETA = { tipo: a, ganha: 'Sala VIP', valor: '100', origem: '' }, T.salvarMeta(), true)", tipo)
             self.assertEqual(self.aviso(), msg)
         self.js("(T.FMETA = { tipo: 'plano', ganha: 'Frete grátis', valor: '20', origem: 'fixo:r-ap', plano: ' Plus ', trecho: 'o trecho', periodo: 'ano' }, T.salvarMeta(), true)")
@@ -2598,9 +2600,11 @@ class TestMaisUltimos(Casos):
         self.assertIn("?", h)
         self.assertIn("Sem categoria", h)
         self.assertIn("a cada 3 dias", self.html("T.opcoesOport()"))
-        o = self.js("T.origensBeneficio('conta:k-sumiu')")
-        self.assertEqual(o[-1], ["conta:k-sumiu", "Conta apagada"])
-        self.assertIn(["conta:k-torto", "Banco Torto · Beto · cartão Black"], o)
+        # 1.135.0: conta é conta (Banco · Pessoa, sem o cartão); a conta que saiu continua, marcada
+        o = self.js("(() => { const d = document.createElement('div'); d.innerHTML = T.chipsContas('conta:k-sumiu', 'fben-origem'); return [...d.querySelectorAll('button')].map(b => [b.dataset.v, b.textContent, b.getAttribute('aria-checked')]); })()")
+        self.assertEqual(o[-1], ["conta:k-sumiu", "Conta apagada", "true"])
+        self.assertIn(["conta:k-torto", "Banco Torto · Beto", "false"], o)
+        self.assertEqual(self.js("T.fixosBen('fixo:r-sumiu').slice(-1)"), [["fixo:r-sumiu", "Fixo apagado"]], "o fixo que saiu também continua")
 
     def test_remetente_sem_categoria_de_despesa(self):
         self.js("""(T.FREM = { acao: 'fixo', fixo: 'novo', novoNome: ' Loja Azul ', de: 'lojaazul.com', end: 'contas@lojaazul.com', dom: 'lojaazul.com',
@@ -2689,8 +2693,8 @@ class TestFechamento(Casos):
         self.assertEqual(self.js("T.blocoDescontos({ id: 'x', tipo: 'receita' })"), "")
         self.assertIn("1 desconto", self.html("T.blocoDescontos({ id: 'x', tipo: 'receita' }, [{ id: 'y', descricao: 'Luz' }])"), "o ligado sem valor: conta, com zero")
         self.assertEqual(self.js("T.textoProgMeta({ tipo: 'investido', valor: '0', origem: 'conta:k-ana' })"), "")
-        self.assertEqual(self.js("T.textoProgMeta({ tipo: 'gasto', valor: '100', origem: 'conta:k-verde' })"), "A conta não tem cartão.")
-        self.assertIn("Sua média no cartão", self.js("T.textoProgMeta({ tipo: 'gasto', valor: '100', origem: 'conta:k-ana' })"))
+        self.assertEqual(self.js("T.textoProgMeta({ tipo: 'gasto', valor: '100', origem: 'conta:k-verde' })"), "A conta não tem esse cartão.")
+        self.assertIn("Sua média no crédito", self.js("T.textoProgMeta({ tipo: 'gasto', valor: '100', origem: 'conta:k-ana' })"))
         self.assertIn("Você tem aqui", self.js("T.textoProgMeta({ tipo: 'investido', valor: '100', origem: 'conta:k-ana' })"))
 
     def test_copiar_sem_area_de_transferencia(self):

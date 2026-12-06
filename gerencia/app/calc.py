@@ -835,25 +835,69 @@ def investido_na_conta(c, banco_id, data, hoje=None):
 
 
 def gasto_cartao(data, conta_id, hoje=None, meses=3):
-    """O gasto médio por mês no cartão da conta (gastoCartao no app.js): as faturas dos `meses` meses antes deste (pelo
-    vencimento), sem o pagamento da própria fatura; um estorno desconta. Só os meses com fatura entram na média; sem
-    nenhuma, None."""
-    hoje = hoje or date.today()
-    contas = mapa_contas(data)
-    c = contas.get(conta_id)
+    """O gasto médio por mês no cartão de crédito da conta (gastoCartao no app.js); sem o cartão, None."""
+    c = mapa_contas(data).get(conta_id)
     if not c or not c.get("cartao"):
         return None
+    return gasto_conta(data, conta_id, ["credito"], hoje, meses)
+
+
+CARTOES_META = ("debito", "credito")
+
+
+def cartoes_da_conta(c):
+    """Os cartões que a conta tem: o débito (sem o «debito: false») e o crédito (com o cartão)."""
+    if not c:
+        return []
+    return [x for x in CARTOES_META if (bool(c.get("cartao")) if x == "credito" else c.get("debito") is not False)]
+
+
+def cartoes_meta(m, c):
+    """Os cartões de uma oportunidade de gasto, só os que a conta tem; sem nada, o crédito (como antes da 1.135.0)."""
+    q = m.get("cartoes") if isinstance(m.get("cartoes"), list) and m.get("cartoes") else ["credito"]
+    tem = cartoes_da_conta(c)
+    return [x for x in CARTOES_META if x in q and x in tem]
+
+
+def no_cartoes(q):
+    """«no débito», «no crédito» ou «no débito e no crédito» (noCartoes no app.js)."""
+    q = q or ["credito"]
+    return "no débito e no crédito" if "debito" in q and "credito" in q else "no débito" if "debito" in q else "no crédito"
+
+
+def _fora_do_debito(l):
+    return bool(l.get("ajuste") or l.get("aporte") or l.get("recorrencia") or l.get("vinculo") or l.get("desconto")
+                or l.get("pagamento_fatura") is True or _PAG_FATURA.search(_sem_acento(l.get("descricao"))))
+
+
+def gasto_conta(data, conta_id, cartoes, hoje=None, meses=3):
+    """1.135.0 (o dono: "pq nao necessariamente gastando em cartão só que da oportunidade, pode ter gastos em débito por
+    exemplo"): o gasto médio por mês nos cartões escolhidos da conta (gastoNaConta no app.js), nos `meses` meses antes deste
+    pela data do caixa. Crédito: as compras no cartão (pelo vencimento da fatura), sem o pagamento da própria fatura; um
+    estorno desconta. Débito: as despesas da conta fora do cartão, sem os fixos, os aportes, os ajustes, os descontos e o
+    pagamento da fatura. Só os meses com algum gasto entram na média; sem nenhum, None."""
+    hoje = hoje or date.today()
+    contas = mapa_contas(data)
+    cred, deb = "credito" in cartoes, "debito" in cartoes
     ym = hoje.isoformat()[:7]
     alvo = {_ym_mais(ym, -k) for k in range(1, meses + 1)}
     por_mes = {}
     for k in range(1, meses + 3):  # a compra de um mês cai na fatura até dois meses depois
         for l in ocorrencias_mes(data, _ym_mais(ym, -k)):
-            if not l.get("cartao") or l.get("conta") != conta_id or e_pagamento_fatura(l, True):
+            if l.get("conta") != conta_id:
                 continue
+            if l.get("cartao"):
+                if not cred or e_pagamento_fatura(l, True):
+                    continue
+                sinal = -1 if l.get("tipo") == "receita" else 1
+            else:
+                if not deb or l.get("tipo") == "receita" or _fora_do_debito(l):
+                    continue
+                sinal = 1
             dc = data_caixa(l, contas, data)
             m = dc.isoformat()[:7] if dc else ""
             if m in alvo:
-                por_mes[m] = por_mes.get(m, 0.0) + (-1 if l.get("tipo") == "receita" else 1) * num(l.get("valor"))
+                por_mes[m] = por_mes.get(m, 0.0) + sinal * num(l.get("valor"))
     return round(sum(por_mes.values()) / len(por_mes), 2) if por_mes else None
 
 
@@ -893,10 +937,11 @@ def progresso_meta(m, data, hoje=None):
         if tipo == "investido":
             tem = investido_na_conta(conta, conta.get("banco"), data, hoje)
         else:
-            if not conta.get("cartao"):
+            q = cartoes_meta(m, conta)
+            if not q:
                 out["sem"] = "cartao"
                 return out
-            tem = gasto_cartao(data, conta["id"], hoje)
+            tem = gasto_conta(data, conta["id"], q, hoje)
             if tem is None:
                 out["sem"] = "faturas"
                 return out

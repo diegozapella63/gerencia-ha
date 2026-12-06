@@ -63,7 +63,8 @@ with sync_playwright() as p:
     igual(corta, [], "1.108.0: nenhum texto cortado")
 
     pg.click('#beneficios [data-a="ben-ler"]')
-    pg.wait_for_selector('[data-a="bler-origem"]')
+    pg.wait_for_selector('[data-a="origem-modo"]')
+    pg.click('[data-a="origem-modo"][data-v="conta"]')  # 1.135.0: Nenhum, Conta ou Fixo; depois a conta
     pg.click('[data-a="bler-origem"][data-v="conta:k-ana"]')
     pg.fill("#bler-txt", URL)
     pg.locator("#bler-txt").dispatch_event("input")
@@ -108,6 +109,7 @@ with sync_playwright() as p:
         pg.locator("#metas").screenshot(path=f"{SP}/shots/ben-oportunidades-{nome}.png")
         pg.click('#beneficios [data-a="ben-ler"]')
         pg.wait_for_selector("#bler-txt")
+        pg.click('[data-a="origem-modo"][data-v="conta"]')
         pg.click('[data-a="bler-origem"][data-v="conta:k-ana"]')
         pg.fill("#bler-txt", "6 acessos à sala VIP por ano\nFrete grátis")
         pg.locator("#bler-txt").dispatch_event("input")

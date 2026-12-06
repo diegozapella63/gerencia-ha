@@ -1120,8 +1120,8 @@ class TestEditar(_TelaInvest):
         self.assertEqual(self.pg.input_value("#f-venc"), "2028-03-15")
         self.assertEqual([self.texto('.folha [data-a="f-banco"].on'), self.texto('.folha [data-k="liquidez"].on')], ["Banco Azul · Ana", "No vencimento"],
                          "o Banco Azul tem a Ana e o Beto: o CDB (meu, de antes, sem a conta) fica na de quem usa o app")
-        self.assertEqual(self.textos(".folha .folha-pe .btn"), ["Duplicar", "Salvar"])
-        self.assertEqual(self.conta('.folha .folha-cab [data-a="f-excluir"]'), 1, "a lixeira no alto")
+        self.assertEqual(self.textos(".folha .folha-pe .btn"), ["", "Duplicar", "Salvar"])
+        self.assertEqual(self.conta('.folha .folha-pe [data-a="f-excluir"]'), 1, "1.135.0: a lixeira no pé, só o ícone")
         self.assertEqual(self.textos(".folha .inv-acoes .btn"), ["Aplicar mais", "Transferir"])
         self.assertEqual(self.conta(".folha .imp-campo"), 0, "editar não tem os quadrinhos da IA")
         self.invest(base(bancos=BANCOS, investimentos=[CDB]))

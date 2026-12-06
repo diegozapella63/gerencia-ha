@@ -137,7 +137,7 @@ FERRAMENTAS = [
      "entrada": _obj({})},
     # 1.117.0 (o dono, ao quadro Metas do CorrerIA: "Sim, cria"): o andamento de cada oportunidade dos benefícios, em números
     {"nome": "metas", "titulo": "Metas dos benefícios", "grava": False,
-     "descricao": "Mais › Benefícios › Oportunidades: o que falta para ganhar mais (investindo na conta, gastando no cartão, mudando "
+     "descricao": "Mais › Benefícios › Oportunidades: o que falta para ganhar mais (investindo na conta, gastando pela conta, mudando "
                   "de plano, o próximo nível das milhas), cada uma com quanto tem, quanto pede, quanto falta, a porcentagem e se já dá. "
                   "Use para \"quanto falta para a sala VIP?\", \"já dá a anuidade grátis?\".",
      "entrada": _obj({})},
@@ -312,18 +312,23 @@ FERRAMENTAS = [
                       "apagar": {"type": "boolean"}}, ["beneficio"])},
     {"nome": "nova_meta", "titulo": "Nova oportunidade de benefício", "grava": True,
      "descricao": "Cadastra uma oportunidade em Mais › Benefícios: o que a pessoa ganha se chegar a um valor. tipo investido (ter "
-                  "tanto investido numa conta), gasto (gastar tanto no cartão por mês ou por ano) ou plano (uma assinatura em que o "
-                  "plano acima custa tanto). O app mostra quanto falta.",
+                  "tanto investido numa conta), gasto (gastar tanto pela conta por mês ou por ano, no débito, no crédito ou nos dois: "
+                  "cartoes) ou plano (uma assinatura em que o plano acima custa tanto). O app mostra quanto falta.",
      "entrada": _obj({"tipo": {"type": "string", "enum": ["investido", "gasto", "plano"]},
                       "origem": {"type": "string", "description": "O nome do banco (investido e gasto) ou do fixo (plano)."},
                       "valor": {"type": "number", "exclusiveMinimum": 0}, "ganha": {"type": "string", "description": "O que ganha, como «Sala VIP ilimitada»."},
                       "periodo": {"type": "string", "enum": ["mes", "ano"], "description": "No gasto e no plano; padrão mes."},
-                      "plano": {"type": "string", "description": "No tipo plano: o nome do plano acima."}}, ["tipo", "origem", "valor", "ganha"])},
+                      "plano": {"type": "string", "description": "No tipo plano: o nome do plano acima."},
+                      "cartoes": {"type": "array", "items": {"type": "string", "enum": ["debito", "credito"]},
+                                  "description": "No tipo gasto: os cartões da conta que contam; padrão o crédito (sem cartão de crédito, o débito)."}},
+                     ["tipo", "origem", "valor", "ganha"])},
     {"nome": "editar_meta", "titulo": "Mudar ou apagar uma oportunidade", "grava": True, "apaga": True,
      "descricao": "Muda o valor, o que ganha ou o período de uma oportunidade de Mais › Benefícios, ou apaga (apagar true). As de agora "
                   "estão em gerencia_beneficios.",
      "entrada": _obj({"meta": {"type": "string", "description": "O id, ou o que ganha."}, "valor": {"type": "number", "exclusiveMinimum": 0},
-                      "ganha": {"type": "string"}, "periodo": {"type": "string", "enum": ["mes", "ano"]}, "apagar": {"type": "boolean"}}, ["meta"])},
+                      "ganha": {"type": "string"}, "periodo": {"type": "string", "enum": ["mes", "ano"]},
+                      "cartoes": {"type": "array", "items": {"type": "string", "enum": ["debito", "credito"]}, "description": "No tipo gasto."},
+                      "apagar": {"type": "boolean"}}, ["meta"])},
     {"nome": "novo_programa_milhas", "titulo": "Novo programa de milhas", "grava": True,
      "descricao": "Cadastra um programa de milhas ou pontos de uma pessoa em Mais › Benefícios, com o saldo de hoje. Depois, o saldo muda "
                   "pelo gerencia_atualizar_milhas e os resgates pelo gerencia_usar_beneficio.",
@@ -1618,7 +1623,7 @@ def texto_arquivo_lido(o_que, r):
 
 
 MAX_METAS = 100
-SEM_COMO = {"origem": "a conta ou o fixo de onde vem saiu", "cartao": "a conta não tem cartão", "faturas": "ainda sem faturas do cartão"}
+SEM_COMO = {"origem": "a conta ou o fixo de onde vem saiu", "cartao": "a conta não tem esse cartão", "faturas": "ainda sem gastos nos últimos 3 meses"}
 
 
 def _metas(d, hoje):
@@ -1720,14 +1725,32 @@ def _meta(d, v):
     return m
 
 
+def _cartoes(a, conta, antes=None):
+    """1.135.0: os cartões de uma oportunidade de gasto (o débito e o crédito da conta); sem o argumento, os de antes ou o
+    crédito (sem cartão de crédito, o débito)."""
+    tem = calc.cartoes_da_conta(conta)
+    if not tem:
+        raise ErroFerramenta("Essa conta não tem cartão de débito nem de crédito.")
+    q = a.get("cartoes")
+    if q is None:
+        q = calc.cartoes_meta({"cartoes": antes}, conta) or (["credito"] if "credito" in tem else ["debito"])
+        return q
+    if not isinstance(q, list) or not q or any(x not in calc.CARTOES_META for x in q):
+        raise ErroFerramenta("cartoes: uma lista com debito, credito ou os dois.")
+    fora = [x for x in q if x not in tem]
+    if fora:
+        raise ErroFerramenta(f"Essa conta não tem {'cartão de crédito' if 'credito' in fora else 'débito'}.")
+    return [x for x in calc.CARTOES_META if x in q]
+
+
 def _texto_meta(m):
-    quanto = _brl(m["valor"]) + {"investido": " investidos", "gasto": " gastos no cartão", "plano": " no plano" + (f" {m['plano']}" if m.get("plano") else "")}[m["tipo"]]
+    quanto = _brl(m["valor"]) + {"investido": " investidos", "gasto": " gastos " + calc.no_cartoes(m.get("cartoes")), "plano": " no plano" + (f" {m['plano']}" if m.get("plano") else "")}[m["tipo"]]
     por = {"mes": " por mês", "ano": " por ano"}.get(m.get("periodo"), "")
     return f"{m['ganha']}: com {quanto}{por}"
 
 
 def _nova_meta(d, a, hoje):
-    """O salvarMeta do app.js: o que se ganha chegando a um valor (investido na conta, gasto no cartão, o plano acima do fixo)."""
+    """O salvarMeta do app.js: o que se ganha chegando a um valor (investido na conta, gasto na conta, o plano acima do fixo)."""
     tipo = a.get("tipo")
     if tipo not in ("investido", "gasto", "plano"):
         raise ErroFerramenta("tipo: investido, gasto ou plano.")
@@ -1739,15 +1762,14 @@ def _nova_meta(d, a, hoje):
     quer = "fixo:" if tipo == "plano" else "conta:"
     if not origem.startswith(quer):
         raise ErroFerramenta("origem: o nome de um fixo cadastrado (a assinatura)." if tipo == "plano" else "origem: o nome de um banco cadastrado em Bancos.")
-    if tipo == "gasto" and not next((c for c in calc.mapa_contas(d).values() if c.get("id") == origem[6:] and c.get("cartao")), None):
-        raise ErroFerramenta("Essa conta não tem cartão de crédito: o tipo gasto é o gasto no cartão.")
-    # 1.127.1 (o dono: "o investindo deve só mostrar as contas e não cartões de crédito"): investido, só numa conta sem cartão
-    if tipo == "investido" and next((c for c in calc.mapa_contas(d).values() if c.get("id") == origem[6:] and c.get("cartao")), None):
-        raise ErroFerramenta("Essa conta é um cartão de crédito: o tipo investido é o investido numa conta.")
+    # 1.135.0 (o dono: "conta é conta"): o investido vale em toda conta; o gasto, nos cartões que a conta tem
+    cartoes = _cartoes(a, calc.mapa_contas(d).get(origem[6:])) if tipo == "gasto" else None
     ms = d.setdefault("metas", [])
     if len(ms) >= MAX_METAS:
         raise ErroFerramenta(f"Já há {MAX_METAS} oportunidades cadastradas.")
     m = {"id": "mt-" + integracao.uid(), "tipo": tipo, "origem": origem, "valor": valor, "ganha": ganha}
+    if cartoes:
+        m["cartoes"] = cartoes
     if tipo != "investido":
         if a.get("periodo") not in (None, "mes", "ano"):
             raise ErroFerramenta("periodo: mes ou ano.")
@@ -1763,8 +1785,13 @@ def _editar_meta(d, a, hoje):
     if a.get("apagar") is True:
         d["metas"] = [x for x in d.get("metas", []) if x is not m]
         return f"Oportunidade apagada: {m.get('ganha')}."
-    if not any(k in a for k in ("valor", "ganha", "periodo")):
-        raise ErroFerramenta("Nada a mudar: mande valor, ganha ou periodo (ou apagar true).")
+    if not any(k in a for k in ("valor", "ganha", "periodo", "cartoes")):
+        raise ErroFerramenta("Nada a mudar: mande valor, ganha, periodo ou cartoes (ou apagar true).")
+    if "cartoes" in a:
+        if m.get("tipo") != "gasto":
+            raise ErroFerramenta("Os cartões são só de uma oportunidade do tipo gasto.")
+        o = str(m.get("origem") or "")
+        m["cartoes"] = _cartoes(a, calc.mapa_contas(d).get(o[6:]) if o.startswith("conta:") else None)
     if "valor" in a:
         m["valor"] = _valor(a.get("valor"))
     if "ganha" in a:

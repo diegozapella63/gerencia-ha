@@ -468,17 +468,15 @@ class TestNovas1104(unittest.TestCase):
         self.erro("apagar_investimento", {"id": "i2"}, "Veja os ids em gerencia_investimentos")
 
     def test_oportunidades_dos_beneficios(self):
-        # 1.127.1 (o dono: "o investindo deve só mostrar as contas e não cartões de crédito")
-        self.erro("nova_meta", {"tipo": "investido", "origem": "Banco Azul", "valor": 50000, "ganha": "Sala VIP"}, "é um cartão de crédito")
-        self.d["bancos"][0]["contas"][0]["cartao"] = False
+        # 1.135.0 (o dono: "conta é conta"): o investido vale também numa conta com cartão
         t = chamar("nova_meta", {"tipo": "investido", "origem": "Banco Azul", "valor": 50000, "ganha": " Sala VIP  ilimitada "}, self.d)[0]
-        self.d["bancos"][0]["contas"][0]["cartao"] = True
         self.assertEqual(t, "Oportunidade cadastrada em Mais › Benefícios: Sala VIP ilimitada: com R$ 50.000,00 investidos.")
         m = self.d["metas"][0]
         self.assertEqual({k: v for k, v in m.items() if k != "id"}, {"tipo": "investido", "origem": "conta:cc", "valor": 50000.0, "ganha": "Sala VIP ilimitada"})
         self.assertTrue(m["id"].startswith("mt-"))
         t = chamar("nova_meta", {"tipo": "gasto", "origem": "Banco Azul", "valor": 4000, "ganha": "Anuidade grátis"}, self.d)[0]
-        self.assertTrue(t.endswith("com R$ 4.000,00 gastos no cartão por mês."), t)
+        self.assertTrue(t.endswith("com R$ 4.000,00 gastos no crédito por mês."), t)
+        self.assertEqual(self.d["metas"][1]["cartoes"], ["credito"], "sem cartoes, o crédito")
         t = chamar("nova_meta", {"tipo": "plano", "origem": "Filmes Mais", "valor": 45, "ganha": "4 telas", "plano": "Família", "periodo": "ano"}, self.d)[0]
         self.assertTrue(t.endswith("4 telas: com R$ 45,00 no plano Família por ano."), t)
         self.assertEqual(self.d["metas"][2]["origem"], "fixo:r9")
@@ -495,10 +493,24 @@ class TestNovas1104(unittest.TestCase):
         self.erro("nova_meta", {"tipo": "outro", "origem": "Banco Azul", "valor": 45, "ganha": "x"}, "investido, gasto ou plano")
         self.erro("nova_meta", {"tipo": "investido", "origem": "Banco Azul", "valor": 45, "ganha": " "}, "Diga o que ganha")
         self.erro("nova_meta", {"tipo": "gasto", "origem": "Banco Azul", "valor": 45, "ganha": "x", "periodo": "dia"}, "mes ou ano")
+        # 1.135.0 (o dono: "pode ter gastos em débito"): os cartões da conta, o débito e o crédito
+        self.erro("nova_meta", {"tipo": "gasto", "origem": "Banco Azul", "valor": 45, "ganha": "x", "cartoes": ["pix"]}, "debito, credito ou os dois")
+        self.erro("nova_meta", {"tipo": "gasto", "origem": "Banco Azul", "valor": 45, "ganha": "x", "cartoes": []}, "debito, credito ou os dois")
+        t = chamar("editar_meta", {"meta": "anuidade", "cartoes": ["credito", "debito"]}, self.d)[0]
+        self.assertTrue(t.endswith("gastos no débito e no crédito por mês."), t)
+        self.assertEqual(self.d["metas"][1]["cartoes"], ["debito", "credito"])
+        self.erro("editar_meta", {"meta": m["id"], "cartoes": ["debito"]}, "só de uma oportunidade do tipo gasto")
         self.d["bancos"][0]["contas"][0]["cartao"] = False
-        self.erro("nova_meta", {"tipo": "gasto", "origem": "Banco Azul", "valor": 45, "ganha": "x"}, "não tem cartão")
+        self.erro("nova_meta", {"tipo": "gasto", "origem": "Banco Azul", "valor": 45, "ganha": "x", "cartoes": ["credito"]}, "não tem cartão de crédito")
+        t = chamar("nova_meta", {"tipo": "gasto", "origem": "Banco Azul", "valor": 45, "ganha": "Pontos"}, self.d)[0]
+        self.assertTrue(t.endswith("gastos no débito por mês."), "sem cartão de crédito, o débito: " + t)
+        self.d["metas"].pop()
+        self.d["bancos"][0]["contas"][0]["debito"] = False
+        self.erro("nova_meta", {"tipo": "gasto", "origem": "Banco Azul", "valor": 45, "ganha": "x"}, "não tem cartão de débito nem de crédito")
+        del self.d["bancos"][0]["contas"][0]["debito"]
+        self.erro("editar_meta", {"meta": "anuidade", "cartoes": ["credito"]}, "não tem cartão de crédito")
         t = chamar("editar_meta", {"meta": "anuidade", "valor": 5000, "periodo": "ano", "ganha": "Anuidade zero"}, self.d)[0]
-        self.assertEqual(t, "Oportunidade mudada: Anuidade zero: com R$ 5.000,00 gastos no cartão por ano.")
+        self.assertEqual(t, "Oportunidade mudada: Anuidade zero: com R$ 5.000,00 gastos no débito e no crédito por ano.")
         self.erro("editar_meta", {"meta": m["id"], "periodo": "ano"}, "não tem período")
         self.erro("editar_meta", {"meta": m["id"]}, "Nada a mudar")
         self.erro("editar_meta", {"meta": m["id"], "ganha": ""}, "não pode ficar vazio")

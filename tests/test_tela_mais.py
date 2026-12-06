@@ -832,7 +832,7 @@ class TestMaisCaixa(TelaMais):
         self.clicar('#fixos [data-a="fixo"][data-id="r-alug"]')
         self.assertEqual(self.folha(), "Despesa")
         self.assertEqual(self.js("[T.LF.competencia, T.LF.data, T.LF.valor]"), ["2026-12", "2026-12-10", 1200])
-        self.assertEqual([t.strip() for t in self.textos(".folha-pe .btn")], ["Só este mês", "Todos os meses"])
+        self.assertEqual([t.strip() for t in self.textos(".folha-pe .btn")], ["", "Só este mês", "Todos os meses"], "1.135.0: a lixeira na frente")
 
 
 # ---------------------------------------------------------------------------------------------------------------

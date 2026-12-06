@@ -308,9 +308,12 @@ class TestEditarExcluir(Caixa):
         self.assertEqual((self.pg.input_value('#lf-valor'), self.pg.input_value('#lf-desc'), self.pg.input_value('#lf-data')),
                          ("12,50", "Padaria", "2026-11-01"), "com o que foi lançado")
         self.assertEqual(self.marcados('[data-a="lf-conta"]'), ["Banco Verde · Ana"])
-        self.assertEqual(self.conta('.folha-cab [data-a="lf-excluir"]'), 1, "com a lixeira")
+        # 1.135.0 (o dono: "o botão de excluir… está fora do padrão"): a lixeira no pé, à esquerda, só o ícone
+        self.assertEqual(self.conta('.folha-cab [data-a="lf-excluir"]'), 0, "sem a lixeira no alto")
+        self.assertEqual(self.pg.eval_on_selector_all('.folha-pe .btn', 'bs => bs.map(b => b.dataset.a)'), ["lf-excluir", "lf-duplicar", "lf-salvar"])
+        self.assertEqual(self.pg.get_attribute('.folha-pe [data-a="lf-excluir"]', 'aria-label'), "Apagar")
         self.assertEqual(self.conta('.folha [data-k="repete"]'), 0, "sem o Repetir, que é só do lançamento novo")
-        self.assertEqual(self.textos('.folha-pe .btn'), ["Duplicar", "Salvar"])
+        self.assertEqual(self.textos('.folha-pe .btn'), ["", "Duplicar", "Salvar"])
 
     def test_duplicar_abre_uma_nova_igual_e_salva_outra(self):
         self.caixa(lancamentos=[PADARIA])
@@ -318,7 +321,7 @@ class TestEditarExcluir(Caixa):
         self.clicar('.folha-pe [data-a="lf-duplicar"]')
         self.assertEqual(self.folha(), "Nova despesa")
         self.assertEqual((self.pg.input_value('#lf-valor'), self.pg.input_value('#lf-desc')), ("12,50", "Padaria"))
-        self.assertEqual(self.conta('.folha-cab [data-a="lf-excluir"]'), 0, "a cópia ainda não existe: sem a lixeira")
+        self.assertEqual(self.conta('.folha [data-a="lf-excluir"]'), 0, "a cópia ainda não existe: sem a lixeira")
         self.salvar()
         ls = self.dados()["lancamentos"]
         self.assertEqual([(l["descricao"], l["valor"]) for l in ls], [("Padaria", 12.5), ("Padaria", 12.5)])
@@ -590,7 +593,7 @@ class TestFixos(Caixa):
         t = self.folha_texto()
         self.assertIn("Gasto fixo, todo dia 10. Valor padrão R$ 150,00. Este mês ainda não foi confirmado.", t)
         self.assertEqual(self.texto('.folha label[for="lf-valor"]'), "Valor deste mês")
-        self.assertEqual(self.textos('.folha-pe .btn'), ["Só este mês", "Todos os meses"])
+        self.assertEqual(self.textos('.folha-pe .btn'), ["", "Só este mês", "Todos os meses"], "1.135.0: a lixeira na frente, só o ícone")
 
     def test_pagar_fixo_com_outro_valor_nao_muda_o_padrao(self):
         self.caixa(recorrencias=[LUZ])

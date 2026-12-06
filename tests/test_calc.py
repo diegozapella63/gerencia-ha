@@ -458,6 +458,28 @@ class TestOportunidadesDosBeneficios(unittest.TestCase):
         self.assertIsNone(calc.gasto_cartao(d, "k-sem", self.HOJE), "sem cartão")
         self.assertEqual(calc.gasto_cartao(self.dados([self.compra("2026-09-10", 1000)]), "k-ana", self.HOJE), 1000, "só os meses com fatura")
 
+    def test_gasto_no_debito_e_no_credito(self):
+        """1.135.0 (o dono: "pq nao necessariamente gastando em cartão só que da oportunidade, pode ter gastos em débito")."""
+        deb = lambda dia, v, **x: dict({"id": f"d-{dia}", "tipo": "despesa", "valor": v, "data": dia, "conta": "k-ana", "descricao": "Padaria"}, **x)  # noqa: E731
+        rec = [{"id": "r-net", "tipo": "despesa", "descricao": "Internet", "valor": 120, "freq": "mensal", "inicio": "2026-01", "dia": 5, "conta": "k-ana"}]
+        d = self.dados([self.compra("2026-09-10", 2600),  # a fatura de outubro
+                        deb("2026-08-03", 300), deb("2026-10-05", 500),
+                        deb("2026-10-06", 200, ajuste=True), deb("2026-10-07", 900, aporte=True), deb("2026-10-08", 400, descricao="Pagamento da fatura"),
+                        deb("2026-10-09", 50, tipo="receita"), deb("2026-09-01", 100, conta="k-beto"), deb("2026-11-01", 999)], rec)
+        self.assertEqual(calc.gasto_conta(d, "k-ana", ["debito"], self.HOJE), 400.0, "agosto 300 e outubro 500, sem o fixo, o ajuste, o aporte e a fatura")
+        self.assertEqual(calc.gasto_conta(d, "k-ana", ["credito"], self.HOJE), 2600.0)
+        self.assertEqual(calc.gasto_conta(d, "k-ana", ["debito", "credito"], self.HOJE), round((300 + 3100) / 2, 2))
+        self.assertIsNone(calc.gasto_conta(d, "k-beto", ["credito"], self.HOJE))
+        P = lambda **m: calc.progresso_meta(m, d, self.HOJE)  # noqa: E731
+        self.assertEqual(P(tipo="gasto", origem="conta:k-ana", valor=1000, cartoes=["debito"])["tem"], 400)
+        self.assertEqual(P(tipo="gasto", origem="conta:k-sem", valor=1000, cartoes=["debito"])["sem"], "faturas", "a conta sem cartão, no débito")
+        self.assertEqual(calc.cartoes_da_conta({"cartao": True}), ["debito", "credito"])
+        self.assertEqual(calc.cartoes_da_conta({"cartao": True, "debito": False}), ["credito"])
+        self.assertEqual(calc.cartoes_da_conta(None), [])
+        self.assertEqual(calc.cartoes_meta({}, {"cartao": False}), [], "sem nada, o crédito, que a conta não tem")
+        self.assertEqual(calc.cartoes_meta({"cartoes": ["credito", "debito"]}, {"cartao": True}), ["debito", "credito"])
+        self.assertEqual([calc.no_cartoes(q) for q in (None, ["debito"], ["debito", "credito"])], ["no crédito", "no débito", "no débito e no crédito"])
+
     def test_investido_gasto_e_plano(self):
         invs = [{"id": "i1", "banco": "b-azul", "conta": "k-ana", "titular": "meu", "valor": 45000, "data_valor": "2026-11-02", "indexador": "pre", "taxa": 10}]
         rec = [{"id": "r-sol", "descricao": "Plano Sol", "valor": 100, "freq": "mensal", "inicio": "2026-01"},

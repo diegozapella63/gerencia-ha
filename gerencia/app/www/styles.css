@@ -748,6 +748,7 @@ details summary { list-style-position: inside; }
 
 /* ---------- leitura por IA */
 .ia-arq { margin-bottom: 16px; }
+.campo > .ia-arq { margin-bottom: 0; }
 .ia-prev { display: flex; align-items: center; gap: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 14px; }
 .ia-prev img, .ia-pdf { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; flex: none; }
 .ia-pdf { display: grid; place-items: center; background: var(--card-2); color: var(--danger); }
@@ -1744,6 +1745,9 @@ input[readonly] { opacity: .8; }
 }
 /* num celular bem estreito (320 px), os dois botões do pé da janela (Salvar e lançar outro, Salvar) sem o ícone, para o texto caber */
 @media (max-width: 360px) { .folha-pe .btn > .ic { display: none; } }
+/* 1.135.0: o Apagar no pé, só a lixeira, à esquerda do Salvar (o ícone fica também no celular estreito) */
+.folha-pe .btn.so-ic { flex: 0 0 58px; padding-left: 0; padding-right: 0; }
+.folha-pe .btn.so-ic > .ic { display: inline-block; margin: 0; }
 /* os títulos das linhas com campo (IA usada pelo app, Horário, Quem recebe…) com o ícone antes */
 .campo label:has(> .ic-s), .campo .lbl:has(> .ic-s), .ctrl > .lbl:has(> .ic-s), label.lbl:has(> .ic-s) { display: flex; align-items: center; gap: 8px; }
 .campo label > .ic-s, .campo .lbl > .ic-s, .ctrl > .lbl > .ic-s, label.lbl > .ic-s { color: var(--accent-text); flex: none; }

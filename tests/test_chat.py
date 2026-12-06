@@ -107,7 +107,7 @@ class TestOQueAIARecebe(unittest.TestCase):
         r = C.resumo(d, HOJE)
         self.assertIn("Oportunidades nos benefícios (o que ganha | de onde | condição | situação):", r)
         self.assertIn("Sem anuidade | Banco Azul · Ana | R$ 5.000,00 investidos | faltam R$ 4.000,00 (tem R$ 1.000,00)", r)
-        self.assertIn("Sala VIP | Banco Azul · Ana | gastar R$ 3.000,00 por mês no cartão | sem como saber", r, "sem faturas nos últimos 3 meses")
+        self.assertIn("Sala VIP | Banco Azul · Ana | gastar R$ 3.000,00 por mês no crédito | sem como saber", r, "sem faturas nos últimos 3 meses")
         self.assertIn("Mais velocidade | Internet | plano 1 giga de R$ 150,00 por mês | custa R$ 30,00 a mais por mês", r)
         self.assertIn("Cashback | Banco Azul · Ana | R$ 500,00 investidos | já dá", r)
         self.assertIn("nível Black | Banco Azul · Beto | R$ 10.000,00 investidos | faltam R$ 9.000,00 (tem R$ 1.000,00)", r,

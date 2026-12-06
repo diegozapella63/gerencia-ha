@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.134.0';
+const VERSAO = '1.135.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -2766,15 +2766,15 @@ function montarFormLanc() {
     ${f.obsAberta ? `<textarea class="inp" data-lf="obs" rows="3" style="margin-top:10px;resize:vertical" placeholder="Algo para lembrar">${esc(f.obs)}</textarea>` : ''}</div>`;
   // um gasto fixo, como uma assinatura, também dá benefícios
   if (r && !rec && !r.aporte && iaOn()) c += `<div class="campo">${botaoBen('fixo:' + r.id)}</div>`;
-  const cab = f.id ? `<button class="icbtn" data-a="lf-excluir" aria-label="Apagar" style="color:var(--danger)">${ic('trash')}</button>` : '';
+  const lix = f.id ? lixeiraPe('lf-excluir') : '';
   let pe;
   // 1.131.2 (o dono: "os botões verdes de gravar, devem mostrar Adicionar, se de fato estou adicionando, se não deve mostrar
   // SALVAR"): o novo (também o duplicado) com o Adicionar
   if (!f.id) pe = `<button class="btn" data-a="lf-salvar" data-mais="1">${ic('plus')}Adicionar e lançar outro</button><button class="btn pri" data-a="lf-salvar">${ic('plus')}Adicionar</button>`;
-  else if (f.recorrencia) pe = anualR ? `<button class="btn" data-a="lf-salvar" data-v="este">${ic('calendar')}Só este ano</button><button class="btn pri" data-a="lf-salvar" data-v="todos">${ic('calendar')}Todos os anos</button>`
-    : `<button class="btn" data-a="lf-salvar" data-v="este">${ic('calendar-days')}Só este mês</button><button class="btn pri" data-a="lf-salvar" data-v="todos">${ic('calendar')}Todos os meses</button>`;
-  else pe = `<button class="btn" data-a="lf-duplicar">${ic('copy', 'ic-s')}Duplicar</button><button class="btn pri" data-a="lf-salvar">${ic('check')}Salvar</button>`;
-  return { titulo, corpo: c, pe, cab };
+  else if (f.recorrencia) pe = anualR ? `${lix}<button class="btn" data-a="lf-salvar" data-v="este">${ic('calendar')}Só este ano</button><button class="btn pri" data-a="lf-salvar" data-v="todos">${ic('calendar')}Todos os anos</button>`
+    : `${lix}<button class="btn" data-a="lf-salvar" data-v="este">${ic('calendar-days')}Só este mês</button><button class="btn pri" data-a="lf-salvar" data-v="todos">${ic('calendar')}Todos os meses</button>`;
+  else pe = `${lix}<button class="btn" data-a="lf-duplicar">${ic('copy', 'ic-s')}Duplicar</button><button class="btn pri" data-a="lf-salvar">${ic('check')}Salvar</button>`;
+  return { titulo, corpo: c, pe };
 }
 
 function salvarLanc(alcance, eOutro) {
@@ -3016,12 +3016,11 @@ function abrirCategoria(id, tipo) {
     const n = FC.id ? S.d.lancamentos.filter(l => l.categoria === FC.id).length + S.d.recorrencias.filter(r => r.categoria === FC.id).length : 0;
     return {
       titulo: FC.id ? 'Editar categoria' : 'Nova categoria',
-      cab: FC.id ? `<button class="icbtn" data-a="cat-excluir" aria-label="Apagar" style="color:var(--danger)">${ic('trash')}</button>` : '',
       corpo: `${FC.id ? '' : `<div class="seg"><button class="${FC.tipo === 'despesa' ? 'on' : ''}" data-a="cat-tipo" data-v="despesa">${ic('minus')}Gasto</button><button class="${FC.tipo === 'receita' ? 'on' : ''}" data-a="cat-tipo" data-v="receita">${ic('plus')}Recebimento</button></div>`}
         <div class="campo"><label for="cat-nome">Nome</label><textarea id="cat-nome" rows="1" class="inp grow${FC.erro ? ' erro' : ''}" data-fc="nome" aria-required="true" placeholder="${FC.tipo === 'despesa' ? 'Ex.: Farmácia, Viagens' : 'Ex.: Aluguel recebido'}" autocomplete="off">${esc(FC.nome)}</textarea>${FC.erro ? `<div class="msg-erro">${FC.erro}</div>` : ''}</div>
         <div class="campo dobra-c" data-dobra="cat-cor"><div class="lbl">Cor<span class="fl-val cor-val" style="--c:${FC.cor}" aria-hidden="true"></span></div><div class="cores p">${PALETA.map(cr => `<button class="cor${corNaPaleta(FC.cor) === cr ? ' on' : ''}" style="--c:${cr}" data-a="cat-cor" data-v="${cr}" aria-label="Cor ${nomeCor(cr)}">${corNaPaleta(FC.cor) === cr ? ic('check', 'ic-s') : ''}</button>`).join('')}</div></div>
         ${n ? `<p style="color:var(--muted);margin:0">${plural(n, 'lançamento usa', 'lançamentos usam')} esta categoria.</p>` : ''}`,
-      pe: `<button class="btn pri" data-a="cat-salvar">${FC.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
+      pe: `${FC.id ? lixeiraPe('cat-excluir') : ''}<button class="btn pri" data-a="cat-salvar">${FC.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
     };
   });
 }
@@ -3662,9 +3661,9 @@ function montarIA() {
     pe };
   return {
     titulo: inv ? 'Ler investimento com IA' : 'Ler com IA',
-    corpo: `${aviso}<div class="ia-arq">${arq ? prevArquivo(arq)
+    corpo: `${aviso}${campoArq(!arq && vozPronta() ? 'Fotos, PDF ou fala' : 'Fotos ou PDF', arq, `${arq ? prevArquivo(arq)
         : `<button class="btn larga" data-a="ia-arq">${ic('image')}${inv ? 'Print do banco, extrato ou PDF' : 'Fatura, print, foto ou PDF'}</button>${botaoCam()}`}
-        ${!arq && vozPronta() ? `<button class="btn larga" data-a="ia-falar" style="margin-top:8px">${ic('mic')}Falar</button>` : ''}</div>
+        ${!arq && vozPronta() ? `<button class="btn larga" data-a="ia-falar" style="margin-top:8px">${ic('mic')}Falar</button>` : ''}`)}
       <div class="campo"><label for="ia-txt">Ou cole o texto</label>
         <textarea id="ia-txt" class="inp" data-ias="texto" rows="6" placeholder="${inv ? 'Ex.: “Apliquei 2 mil num CDB do Inter a 110% do CDI, vence em março de 2028”, e-mail da corretora, nota de aplicação ou extrato'
           : 'Ex.: mensagens do WhatsApp (“gastei 45 no mercado”, “recebi 300 do João”, “boleto do IPVA vence dia 10”, “apliquei 2 mil no CDB do Inter”), fatura, extrato ou e-mail do banco'}">${esc(s.texto)}</textarea>
@@ -3679,6 +3678,9 @@ function prevArquivo(arq, tirar = 'ia-arq-rm') {
     <span><b>${esc(arq.nome)}</b><small>${arq.pdf ? 'PDF' : n > 1 ? `${n} páginas` : 'Imagem'}</small></span><button class="icbtn" data-a="${tirar}" aria-label="Tirar arquivo">${ic('x')}</button></div>`;
 }
 const botaoCam = () => `<button class="btn larga" data-a="ia-cam" style="margin-top:8px">${ic('scan')}Digitalizar com IA</button>`;
+// 1.135.0 (o dono: "a parte da IA e fotos deve ser retraivel tambem"): as fotos e o PDF do Ler com IA num campo que fecha pelo
+// título; fechado, o nome do arquivo escolhido
+const campoArq = (titulo, arq, corpo) => `<div class="campo"><div class="lbl">${titulo}${arq ? `<span class="fl-val">· ${esc(arq.nome)}</span>` : ''}</div><div class="ia-arq">${corpo}</div></div>`;
 const donosSaldos = () => [['', 'Vários'], ['meu', 'Meus'], ...pessoas().map(p => [p, p])];
 function entradaSaldos(aviso) {
   const s = IAS, arq = s.arquivo;
@@ -3688,8 +3690,7 @@ function entradaSaldos(aviso) {
     corpo: `${aviso}<p class="da-intro" style="margin:0 0 14px">O valor de agora de cada investimento. O aporte é a diferença para o valor de hoje.</p>
       <div class="campo"><div class="lbl">De quem são</div><div class="chips" style="margin:0">${donosSaldos().map(([k, n]) =>
         `<button class="chip${s.pessoa === k ? ' on' : ''}" data-a="ias-pessoa" data-v="${esc(k)}">${ic(k === 'varios' ? 'users' : 'user', 'ic-s')}${esc(n)}</button>`).join('')}</div></div>
-      <div class="ia-arq">${arq ? prevArquivo(arq)
-        : `<button class="btn larga" data-a="ia-arq">${ic('image')}Escolher fotos ou PDF</button>${botaoCam()}`}</div>
+      ${campoArq('Fotos ou PDF', arq, arq ? prevArquivo(arq) : `<button class="btn larga" data-a="ia-arq">${ic('image')}Escolher fotos ou PDF</button>${botaoCam()}`)}
       <div class="campo"><label for="ia-txt">Ou cole a lista</label>
         <textarea id="ia-txt" class="inp" data-ias="texto" rows="6" placeholder="Ex.:&#10;Nubank, valor atualizado, R$ 500&#10;Serasa, valor atualizado, R$ 600">${esc(s.texto)}</textarea>
       </div>
@@ -5186,7 +5187,6 @@ function abrirBanco(id, nome, sobre) {
     const n = FB.id ? S.d.investimentos.filter(i => i.banco === FB.id).length : 0;
     return {
       titulo: FB.id ? 'Editar banco' : 'Novo banco',
-      cab: FB.id ? `<button class="icbtn" data-a="b-excluir" aria-label="Apagar" style="color:var(--danger)">${ic('trash')}</button>` : '',
       corpo: `<div class="campo"><label for="b-nome">Nome</label><input id="b-nome" class="inp${FB.erro ? ' erro' : ''}" data-fb="nome" aria-required="true" value="${esc(FB.nome)}" placeholder="Ex.: Nubank, XP, Sicredi" data-sug="dl-b" autocomplete="off">
           <datalist id="dl-b">${BANCOS_COMUNS.map(x => `<option value="${esc(x)}">`).join('')}</datalist>${FB.erro ? `<div class="msg-erro">${FB.erro}</div>` : ''}</div>
         <div class="campo dobra-c" data-dobra="banco-cor"><div class="lbl">Cor<span class="fl-val cor-val" style="--c:${FB.cor}" aria-hidden="true"></span></div><div class="cores p">${PALETA.map(c => `<button class="cor${corNaPaleta(FB.cor) === c ? ' on' : ''}" style="--c:${c}" data-a="b-cor" data-v="${c}" aria-label="Cor ${nomeCor(c)}">${corNaPaleta(FB.cor) === c ? ic('check', 'ic-s') : ''}</button>`).join('')}</div></div>
@@ -5225,7 +5225,7 @@ function abrirBanco(id, nome, sobre) {
             placeholder="${paginaPronta(FB.nome) ? 'Automática: ' + esc(dominioUrl(paginaPronta(FB.nome))) : 'https://…'}">
           ${FB.erroOf ? `<div class="msg-erro">${FB.erroOf}</div>` : '<p class="ajuda">As taxas desta página entram nas Oportunidades.</p>'}</div>` : ''}
         ${n ? `<p style="color:var(--muted);margin:0">${plural(n, 'investimento usa', 'investimentos usam')} este banco.</p>` : ''}`,
-      pe: `<button class="btn pri" data-a="b-salvar">${FB.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
+      pe: `${FB.id ? lixeiraPe('b-excluir') : ''}<button class="btn pri" data-a="b-salvar">${FB.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
     };
   }, null, sobre);
 }
@@ -5810,14 +5810,33 @@ function metasMilhas(d = S.d) {
 function gastoCartao(contaId, h = hoje(), meses = 3) {
   const c = contaDe(contaId);
   if (!c || !c.cartao) return null;
-  const ym = iso(h).slice(0, 7), por = new Map();
+  return gastoNaConta(contaId, ['credito'], h, meses);
+}
+/* 1.135.0 (o dono: "pq nao necessariamente gastando em cartão só que da oportunidade, pode ter gastos em débito por exemplo"):
+   o gasto médio por mês nos cartões escolhidos da conta. Crédito: as compras no cartão, sem o pagamento da própria fatura (um
+   estorno desconta). Débito: as despesas da conta fora do cartão, sem os fixos, os aportes, os ajustes, os descontos e o
+   pagamento da fatura. Só os meses com algum gasto entram na média; sem nenhum, null. (gasto_conta no calc.py) */
+const DEBITO_FORA = l => !!(l.ajuste || ehAporte(l) || l.recorrencia || l.vinculo || l.desconto || l.pagamento_fatura === true || RE_PAG_FATURA.test(semAcento(l.descricao || '')));
+function gastoNaConta(contaId, cartoes, h = hoje(), meses = 3) {
+  const ym = iso(h).slice(0, 7), por = new Map(), cred = cartoes.includes('credito'), deb = cartoes.includes('debito');
   for (const l of lancamentosEntre(addYm(ym, -meses), addYm(ym, -1))) {
-    if (!l.cartao || l.conta !== contaId || ehPagamentoFatura(l, true)) continue;
+    if (l.conta !== contaId) continue;
+    let s;
+    if (l.cartao) { if (!cred || ehPagamentoFatura(l, true)) continue; s = ehRec(l) ? -1 : 1; }
+    else { if (!deb || ehRec(l) || DEBITO_FORA(l)) continue; s = 1; }
     const m = ymDe(l.dc);
-    por.set(m, (por.get(m) || 0) + (ehRec(l) ? -1 : 1) * (+l.valor || 0));
+    por.set(m, (por.get(m) || 0) + s * (+l.valor || 0));
   }
   return por.size ? r2([...por.values()].reduce((a, b) => a + b, 0) / por.size) : null;
 }
+// os cartões de uma oportunidade de gasto (sem nada, o crédito, como antes da 1.135.0), só os que a conta tem
+const CARTOES_META = ['debito', 'credito'];
+const cartoesDaConta = c => CARTOES_META.filter(x => x === 'credito' ? !!(c && c.cartao) : !!c && c.debito !== false);
+function cartoesMeta(m, c) {
+  const q = Array.isArray(m.cartoes) && m.cartoes.length ? m.cartoes : ['credito'];
+  return CARTOES_META.filter(x => q.includes(x) && cartoesDaConta(c).includes(x));
+}
+const noCartoes = q => (q || ['credito']).includes('debito') ? ((q || []).includes('credito') ? 'no débito e no crédito' : 'no débito') : 'no crédito';
 const mensalRec = r => r.freq === 'anual' ? (+r.valor || 0) / 12 : +r.valor || 0;
 // o próximo nível de cada conta (Próximo nível e Pede investido, em Editar banco) também é uma oportunidade de investir
 function metasConta(d = S.d) {
@@ -5835,8 +5854,9 @@ function progressoMeta(m, d = S.d, h = hoje()) {
     let tem;
     if (m.tipo === 'investido') tem = investidoNaConta(c, c.banco, d);
     else {
-      if (!c.cartao) return Object.assign(out, { sem: 'cartao' });
-      tem = gastoCartao(c.id, h);
+      const q = cartoesMeta(m, c);
+      if (!q.length) return Object.assign(out, { sem: 'cartao' });
+      tem = gastoNaConta(c.id, q, h);
       if (tem == null) return Object.assign(out, { sem: 'faturas' });
     }
     return Object.assign(out, { tem: r2(tem), falta: r2(Math.max(0, pede - tem)), pct: pede > 0 ? Math.round(Math.min(100, Math.max(0, tem) / pede * 100) * 10) / 10 : 0, ja: tem >= pede });
@@ -5905,10 +5925,10 @@ function maisBeneficios() {
 }
 // Oportunidades: as cadastradas (ou achadas pela IA na leitura) e o próximo nível de cada conta; as que faltam, da mais
 // perto para a mais longe; depois as sem como saber e as que já dão
-const MSG_SEM_META = { origem: 'Diga de onde vem', cartao: 'A conta não tem cartão', faturas: 'Sem faturas nos últimos 3 meses' };
+const MSG_SEM_META = { origem: 'Diga de onde vem', cartao: 'A conta não tem esse cartão', faturas: 'Sem gastos nos últimos 3 meses' };
 function condMeta(m, p) {
   if (m.tipo === 'investido') return `com ${brlCurto(p.pede)} investidos`;
-  if (m.tipo === 'gasto') return `gastando ${brlCurto(p.pede)} por mês no cartão`;
+  if (m.tipo === 'gasto') return `gastando ${brlCurto(p.pede)} por mês ${noCartoes(m.cartoes)}`;
   if (m.tipo === 'milhas') { const b = S.d.beneficios.find(x => x.id === m.milhas), u = b && milhasDe(b).proximo; return `com ${NF0.format(p.pede)} ${u ? u.unidade : 'milhas'} qualificáveis`; }
   return `${m.plano ? m.plano + ' ' : ''}por ${brl(p.pede)} por mês`;
 }
@@ -5977,7 +5997,6 @@ function blocoPromos() {
     ${lista.length ? lista.map(linhaPromo).join('') : `<p class="vazio promo-vazio">${P.conferindo && !quando ? 'Conferindo as páginas oficiais…' : 'Nenhuma agora.'}</p>`}
     <p class="dica-quando promo-st">${ic(P.conferindo ? 'refresh' : 'clock', 'ic ic-s')}<span>${esc(st + ap)} ${P.conferindo ? '' : `<button class="link-in" data-a="promo-conferir">${ic('refresh', 'ic-s')}Conferir agora</button>`}</span></p>`;
   h += recolhido('promo-sem', 'Sem como conferir', sem.length, sem.map(x => `<p class="promo-sem-l"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.nome)}</a> <small>${esc(ST_PROMO[x.status] || '')}</small></p>`).join(''), 'alert');
-  h += recolhido('promo-fora', 'Fora dos seus aparelhos', (P.fora || []).length, `<p class="nota">${esc(juntarE(P.fora || []))}</p>`, 'smartphone');
   return h + '</section>';
 }
 function promosDemo() {
@@ -5997,52 +6016,71 @@ function cardMetas() {
   L.sort((a, b) => ordem(a) - ordem(b) || b.p.pct - a.p.pct || a.p.falta - b.p.falta);
   const promos = promosOn() ? blocoPromos() : '';
   const metas = L.length ? L.map(x => linhaMeta(x.m)).join('') : '<p class="vazio">Nenhuma oportunidade ainda.</p>';
-  return `${promos}<section class="card" id="metas">${maisCab('trend', 'Para ganhar mais', L.length ? String(L.length) : '')}${maisLead('O que falta para ganhar mais: investindo, gastando no cartão ou mudando de plano.')}
+  return `${promos}<section class="card" id="metas">${maisCab('trend', 'Para ganhar mais', L.length ? String(L.length) : '')}${maisLead('O que falta para ganhar mais: investindo, gastando ou mudando de plano.')}
     ${metas}
     ${iaOn() ? `<div class="btns-2 ben-botoes"><button class="btn nova" data-a="meta-nova">${ic('plus', 'ic-s')}Nova oportunidade</button><button class="btn out" data-a="meta-ler">${ic('ia', 'ic-s')}Ler com IA</button></div>`
     : `<button class="btn nova larga" data-a="meta-nova">${ic('plus')}Nova oportunidade</button>`}</section>`;
 }
-// o formulário: o que ganha, como (investindo, gastando no cartão, outro plano), de onde vem e o valor
+// o formulário: o que ganha, como (investindo, gastando, outro plano), de onde vem (a conta e os cartões dela, ou o fixo) e o valor
 let FMETA = null;
-const SUG_META = ['Sem anuidade', 'Sala VIP', 'Cashback maior', 'Mais espaço', 'Mais pessoas no plano'];
 function textoProgMeta(f) {
   const v = Math.round((numDinheiro(f.valor) || 0) * 100) / 100;
   if (!(v > 0) || !f.origem) return '';
   const p = progressoMeta(Object.assign({}, f, { valor: v }));
   if (p.sem) return MSG_SEM_META[p.sem] + '.';
   if (f.tipo === 'plano') return `Você paga ${brl(p.tem)} por mês. ${p.ja ? 'Já paga isso.' : `São ${brl(p.falta)} a mais.`}`;
-  return `${f.tipo === 'gasto' ? 'Sua média no cartão' : 'Você tem aqui'}: ${brl(p.tem, 0)}${f.tipo === 'gasto' ? ' por mês' : ''}. ${p.ja ? 'Já dá.' : `Faltam ${brl(p.falta, 0)}.`}`;
+  return `${f.tipo === 'gasto' ? 'Sua média ' + noCartoes(f.cartoes) : 'Você tem aqui'}: ${brl(p.tem, 0)}${f.tipo === 'gasto' ? ' por mês' : ''}. ${p.ja ? 'Já dá.' : `Faltam ${brl(p.falta, 0)}.`}`;
 }
 function abrirMeta(id) {
   const m = id && S.d.metas.find(x => x.id === id);
   FMETA = m ? clone(m) : { id: null, tipo: 'investido', origem: '', valor: '', periodo: 'mes', ganha: '', plano: '' };
+  if (FMETA.tipo === 'gasto' && !(FMETA.cartoes || []).length) FMETA.cartoes = ['credito'];
   FMETA.erro = '';
   abrirFolha(() => {
-    const f = FMETA, so = f.tipo === 'plano' ? (v => v.startsWith('fixo:')) : f.tipo === 'gasto' ? (v => v.startsWith('conta:') && !!(contaDe(v.slice(6)) || {}).cartao) : (v => v.startsWith('conta:') && !(contaDe(v.slice(6)) || {}).cartao);  // 1.127.1 (o dono: "o investindo deve só mostrar as contas e não cartões de crédito")
+    const f = FMETA, conta = f.origem.startsWith('conta:') ? contaDe(f.origem.slice(6)) : null;
     const seg = (k, opts) => `<div class="seg mini" role="radiogroup">${opts.map(([v, t]) => `<button type="button" class="${f[k] === v ? 'on' : ''}" role="radio" aria-checked="${f[k] === v}" data-a="fmeta-seg" data-k="${k}" data-v="${v}">${ic(SEG_IC[v] || 'chev', 'ic-s')}${t}</button>`).join('')}</div>`;
-    const rot = { investido: 'Pede investido', gasto: 'Gasto no cartão', plano: 'Preço do plano' }[f.tipo];
+    const rot = { investido: 'Pede investido', gasto: 'Pede gastando', plano: 'Preço do plano' }[f.tipo];
     return {
       titulo: f.id ? 'Editar oportunidade' : 'Nova oportunidade',
-      cab: f.id ? `<button class="icbtn" data-a="fmeta-excluir" aria-label="Apagar" style="color:var(--danger)">${ic('trash')}</button>` : '',
-      corpo: `<div class="campo"><label for="fmeta-ganha">O que ganha</label><input id="fmeta-ganha" class="inp${f.erro === 'ganha' ? ' erro' : ''}" data-fmeta="ganha" aria-required="true" value="${esc(f.ganha)}" placeholder="Ex.: Sem anuidade" data-sug="dl-meta" autocomplete="off">
-          <datalist id="dl-meta">${SUG_META.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
+      corpo: `<div class="campo"><label for="fmeta-ganha">O que ganha</label><input id="fmeta-ganha" class="inp${f.erro === 'ganha' ? ' erro' : ''}" data-fmeta="ganha" aria-required="true" value="${esc(f.ganha)}" autocomplete="off"></div>
         <div class="campo"><div class="lbl">Como</div>${seg('tipo', [['investido', 'Investindo'], ['gasto', 'Gastando'], ['plano', 'Outro plano']])}</div>
-        <div class="campo"><div class="lbl" id="fmeta-origem-l">${f.tipo === 'plano' ? 'Qual assinatura' : f.tipo === 'gasto' ? 'Qual cartão' : 'Qual conta'}</div>${chipsOrigem(f.origem, 'fmeta-origem', so)}</div>
+        ${f.tipo === 'plano' ? `<div class="campo"><div class="lbl" id="fmeta-origem-l">Qual assinatura<span class="fl-val">· ${esc(f.origem ? origemBeneficio({ origem: f.origem }).nome : 'Nenhuma')}</span></div>${selectFixos(f.origem, 'fmeta-origem', 'Qual assinatura')}</div>`
+          : `<div class="campo"><div class="lbl" id="fmeta-origem-l">Qual conta</div>${chipsContas(f.origem, 'fmeta-origem', f.tipo === 'gasto' ? (k => cartoesDaConta(k).length > 0) : null)}</div>`}
+        ${f.tipo === 'gasto' && conta ? `<div class="campo"><div class="lbl" id="fmeta-cartoes-l">Quais cartões</div>${chipsCartoes(f, conta)}</div>` : ''}
         ${f.tipo === 'plano' ? `<div class="campo"><label for="fmeta-plano">Plano <span class="opc">(opcional)</span></label><input id="fmeta-plano" class="inp" data-fmeta="plano" value="${esc(f.plano || '')}" placeholder="Ex.: 2 TB" autocomplete="off"></div>` : ''}
         <div class="campo"><label for="fmeta-valor">${rot}</label><div class="duo">
           <div class="pref${f.erro === 'valor' ? ' erro' : ''}"><span>R$</span><input id="fmeta-valor" inputmode="decimal" data-fmeta="valor" aria-required="true" value="${esc(typeof f.valor === 'number' ? NF2.format(f.valor).replace(/,00$/, '') : String(f.valor ?? ''))}" placeholder="${f.tipo === 'investido' ? '50.000' : f.tipo === 'gasto' ? '3.000' : '120'}"></div>
           ${f.tipo === 'investido' ? '<div></div>' : seg('periodo', [['mes', 'Por mês'], ['ano', 'Por ano']])}</div>
           <div class="ajuda" id="fmeta-st" aria-live="polite">${esc(textoProgMeta(f))}</div></div>`,
-      pe: `<button class="btn pri" data-a="fmeta-salvar">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
+      pe: `${f.id ? lixeiraPe('fmeta-excluir') : ''}<button class="btn pri" data-a="fmeta-salvar">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
     };
   });
+}
+// a conta ou o fixo escolhido; numa conta de Gastando, os cartões ficam os que ela tem (o crédito, se tiver; senão o débito)
+function origemMeta(v) {
+  const f = FMETA; f.origem = v || '';
+  if (f.tipo !== 'gasto' || !f.origem.startsWith('conta:')) return;
+  const c = contaDe(f.origem.slice(6));
+  if (c && !cartoesMeta(f, c).length) f.cartoes = c.cartao ? ['credito'] : ['debito'];
+}
+// Quais cartões (Gastando): o débito e o crédito que a conta tem; um toque marca ou desmarca, e um fica sempre
+function chipsCartoes(f, c) {
+  const tem = cartoesDaConta(c), q = cartoesMeta(f, c);
+  if (!tem.length) return '<p class="ajuda" style="margin:0">Essa conta não tem cartão.</p>';
+  return `<div class="chips" role="group" style="margin:0">${tem.map(x => {
+    const on = q.includes(x), nome = x === 'debito' ? 'Débito' : 'Crédito' + (c.cartao_nivel ? ' ' + c.cartao_nivel : '');
+    return `<button type="button" class="chip${on ? ' on' : ''}" role="checkbox" aria-checked="${on}" data-a="fmeta-cartao" data-v="${x}">${ic('card', 'ic-s')}${esc(nome)}</button>`;
+  }).join('')}</div>`;
 }
 function salvarMeta() {
   const f = FMETA, ganha = String(f.ganha || '').trim().slice(0, 60), valor = Math.round((numDinheiro(f.valor) || 0) * 100) / 100;
   if (!ganha) { f.erro = 'ganha'; pintarFolha(); toast('Diga o que ganha.'); return; }
   if (!(valor > 0)) { f.erro = 'valor'; pintarFolha(); toast('Diga o valor.'); return; }
-  if (!f.origem) { toast(f.tipo === 'plano' ? 'Escolha a assinatura.' : f.tipo === 'gasto' ? 'Escolha o cartão.' : 'Escolha a conta.'); return; }
+  if (!f.origem) { toast(f.tipo === 'plano' ? 'Escolha a assinatura.' : 'Escolha a conta.'); return; }
+  const c = f.tipo === 'gasto' ? contaDe(f.origem.slice(6)) : null, q = c ? cartoesMeta(f, c) : [];
+  if (f.tipo === 'gasto' && !q.length) { toast('Escolha o cartão.'); return; }
   const m = { id: f.id || 'mt-' + uid(), tipo: f.tipo, origem: f.origem, valor, ganha };
+  if (f.tipo === 'gasto') m.cartoes = q;
   if (f.tipo !== 'investido') m.periodo = f.periodo === 'ano' ? 'ano' : 'mes';
   if (f.tipo === 'plano' && String(f.plano || '').trim()) m.plano = String(f.plano).trim().slice(0, 40);
   if (f.trecho) m.trecho = f.trecho;
@@ -6076,19 +6114,43 @@ function avisosBeneficios(h) {
   return av;
 }
 // de onde vem: os fixos de despesa e as contas e cartões dos bancos (a origem que saiu continua na lista)
-function origensBeneficio(atual) {
-  const o = [['', 'Nenhum']].concat(fixosAtivos().filter(r => r.tipo !== 'receita' && !r.aporte).map(r => ['fixo:' + r.id, r.descricao + (r.categoria === 'c-assinaturas' ? ' (assinatura)' : ' (fixo)')]),
-    S.d.bancos.flatMap(bc => (bc.contas || []).map(k => ['conta:' + k.id, bc.nome + (k.pessoa ? ' · ' + k.pessoa : '') + (k.cartao ? ' · cartão' + (k.cartao_nivel ? ' ' + k.cartao_nivel : '') : k.nivel ? ' · ' + k.nivel : '')])));
-  if (atual && !o.some(([v]) => v === atual)) o.push([atual, origemBeneficio({ origem: atual }).nome]);
-  return o;
+// 1.135.0 (o dono: "qual conta parece estar mostrando cartões, conta é conta"; "se eu ter vários e varios fixos, vai mostrar 200
+// linhas aqui no de onde vem?"): a conta em botões, só Banco · Pessoa, com a cor do banco; o fixo numa caixa de seleção (com o
+// Procurar a partir de 8). so: quais contas; nenhum: o Nenhum na frente (o Cartão que acumula das milhas)
+const nomeContaBen = k => k.bancoNome + (k.pessoa ? ' · ' + k.pessoa : '');
+function chipsContas(atual, acao, so = null, nenhum = false) {
+  const ks = contas().filter(k => !so || 'conta:' + k.id === atual || so(k));
+  const bt = (v, t, cor) => `<button type="button" class="chip${v === (atual || '') ? ' on' : ''}" role="radio" aria-checked="${v === (atual || '')}" data-a="${acao}" data-v="${esc(v)}"${cor ? ` style="--c:${cor}"` : ''}>${cor ? '<span class="bol"></span>' : ic('x', 'ic-s')}${esc(t)}</button>`;
+  const saiu = String(atual || '').startsWith('conta:') && !contaDe(atual.slice(6)) ? bt(atual, origemBeneficio({ origem: atual }).nome, '#B5B9C2') : '';  // a conta que saiu continua
+  if (!ks.length && !nenhum && !saiu) return '<p class="ajuda" style="margin:0">Cadastre a conta em Mais › Bancos.</p>';
+  return `<div class="chips origem-ch" role="radiogroup" style="margin:0">${nenhum ? bt('', 'Nenhum') : ''}${ks.map(k => bt('conta:' + k.id, nomeContaBen(k), corOk(k.cor) || '#B5B9C2')).join('')}${saiu}</div>`;
 }
-// De onde vem: botões na tela, como a escolha do banco (as contas com a cor do banco, os fixos e Nenhum)
-function chipsOrigem(atual, acao, so = null) {
-  return `<div class="chips origem-ch" role="radiogroup" style="margin:0">${origensBeneficio(atual).filter(([v]) => !so || (v && v === atual) || so(v)).map(([v, t]) => {
-    const k = v.startsWith('conta:') ? contas().find(x => x.id === v.slice(6)) : null, cor = k ? corOk(k.cor) || '#B5B9C2' : '';
-    return `<button type="button" class="chip${v === (atual || '') ? ' on' : ''}" role="radio" aria-checked="${v === (atual || '')}" data-a="${acao}" data-v="${esc(v)}"${cor ? ` style="--c:${cor}"` : ''}>${cor ? '<span class="bol"></span>' : ic(v ? 'repeat' : 'x', 'ic-s')}${esc(t)}</button>`;
-  }).join('')}</div>`;
+// os fixos de gasto (sem os aportes) que valem de agora em diante, e o escolhido mesmo que tenha acabado
+function fixosBen(atual) {
+  const o = fixosAtivos().filter(r => r.tipo !== 'receita' && !r.aporte).map(r => ['fixo:' + r.id, r.descricao]);
+  if (atual && atual.startsWith('fixo:') && !o.some(([v]) => v === atual)) o.push([atual, origemBeneficio({ origem: atual }).nome]);
+  return o.sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
 }
+function selectFixos(atual, acao, nome) {
+  const o = fixosBen(atual);
+  if (!o.length) return '<p class="ajuda" style="margin:0">Sem fixos de gasto. Cadastre em Caixa › Fixos.</p>';
+  return `<select class="inp" id="${acao}" data-origem-sel="${acao}" aria-label="${esc(nome)}"><option value="">Escolha</option>${o.map(([v, t]) => `<option value="${esc(v)}"${v === atual ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+}
+// De onde vem: primeiro Nenhum, Conta ou Fixo, e embaixo a escolha (o modo fica na janela enquanto nada foi escolhido)
+const modoOrigem = f => f.origemModo != null ? f.origemModo : String(f.origem || '').startsWith('conta:') ? 'conta' : String(f.origem || '').startsWith('fixo:') ? 'fixo' : '';
+function escolhaOrigem(f, qual, titulo) {
+  const m = modoOrigem(f), acao = qual + '-origem';
+  const val = nomeOrigem(f.origem) || 'Nenhum';
+  return `<div class="campo"><div class="lbl" id="${acao}-l">${titulo}<span class="fl-val">· ${esc(val)}</span></div>
+    <div class="seg mini" role="radiogroup">${[['', 'Nenhum', 'x'], ['conta', 'Conta', 'bank'], ['fixo', 'Fixo', 'repeat']].map(([v, t, i]) =>
+      `<button type="button" class="${m === v ? 'on' : ''}" role="radio" aria-checked="${m === v}" data-a="origem-modo" data-f="${qual}" data-v="${v}">${ic(i, 'ic-s')}${t}</button>`).join('')}</div>
+    ${m === 'conta' ? `<div style="margin-top:10px">${chipsContas(f.origem, acao)}</div>` : m === 'fixo' ? `<div style="margin-top:10px">${selectFixos(f.origem, acao, titulo)}</div>` : ''}</div>`;
+}
+const nomeOrigem = v => { const k = String(v || '').startsWith('conta:') && contaDe(v.slice(6)); return k ? nomeContaBen(k) : v ? origemBeneficio({ origem: v }).nome : ''; };
+const formOrigem = q => q === 'fben' ? FBEN : q === 'bler' ? BLER : q === 'fmeta' ? FMETA : null;
+// 1.135.0 (o dono: "o botão de excluir do editar oportunidade está fora do padrão"): o Apagar de uma janela fica no pé, só a
+// lixeira, à esquerda do Salvar (o nome no aria-label e no title), como nos outros apps
+const lixeiraPe = acao => `<button class="btn perigo so-ic" data-a="${acao}" aria-label="Apagar" title="Apagar">${ic('trash')}</button>`;
 // o formulário: nome, de onde vem, tipo, quanto, renova, desde, vale até e os usos do período
 let FBEN = null;
 const SUG_BEN = ['Sala VIP', 'Créditos de uso', 'Seguro viagem', 'Cashback', 'Frete grátis', 'Streaming', 'Milhas'];
@@ -6121,7 +6183,7 @@ function corpoMilhas(f, seg) {
     <div class="campo"><label for="fben-venc">Milhas que vencem <span class="opc">(opcional)</span></label>${inp('fben-venc', 'venc_qtd', f.venc_qtd, '2.000')}</div>
     ${campoData('fben-venc-data', 'Vencem em', f.venc_data || '', 'data-fben="venc_data"', { opcional: true })}
     ${(f.vencem_mais || []).length ? `<div class="chips mil-lotes">${f.vencem_mais.map((v, k) => `<button type="button" class="chip" data-a="fmil-lote-rm" data-v="${k}" aria-label="Tirar ${esc(NF0.format(v.qtd))} em ${esc(fData(pData(v.data)))}">${esc(NF0.format(v.qtd))} em ${esc(fData(pData(v.data)))}${ic('x', 'ic-s')}</button>`).join('')}</div>` : ''}
-    <div class="campo"><div class="lbl">Cartão que acumula</div>${chipsOrigem(f.origem, 'fben-origem', v => !v || (v.startsWith('conta:') && !!(contaDe(v.slice(6)) || {}).cartao))}</div>
+    <div class="campo"><div class="lbl">Cartão que acumula</div>${chipsContas(f.origem, 'fben-origem', k => !!k.cartao, true)}</div>
     <div class="campo"><label for="fben-url">Página do programa <span class="opc">(opcional)</span></label><input id="fben-url" class="inp" type="url" inputmode="url" data-fben="url" value="${esc(f.url || '')}" placeholder="https://…" autocomplete="off"></div>
     ${lista('Do seu nível', (f.vantagens || []).map(v => `<li>${esc(v.nome)}</li>`))}
     ${lista('Para trocar', (f.resgates || []).slice().sort((a, c) => a.milhas - c.milhas).map(r => `<li class="${r.milhas <= m.saldo ? 'da' : ''}"><span>${esc(r.nome)}</span><b>${esc(NF0.format(r.milhas))}</b>
@@ -6142,17 +6204,15 @@ function abrirBeneficio(id, sobre = false) {
     const tipos = seg('tipo', [['contagem', 'Quantidade'], ['saldo', 'Saldo'], ['vantagem', 'Vantagem'], ['milhas', 'Milhas']]);
     if (ehMilhas(f)) {
       return { titulo: f.id ? 'Editar milhas' : 'Novas milhas',
-        cab: f.id ? `<button class="icbtn" data-a="fben-excluir" aria-label="Apagar" style="color:var(--danger)">${ic('trash')}</button>` : '',
         corpo: `${f.id ? '' : `<div class="campo"><div class="lbl">Tipo</div>${tipos}</div>`}${corpoMilhas(f, seg)}`,
-        pe: `<button class="btn pri" data-a="fben-salvar">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>` };
+        pe: `${f.id ? lixeiraPe('fben-excluir') : ''}<button class="btn pri" data-a="fben-salvar">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>` };
     }
     const usos = (f.usos || []).filter(u => { const d = pData(u.data); return c && d && d >= pData(c.inicio) && (!c.fim || d < pData(c.fim)); });
     return {
       titulo: f.id ? 'Editar benefício' : 'Novo benefício',
-      cab: f.id ? `<button class="icbtn" data-a="fben-excluir" aria-label="Apagar" style="color:var(--danger)">${ic('trash')}</button>` : '',
       corpo: `<div class="campo"><label for="fben-nome">Nome</label><textarea id="fben-nome" rows="1" class="inp grow${f.erro === 'nome' ? ' erro' : ''}" data-fben="nome" aria-required="true" placeholder="Ex.: Sala VIP" data-sug="dl-ben" autocomplete="off">${esc(f.nome)}</textarea>
           <datalist id="dl-ben">${SUG_BEN.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
-        <div class="campo"><div class="lbl" id="fben-origem-l">De onde vem</div>${chipsOrigem(f.origem, 'fben-origem')}</div>
+        ${escolhaOrigem(f, 'fben', 'De onde vem')}
         <div class="campo"><div class="lbl">Tipo</div>${tipos}</div>
         ${conta ? `<div class="campo"><label for="fben-total">${f.tipo === 'saldo' ? 'Valor' : 'Quantos'}</label><div class="duo">
             <div class="pref${f.erro === 'total' ? ' erro' : ''}">${f.tipo === 'saldo' ? `<span>${MOEDA_BEN[f.moeda] || 'R$'}</span>` : ''}<input id="fben-total" inputmode="decimal" data-fben="total" value="${esc(String(f.total ?? '').replace('.', ','))}" placeholder="${f.tipo === 'saldo' ? '100' : '6'}"></div>
@@ -6163,7 +6223,7 @@ function abrirBeneficio(id, sobre = false) {
         <div class="campo"><label for="fben-obs">Observação <span style="color:var(--muted);font-weight:400">(opcional)</span></label><textarea id="fben-obs" class="inp grow" rows="1" data-fben="obs" placeholder="Ex.: com 1 acompanhante" autocomplete="off">${esc(f.obs || '')}</textarea></div>
         ${campoSobreBen(f)}
         ${f.id && conta ? `<div class="campo"><div class="lbl">Usos deste período · ${esc(qtdBen(f, c.usado))} de ${esc(qtdBen(f, +f.total || 0))}</div>${usos.length ? usos.map(u => `<div class="ben-uso"><span>${fData(pData(u.data))}</span><b>${esc(qtdBen(f, +u.qtd || 0))}</b><button class="icbtn" data-a="fben-uso-rm" data-v="${esc(u.id)}" aria-label="Tirar este uso">${ic('x', 'ic-s')}</button></div>`).join('') : '<p class="nota" style="margin:0">Nenhum uso ainda.</p>'}</div>` : ''}`,
-      pe: `<button class="btn pri" data-a="fben-salvar">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
+      pe: `${f.id ? lixeiraPe('fben-excluir') : ''}<button class="btn pri" data-a="fben-salvar">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
     };
   }, null, sobre);
 }
@@ -6304,8 +6364,8 @@ function montarLerBeneficios() {
   const mil = s.foco === 'milhas';  // 1.63.0: as milhas (aberto do formulário delas): o print da conta ou a página do programa
   return {
     titulo: mil ? 'Ler milhas com IA' : s.foco === 'metas' ? 'Ler oportunidades com IA' : 'Ler benefícios com IA',
-    corpo: `${aviso}${mil ? '' : `<div class="campo"><div class="lbl">De onde vêm</div>${chipsOrigem(s.origem, 'bler-origem')}</div>`}
-      <div class="ia-arq">${arq ? prevArquivo(arq, 'bler-arq-rm') : `<button class="btn larga" data-a="bler-arq">${ic('image')}Escolher fotos ou PDF</button><button class="btn larga" data-a="bler-cam" style="margin-top:8px">${ic('scan')}Digitalizar com IA</button>`}</div>
+    corpo: `${aviso}${mil ? '' : escolhaOrigem(s, 'bler', 'De onde vêm')}
+      ${campoArq('Fotos ou PDF', arq, arq ? prevArquivo(arq, 'bler-arq-rm') : `<button class="btn larga" data-a="bler-arq">${ic('image')}Escolher fotos ou PDF</button><button class="btn larga" data-a="bler-cam" style="margin-top:8px">${ic('scan')}Digitalizar com IA</button>`)}
       <div class="campo"><label for="bler-txt">Ou cole o texto ou o endereço da página</label>
         <textarea id="bler-txt" class="inp" data-bler="texto" rows="4" placeholder="${mil ? 'Ex.: https://… (a página do programa: níveis, como trocar)' : 'Ex.: https://… (a página dos benefícios do cartão ou do plano)'}">${esc(s.texto)}</textarea></div>
       ${s.erro ? `<div class="msg-erro">${esc(s.erro)}</div>` : ''}`,
@@ -6390,7 +6450,7 @@ function aplicarMilhas(f, r) {
 function subMetaLida(x) {
   const por = x.periodo === 'ano' ? ' por ano' : ' por mês';
   if (x.tipo === 'investido') return 'Investindo ' + brlCurto(+x.valor || 0);
-  if (x.tipo === 'gasto') return 'Gastando ' + brlCurto(+x.valor || 0) + por + ' no cartão';
+  if (x.tipo === 'gasto') return 'Gastando ' + brlCurto(+x.valor || 0) + por + ' ' + noCartoes(x.cartoes);
   return (x.plano ? 'Plano ' + x.plano + ' por ' : 'Outro plano por ') + brl(+x.valor || 0) + por;
 }
 // 1.77.0: os benefícios e as oportunidades que uma conta ou um fixo já tem (as milhas ficam: são um programa à parte);
@@ -6837,10 +6897,10 @@ if (window.__selectSheet) window.__selectSheet.icon = sel => {
 };
 // 1.72.0: o título de cada campo de uma janela (e de Mais) com o ícone pequeno antes, pelas palavras dele, quando o
 // campo ainda não traz o seu (o padrão da família: todo título de linha com ícone)
-const ICONE_CAMPO = [[/^o que é/i, 'info'], [/senha/i, 'lock'], [/milhas/i, 'plane'], [/taxa|%|índice/i, 'percent'], [/página|endereço|link|^site/i, 'external-link'],
+const ICONE_CAMPO = [[/^fotos/i, 'image'], [/^o que é/i, 'info'], [/senha/i, 'lock'], [/milhas/i, 'plane'], [/taxa|%|índice/i, 'percent'], [/página|endereço|link|^site/i, 'external-link'],
   [/cole|mensagem/i, 'clipboard-paste'], [/valor|quanto|r\$|rendimento|cobrança|saldo|limite|preço|moeda/i, 'wallet'],
   [/meses|anos|data|vence|venc|fecha|dia\b|quando|período/i, 'calendar'], [/hora/i, 'clock'], [/banco|conta\b/i, 'bank'],
-  [/cartão|como é pago|fatura/i, 'card'], [/fixo|repet|parcela/i, 'repeat'], [/de quem|pessoa|titular|quem/i, 'user'],
+  [/cartão|cartões|como é pago|fatura/i, 'card'], [/fixo|repet|parcela|assinatura/i, 'repeat'], [/de quem|pessoa|titular|quem/i, 'user'],
   [/tipo|categoria|grupo/i, 'blocks'], [/caminho/i, 'smartphone'], [/e-mail|remetente/i, 'mail'], [/nível/i, 'gift']];
 const iconeCampo = t => (ICONE_CAMPO.find(([re]) => re.test(String(t || ''))) || [0, 'edit'])[1];
 function iconesCampos(raiz) {
@@ -7316,11 +7376,10 @@ function montarFormInv() {
     ${fotosFormHTML()}
     <div class="campo">${botaoObs(f, 'f-obs')}
       ${f.obsAberta ? `<textarea class="inp" data-f="obs" rows="3" style="margin-top:10px;resize:vertical" placeholder="Algo para lembrar sobre este investimento">${esc(f.obs)}</textarea>` : ''}</div>`;
-  const cab = f.id ? `<button class="icbtn" data-a="f-excluir" aria-label="Apagar" style="color:var(--danger)">${ic('trash')}</button>` : '';
   const pe = f.id
-    ? `<button class="btn" data-a="f-duplicar">${ic('copy', 'ic-s')}Duplicar</button><button class="btn pri" data-a="f-salvar">${ic('check')}Salvar</button>`
+    ? `${lixeiraPe('f-excluir')}<button class="btn" data-a="f-duplicar">${ic('copy', 'ic-s')}Duplicar</button><button class="btn pri" data-a="f-salvar">${ic('check')}Salvar</button>`
     : `<button class="btn" data-a="f-salvar" data-mais="1">${ic('plus')}Adicionar e abrir outro</button><button class="btn pri" data-a="f-salvar">${ic('plus')}Adicionar</button>`;
-  return { titulo, corpo: c, pe, cab, depois: ajudasForm };
+  return { titulo, corpo: c, pe, depois: ajudasForm };
 }
 
 function ajudasForm() {
@@ -8242,8 +8301,18 @@ document.addEventListener('click', ev => {
     case 'ben-ver': abrirVerBeneficios(v); break;
     case 'meta-nova': abrirMeta(null); break;
     case 'meta-editar': abrirMeta(id); break;
-    case 'fmeta-seg': if (FMETA) { FMETA[el.dataset.k] = v; FMETA.erro = ''; if (el.dataset.k === 'tipo') FMETA.origem = ''; pintarFolha(); } break;
-    case 'fmeta-origem': if (FMETA) { FMETA.origem = v; pintarFolha(); } break;
+    case 'fmeta-seg': if (FMETA) {
+      FMETA[el.dataset.k] = v; FMETA.erro = '';
+      // Investindo e Gastando são da conta: a conta fica; o Outro plano é de um fixo
+      if (el.dataset.k === 'tipo' && !FMETA.origem.startsWith(v === 'plano' ? 'fixo:' : 'conta:')) FMETA.origem = '';
+      origemMeta(FMETA.origem); pintarFolha();
+    } break;
+    case 'fmeta-origem': if (FMETA) { origemMeta(v); pintarFolha(); } break;
+    case 'fmeta-cartao': if (FMETA) {
+      const c = contaDe(FMETA.origem.slice(6)), q = cartoesMeta(FMETA, c), n = q.includes(v) ? q.filter(x => x !== v) : q.concat(v);
+      if (n.length) { FMETA.cartoes = CARTOES_META.filter(x => n.includes(x)); pintarFolha(); }
+    } break;
+    case 'origem-modo': { const f = formOrigem(el.dataset.f); if (f) { f.origemModo = v; if (!v || !String(f.origem || '').startsWith(v + ':')) f.origem = ''; pintarFolha(); } break; }
     case 'fmeta-salvar': salvarMeta(); break;
     case 'fmeta-excluir': { const f = FMETA; confirmar({ titulo: 'Apagar oportunidade?', texto: `${esc(f.ganha)} sai da lista.`, botao: 'Apagar', perigo: true,
       acao: () => persistir(d => { d.metas = d.metas.filter(x => x.id !== f.id); }, 'Oportunidade apagada', true) }); break; }
@@ -8256,8 +8325,8 @@ document.addEventListener('click', ev => {
     case 'bler-marca': if (BLER && BLER.itens[+v]) { BLER.itens[+v].on = !BLER.itens[+v].on; pintarFolha(); } break;
     case 'bler-voltar': if (BLER) { BLER.etapa = 'entrada'; BLER.erro = ''; pintarFolha(); } break;
     case 'bler-salvar': salvarLerBeneficios(); break;
-    case 'fben-origem': if (FBEN) { FBEN.origem = v; pintarFolha(); } break;
-    case 'bler-origem': if (BLER) { BLER.origem = v; pintarFolha(); } break;
+    case 'fben-origem': if (FBEN) { FBEN.origem = v; FBEN.origemModo = null; pintarFolha(); } break;
+    case 'bler-origem': if (BLER) { BLER.origem = v; BLER.origemModo = null; pintarFolha(); } break;
     case 'fben-seg': if (FBEN) { FBEN[el.dataset.k] = v; FBEN.erro = ''; if (el.dataset.k === 'tipo' && v === 'milhas' && FBEN.prox_unidade == null) soltarMilhas(FBEN); pintarFolha(); } break;
     case 'fmil-ler': if (FBEN) abrirLerBeneficios('', true, 'milhas'); break;
     case 'fmil-lote-rm': if (FBEN) { FBEN.vencem_mais = (FBEN.vencem_mais || []).filter((_, k) => k !== +v); pintarFolha(); } break;
@@ -8575,6 +8644,7 @@ document.addEventListener('change', ev => {
     salvarTaxaBem(k, n < 0 ? n : val ? -n : n);
     return;
   }
+  if (el.dataset.origemSel) { const f = formOrigem(el.dataset.origemSel.split('-')[0]); if (f) { if (f === FMETA) origemMeta(el.value); else { f.origem = el.value; f.origemModo = el.value ? null : 'fixo'; } pintarFolha(); } return; }
   if (el.dataset.opAlvo) { salvarAlvoOport(el); return; }
   if (el.matches('[data-op-simular]')) {
     const v = Math.round((numDinheiro(el.value) || 0) * 100) / 100;
