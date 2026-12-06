@@ -258,6 +258,9 @@ svg { display: block; }
   padding: 10px 14px; border: 1px solid var(--line-2); border-radius: 12px; color: var(--text-2); font: 500 15px/1.2 var(--font); white-space: nowrap;
 }
 .seg button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+/* 1.139.0 (o dono, com o print do De onde vem e do Tipo: "e esses botões tortos? o que já combinamos?"; o PADROES.md,
+   «Escolhas em botões»: do mesmo tamanho, lado a lado): cada botão com a mesma largura, não a do texto (as abas, não) */
+.seg:where(:not(.bc-abas)) > button { flex: 1 1 0; gap: 5px; padding-left: 6px; padding-right: 6px; }
 .seg button small { font-size: 13px; font-weight: 500; opacity: .75; }
 
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -1752,6 +1755,13 @@ input[readonly] { opacity: .8; }
   .seg:not(:has(> button:nth-child(3))) > button:has(> svg) { white-space: normal; line-height: 1.15; padding: 3px 6px; gap: 5px; font-size: 14px; }
   .seg > button:has(> small) { gap: 4px; padding-left: 4px; padding-right: 4px; }
   .seg > button:has(> small) > svg { flex: none; width: 15px; height: 15px; }
+  /* 1.139.0: com os botões do mesmo tamanho, no celular estreito: duas escolhas com ícone também com o ícone em cima; a
+     contagem (Terceiros 0) sem o ícone; quatro escolhas com menos vão entre elas */
+  .seg:not(.bc-abas):not(:has(> button:nth-child(3))) > button:has(> svg) { flex-direction: column; gap: 2px; padding: 3px 4px; font-size: 13.5px; white-space: nowrap; }
+  .seg:not(:has(> button:nth-child(3))) > button > svg { flex: none; width: 16px; height: 16px; }
+  .seg > button:has(> small) > svg { display: none; }
+  .seg:not(.bc-abas):has(> button:nth-child(4)) { gap: 4px; }
+  .seg:not(.bc-abas):has(> button:nth-child(4)) > button { padding-left: 2px; padding-right: 2px; }
 }
 /* num celular bem estreito (320 px), os dois botões do pé da janela (Salvar e lançar outro, Salvar) sem o ícone, para o texto caber */
 @media (max-width: 360px) { .folha-pe .btn > .ic { display: none; } }

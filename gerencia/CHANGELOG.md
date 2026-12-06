@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.139.0
+
+- **Benefícios**: o **Novo benefício** fica sempre no fim do cartão, ao lado do **Ler com IA** (antes, só aparecia com a lista vazia).
+- **Editar benefício**: escolhida a conta em **De onde vem**, aparece embaixo **Quais cartões** (Nenhum, Débito, Crédito), como na oportunidade. O cartão escolhido aparece na linha do benefício. A IA também guarda o cartão.
+- **Editar benefício**: escolher **Milhas** e voltar para Quantidade, Saldo ou Vantagem funciona sem fechar a janela.
+- **Escolhas em botões**: os botões lado a lado ficam todos do mesmo tamanho (De onde vem, Tipo, Renova, os filtros, as abas do Caixa…), como em todos os apps. No celular estreito, o ícone vai para cima do nome quando falta lugar.
+
 ## 1.138.0
 
 - **Benefícios**: os benefícios de cada conta ou fixo ficam num quadro recuado, como as outras opções do app, e um nome comprido quebra a linha em vez de ser cortado.

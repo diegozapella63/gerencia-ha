@@ -82,8 +82,11 @@ class TestCorreriaJson(unittest.TestCase):
     def test_so_grava_de_novo_quando_muda(self):
         self.ligar()
         self.da_tela("/api/state", TELA_ANA)
-        antes = os.stat(self.arq).st_mtime_ns
-        time.sleep(0.05)
+        # o que o ligar ainda grava em segundo plano termina antes da conta (no GitHub, uma gravação chegou 1 ms depois)
+        antes, fim = None, time.time() + 3
+        while time.time() < fim and antes != os.stat(self.arq).st_mtime_ns:
+            antes = os.stat(self.arq).st_mtime_ns
+            time.sleep(0.2)
         self.da_tela("/api/rev", TELA_ANA)
         self.da_tela("/", TELA_ANA)
         self.assertEqual(os.stat(self.arq).st_mtime_ns, antes, "o mesmo endereço: nada a gravar")

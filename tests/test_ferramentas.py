@@ -1011,6 +1011,25 @@ class TestBeneficios1103(unittest.TestCase):
         self.assertIn("Crédito na Loja Azul", chamar("beneficios", {}, self.d)[0], "aparece no que a IA lê")
         self.assertIn("Restam R$ 20,00", chamar("usar_beneficio", {"beneficio": "Crédito na Loja Azul", "quantidade": 7}, self.d)[0])
 
+    def test_1_139_cartoes_da_conta(self):
+        """1.139.0: o benefício que vem de um cartão da conta (a sala VIP do crédito), como o Quais cartões da tela."""
+        t = chamar("novo_beneficio", {"nome": "Sala VIP", "tipo": "contagem", "total": 4, "origem": "Banco Azul", "cartoes": ["credito"],
+                                       "descricao": "Acesso às salas dos aeroportos."}, self.d)[0]
+        self.assertIn("4 usos, no cartão de crédito", t)
+        b = self.d["beneficios"][0]
+        self.assertEqual((b["origem"], b["cartoes"]), ("conta:cc", ["credito"]))
+        chamar("editar_beneficio", {"beneficio": "Sala VIP", "cartoes": ["credito", "debito"]}, self.d)
+        self.assertEqual(b["cartoes"], ["debito", "credito"])
+        chamar("editar_beneficio", {"beneficio": "Sala VIP", "cartoes": []}, self.d)
+        self.assertNotIn("cartoes", b, "vazio: nenhum")
+        with self.assertRaises(F.ErroFerramenta):
+            chamar("novo_beneficio", {"nome": "Frete", "tipo": "vantagem", "cartoes": ["credito"], "descricao": "Frete grátis."}, self.d)
+        with self.assertRaises(F.ErroFerramenta):
+            chamar("editar_beneficio", {"beneficio": "Sala VIP", "cartoes": ["pix"]}, self.d)
+        self.d["bancos"][0]["contas"][0]["cartao"] = False
+        with self.assertRaises(F.ErroFerramenta):
+            chamar("editar_beneficio", {"beneficio": "Sala VIP", "cartoes": ["credito"]}, self.d)
+
     def test_contagem_vantagem_e_origem(self):
         t = chamar("novo_beneficio", {"nome": "Sala VIP", "tipo": "contagem", "total": 6, "renova": "ano", "validade": "31/12/2027", "origem": "Banco Azul",
                                        "observacao": "Com 1 acompanhante", "descricao": "Acesso às salas dos aeroportos."}, self.d)[0]

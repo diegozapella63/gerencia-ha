@@ -90,7 +90,7 @@ Escolha **Repetir: Parcelado** e o número de parcelas. Cada parcela entra no m�
 
 ### Cartão de crédito
 
-Em Bancos, Caixa e Benefícios, o **+** da barra de baixo cria um banco, um fixo e um benefício. O **Novo banco** e o **Novo benefício** aparecem no fim da lista só quando ela está vazia; a **Nova oportunidade** fica sempre no fim das oportunidades.
+Em Bancos, Caixa e Benefícios, o **+** da barra de baixo cria um banco, um fixo e um benefício. O **Novo banco** aparece no fim da lista só quando ela está vazia; o **Novo benefício** e a **Nova oportunidade** ficam sempre no fim, ao lado do **Ler com IA**.
 
 Em **Mais › Bancos**, diga quem tem conta em cada banco e se a pessoa tem cartão, com o dia em que a fatura fecha e o dia em que vence. Exemplo: Banco Lua, Ana com cartão (fecha dia 3, vence dia 10) e Beto com cartão (fecha dia 28, vence dia 5).
 
@@ -269,7 +269,7 @@ Os índices (CDI, Selic, IPCA 12 meses e TR) vêm do Banco Central a cada 12 hor
 
 ## Benefícios
 
-Em **Mais › Benefícios**, o que você ganha por pagar um plano ou ter um cartão: salas VIP, créditos, seguro viagem… Cada benefício fica ligado ao que o sustenta: um **fixo** (a assinatura) ou uma **conta** de Mais › Bancos (com o nível da conta ou do cartão), e a lista fica agrupada assim. Em **De onde vem**, escolha **Nenhum**, **Conta** ou **Fixo**: as contas aparecem em botões (o banco e a pessoa, com a cor do banco); os fixos, numa caixa de seleção, que com 8 ou mais tem o **Procurar**.
+Em **Mais › Benefícios**, o que você ganha por pagar um plano ou ter um cartão: salas VIP, créditos, seguro viagem… Cada benefício fica ligado ao que o sustenta: um **fixo** (a assinatura) ou uma **conta** de Mais › Bancos (com o nível da conta ou do cartão), e a lista fica agrupada assim. Em **De onde vem**, escolha **Nenhum**, **Conta** ou **Fixo**: as contas aparecem em botões (o banco e a pessoa, com a cor do banco); os fixos, numa caixa de seleção, que com 8 ou mais tem o **Procurar**. Com uma conta escolhida, **Quais cartões** diz de qual cartão dela o benefício vem (**Nenhum**, de início, **Débito** ou **Crédito**); o cartão aparece na linha do benefício.
 
 - **Tipo**: **Quantidade** (ex.: 6 salas VIP por ano; **Usei 1** desconta e mostra "restam 5"), **Saldo** (ex.: US$ 100 de créditos por mês; **Usei** pergunta quanto) ou **Vantagem** (sem contagem).
 - **Renova** todo mês, todo ano ou não renova, a partir da data em **Renova a partir de** (o aniversário do plano ou do cartão): no dia, o que foi usado zera. **Vale até** (opcional) é o último dia do benefício.

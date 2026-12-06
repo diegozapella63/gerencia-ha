@@ -55,6 +55,9 @@ def _obj(props, obrig=()):
 _DATA = {"type": "string", "description": "AAAA-MM-DD"}
 # 1.135.1 (o dono: "você só colocou o valor e o nome do benefício, nada de 'o que é'… se você tem o contexto, porque não deixar
 # escrito no benefício o que é?"): o O que é e o Site do formulário, também pela IA
+# 1.139.0: de qual cartão da conta o benefício vem (a sala VIP do crédito), como o Quais cartões da tela
+_CARTOES_BEN = {"type": "array", "items": {"type": "string", "enum": ["debito", "credito"]},
+                "description": "Só com a origem num banco: de quais cartões da conta vem (debito, credito); vazio, nenhum."}
 _DESC_BEN = {"type": "string", "description": "O que é, para que serve e como usar, em uma ou duas frases (até 200 letras), como "
                                               "«Saldo da carteira do Google Play para comprar apps, jogos e assinaturas na loja»."}
 _SITE_BEN = {"type": "string", "description": "O site oficial (https://…), se souber; vazio tira."}
@@ -309,15 +312,16 @@ FERRAMENTAS = [
                       "renova": {"type": "string", "enum": ["mes", "ano", "nunca"], "description": "De quanto em quanto tempo volta ao total; padrão nunca."},
                       "validade": {"type": "string", "description": "AAAA-MM-DD: até quando vale (se tiver)."},
                       "origem": {"type": "string", "description": "De onde vem, se vier de um banco ou de um fixo cadastrado: o nome dele."},
+                      "cartoes": _CARTOES_BEN,
                       "observacao": {"type": "string"}, "descricao": _DESC_BEN, "site": _SITE_BEN}, ["nome", "tipo", "descricao"])},
     {"nome": "editar_beneficio", "titulo": "Mudar ou apagar um benefício", "grava": True, "apaga": True,
      "descricao": "Muda um benefício de Mais › Benefícios (o nome, o total, a moeda, quando renova, a validade, a observação, o que é "
-                  "e o site) ou apaga (apagar true). Para anotar um uso, é o gerencia_usar_beneficio.",
+                  "e o site, os cartões da conta) ou apaga (apagar true). Para anotar um uso, é o gerencia_usar_beneficio.",
      "entrada": _obj({"beneficio": {"type": "string", "description": "O id ou o nome do benefício."}, "nome": {"type": "string"},
                       "total": {"type": "number", "exclusiveMinimum": 0}, "moeda": {"type": "string", "enum": ["BRL", "USD"]},
                       "renova": {"type": "string", "enum": ["mes", "ano", "nunca"]},
                       "validade": {"type": "string", "description": "AAAA-MM-DD; vazio tira."}, "observacao": {"type": "string"},
-                      "descricao": _DESC_BEN, "site": _SITE_BEN, "apagar": {"type": "boolean"}}, ["beneficio"])},
+                      "cartoes": _CARTOES_BEN, "descricao": _DESC_BEN, "site": _SITE_BEN, "apagar": {"type": "boolean"}}, ["beneficio"])},
     {"nome": "nova_meta", "titulo": "Nova oportunidade de benefício", "grava": True,
      "descricao": "Cadastra uma oportunidade em Mais › Benefícios: o que a pessoa ganha se chegar a um valor. tipo investido (ter "
                   "tanto investido numa conta), gasto (gastar tanto pela conta por mês ou por ano: todo gasto da conta, ou só no débito, "
@@ -1524,8 +1528,17 @@ def _origem_beneficio(d, v):
     return ""
 
 
-def _campos_beneficio(b, a, hoje):
+def _campos_beneficio(b, a, hoje, d=None):
     conta = b["tipo"] != "vantagem"
+    if "cartoes" in a:
+        o = str(b.get("origem") or "")
+        if a.get("cartoes") and not o.startswith("conta:"):
+            raise ErroFerramenta("Os cartões são só de um benefício que vem de um banco (origem).")
+        q = _cartoes(a, calc.mapa_contas(d or {}).get(o[6:])) if o.startswith("conta:") else []
+        if q:
+            b["cartoes"] = q
+        else:
+            b.pop("cartoes", None)
     if "total" in a and conta:
         b["total"] = _valor(a.get("total"), "total")
     if conta and not (b.get("total") or 0) > 0:
@@ -1574,7 +1587,8 @@ def _texto_beneficio(b):
     else:
         quanto = calc.fmt_num(b["total"], 0) + (" uso" if b["total"] == 1 else " usos")
     renova = {"mes": ", renova todo mês", "ano": ", renova todo ano"}.get(b.get("renova"), "")
-    return (f"{b['nome']}: {quanto}{renova}{', vale até ' + _dm(b['validade']) if b.get('validade') else ''}"
+    cart = calc.nome_cartoes(b.get("cartoes"))
+    return (f"{b['nome']}: {quanto}{renova}{', no ' + cart if cart else ''}{', vale até ' + _dm(b['validade']) if b.get('validade') else ''}"
             + (f". O que é: {b['descricao'].rstrip('.')}" if b.get("descricao") else ""))
 
 
@@ -1593,7 +1607,7 @@ def _novo_beneficio(d, a, hoje):
         raise ErroFerramenta(f"Já há um benefício «{nome}». Para mudar, use gerencia_editar_beneficio.")
     b = {"id": "bn-" + integracao.uid(), "nome": nome, "origem": _origem_beneficio(d, a.get("origem")), "tipo": a["tipo"],
          "renova": "nunca", "desde": hoje.isoformat(), "usos": []}
-    _campos_beneficio(b, a, hoje)
+    _campos_beneficio(b, a, hoje, d)
     bs.append(b)
     return f"Benefício cadastrado em Mais › Benefícios: {_texto_beneficio(b)}."
 
@@ -1605,15 +1619,15 @@ def _editar_beneficio(d, a, hoje):
         return f"Benefício apagado: {b.get('nome')}."
     if b.get("tipo") == "milhas":
         raise ErroFerramenta(f"{b.get('nome')} é um programa de milhas: o saldo muda pelo gerencia_atualizar_milhas.")
-    if not any(k in a for k in ("nome", "total", "moeda", "renova", "validade", "observacao", "descricao", "site")):
-        raise ErroFerramenta("Nada a mudar: mande nome, total, moeda, renova, validade, observacao, descricao ou site (ou apagar true).")
+    if not any(k in a for k in ("nome", "total", "moeda", "renova", "validade", "observacao", "descricao", "site", "cartoes")):
+        raise ErroFerramenta("Nada a mudar: mande nome, total, moeda, renova, validade, observacao, descricao, site ou cartoes (ou apagar true).")
     if "nome" in a:
         nome = _texto(a.get("nome"), 60)
         if not nome:
             raise ErroFerramenta("O nome não pode ficar vazio.")
         b["nome"] = nome
     b.setdefault("tipo", "contagem")
-    _campos_beneficio(b, a, hoje)
+    _campos_beneficio(b, a, hoje, d)
     return f"Benefício mudado: {_texto_beneficio(b)}."
 
 

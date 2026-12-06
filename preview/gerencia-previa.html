@@ -264,6 +264,9 @@ svg { display: block; }
   padding: 10px 14px; border: 1px solid var(--line-2); border-radius: 12px; color: var(--text-2); font: 500 15px/1.2 var(--font); white-space: nowrap;
 }
 .seg button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+/* 1.139.0 (o dono, com o print do De onde vem e do Tipo: "e esses botões tortos? o que já combinamos?"; o PADROES.md,
+   «Escolhas em botões»: do mesmo tamanho, lado a lado): cada botão com a mesma largura, não a do texto (as abas, não) */
+.seg:where(:not(.bc-abas)) > button { flex: 1 1 0; gap: 5px; padding-left: 6px; padding-right: 6px; }
 .seg button small { font-size: 13px; font-weight: 500; opacity: .75; }
 
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -1758,6 +1761,13 @@ input[readonly] { opacity: .8; }
   .seg:not(:has(> button:nth-child(3))) > button:has(> svg) { white-space: normal; line-height: 1.15; padding: 3px 6px; gap: 5px; font-size: 14px; }
   .seg > button:has(> small) { gap: 4px; padding-left: 4px; padding-right: 4px; }
   .seg > button:has(> small) > svg { flex: none; width: 15px; height: 15px; }
+  /* 1.139.0: com os botões do mesmo tamanho, no celular estreito: duas escolhas com ícone também com o ícone em cima; a
+     contagem (Terceiros 0) sem o ícone; quatro escolhas com menos vão entre elas */
+  .seg:not(.bc-abas):not(:has(> button:nth-child(3))) > button:has(> svg) { flex-direction: column; gap: 2px; padding: 3px 4px; font-size: 13.5px; white-space: nowrap; }
+  .seg:not(:has(> button:nth-child(3))) > button > svg { flex: none; width: 16px; height: 16px; }
+  .seg > button:has(> small) > svg { display: none; }
+  .seg:not(.bc-abas):has(> button:nth-child(4)) { gap: 4px; }
+  .seg:not(.bc-abas):has(> button:nth-child(4)) > button { padding-left: 2px; padding-right: 2px; }
 }
 /* num celular bem estreito (320 px), os dois botões do pé da janela (Salvar e lançar outro, Salvar) sem o ícone, para o texto caber */
 @media (max-width: 360px) { .folha-pe .btn > .ic { display: none; } }
@@ -2961,7 +2971,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.138.0';
+const VERSAO = '1.139.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -8829,9 +8839,14 @@ const MOEDA_BEN = { BRL: 'R$', USD: 'US$' };
 const qtdBen = (b, v) => b.tipo === 'saldo' ? `${MOEDA_BEN[b.moeda] || 'R$'} ${NF2.format(v).replace(/,00$/, '')}` : NF0.format(v);
 const RENOVA_TXT = { mes: 'por mês', ano: 'por ano', nunca: '' };
 const nBeneficios = origem => S.d.beneficios.filter(b => b.origem === origem).length;
+// 1.139.0: o cartão de que o benefício vem (Crédito Black, Débito), na linha dele
+function cartoesBen(b) {
+  const c = String(b.origem || '').startsWith('conta:') ? contaDe(b.origem.slice(6)) : null, q = c && Array.isArray(b.cartoes) ? cartoesMeta(b, c) : [];
+  return q.map(x => x === 'debito' ? 'Débito' : 'Crédito' + (c.cartao_nivel ? ' ' + c.cartao_nivel : '')).join(' e ');
+}
 function linhaBeneficio(b) {
   const c = cicloBeneficio(b), conta = c.restante != null;
-  const sub = [conta ? `${qtdBen(b, +b.total || 0)} ${RENOVA_TXT[b.renova] || ''}`.trim() : 'Vantagem',
+  const sub = [conta ? `${qtdBen(b, +b.total || 0)} ${RENOVA_TXT[b.renova] || ''}`.trim() : 'Vantagem', cartoesBen(b),
     c.vencido ? `venceu em ${fData(pData(b.validade))}` : b.renova !== 'nunca' && c.fim ? `renova em ${fData(pData(c.fim))}` : c.ate ? `vale até ${fData(pData(c.ate))}` : '', b.obs || ''].filter(Boolean).join(' · ');
   const pct = conta && +b.total > 0 ? Math.min(100, (c.usado / +b.total) * 100) : 0;
   return `<div class="ben-row${c.vencido ? ' vencido' : ''}"><button class="ben-t" data-a="ben-editar" data-id="${esc(b.id)}"><b>${esc(b.nome)}</b><span>${esc(sub)}</span>${b.descricao ? `<small class="ben-desc">${esc(b.descricao)}</small>` : ''}
@@ -8870,11 +8885,10 @@ function maisBeneficios() {
     }).join('');
   };
   h += porOrigem(L);
-  // 1.111.1: o Novo benefício só sem nenhum; o + da barra cria
-  const novoBen = !(L.length || M.length || fora.length);
-  return h + (iaOn() && novoBen ? `<div class="btns-2 ben-botoes"><button class="btn nova" data-a="ben-novo">${ic('plus', 'ic-s')}Novo benefício</button><button class="btn out" data-a="ben-ler">${ic('ia', 'ic-s')}Ler com IA</button></div>`
-    : iaOn() ? `<button class="btn out larga" data-a="ben-ler">${ic('ia')}Ler com IA</button>`
-    : novoBen ? `<button class="btn nova larga" data-a="ben-novo">${ic('plus')}Novo benefício</button>` : '')
+  // 1.139.0 (o dono, com o Ler com IA sozinho no fim: "também adicionar botão de novo benefício ali"): o Novo benefício
+  // sempre, ao lado do Ler com IA (como a Nova oportunidade das Para ganhar mais); a 1.111.1 deixava só sem nenhum
+  return h + (iaOn() ? `<div class="btns-2 ben-botoes"><button class="btn nova" data-a="ben-novo">${ic('plus', 'ic-s')}Novo benefício</button><button class="btn out" data-a="ben-ler">${ic('ia', 'ic-s')}Ler com IA</button></div>`
+    : `<button class="btn nova larga" data-a="ben-novo">${ic('plus')}Novo benefício</button>`)
     + recolhido('ben-encerrados', 'Encerrados', fora.length, porOrigem(fora)) + '</section>' + cardMetas();
 }
 // Oportunidades: as cadastradas (ou achadas pela IA na leitura) e o próximo nível de cada conta; as que faltam, da mais
@@ -9025,9 +9039,9 @@ function origemMeta(v) {
 }
 // Quais cartões (Investindo e Gastando; 1.137.0): o Nenhum, marcado de início, e o débito e o crédito que a conta tem; o Nenhum
 // tira os outros, e sem nenhum cartão volta o Nenhum
-function chipsCartoes(f, c) {
+function chipsCartoes(f, c, acao = 'fmeta-cartao') {
   const tem = cartoesDaConta(c), q = cartoesMeta(f, c);
-  const bt = (v, nome, on, icone) => `<button type="button" class="chip${on ? ' on' : ''}" role="checkbox" aria-checked="${on}" data-a="fmeta-cartao" data-v="${v}">${ic(icone, 'ic-s')}${esc(nome)}</button>`;
+  const bt = (v, nome, on, icone) => `<button type="button" class="chip${on ? ' on' : ''}" role="checkbox" aria-checked="${on}" data-a="${acao}" data-v="${v}">${ic(icone, 'ic-s')}${esc(nome)}</button>`;
   return `<div class="chips" role="group" style="margin:0">${bt('nenhum', 'Nenhum', !q.length, 'x')}${tem.map(x => bt(x, x === 'debito' ? 'Débito' : 'Crédito' + (c.cartao_nivel ? ' ' + c.cartao_nivel : ''), q.includes(x), 'card')).join('')}</div>`;
 }
 function salvarMeta() {
@@ -9153,6 +9167,7 @@ function corpoMilhas(f, seg) {
 function abrirBeneficio(id, sobre = false) {
   const b = id && S.d.beneficios.find(x => x.id === id);
   FBEN = b ? clone(b) : { id: null, nome: '', origem: '', tipo: 'contagem', total: '', moeda: 'BRL', renova: 'ano', desde: iso(hoje()), validade: '', obs: '', usos: [] };
+  FBEN.era = b ? b.tipo : '';  // 1.139.0: o tipo de antes (um programa de milhas já salvo não troca de tipo)
   if (ehMilhas(FBEN)) soltarMilhas(FBEN);
   FBEN.erro = '';
   abrirFolha(() => {
@@ -9161,7 +9176,9 @@ function abrirBeneficio(id, sobre = false) {
     const tipos = seg('tipo', [['contagem', 'Quantidade'], ['saldo', 'Saldo'], ['vantagem', 'Vantagem'], ['milhas', 'Milhas']]);
     if (ehMilhas(f)) {
       return { titulo: f.id ? 'Editar milhas' : 'Novas milhas',
-        corpo: `${f.id ? '' : `<div class="campo"><div class="lbl">Tipo</div>${tipos}</div>`}${corpoMilhas(f, seg)}`,
+        // 1.139.0 (o dono: "quando seleciono milha a tela buga e não deixa eu alterar o tipo de volta até fechar e abrir"):
+        // o Tipo some só num programa de milhas já salvo; um benefício que virou Milhas na janela pode voltar
+        corpo: `${f.era === 'milhas' ? '' : `<div class="campo"><div class="lbl">Tipo</div>${tipos}</div>`}${corpoMilhas(f, seg)}`,
         pe: `${f.id ? lixeiraPe('fben-excluir') : ''}<button class="btn pri" data-a="fben-salvar">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>` };
     }
     const usos = (f.usos || []).filter(u => { const d = pData(u.data); return c && d && d >= pData(c.inicio) && (!c.fim || d < pData(c.fim)); });
@@ -9170,6 +9187,7 @@ function abrirBeneficio(id, sobre = false) {
       corpo: `<div class="campo"><label for="fben-nome">Nome</label><textarea id="fben-nome" rows="1" class="inp grow${f.erro === 'nome' ? ' erro' : ''}" data-fben="nome" aria-required="true" placeholder="Ex.: Sala VIP" data-sug="dl-ben" autocomplete="off">${esc(f.nome)}</textarea>
           <datalist id="dl-ben">${SUG_BEN.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
         ${escolhaOrigem(f, 'fben', 'De onde vem')}
+        ${campoCartoesBen(f)}
         <div class="campo"><div class="lbl">Tipo</div>${tipos}</div>
         ${conta ? `<div class="campo"><label for="fben-total">${f.tipo === 'saldo' ? 'Valor' : 'Quantos'}</label><div class="duo">
             <div class="pref${f.erro === 'total' ? ' erro' : ''}">${f.tipo === 'saldo' ? `<span>${MOEDA_BEN[f.moeda] || 'R$'}</span>` : ''}<input id="fben-total" inputmode="decimal" data-fben="total" value="${esc(String(f.total ?? '').replace('.', ','))}" placeholder="${f.tipo === 'saldo' ? '100' : '6'}"></div>
@@ -9204,6 +9222,13 @@ function campoSobreBen(f) {
       ${site ? `<a class="link ben-site" href="${esc(site)}" target="_blank" rel="noopener">${ic('external-link', 'ic-s')}Abrir ${esc(dominioUrl(site))}</a>` : ''}</div>`;
 }
 // 1.138.0 (o dono: "colocar a parte da IA abaixo e o uso em uma opção retraível"): o Explicar com IA no fim da janela
+// 1.139.0 (o dono: "pq no benefício quando seleciono a conta com cartão ele não mostra?"): escolhida a conta, embaixo, os
+// cartões dela (Quais cartões, o mesmo da oportunidade): o benefício pode ser de um cartão (a sala VIP do crédito)
+const contaBen = f => String(f.origem || '').startsWith('conta:') ? contaDe(f.origem.slice(6)) : null;
+function campoCartoesBen(f) {
+  const c = contaBen(f);
+  return c && cartoesDaConta(c).length ? `<div class="campo"><div class="lbl" id="fben-cartoes-l">Quais cartões</div>${chipsCartoes(f, c, 'fben-cartao')}</div>` : '';
+}
 function botaoExplicar(f) {
   return `${iaOn() ? `<button type="button" class="btn out larga ben-explicar" data-a="fben-explicar"${f.explicando ? ' disabled' : ''}>${ic('ia', 'ic-s')}${f.explicando ? 'Perguntando à IA…' : f.descricao ? 'Explicar de novo com IA' : 'Explicar com IA'}</button>
       ${f.erroIA && !f.explicando ? `<p class="ajuda msg-ia" role="alert">${esc(f.erroIA)}</p>` : ''}` : ''}`;
@@ -9271,6 +9296,8 @@ function salvarBeneficio() {
   const site = String(f.url || '').trim();
   if (site && !/^https:\/\/\S+$/.test(site)) { f.erro = 'url'; pintarFolha(); toast('Use o endereço do site, começando com https://'); return; }
   if (site) b.url = site.slice(0, 300);
+  const cb = contaBen(f), qc = cb ? cartoesMeta(f, cb) : [];
+  if (qc.length) b.cartoes = qc;
   persistir(d => { const k = d.beneficios.findIndex(x => x.id === b.id); if (k >= 0) d.beneficios[k] = b; else d.beneficios.push(b); }, f.id ? 'Benefício salvo' : 'Benefício cadastrado')
     .then(ok => { if (ok) fecharFolha(false, true); });
 }
@@ -11310,6 +11337,10 @@ document.addEventListener('click', ev => {
     case 'bler-voltar': if (BLER) { BLER.etapa = 'entrada'; BLER.erro = ''; pintarFolha(); } break;
     case 'bler-salvar': salvarLerBeneficios(); break;
     case 'fben-origem': if (FBEN) { FBEN.origem = v; FBEN.origemModo = null; pintarFolha(); } break;
+    case 'fben-cartao': if (FBEN) {
+      const c = contaBen(FBEN), q = cartoesMeta(FBEN, c), n = v === 'nenhum' ? [] : q.includes(v) ? q.filter(x => x !== v) : q.concat(v);
+      FBEN.cartoes = CARTOES_META.filter(x => n.includes(x)); pintarFolha();
+    } break;
     case 'bler-origem': if (BLER) { BLER.origem = v; BLER.origemModo = null; pintarFolha(); } break;
     case 'fben-seg': if (FBEN) { FBEN[el.dataset.k] = v; FBEN.erro = ''; if (el.dataset.k === 'tipo' && v === 'milhas' && FBEN.prox_unidade == null) soltarMilhas(FBEN); pintarFolha(); } break;
     case 'fmil-ler': if (FBEN) abrirLerBeneficios('', true, 'milhas'); break;
