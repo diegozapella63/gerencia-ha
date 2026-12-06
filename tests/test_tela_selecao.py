@@ -148,3 +148,76 @@ class SelecaoComputador(Tela):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+MEDIDORES = [{"id": f"sensor.m{i}", "nome": n} for i, n in enumerate((
+    "Consumo total · Geladeira · Cozinha", "Consumo total · Máquina de lavar · Lavanderia", "Consumo total · Televisão · Sala",
+    "Consumo total · Forno elétrico · Cozinha", "Energia · Chuveiro · Banheiro", "Consumo total · Ar-condicionado · Quarto",
+    "Consumo total · Computador · Escritório", "Consumo total · Micro-ondas · Cozinha", "Energia da casa"))]
+
+
+@unittest.skipUnless(sync_playwright, "precisa do playwright")
+class Procurar(Tela):
+    """1.134.0 (o dono: "criar opção de pesquisar no componente do medidor de energia, se ele for padrão, esse componente deve
+    ter esse padrão de pesquisar em todos os apps"): com 8 opções ou mais, a janela da caixa tem o Procurar."""
+
+    def tearDown(self):
+        self.pg.evaluate("() => window.__selectSheet && window.__selectSheet.isOpen() && window.__selectSheet.close()")
+        self.pg.wait_for_timeout(500)
+        super().tearDown()
+
+    def abrir_medidor(self):
+        self.abrir(base(), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"})
+        self.pg.wait_for_selector("#energia #en-sensor")
+        self.pg.wait_for_function("!window.GERENCIA_TESTE.S.energiaPedido && window.GERENCIA_TESTE.S.energia")
+        self.js(f"(T.S.energia = Object.assign({{}}, T.S.energia, {{medidores: {MEDIDORES!r}}}), T.render(), true)".replace("'", '"'))
+        self.esperar()
+        loc = self.pg.locator("#en-sensor")
+        loc.scroll_into_view_if_needed()
+        bx = loc.bounding_box()
+        self.pg.mouse.click(bx["x"] + bx["width"] / 2, bx["y"] + bx["height"] / 2)
+        self.pg.wait_for_selector(".ss-wrap.in .ss-busca input")
+        self.pg.wait_for_timeout(300)
+        return self.pg.locator(".ss-busca input")
+
+    def visiveis(self):
+        return self.pg.eval_on_selector_all(".ss-opt:not([hidden])", "l => l.map((b) => b.textContent.trim())")
+
+    def test_procurar_no_medidor_de_energia(self):
+        campo = self.abrir_medidor()
+        self.assertEqual([campo.get_attribute("placeholder"), campo.get_attribute("aria-label"), campo.get_attribute("type")],
+                         ["Procurar", "Procurar em Medidor de energia", "search"])
+        self.assertNotEqual(self.js("document.activeElement.type"), "search", "o teclado do celular não abre sozinho")
+        altura = self.pg.locator(".ss-sheet").bounding_box()["height"]
+        campo.fill("COZINHA")
+        self.assertEqual(self.visiveis(), ["Consumo total · Geladeira · Cozinha", "Consumo total · Forno elétrico · Cozinha",
+                                           "Consumo total · Micro-ondas · Cozinha"], "sem maiúscula")
+        campo.fill("escritorio computador")
+        self.assertEqual(self.visiveis(), ["Consumo total · Computador · Escritório"], "sem acento, as palavras em outra ordem")
+        self.assertLess(abs(self.pg.locator(".ss-sheet").bounding_box()["height"] - altura), 1, "a janela não pula")
+        self.assertTrue(self.pg.locator(".ss-limpa").is_visible(), "o X com algo escrito")
+        campo.fill("piscina")
+        self.assertEqual(self.visiveis(), [])
+        self.assertEqual(self.texto(".ss-nada"), "Nada encontrado.")
+        self.pg.locator(".ss-limpa").click()
+        self.assertEqual(len(self.visiveis()), 10, "o X limpa e a lista volta inteira (com o Escolha)")
+        self.assertFalse(self.pg.locator(".ss-limpa").is_visible())
+        # o app guarda o escolhido (e desenha de novo com os medidores do servidor): o que vale é o change da caixa
+        self.js("(document.querySelector('#en-sensor').addEventListener('change', (e) => { window.__escolhido = e.target.value; }), true)")
+        campo.fill("chuveiro")
+        campo.press("Enter")
+        self.pg.wait_for_selector(".ss-wrap", state="detached")
+        self.assertEqual(self.js("window.__escolhido"), "sensor.m4", "o Enter escolhe a primeira que sobrou")
+
+    def test_lista_curta_sem_o_procurar(self):
+        self.abrir(base(), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"})
+        self.pg.wait_for_selector("#energia #en-sensor")
+        self.pg.wait_for_function("!window.GERENCIA_TESTE.S.energiaPedido && window.GERENCIA_TESTE.S.energia")
+        self.esperar()
+        loc = self.pg.locator("#en-sensor")
+        loc.scroll_into_view_if_needed()
+        bx = loc.bounding_box()
+        self.pg.mouse.click(bx["x"] + bx["width"] / 2, bx["y"] + bx["height"] / 2)
+        self.pg.wait_for_selector(".ss-wrap.in .ss-sheet")
+        self.assertLess(self.conta(".ss-opt"), 8)
+        self.assertEqual(self.conta(".ss-busca"), 0, "com menos de 8 opções, sem o Procurar")

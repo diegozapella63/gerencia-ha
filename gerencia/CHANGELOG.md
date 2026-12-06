@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.134.0
+
+Nas caixas de seleção com 8 opções ou mais, a janela tem o **Procurar** no alto. Ele filtra enquanto você escreve, sem acento nem maiúscula, e diz quando nada casa; o X limpa e a lista volta inteira. A janela não muda de altura. No celular, o teclado só abre quando você toca no campo. No computador, é só começar a escrever com a janela aberta, e o Enter escolhe a primeira opção que sobrou.
+
 ## 1.133.2
 
 Na Conta de luz, cada medidor de energia aparece com o aparelho e o cômodo dele no Home Assistant («Consumo total · Geladeira · Cozinha»). Vários medidores com o mesmo nome agora se distinguem.

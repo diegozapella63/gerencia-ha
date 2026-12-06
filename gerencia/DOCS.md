@@ -429,7 +429,7 @@ Rotas usadas pelo CronologIA (todas com `Authorization: Bearer <chave>`):
 
 ## Conta de luz pelo consumo
 
-Em **Mais › Configurações › Integrações › Conta de luz** o app liga um fixo (a sua conta de luz) a um medidor de energia do Home Assistant (um sensor que soma o consumo, em kWh, como o do painel Energia). Escolha o fixo, o medidor (cada um aparece com o aparelho e o cômodo dele no Home Assistant), o **Preço do kWh** e, se quiser, o **A mais (%)**, para o que o medidor não vê (iluminação pública, outras cobranças, uma parte da casa sem medição). A conta é: kWh do mês × preço × (1 + o percentual).
+Em **Mais › Configurações › Integrações › Conta de luz** o app liga um fixo (a sua conta de luz) a um medidor de energia do Home Assistant (um sensor que soma o consumo, em kWh, como o do painel Energia). Escolha o fixo, o medidor (cada um aparece com o aparelho e o cômodo dele no Home Assistant; com muitos, o **Procurar** no alto da lista acha pelo nome), o **Preço do kWh** e, se quiser, o **A mais (%)**, para o que o medidor não vê (iluminação pública, outras cobranças, uma parte da casa sem medição). A conta é: kWh do mês × preço × (1 + o percentual).
 
 O cartão mostra os dois valores: **Até hoje** (o que já foi consumido neste mês) e a **Projeção do mês** (o mesmo ritmo até o último dia). O fixo deste mês fica com a projeção, atualizada algumas vezes por dia, e a observação do lançamento guarda os dois; depois de pago, o valor não muda mais. Os outros meses do fixo continuam com o valor de sempre.
 
