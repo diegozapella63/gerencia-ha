@@ -85,14 +85,15 @@ class Agora(unittest.TestCase):
 class Relatorio(unittest.TestCase):
     def test_uma_tela_do_app(self):
         app = ler("app.js")
-        self.assertIn("relatorio: 'Relatório de patrimônio'", app)
+        self.assertIn("relatorio: 'Relatório'", app)
         # 1.130.3: com o título, como as outras telas, e o ‹ Mais só no celular (no computador, ele vem da barra lateral)
-        self.assertIn("return `${cabecalho(MAIS_TELAS.relatorio, '', false, 'lateral')}${telaRelatorio()}`;", app)
-        self.assertIn("'Relatório de patrimônio': 'file'", app)
+        # 1.145.0: com as abas Patrimônio e Benefícios e oportunidades
+        self.assertIn("return `${cabecalho(MAIS_TELAS.relatorio, '', false, 'lateral')}${abasRelatorio()}${relAba() === 'ob' ? telaRelatorioOB() : telaRelatorio()}`;", app)
+        self.assertIn("'Relatório': 'file'", app)
         self.assertIn("@media (min-width: 1000px) { .uplink.na-lateral { display: none; } }", ler("styles.css"))
         self.assertNotIn("location.href = urlRelatorio()", app)
         self.assertIn("""<button class="side-link" data-a="mais-tela" data-v="relatorio" data-caminho="/relatorio\"""", app)
-        self.assertIn("else if (r === '/relatorio') { if (FOLHA) fecharFolha(); irPara('mais', null, 'relatorio'); }", app)
+        self.assertIn("else if (r === '/relatorio') { if (FOLHA) fecharFolha(); S.ui.relAba = 'patrimonio'; irPara('mais', null, 'relatorio'); }", app)
         tela = app[app.index("function telaRelatorio()"):app.index("function pintarRelatorio()")]
         self.assertLess(tela.index("Baixar PDF"), tela.index('id="rel-corpo"'), "o Baixar PDF em cima")
         self.assertIn("const raiz = el.shadowRoot || el.attachShadow({ mode: 'open' });", app)

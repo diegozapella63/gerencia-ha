@@ -346,7 +346,10 @@ class TestAvisoNoCelular(TelaOport):
         ir = self.ir_caminho
         # as telas de Mais (sem janela aberta: com ela, veja o teste abaixo)
         self.assertEqual(ir("/relatorio", janela=False), ["mais", "relatorio"])
-        self.assertEqual(ir("/relatorio-oportunidades", janela=False), ["mais", "relob"])  # 1.143.0
+        self.assertEqual(ir("/relatorio-oportunidades", janela=False), ["mais", "relatorio"])  # 1.143.0; 1.145.0: a aba do Relatório
+        self.assertEqual(self.js("T.S.ui.relAba"), "ob")
+        self.assertEqual(ir("/relatorio", janela=False), ["mais", "relatorio"])
+        self.assertEqual(self.js("T.S.ui.relAba"), "patrimonio", "o /relatorio abre o de patrimônio")
         self.assertEqual(ir("/promocoes", janela=False), ["mais", "beneficios"])
         # as outras, com uma janela aberta
         self.assertEqual(ir("/caixa"), ["caixa", ""])
@@ -382,7 +385,7 @@ class TestAvisoNoCelular(TelaOport):
         Voltar da janela chegava depois do pushState da tela e o popstate devolvia a pessoa para o Agora."""
         self.abrir(base(bancos=BANCOS), ui={"tab": "inicio"})
         for caminho, tela in (("/oportunidades", "invest"), ("/beneficios", "beneficios"), ("/relatorio", "relatorio"),
-                              ("/relatorio-oportunidades", "relob")):
+                              ("/relatorio-oportunidades", "relatorio")):
             self.ir("inicio")
             self.assertEqual(self.ir_caminho(caminho), ["mais", tela], caminho)
             self.pg.wait_for_timeout(300)

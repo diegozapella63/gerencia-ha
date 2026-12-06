@@ -37,7 +37,7 @@ class TestInvestSecoes(_TelaInvest):
 
     def test_ocultar_bens_dentro_do_filtros(self):
         self.invest(bens=BENS)
-        self.assertEqual(self.conta('#app .card.alto-lista .filtros-corpo > .sem-bens'), 1)
+        self.assertEqual(self.conta('#app .card.alto-lista .filtros-corpo > .filtros-sw > .sem-bens'), 1)
         self.assertEqual(self.conta('#app .sem-bens'), 1, "só dentro do Filtros")
         self.assertGreater(self.conta('#app #inv-carteira .inv-ro'), 0, "os bens na Carteira")
         self.clicar('#app .sem-bens [role="switch"]')
@@ -48,6 +48,30 @@ class TestInvestSecoes(_TelaInvest):
         self.clicar('#filtros-invest')
         self.clicar('#app .sem-bens [role="switch"]')
 
+    def test_1_145_filtros_ate_o_fim_e_as_chaves_em_duas_colunas(self):
+        """1.145.0 (o dono, com o print do Filtros do Investimentos: "espaçamentos fora do padrão, botões que não ficam até o
+        final igual os outros padrões"; "em telas maiores a opção de liga e desliga dali deixa em 2 colunas")."""
+        self.pg.set_viewport_size({"width": 1450, "height": 900})
+        self.addCleanup(lambda: self.pg.set_viewport_size({"width": self.LARGURA, "height": self.ALTURA}))
+        self.invest(bens=BENS)
+        caixa = lambda sel: self.js(f"[...document.querySelectorAll('{sel}')].map(e => (r => [Math.round(r.top), Math.round(r.bottom), Math.round(r.left), Math.round(r.right)])(e.getBoundingClientRect()))")  # noqa: E731
+        seg, = caixa('#app .filtros-corpo .seg')
+        chips = caixa('#app .filtros-corpo .fil-chips > .chip')
+        self.assertEqual(max(c[3] for c in chips), seg[3], "o último banco vai até o fim da linha, como o Todos, Meus, Terceiros")
+        self.assertEqual(len({c[3] - c[2] for c in chips}), 1, "os bancos do mesmo tamanho")
+        sw = caixa('#app .filtros-sw > .linha-sw')
+        self.assertEqual(len(sw), 2)
+        self.assertEqual(sw[0][0], sw[1][0], "as duas chaves lado a lado")
+        self.assertEqual(sw[1][3], seg[3])
+        bloco = caixa('#app .filtros-corpo .seg, #app .filtros-corpo .fil-chips, #app .filtros-corpo .filtros-sw')
+        self.assertEqual({b[0] - a[1] for a, b in zip(bloco, bloco[1:])}, {8}, "o mesmo vão de 8 px entre tudo")
+        # no celular, as chaves uma embaixo da outra e o mesmo vão
+        self.pg.set_viewport_size({"width": 390, "height": 800})
+        sw = caixa('#app .filtros-sw > .linha-sw')
+        self.assertLess(sw[0][1], sw[1][0], "no celular, uma embaixo da outra")
+        bloco = caixa('#app .filtros-corpo .seg, #app .filtros-corpo .fil-chips, #app .filtros-corpo .filtros-sw')
+        self.assertEqual({b[0] - a[1] for a, b in zip(bloco, bloco[1:])}, {8}, "no celular também")
+
     def test_filtros_cabem_no_celular(self):
         self.invest(bens=BENS)
         largos = self.js("""(() => { const card = document.querySelector('#app .card.alto-lista'); const R = card.getBoundingClientRect().right;
@@ -55,9 +79,10 @@ class TestInvestSecoes(_TelaInvest):
             .filter(e => e.getBoundingClientRect().right > R + 0.5).map(e => e.className); })()""")
         self.assertEqual(largos, [])
         self.assertLessEqual(self.js("document.documentElement.scrollWidth"), 390)
-        # os bancos, que rolam, começam alinhados com os botões de cima
-        self.assertEqual(self.js("Math.round(document.querySelector('#app .filtros-corpo .chips.rola > .chip').getBoundingClientRect().left)"),
-                         self.js("Math.round(document.querySelector('#app .filtros-corpo .seg').getBoundingClientRect().left)"))
+        # os bancos começam alinhados com os botões de cima e (1.145.0) vão até o fim da linha, como eles
+        def borda(sel):
+            return self.js(f"(r => [Math.round(r.left), Math.round(r.right)])(document.querySelector('{sel}').getBoundingClientRect())")
+        self.assertEqual(borda('#app .filtros-corpo .chips.fil-chips'), borda('#app .filtros-corpo .seg'))
 
 
 class TestMaisProcurar(_TelaInvest):
@@ -250,3 +275,42 @@ class TestTestarNaLargura(_TelaInvest):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestJanelas1145(_TelaInvest):
+    """1.145.0: o dono, com o print dos Bens da casa: "pode tirar o botão fechar"; com o do Período do fluxo: "meses para trás
+    e meses para frente no mesmo 'expandir'"."""
+
+    def test_bens_da_casa_sem_o_fechar(self):
+        self.invest(bens=BENS)
+        self.js("T.abrirFolha(T.montarBens)")
+        self.pg.wait_for_selector('.folha-pe [data-a="bens-atualizar"]')
+        self.assertEqual(self.js("[...document.querySelectorAll('.folha-pe .btn')].map(b => b.dataset.a)"), ["bens-atualizar"], "só o Atualizar no pé")
+        larg = self.js("(() => { const p = document.querySelector('.folha-pe'), b = p.querySelector('.btn'), cs = getComputedStyle(p); return [Math.round(b.getBoundingClientRect().width), Math.round(p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight))]; })()")
+        self.assertEqual(larg[0], larg[1], "na largura da janela")
+        self.clicar('.folha-cab [data-a="fechar"]')
+        self.pg.wait_for_function("!document.querySelector('.folha')")
+
+    def test_os_beneficios_da_conta_sem_o_voltar_no_pe(self):
+        self.invest()
+        self.js("T.abrirVerBeneficios('conta:nenhuma')")
+        self.pg.wait_for_selector('.folha-pe [data-a="ben-identificar"]')
+        self.assertEqual(self.js("[...document.querySelectorAll('.folha-pe .btn')].map(b => b.dataset.a)"), ["ben-identificar"])
+
+    def test_periodo_os_meses_num_campo_so(self):
+        self.invest()
+        self.js("T.abrirPeriodo()")
+        self.pg.wait_for_selector('.folha .per-meses #per-atras')
+        self.assertEqual(self.conta('.folha .per-meses #per-frente'), 1, "os dois no mesmo campo")
+        self.assertEqual(self.conta('.folha .campo:has(#per-atras)'), 1)
+        self.assertIn("Até 60 de cada lado", self.texto('.folha .per-meses .ajuda'), "a ajuda é do campo e fecha junto")
+        self.clicar('.folha .per-meses > [aria-expanded]')
+        self.assertTrue(self.js("document.querySelector('.folha .per-meses').classList.contains('fechado') || !document.querySelector('#per-atras').offsetParent"), "fecha pelo título")
+        self.assertEqual(self.texto('.folha .per-meses .fl-val').strip(), "· 24 para trás, 0 à frente", "fechado, os dois ao lado do título")
+        self.clicar('.folha .per-meses > [aria-expanded]')
+        self.pg.fill('#per-atras', '12')
+        self.pg.fill('#per-frente', '12')
+        self.pg.press('#per-frente', 'Enter')
+        self.pg.wait_for_function("!document.querySelector('.folha')")
+        self.assertEqual(self.js("[T.S.ui.cxPeriodo, T.S.ui.cxAtras, T.S.ui.cxFrente]"), ["outro", 12, 12])
+

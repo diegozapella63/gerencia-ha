@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.145.0
+
+- **Relatório em abas**: o Relatório de oportunidades e benefícios virou uma aba do **Relatório**, ao lado do **Patrimônio**. A barra lateral fica só com o Relatório; a aba escolhida fica guardada.
+- **Mais › Fixos e categorias**: a linha Caixa do Mais se chama assim agora, para não repetir o Caixa da barra.
+- **Filtros do Investimentos**: os botões das pessoas e dos bancos vão até o fim da linha, com o mesmo espaço entre tudo. No computador, o Ocultar bens e o Descontar IR ficam lado a lado.
+- **Período do fluxo**: os meses para trás e à frente ficam num campo só, **Meses**, que fecha pelo título.
+- **Bens da casa** e os benefícios de uma conta sem o Fechar e o Voltar no pé: o X, o toque fora e o Voltar do celular fecham.
+
 ## 1.144.1
 
 - **Conta de luz**: o valor do fixo da luz fica travado em todo mês ainda não pago, também nos próximos (o toque no Fixos abre o mês que vem). Num mês que ainda não começou, aparece a estimativa pelo consumo deste mês. Para pôr o valor da conta, marque como pago.

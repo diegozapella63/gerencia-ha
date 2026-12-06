@@ -1721,6 +1721,9 @@ input[readonly] { opacity: .8; }
 }
 /* 1.127.0: o Todos, o Meus e o De terceiros do Relatório do mesmo tamanho */
 .seg.rel-quem { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* 1.145.0: no celular, o Oportunidades cabe no botão (sem o ícone, a letra um pouco menor e o texto com «…» no limite) */
+.seg.rel-quem button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 420px) { .seg.rel-quem button { padding-left: 4px; padding-right: 4px; font-size: 14px; } }
 /* 1.143.0: o Mostrar do Relatório de oportunidades e benefícios, sem os ícones onde «Oportunidades» não cabe com ele */
 @media (max-width: 430px) { .seg.rel-ob svg { display: none; } }
 .chips:not(.rola) > .chip { padding-top: 6px; padding-bottom: 6px; }
@@ -2049,7 +2052,17 @@ header.cab { margin-bottom: 14px; }
 @media (max-width: 360px) { .card.inv-sec { padding-left: 14px; padding-right: 14px; } }
 /* sozinho (o Cadastrar aporte), o botão na largura do cartão, sem quebrar o texto */
 .card.inv-sec .btns-2 > .btn:only-child { grid-column: 1 / -1; }
-.filtros-corpo > .sem-bens, .filtros-corpo > .com-ir { margin-top: 10px; }
+/* 1.145.0 (o dono, com o print do Filtros do Investimentos: "espaçamentos fora do padrão, botões que não ficam até o final
+   igual os outros padrões"; "em telas maiores a opção de liga e desliga dali deixa em 2 colunas"): os bancos e as pessoas em
+   botões que vão até o fim da linha (as escolhas em botões), o mesmo vão de 8 px entre tudo, e as chaves num grupo, em duas
+   colunas a partir de 1000 px */
+.filtros-corpo .seg { margin: 0; }
+.chips.fil-chips { grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); }
+.chips.fil-chips > .chip { padding-left: 6px; padding-right: 6px; }
+.filtros-sw { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 32px; }
+.filtros-sw:empty { display: none; }
+.filtros-sw > .linha-sw { padding: 4px 0; }
+@media (min-width: 1000px) { .filtros-sw:has(> .linha-sw + .linha-sw) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* 1.127.0: os filtros do Investimentos dentro do cartão: a coluna não passa da largura dele (o 390 px) e os bancos, que
    rolam, começam alinhados com os botões de cima */
 .filtros-corpo { grid-template-columns: minmax(0, 1fr); }
@@ -2999,7 +3012,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.144.1';
+const VERSAO = '1.145.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -3980,13 +3993,19 @@ function telaRelatorioOB() {
 function pintarRelatorio() {
   // a tela de novo quando muda o que ela mostra (o Detalhar, o nome do PDF que o Baixar PDF dá)
   const mudou = (a, b) => !a || a.pdf !== b.pdf || !!a.tem_bens !== !!b.tem_bens;
-  pintarParteRel(REL, 'relatorio', 'relatorio', relQuery, mudou);
-  pintarParteRel(REL_OB, 'relob', 'relatorio-oportunidades', relObQuery, mudou);
+  pintarParteRel(REL, 'patrimonio', 'relatorio', relQuery, mudou);
+  pintarParteRel(REL_OB, 'ob', 'relatorio-oportunidades', relObQuery, mudou);
 }
-// R: a escolha e a parte de um relatório; tela: a do Mais; url: a página do servidor; mudou: as escolhas novas pedem a tela de novo
-function pintarParteRel(R, tela, url, query, mudou) {
-  const el = document.getElementById('rel-corpo');
-  if (maisTela() !== tela || !el) { if (maisTela() !== tela) R.chave = null; return; }
+// 1.145.0: as abas do Relatório (o padrão das abas da família, as mesmas das Configurações)
+const REL_ABAS = [['patrimonio', 'Patrimônio', 'wallet'], ['ob', 'Benefícios e oportunidades', 'target']];
+const relAba = () => S.ui.relAba === 'ob' ? 'ob' : 'patrimonio';
+const abasRelatorio = () => `<div class="abas-wrap rel-abas"><div class="mais-abas" role="tablist" aria-label="Relatórios">${REL_ABAS.map(([k, n, i]) =>
+  `<button role="tab" class="${relAba() === k ? 'on' : ''}" aria-selected="${relAba() === k}" data-a="rel-aba" data-v="${k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div>
+  <span class="abas-fim esq" aria-hidden="true">${ic('back', 'ic-s')}</span><span class="abas-fim dir" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`;
+// R: a escolha e a parte de um relatório; aba: a do Relatório; url: a página do servidor; mudou: as escolhas novas pedem a tela de novo
+function pintarParteRel(R, aba, url, query, mudou) {
+  const el = document.getElementById('rel-corpo'), aqui = maisTela() === 'relatorio' && relAba() === aba;
+  if (!aqui || !el) { if (!aqui) R.chave = null; return; }
   const raiz = el.shadowRoot || el.attachShadow({ mode: 'open' });
   if (DEMO) { raiz.innerHTML = REL_AVISO('Na prévia, o relatório não abre.'); return; }
   const chave = query(true);
@@ -3998,8 +4017,8 @@ function pintarParteRel(R, tela, url, query, mudou) {
       const antes = R.escolhas;
       R.html = t;
       R.escolhas = dadosDaParte(t);
-      if (R.escolhas && mudou(antes, R.escolhas)) render(); else pintarParteRel(R, tela, url, query, mudou);
-    }).catch(() => { if (R.chave !== chave) return; R.chave = null; R.html = REL_AVISO('Não deu para abrir o relatório. Tente de novo.'); pintarParteRel(R, tela, url, query, mudou); });
+      if (R.escolhas && mudou(antes, R.escolhas)) render(); else pintarParteRel(R, aba, url, query, mudou);
+    }).catch(() => { if (R.chave !== chave) return; R.chave = null; R.html = REL_AVISO('Não deu para abrir o relatório. Tente de novo.'); pintarParteRel(R, aba, url, query, mudou); });
   }
   if (raiz.innerHTML !== R.html) raiz.innerHTML = R.html;
 }
@@ -4064,7 +4083,7 @@ const iconeApp = () => `<svg class="app-ic" viewBox="0 0 32 32" aria-hidden="tru
 // status: [classe, texto] da linha embaixo do título (sem ele, a dos índices; false, sem a linha);
 // volta: numa tela de Mais, o caminho de volta para o menu no alto ("‹ Mais"), como no InventarIA
 // 1.71.0 (padrão da família): o título de cada tela com o ícone (o da aba de baixo ou o da linha do Mais), como as seções
-const ICONE_TELA = { Agora: 'clock', Caixa: 'fluxo', Investimentos: 'trend', Mais: 'dots', Bancos: 'bank', Invest: 'trend', 'Benefícios': 'gift', 'Configurações': 'sliders', Sobre: 'info', 'Relatório de patrimônio': 'file', 'Relatório de oportunidades e benefícios': 'target' };
+const ICONE_TELA = { Agora: 'clock', Caixa: 'fluxo', Investimentos: 'trend', Mais: 'dots', Bancos: 'bank', 'Fixos e categorias': 'repeat', Invest: 'trend', 'Benefícios': 'gift', 'Configurações': 'sliders', Sobre: 'info', 'Relatório': 'file' };
 function cabecalho(titulo, acoes = '', status = null, volta = false) {
   const [cls, txt] = status || syncInfo();
   return `<header class="cab"><div class="cab-topo"><p class="eyebrow"><button type="button" class="brand marca" data-a="tab" data-v="inicio" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${iconeApp()}Gerenc<span>IA</span></button>${S.usuario ? `<span class="eb-sep"> · </span>Olá, ${esc(S.usuario.split(' ')[0])}` : ''}</p>${botaoChat()}${botaoFalar()}</div>
@@ -4326,16 +4345,17 @@ function telaInvest() {
     <button class="${u.filtro === 'terc' ? 'on' : ''}" data-a="filtro" data-v="terc">${ic('users', 'ic-s')}Terceiros <small>${nTerc}</small></button></div></div>`;
   const ps = pessoas();
   if (u.filtro === 'terc' && ps.length > 1) {
-    fil += `<div class="chips rola"><button class="chip${!u.pessoa ? ' on' : ''}" data-a="pessoa-f" data-v="">${ic('users', 'ic-s')}Todas as pessoas</button>
+    fil += `<div class="chips fil-chips"><button class="chip${!u.pessoa ? ' on' : ''}" data-a="pessoa-f" data-v="">${ic('users', 'ic-s')}Todas as pessoas</button>
       ${ps.map(p => `<button class="chip${u.pessoa === p ? ' on' : ''}" data-a="pessoa-f" data-v="${esc(p)}">${ic('user', 'ic-s')}${esc(p)}</button>`).join('')}</div>`;
   }
   const usados = [...new Set(d.investimentos.map(i => i.banco || ''))];
   if (usados.length > 1) {
-    fil += `<div class="chips rola"><button class="chip${!u.banco ? ' on' : ''}" data-a="banco-f" data-v="">${ic('bank', 'ic-s')}Todos os bancos</button>
+    fil += `<div class="chips fil-chips"><button class="chip${!u.banco ? ' on' : ''}" data-a="banco-f" data-v="">${ic('bank', 'ic-s')}Todos os bancos</button>
       ${usados.map(id => { const b = bancoDe(id); return `<button class="chip${u.banco === (id || '-') ? ' on' : ''}" data-a="banco-f" data-v="${esc(id || '-')}" style="--c:${corOk(b?.cor) || 'var(--c0)'}"><span class="bol"></span>${esc(b?.nome || 'Sem banco')}</button>`; }).join('')}</div>`;
   }
   // 1.127.0 (o dono: "deve ficar dentro do grupo de filtros"): o Ocultar bens e imóveis, dentro do Filtros
-  fil += chaveSemBens() + chaveIR();
+  // 1.145.0 (o dono: "em telas maiores a opção de liga e desliga dali deixa em 2 colunas"): as chaves num grupo só
+  fil += `<div class="filtros-sw">${chaveSemBens()}${chaveIR()}</div>`;
   const filVal = [{ todos: 'Todos', meus: 'Meus', terc: 'Terceiros' }[u.filtro] || 'Todos', u.filtro === 'terc' && u.pessoa ? u.pessoa : '',
     u.banco ? (u.banco === '-' ? 'Sem banco' : (bancoDe(u.banco) || {}).nome || '') : 'Todos os bancos', u.gSemBens ? 'Sem bens' : '', u.gIR ? 'Sem o IR' : ''].filter(Boolean).join(' · ');
   // 1.115.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos apps"): o
@@ -5377,12 +5397,12 @@ function abrirPeriodo() {
   const pre = [[24, 0], [12, 12], [0, 24], [36, 0], [24, 12], [0, 36]];
   abrirFolha(() => ({
     titulo: 'Período do fluxo',
-    corpo: `<p class="ajuda" style="margin:0 0 12px">Para trás conta o mês atual. Até ${PER_MAX} de cada lado.</p>
-      <div class="campo"><div class="lbl">Atalhos</div><div class="chips c3" style="margin:0">${pre.map(([a, f]) => `<button class="chip${S.ui.cxPeriodo === 'outro' && a === a0 && f === f0 ? ' on' : ''}" data-a="cx-per-pre" data-v="${a},${f}">${ic('calendar', 'ic-s')}${rotPeriodo(a, f)}</button>`).join('')}</div></div>
-      <div class="campos-2">
-        <div class="campo"><label class="lbl" for="per-atras">Meses para trás</label><input id="per-atras" class="inp" type="number" inputmode="numeric" min="0" max="${PER_MAX}" step="1" value="${a0}"></div>
-        <div class="campo"><label class="lbl" for="per-frente">Meses à frente</label><input id="per-frente" class="inp" type="number" inputmode="numeric" min="0" max="${PER_MAX}" step="1" value="${f0}"></div>
-      </div>`,
+    // 1.145.0 (o dono: "meses para trás e meses para frente no mesmo 'expandir'"): um campo Meses só, com os dois e a ajuda
+    corpo: `<div class="campo"><div class="lbl">Atalhos</div><div class="chips c3" style="margin:0">${pre.map(([a, f]) => `<button class="chip${S.ui.cxPeriodo === 'outro' && a === a0 && f === f0 ? ' on' : ''}" data-a="cx-per-pre" data-v="${a},${f}">${ic('calendar', 'ic-s')}${rotPeriodo(a, f)}</button>`).join('')}</div></div>
+      <div class="campo per-meses" data-junta><div class="lbl">Meses</div><div class="duo">
+        <div class="pref"><input id="per-atras" class="inp" type="number" inputmode="numeric" min="0" max="${PER_MAX}" step="1" value="${a0}" aria-label="Meses para trás"><span>para trás</span></div>
+        <div class="pref"><input id="per-frente" class="inp" type="number" inputmode="numeric" min="0" max="${PER_MAX}" step="1" value="${f0}" aria-label="Meses à frente"><span>à frente</span></div></div>
+        <div class="ajuda">Para trás conta o mês atual. Até ${PER_MAX} de cada lado.</div></div>`,
     pe: `<button class="btn pri larga" data-a="cx-per-ok">${ic('fluxo')}Ver no fluxo</button>`,
   }));
 }
@@ -8363,7 +8383,7 @@ function salvarBanco() {
 // Mais abre um menu: cada função tem a sua linha e a sua tela (Bancos, Caixa, Invest), o Relatório de patrimônio abre
 // direto, depois Configurações, com as abas Integrações, Dados, Aparência e Opções, e Sobre por último.
 // A tela aberta fica em S.ui.maisTela ('' é o menu); a aba de Configurações, em S.ui.maisAba.
-const MAIS_TELAS = { bancos: 'Bancos', caixa: 'Caixa', invest: 'Invest', beneficios: 'Benefícios', relatorio: 'Relatório de patrimônio', relob: 'Relatório de oportunidades e benefícios', config: 'Configurações', sobre: 'Sobre' };
+const MAIS_TELAS = { bancos: 'Bancos', caixa: 'Fixos e categorias', invest: 'Invest', beneficios: 'Benefícios', relatorio: 'Relatório', config: 'Configurações', sobre: 'Sobre' };
 const CONFIG_ABAS = [
   ['integracoes', 'Integrações', 'blocks'], ['dados', 'Dados', 'archive'], ['aparencia', 'Aparência', 'palette'], ['opcoes', 'Opções', 'toggle-right'],
 ];
@@ -8459,9 +8479,9 @@ function telaMais() {
     corpo = `<div class="mais-painel">${maisBeneficios()}</div>`;
   } else if (tela === 'relatorio') { // 1.120.0: o relatório é uma tela do app; 1.130.3: com o título, como as outras, e o
     // ‹ Mais só no celular (no computador ele vem da barra lateral, não do Mais)
-    return `${cabecalho(MAIS_TELAS.relatorio, '', false, 'lateral')}${telaRelatorio()}`;
-  } else if (tela === 'relob') { // 1.143.0: o Relatório de oportunidades e benefícios, a mesma tela
-    return `${cabecalho(MAIS_TELAS.relob, '', false, 'lateral')}${telaRelatorioOB()}`;
+    // 1.145.0 (o dono: "deixa o relatório como está, e a parte do relatório de beneficios deve ficar dentro do relatório…
+    // separado por aba"): o de patrimônio e o de benefícios e oportunidades são as duas abas da mesma tela
+    return `${cabecalho(MAIS_TELAS.relatorio, '', false, 'lateral')}${abasRelatorio()}${relAba() === 'ob' ? telaRelatorioOB() : telaRelatorio()}`;
   } else if (tela === 'sobre') { // a versão já está em "Este app": sem a linha embaixo do título nem o rodapé
     return `${cabecalho('Sobre', '', false, true)}<div class="mais-painel sb-pagina">${maisSobre()}</div>`;
   } else {
@@ -8507,16 +8527,16 @@ function buscaNasLinhas(q) {
 function menuMais() {
   const linhas = [
     ['bancos', 'bank', 'Bancos', 'Quem tem conta e os cartões.'],
-    ['caixa', 'fluxo', 'Caixa', 'Fixos e categorias.'],
+    // 1.145.0 (o dono, com o Caixa da barra lateral e o do Mais: "o caixa está duplicado ali"): os ajustes do Caixa têm o nome deles
+    ['caixa', 'repeat', 'Fixos e categorias', 'Os gastos e recebimentos de todo mês e as categorias.'],
     ['invest', 'trend', 'Invest', 'Índices de mercado, oportunidades e dicas de economia.'],
     ['beneficios', 'gift', 'Benefícios', 'Salas VIP, créditos e vantagens dos seus planos e cartões.'],
-    ['relatorio', 'file', 'Relatório de patrimônio', 'Para imprimir ou salvar em PDF.'],
-    ['relob', 'target', 'Relatório de oportunidades e benefícios', 'Benefícios, milhas, metas, taxas e promoções, em PDF.'],
+    ['relatorio', 'file', 'Relatório', 'Patrimônio, benefícios e oportunidades, em PDF.'],
     ['config', 'sliders', 'Configurações', 'Integrações, dados, aparência e opções.'],
     ['sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.'],
   ];
   return `${cabecalho('Mais', '', false)}
-    <nav aria-label="Mais"><ul class="menu-list">${linhas.map(([k, i, t, s]) => `<li${k === 'relatorio' || k === 'relob' ? ' class="na-lateral"' : ''}><button class="menu-row" data-a="mais-tela" data-v="${k}">
+    <nav aria-label="Mais"><ul class="menu-list">${linhas.map(([k, i, t, s]) => `<li${k === 'relatorio' ? ' class="na-lateral"' : ''}><button class="menu-row" data-a="mais-tela" data-v="${k}">
       <span class="mais-ic" aria-hidden="true">${ic(i)}</span><span class="mb"><b>${t}</b><span>${s}</span></span>${ic('chev', 'chev')}</button></li>`).join('')}</ul></nav>
     ${maisPe()}`;
 }
@@ -9226,7 +9246,7 @@ function fixosBen(atual) {
 }
 function selectFixos(atual, acao, nome) {
   const o = fixosBen(atual);
-  if (!o.length) return '<p class="ajuda" style="margin:0">Sem fixos de gasto. Cadastre em Caixa › Fixos.</p>';
+  if (!o.length) return '<p class="ajuda" style="margin:0">Sem fixos de gasto. Cadastre em Mais › Fixos e categorias.</p>';
   return `<select class="inp" id="${acao}" data-origem-sel="${acao}" aria-label="${esc(nome)}"><option value="">Escolha</option>${o.map(([v, t]) => `<option value="${esc(v)}"${v === atual ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
 }
 // De onde vem: primeiro Nenhum, Conta ou Fixo, e embaixo a escolha (o modo fica na janela enquanto nada foi escolhido)
@@ -9339,7 +9359,7 @@ function abrirVerBeneficios(origem) {
     return {
       titulo: `Benefícios de ${esc(origemBeneficio({ origem }).nome)}`, icone: 'gift', lista: true,
       corpo: l.length ? `<div class="ben-lista ben-ver">${l.map(b => ehMilhas(b) ? linhaMilhas(b) : linhaBeneficio(b)).join('')}</div>` : '<p class="nota" style="margin:0">Nenhum benefício.</p>',
-      pe: `<button class="btn" data-a="fechar">${ic('back')}Voltar</button><button class="btn" data-a="ben-identificar" data-v="${esc(origem)}">${ic('ia', 'ic-s')}Identificar</button>`,
+      pe: `<button class="btn" data-a="ben-identificar" data-v="${esc(origem)}">${ic('ia', 'ic-s')}Identificar</button>`,  // 1.145.0: sem o Voltar no pé
     };
   }, null, true);
 }
@@ -10755,15 +10775,15 @@ function pintarLado() {
   const naCarteira = tab === 'investimentos';
   const itemAberto = naCarteira && ((u.banco && u.filtro === 'todos') || (u.filtro === 'terc' && u.pessoa && !u.banco));
   // 1.113.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
-  const noRel = tab === 'mais' && maisTela() === 'relatorio', noRelOb = tab === 'mais' && maisTela() === 'relob';
-  const link = (k, n, i, extra = '') => `<button class="side-link" data-a="tab" data-v="${k}" data-caminho="/${k === 'inicio' ? 'agora' : k}"${tab === k && !(k === 'investimentos' && itemAberto) && !(k === 'mais' && (noRel || noRelOb)) ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${extra}</button>`;
+  const noRel = tab === 'mais' && maisTela() === 'relatorio';
+  const link = (k, n, i, extra = '') => `<button class="side-link" data-a="tab" data-v="${k}" data-caminho="/${k === 'inicio' ? 'agora' : k}"${tab === k && !(k === 'investimentos' && itemAberto) && !(k === 'mais' && noRel) ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${extra}</button>`;
   const nAtr = temCaixa() ? memo('nAtr', () => { avisosCaixa(hoje()); return S.nAtrasadas || 0; }) : 0;
   let h = `<button type="button" class="side-brand marca" data-a="tab" data-v="inicio" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${iconeApp()}Gerenc<span>IA</span></button><nav class="side-nav" aria-label="Seções">
     ${link('inicio', 'Agora', 'clock')}
     ${/* 1.127.1 (o dono: "eliminar o Buscar do gerencia… pq ele nada mais abre do que os investimentos"): sem o Buscar; a tecla / continua */ ''}    ${link('caixa', 'Caixa', 'fluxo', nAtr ? `<span class="side-badge" title="${plural(nAtr, 'conta atrasada', 'contas atrasadas')}">${nAtr}</span>` : '')}
     ${link('investimentos', 'Investimentos', 'wallet')}
     ${/* 1.120.0 (o PADROES.md, «Tela grande»: o Relatório na barra lateral; o Mais não repete) */ ''}<button class="side-link" data-a="mais-tela" data-v="relatorio" data-caminho="/relatorio"${noRel ? ' aria-current="page"' : ''}>${ic('file')}<span>Relatório</span></button>
-    ${/* 1.143.0: o Relatório de oportunidades e benefícios */ ''}<button class="side-link" data-a="mais-tela" data-v="relob" data-caminho="/relatorio-oportunidades" title="Relatório de oportunidades e benefícios"${noRelOb ? ' aria-current="page"' : ''}>${ic('target')}<span>Oportunidades</span></button>
+    ${/* 1.145.0: o Relatório de oportunidades e benefícios é uma aba do Relatório (sem a linha Oportunidades) */ ''}
     ${link('mais', 'Mais', 'dots')}</nav>`;
   const pb = new Map();
   for (const i of d.investimentos) pb.set(i.banco || '', (pb.get(i.banco || '') || 0) + valorHoje(i));
@@ -11066,6 +11086,7 @@ function marcarTela() {
 // um atalho para um quadro de Mais (Índices, Dicas...) abre a tela (e a aba de Configurações) onde ele está
 const MAIS_ANCORA = { indices: ['invest'], oportunidades: ['invest'], 'op-oport': ['config', 'opcoes'], 'perda-bens': ['config', 'opcoes'], dicas: ['invest'], fixos: ['caixa'], ia: ['config', 'integracoes'], bens: ['config', 'integracoes'] };
 function irPara(tab, ancora, tela = '') {
+  if (tela === 'relob') { S.ui.relAba = 'ob'; tela = 'relatorio'; }  // 1.145.0: a aba Benefícios e oportunidades do Relatório
   const de = S.ui.tab, antes = maisTela();
   S.ui.tab = tab;
   S.ui.maisTela = tab === 'mais' && Object.keys(MAIS_TELAS).includes(tela) ? tela : '';
@@ -11442,6 +11463,7 @@ document.addEventListener('click', ev => {
     case 'rel-quem': REL.quem = v; render(); break;
     case 'rel-det': REL.detalhar = !REL.detalhar; render(); break;
     case 'relob-mostrar': REL_OB.mostrar = v; render(); break;  // 1.143.0
+    case 'rel-aba': S.ui.relAba = v === 'ob' ? 'ob' : 'patrimonio'; salvarUI(); render(); break;  // 1.145.0
     case 'rel-pdf': baixarPdfRelatorio(ev, el); break;
     case 'demo-arq': toast('Na prévia os arquivos não são baixados.'); break;
     case 'backup': api.backup().then(r => { toast(`Backup salvo em ${r.pasta}/${r.arquivo}`); S.backups = null; render(); }).catch(e => toast('Não consegui criar o backup. ' + e.message)); break;
@@ -11973,7 +11995,8 @@ function montarBens() {
       <h3 class="ia-sec">Por categoria</h3>${b.categorias.map(c => linha(c.nome, `${plural(c.n, 'item', 'itens')} · ${c.taxa > 0 ? `−${pct(c.taxa)}% ao ano` : c.taxa < 0 ? `+${pct(-c.taxa)}% ao ano` : 'mantém o valor'}`, c.hoje)).join('')}
       <h3 class="ia-sec">Por cômodo</h3>${b.comodos.map(c => linha(c.nome, plural(c.n, 'item', 'itens'), c.hoje)).join('')}
       <p class="nota">Pelo valor de cada item no InventarIA, com o que a categoria perde ou valoriza por ano desde a data desse valor. As taxas ficam em Configurações › Opções.</p>`,
-    pe: `<button class="btn" data-a="fechar">${ic('x')}Fechar</button><button class="btn pri" data-a="bens-atualizar">${ic('refresh', 'ic-s')}Atualizar</button>`,
+    // 1.145.0 (o dono: "pode tirar o botão fechar"): o X, o toque fora e o Voltar fecham
+    pe: `<button class="btn pri" data-a="bens-atualizar">${ic('refresh', 'ic-s')}Atualizar</button>`,
   };
 }
 // prévia: bens inventados (nenhum dado real)
@@ -12085,8 +12108,8 @@ function irRotaHA() {
   else if (r === '/promocoes') { if (FOLHA) fecharFolha(); irPara('mais', 'metas', 'beneficios'); }  // 1.64.0: o aviso no celular
   // 1.113.0: as telas da barra lateral (a aba nova do botão do meio do mouse)
   else if (['/caixa', '/investimentos', '/mais'].includes(r)) { if (FOLHA) fecharFolha(); irPara(r.slice(1)); }
-  else if (r === '/relatorio') { if (FOLHA) fecharFolha(); irPara('mais', null, 'relatorio'); }  // 1.120.0
-  else if (r === '/relatorio-oportunidades') { if (FOLHA) fecharFolha(); irPara('mais', null, 'relob'); }  // 1.143.0
+  else if (r === '/relatorio') { if (FOLHA) fecharFolha(); S.ui.relAba = 'patrimonio'; irPara('mais', null, 'relatorio'); }  // 1.120.0
+  else if (r === '/relatorio-oportunidades') { if (FOLHA) fecharFolha(); irPara('mais', null, 'relob'); }  // 1.143.0; 1.145.0: a aba
   else if (r === '/buscar') { if (FOLHA) fecharFolha(); irBuscar(); }
   // 1.121.0: o Adicionar do CorrerIA sem o endereço da tela leva a /app/<slug>/novo/<tipo>: o app abre como sempre, com a
   // janela de cadastro daquele tipo já aberta (com a entrada no histórico de sempre); um tipo que não há só abre o app

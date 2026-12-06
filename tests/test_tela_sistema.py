@@ -1419,17 +1419,17 @@ class TestArrastar(TelaSistema):
     def test_numa_fileira_que_rola_para_o_lado_nao_troca(self):
         self.pg.set_viewport_size({"width": 320, "height": 700})
         self.addCleanup(lambda: self.pg.set_viewport_size({"width": self.LARGURA, "height": self.ALTURA}))
-        # 1.127.2: as abas de Configurações cabem em 320 px; a fileira dos bancos do Filtros de Invest rola para o lado
+        # 1.127.2: as abas de Configurações cabem em 320 px; 1.145.0: os bancos do Filtros de Invest em botões que quebram a
+        # linha e vão até o fim dela (não rolam mais para o lado)
         bancos = [{"id": f"b-{i}", "nome": f"Banco {n}", "cor": "#56AEFF", "contas": [{"id": f"k-{i}", "pessoa": "Ana", "cartao": False}]}
                   for i, n in enumerate(("Azul", "Verde", "Roxo", "Laranja", "Cinza"))]
         invs = [{"id": f"i-{i}", "nome": f"CDB {i}", "tipo": "cdb", "banco": f"b-{i}", "conta": f"k-{i}", "valor": 1000, "data_valor": "2026-11-01",
                  "indexador": "cdi_pct", "taxa": 100, "liquidez": "diaria", "dono": "meu"} for i in range(5)]
         self.abrir(base(bancos=bancos, investimentos=invs), ui={"tab": "investimentos"})
-        fila = '.chips.rola:has([data-a="banco-f"])'
-        self.assertGreater(self.js(f"(e => e.scrollWidth - e.clientWidth)(document.querySelector('{fila}'))"), 2, "a fileira dos bancos rola no celular estreito")
-        x, y = self.meio(fila)
-        self.arrastar(x - 100, x + 100, y)
-        self.assertEqual(self.aba(), "investimentos")
+        fila = '.chips.fil-chips:has([data-a="banco-f"])'
+        self.assertLessEqual(self.js(f"(e => e.scrollWidth - e.clientWidth)(document.querySelector('{fila}'))"), 0, "a fileira dos bancos não rola")
+        self.assertGreater(self.js(f"new Set([...document.querySelectorAll('{fila} > .chip')].map(c => Math.round(c.getBoundingClientRect().top))).size"), 1, "quebra a linha")
+        self.assertLessEqual(self.js("document.documentElement.scrollWidth"), 320)
 
     def test_numa_tela_de_mais_para_a_direita_volta_ao_menu(self):
         self.abrir(base(bancos=BANCOS))

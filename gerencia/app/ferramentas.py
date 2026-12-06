@@ -1945,7 +1945,7 @@ def _cor(v):
 
 
 def _editar_categoria(d, a, hoje):
-    """1.96.0: o nome, a cor ou apagar uma categoria (Mais › Caixa › Categorias): apagada, os lançamentos e os fixos dela ficam sem."""
+    """1.96.0: o nome, a cor ou apagar uma categoria (Mais › Fixos e categorias › Categorias): apagada, os lançamentos e os fixos dela ficam sem."""
     cats = d.setdefault("categorias", [])
     v, n = str(a.get("categoria") or "").strip(), _norm(a.get("categoria"))
     tipo = a.get("tipo") if a.get("tipo") in ("despesa", "receita") else None

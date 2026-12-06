@@ -1534,7 +1534,7 @@ class TestComputador(_TelaInvest):
         self.abrir(base(bancos=BANCOS, investimentos=INVS))
         self.assertEqual(self.conta('#lado [data-a="buscar"]'), 0)
         self.assertEqual(self.js("[...document.querySelectorAll('#lado .side-nav > *')].map(e => e.textContent.trim())"),
-                         ["Agora", "Caixa", "Investimentos", "Relatório", "Oportunidades", "Mais"])
+                         ["Agora", "Caixa", "Investimentos", "Relatório", "Mais"])
 
     def test_tecla_barra_abre_a_busca_em_todos(self):
         self.abrir(base(bancos=BANCOS, investimentos=INVS), ui={"filtro": "terc", "banco": "b-verde"})
