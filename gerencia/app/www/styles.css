@@ -1570,7 +1570,12 @@ input[readonly] { opacity: .8; }
 
 /* Benefícios (Mais › Benefícios): agrupados pela origem (o fixo ou a conta), com o que resta e o Usei */
 .ben-grupo { margin-top: 14px; }
-.ben-grupo-cab { display: flex; align-items: center; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); color: var(--text-2); }
+.ben-grupo-cab { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; color: var(--text-2); }
+/* 1.138.0: as linhas de cada grupo no quadro recuado, com a linha fina entre uma e outra */
+.ben-sub { padding-bottom: 0; }
+#beneficios > .ben-grupo + .btn, #beneficios > .ben-grupo + .btns-2 { margin-top: 16px; }
+.sub-box.ben-box { padding: 0 12px; }
+.ben-box .ben-t b { white-space: normal; overflow-wrap: anywhere; }  /* no quadro recuado, o nome quebra a linha em vez do «…» */
 .ben-grupo-cab b { font: 600 16px/1.2 var(--font-d); color: var(--text); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ben-acabou { font: 600 12px/1 var(--font); font-style: normal; color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); border-radius: 999px; padding: 4px 8px; }
 .ben-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
@@ -1584,6 +1589,8 @@ input[readonly] { opacity: .8; }
 .bler-t .ben-desc { -webkit-line-clamp: 3; }
 .link.ben-site { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; }
 .btn.ben-explicar { margin-top: 4px; }
+/* 1.138.0: o resumo dos Usos deste período fica também com o campo aberto, sem entrar no nome do campo */
+.dobra-c > .lbl > .fl-val.fl-fixo { display: inline; margin-left: 6px; color: var(--muted); font-weight: 400; }
 .ben-barra { display: block; height: 5px; border-radius: 3px; background: var(--card-2); margin-top: 7px; overflow: hidden; }
 .ben-barra i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
 .ben-v { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
@@ -1592,6 +1599,8 @@ input[readonly] { opacity: .8; }
 .ben-usar { flex: none; min-width: 74px; }
 .ben-uso { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .ben-uso span { flex: 1; color: var(--text-2); }
+.ben-box > .ben-uso:last-child { border-bottom: 0; }
+.ben-usos > .sub-op { padding-bottom: 0; }
 .ben-botoes { margin-top: 14px; }
 /* Oportunidades (Mais › Benefícios): o que falta para ganhar mais, com a barra do quanto já tem; Já dá na cor de ok */
 #metas .ben-row:last-of-type { border-bottom: 0; }

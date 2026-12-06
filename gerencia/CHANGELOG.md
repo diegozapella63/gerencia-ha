@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.138.0
+
+- **Benefícios**: os benefícios de cada conta ou fixo ficam num quadro recuado, como as outras opções do app, e um nome comprido quebra a linha em vez de ser cortado.
+- **Janelas**: a janela não desce mais sozinha a cada toque numa opção (no Editar benefício era onde mais acontecia).
+- **Editar benefício**: **Usos deste período** fecha e abre pelo título, com quantos foram usados ao lado, e os usos ficam no quadro recuado. O **Explicar com IA** foi para o fim da janela.
+- **Assinaturas em promoção**: o **Conferir agora** é um botão como os outros, embaixo da linha de quando foram conferidas (à direita, no computador).
+
 ## 1.137.0
 
 - **Oportunidades**: o **Quais cartões** tem o **Nenhum**, marcado de início. No **Gastando**, o Nenhum conta todo gasto da conta, no débito e no crédito; escolhendo um cartão, conta só ele.

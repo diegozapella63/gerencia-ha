@@ -146,7 +146,9 @@ class TestCadastro(TelaBen):
         self.abrir_ben([VIP])
         self.clicar('[data-a="ben-editar"]')
         self.assertEqual(self.folha(), "Editar benefício")
-        self.assertIn("Usos deste período · 1 de 6", self.texto("#folhas .folha-corpo"))
+        # 1.138.0 (o dono: "o uso em uma opção retraível"): o resumo fora do nome do campo, à vista aberto e fechado
+        self.assertEqual(self.texto("#folhas .ben-usos > .lbl > .fl-val"), "· 1 de 6")
+        self.assertEqual(self.conta("#folhas .ben-usos.dobra-c .fl-auto"), 0, "sem o «· Nenhum» do campo vazio")
         self.clicar('#folhas [data-a="fben-uso-rm"][data-v="u1"]')
         self.clicar('#folhas [data-a="fben-salvar"]')
         self.esperar()
@@ -862,7 +864,9 @@ class TestPromocoes(TelaBen):
             ["Cine Luanova", "Padrão · por 3 meses · novos assinantes · até 30/11", "R$ 9,90", "de R$ 29,90", "https://example.com/cine-lua", "_blank"],
             ["Nuvem Jogos", "Mensal · você paga R$ 39,90", "R$ 19,90", "de R$ 39,90", "https://example.com/nuvem", "_blank"]], "o toque abre a página oficial")
         st = " ".join(self.texto("#promocoes .promo-st").split())
-        self.assertEqual(st, "2 assinaturas conferidas hoje, às 08:01. Nos seus aparelhos: TV LG, PlayStation e celular. Conferir agora")
+        self.assertEqual(st, "2 assinaturas conferidas hoje, às 08:01. Nos seus aparelhos: TV LG, PlayStation e celular.")
+        # 1.138.0 (o dono: "botão conferir agora das assinaturas no botão padrão à direita"): o botão embaixo da linha
+        self.assertEqual(self.texto('#promocoes .promo-st + .dica-btns > .btn.out[data-a="promo-conferir"]'), "Conferir agora")
         # 1.135.0 (o dono: "se é fora dos aparelhos não interessa, pode tirar"): sem o Fora dos seus aparelhos
         self.assertEqual(self.textos("#promocoes .recolhido-t"), ["Sem como conferir (2)"], "recolhidos no fim")
         self.clicar('#promocoes [data-a="recolher"][data-v="promo-sem"]')
@@ -906,9 +910,10 @@ class TestPromocoes(TelaBen):
         self.assertEqual(self.textos("#promocoes .recolhido-t"), ["Sem como conferir (2)"])
         self.abrir_p(dict(PROMOS, promocoes=[], conferindo=True, atualizado=None, aparelhos=[]))
         self.assertEqual(self.texto("#promocoes .promo-vazio"), "Conferindo as páginas oficiais…")
-        self.assertEqual(" ".join(self.texto("#promocoes .promo-st").split()), "Conferindo as páginas oficiais…", "sem o Conferir agora enquanto confere")
+        self.assertEqual(" ".join(self.texto("#promocoes .promo-st").split()), "Conferindo as páginas oficiais…")
+        self.assertEqual(self.js("""(b => [b.disabled, b.textContent.trim()])(document.querySelector('#promocoes [data-a="promo-conferir"]'))"""), [True, "Conferindo…"], "parado enquanto confere")
         self.abrir_p(dict(PROMOS, atualizado="2026-10-30T09:00:00-03:00", aparelhos=[]))
-        self.assertEqual(" ".join(self.texto("#promocoes .promo-st").split()), "2 assinaturas conferidas em 30/10. Conferir agora", "sem o InventarIA, sem os aparelhos")
+        self.assertEqual(" ".join(self.texto("#promocoes .promo-st").split()), "2 assinaturas conferidas em 30/10.", "sem o InventarIA, sem os aparelhos")
 
     def test_conferir_agora(self):
         self.abrir_p()
@@ -950,3 +955,65 @@ class TestPromocoes(TelaBen):
         self.pg.wait_for_function("!!document.querySelector('#promocoes .promo-row')")
         self.assertEqual(self.textos("#promocoes .promo-row .ben-t b")[1], "Nuvem Jogos", "os serviços inventados da prévia")
         self.js("(T.S.promos = null, true)")
+
+
+class TestBeneficios1138(TelaBen):
+    """1.138.0: a janela do benefício não pula ao tocar nas escolhas; o Explicar com IA no fim; os Usos deste período com o
+    resumo fora do nome; as linhas de cada grupo no quadro recuado."""
+
+    def quadros(self):
+        self.js("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+
+    def test_a_janela_nao_pula_ao_tocar_nas_escolhas(self):
+        """O dono: "conforme vou clicando nas opções dos benefícios o scroll vai se mexendo sozinho para baixo"."""
+        self.abrir_ben([VIP, CREDITO, SEGURO])
+        self.clicar('[data-a="ben-editar"]')
+        lugar = "[Math.round(document.querySelector('#fben-obs').getBoundingClientRect().top), document.querySelector('#folhas .folha-corpo').scrollTop]"
+        for alvo in (150, 400):
+            self.js(f"(document.querySelector('#folhas .folha-corpo').scrollTop = {alvo}, true)")
+            self.quadros()
+            antes = self.js(lugar)
+            for v in ("mes", "ano", "mes"):
+                self.clicar(f'#folhas [data-a="fben-seg"][data-k="renova"][data-v="{v}"]')
+                self.quadros()
+                self.assertEqual(self.js(lugar), antes, f"rolada em {alvo}, o toque em {v} deixa a janela onde estava")
+
+    def test_explicar_no_fim_e_os_usos(self):
+        """O dono: "colocar a parte da IA abaixo e o uso em uma opção retraível"."""
+        self.addCleanup(lambda: self.js("(localStorage.removeItem('gerencia.campos'), T.CAMPOS_F = null, true)"))
+        self.abrir_ben([VIP])
+        self.clicar('[data-a="ben-editar"]')
+        ordem = self.js("[...document.querySelector('#folhas .folha-corpo').children].map(x => x.matches('.ben-usos') ? 'usos' : x.matches('.ben-explicar') ? 'ia' : '').filter(Boolean)")
+        self.assertEqual(ordem, ["usos", "ia"], "o Explicar com IA depois dos usos, no fim")
+        u = '#folhas .ben-usos.dobra-c'
+        self.assertEqual(self.texto(u + ' > .lbl > .fl-val'), "· 1 de 6")
+        self.clicar(u + ' > .lbl')
+        self.assertEqual(self.conta(u + '.shut'), 1, "fecha pelo título")
+        self.assertEqual(self.conta(u + ' .ben-uso:visible'), 0)
+        self.assertEqual(self.texto(u + ' > .lbl > .fl-val'), "· 1 de 6", "fechado, o resumo ao lado")
+        self.clicar(u + ' > .lbl')
+        self.assertEqual(self.conta(u + ' .ben-uso:visible'), 1)
+
+    def test_os_grupos_no_quadro_recuado(self):
+        """O dono: "as sub opções informações devem ficar com aumento de recuo igual os outros padrões"."""
+        self.abrir_ben([VIP, CREDITO, SEGURO])
+        g = '#beneficios .ben-grupo[data-dobra="ben-g:conta:k-ana"]'
+        self.assertEqual(self.conta(g + ' > .sub-op > .sub-box > .ben-row'), 2)
+        recuo = self.js(f"document.querySelector('{g} .sub-box').getBoundingClientRect().left - document.querySelector('{g} > .ben-grupo-cab').getBoundingClientRect().left")
+        self.assertGreaterEqual(recuo, 20, "recuado, como as sub-opções")
+        self.assertEqual(self.js(f"[...document.querySelectorAll('{g} .ben-row')].map(r => getComputedStyle(r).borderBottomWidth)"), ["1px", "0px"], "a linha entre uma e outra, sem a do fim")
+        self.assertEqual(self.conta('#beneficios .ben-grupo > .ben-row'), 0, "nenhuma linha solta")
+
+
+class TestBeneficios1138Largo(TelaBen):
+    LARGURA = 1400
+
+    def test_conferir_agora_a_direita(self):
+        """O dono: "botão conferir agora das assinaturas no botão padrão à direita"."""
+        d = base(bancos=BANCOS, recorrencias=[FIXO], beneficios=[VIP])
+        self.abrir(d, ui=BENS, promos=PROMOS)
+        r = self.js("""(() => { const b = document.querySelector('#promocoes [data-a="promo-conferir"]').getBoundingClientRect(),
+            c = document.querySelector('#promocoes').getBoundingClientRect(); return [Math.round(b.width), Math.round(c.right - b.right), Math.round(b.height)]; })()""")
+        self.assertEqual(r[0], 280)
+        self.assertLess(r[1], 40, "à direita do cartão")
+        self.assertEqual(r[2], 50)

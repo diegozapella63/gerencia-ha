@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.137.0';
+const VERSAO = '1.138.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -5902,6 +5902,9 @@ function linhaMilhas(b) {
     <div class="ben-v"><b>${esc(NF0.format(m.saldo))}</b><small>milhas</small></div>
     <button class="btn peq out ben-usar" data-a="ben-usar" data-id="${esc(b.id)}"${m.saldo > 0 ? '' : ' disabled'}>${ic('check', 'ic-s')}Resgatei</button></div>`;
 }
+// 1.138.0 (o dono: "as sub opções informações devem ficar com aumento de recuo igual os outros padrões"): as linhas de cada
+// grupo no quadro recuado (o «Itens dentro de um campo» do PADROES.md)
+const caixaBen = linhas => `<div class="sub-op ben-sub"><div class="sub-box ben-box">${linhas}</div></div>`;
 function maisBeneficios() {
   // os vencidos e os de um fixo que acabou ou de uma conta que saiu: no fim, recolhidos (as milhas ficam sempre em cima)
   const encerrado = b => !ehMilhas(b) && (cicloBeneficio(b).vencido || (!!b.origem && !origemBeneficio(b).ativa));
@@ -5909,7 +5912,7 @@ function maisBeneficios() {
   let h = `<section class="card" id="beneficios">${maisCab('gift', 'Benefícios')}${maisLead('O que você ganha por pagar um plano ou ter um cartão: salas VIP, créditos, vantagens e milhas. Toque em Usei para descontar.')}`;
   if (!L.length && !M.length) h += `<p class="vazio">${fora.length ? 'Nenhum benefício valendo.' : 'Nenhum benefício ainda.'}</p>`;
   // 1.74.3: cada grupo (as milhas, cada conta ou fixo) fecha num toque no cabeçalho; fechado, quantos ao lado
-  if (M.length) h += `<div class="ben-grupo dobra-c" data-dobra="ben-g:milhas"><div class="ben-grupo-cab">${ic('plane', 'ic-s')}<b>Milhas</b><span class="fl-val">${M.length}</span></div>${M.map(linhaMilhas).join('')}</div>`;
+  if (M.length) h += `<div class="ben-grupo dobra-c" data-dobra="ben-g:milhas"><div class="ben-grupo-cab">${ic('plane', 'ic-s')}<b>Milhas</b><span class="fl-val">${M.length}</span></div>${caixaBen(M.map(linhaMilhas).join(''))}</div>`;
   // por origem (o fixo, a conta), com o aviso quando o fixo acabou ou a conta saiu
   const porOrigem = lista => {
     const grupos = new Map();
@@ -5917,7 +5920,7 @@ function maisBeneficios() {
     return [...grupos.values()].map(g => {
       const o = origemBeneficio(g[0]);
       return `<div class="ben-grupo dobra-c" data-dobra="ben-g:${esc(g[0].origem || '')}"><div class="ben-grupo-cab">${ic(o.tipo === 'fixo' ? 'repeat' : o.tipo === 'conta' ? 'card' : 'gift', 'ic-s')}<b>${esc(o.nome || 'Sem origem')}</b>
-        ${!o.ativa ? `<em class="ben-acabou">${o.tipo === 'fixo' ? 'o fixo acabou' : 'a conta saiu'}</em>` : ''}<span class="fl-val">${g.length}</span></div>${g.map(linhaBeneficio).join('')}</div>`;
+        ${!o.ativa ? `<em class="ben-acabou">${o.tipo === 'fixo' ? 'o fixo acabou' : 'a conta saiu'}</em>` : ''}<span class="fl-val">${g.length}</span></div>${caixaBen(g.map(linhaBeneficio).join(''))}</div>`;
     }).join('');
   };
   h += porOrigem(L);
@@ -6001,7 +6004,8 @@ function blocoPromos() {
   // 1.127.0 (o dono: "assinaturas em promoção e para ganhar mais são seções… nos padrões das outras telas"): um cartão
   let h = `<section class="card promo-grupo" id="promocoes">${maisCab('percent', 'Assinaturas em promoção', lista.length ? String(lista.length) : '')}
     ${lista.length ? lista.map(linhaPromo).join('') : `<p class="vazio promo-vazio">${P.conferindo && !quando ? 'Conferindo as páginas oficiais…' : 'Nenhuma agora.'}</p>`}
-    <p class="dica-quando promo-st">${ic(P.conferindo ? 'refresh' : 'clock', 'ic ic-s')}<span>${esc(st + ap)} ${P.conferindo ? '' : `<button class="link-in" data-a="promo-conferir">${ic('refresh', 'ic-s')}Conferir agora</button>`}</span></p>`;
+    <p class="dica-quando promo-st">${ic(P.conferindo ? 'refresh' : 'clock', 'ic ic-s')}<span>${esc(st + ap)}</span></p>
+    <div class="dica-btns promo-btns"><button class="btn out" data-a="promo-conferir"${P.conferindo ? ' disabled' : ''}>${ic('refresh')}${P.conferindo ? 'Conferindo…' : 'Conferir agora'}</button></div>`;
   h += recolhido('promo-sem', 'Sem como conferir', sem.length, sem.map(x => `<p class="promo-sem-l">${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.nome)}</a>` : esc(x.nome)} <small>${esc(ST_PROMO[x.status] || '')}</small></p>`).join(''), 'alert');
   return h + '</section>';
 }
@@ -6229,7 +6233,8 @@ function abrirBeneficio(id, sobre = false) {
         ${campoData('fben-validade', 'Vale até <span class="opc">(opcional)</span>', f.validade || '', 'data-fben="validade"', { opcional: true })}
         <div class="campo"><label for="fben-obs">Observação <span style="color:var(--muted);font-weight:400">(opcional)</span></label><textarea id="fben-obs" class="inp grow" rows="1" data-fben="obs" placeholder="Ex.: com 1 acompanhante" autocomplete="off">${esc(f.obs || '')}</textarea></div>
         ${campoSobreBen(f)}
-        ${f.id && conta ? `<div class="campo"><div class="lbl">Usos deste período · ${esc(qtdBen(f, c.usado))} de ${esc(qtdBen(f, +f.total || 0))}</div>${usos.length ? usos.map(u => `<div class="ben-uso"><span>${fData(pData(u.data))}</span><b>${esc(qtdBen(f, +u.qtd || 0))}</b><button class="icbtn" data-a="fben-uso-rm" data-v="${esc(u.id)}" aria-label="Tirar este uso">${ic('x', 'ic-s')}</button></div>`).join('') : '<p class="nota" style="margin:0">Nenhum uso ainda.</p>'}</div>` : ''}`,
+        ${f.id && conta ? `<div class="campo ben-usos"><div class="lbl">Usos deste período<span class="fl-val fl-fixo">· ${esc(qtdBen(f, c.usado))} de ${esc(qtdBen(f, +f.total || 0))}</span></div>${usos.length ? caixaBen(usos.map(u => `<div class="ben-uso"><span>${fData(pData(u.data))}</span><b>${esc(qtdBen(f, +u.qtd || 0))}</b><button class="icbtn" data-a="fben-uso-rm" data-v="${esc(u.id)}" tabindex="-1" aria-label="Tirar este uso">${ic('x', 'ic-s')}</button></div>`).join('')) : '<p class="nota" style="margin:0">Nenhum uso ainda.</p>'}</div>` : ''}
+        ${botaoExplicar(f)}`,
       pe: `${f.id ? lixeiraPe('fben-excluir') : ''}<button class="btn pri" data-a="fben-salvar">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
     };
   }, null, sobre);
@@ -6245,13 +6250,16 @@ function abrirVerBeneficios(origem) {
     };
   }, null, true);
 }
-// 1.75.0: o que é o benefício (para que serve) e o site oficial; Explicar com IA preenche os dois
+// 1.75.0: o que é o benefício (para que serve) e o site oficial; Explicar com IA (botaoExplicar) preenche os dois
 function campoSobreBen(f) {
   const site = /^https:\/\/\S+$/.test(String(f.url || '').trim()) ? String(f.url).trim() : '';
   return `<div class="campo"><label for="fben-desc">O que é <span style="color:var(--muted);font-weight:400">(opcional)</span></label><textarea id="fben-desc" class="inp grow" rows="2" data-fben="descricao" placeholder="Para que serve, como usar" autocomplete="off">${esc(f.descricao || '')}</textarea></div>
     <div class="campo"><label for="fben-site">Site <span style="color:var(--muted);font-weight:400">(opcional)</span></label><input id="fben-site" class="inp" data-fben="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(f.url || '')}" placeholder="https://…">
-      ${site ? `<a class="link ben-site" href="${esc(site)}" target="_blank" rel="noopener">${ic('external-link', 'ic-s')}Abrir ${esc(dominioUrl(site))}</a>` : ''}</div>
-    ${iaOn() ? `<button type="button" class="btn out larga ben-explicar" data-a="fben-explicar"${f.explicando ? ' disabled' : ''}>${ic('ia', 'ic-s')}${f.explicando ? 'Perguntando à IA…' : f.descricao ? 'Explicar de novo com IA' : 'Explicar com IA'}</button>
+      ${site ? `<a class="link ben-site" href="${esc(site)}" target="_blank" rel="noopener">${ic('external-link', 'ic-s')}Abrir ${esc(dominioUrl(site))}</a>` : ''}</div>`;
+}
+// 1.138.0 (o dono: "colocar a parte da IA abaixo e o uso em uma opção retraível"): o Explicar com IA no fim da janela
+function botaoExplicar(f) {
+  return `${iaOn() ? `<button type="button" class="btn out larga ben-explicar" data-a="fben-explicar"${f.explicando ? ' disabled' : ''}>${ic('ia', 'ic-s')}${f.explicando ? 'Perguntando à IA…' : f.descricao ? 'Explicar de novo com IA' : 'Explicar com IA'}</button>
       ${f.erroIA && !f.explicando ? `<p class="ajuda msg-ia" role="alert">${esc(f.erroIA)}</p>` : ''}` : ''}`;
 }
 // 1.135.1 (o dono: "cliquei em explicar por IA e nada aconteceu"): o que a IA escreveu abre o campo (fechado, só aparecia ao
@@ -6948,10 +6956,14 @@ function pintarFolha(scrollPara) {
   if (veu) veu.classList.toggle('chat-veu', FOLHA.montar === montarChat);
   el.innerHTML = `<div class="folha-cab"><h2><span class="folha-ic" aria-hidden="true">${ic(f.icone || iconeFolha(f.titulo))}</span><span class="folha-tt">${f.titulo}</span></h2>${f.cab || ''}<button class="icbtn" data-a="fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>
     <div class="folha-corpo">${f.corpo}</div>${f.pe ? `<div class="folha-pe">${f.pe}</div>` : ''}`;
-  $('.folha-corpo', el).scrollTop = scroll;
   iconesCampos(el);
   aplicarCampos(el);
   if (f.depois) f.depois(el);
+  // 1.138.0 (o dono: "conforme vou clicando nas opções dos benefícios o scroll vai se mexendo sozinho para baixo"): a rolagem
+  // volta depois de os campos fecharem e de a linha do Abrir tudo entrar; antes, a linha entrava no quadro seguinte e o
+  // navegador, para segurar o que estava à vista, descia a janela a cada toque
+  if (window.dobrarTudo) window.dobrarTudo.rotular(document);
+  $('.folha-corpo', el).scrollTop = scroll;
   if (FOLHA.foto === undefined) { FOLHA.salva = salvarDaFolha(el); FOLHA.foto = FOLHA.salva ? fotoFolha(el) : null; }  // 1.110.0
   if (foco) voltarFoco(el, foco);
   else if (FOLHA.foco === undefined && teclado()) { FOLHA.foco = true; if (!el.contains(document.activeElement)) el.focus({ preventScroll: true }); }  // o Tab começa na janela
