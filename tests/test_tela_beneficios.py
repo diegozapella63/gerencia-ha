@@ -546,6 +546,38 @@ class TestOportunidades(TelaBen):
         self.assertEqual(self.folha(), "Editar oportunidade")
         self.assertEqual(self.texto("#fmeta-st"), "Sua média no crédito: R$ 2.500 por mês. Faltam R$ 500.")
 
+    def test_1_137_investindo_com_os_cartoes(self):
+        """1.137.0 (o dono: "nas oportunidades o investindo não aparece o cartão para selecionar"): o Quais cartões também no
+        Investindo, com o Nenhum de início; a conta sem cartão nenhum não tem o campo."""
+        self.abrir_metas(bancos=BANCOS)
+        self.clicar('#metas [data-a="meta-nova"]')
+        self.preencher("#fmeta-ganha", "Cartão Black")
+        self.preencher("#fmeta-valor", "50.000")
+        self.assertEqual(self.conta('.folha [data-a="fmeta-cartao"]'), 0, "os cartões vêm depois da conta")
+        self.clicar('.folha [data-a="fmeta-origem"][data-v="conta:k-ana"]')
+        self.assertEqual(self.textos('.folha [data-a="fmeta-cartao"]'), ["Nenhum", "Débito", "Crédito"])
+        self.assertEqual(self.textos('.folha [data-a="fmeta-cartao"][aria-checked="true"]'), ["Nenhum"])
+        self.clicar('.folha [data-a="fmeta-cartao"][data-v="credito"]')
+        self.clicar('.folha [data-a="fmeta-salvar"]')
+        self.esperar_aviso("cadastrada")
+        m = self.dados()["metas"][0]
+        self.assertEqual([m["tipo"], m["cartoes"]], ["investido", ["credito"]])
+        self.assertEqual(self.metas()[-1][1], "Banco Azul · Ana · com R$ 50 mil investidos · cartão de crédito")
+        # o Nenhum não guarda a lista
+        self.clicar('#metas [data-a="meta-editar"]')
+        self.assertEqual(self.textos('.folha [data-a="fmeta-cartao"][aria-checked="true"]'), ["Crédito"])
+        self.clicar('.folha [data-a="fmeta-cartao"][data-v="nenhum"]')
+        self.clicar('.folha [data-a="fmeta-salvar"]')
+        self.esperar_aviso("salva")
+        self.assertNotIn("cartoes", self.dados()["metas"][0])
+        self.assertEqual(self.metas()[-1][1], "Banco Azul · Ana · com R$ 50 mil investidos")
+        # uma conta sem débito nem crédito: sem o campo
+        sem = [dict(BANCOS[0]), {"id": "b-roxo", "nome": "Banco Roxo", "contas": [{"id": "k-roxo", "pessoa": "Beto", "cartao": False, "debito": False}]}]
+        self.abrir_metas(bancos=sem)
+        self.clicar('#metas [data-a="meta-nova"]')
+        self.clicar('.folha [data-a="fmeta-origem"][data-v="conta:k-roxo"]')
+        self.assertEqual(self.conta('.folha #fmeta-cartoes-l'), 0)
+
     def test_sem_como_saber(self):
         sem_cartao = dict(self.VIP, id="mt-x", origem="conta:k-verde")
         sem_fatura = dict(self.VIP, id="mt-y", origem="conta:k-beto")
@@ -623,11 +655,16 @@ class TestOportunidades(TelaBen):
         self.clicar('.folha [data-a="fmeta-salvar"]')
         self.assertEqual(self.esperar_aviso("Escolha"), "Escolha a conta.")
         self.clicar('.folha [data-a="fmeta-origem"][data-v="conta:k-ana"]')
-        # 1.135.0 (o dono: "pode ter gastos em débito por exemplo"): os cartões da conta, o débito e o crédito
+        # 1.135.0 (o dono: "pode ter gastos em débito por exemplo"): os cartões da conta, o débito e o crédito; 1.137.0 (o dono:
+        # "quais cartões deve ter a opção nenhum, selecionada por padrão"; à pergunta, "Todo gasto da conta")
+        cart = lambda: self.textos('.folha [data-a="fmeta-cartao"][aria-checked="true"]')  # noqa: E731
         self.assertEqual(self.texto(".folha #fmeta-cartoes-l"), "Quais cartões")
-        self.assertEqual(self.textos('.folha [data-a="fmeta-cartao"]'), ["Débito", "Crédito"])
-        self.assertEqual(self.textos('.folha [data-a="fmeta-cartao"][aria-checked="true"]'), ["Crédito"], "de início, o crédito")
-        self.assertEqual(self.texto("#fmeta-st"), "Sua média no crédito: R$ 2.500 por mês. Faltam R$ 500.", "R$ 36 mil por ano são R$ 3 mil por mês")
+        self.assertEqual(self.textos('.folha [data-a="fmeta-cartao"]'), ["Nenhum", "Débito", "Crédito"])
+        self.assertEqual(cart(), ["Nenhum"], "de início, o Nenhum")
+        self.assertEqual(self.texto("#fmeta-st"), "Sua média na conta: R$ 2.500 por mês. Faltam R$ 500.", "R$ 36 mil por ano são R$ 3 mil por mês")
+        self.clicar('.folha [data-a="fmeta-cartao"][data-v="credito"]')
+        self.assertEqual(cart(), ["Crédito"], "um cartão tira o Nenhum")
+        self.assertEqual(self.texto("#fmeta-st"), "Sua média no crédito: R$ 2.500 por mês. Faltam R$ 500.")
         self.preencher("#fmeta-valor", "24.000")
         self.assertEqual(self.texto("#fmeta-st"), "Sua média no crédito: R$ 2.500 por mês. Já dá.", "muda enquanto digita")
         self.clicar('.folha [data-a="fmeta-cartao"][data-v="debito"]')
@@ -635,18 +672,24 @@ class TestOportunidades(TelaBen):
         self.clicar('.folha [data-a="fmeta-cartao"][data-v="credito"]')
         self.assertEqual(self.texto("#fmeta-st"), "Sem gastos nos últimos 3 meses.", "só o débito: nada no débito")
         self.clicar('.folha [data-a="fmeta-cartao"][data-v="debito"]')
-        self.assertEqual(self.textos('.folha [data-a="fmeta-cartao"][aria-checked="true"]'), ["Débito"], "um fica sempre marcado")
+        self.assertEqual(cart(), ["Nenhum"], "sem nenhum cartão, volta o Nenhum")
+        self.clicar('.folha [data-a="fmeta-cartao"][data-v="debito"]')
         self.clicar('.folha [data-a="fmeta-cartao"][data-v="credito"]')
+        self.clicar('.folha [data-a="fmeta-cartao"][data-v="nenhum"]')
+        self.assertEqual(cart(), ["Nenhum"], "o Nenhum tira os cartões")
+        self.clicar('.folha [data-a="fmeta-cartao"][data-v="debito"]')
         self.clicar('.folha [data-a="fmeta-origem"][data-v="conta:k-verde"]')
-        self.assertEqual(self.textos('.folha [data-a="fmeta-cartao"]'), ["Débito"], "a conta sem cartão de crédito: só o débito")
+        self.assertEqual(self.textos('.folha [data-a="fmeta-cartao"]'), ["Nenhum", "Débito"], "a conta sem cartão de crédito: só o débito")
+        self.assertEqual(cart(), ["Débito"])
+        self.clicar('.folha [data-a="fmeta-cartao"][data-v="nenhum"]')
         self.clicar('.folha [data-a="fmeta-origem"][data-v="conta:k-ana"]')
-        self.assertEqual(self.textos('.folha [data-a="fmeta-cartao"][aria-checked="true"]'), ["Débito", "Crédito"], "volta com os dois")
+        self.assertEqual(cart(), ["Nenhum"])
         self.clicar('.folha [data-a="fmeta-salvar"]')
         self.assertEqual(self.esperar_aviso("cadastrada"), "Oportunidade cadastrada")
         m = self.dados()["metas"][0]
         self.assertEqual({k: v for k, v in m.items() if k != "id"},
-                         {"tipo": "gasto", "origem": "conta:k-ana", "valor": 24000, "ganha": "Sala VIP", "periodo": "ano", "cartoes": ["debito", "credito"]})
-        self.assertEqual(self.metas()[-1], ["Sala VIP", "Banco Azul · Ana · gastando R$ 2.000 por mês no débito e no crédito", "Já dá", "média R$ 2.500"])
+                         {"tipo": "gasto", "origem": "conta:k-ana", "valor": 24000, "ganha": "Sala VIP", "periodo": "ano", "cartoes": []})
+        self.assertEqual(self.metas()[-1], ["Sala VIP", "Banco Azul · Ana · gastando R$ 2.000 por mês na conta", "Já dá", "média R$ 2.500"])
         # mudar para outro plano: o fixo numa caixa de seleção (o dono: "se eu ter vários e varios fixos, vai mostrar 200 linhas")
         self.clicar('#metas [data-a="meta-editar"]')
         self.clicar('.folha [data-a="fmeta-seg"][data-k="tipo"][data-v="plano"]')

@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.137.0
+
+- **Oportunidades**: o **Quais cartões** tem o **Nenhum**, marcado de início. No **Gastando**, o Nenhum conta todo gasto da conta, no débito e no crédito; escolhendo um cartão, conta só ele.
+- No **Investindo** também aparece o **Quais cartões**, para dizer a qual cartão a oportunidade vale (ex.: anuidade grátis no crédito).
+
 ## 1.136.0
 
 - **Assinaturas em promoção**: o app confere o preço em reais na página oficial, e não mais a frase inteira que a IA copiou. Promoções que a IA leu certo, mas escreveu com outras palavras, agora aparecem.

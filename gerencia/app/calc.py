@@ -852,17 +852,32 @@ def cartoes_da_conta(c):
     return [x for x in CARTOES_META if (bool(c.get("cartao")) if x == "credito" else c.get("debito") is not False)]
 
 
+def lista_cartoes(m):
+    """A lista dos cartões de uma oportunidade (listaCartoes no app.js): a de gasto de antes da 1.135.0, sem a lista, o crédito;
+    a lista vazia (1.137.0) é o Nenhum."""
+    q = m.get("cartoes")
+    return q if isinstance(q, list) else ["credito"] if m.get("tipo") == "gasto" else []
+
+
 def cartoes_meta(m, c):
-    """Os cartões de uma oportunidade de gasto, só os que a conta tem; sem nada, o crédito (como antes da 1.135.0)."""
-    q = m.get("cartoes") if isinstance(m.get("cartoes"), list) and m.get("cartoes") else ["credito"]
+    """Os cartões de uma oportunidade, só os que a conta tem (cartoesMeta no app.js)."""
+    q = lista_cartoes(m)
     tem = cartoes_da_conta(c)
     return [x for x in CARTOES_META if x in q and x in tem]
 
 
 def no_cartoes(q):
-    """«no débito», «no crédito» ou «no débito e no crédito» (noCartoes no app.js)."""
-    q = q or ["credito"]
+    """«no débito», «no crédito», «no débito e no crédito» ou, sem cartão (1.137.0), «na conta» (noCartoes no app.js)."""
+    q = ["credito"] if q is None else q
+    if not q:
+        return "na conta"
     return "no débito e no crédito" if "debito" in q and "credito" in q else "no débito" if "debito" in q else "no crédito"
+
+
+def nome_cartoes(q):
+    """1.137.0: os cartões de uma oportunidade de investido (nomeCartoes no app.js)."""
+    q = q or []
+    return "" if not q else "cartões de débito e crédito" if len(q) > 1 else "cartão de débito" if q[0] == "debito" else "cartão de crédito"
 
 
 def _fora_do_debito(l):
@@ -937,11 +952,12 @@ def progresso_meta(m, data, hoje=None):
         if tipo == "investido":
             tem = investido_na_conta(conta, conta.get("banco"), data, hoje)
         else:
-            q = cartoes_meta(m, conta)
-            if not q:
+            # 1.137.0 (o dono: "quais cartões deve ter a opção nenhum, selecionada por padrão"; "Todo gasto da conta")
+            q, todos = cartoes_meta(m, conta), not lista_cartoes(m)
+            if not todos and not q:
                 out["sem"] = "cartao"
                 return out
-            tem = gasto_conta(data, conta["id"], q, hoje)
+            tem = gasto_conta(data, conta["id"], list(CARTOES_META) if todos else q, hoje)
             if tem is None:
                 out["sem"] = "faturas"
                 return out

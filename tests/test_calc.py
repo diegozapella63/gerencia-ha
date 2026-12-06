@@ -479,6 +479,14 @@ class TestOportunidadesDosBeneficios(unittest.TestCase):
         self.assertEqual(calc.cartoes_meta({}, {"cartao": False}), [], "sem nada, o crédito, que a conta não tem")
         self.assertEqual(calc.cartoes_meta({"cartoes": ["credito", "debito"]}, {"cartao": True}), ["debito", "credito"])
         self.assertEqual([calc.no_cartoes(q) for q in (None, ["debito"], ["debito", "credito"])], ["no crédito", "no débito", "no débito e no crédito"])
+        # 1.137.0 (o dono: "quais cartões deve ter a opção nenhum"; "Todo gasto da conta"): a lista vazia é o Nenhum
+        self.assertEqual(calc.no_cartoes([]), "na conta")
+        self.assertEqual([calc.nome_cartoes(q) for q in (None, ["debito"], ["credito"], ["debito", "credito"])],
+                         ["", "cartão de débito", "cartão de crédito", "cartões de débito e crédito"])
+        self.assertEqual([calc.lista_cartoes(m) for m in ({"tipo": "gasto"}, {"tipo": "investido"}, {"tipo": "gasto", "cartoes": []})], [["credito"], [], []])
+        self.assertEqual(P(tipo="gasto", origem="conta:k-ana", valor=1000, cartoes=[])["tem"], P(tipo="gasto", origem="conta:k-ana", valor=1000, cartoes=["debito", "credito"])["tem"])
+        self.assertEqual(P(tipo="gasto", origem="conta:k-sem", valor=1000, cartoes=[])["sem"], "faturas", "o Nenhum não pede cartão")
+        self.assertEqual(P(tipo="gasto", origem="conta:k-sem", valor=1000)["sem"], "cartao", "a de antes, sem a lista: o crédito")
 
     def test_investido_gasto_e_plano(self):
         invs = [{"id": "i1", "banco": "b-azul", "conta": "k-ana", "titular": "meu", "valor": 45000, "data_valor": "2026-11-02", "indexador": "pre", "taxa": 10}]

@@ -2952,7 +2952,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.136.0';
+const VERSAO = '1.137.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -8766,14 +8766,18 @@ function gastoNaConta(contaId, cartoes, h = hoje(), meses = 3) {
   }
   return por.size ? r2([...por.values()].reduce((a, b) => a + b, 0) / por.size) : null;
 }
-// os cartões de uma oportunidade de gasto (sem nada, o crédito, como antes da 1.135.0), só os que a conta tem
+// os cartões de uma oportunidade, só os que a conta tem; uma de gasto de antes da 1.135.0 (sem a lista), o crédito; a lista
+// vazia (1.137.0) é o Nenhum: no gasto, todo gasto da conta
 const CARTOES_META = ['debito', 'credito'];
 const cartoesDaConta = c => CARTOES_META.filter(x => x === 'credito' ? !!(c && c.cartao) : !!c && c.debito !== false);
+const listaCartoes = m => Array.isArray(m.cartoes) ? m.cartoes : m.tipo === 'gasto' ? ['credito'] : [];
 function cartoesMeta(m, c) {
-  const q = Array.isArray(m.cartoes) && m.cartoes.length ? m.cartoes : ['credito'];
+  const q = listaCartoes(m);
   return CARTOES_META.filter(x => q.includes(x) && cartoesDaConta(c).includes(x));
 }
-const noCartoes = q => (q || ['credito']).includes('debito') ? ((q || []).includes('credito') ? 'no débito e no crédito' : 'no débito') : 'no crédito';
+const noCartoes = q => { q = q || ['credito']; return !q.length ? 'na conta' : q.includes('debito') ? (q.includes('credito') ? 'no débito e no crédito' : 'no débito') : 'no crédito'; };
+// 1.137.0: os cartões de uma oportunidade de investido (só para lembrar a qual cartão ela vale)
+const nomeCartoes = q => !(q || []).length ? '' : q.length > 1 ? 'cartões de débito e crédito' : q[0] === 'debito' ? 'cartão de débito' : 'cartão de crédito';
 const mensalRec = r => r.freq === 'anual' ? (+r.valor || 0) / 12 : +r.valor || 0;
 // o próximo nível de cada conta (Próximo nível e Pede investido, em Editar banco) também é uma oportunidade de investir
 function metasConta(d = S.d) {
@@ -8791,9 +8795,10 @@ function progressoMeta(m, d = S.d, h = hoje()) {
     let tem;
     if (m.tipo === 'investido') tem = investidoNaConta(c, c.banco, d);
     else {
-      const q = cartoesMeta(m, c);
-      if (!q.length) return Object.assign(out, { sem: 'cartao' });
-      tem = gastoNaConta(c.id, q, h);
+      // 1.137.0 (o dono: "quais cartões deve ter a opção nenhum, selecionada por padrão"; à pergunta, "Todo gasto da conta")
+      const q = cartoesMeta(m, c), todos = !listaCartoes(m).length;
+      if (!todos && !q.length) return Object.assign(out, { sem: 'cartao' });
+      tem = gastoNaConta(c.id, todos ? CARTOES_META : q, h);
       if (tem == null) return Object.assign(out, { sem: 'faturas' });
     }
     return Object.assign(out, { tem: r2(tem), falta: r2(Math.max(0, pede - tem)), pct: pede > 0 ? Math.round(Math.min(100, Math.max(0, tem) / pede * 100) * 10) / 10 : 0, ja: tem >= pede });
@@ -8864,7 +8869,7 @@ function maisBeneficios() {
 // perto para a mais longe; depois as sem como saber e as que já dão
 const MSG_SEM_META = { origem: 'Diga de onde vem', cartao: 'A conta não tem esse cartão', faturas: 'Sem gastos nos últimos 3 meses' };
 function condMeta(m, p) {
-  if (m.tipo === 'investido') return `com ${brlCurto(p.pede)} investidos`;
+  if (m.tipo === 'investido') return `com ${brlCurto(p.pede)} investidos${(Array.isArray(m.cartoes) && m.cartoes.length) ? ' · ' + nomeCartoes(m.cartoes) : ''}`;
   if (m.tipo === 'gasto') return `gastando ${brlCurto(p.pede)} por mês ${noCartoes(m.cartoes)}`;
   if (m.tipo === 'milhas') { const b = S.d.beneficios.find(x => x.id === m.milhas), u = b && milhasDe(b).proximo; return `com ${NF0.format(p.pede)} ${u ? u.unidade : 'milhas'} qualificáveis`; }
   return `${m.plano ? m.plano + ' ' : ''}por ${brl(p.pede)} por mês`;
@@ -8975,7 +8980,8 @@ function textoProgMeta(f) {
 function abrirMeta(id) {
   const m = id && S.d.metas.find(x => x.id === id);
   FMETA = m ? clone(m) : { id: null, tipo: 'investido', origem: '', valor: '', periodo: 'mes', ganha: '', plano: '' };
-  if (FMETA.tipo === 'gasto' && !(FMETA.cartoes || []).length) FMETA.cartoes = ['credito'];
+  // 1.137.0: a nova começa no Nenhum; uma de gasto de antes, sem a lista, no crédito
+  if (!Array.isArray(FMETA.cartoes)) FMETA.cartoes = m ? listaCartoes(m) : [];
   FMETA.erro = '';
   abrirFolha(() => {
     const f = FMETA, conta = f.origem.startsWith('conta:') ? contaDe(f.origem.slice(6)) : null;
@@ -8986,8 +8992,8 @@ function abrirMeta(id) {
       corpo: `<div class="campo"><label for="fmeta-ganha">O que ganha</label><input id="fmeta-ganha" class="inp${f.erro === 'ganha' ? ' erro' : ''}" data-fmeta="ganha" aria-required="true" value="${esc(f.ganha)}" autocomplete="off"></div>
         <div class="campo"><div class="lbl">Como</div>${seg('tipo', [['investido', 'Investindo'], ['gasto', 'Gastando'], ['plano', 'Outro plano']])}</div>
         ${f.tipo === 'plano' ? `<div class="campo"><div class="lbl" id="fmeta-origem-l">Qual assinatura<span class="fl-val">· ${esc(f.origem ? origemBeneficio({ origem: f.origem }).nome : 'Nenhuma')}</span></div>${selectFixos(f.origem, 'fmeta-origem', 'Qual assinatura')}</div>`
-          : `<div class="campo"><div class="lbl" id="fmeta-origem-l">Qual conta</div>${chipsContas(f.origem, 'fmeta-origem', f.tipo === 'gasto' ? (k => cartoesDaConta(k).length > 0) : null)}</div>`}
-        ${f.tipo === 'gasto' && conta ? `<div class="campo"><div class="lbl" id="fmeta-cartoes-l">Quais cartões</div>${chipsCartoes(f, conta)}</div>` : ''}
+          : `<div class="campo"><div class="lbl" id="fmeta-origem-l">Qual conta</div>${chipsContas(f.origem, 'fmeta-origem')}</div>`}
+        ${f.tipo !== 'plano' && conta && cartoesDaConta(conta).length ? `<div class="campo"><div class="lbl" id="fmeta-cartoes-l">Quais cartões</div>${chipsCartoes(f, conta)}</div>` : ''}
         ${f.tipo === 'plano' ? `<div class="campo"><label for="fmeta-plano">Plano <span class="opc">(opcional)</span></label><input id="fmeta-plano" class="inp" data-fmeta="plano" value="${esc(f.plano || '')}" placeholder="Ex.: 2 TB" autocomplete="off"></div>` : ''}
         <div class="campo"><label for="fmeta-valor">${rot}</label><div class="duo">
           <div class="pref${f.erro === 'valor' ? ' erro' : ''}"><span>R$</span><input id="fmeta-valor" inputmode="decimal" data-fmeta="valor" aria-required="true" value="${esc(typeof f.valor === 'number' ? NF2.format(f.valor).replace(/,00$/, '') : String(f.valor ?? ''))}" placeholder="${f.tipo === 'investido' ? '50.000' : f.tipo === 'gasto' ? '3.000' : '120'}"></div>
@@ -8997,31 +9003,28 @@ function abrirMeta(id) {
     };
   });
 }
-// a conta ou o fixo escolhido; numa conta de Gastando, os cartões ficam os que ela tem (o crédito, se tiver; senão o débito)
+// a conta ou o fixo escolhido; numa conta, os cartões ficam só os que ela tem (nenhum deles: o Nenhum)
 function origemMeta(v) {
   const f = FMETA; f.origem = v || '';
-  if (f.tipo !== 'gasto' || !f.origem.startsWith('conta:')) return;
+  if (f.tipo === 'plano' || !f.origem.startsWith('conta:')) return;
   const c = contaDe(f.origem.slice(6));
-  if (c && !cartoesMeta(f, c).length) f.cartoes = c.cartao ? ['credito'] : ['debito'];
+  if (c) f.cartoes = cartoesMeta(f, c);
 }
-// Quais cartões (Gastando): o débito e o crédito que a conta tem; um toque marca ou desmarca, e um fica sempre
+// Quais cartões (Investindo e Gastando; 1.137.0): o Nenhum, marcado de início, e o débito e o crédito que a conta tem; o Nenhum
+// tira os outros, e sem nenhum cartão volta o Nenhum
 function chipsCartoes(f, c) {
   const tem = cartoesDaConta(c), q = cartoesMeta(f, c);
-  if (!tem.length) return '<p class="ajuda" style="margin:0">Essa conta não tem cartão.</p>';
-  return `<div class="chips" role="group" style="margin:0">${tem.map(x => {
-    const on = q.includes(x), nome = x === 'debito' ? 'Débito' : 'Crédito' + (c.cartao_nivel ? ' ' + c.cartao_nivel : '');
-    return `<button type="button" class="chip${on ? ' on' : ''}" role="checkbox" aria-checked="${on}" data-a="fmeta-cartao" data-v="${x}">${ic('card', 'ic-s')}${esc(nome)}</button>`;
-  }).join('')}</div>`;
+  const bt = (v, nome, on, icone) => `<button type="button" class="chip${on ? ' on' : ''}" role="checkbox" aria-checked="${on}" data-a="fmeta-cartao" data-v="${v}">${ic(icone, 'ic-s')}${esc(nome)}</button>`;
+  return `<div class="chips" role="group" style="margin:0">${bt('nenhum', 'Nenhum', !q.length, 'x')}${tem.map(x => bt(x, x === 'debito' ? 'Débito' : 'Crédito' + (c.cartao_nivel ? ' ' + c.cartao_nivel : ''), q.includes(x), 'card')).join('')}</div>`;
 }
 function salvarMeta() {
   const f = FMETA, ganha = String(f.ganha || '').trim().slice(0, 60), valor = Math.round((numDinheiro(f.valor) || 0) * 100) / 100;
   if (!ganha) { f.erro = 'ganha'; pintarFolha(); toast('Diga o que ganha.'); return; }
   if (!(valor > 0)) { f.erro = 'valor'; pintarFolha(); toast('Diga o valor.'); return; }
   if (!f.origem) { toast(f.tipo === 'plano' ? 'Escolha a assinatura.' : 'Escolha a conta.'); return; }
-  const c = f.tipo === 'gasto' ? contaDe(f.origem.slice(6)) : null, q = c ? cartoesMeta(f, c) : [];
-  if (f.tipo === 'gasto' && !q.length) { toast('Escolha o cartão.'); return; }
+  const c = f.tipo !== 'plano' ? contaDe(f.origem.slice(6)) : null, q = c ? cartoesMeta(f, c) : [];
   const m = { id: f.id || 'mt-' + uid(), tipo: f.tipo, origem: f.origem, valor, ganha };
-  if (f.tipo === 'gasto') m.cartoes = q;
+  if (f.tipo === 'gasto' || q.length) m.cartoes = q;
   if (f.tipo !== 'investido') m.periodo = f.periodo === 'ano' ? 'ano' : 'mes';
   if (f.tipo === 'plano' && String(f.plano || '').trim()) m.plano = String(f.plano).trim().slice(0, 40);
   if (f.trecho) m.trecho = f.trecho;
@@ -11269,8 +11272,8 @@ document.addEventListener('click', ev => {
     } break;
     case 'fmeta-origem': if (FMETA) { origemMeta(v); pintarFolha(); } break;
     case 'fmeta-cartao': if (FMETA) {
-      const c = contaDe(FMETA.origem.slice(6)), q = cartoesMeta(FMETA, c), n = q.includes(v) ? q.filter(x => x !== v) : q.concat(v);
-      if (n.length) { FMETA.cartoes = CARTOES_META.filter(x => n.includes(x)); pintarFolha(); }
+      const c = contaDe(FMETA.origem.slice(6)), q = cartoesMeta(FMETA, c), n = v === 'nenhum' ? [] : q.includes(v) ? q.filter(x => x !== v) : q.concat(v);
+      FMETA.cartoes = CARTOES_META.filter(x => n.includes(x)); pintarFolha();
     } break;
     case 'origem-modo': { const f = formOrigem(el.dataset.f); if (f) { f.origemModo = v; if (!v || !String(f.origem || '').startsWith(v + ':')) f.origem = ''; pintarFolha(); } break; }
     case 'fmeta-salvar': salvarMeta(); break;
