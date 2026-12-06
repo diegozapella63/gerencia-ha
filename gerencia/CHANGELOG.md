@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.141.1
+
+- **Mais › Bancos** mostra só o nome de cada banco. Quem tem conta, os cartões e o nível aparecem ao abrir o banco.
+
 ## 1.141.0
 
 - **Oportunidades**: o banco sem página de ofertas (ou com uma que não abre ou não mostra as taxas) é procurado na internet pela IA **Para pesquisar na internet**. Vale a oferta com a taxa escrita e a página de onde veio, dos últimos 15 dias; **Pela busca na internet** diz quantas cada banco teve, e a oferta diz onde foi vista.

@@ -336,8 +336,9 @@ class TestMaisBancos(TelaMais):
         self.abrir_bancos(base(bancos=BANCOS, investimentos=INVS))
         # 1.111.0 (o dono: "pode eliminar para sempre essa linha"): sem a linha «2 bancos · 3 contas · 2 cartões» embaixo do título
         self.assertEqual(self.conta("#app .sync"), 0)
-        self.assertEqual(self.linha(".banco-row", "Banco Azul"), "B Banco Azul Ana (cartão) · Beto (cartão) · 1 investimento · R$ 10.000")
-        self.assertEqual(self.linha(".banco-row", "Banco Verde"), "B Banco Verde Ana · 2 investimentos · R$ 6.500")
+        # 1.141.1 (o dono: "só deixa o nome do banco e pronto, menos é mais"): as pessoas, os cartões e os investimentos ficam no Editar banco
+        self.assertEqual(self.linha(".banco-row", "Banco Azul"), "B Banco Azul")
+        self.assertEqual(self.linha(".banco-row", "Banco Verde"), "B Banco Verde")
 
     def aba(self, v, i=0):
         """Editar banco (1.68.0): as abas de cada pessoa (Conta, Cartões, Global)."""
@@ -469,7 +470,7 @@ class TestMaisBancos(TelaMais):
         self.clicar('[data-a="b-salvar"]')
         roxo = next(b for b in self.dados()["bancos"] if b["nome"] == "Banco Roxo")
         self.assertEqual([(c["debito"], c["cartao"]) for c in roxo["contas"]], [(False, True)])
-        self.assertEqual(self.linha(".banco-row", "Banco Roxo"), "B Banco Roxo Ana (sem débito, cartão)")
+        self.assertEqual(self.linha(".banco-row", "Banco Roxo"), "B Banco Roxo")
         azul = next(b for b in self.dados()["bancos"] if b["id"] == "b-azul")
         self.assertNotIn("debito", azul["contas"][0], "as de antes continuam com débito, sem nada gravado")
         # ligado de novo, volta a não gravar nada
@@ -515,7 +516,6 @@ class TestMaisBancos(TelaMais):
         self.assertEqual({k: roxo.get(k) for k in ("debito_global", "credito_global", "credito_global_adicional", "credito_global_para", "debito_global_adicional", "debito_global_para")},
                          {"debito_global": "USD", "credito_global": "EUR", "credito_global_adicional": True, "credito_global_para": "Beto",
                           "debito_global_adicional": True, "debito_global_para": "Ana"})
-        self.assertEqual(self.linha(".banco-row", "Banco Roxo"), "B Banco Roxo Ana (débito global em dólar com adicional para Ana, crédito global em euro com adicional para Beto)")
         # desligar o crédito global tira a moeda e o adicional
         self.clicar(f'.banco-row[data-id="{next(b for b in self.dados()["bancos"] if b["nome"] == "Banco Roxo")["id"]}"]')
         self.aba("global")
@@ -556,8 +556,9 @@ class TestMaisBancos(TelaMais):
         self.assertEqual(self.js("document.querySelector('[data-fbcs=\"meta_nivel\"][data-i=\"0\"]').value"), "Black Plus")
         self.voltar()
         self.assertNotIn("nivel", self.banco("b-azul")["contas"][1], "o vazio não é gravado")
-        self.assertEqual(self.linha(".banco-row", "Banco Azul"),
-                         "B Banco Azul Ana (One, cartão Gold) · faltam R$ 15 mil para Black Plus · Beto (cartão) · 1 investimento · R$ 10.000")
+        self.assertEqual(self.linha(".banco-row", "Banco Azul"), "B Banco Azul", "1.141.1: na lista, só o nome")
+        self.assertEqual(self.js("T.metaNivel(T.S.d.bancos.find(b => b.id === 'b-azul').contas[0], 'b-azul')"),
+                         {"nome": "Black Plus", "pede": 25000, "tem": 10000, "falta": 15000})
 
     def test_conta_antes_do_cartao_limite_e_adicional(self):
         """1.51: o nível, o próximo nível e o que ele pede vêm antes do Tem cartão; com cartão, o limite (e quanto está
@@ -583,7 +584,6 @@ class TestMaisBancos(TelaMais):
         self.clicar('[data-a="b-salvar"]')
         c = self.banco("b-azul")["contas"][0]
         self.assertEqual((c["limite"], [(a["pessoa"], a.get("limite")) for a in c["adicionais"]]), (5000, [("Beto", 1500), ("Carla", None)]))
-        self.assertIn("Ana (cartão, adicional Beto e Carla)", self.linha(".banco-row", "Banco Azul"))
         # sem cartão, o limite e os adicionais não ficam
         self.clicar('.banco-row[data-id="b-azul"]')
         self.aba("cartoes")
@@ -611,7 +611,6 @@ class TestMaisBancos(TelaMais):
         self.clicar('[data-a="b-salvar"]')
         (a,) = self.banco("b-azul")["contas"][0]["adicionais"]
         self.assertEqual((a["pessoa"], a.get("mesmo_limite"), "limite" in a), ("Beto", True, False))
-        self.assertIn("adicional Beto com o mesmo limite", self.linha(".banco-row", "Banco Azul"))
         self.clicar('.banco-row[data-id="b-azul"]')
         self.aba("cartoes")
         self.clicar('.folha [data-a="bc-adic-mesmo"][data-i="0"][data-j="0"]')
@@ -638,8 +637,8 @@ class TestMaisBancos(TelaMais):
             {"id": "k-verde", "pessoa": "Ana", "cartao": False, "fechamento": 1, "vencimento": 10, "meta_nivel": "Prime", "meta_valor": 3000},
             {"id": "k-carla", "pessoa": "Carla", "cartao": False, "fechamento": 1, "vencimento": 10, "meta_nivel": "Prime", "meta_valor": 3000}]}]
         self.abrir_bancos(base(bancos=bancos, investimentos=INVS))
-        self.assertEqual(self.linha(".banco-row", "Banco Verde"),
-                         "B Banco Verde Ana · já dá para Prime · Carla · faltam R$ 500 para Prime · 2 investimentos · R$ 6.500",
+        self.assertEqual(self.js("T.S.d.bancos[0].contas.map(c => T.metaNivel(c, 'b-verde'))"),
+                         [{"nome": "Prime", "pede": 3000, "tem": 4000, "falta": 0}, {"nome": "Prime", "pede": 3000, "tem": 2500, "falta": 500}],
                          "Ana: o Tesouro Verde (4.000, dela); Carla: a poupança dela (2.500)")
 
     # (era a lista do celular do <datalist>, fora do visual do app; agora as sugestões aparecem dentro da janela)

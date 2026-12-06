@@ -769,7 +769,7 @@ class TestAvisosEContagem(TelaBen):
         self.abrir(base(bancos=BANCOS, recorrencias=[FIXO], beneficios=[VIP, CREDITO, SEGURO]), ui={"tab": "mais", "maisTela": "caixa"})
         self.assertIn("1 benefício", self.linha("#fixos .banco-row", "Plano Sol"))
         self.abrir(base(bancos=BANCOS, recorrencias=[FIXO], beneficios=[VIP, CREDITO, SEGURO]), ui={"tab": "mais", "maisTela": "bancos"})
-        self.assertTrue(self.linha(".banco-row", "Banco Azul").endswith("2 benefícios"))
+        self.assertEqual(self.linha(".banco-row", "Banco Azul"), "B Banco Azul", "1.141.1: nos Bancos, só o nome")
 
 
 

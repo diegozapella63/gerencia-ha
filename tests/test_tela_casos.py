@@ -1860,7 +1860,6 @@ class TestGraficosECartoes(Casos):
         self.js("(T.S.cotacoes = undefined, true)")
 
     def test_cambio_e_contas_com_cartao_global(self):
-        self.assertEqual(self.js("[T.nomeMoedaGlobal('XYZ'), T.nomeMoedaGlobal(''), T.nomeMoedaGlobal('USD')]"), ["xyz", "", "dólar"])
         self.js("(T.S.cambio = { moedas: { XYZ: { valor: 2 }, USD: { valor: 5.4321, data: '2026-11-27' } } }, true)")
         self.assertEqual(self.html("T.linhaCambio('XYZ')"), "XYZ hoje: R$ 2,0000 · Banco Central")
         self.assertEqual(self.html("T.linhaCambio('USD')"), "Dólar hoje: R$ 5,4321 · Banco Central, 27/11")
@@ -1869,13 +1868,6 @@ class TestGraficosECartoes(Casos):
         self.pg.wait_for_function("() => window.GERENCIA_TESTE.S.cambio !== undefined")
         self.assertEqual(self.js("T.S.cambio"), {"moedas": {}}, "sem resposta: sem câmbio")
         self.js("(T.carregarCambio(), true)")  # já pediu: não pede de novo
-        r = self.js("""T.resumoContas({ id: 'b-azul', contas: [
-            { id: 'k-ana', pessoa: 'Ana', debito_global: 'USD', debito_global_adicional: true, credito_global: 'EUR', credito_global_adicional: true,
-              credito_global_para: 'Beto', meta_nivel: 'Gold', meta_valor: 500 },
-            { id: 'k-x', pessoa: '', debito_global: 'XYZ', debito_global_adicional: true, debito_global_para: 'Ana', credito_global: 'GBP', meta_nivel: 'Black', meta_valor: 1e9 }] })""")
-        self.assertIn("Ana (débito global em dólar com adicional, crédito global em euro com adicional para Beto) · já dá para Gold", r)
-        self.assertIn("Conta (débito global em xyz com adicional para Ana, crédito global em libra) · faltam", r)
-        self.assertEqual(self.js("T.resumoContas({ id: 'b-q' })"), "")
         self.js("(T.S.d.bancos.push({ id: 'b-sem', nome: 'Sem contas' }), true)")
         self.assertEqual(sorted(self.js("T.pessoasContas()")), ["Ana", "Beto"])
         self.js("(T.S.d.bancos.pop(), true)")

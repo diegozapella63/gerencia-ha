@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.141.0';
+const VERSAO = '1.141.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -5038,7 +5038,6 @@ function salvarSenhaNova() {
 // sem o cartão de crédito: Débito ou Pix; numa conta sem cartão de débito (Mais › Bancos), só Pix
 // 1.62.0: os cartões globais de cada conta (débito e crédito, cada um na sua moeda; o de crédito com ou sem adicional)
 const MOEDAS_GLOBAL = [['USD', 'Dólar'], ['EUR', 'Euro'], ['GBP', 'Libra']];
-const nomeMoedaGlobal = m => ((MOEDAS_GLOBAL.find(([v]) => v === m) || [])[1] || m || '').toLowerCase();
 // Editar banco (1.68.0): o que cada pessoa tem no banco, em abas: Conta (o nível, o próximo nível e os benefícios),
 // Cartões (débito, crédito e adicionais) e Global (débito e crédito global); a aba fica até fechar a janela. Um ponto na
 // aba diz que tem algo ligado lá (o crédito ou um global), para não ficar escondido.
@@ -5075,16 +5074,6 @@ function campoGlobal(c, i, k, rotulo) {
 }
 const semCartao = k => (k && k.debito === false ? 'Pix' : 'Débito ou Pix');
 const pessoasContas = () => [...new Set(S.d.bancos.flatMap(b => (b.contas || []).map(c => c.pessoa)).filter(Boolean))];
-function resumoContas(b) {
-  return (b.contas || []).map(c => {
-    const adic = c.cartao ? (c.adicionais || []).filter(a => a.pessoa).map(a => a.pessoa + (a.mesmo_limite ? ' com o mesmo limite' : '')) : [];
-    const extra = [c.nivel, c.debito === false ? 'sem débito' : '', c.cartao ? (c.cartao_nivel ? 'cartão ' + c.cartao_nivel : 'cartão') : '', adic.length ? 'adicional ' + adic.join(' e ') : '',
-      c.debito_global ? 'débito global em ' + nomeMoedaGlobal(c.debito_global) + (c.debito_global_adicional ? ' com adicional' + (c.debito_global_para ? ' para ' + c.debito_global_para : '') : '') : '',
-      c.credito_global ? 'crédito global em ' + nomeMoedaGlobal(c.credito_global) + (c.credito_global_adicional ? ' com adicional' + (c.credito_global_para ? ' para ' + c.credito_global_para : '') : '') : ''].filter(Boolean).join(', ');
-    const m = metaNivel(c, b.id);
-    return (c.pessoa || 'Conta') + (extra ? ` (${extra})` : '') + (m && m.falta > 0 ? ` · faltam ${brlCurto(m.falta)} para ${m.nome}` : m ? ` · já dá para ${m.nome}` : '');
-  }).join(' · ');
-}
 // quanto a pessoa da conta tem investido no banco: os investimentos ligados à conta (escolhida por pessoa); os de antes,
 // sem a conta, pelos de um terceiro com o nome dela, senão os seus
 function investidoNaConta(c, bancoId, d = S.d) {
@@ -5520,12 +5509,10 @@ function maisBancos() {
   const d = S.d;
   // a tela já se chama Bancos: o quadro vai sem título, como as telas de uma coisa só do InventarIA
   let h = `<section class="card" id="bancos">${maisCab('bank', 'Bancos')}${maisLead('Quem tem conta em cada banco e os cartões, com fechamento e vencimento.')}`;
-  for (const b of d.bancos) {
-    const l = d.investimentos.filter(i => i.banco === b.id);
-    const v = l.reduce((s, i) => s + valorHoje(i), 0);
+  // 1.141.1 (o dono: "essas infos são desnecessárias aqui, só deixa o nome do banco e pronto, menos é mais"): o resto fica no Editar banco
+  for (const b of d.bancos)
     h += `<button class="banco-row" data-a="banco" data-id="${b.id}"><span class="ini" style="--c:${corOk(b.cor) || '#B5B9C2'}">${esc((b.nome || '?').slice(0, 1).toUpperCase())}</span>
-      <div class="op-t"><b>${esc(b.nome)}</b><span>${esc(resumoContas(b))}${l.length ? ` · ${plural(l.length, 'investimento', 'investimentos')} · ${brl(v, 0)}` : ''}${(() => { const n = (b.contas || []).reduce((s, c) => s + nBeneficios('conta:' + c.id), 0); return n ? ' · ' + plural(n, 'benefício', 'benefícios') : ''; })()}</span></div>${ic('chev', 'chev')}</button>`;
-  }
+      <div class="op-t"><b>${esc(b.nome)}</b></div>${ic('chev', 'chev')}</button>`;
   // 1.111.1 (o dono: "O + da barra também cria nessas telas. Tiro de todas?" "Sim"): o Novo banco só sem nenhum banco
   if (!d.bancos.length) h += `<button class="btn nova larga" data-a="banco" style="margin-top:14px">${ic('plus')}Novo banco</button>`;
   const sug = BANCOS_COMUNS.filter(n => !d.bancos.some(b => (b.nome || '').toLowerCase() === n.toLowerCase())).slice(0, 10);
