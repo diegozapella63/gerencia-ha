@@ -44,7 +44,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.143.0"
+VERSAO = "1.143.1"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -2407,6 +2407,14 @@ def energia_kwh(sensor, agora):
     return energia.kwh_da_resposta(voz._ws_comando(HA_WS, TOKEN, energia.pedido(sensor, agora)), sensor)
 
 
+def energia_auto():
+    """1.143.1 (o dono: "se a despesa é de luz e tá configurado para sincronizar automaticamente, aqui deve bloquear o
+    valor"): o fixo que o consumo atualiza sozinho ('' com a Conta de luz desligada); a tela e o editar_lancamento travam o
+    valor do mês dele até ser pago."""
+    c = _energia_ler()
+    return str(c.get("fixo") or "") if c.get("ligado") is True else ""
+
+
 def energia_estado(d=None, medidores=True):
     c = _energia_ler()
     d = d if d is not None else ler()
@@ -4543,7 +4551,8 @@ def usar_ferramenta(corpo):
         em_moeda = nome == "lancar" and isinstance(args, dict) and cambio.moeda(args.get("moeda")) in cambio.MOEDAS
         texto, mudou = ferramentas.chamar(nome, args, d, bens=bens_estado(d) if nome in ("resumo", "investimentos") else None,
                                           extras=chat_extras(d) if nome == "resumo" else "",
-                                          moedas=cambio_estado()["moedas"] if em_moeda else None)
+                                          moedas=cambio_estado()["moedas"] if em_moeda else None,
+                                          luz=energia_auto() if nome == "editar_lancamento" else "")
         if mudou:
             d["rev"] = d["rev"] + 1
             salvar(d)
@@ -4836,10 +4845,12 @@ class Handler(BaseHTTPRequestHandler):
                 d["correria_ultimo"] = CORRERIA.ultimo
                 d["correria_uso"] = CORRERIA_USO["ultimo"]
                 d["atalho"] = avisos.endereco_app()  # o caminho do app no Home Assistant, para o Atalho no celular
+                d["energia_auto"] = energia_auto()
                 return self.enviar(200, d)
             if p == "/api/rev":
                 return self.enviar(200, {"rev": ler()["rev"], "integracao_ultimo": CONEXAO.ultimo, "correria_ultimo": CORRERIA.ultimo,
-                                         "correria_uso": CORRERIA_USO["ultimo"], "emails": emails_carimbo()})
+                                         "correria_uso": CORRERIA_USO["ultimo"], "emails": emails_carimbo(),
+                                         "energia_auto": energia_auto()})
             if p == "/api/integracao/ferramentas":
                 return self.enviar(200, {"versao": VERSAO, "instrucoes": ferramentas.INSTRUCOES, "ferramentas": ferramentas.lista()})
             if p == "/api/integracao/contas":

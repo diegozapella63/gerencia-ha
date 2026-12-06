@@ -254,6 +254,45 @@ class Servidor(Base):
         self.assertEqual((st, r["erro"]), (400, "Antes de ligar, escolha o fixo, o medidor e o preço do kWh."))
 
 
+    def test_1_143_1_o_valor_do_mes_travado(self):
+        """1.143.1 (o dono: "se a despesa é de luz e tá configurado para sincronizar automaticamente, aqui deve bloquear o
+        valor"): o /api/state diz o fixo (energia_auto, só ligada) e o editar_lancamento não muda o valor deste mês dele
+        sem o pago."""
+        from datetime import date
+        self.assertEqual(S.energia_auto(), "")
+        self.ligar()
+        self.assertEqual(S.energia_auto(), "r-net")
+        hoje = date(2026, 11, 16)
+        d = S.ler()
+        x = self.do_mes()
+        for args in ({"id": x["id"], "valor": 99}, {"id": x["id"], "valor": 99, "pago": False}, {"id": "v:r-net:2026-11", "valor": 99}):
+            with self.assertRaises(F.ErroFerramenta) as cm:
+                F.chamar("editar_lancamento", args, d, hoje=hoje, luz="r-net")
+            self.assertIn("vem do consumo de energia", str(cm.exception))
+        F.chamar("editar_lancamento", {"id": x["id"], "descricao": "Luz"}, d, hoje=hoje, luz="r-net")  # sem o valor, muda
+        F.chamar("editar_lancamento", {"id": "v:r-net:2026-12", "valor": 99}, d, hoje=hoje, luz="r-net")  # outro mês, muda
+        t, _ = F.chamar("editar_lancamento", {"id": x["id"], "valor": 201.3, "pago": True}, d, hoje=hoje, luz="r-net")
+        self.assertIn("201,30", t)
+        F.chamar("editar_lancamento", {"id": x["id"], "valor": 205}, d, hoje=hoje, luz="r-net")  # já pago, muda
+        F.chamar("editar_lancamento", {"id": x["id"], "valor": 206, "pago": False}, d, hoje=hoje)  # desligada, muda
+        # pelo servidor: o deste mês de verdade
+        ym = date.today().strftime("%Y-%m")
+        d = S.ler()
+        d["lancamentos"].append({"id": "l-mes", "tipo": "despesa", "descricao": "Internet", "valor": 50, "data": ym + "-25", "pago": False,
+                                 "recorrencia": "r-net", "competencia": ym})
+        S.salvar(d, versao=False)
+        with self.assertRaises(F.ErroFerramenta):
+            S.usar_ferramenta({"nome": "editar_lancamento", "argumentos": {"id": "l-mes", "valor": 70}})
+        S.usar_ferramenta({"nome": "editar_lancamento", "argumentos": {"id": "l-mes", "valor": 70, "pago": True}})
+        self.assertEqual(next(l for l in S.ler()["lancamentos"] if l["id"] == "l-mes")["valor"], 70)
+        S.energia_mudar({"ligado": False})
+        self.assertEqual(S.energia_auto(), "")
+        from tests.base import Servidor as Srv
+        s = Srv(env={"GERENCIA_ENERGIA_MOCK": json.dumps({"medidores": MED, "kwh": 50})})
+        self.addCleanup(s.parar)
+        self.assertEqual((s.get("/api/state")[2]["energia_auto"], s.get("/api/rev")[2]["energia_auto"]), ("", ""))
+
+
 class Real(unittest.TestCase):
     def test_o_consumo_pelas_estatisticas_do_home_assistant(self):
         def responder(c):

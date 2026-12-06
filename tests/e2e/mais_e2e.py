@@ -9,7 +9,7 @@ SP=sys.argv[1]; erros=[]
 B='http://localhost:8099/'
 def st(): return json.loads(urllib.request.urlopen(B+'api/state').read())
 def get(p): return json.loads(urllib.request.urlopen(B+p).read())
-LINHAS = ['Bancos', 'Caixa', 'Invest', 'Benefícios', 'Relatório de patrimônio', 'Configurações', 'Sobre']
+LINHAS = ['Bancos', 'Caixa', 'Invest', 'Benefícios', 'Relatório de patrimônio', 'Relatório de oportunidades e benefícios', 'Configurações', 'Sobre']
 TELAS = {  # tela: (título, as seções)
     'bancos': ('Bancos', ['Bancos']),  # 1.71: o cartão com o cabeçalho
     'caixa': ('Caixa', ['Fixos', 'Categorias']),

@@ -209,7 +209,8 @@ FERRAMENTAS = [
                       "pago": {"type": "boolean"},
                       "obs": {"type": "string"}}, ["tipo", "descricao", "valor"])},
     {"nome": "editar_lancamento", "titulo": "Editar lançamento", "grava": True,
-     "descricao": "Muda um lançamento (só o que vier). Num fixo, muda só o daquele mês.",
+     "descricao": "Muda um lançamento (só o que vier). Num fixo, muda só o daquele mês. O valor deste mês da conta de luz, "
+                  "com a Conta de luz ligada, vem do consumo: só muda junto com o pago.",
      "entrada": _obj({"id": _ID, "descricao": {"type": "string"}, "valor": {"type": "number", "exclusiveMinimum": 0}, "data": _DATA,
                       "categoria": {"type": "string"}, "conta": {"type": "string", "description": "Id ou nome; vazio tira a conta."},
                       "cartao": {"type": "boolean"}, "pago": {"type": "boolean"}, "obs": {"type": "string"}}, ["id"])},
@@ -1039,6 +1040,19 @@ def _real(d, l):
         d["lancamentos"].append(x)
         return x
     return l
+
+
+def _trava_luz(d, a, luz, hoje):
+    """1.143.1 (o dono: "se a despesa é de luz e tá configurado para sincronizar automaticamente, aqui deve bloquear o
+    valor"): com a Conta de luz ligada, o valor deste mês do fixo dela vem do consumo e muda sozinho até ser pago; como na
+    tela, o valor só muda junto com o pago."""
+    if "valor" not in a:
+        return
+    l = _achar_lanc(d, a.get("id"))
+    pago = a["pago"] is True if "pago" in a else bool(l.get("pago"))
+    if l.get("recorrencia") == luz and l.get("competencia") == hoje.strftime("%Y-%m") and not pago:
+        raise ErroFerramenta("O valor da conta de luz deste mês vem do consumo de energia e muda sozinho até ser pago. Para pôr "
+                             "o valor da conta, mande pago: true junto (ou use marcar_pago com o valor).")
 
 
 def _editar(d, a, hoje):
@@ -2458,7 +2472,7 @@ def texto_oportunidades(avaliadas, promos, so_passam=False, ia=True, avisos=""):
     return "\n".join(L)
 
 
-def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None):
+def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None, luz=""):
     """Roda a ferramenta nos dados d (as de gravar mudam d). Devolve (texto para a IA, mudou). bens (1.78.0): os bens
     da casa do InventarIA, como a tela (o bens_estado do server.py), para o patrimônio ser o mesmo da tela."""
     hoje = hoje or date.today()
@@ -2498,6 +2512,8 @@ def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None):
         raise LookupError(f"{nome}: só pelo servidor.")
     if nome == "regra_remetente" and a.get("acao") is None and not a.get("de"):
         return _regra_remetente(d, a, hoje), False  # só lista as regras
+    if nome == "editar_lancamento" and luz:
+        _trava_luz(d, a, luz, hoje)
     faz = {"lancar": _lancar, "editar_lancamento": _editar, "alterar_lancamentos": _alterar_lote, "apagar_lancamento": _apagar, "marcar_pago": _marcar_pago,
            "atualizar_investimento": _atualizar_inv, "novo_investimento": _novo_inv, "novo_fixo": _novo_fixo,
            "ajustar_saldo": _ajustar_saldo, "editar_fixo": _editar_fixo, "encerrar_fixo": _encerrar_fixo, "usar_beneficio": _usar_beneficio,

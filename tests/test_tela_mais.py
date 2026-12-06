@@ -859,6 +859,61 @@ class TestMaisCaixa(TelaMais):
         self.assertIn("padrão", self.linha("#fixos .banco-row", "Luz"))
         self.assertEqual(self.js("document.querySelector('#fixos .mais-aside').textContent"), "R$ 0 por mês")
 
+    def test_1_143_1_o_valor_da_luz_travado(self):
+        """1.143.1 (o dono: "se a despesa é de luz e tá configurado para sincronizar automaticamente, aqui deve bloquear o
+        valor"): com a Conta de luz ligada, o valor deste mês do fixo dela não se escreve até ser pago; marcado como pago,
+        abre; A pagar de novo, volta o do mês; o Todos os meses não leva a projeção para o valor padrão."""
+        rec = [{"id": "r-luz", "tipo": "despesa", "descricao": "Luz", "valor": 0.3, "dia": 10, "inicio": "2026-01"}]
+        lanc = [{"id": "l-luz", "tipo": "despesa", "descricao": "Luz", "valor": 187.6, "data": "2026-11-10", "pago": False,
+                 "recorrencia": "r-luz", "competencia": "2026-11",
+                 "obs": "Energia: 40,0 kWh até o dia 2 (R$ 12,51) · projeção do mês: 600,0 kWh (R$ 187,60)"}]
+        self.addCleanup(lambda: self.js("(T.S.luzFixo = '', true)"))
+        abrir = lambda lid: (self.js("(T.abrirLancamento(a), true)", lid), self.esperar())
+        trava = lambda: self.js("(e => e.readOnly)(document.querySelector('#lf-valor'))")
+        # sem a Conta de luz ligada: o valor se escreve como sempre
+        self.abrir_caixa(base(lancamentos=lanc, recorrencias=rec))
+        self.js("(T.S.luzFixo = '', true)")
+        abrir("l-luz")
+        self.assertFalse(trava())
+        self.assertEqual(self.conta(".folha .lf-luz"), 0)
+        self.js("(T.fecharFolha(), true)")
+        self.esperar()
+        # ligada: travado, com o porquê
+        self.js("(T.S.luzFixo = 'r-luz', true)")
+        abrir("l-luz")
+        self.assertTrue(trava())
+        self.assertEqual(self.conta(".folha .pref.travado"), 1)
+        self.assertIn("Vem do consumo de energia", self.texto(".folha .lf-luz .ajuda"))
+        self.assertEqual(self.js("document.querySelector('#lf-valor').value"), "187,60")
+        # Pago: abre para pôr o valor da conta; A pagar de novo: volta o do mês
+        self.clicar('.folha [data-a="lf-pago"][data-v="1"]')
+        self.assertFalse(trava())
+        self.digitar("#lf-valor", "21040")
+        self.assertEqual(self.js("T.LF.valor"), 210.4)
+        self.clicar('.folha [data-a="lf-pago"][data-v=""]')
+        self.assertTrue(trava())
+        self.assertEqual(self.js("T.LF.valor"), 187.6)
+        # Todos os meses travado: o valor padrão do fixo fica, a projeção do mês também
+        self.clicar('.folha-pe [data-a="lf-salvar"][data-v="todos"]')
+        d = self.dados()
+        self.assertEqual(next(r for r in d["recorrencias"] if r["id"] == "r-luz")["valor"], 0.3)
+        self.assertEqual(next(x for x in d["lancamentos"] if x["id"] == "l-luz")["valor"], 187.6)
+        # pago com o valor da conta
+        abrir("l-luz")
+        self.clicar('.folha [data-a="lf-pago"][data-v="1"]')
+        self.digitar("#lf-valor", "19990")
+        self.clicar('.folha-pe [data-a="lf-salvar"][data-v="este"]')
+        x = next(x for x in self.dados()["lancamentos"] if x["id"] == "l-luz")
+        self.assertEqual((x["valor"], x["pago"]), (199.9, True))
+        abrir("l-luz")
+        self.assertFalse(trava(), "pago: o consumo não muda mais")
+        self.js("(T.fecharFolha(), true)")
+        self.esperar()
+        # outro mês: o consumo só atualiza o deste mês
+        abrir("v:r-luz:2026-12")
+        self.assertEqual(self.js("T.LF.competencia"), "2026-12")
+        self.assertFalse(trava())
+
     def test_tocar_no_fixo_abre_o_do_proximo_mes(self):
         self.abrir_caixa(base(bancos=BANCOS, recorrencias=FIXOS))
         self.clicar('#fixos [data-a="fixo"][data-id="r-alug"]')

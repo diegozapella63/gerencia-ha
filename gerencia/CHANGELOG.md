@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.143.1
+
+- **Conta de luz pelo consumo**: com ela ligada, o valor deste mês da conta de luz fica travado na Despesa, porque o consumo de energia atualiza sozinho. Para pôr o valor da conta, marque como **Pago**: o campo abre. O **Todos os meses** não leva a projeção para o valor padrão do fixo.
+- **Benefícios**: **Fechar tudo** e **Abrir tudo**, logo acima dos grupos, fecham ou abrem todos de uma vez.
+- O texto embaixo do título de cada cartão ocupa a largura do cartão, sem quebrar a linha no meio.
+
 ## 1.143.0
 
 - **Relatório de oportunidades e benefícios**, em Mais (no computador, **Oportunidades** na barra lateral): a mesma tela do Relatório de patrimônio, com os benefícios e o que resta de cada um, as milhas, o que falta para ganhar mais, as ofertas de investimento (Pós-fixado, Prefixado e IPCA+, com quanto rendem em um ano), as assinaturas em promoção e as dicas de economia. Nos **Filtros**, **Tudo**, **Benefícios** ou **Oportunidades**; **Baixar PDF** baixa o arquivo.

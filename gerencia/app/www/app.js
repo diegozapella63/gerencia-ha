@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.143.0';
+const VERSAO = '1.143.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -611,7 +611,7 @@ function apiDemo() {
   let d = null;
   const espera = ms => new Promise(r => setTimeout(r, ms));
   return {
-    async state() { d = d || gerarExemplo(); return Object.assign(clone(d), { usuario: 'Ana' }); },
+    async state() { d = d || gerarExemplo(); return Object.assign(clone(d), { usuario: 'Ana', energia_auto: this._en && this._en.ligado ? this._en.fixo : '' }); },
     async previsao() { return null; },
     // a conta de luz pelo consumo: na prévia, um medidor e um consumo de exemplo (a conta é a do energia.py)
     async energia() {
@@ -2671,7 +2671,7 @@ function abrirLancamento(id, preset) {
       data: l.data, pago: !!l.pago, pagoMexido: true, conta: l.conta || '', cartao: !!l.cartao, obs: l.obs || '', obsAberta: !!l.obs,
       repete: 'nao', vezes: 12, erros: {}, novaCat: null, catsNovas: [],
       partes: clone(l.partes || []), descontos: clone(l.descontos || []), descAberto: String(id).startsWith('d:'), recibo: null, lendoRecibo: false,
-      vinculo: l.vinculo || '', ligadosNovos: [], aporte: ehAporte(l), pagoOrig: !!l.pago,
+      vinculo: l.vinculo || '', ligadosNovos: [], aporte: ehAporte(l), pagoOrig: !!l.pago, valorOrig: +l.valor || 0,
       investimento: l.investimento || (l.recorrencia && recPorId().get(l.recorrencia)?.investimento) || '' };
   } else {
     const tipo = preset?.tipo || 'despesa';
@@ -2712,6 +2712,11 @@ function tilesIA(modo) {
     ${modo === 'invest' && S.d.investimentos.length && !(F && F.id) ? `<button type="button" class="link imp-saldos" data-a="ia-saldos" data-sobre="1" data-v="${esc(F && F.titular === 'terceiros' ? F.terceiro || '' : '')}">${ic('ia', 'ic-s')}Atualizar saldos de vários</button>` : ''}</div>`;
 }
 
+// 1.143.1 (o dono: "se a despesa é de luz e tá configurado para sincronizar automaticamente, aqui deve bloquear o valor"):
+// com a Conta de luz ligada, o valor deste mês do fixo dela vem do consumo e muda sozinho até ser pago (atualizar_energia)
+function luzTravada(f) {
+  return !!S.luzFixo && !!f.id && f.tipo !== 'receita' && f.recorrencia === S.luzFixo && f.competencia === ymHoje() && !f.pago;
+}
 function montarFormLanc() {
   const f = LF, rec = f.tipo === 'receita', hj = iso(hoje());
   const cats = [...S.d.categorias, ...f.catsNovas].filter(c => c.tipo === f.tipo);
@@ -2745,7 +2750,10 @@ function montarFormLanc() {
     : ['Valor', brutoTxt, r ? (anualR ? 'deste ano' : 'deste mês') : ''].filter(Boolean).join(' ');
   c += comPartes
     ? `<div class="campo"><div class="lbl">${rotValor}</div><div class="pref grande lido"><span>R$</span><b id="lf-bruto">${NF2.format(somaPartes(f.partes))}</b></div>${msg('valor')}</div>`
-    : `<div class="campo"><label for="lf-valor">${rotValor}</label><div class="pref grande${err('valor')}"><span>R$</span><input id="lf-valor" data-lf="valor" aria-required="true" inputmode="numeric" value="${f.valor ? NF2.format(f.valor) : ''}" placeholder="0,00"></div>${msg('valor')}</div>`;
+    : luzTravada(f)
+      ? `<div class="campo lf-luz"><label for="lf-valor">${rotValor}</label><div class="pref grande travado"><span>R$</span><input id="lf-valor" readonly aria-readonly="true" inputmode="none" value="${f.valor ? NF2.format(f.valor) : ''}" placeholder="0,00">${ic('lock', 'ic-s')}</div>
+        <div class="ajuda">${ic('zap', 'ic-s')}Vem do consumo de energia e muda sozinho. Para pôr o valor da conta, marque como pago.</div></div>`
+      : `<div class="campo"><label for="lf-valor">${rotValor}</label><div class="pref grande${err('valor')}"><span>R$</span><input id="lf-valor" data-lf="valor" aria-required="true" inputmode="numeric" value="${f.valor ? NF2.format(f.valor) : ''}" placeholder="0,00"></div>${msg('valor')}</div>`;
   c += secaoDescontos(f);
   const sugest = [...new Set(S.d.lancamentos.filter(l => l.tipo === f.tipo && !l.ajuste).map(l => l.descricao))].slice(-60);
   c += `<div class="campo"><label for="lf-desc">Descrição</label><textarea id="lf-desc" class="inp grow" rows="1" data-lf="descricao" placeholder="${rec ? 'Ex.: Salário, Pix do João' : apo ? 'Ex.: Aporte nos investimentos, Tesouro do mês' : 'Ex.: Mercado, Aluguel, iFood'}" data-sug="dl-desc" autocomplete="off">${esc(f.descricao)}</textarea>
@@ -2820,7 +2828,7 @@ function montarFormLanc() {
 }
 
 function salvarLanc(alcance, eOutro) {
-  const f = LF;
+  const f = LF, travada = luzTravada(f);
   f.erros = {};
   if (!(f.valor > 0)) f.erros.valor = 'Coloque o valor.';
   if (!f.id && f.repete === 'parcelado' && !(+f.vezes >= 2 && +f.vezes <= 120)) f.erros.vezes = 'De 2 a 120 vezes.';
@@ -2901,7 +2909,7 @@ function salvarLanc(alcance, eOutro) {
       const r = d.recorrencias.find(x => x.id === f.recorrencia);
       // um fixo do dia 31 aparece no dia 30 num mês de 30 dias: se a data não mudou, o dia do fixo continua o mesmo
       const dia = r && dataNoMes(ymDe(f.data), r.dia) === f.data ? r.dia : +f.data.slice(8, 10);
-      if (r) semDesc(Object.assign(r, { descricao: base.descricao, valor: base.valor, categoria: base.categoria, conta: base.conta, cartao: base.cartao, obs: base.obs, dia },
+      if (r) semDesc(Object.assign(r, { descricao: base.descricao, valor: travada ? r.valor : base.valor, categoria: base.categoria, conta: base.conta, cartao: base.cartao, obs: base.obs, dia },
         base.partes ? { partes: clone(base.partes) } : {}, base.descontos ? { descontos: clone(base.descontos) } : {}, base.vinculo ? { vinculo: base.vinculo } : {}));
     }
     const mat = Object.assign({}, base, { recorrencia: f.recorrencia, competencia: f.competencia });
@@ -5007,11 +5015,11 @@ function cardEnergia() {
 }
 function carregarEnergia() {
   if (S.energiaPedido) return;
-  S.energiaPedido = api.energia().then(r => r, () => null).then(r => { S.energia = r || { disponivel: false }; S.energiaPedido = null; if (S.ui.maisTela === 'config') render(); });
+  S.energiaPedido = api.energia().then(r => r, () => null).then(r => { S.energia = r || { disponivel: false }; if (r) S.luzFixo = r.ligado ? r.fixo || '' : ''; S.energiaPedido = null; if (S.ui.maisTela === 'config') render(); });
 }
 let enT = null, enPedido = null;  // o campo que espera para ser guardado e o pedido a caminho (os testes esperam os dois)
 function energiaAcao(corpo, ok) {
-  return enPedido = api.energiaMudar(corpo).then(r => { S.energia = r; for (const k of Object.keys(corpo)) delete (S.enRasc || {})[k === 'buscar_preco' ? 'preco' : k]; if (ok) toast(r.erro || ok); if (!DEMO) return api.state().then(d => { S.d = normalizar(d); }); })
+  return enPedido = api.energiaMudar(corpo).then(r => { S.energia = r; S.luzFixo = r.ligado ? r.fixo || '' : ''; for (const k of Object.keys(corpo)) delete (S.enRasc || {})[k === 'buscar_preco' ? 'preco' : k]; if (ok) toast(r.erro || ok); if (!DEMO) return api.state().then(d => { S.d = normalizar(d); }); })
     .catch(e => { toast(e.message || 'Não deu certo.'); }).then(() => { S.enBuscando = false; render(); });
 }
 function cardCotacoes() {
@@ -5987,6 +5995,8 @@ function maisBeneficios() {
   const M = S.d.beneficios.filter(ehMilhas), L = S.d.beneficios.filter(b => !ehMilhas(b) && !encerrado(b)), fora = S.d.beneficios.filter(encerrado);
   let h = `<section class="card" id="beneficios">${maisCab('gift', 'Benefícios')}${maisLead('O que você ganha por pagar um plano ou ter um cartão: salas VIP, créditos, vantagens e milhas. Toque em Usei para descontar.')}`;
   if (!L.length && !M.length) h += `<p class="vazio">${fora.length ? 'Nenhum benefício valendo.' : 'Nenhum benefício ainda.'}</p>`;
+  // 1.143.1 (o dono: "opção de abrir e fechar tudo aqui"): os grupos de dentro do cartão, como nas Oportunidades (op-dobrar)
+  else h += '<div class="dobrar-linha op-dobrar ben-dobrar"><button type="button" class="dobrar-tudo" data-cabecas="#beneficios > .ben-grupo > .ben-grupo-cab" data-escopo="#beneficios" data-min="1" hidden></button></div>';
   // 1.74.3: cada grupo (as milhas, cada conta ou fixo) fecha num toque no cabeçalho; fechado, quantos ao lado
   if (M.length) h += `<div class="ben-grupo dobra-c" data-dobra="ben-g:milhas"><div class="ben-grupo-cab">${ic('plane', 'ic-s')}<b>Milhas</b><span class="fl-val">${M.length}</span></div>${caixaBen(M.map(linhaMilhas).join(''))}</div>`;
   // por origem (o fixo, a conta), com o aviso quando o fixo acabou ou a conta saiu
@@ -8235,7 +8245,7 @@ document.addEventListener('click', ev => {
     case 'en-atualizar': toast('Lendo o medidor…'); energiaAcao({ atualizar: true }, 'Conta de luz atualizada'); break;
     case 'en-buscar': { const onde = ($('#en-onde') || {}).value || ''; if (S.energia) S.energia.onde = onde; S.enBuscando = true; render(); energiaAcao({ buscar_preco: true, onde }, 'Preço do kWh preenchido'); break; }
     case 'lf-set': LF[el.dataset.k] = v; if (el.dataset.k === 'categoria') LF.catAuto = false; pintarFolha(); break;
-    case 'lf-pago': LF.pago = !!v; LF.pagoMexido = true; pintarFolha(); break;
+    case 'lf-pago': LF.pago = !!v; LF.pagoMexido = true; if (luzTravada(LF) && 'valorOrig' in LF) LF.valor = LF.valorOrig; pintarFolha(); break;
     case 'lf-conta': LF.conta = v; if (!contaDe(v)?.cartao) LF.cartao = false; LF.pagoMexido = LF.id ? LF.pagoMexido : false; pintarFolha(); break;
     case 'lf-cartao': LF.cartao = !!v; if (!LF.id) LF.pagoMexido = false; pintarFolha(); break;
     case 'lf-obs': LF.obsAberta = !LF.obsAberta; pintarFolha(); break;
@@ -9029,6 +9039,7 @@ if (!DEMO) setInterval(() => {
     S.integracaoUltimo = r.integracao_ultimo || null;
     S.correriaUltimo = r.correria_ultimo || null;
     S.correriaUso = r.correria_uso || null;
+    S.luzFixo = r.energia_auto || '';
     if (pendentesOn() && r.emails !== S.emailsCarimbo) { S.emailsCarimbo = r.emails; carregarEmails(); }  // chegou fatura por e-mail ou foto pelo WhatsApp
     if (r.rev !== S.d.rev && !FOLHA) return api.state().then(d => { S.d = normalizar(d); render(); });
   }).catch(() => {});
@@ -9044,6 +9055,7 @@ async function iniciar() {
     S.correriaUltimo = st.correria_ultimo || null;
     S.correriaUso = st.correria_uso || null;
     S.atalho = st.atalho || null;
+    S.luzFixo = st.energia_auto || '';
     S.d = normalizar(st);
   } catch (e) {
     $('#app').classList.add('falhou');  // 1.121.0: na janela do CorrerIA também

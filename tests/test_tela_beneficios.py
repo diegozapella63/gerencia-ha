@@ -74,6 +74,27 @@ class TestLista(TelaBen):
         self.clicar(g + ' > .ben-grupo-cab')
         self.assertEqual(self.conta(g + ' .ben-row:visible'), 2)
 
+    def test_1_143_1_abrir_e_fechar_tudo(self):
+        """1.143.1 (o dono: "opção de abrir e fechar tudo aqui"): no cartão Benefícios, o Fechar tudo dos grupos (já com um);
+        sem nenhum benefício, não aparece. E o texto de cima na largura do cartão (o dono: "pq esse corte inútil do texto")."""
+        self.addCleanup(lambda: self.js("(localStorage.removeItem('gerencia.campos'), T.CAMPOS_F = null, true)"))
+        self.abrir_ben([VIP, CREDITO, SEGURO])
+        b = "#beneficios > .dobrar-linha .dobrar-tudo"
+        self.pg.wait_for_selector(b + ":not([hidden])")
+        self.assertEqual(self.texto(b).strip(), "Fechar tudo")
+        self.assertEqual(self.js("getComputedStyle(document.querySelector('#beneficios .painel-lead')).maxWidth"), "none")
+        self.clicar(b)
+        self.assertEqual(self.conta("#beneficios > .ben-grupo.shut"), 2)
+        self.assertEqual(self.conta("#beneficios .ben-row:visible"), 0)
+        self.pg.wait_for_function("document.querySelector('#beneficios > .dobrar-linha .dobrar-tudo').textContent.includes('Abrir tudo')")
+        self.clicar(b)
+        self.assertEqual(self.conta("#beneficios > .ben-grupo.shut"), 0)
+        self.assertEqual(self.conta("#beneficios .ben-row:visible"), 3)
+        self.abrir_ben([VIP])
+        self.pg.wait_for_selector(b + ":not([hidden])")
+        self.abrir_ben([])
+        self.assertEqual(self.conta(b), 0)
+
     def test_usei_desconta_um(self):
         self.abrir_ben([VIP])
         self.clicar('[data-a="ben-usar"]')
