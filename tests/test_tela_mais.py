@@ -839,6 +839,15 @@ class TestMaisCaixa(TelaMais):
 class TestIntegracoes(TelaMais):
     def abrir_int(self, d=None, bens=None):
         self.abrir(d or base(bancos=BANCOS, investimentos=[INV_CDB]), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"}, bens=bens)
+        self.carregou()
+
+    def carregou(self):
+        """Espera os cartões das Integrações terminarem de carregar: cada um redesenha a tela (e uma janela aberta) quando
+        chega, e um redesenho no meio de um fill do Playwright perde o que foi escrito (a senha que voltava «Nenhum»)."""
+        self.pg.wait_for_function("""(() => { const S = window.GERENCIA_TESTE.S;
+          return !S.usoPedido && !S.iaPedido && !S.senhasPedido && !S.energiaPedido && !S.cotacoesPedido && !S.cambioPedido
+            && !S.avisoPedido && !S.emailsPedido; })()""")
+        self.esperar()
 
     def test_desligar_usar_ia_some_com_os_botoes_de_ia(self):
         self.abrir_int()
@@ -894,8 +903,14 @@ class TestIntegracoes(TelaMais):
         self.pg.wait_for_function("() => !window.GERENCIA_TESTE.FOLHA && !(history.state && history.state.g)", timeout=15000)
         self.esperar()
 
-    def nova_senha(self, nome, senha):
+    def abrir_senha(self):
+        """Abre a Nova senha e espera o foco ir para o Nome (60 ms depois, no computador): um fill nesse meio-tempo
+        escrevia a senha no Nome (o teste da senha que voltava «Nenhum» no GitHub)."""
         self.clicar('#senhas-pdf [data-a="senha-nova"]')
+        self.pg.wait_for_function("document.activeElement && document.activeElement.id === 'sn-nome'")
+
+    def nova_senha(self, nome, senha):
+        self.abrir_senha()
         self.preencher("#sn-nome", nome)
         self.preencher("#sn-senha", senha)
         self.clicar('#folhas [data-a="senha-salvar"]')
@@ -1000,7 +1015,7 @@ class TestIntegracoes(TelaMais):
     def test_1_127_1_a_senha_fecha_e_o_nome_nao(self):
         """1.127.1 (o dono, na Nova senha: "opcao de fechar tudo e de retrair aqui"; à pergunta, "Todos menos o nome")."""
         self.abrir_int()
-        self.clicar('#senhas-pdf [data-a="senha-nova"]')
+        self.abrir_senha()
         self.assertEqual(self.conta('.folha .campo:has(#sn-nome).dobra-c'), 0, "o nome do que se cria não fecha")
         self.preencher("#sn-senha", "12345")
         self.clicar('.folha .campo:has(#sn-senha) > label')
@@ -1012,7 +1027,7 @@ class TestIntegracoes(TelaMais):
 
     def test_cadastrar_senha_mostra_so_o_fim(self):
         self.abrir_int()
-        self.clicar('#senhas-pdf [data-a="senha-nova"]')
+        self.abrir_senha()
         self.assertEqual(self.folha(), "Nova senha")
         self.pg.wait_for_function("document.activeElement && document.activeElement.id === 'sn-nome'")
         self.preencher("#sn-nome", "CPF da Ana")
@@ -1028,7 +1043,7 @@ class TestIntegracoes(TelaMais):
 
     def test_sem_senha_nao_salva_e_o_aviso_sai_ao_digitar(self):
         self.abrir_int()
-        self.clicar('#senhas-pdf [data-a="senha-nova"]')
+        self.abrir_senha()
         self.preencher("#sn-nome", "CPF da Ana")
         self.clicar('#folhas [data-a="senha-salvar"]')
         self.assertEqual(self.texto("#folhas .msg-erro"), "Digite a senha.")
@@ -1042,7 +1057,7 @@ class TestIntegracoes(TelaMais):
     def test_erro_do_servidor_aparece_na_janela(self):
         self.abrir_int()
         self.trocar_api("senhaNova", "async () => { throw new Error('Já são 20 senhas. Apague uma antes.'); }")
-        self.clicar('#senhas-pdf [data-a="senha-nova"]')
+        self.abrir_senha()
         self.preencher("#sn-senha", "12345")
         self.clicar('#folhas [data-a="senha-salvar"]')
         self.pg.wait_for_selector("#folhas .msg-erro")
@@ -1059,7 +1074,7 @@ class TestIntegracoes(TelaMais):
 
     def test_voltar_do_celular_fecha_a_nova_senha_e_fica_nas_integracoes(self):
         self.abrir_int()
-        self.clicar('#senhas-pdf [data-a="senha-nova"]')
+        self.abrir_senha()
         self.preencher("#sn-senha", "12345")
         self.voltar()
         # 1.110.0 (o PADROES.md, «Mudanças sem salvar»): mudou, o Voltar pergunta antes, e a janela fica
@@ -1070,7 +1085,7 @@ class TestIntegracoes(TelaMais):
         self.voltar()
         self.assertEqual((self.js("document.querySelectorAll('.sair-fundo').length"), self.niveis()), (0, 0), "o Voltar de novo fecha a janela")
         # o X com mudança também pergunta; o Descartar fecha sem salvar
-        self.clicar('#senhas-pdf [data-a="senha-nova"]')
+        self.abrir_senha()
         self.preencher("#sn-senha", "12345")
         self.clicar('.folha-cab [data-a="fechar"]')
         self.clicar('[data-a="sair-descartar"]')
@@ -1082,7 +1097,7 @@ class TestIntegracoes(TelaMais):
         """O PADROES.md, «Mudanças sem salvar»: tocar fora da pergunta continua editando; tocar na caixa da pergunta não
         faz nada; o Salvar dela toca no Salvar da janela."""
         self.abrir_int()
-        self.clicar('#senhas-pdf [data-a="senha-nova"]')
+        self.abrir_senha()
         self.preencher("#sn-senha", "12345")
         self.clicar('.folha-cab [data-a="fechar"]')
         self.pg.locator(".sair-caixa h3, .sair-caixa").first.click(position={"x": 5, "y": 5})
