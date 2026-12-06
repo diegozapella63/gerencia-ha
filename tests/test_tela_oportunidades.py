@@ -419,3 +419,11 @@ class TestCamposIguais1140(TelaOport):
                 self.assertTrue(all(x[1] for x in m), f"{w}px {aj}: nenhum passa do cartão ({m})")
                 self.assertTrue(all(x[2] for x in m), f"{w}px {aj}: o número cabe no campo ({m})")
                 self.assertEqual(len({x[3] for x in m}), 1, f"{w}px {aj}: um embaixo do outro, à direita ({m})")
+                # 1.142.0 (o dono: "coloca o simular com lá na direita também, igual o de baixo"): o nome junto do campo
+                g = self.js("""(() => { const s = document.querySelector('#oportunidades .op-sim'), n = s.querySelector('span').getBoundingClientRect(),
+                  p = s.querySelector('.pref').getBoundingClientRect(), c = document.querySelector('#oportunidades').getBoundingClientRect();
+                  return [Math.round(p.left - n.right), Math.round(n.left - c.left), Math.round(n.top + n.height / 2 - (p.top + p.height / 2))]; })()""")
+                self.assertTrue(6 <= g[0] <= 14, f"{w}px: o Simular com logo antes do campo ({g})")
+                if w > 320:
+                    self.assertGreater(g[1], 60, f"{w}px: longe da esquerda do cartão ({g})")
+                self.assertLessEqual(abs(g[2]), 1, f"{w}px: na altura do campo ({g})")

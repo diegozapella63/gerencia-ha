@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.142.0
+
+- **Novo benefício**, **Nova oportunidade** e o programa de milhas: a leitura com IA fica no alto da janela, nos quadrinhos **Colar mensagem**, **Escolher fotos ou PDF** e **Digitalizar com IA**, como no Adicionar do Caixa. Os botões **Ler com IA** separados saíram. O **Explicar com IA** fica sempre embaixo, no formulário do benefício.
+- Um programa de milhas é um benefício: a janela se chama **Novo benefício** ou **Editar benefício**, e o campo do programa é **Nome**.
+- Nas **Oportunidades**, o **Simular com** fica à direita, ao lado do campo, como os alvos embaixo.
+- **Nova categoria**: o **Nome** vem antes do **Tipo**.
+- No celular estreito, cada benefício mostra o nome inteiro, com o valor e o **Usei** embaixo.
+- **Mais › Caixa › Fixos**: o fixo ligado à **Conta de luz** mostra a projeção do mês (a mesma do Caixa), e ela entra no total dos gastos. O total que arredonda para zero não aparece mais como «R$ -0».
+
 ## 1.141.2
 
 No Editar banco, o que só vale com **Tem cartão adicional?** ligado fica no quadro recuado logo abaixo da chave: o **Para quem** dos cartões globais e, na aba Cartões, os adicionais, com uma linha fina entre um e outro e o **Outro adicional** dentro do quadro.

@@ -694,11 +694,6 @@ details summary { list-style-position: inside; }
 /* dois botões do mesmo tamanho, nas mesmas colunas das escolhas de cima (Horizonte) */
 .btns-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .btns-2 .btn { min-height: 44px; padding: 8px 10px; border-radius: 12px; font-size: 14px; }
-/* 1.108.0: Novo benefício e Nova oportunidade ao lado do Ler com IA, numa linha só; sem o ícone onde não cabe */
-.ben-botoes .btn { white-space: nowrap; min-width: 0; }
-/* 1.109.2 (PADROES.md: todo botão com texto tem ícone): no celular, menos espaço dos lados para o + caber */
-@media (max-width: 419px) { .ben-botoes .btn { padding-left: 8px; padding-right: 8px; gap: 6px; } }
-@media (max-width: 359px) { .ben-botoes .btn[data-a="ben-novo"] svg, .ben-botoes .btn[data-a="meta-nova"] svg { display: none; } }
 .ia-todos { margin-bottom: 12px; }
 .email-menu { display: grid; gap: 10px; }
 .email-menu-ass { margin: 0 0 14px; }
@@ -1576,7 +1571,8 @@ input[readonly] { opacity: .8; }
 .op-ganho .op-dif { flex: 1 0 100%; color: var(--muted); font-size: 13px; }
 .op-ganho .op-dif.mais { color: var(--good); font-weight: 600; }
 .op-row .op-nivel { flex: 1 0 100%; display: flex; align-items: center; gap: 5px; color: var(--accent-text); font-size: 13px; margin-top: -2px; }
-.op-sim { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 2px; }
+/* 1.142.0 (o dono: "coloca o simular com lá na direita também, igual o de baixo"): o nome junto do campo, à direita */
+.op-sim { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: 4px 0 2px; }
 .op-sim > span:first-child { color: var(--text-2); font-size: 14px; }
 .op-sim .pref.mini.larga { width: 150px; }
 
@@ -1585,9 +1581,16 @@ input[readonly] { opacity: .8; }
 .ben-grupo-cab { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; color: var(--text-2); }
 /* 1.138.0: as linhas de cada grupo no quadro recuado, com a linha fina entre uma e outra */
 .ben-sub { padding-bottom: 0; }
-#beneficios > .ben-grupo + .btn, #beneficios > .ben-grupo + .btns-2 { margin-top: 16px; }
+#beneficios > .ben-grupo + .btn { margin-top: 16px; }
 .sub-box.ben-box { padding: 0 12px; }
 .ben-box .ben-t b { white-space: normal; overflow-wrap: anywhere; }  /* no quadro recuado, o nome quebra a linha em vez do «…» */
+/* 1.142.0: no celular estreito (320 px), o nome na linha toda e o valor e o Usei embaixo, à direita (o nome quebrava letra por letra) */
+.sub-box.ben-box { container-type: inline-size; }
+@container (max-width: 250px) {
+  .ben-box .ben-row { flex-wrap: wrap; row-gap: 6px; }
+  .ben-box .ben-t { flex-basis: 100%; }
+  .ben-box .ben-v { margin-left: auto; }
+}
 .ben-grupo-cab b { font: 600 16px/1.2 var(--font-d); color: var(--text); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ben-acabou { font: 600 12px/1 var(--font); font-style: normal; color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); border-radius: 999px; padding: 4px 8px; }
 .ben-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
@@ -1613,7 +1616,6 @@ input[readonly] { opacity: .8; }
 .ben-uso span { flex: 1; color: var(--text-2); }
 .ben-box > .ben-uso:last-child { border-bottom: 0; }
 .ben-usos > .sub-op { padding-bottom: 0; }
-.ben-botoes { margin-top: 14px; }
 /* Oportunidades (Mais › Benefícios): o que falta para ganhar mais, com a barra do quanto já tem; Já dá na cor de ok */
 #metas .ben-row:last-of-type { border-bottom: 0; }
 #metas > .btn.larga { margin-top: 14px; }
@@ -1718,7 +1720,6 @@ input[readonly] { opacity: .8; }
 
 /* Milhas (1.63.0): no formulário, o Ler com IA no alto, os lotes que vencem e as listas lidas da página do programa
    (as vantagens do nível, a tabela de resgate com o que já dá, como trocar) */
-.mil-ler { margin-bottom: 12px; }
 .mil-lotes { margin: -6px 0 12px; }
 .mil-lotes .chip { gap: 6px; }
 .mil-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }

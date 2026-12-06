@@ -30,6 +30,16 @@ class TelaBen(TelaMais):
         elif v:
             self.pg.select_option(f"#{qual}-origem", v)
 
+    def ler_do_novo(self, origem="", tile="texto", meta=False):
+        """1.142.0 (o dono: "fazer igual resolvia, o adicionar já mostra lá no topo as opções com IA"): a leitura com IA pelos
+        quadrinhos do alto do Novo benefício (ou da Nova oportunidade), com a origem escolhida na janela."""
+        self.clicar('[data-a="meta-nova"]' if meta else '[data-a="ben-novo"]')
+        if origem and meta:
+            self.clicar(f'.folha [data-a="fmeta-origem"][data-v="{origem}"]')
+        elif origem:
+            self.origem("fben", origem)
+        self.clicar(f'#folhas .imp-tile[data-ini="{tile}"]')
+
     def linhas(self):
         return self.js("""[...document.querySelectorAll('#beneficios .ben-row')].map(r => [r.querySelector('.ben-t b').textContent, r.querySelector('.ben-t > span').textContent,
             (r.querySelector('.ben-v b') || {}).textContent || '', (r.querySelector('.ben-v small') || {}).textContent || ''])""")
@@ -225,14 +235,18 @@ class TestLerComIA(TelaBen):
 
     def test_texto_conferir_e_cadastrar(self):
         self.abrir_ben([VIP])
-        # 1.139.0 (o dono: "também adicionar botão de novo benefício ali"): com benefícios, o Novo benefício e o Ler com IA lado a lado
-        self.assertEqual(self.textos('#beneficios .ben-botoes .btn'), ["Novo benefício", "Ler com IA"])
-        med = self.js("[...document.querySelectorAll('#beneficios .ben-botoes .btn')].map(b => [Math.round(b.getBoundingClientRect().top), Math.round(b.getBoundingClientRect().width)])")
-        self.assertEqual(med[0], med[1], "na mesma linha, do mesmo tamanho")
-        self.clicar('[data-a="ben-ler"]')
-        self.assertEqual(self.folha(), "Ler benefícios com IA")
+        # 1.142.0: no fim da lista só o Novo benefício; a leitura com IA nos quadrinhos do alto dele (o Explicar com IA, embaixo)
+        self.assertEqual(self.textos('#beneficios > .btn'), ["Novo benefício"])
+        self.assertEqual(self.conta('[data-a="ben-ler"]'), 0)
+        self.clicar('[data-a="ben-novo"]')
+        self.assertTrue(self.js("document.querySelector('#folhas .folha-corpo .campo').matches('.imp-campo')"), "a leitura no alto")
+        self.assertEqual(self.textos('#folhas .imp-tile'), ["Colar mensagem", "Escolher fotos ou PDF", "Digitalizar com\xa0IA"])
+        self.assertTrue(self.js("""(() => { const c = [...document.querySelectorAll('#folhas .folha-corpo > *')]; return c.indexOf(document.querySelector('#folhas .ben-explicar')) === c.length - 1; })()"""), "o Explicar no fim")
+        self.origem("fben", "conta:k-ana")
+        self.clicar('#folhas .imp-tile[data-ini="texto"]')
+        self.assertEqual(self.folha(), "Colar mensagem")
         self.assertTrue(self.js("document.querySelector('[data-a=\"bler-ler\"]').disabled"))
-        self.origem("bler", "conta:k-ana")
+        self.assertEqual(self.conta('#folhas [data-a="bler-origem"]'), 0, "a origem vem do Novo benefício")
         self.preencher("#bler-txt", self.TEXTO)
         self.assertFalse(self.js("document.querySelector('[data-a=\"bler-ler\"]').disabled"))
         self.ler()
@@ -340,7 +354,7 @@ class TestLerComIA(TelaBen):
         self.js("""(window.__benLer = T.api.beneficiosLer, T.api.beneficiosLer = async () => ({ beneficios: [{ nome: 'Clube Sabor', tipo: 'vantagem', renova: 'nunca',
             descricao: 'Clube de restaurantes: dois pratos pelo preço de um', url: 'https://clube.exemplo.com' }], oportunidades: [] }), true)""")
         self.addCleanup(lambda: self.js("(T.api.beneficiosLer = window.__benLer, true)"))
-        self.clicar('[data-a="ben-ler"]')
+        self.ler_do_novo()
         self.preencher("#bler-txt", "Clube Sabor")
         self.ler()
         self.assertEqual(self.texto('#folhas .bler-it .ben-desc'), "Clube de restaurantes: dois pratos pelo preço de um")
@@ -415,7 +429,7 @@ class TestLerComIA(TelaBen):
         """1.141.0 (o dono: "sem origem não tem como identificar a origem quando le com IA?"): sem De onde vêm, cada um
         vem com a origem que o texto diz (na conferência, «· de …») e é cadastrado com ela; o que não diz fica sem."""
         self.abrir_ben([])
-        self.clicar('[data-a="ben-ler"]')
+        self.ler_do_novo()
         self.preencher("#bler-txt", "6 acessos à sala VIP por ano no cartão do Banco Azul da Beto\nUS$ 100 em créditos de uso por mês no Plano Sol\nFrete grátis")
         self.ler()
         self.assertEqual([i[:3] for i in self.itens()], [[True, "Sala VIP", "6 por ano · de Banco Azul · Beto"],
@@ -455,10 +469,10 @@ class TestLerComIA(TelaBen):
     def test_imagem_voltar_e_nada_achado(self):
         from tests.test_tela_ia import _SOLTAR
         self.abrir_ben()
-        self.clicar('[data-a="ben-ler"]')
+        self.ler_do_novo()
         self.preencher("#bler-txt", "Nada que sirva")
         self.ler()
-        self.assertEqual((self.folha(), self.texto("#folhas .msg-erro")), ("Ler benefícios com IA", "A IA não achou benefícios nem oportunidades aqui."))
+        self.assertEqual((self.folha(), self.texto("#folhas .msg-erro")), ("Colar mensagem", "A IA não achou benefícios nem oportunidades aqui."))
         self.preencher("#bler-txt", "")
         self.assertEqual(self.conta("#folhas .msg-erro"), 0, "digitando, o aviso sai")
         self.pg.evaluate(_SOLTAR, {"como": "colar", "tipo": "png", "nome": "beneficios.png"})
@@ -468,12 +482,14 @@ class TestLerComIA(TelaBen):
         self.assertEqual([x[1] for x in self.itens()], ["Sala VIP", "Créditos de uso", "Seguro viagem", "Sem anuidade"], "e embaixo a oportunidade")
         self.assertEqual(self.itens()[0][2], "6 por ano · com 1 acompanhante")
         self.clicar('#folhas [data-a="bler-voltar"]')
-        self.assertEqual(self.folha(), "Ler benefícios com IA")
+        self.assertEqual(self.folha(), "Colar mensagem")
         self.assertEqual(self.texto("#folhas .ia-prev b"), "beneficios.png", "a imagem continua")
         self.clicar('#folhas [data-a="bler-arq-rm"]')
         self.assertEqual(self.conta("#folhas .ia-prev"), 0)
         self.voltar()
-        self.assertIsNone(self.folha(), "o Voltar do celular fecha a janela")
+        self.assertEqual(self.folha(), "Novo benefício", "o Voltar do celular volta para o Novo benefício")
+        self.voltar()
+        self.assertIsNone(self.folha())
         self.assertEqual(self.dados()["beneficios"], [])
 
     def test_ia_simulada_igual_a_do_servidor(self):
@@ -493,8 +509,7 @@ class TestLerComIA(TelaBen):
         Oportunidades, marcadas (a mesma condição já cadastrada vem desmarcada), e vão para Mais › Benefícios › Oportunidades."""
         ja = {"id": "mt-ja", "tipo": "gasto", "origem": "conta:k-ana", "valor": 3000, "periodo": "mes", "ganha": "Sala VIP"}
         self.abrir_ben(metas=[ja])
-        self.clicar('[data-a="ben-ler"]')
-        self.origem("bler", "conta:k-ana")
+        self.ler_do_novo("conta:k-ana")
         self.preencher("#bler-txt", "Frete grátis\nAnuidade grátis com R$ 50 mil investidos\nSala VIP gastando R$ 3.000 por mês")
         self.ler()
         self.assertEqual(self.folha(), "Benefícios encontrados")
@@ -508,7 +523,8 @@ class TestLerComIA(TelaBen):
         self.assertEqual({k: v for k, v in m.items() if k != "id"},
                          {"tipo": "investido", "origem": "conta:k-ana", "valor": 50000, "ganha": "Sem anuidade", "trecho": "Anuidade grátis com R$ 50 mil investidos"})
         # só oportunidades
-        self.clicar('[data-a="ben-ler"]')
+        self.assertIsNone(self.folha(), "cadastrou: fecha também o Novo benefício")
+        self.ler_do_novo()
         self.preencher("#bler-txt", "Plano Família por R$ 34,99 por mês")
         TestLerComIA.ler(self)
         self.assertEqual(self.folha(), "Oportunidades encontradas")
@@ -520,8 +536,7 @@ class TestLerComIA(TelaBen):
         self.clicar('#folhas [data-a="bler-salvar"]')
         self.assertEqual(self.esperar_aviso("cadastrada"), "Oportunidade cadastrada")
         # de uma assinatura: um plano que não custa mais que o de agora (R$ 110) não é oportunidade
-        self.clicar('[data-a="ben-ler"]')
-        self.origem("bler", "fixo:r-sol")
+        self.ler_do_novo("fixo:r-sol")
         self.preencher("#bler-txt", "Plano Básico por R$ 50 por mês\nPlano Família por R$ 150 por mês")
         self.ler()
         self.assertEqual([x[1] for x in self.itens()], ["Plano Família"])
@@ -539,6 +554,8 @@ class TestLerComIA(TelaBen):
         self.abrir_ben([VIP], ajustes={"corrigir": True, "ia": False})
         self.assertEqual(self.textos("#beneficios > .btn"), ["Novo benefício"], "1.139.0: também com benefícios")
         self.assertEqual(self.conta('[data-a="ben-ler"]'), 0)
+        self.clicar('[data-a="ben-novo"]')
+        self.assertEqual(self.conta('#folhas .imp-campo'), 0, "sem a IA, sem os quadrinhos")
 
 
 class TestOportunidades(TelaBen):
@@ -626,16 +643,17 @@ class TestOportunidades(TelaBen):
     def test_vazio(self):
         self.abrir_metas(bancos=BANCOS)
         self.assertEqual(self.texto("#metas .vazio"), "Nenhuma oportunidade ainda.")
-        # 1.62.0: Cadastrar e Ler com IA lado a lado, como nos Benefícios; a leitura é a mesma, com o título das oportunidades
-        self.assertEqual(self.textos("#metas .ben-botoes .btn"), ["Nova oportunidade", "Ler com IA"])
-        med = self.js("[...document.querySelectorAll('#metas .ben-botoes .btn')].map(b => [Math.round(b.getBoundingClientRect().top), Math.round(b.getBoundingClientRect().width), b.offsetHeight])")
-        self.assertTrue(med[0] == med[1], f"do mesmo tamanho, na mesma linha ({med})")
-        self.clicar('#metas [data-a="meta-ler"]')
-        self.assertEqual(self.folha(), "Ler oportunidades com IA")
+        # 1.142.0: só a Nova oportunidade; a leitura com IA nos quadrinhos do alto dela, como no Novo benefício
+        self.assertEqual(self.textos("#metas > .btn"), ["Nova oportunidade"])
+        self.assertEqual(self.conta('[data-a="meta-ler"]'), 0)
+        TelaBen.ler_do_novo(self, meta=True)
+        self.assertEqual(self.folha(), "Colar mensagem")
         self.preencher("#bler-txt", "Plano Básico por R$ 50 por mês\nPlano Família por R$ 150 por mês")
         TestLerComIA.ler(self)
         self.assertEqual(self.folha(), "Oportunidades encontradas")
-        self.js("(T.fecharFolha(), true)")
+        self.clicar('#folhas [data-a="bler-salvar"]')
+        self.assertEqual(self.esperar_aviso("cadastradas"), "2 oportunidades cadastradas")
+        self.assertIsNone(self.folha(), "fecha também a Nova oportunidade")
         self.abrir_metas(bancos=BANCOS, ajustes={"corrigir": True, "ia": False})
         self.assertEqual(self.texto("#metas .vazio"), "Nenhuma oportunidade ainda.")
         self.assertEqual(self.textos("#metas > .btn"), ["Nova oportunidade"])
@@ -811,21 +829,24 @@ class TestMilhas(TelaBen):
         self.abrir_ben([])
         self.clicar('[data-a="ben-novo"]')
         self.clicar('#folhas [data-a="fben-seg"][data-k="tipo"][data-v="milhas"]')
-        self.assertEqual(self.folha(), "Novas milhas")
+        # 1.142.0 (o dono: "não entendi pq editar benefício vira editar milha, é tudo benefício"): o mesmo título
+        self.assertEqual(self.folha(), "Novo benefício")
+        self.assertEqual(self.js("[...document.querySelectorAll('#folhas .folha-corpo > .campo')].slice(0, 3).map(c => c.matches('.imp-campo') ? 'ia' : c.querySelector('#fben-nome') ? 'nome' : c.querySelector('[data-k=\"tipo\"]') ? 'tipo' : '?')"),
+                         ["ia", "nome", "tipo"], "a leitura no alto, o Nome e o Tipo nos mesmos lugares")
         self.preencher("#fben-nome", "Voa Mais")
         self.preencher("#fben-pessoa", "Ana")
         # o print da conta (aqui, o texto dele): saldo, nível, qualificáveis e o que vence
-        self.clicar('#folhas [data-a="fmil-ler"]')
-        self.assertEqual(self.folha(), "Ler milhas com IA")
+        self.clicar('#folhas .imp-tile[data-ini="texto"]')
+        self.assertEqual(self.folha(), "Colar mensagem")
         self.assertEqual(self.js("document.querySelectorAll('#folhas [data-a=\"bler-origem\"]').length"), 0, "sem De onde vêm")
         self.preencher("#bler-txt", "Saldo: 12.000 milhas\nNível: Prata\nMilhas qualificáveis: 5.000\n3.000 milhas vencem em 31/01/2027")
         TestLerComIA.ler(self)
-        self.assertEqual(self.folha(), "Novas milhas", "volta ao formulário")
+        self.assertEqual(self.folha(), "Novo benefício", "volta ao formulário")
         self.assertEqual(self.esperar_aviso("Lido"), "Lido: saldo, nível, qualificáveis, o que vence. Confira e salve.")
         self.assertEqual([self.js(f"document.getElementById('{i}').value") for i in ("fben-saldo", "fben-nivel", "fben-tem", "fben-venc", "fben-venc-data")],
                          ["12000", "Prata", "5000", "3000", "2027-01-31"])
         # a página do programa: o próximo nível, as vantagens, a tabela de resgate e como trocar
-        self.clicar('#folhas [data-a="fmil-ler"]')
+        self.clicar('#folhas .imp-tile[data-ini="texto"]')
         self.preencher("#bler-txt", "voamais.exemplo/niveis")
         TestLerComIA.ler(self)
         self.assertEqual(self.esperar_aviso("Lido"), "Lido: próximo nível, 2 vantagens, 3 trocas, como trocar. Confira e salve.")
@@ -846,8 +867,9 @@ class TestMilhas(TelaBen):
     def test_editar_e_apagar(self):
         self.abrir_ben([dict(VOA, vencem=[{"qtd": 2000, "data": "2026-12-31"}, {"qtd": 700, "data": "2027-03-31"}])])
         self.clicar('#beneficios .mil-row [data-a="ben-editar"]')
-        self.assertEqual(self.folha(), "Editar milhas")
+        self.assertEqual(self.folha(), "Editar benefício")
         self.assertEqual(self.js("document.querySelectorAll('#folhas [data-a=\"fben-seg\"][data-k=\"tipo\"]').length"), 0, "sem trocar o tipo")
+        self.assertEqual(self.conta('#folhas .imp-campo'), 1, "nas milhas, a leitura com IA no alto também ao editar (atualiza o saldo)")
         self.assertEqual(self.js("document.getElementById('fmil-st').textContent"), "Faltam 21.800 milhas qualificáveis para o Ouro.")
         self.assertIn("Hoje: 11.300 milhas, com os resgates.", self.folha_texto())
         self.clicar('#folhas [data-a="fmil-lote-rm"]')
@@ -1064,6 +1086,23 @@ class TestBeneficios1138(TelaBen):
         self.assertEqual(self.js(f"[...document.querySelectorAll('{g} .ben-row')].map(r => getComputedStyle(r).borderBottomWidth)"), ["1px", "0px"], "a linha entre uma e outra, sem a do fim")
         self.assertEqual(self.conta('#beneficios .ben-grupo > .ben-row'), 0, "nenhuma linha solta")
 
+    def test_1_142_no_celular_estreito(self):
+        """1.142.0: em 320 px, o nome na linha toda (quebrava letra por letra) e o valor e o Usei embaixo, à direita; em 390 px,
+        tudo numa linha, como antes."""
+        for w, quebra in ((320, True), (390, False)):
+            self.pg.set_viewport_size({"width": w, "height": 900})
+            self.addCleanup(lambda: self.pg.set_viewport_size({"width": self.LARGURA, "height": self.ALTURA}))
+            self.abrir_ben([VIP, CREDITO, SEGURO])
+            m = self.js("""[...document.querySelectorAll('#beneficios .ben-box .ben-row')].filter(r => r.querySelector('.ben-usar')).map(r => {
+              const t = r.querySelector('.ben-t').getBoundingClientRect(), u = r.querySelector('.ben-usar').getBoundingClientRect(), x = r.getBoundingClientRect();
+              return [Math.round(t.width), u.top >= t.bottom - 1, Math.round(x.right - u.right), document.documentElement.scrollWidth <= innerWidth]; })""")
+            self.assertEqual(len(m), 2)
+            for t_w, embaixo, dir_, cabe in m:
+                self.assertEqual(embaixo, quebra, f"{w}px: o Usei {'embaixo' if quebra else 'ao lado'} ({m})")
+                self.assertGreaterEqual(t_w, 70 if not quebra else 180, f"{w}px: o nome com lugar ({m})")
+                self.assertLessEqual(dir_, 1, f"{w}px: o Usei à direita ({m})")
+                self.assertTrue(cabe)
+
 
 class TestBeneficios1138Largo(TelaBen):
     LARGURA = 1400
@@ -1087,10 +1126,12 @@ class TestBeneficios1139(TelaBen):
         self.abrir_ben([VIP])
         self.clicar('#beneficios [data-a="ben-editar"]')
         self.clicar('#folhas [data-a="fben-seg"][data-k="tipo"][data-v="milhas"]')
-        self.assertEqual(self.folha(), "Editar milhas")
+        self.assertEqual(self.folha(), "Editar benefício")
         self.assertEqual(self.conta('#folhas [data-a="fben-seg"][data-k="tipo"][data-v="contagem"]'), 1, "o Tipo continua")
+        self.assertEqual(self.conta('#folhas .imp-campo'), 1)
         self.clicar('#folhas [data-a="fben-seg"][data-k="tipo"][data-v="contagem"]')
         self.assertEqual(self.folha(), "Editar benefício")
+        self.assertEqual(self.conta('#folhas .imp-campo'), 0, "editando um benefício, só o Explicar com IA, embaixo")
         self.assertEqual(self.pg.input_value("#fben-nome"), "Sala VIP")
         self.assertEqual(self.pg.input_value("#fben-total"), "6", "o que estava continua")
         self.clicar('#folhas [data-a="fben-salvar"]')
@@ -1103,7 +1144,7 @@ class TestBeneficios1139(TelaBen):
         mil = {"id": "bn-mil", "tipo": "milhas", "nome": "Voa Mais", "pessoa": "Ana", "origem": "", "saldo": 1000, "saldo_em": "2026-10-01", "usos": []}
         self.abrir_ben([mil])
         self.clicar('#beneficios [data-a="ben-editar"]')
-        self.assertEqual(self.folha(), "Editar milhas")
+        self.assertEqual(self.folha(), "Editar benefício")
         self.assertEqual(self.conta('#folhas [data-a="fben-seg"][data-k="tipo"]'), 0, "um programa salvo não troca de tipo")
 
     def test_escolhas_do_mesmo_tamanho(self):

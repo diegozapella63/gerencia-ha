@@ -214,6 +214,29 @@ class TestColarESoltar(Casos):
         self.assertFalse(self.evento("paste"), "sem a IA: nada")
         self.js("(T.S.d.ajustes.ia = true, true)")
 
+    def test_1_142_colar_no_novo_beneficio(self):
+        """1.142.0: colar ou soltar uma imagem no Novo benefício (ou na Nova oportunidade, ou nas milhas) abre a leitura
+        dos benefícios com ela, por cima da janela."""
+        self.js("(T.abrirBeneficio(null), true)")
+        self.esperar()
+        self.assertEqual(self.js("document.querySelectorAll('#folhas .folha').length"), 1)
+        self.assertTrue(self.evento("paste"))
+        self.assertEqual(self.js("[T.BLER.so, T.BLER.foco, T.BLER.form]"), ["arquivo", "", True])
+        self.assertEqual(self.folha(), "Escolher fotos ou PDF")
+        self.assertTrue(self.evento("drop", "application/pdf", "extrato.pdf"), "com a leitura aberta: troca o arquivo")
+        self.pg.wait_for_function("() => (window.GERENCIA_TESTE.BLER.arquivo || {}).nome === 'extrato.pdf'")
+        self.js("T.fecharFolha(true)")
+        self.js("(T.abrirMeta(null), true)")
+        self.esperar()
+        self.assertTrue(self.evento("drop"))
+        self.assertEqual(self.js("[T.BLER.so, T.BLER.foco]"), ["arquivo", "metas"])
+        self.js("T.fecharFolha(true)")
+        self.js("(T.abrirBeneficio(null), T.FBEN.tipo = 'milhas', T.pintarFolha(), true)")
+        self.esperar()
+        self.assertTrue(self.evento("paste"))
+        self.assertEqual(self.js("[T.BLER.so, T.BLER.foco]"), ["arquivo", "milhas"])
+        self.js("T.fecharFolha(true)")
+
 
 # ---------------------------------------------------------------------------------------------------------------
 TOCAR = """([a, ds]) => { const b = document.createElement('button'); b.dataset.a = a; Object.assign(b.dataset, ds || {});
@@ -657,14 +680,14 @@ class TestBeneficiosComPouco(Casos):
         self.assertEqual(self.salvar({"tipo": "milhas", "nome": "Voa Sol", "saldo": "2.000", "saldo_antes": "2.000", "saldo_em": "2026-01-01", "pessoa": " Beto ",
                                       "nivel": " ", "obs": "cartão", "url": "http://voasol.example", "prox_nivel": "Ouro", "prox_pede": "10", "prox_tem": "",
                                       "prox_unidade": "trechos", "venc_qtd": "100", "venc_data": "2027-05-01", "vencem_mais": [{"qtd": 5, "data": "2027-01-01"}],
-                                      "vantagens": [{"nome": "Bagagem"}], "resgates": [], "como": ["Pelo site"]}), "Milhas cadastradas")
+                                      "vantagens": [{"nome": "Bagagem"}], "resgates": [], "como": ["Pelo site"]}), "Benefício cadastrado")
         b = self.dados()["beneficios"][-1]
         self.assertEqual((b["saldo"], b["saldo_em"], b["pessoa"], "nivel" in b, b["url"]), (2000, "2026-01-01", "Beto", False, "http://voasol.example"), "o mesmo saldo: a data de antes")
         self.assertEqual(b["proximo"], {"nivel": "Ouro", "pede": 10, "tem": 0, "unidade": "trechos"})
         self.assertEqual([v["data"] for v in b["vencem"]], ["2027-01-01", "2027-05-01"], "os lotes pela data")
         self.assertEqual((b["vantagens"], "resgates" in b, b["como"]), ([{"nome": "Bagagem"}], False, ["Pelo site"]))
         self.assertEqual(self.salvar({"id": "bn-m", "tipo": "milhas", "nome": "Voa Mais", "saldo": "900", "saldo_antes": "1000", "saldo_em": "2026-10-01",
-                                      "url": "nada", "prox_nivel": "Ouro", "prox_pede": "0"}), "Milhas salvas")
+                                      "url": "nada", "prox_nivel": "Ouro", "prox_pede": "0"}), "Benefício salvo")
         b = next(x for x in self.dados()["beneficios"] if x["id"] == "bn-m")
         self.assertEqual((b["saldo_em"], "url" in b, "proximo" in b, "vencem" in b), ("2026-11-02", False, False, False), "o saldo mudou: hoje")
 

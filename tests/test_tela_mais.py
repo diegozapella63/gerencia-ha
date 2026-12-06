@@ -767,6 +767,9 @@ class TestMaisCaixa(TelaMais):
         self.clicar('[data-a="categoria-nova"][data-v="despesa"]')
         self.assertEqual(self.folha(), "Nova categoria")
         self.assertEqual(self.texto('.folha [data-a="cat-tipo"].on'), "Gasto", "1.110.0: a Nova categoria, no fim do cartão, começa em Gasto")
+        # 1.142.0 (o dono: "nome acima, tipo embaixo")
+        self.assertEqual(self.js("[...document.querySelectorAll('#folhas .folha-corpo > .campo')].map(c => c.querySelector('#cat-nome') ? 'nome' : c.querySelector('[data-a=\"cat-tipo\"]') ? 'tipo' : c.matches('[data-dobra=\"cat-cor\"]') ? 'cor' : '?')"),
+                         ["nome", "tipo", "cor"])
         self.preencher("#cat-nome", "Viagens")
         self.clicar('.folha [data-a="cat-cor"][data-v="#3CCBDA"]')
         self.clicar('[data-a="cat-salvar"]')
@@ -837,6 +840,24 @@ class TestMaisCaixa(TelaMais):
         self.assertIn("até out/26", self.linha('#fixos [data-rec="fixos-encerrados"] .banco-row', "Academia"))
         self.clicar('#fixos [data-a="recolher"]')
         self.assertEqual(self.conta('#fixos [data-rec="fixos-encerrados"] .banco-row'), 0, "fecha de novo")
+
+    def test_1_142_o_fixo_da_conta_de_luz_pela_projecao(self):
+        """1.142.0 (o dono: "integrei com a conta de luz, mas mostra zero aqui, no caixa mostra a conta de luz"): o fixo de
+        R$ 0 ligado à Conta de luz vale o lançamento do mês (a projeção pelo consumo), no valor, nos Gastos e no total;
+        sem «R$ -0 por mês»."""
+        rec = [{"id": "r-luz", "tipo": "despesa", "descricao": "Luz", "valor": 0.3, "dia": 10, "inicio": "2026-01"}]
+        lanc = [{"id": "l-luz", "tipo": "despesa", "descricao": "Luz", "valor": 187.6, "data": "2026-11-10", "pago": False,
+                 "recorrencia": "r-luz", "competencia": "2026-11",
+                 "obs": "Energia: 40,0 kWh até o dia 2 (R$ 12,51) · projeção do mês: 600,0 kWh (R$ 187,60)"}]
+        self.abrir_caixa(base(lancamentos=lanc, recorrencias=rec))
+        self.assertIn("R$ 188", self.linha("#fixos .banco-row", "Luz"))
+        self.assertIn("projeção", self.linha("#fixos .banco-row", "Luz"))
+        self.assertEqual(self.js("[...document.querySelectorAll('#fixos h3')].map(h => h.textContent)"), ["Gastos · R$ 188"])
+        self.assertEqual(self.js("document.querySelector('#fixos .mais-aside').textContent").replace("\u2212", "-"), "R$ -188 por mês")
+        # sem o lançamento do mês com a energia: o valor padrão, e o que arredonda para zero sai sem o sinal
+        self.abrir_caixa(base(recorrencias=rec))
+        self.assertIn("padrão", self.linha("#fixos .banco-row", "Luz"))
+        self.assertEqual(self.js("document.querySelector('#fixos .mais-aside').textContent"), "R$ 0 por mês")
 
     def test_tocar_no_fixo_abre_o_do_proximo_mes(self):
         self.abrir_caixa(base(bancos=BANCOS, recorrencias=FIXOS))
