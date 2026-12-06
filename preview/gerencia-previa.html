@@ -2999,7 +2999,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.143.1';
+const VERSAO = '1.143.2';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -5814,7 +5814,7 @@ function montarFormLanc() {
 function salvarLanc(alcance, eOutro) {
   const f = LF, travada = luzTravada(f);
   f.erros = {};
-  if (!(f.valor > 0)) f.erros.valor = 'Coloque o valor.';
+  if (!(f.valor > 0) && !travada) f.erros.valor = 'Coloque o valor.';  // travado, o valor vem do consumo (zero no começo do mês)
   if (!f.id && f.repete === 'parcelado' && !(+f.vezes >= 2 && +f.vezes <= 120)) f.erros.vezes = 'De 2 a 120 vezes.';
   if (!pData(f.data)) f.erros.valor = f.erros.valor || 'Data inválida.';
   const aplicando = f.tipo !== 'receita' && !!f.aporte && !!f.pago && !f.pagoOrig;

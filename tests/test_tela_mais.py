@@ -898,6 +898,13 @@ class TestMaisCaixa(TelaMais):
         d = self.dados()
         self.assertEqual(next(r for r in d["recorrencias"] if r["id"] == "r-luz")["valor"], 0.3)
         self.assertEqual(next(x for x in d["lancamentos"] if x["id"] == "l-luz")["valor"], 187.6)
+        # no começo do mês a projeção é zero: travado, salva mesmo assim (o consumo põe o valor depois)
+        abrir("l-luz")
+        self.js("(T.LF.valor = 0, T.LF.descricao = 'Luz de casa', true)")
+        self.clicar('.folha-pe [data-a="lf-salvar"][data-v="este"]')
+        self.esperar()
+        self.assertEqual(self.js("JSON.stringify(T.LF.erros)"), "{}", "sem o Coloque o valor")
+        self.assertEqual(next(x for x in self.dados()["lancamentos"] if x["id"] == "l-luz")["descricao"], "Luz de casa")
         # pago com o valor da conta
         abrir("l-luz")
         self.clicar('.folha [data-a="lf-pago"][data-v="1"]')

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.143.2
+
+- **Conta de luz pelo consumo**: no começo do mês, com a projeção ainda zerada, a Despesa travada salva as outras mudanças (a descrição, a categoria) sem pedir o valor.
+
 ## 1.143.1
 
 - **Conta de luz pelo consumo**: com ela ligada, o valor deste mês da conta de luz fica travado na Despesa, porque o consumo de energia atualiza sozinho. Para pôr o valor da conta, marque como **Pago**: o campo abre. O **Todos os meses** não leva a projeção para o valor padrão do fixo.

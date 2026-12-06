@@ -69,9 +69,12 @@ class Obrigatorio(unittest.TestCase):
     def test_os_campos_com_aria_required(self):
         for c in self.CAMPOS:
             with self.subTest(campo=c):
-                m = re.search(r"<(?:input|textarea)[^>]*%s[^>]*>" % re.escape(c), APP)
-                self.assertIsNotNone(m, c)
-                self.assertIn('aria-required="true"', m.group(0))
+                ms = re.findall(r"<(?:input|textarea)[^>]*%s[^>]*>" % re.escape(c), APP)
+                self.assertTrue(ms, c)
+                for m in ms:  # 1.143.1: o valor da conta de luz travado (readonly) não é recusado vazio
+                    if " readonly" not in m:
+                        self.assertIn('aria-required="true"', m)
+                self.assertTrue(any('aria-required="true"' in m for m in ms), c)
         self.assertEqual(len(re.findall(r'data-fben="nome" aria-required="true"', APP)), 2, "o nome do benefício e o das milhas")
 
     def test_a_borda_na_cor_do_app_e_a_vermelha(self):
