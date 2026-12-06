@@ -1221,13 +1221,17 @@ class TestIntegracoes(TelaMais):
         self.abrir_int(bens=vazio)
         t = self.texto("#bens")
         self.assertIn("R$ 0 em 0 itens do InventarIA no patrimônio.", t)
-        self.assertNotIn("Mais › Invest", t)
-        self.ir_mais("invest")
+        self.assertNotIn("perde ou valoriza", t)
+        self.ir_mais("config", "opcoes")
         self.assertEqual(self.conta("#perda-bens"), 0, "não há o quadro Valor dos bens por ano")
         self.abrir_int(bens=BENS)
-        self.assertIn("Quanto cada categoria perde ou valoriza por ano fica em Mais › Invest.", self.texto("#bens"))
-        self.ir_mais("invest")
+        self.assertIn("Quanto cada categoria perde ou valoriza por ano fica em Opções.", self.texto("#bens"))
+        # 1.140.0: o Valor dos bens por ano fica em Configurações › Opções; o Opções do quadro leva até ele
+        self.clicar('#bens [data-ancora="perda-bens"]')
         self.assertEqual(self.conta("#perda-bens"), 1)
+        self.assertEqual(self.js("T.S.ui.maisAba"), "opcoes")
+        self.ir_mais("invest")
+        self.assertEqual(self.conta("#perda-bens"), 0, "saiu de Mais › Invest")
 
     def test_contas_no_cronologia_mostra_quando_foi_usada(self):
         self.abrir_int()
@@ -1248,7 +1252,7 @@ class TestIntegracoes(TelaMais):
         self.abrir_int(bens=BENS)
         self.assertIn("R$ 30.000 em 12 itens do InventarIA no patrimônio.", self.texto("#bens"))
         self.assertTrue(self.visivel('#bens [data-a="bens-atualizar"]'))
-        self.ir_mais("invest")
+        self.ir_mais("config", "opcoes")
         self.assertEqual(self.js("[...document.querySelectorAll('#perda-bens .bens-tx input')].map(i => [i.dataset.bensTaxa, i.value])"),
                          [["moveis", "10"], ["eletronicos", "20"]], "a perda por ano de cada categoria, da que vale mais para a que vale menos")
 
@@ -1256,7 +1260,7 @@ class TestIntegracoes(TelaMais):
         self.abrir_int(base(bancos=BANCOS, investimentos=[INV_CDB], ajustes={"bens": False}), bens=BENS)
         self.assertIn("Os itens do InventarIA entram no patrimônio, ao lado dos investimentos.", self.texto("#bens"))
         self.assertEqual(self.conta('#bens [data-a="bens-atualizar"]'), 0)
-        self.ir_mais("invest")
+        self.ir_mais("config", "opcoes")
         self.assertEqual(self.conta("#perda-bens"), 0, "sem bens, sem a tabela de perda de valor")
         self.ir("investimentos")
         self.assertEqual(self.conta(".inv-ro"), 0, "sem o cartão Bens da casa na Carteira")
@@ -1484,7 +1488,7 @@ class TestDicas(TelaMais):
         self.assertEqual(self.esperar_aviso("Dica"), "Dica dispensada")
 
     def test_mostrar_dispensadas_traz_a_dica_de_volta(self):
-        self.abrir_dicas(base(bancos=BANCOS, recorrencias=[SPOTIFY], ajustes={"dicas_fora": [DICA_SPOTIFY]}), ui={"tab": "mais", "maisTela": "caixa"})
+        self.abrir_dicas(base(bancos=BANCOS, recorrencias=[SPOTIFY], ajustes={"dicas_fora": [DICA_SPOTIFY]}), ui={"tab": "mais", "maisTela": "invest"})
         self.assertEqual(self.texto('[data-a="dicas-voltar"]').strip(), "Mostrar dispensadas (1)")
         self.clicar('[data-a="dicas-voltar"]')
         self.assertEqual(self.dados()["ajustes"]["dicas_fora"], [])
@@ -1533,7 +1537,7 @@ class TestDicas(TelaMais):
         self.assertEqual(self.conta(".card.dicas"), 0)
 
     def test_com_a_ia_desligada_a_dica_de_categoria_continua(self):
-        self.abrir_dicas(base(lancamentos=RESTAURANTES, ajustes={"ia": False}), ui={"tab": "mais", "maisTela": "caixa"}, assinaturas=False)
+        self.abrir_dicas(base(lancamentos=RESTAURANTES, ajustes={"ia": False}), ui={"tab": "mais", "maisTela": "invest"}, assinaturas=False)
         self.assertIn("Com a IA desligada, os planos anuais não são conferidos.", self.texto("#dicas"))
         self.ir("inicio")
         self.assertIn("Restaurantes acima da média", self.texto(".card.dicas"), "não usa IA")
@@ -1813,8 +1817,8 @@ class TestAtalhosParaMais(TelaMais):
         self.esperar()
         return self.js("[T.S.ui.maisTela, T.S.ui.maisAba]")
 
-    def test_dicas_abre_mais_caixa(self):
-        self.assertEqual(self.atalho("dicas"), ["caixa", "aparencia"])
+    def test_dicas_abre_mais_invest(self):  # 1.140.0: as Dicas de economia foram para o Invest, depois das Oportunidades
+        self.assertEqual(self.atalho("dicas"), ["invest", "aparencia"])
         self.assertTrue(self.visivel("#dicas"))
 
     def test_indices_abre_mais_invest(self):
@@ -1833,13 +1837,13 @@ class TestMenuMais(TelaMais):
     """Mais é um menu (como no InventarIA): uma linha por função, cada uma com a sua tela, e Configurações e Sobre por último.
     Numa tela, "‹ Mais" no alto, o Voltar do celular e arrastar para a direita voltam ao menu; Mais fica marcado embaixo."""
 
-    LINHAS = [("Bancos", "Quem tem conta e os cartões."), ("Caixa", "Fixos, categorias e dicas de economia."),
-              ("Invest", "Índices de mercado e oportunidades."), ("Benefícios", "Salas VIP, créditos e vantagens dos seus planos e cartões."),
+    LINHAS = [("Bancos", "Quem tem conta e os cartões."), ("Caixa", "Fixos e categorias."),
+              ("Invest", "Índices de mercado, oportunidades e dicas de economia."), ("Benefícios", "Salas VIP, créditos e vantagens dos seus planos e cartões."),
               ("Relatório de patrimônio", "Para imprimir ou salvar em PDF."),
               ("Configurações", "Integrações, dados, aparência e opções."), ("Sobre", "CorrerIA Code, os apps e o GitHub.")]
     # tela: (título, os quadros que ela tem)
-    TELAS = {"bancos": ("Bancos", ["bancos"]), "caixa": ("Caixa", ["fixos", "categorias", "dicas"]),
-             "invest": ("Invest", ["indices", "oportunidades"]), "beneficios": ("Benefícios", ["beneficios", "metas"]), "config": ("Configurações", ["outros-apps", "bens", "correria", "ia", "memoria-ia", "falar", "uso-ia", "email", "senhas-pdf", "energia", "cotacoes", "sensores"]),
+    TELAS = {"bancos": ("Bancos", ["bancos"]), "caixa": ("Caixa", ["fixos", "categorias"]),
+             "invest": ("Invest", ["indices", "oportunidades", "dicas"]), "beneficios": ("Benefícios", ["beneficios", "metas"]), "config": ("Configurações", ["outros-apps", "bens", "correria", "ia", "memoria-ia", "falar", "uso-ia", "email", "senhas-pdf", "energia", "cotacoes", "sensores"]),
              "sobre": ("Sobre", ["por-que", "os-apps"])}
 
     def no_menu(self):
@@ -1868,10 +1872,11 @@ class TestMenuMais(TelaMais):
         self.assertEqual(self.marcada(), ["mais"])
         self.assertEqual(self.conta('#nav [data-v="mais"] svg circle'), 3, "o ícone de Mais são três pontos")
 
-    def test_com_bens_a_linha_do_invest_fala_da_perda_de_valor(self):
+    def test_com_bens_a_linha_do_invest_fica_igual(self):
+        # 1.140.0: o Valor dos bens por ano foi para Configurações › Opções; a linha do Invest não fala mais dele
         carro = {"id": "carro", "nome": "Carro", "tipo": "bens", "valor": 30000, "data_valor": "2026-11-02", "indexador": "deprecia", "taxa": 15, "categoria_bem": "veiculos"}
         self.abrir(base(bancos=BANCOS, investimentos=[carro]), ui={"tab": "mais"})
-        self.assertEqual(self.linha("#app .menu-row", "Invest"), "Invest Índices, oportunidades e valor dos bens.")
+        self.assertEqual(self.linha("#app .menu-row", "Invest"), "Invest Índices de mercado, oportunidades e dicas de economia.")
 
     def test_cada_linha_abre_a_sua_tela_com_mais_no_alto(self):
         self.abrir(base(bancos=BANCOS))

@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.140.0
+
+- **Valor dos bens por ano** saiu de Mais › Invest e foi para **Mais › Configurações › Opções**, logo depois de Investimentos: é uma configuração. Em Integrações › Bens no InventarIA, **Opções** leva até ele.
+- **Oportunidades** sem a frase «Não é recomendação…» no fim.
+- **Oportunidades**: **Simular com** e o **Alvo** de cada grupo com a mesma largura.
+- **Dicas de economia** saiu de Mais › Caixa e foi para **Mais › Invest**, logo depois das Oportunidades.
+- **Nova despesa**: o **Débito ou Pix** e o **Cartão de crédito** ficam num campo à parte, **Com qual cartão**, embaixo do **Como pagou**. A fatura em que a compra entra aparece nele.
+- **Janelas**: toda escolha tem o título do campo e fecha nele, como nos outros apps. **Tipo** na Nova despesa e na Nova categoria, **Valor** e **De qual conta** no Aplicar, **Atalhos** no Horizonte e no Período. Com dois campos que fecham ou mais, aparece o **Abrir tudo** e o **Fechar tudo** (a Nova categoria agora tem).
+- **Ícones dos campos**: a **Cor** com a paleta, o **Como pagou** com a carteira, a **Situação** com o visto, o **Renova** com a repetição. O lápis fica só no que se escreve (Nome, Descrição, Observação).
+
 ## 1.139.0
 
 - **Benefícios**: o **Novo benefício** fica sempre no fim do cartão, ao lado do **Ler com IA** (antes, só aparecia com a lista vazia).

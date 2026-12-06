@@ -1535,10 +1535,11 @@ input[readonly] { opacity: .8; }
 .op-dobrar { margin-top: 8px; }
 .op-dobrar + .op-grupo { margin-top: 4px; }
 .op-alvo-x { flex: none; width: 32px; height: 32px; display: grid; place-items: center; margin-right: -6px; color: var(--muted); }
-.op-alvo { display: inline-flex; align-items: center; gap: 8px; }
+.op-alvo { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }  /* na linha de baixo também à direita, embaixo do Simular com */
 .op-alvo-t { color: var(--muted); font-size: 14px; }
-.op-alvo .pref.mini { width: auto; min-width: 120px; }
-.op-alvo .pref.mini input { width: 58px; flex: none; }
+/* 1.140.0 (o dono: "deixa os campos com mesmo tamanho"): o Alvo de cada família com a largura do Simular com */
+.op-alvo .pref.mini { width: 150px; }
+.op-alvo .pref.mini input { width: auto; flex: 1 1 auto; min-width: 0; }
 .op-alvo .pref.mini > span { font-size: 13px; }
 .op-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .op-row:last-child { border-bottom: 0; }
@@ -1551,7 +1552,6 @@ input[readonly] { opacity: .8; }
 .op-row.passa .op-v b { color: var(--good); }
 .op-todas { display: block; margin: 8px 0 0; }
 .dica-quando.erro { color: var(--danger); }
-.op-nota { margin: 12px 0 0; }
 .op-hora-l { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }  /* as duas metades iguais: Horário e Testar; A cada e o vazio */
 .op-hora-l > * { min-width: 0; }
 .op-hora-l .btn { justify-content: center; min-width: 0; padding-left: 10px; padding-right: 10px; }

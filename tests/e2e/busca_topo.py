@@ -24,7 +24,7 @@ with sync_playwright() as p:
     ir_mais(pg, 'config', 'integracoes', 600)
     pg.click('[data-a="ajuste"][data-k="ia"]'); pg.wait_for_timeout(800)
     igual(estado(pg)['ajustes'].get('ia'), False, 'Usar IA desligado e salvo')
-    ir_mais(pg, 'caixa', espera=600)
+    ir_mais(pg, 'invest', espera=600)
     igual(pg.locator('#dicas .status').all_inner_texts(), ['Com a IA desligada, os planos anuais não são conferidos.'], 'Dicas: com a IA desligada, planos anuais não são conferidos')
     igual(pg.locator('[data-a="dicas-conferir"]').count(), 0, 'sem o Conferir agora')
     ir_mais(pg, 'config', 'opcoes', 500)

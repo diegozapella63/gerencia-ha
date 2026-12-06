@@ -50,7 +50,7 @@ class TestCartao(TelaOport):
         self.assertEqual(self.js("getComputedStyle(document.querySelector('#oportunidades .td-st .pt')).backgroundColor"),
                          self.js("(() => { const d = document.createElement('i'); d.style.background = 'var(--good)'; document.querySelector('#oportunidades').append(d); "
                                  "const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })()"))
-        self.assertIn("Não é recomendação", self.texto("#oportunidades .op-nota"))
+        self.assertEqual(self.conta("#oportunidades .op-nota"), 0, "1.140.0: sem o «Não é recomendação»")
 
     def test_alvo_marca_o_que_passou_e_fica_guardado(self):
         self.abrir_invest(op_ipca=6.88)
@@ -357,8 +357,31 @@ class TestAvisoNoCelular(TelaOport):
 
     def test_menu_mais_fala_das_oportunidades(self):
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais"})
-        self.assertEqual(self.linha(".menu-row", "Invest"), "Invest Índices de mercado e oportunidades.")
+        self.assertEqual(self.linha(".menu-row", "Invest"), "Invest Índices de mercado, oportunidades e dicas de economia.")
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCamposIguais1140(TelaOport):
+    """1.140.0 (o dono: "deixa os campos com mesmo tamanho"): o Simular com e o Alvo de cada família com a mesma largura,
+    com ou sem alvo (o X dentro do campo), no celular estreito, no de sempre e no computador, sem passar do cartão."""
+    def medir(self):
+        return self.js("""(() => { const card = document.querySelector('#oportunidades').getBoundingClientRect();
+          return [...document.querySelectorAll('#oportunidades .op-sim .pref, #oportunidades .op-alvo .pref')].map(p => {
+            const r = p.getBoundingClientRect(), i = p.querySelector('input');
+            return [Math.round(r.width), r.left >= card.left - 0.5 && r.right <= card.right + 0.5, i.scrollWidth <= i.clientWidth + 1, Math.round(r.right)]; }); })()""")
+
+    def test_mesma_largura(self):
+        for w in (320, 390, 1280):
+            self.pg.set_viewport_size({"width": w, "height": 900})
+            self.addCleanup(lambda: self.pg.set_viewport_size({"width": self.LARGURA, "height": self.ALTURA}))
+            for aj in ({}, {"op_cdi": 105.5, "op_pre": 13.25, "op_ipca": 6.88}):
+                self.abrir_invest(**aj)
+                m = self.medir()
+                self.assertEqual(len(m), 4, "o Simular com e os três alvos")
+                self.assertEqual(len({x[0] for x in m}), 1, f"{w}px {aj}: todos do mesmo tamanho ({m})")
+                self.assertTrue(all(x[1] for x in m), f"{w}px {aj}: nenhum passa do cartão ({m})")
+                self.assertTrue(all(x[2] for x in m), f"{w}px {aj}: o número cabe no campo ({m})")
+                self.assertEqual(len({x[3] for x in m}), 1, f"{w}px {aj}: um embaixo do outro, à direita ({m})")

@@ -382,7 +382,7 @@ FERRAMENTAS = [
                       "debito_global_adicional_para": {"type": "string", "description": "Para quem é o adicional do débito global; vazio tira."},
                       "credito_global_adicional_para": {"type": "string", "description": "Para quem é o adicional do crédito global; vazio tira."}}, ["banco"])},
     {"nome": "depreciacao", "titulo": "Taxa de um tipo de bem", "grava": True,
-     "descricao": "Muda quanto um tipo de bem perde por ano (Mais › Invest › Bens): a taxa em % ao ano, de -50 a 100; negativa valoriza, "
+     "descricao": "Muda quanto um tipo de bem perde por ano (Configurações › Opções › Valor dos bens por ano): a taxa em % ao ano, de -50 a 100; negativa valoriza, "
                   "como um imóvel. Vale para os bens da casa (do InventarIA) e os cadastrados aqui.",
      "entrada": _obj({"categoria": {"type": "string", "description": "O tipo de bem, como Veículos, Eletrônicos ou Imóveis."},
                       "taxa": {"type": "number", "minimum": -50, "maximum": 100}}, ["categoria", "taxa"])},

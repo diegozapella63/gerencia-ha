@@ -43,9 +43,9 @@ with sync_playwright() as p:
     igual(card.split('\n')[:5], ['Bens da mãe', 'R$ 580.000,00', 'Bens · 3 categorias', 'perde 1,9% a.a.', 'De Mãe'], 'cartão: total, 3 categorias, perda média e dono')
     # o "perde ≈ por mês" do cartão soma a perda de cada parte, na taxa dela (como o valor de hoje e a Evolução)
     perto(valores(card)[1], round(60000 * (1 - 0.85 ** (1 / 12)) + 20000 * (1 - 0.9 ** (1 / 12)), 2), 'cartão: perde por mês, somando as partes', tol=0.02)
-    ir_mais(pg, 'invest')
+    ir_mais(pg, 'config', 'opcoes')
     tab = pg.inner_text('#perda-bens')
-    tem(tab, 'Valor dos bens por ano', 'Mais › Invest: a tabela de perda e valorização')
+    tem(tab, 'Valor dos bens por ano', 'Configurações › Opções: a tabela de perda e valorização')
     for nome, v in (('Imóveis', 'R$ 500.000'), ('Veículos', 'R$ 60.000'), ('Móveis', 'R$ 20.000')):
         tem(tab, f'{nome}\n{v}', f'tabela: {nome} com o valor que tem')
     igual([pg.input_value(f'[data-bens-taxa="{k}"]') for k in PARTES], ['0', '15', '10'], 'tabela: as taxas de costume (imóveis 0%)')

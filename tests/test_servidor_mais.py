@@ -880,7 +880,7 @@ class TestRelatorioPdf(unittest.TestCase):
         i = t.index("TV da sala")
         self.assertEqual(t[i + 1:i + 5], ["Eletrônicos", "Sala", "perde 20% a.a.", "02/11/2025"])
         self.assertTrue(t[i + 6].startswith("–R$ "), f"perde por mês: {t[i + 6]}")
-        self.assertIn("Bens: perdem ou ganham por ano a taxa da categoria (Mais › Invest), contada desde a data informada.", t)
+        self.assertIn("Bens: perdem ou ganham por ano a taxa da categoria (Configurações › Opções), contada desde a data informada.", t)
         self.assertEqual(t[t.index("Patrimônio") + 1:t.index("Patrimônio") + 2], ["R$ 150.300,00"])
 
     def test_so_os_meus(self):

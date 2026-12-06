@@ -213,7 +213,7 @@ class TestLinhasFixas(_TelaInvest):
         linhas = self.js(self.LINHAS)
         por = {n: (cima, baixo) for n, cima, baixo in linhas}
         self.assertEqual(por["Trazer de mensagem ou imagem"], (False, True), "a linha que já existia")
-        self.assertEqual(por["seg"], (False, False), "sem outra linha logo embaixo dela")
+        self.assertEqual(por["Tipo"], (False, False), "sem outra linha logo embaixo dela (1.140.0: o Tipo é um campo que fecha)")
         self.assertEqual(por["Descrição"], (False, True), "a linha no fim dos que nunca fecham")
         self.assertEqual(por["Categoria"], (False, False))
         self.assertEqual(por["Observação"], (False, False), "a Observação abre no botão dela: não é um campo fixo")

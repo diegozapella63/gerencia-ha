@@ -44,7 +44,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.139.0"
+VERSAO = "1.140.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -737,7 +737,7 @@ def notas_relatorio(r):
     if r["secoes"]:
         notas.append("Por mês, em 1 ano e em 5 anos: com as taxas de hoje, sem novos aportes e reaplicando o que vence.")
     if r["tem_bens"]:
-        notas.append("Bens: perdem ou ganham por ano a taxa da categoria (Mais › Invest), contada desde a data informada.")
+        notas.append("Bens: perdem ou ganham por ano a taxa da categoria (Configurações › Opções), contada desde a data informada.")
     return notas + [r["rodape"]]
 
 
@@ -3785,7 +3785,7 @@ def integracao_ligada(d=None):
 
 
 def depreciacao(d):
-    """A perda de valor por ano, em %, de cada categoria do InventarIA (Mais › Invest › Bens da casa; negativa: valoriza),
+    """A perda de valor por ano, em %, de cada categoria do InventarIA (Configurações › Opções › Valor dos bens por ano; negativa: valoriza),
     no integracao.json: com a opção de lá, o InventarIA mostra o valor de hoje com a mesma conta (bens.valor_hoje).
     Com Bens da casa desligado, nada."""
     return None if d.get("ajustes", {}).get("bens") is False else bens.taxas(d.get("ajustes"))

@@ -1541,10 +1541,11 @@ input[readonly] { opacity: .8; }
 .op-dobrar { margin-top: 8px; }
 .op-dobrar + .op-grupo { margin-top: 4px; }
 .op-alvo-x { flex: none; width: 32px; height: 32px; display: grid; place-items: center; margin-right: -6px; color: var(--muted); }
-.op-alvo { display: inline-flex; align-items: center; gap: 8px; }
+.op-alvo { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }  /* na linha de baixo também à direita, embaixo do Simular com */
 .op-alvo-t { color: var(--muted); font-size: 14px; }
-.op-alvo .pref.mini { width: auto; min-width: 120px; }
-.op-alvo .pref.mini input { width: 58px; flex: none; }
+/* 1.140.0 (o dono: "deixa os campos com mesmo tamanho"): o Alvo de cada família com a largura do Simular com */
+.op-alvo .pref.mini { width: 150px; }
+.op-alvo .pref.mini input { width: auto; flex: 1 1 auto; min-width: 0; }
 .op-alvo .pref.mini > span { font-size: 13px; }
 .op-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .op-row:last-child { border-bottom: 0; }
@@ -1557,7 +1558,6 @@ input[readonly] { opacity: .8; }
 .op-row.passa .op-v b { color: var(--good); }
 .op-todas { display: block; margin: 8px 0 0; }
 .dica-quando.erro { color: var(--danger); }
-.op-nota { margin: 12px 0 0; }
 .op-hora-l { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }  /* as duas metades iguais: Horário e Testar; A cada e o vazio */
 .op-hora-l > * { min-width: 0; }
 .op-hora-l .btn { justify-content: center; min-width: 0; padding-left: 10px; padding-right: 10px; }
@@ -2971,7 +2971,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.139.0';
+const VERSAO = '1.140.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -3030,7 +3030,7 @@ const IDX = [
   { id: 'parado', nome: 'Sem rendimento' },
   { id: 'deprecia', nome: 'Perde valor', oculto: true },
 ];
-// perda de valor por ano dos bens, por categoria (as mesmas do InventarIA, e Veículos); muda em Mais › Invest
+// perda de valor por ano dos bens, por categoria (as mesmas do InventarIA, e Veículos); muda em Configurações › Opções
 const BENS_CATS = [['imoveis', 'Imóveis', 0], ['veiculos', 'Veículos', 15], ['eletronicos', 'Eletrônicos', 20], ['moveis', 'Móveis', 10], ['decoracao', 'Decoração e arte', 5],
   ['colecao', 'Colecionáveis', 0], ['cozinha', 'Cozinha e bar', 10], ['texteis', 'Tapetes e têxteis', 15], ['plantas', 'Plantas', 0], ['livros', 'Livros e jogos', 5],
   ['pets', 'Pets', 15], ['saude', 'Saúde', 10], ['vestuario', 'Roupas e calçados', 25], ['utilidades', 'Utilidades', 10], ['outros', 'Outros', 10]];
@@ -4407,9 +4407,8 @@ function abrirHorizonte() {
   const pre = [3, 15, 20, 25, 30, 40];
   abrirFolha(() => ({
     titulo: 'Horizonte da projeção',
-    corpo: `<p class="ajuda" style="margin:0 0 12px">De 1 a ${HZ_MAX} anos.</p>
-      <div class="chips c3">${pre.map(a => `<button class="chip${S.ui.gAnos === a ? ' on' : ''}" data-a="g-anos-pre" data-v="${a}">${ic('calendar', 'ic-s')}${a} anos</button>`).join('')}</div>
-      <div class="campo"><label class="lbl" for="hz-anos">Anos</label><input id="hz-anos" class="inp" type="number" inputmode="numeric" min="1" max="${HZ_MAX}" step="1" value="${HZ_FIXOS.includes(S.ui.gAnos) ? 20 : S.ui.gAnos}"></div>`,
+    corpo: `<div class="campo"><div class="lbl">Atalhos</div><div class="chips c3" style="margin:0">${pre.map(a => `<button class="chip${S.ui.gAnos === a ? ' on' : ''}" data-a="g-anos-pre" data-v="${a}">${ic('calendar', 'ic-s')}${a} anos</button>`).join('')}</div></div>
+      <div class="campo"><label class="lbl" for="hz-anos">Anos</label><input id="hz-anos" class="inp" type="number" inputmode="numeric" min="1" max="${HZ_MAX}" step="1" value="${HZ_FIXOS.includes(S.ui.gAnos) ? 20 : S.ui.gAnos}"><div class="ajuda">De 1 a ${HZ_MAX} anos.</div></div>`,
     pe: `<button class="btn pri larga" data-a="g-anos-ok">${ic('trend')}Ver a projeção</button>`,
   }));
 }
@@ -5319,7 +5318,7 @@ function abrirPeriodo() {
   abrirFolha(() => ({
     titulo: 'Período do fluxo',
     corpo: `<p class="ajuda" style="margin:0 0 12px">Para trás conta o mês atual. Até ${PER_MAX} de cada lado.</p>
-      <div class="chips c3">${pre.map(([a, f]) => `<button class="chip${S.ui.cxPeriodo === 'outro' && a === a0 && f === f0 ? ' on' : ''}" data-a="cx-per-pre" data-v="${a},${f}">${ic('calendar', 'ic-s')}${rotPeriodo(a, f)}</button>`).join('')}</div>
+      <div class="campo"><div class="lbl">Atalhos</div><div class="chips c3" style="margin:0">${pre.map(([a, f]) => `<button class="chip${S.ui.cxPeriodo === 'outro' && a === a0 && f === f0 ? ' on' : ''}" data-a="cx-per-pre" data-v="${a},${f}">${ic('calendar', 'ic-s')}${rotPeriodo(a, f)}</button>`).join('')}</div></div>
       <div class="campos-2">
         <div class="campo"><label class="lbl" for="per-atras">Meses para trás</label><input id="per-atras" class="inp" type="number" inputmode="numeric" min="0" max="${PER_MAX}" step="1" value="${a0}"></div>
         <div class="campo"><label class="lbl" for="per-frente">Meses à frente</label><input id="per-frente" class="inp" type="number" inputmode="numeric" min="0" max="${PER_MAX}" step="1" value="${f0}"></div>
@@ -5649,9 +5648,10 @@ function montarFormLanc() {
   let c = '';
   if (!f.id && !f.ajuste && !f.aporte) c += tilesIA('caixa');
   if (!f.id) {
-    c += `<div class="seg tipo-seg"><button class="${!rec && !apo ? 'on sai-on' : ''}" data-a="lf-tipo" data-v="despesa">${ic('minus', 'ic-s')}Despesa</button>
+    // 1.140.0 (o dono: "revisar o gerencia pois parece que você não aplicou os padrões"): toda escolha num campo com título
+    c += `<div class="campo"><div class="lbl">Tipo</div><div class="seg tipo-seg" style="margin:0"><button class="${!rec && !apo ? 'on sai-on' : ''}" data-a="lf-tipo" data-v="despesa">${ic('minus', 'ic-s')}Despesa</button>
       <button class="${rec ? 'on ent-on' : ''}" data-a="lf-tipo" data-v="receita">${ic('plus', 'ic-s')}Recebimento</button>
-      <button class="${apo ? 'on apo-on' : ''}" data-a="lf-tipo" data-v="aporte">${ic('wallet', 'ic-s')}Aporte</button></div>`;
+      <button class="${apo ? 'on apo-on' : ''}" data-a="lf-tipo" data-v="aporte">${ic('wallet', 'ic-s')}Aporte</button></div></div>`;
     if (apo) c += `<div class="aviso-fixo">${ic('wallet', 'ic-s')}<span>${f.repete === 'mensal' || f.repete === 'anual' ? 'Entra no aporte por mês da projeção.' : 'Para entrar na projeção, escolha Todo mês.'}</span></div>`;
   }
   const anualR = r && r.freq === 'anual';
@@ -5695,13 +5695,14 @@ function montarFormLanc() {
   if (!vinc) {
   c += `<div class="campo"><div class="lbl">${rec ? 'Onde entrou' : apo ? 'De onde sai' : 'Como pagou'}</div><div class="chips" style="margin:0">
     <button class="chip${!f.conta ? ' on' : ''}" data-a="lf-conta" data-v="">${ic('x', 'ic-s')}Sem conta</button>
-    ${contas().map(k => `<button class="chip${f.conta === k.id ? ' on' : ''}" data-a="lf-conta" data-v="${k.id}" style="--c:${corOk(k.cor) || '#B5B9C2'}"><span class="bol"></span>${esc(nomeConta(k))}</button>`).join('')}</div>`;
+    ${contas().map(k => `<button class="chip${f.conta === k.id ? ' on' : ''}" data-a="lf-conta" data-v="${k.id}" style="--c:${corOk(k.cor) || '#B5B9C2'}"><span class="bol"></span>${esc(nomeConta(k))}</button>`).join('')}</div></div>`;
+  // 1.140.0 (o dono: "cadê o separador com qual cartão?"): o débito ou o cartão num campo à parte, com o título
   if (!rec && !apo && conta?.cartao) {
-    c += `<div class="seg mini" style="margin:10px 0 0"><button class="${!f.cartao ? 'on' : ''}" data-a="lf-cartao" data-v="">${ic('wallet', 'ic-s')}${semCartao(conta)}</button>
+    c += `<div class="campo lf-cartao-campo"><div class="lbl">Com qual cartão</div><div class="seg mini" style="margin:0"><button class="${!f.cartao ? 'on' : ''}" data-a="lf-cartao" data-v="">${ic('wallet', 'ic-s')}${semCartao(conta)}</button>
       <button class="${f.cartao ? 'on' : ''}" data-a="lf-cartao" data-v="1">${ic('card', 'ic-s')}Cartão de crédito</button></div>`;
     if (noCartao) c += `<div class="ajuda">Entra na fatura que vence em <b>${fData(pData(dc))}</b> (fecha dia ${conta.fechamento}, vence dia ${conta.vencimento}).</div>`;
+    c += `</div>`;
   }
-  c += `</div>`;
   }
   if (!f.id) {
     c += `<div class="campo"><div class="lbl">Repetir</div><div class="seg mini" style="margin:0">
@@ -5972,7 +5973,7 @@ function abrirCategoria(id, tipo) {
     const n = FC.id ? S.d.lancamentos.filter(l => l.categoria === FC.id).length + S.d.recorrencias.filter(r => r.categoria === FC.id).length : 0;
     return {
       titulo: FC.id ? 'Editar categoria' : 'Nova categoria',
-      corpo: `${FC.id ? '' : `<div class="seg"><button class="${FC.tipo === 'despesa' ? 'on' : ''}" data-a="cat-tipo" data-v="despesa">${ic('minus')}Gasto</button><button class="${FC.tipo === 'receita' ? 'on' : ''}" data-a="cat-tipo" data-v="receita">${ic('plus')}Recebimento</button></div>`}
+      corpo: `${FC.id ? '' : `<div class="campo"><div class="lbl">Tipo</div><div class="seg" style="margin:0"><button class="${FC.tipo === 'despesa' ? 'on' : ''}" data-a="cat-tipo" data-v="despesa">${ic('minus')}Gasto</button><button class="${FC.tipo === 'receita' ? 'on' : ''}" data-a="cat-tipo" data-v="receita">${ic('plus')}Recebimento</button></div></div>`}
         <div class="campo"><label for="cat-nome">Nome</label><textarea id="cat-nome" rows="1" class="inp grow${FC.erro ? ' erro' : ''}" data-fc="nome" aria-required="true" placeholder="${FC.tipo === 'despesa' ? 'Ex.: Farmácia, Viagens' : 'Ex.: Aluguel recebido'}" autocomplete="off">${esc(FC.nome)}</textarea>${FC.erro ? `<div class="msg-erro">${FC.erro}</div>` : ''}</div>
         <div class="campo dobra-c" data-dobra="cat-cor"><div class="lbl">Cor<span class="fl-val cor-val" style="--c:${FC.cor}" aria-hidden="true"></span></div><div class="cores p">${PALETA.map(cr => `<button class="cor${corNaPaleta(FC.cor) === cr ? ' on' : ''}" style="--c:${cr}" data-a="cat-cor" data-v="${cr}" aria-label="Cor ${nomeCor(cr)}">${corNaPaleta(FC.cor) === cr ? ic('check', 'ic-s') : ''}</button>`).join('')}</div></div>
         ${n ? `<p style="color:var(--muted);margin:0">${plural(n, 'lançamento usa', 'lançamentos usam')} esta categoria.</p>` : ''}`,
@@ -7270,6 +7271,7 @@ function cardDicas() {
     ${subs.length > 3 ? `<button class="link" data-a="tab" data-v="mais" data-ancora="dicas">${ic('chev', 'ic-s')}Ver as ${subs.length} dicas</button>` : ''}</div>`;
 }
 
+// 1.140.0 (o dono: "dicas de economia tira do caixa e manda para oportunidades"): em Mais › Invest, depois das Oportunidades
 function cardDicasMais() {
   const st = S.dicas;
   const catalogo = (st && st.catalogo) || ['Home Assistant Cloud', 'Claude', 'Spotify', 'Microsoft 365', 'Deezer'];
@@ -8391,7 +8393,7 @@ function telaMais() {
     '<button type="button" class="dobrar-tudo" data-cabecas=".card > .mais-head" data-escopo=".mais-painel" hidden></button>') + corpo;
   return `${cabecalho(MAIS_TELAS[tela], '', status, true)}${corpo}`;
 }
-const BUSCA_MAIS = { bancos: 'Procurar nos bancos', caixa: 'Procurar nos fixos, categorias e dicas', invest: 'Procurar nos índices e oportunidades', beneficios: 'Procurar nos benefícios' };
+const BUSCA_MAIS = { bancos: 'Procurar nos bancos', caixa: 'Procurar nos fixos e categorias', invest: 'Procurar nos índices, oportunidades e dicas', beneficios: 'Procurar nos benefícios' };
 // o que a busca de uma tela do Mais esconde: a linha que não casa; o grupo e o cartão sem nenhuma (o título do cartão casando,
 // o cartão fica inteiro)
 const LINHAS_BUSCA = '.banco-row, .ben-row, .idx-row, .ass-row, .op, .bens-tx, .chip[data-a="categoria"], .chip[data-a="banco-sug"], .linha-sw';
@@ -8413,8 +8415,8 @@ function buscaNasLinhas(q) {
 function menuMais() {
   const linhas = [
     ['bancos', 'bank', 'Bancos', 'Quem tem conta e os cartões.'],
-    ['caixa', 'fluxo', 'Caixa', 'Fixos, categorias e dicas de economia.'],
-    ['invest', 'trend', 'Invest', cardPerdaBens() ? 'Índices, oportunidades e valor dos bens.' : 'Índices de mercado e oportunidades.'],
+    ['caixa', 'fluxo', 'Caixa', 'Fixos e categorias.'],
+    ['invest', 'trend', 'Invest', 'Índices de mercado, oportunidades e dicas de economia.'],
     ['beneficios', 'gift', 'Benefícios', 'Salas VIP, créditos e vantagens dos seus planos e cartões.'],
     ['relatorio', 'file', 'Relatório de patrimônio', 'Para imprimir ou salvar em PDF.'],
     ['config', 'sliders', 'Configurações', 'Integrações, dados, aparência e opções.'],
@@ -8482,7 +8484,7 @@ function maisBancos() {
 function maisCaixa() {
   const fixos = cardFixos();
   return (fixos || `<section class="card" id="fixos">${maisCab('repeat', 'Fixos')}${maisLead('Ao lançar, escolha Repetir: Todo mês ou Todo ano.')}
-    <button class="btn out" data-a="lanc-novo" data-v="despesa">${ic('plus')}Lançar um fixo</button></section>`) + cardCategorias() + cardDicasMais();
+    <button class="btn out" data-a="lanc-novo" data-v="despesa">${ic('plus')}Lançar um fixo</button></section>`) + cardCategorias();
 }
 
 /* --------- Invest: índices de mercado */
@@ -8498,9 +8500,10 @@ function maisInvest() {
     ${[['cdi', 'CDI', 'Taxa DI, ao ano'], ['selic', 'Selic', 'Meta do Copom, ao ano'], ['ipca', 'IPCA', 'Inflação dos últimos 12 meses'], ['tr', 'TR', 'Taxa referencial, ao mês (poupança)']].map(([k, n, s]) =>
       `<button class="idx-row" data-a="indice" data-v="${k}"><div><b>${n}</b><span>${s}</span></div><span class="vl">${pct(+I[k] || 0)}%</span>${ic('chev', 'chev')}</button>`).join('')}
     <div class="status ${st[0]}">${st[1]}</div>
-    <button class="btn out" data-a="indices-atualizar" style="margin-top:6px">${ic('refresh')}Atualizar agora</button></section>${cardOportunidades()}${cardPerdaBens()}`;
+    <button class="btn out" data-a="indices-atualizar" style="margin-top:6px">${ic('refresh')}Atualizar agora</button></section>${cardOportunidades()}${cardDicasMais()}`;
 }
-// perda de valor por ano, por categoria: vale para os bens do InventarIA e para os investimentos do tipo Bens (de terceiros, um carro…)
+// perda de valor por ano, por categoria: vale para os bens do InventarIA e para os investimentos do tipo Bens (de terceiros, um carro…);
+// 1.140.0 (o dono: "isso é config, manda lá para config"): em Configurações › Opções, depois de Investimentos
 function cardPerdaBens() {
   const catsInv = i => i.partes && i.partes.length ? i.partes.map(p => p.categoria) : [i.categoria_bem || 'outros'];
   const usadas = new Set([...S.d.investimentos.filter(i => i.tipo === 'bens').flatMap(catsInv),
@@ -8673,8 +8676,7 @@ function cardOportunidades() {
     if (sem.length) h += `<p class="dica-quando op-sem">${ic('bank', 'ic ic-s')}<span>Sem página de ofertas: ${sem.map(b => `<button class="link-in" data-a="banco" data-id="${esc(b.id)}">${esc(b.nome)}</button>`).join(', ')}.</span></p>`;
     if (!paginas.length && !sem.length) h += `<p class="dica-quando op-bancos">${ic('bank', 'ic ic-s')}<span>As ofertas vêm dos seus bancos (Mais › Bancos).</span></p>`;
   }
-  h += `<button class="btn out" data-a="op-conferir"${O && O.conferindo ? ' disabled' : ''}>${ic('refresh')}${O && O.conferindo ? 'Conferindo…' : 'Conferir agora'}</button>
-    <p class="nota op-nota">Não é recomendação: confira prazo, liquidez e garantia (FGC até R$ 250 mil por banco).</p>`;
+  h += `<button class="btn out" data-a="op-conferir"${O && O.conferindo ? ' disabled' : ''}>${ic('refresh')}${O && O.conferindo ? 'Conferindo…' : 'Conferir agora'}</button>`;
   return h + '</section>';
 }
 // o aviso no celular (como o aviso de prazos do ResolvIA): o horário, Testar ao lado e quem recebe
@@ -9755,6 +9757,7 @@ function maisOpcoes() {
     <section class="card" id="op-invest">${maisCab('wallet', 'Investimentos')}
       ${linhaChave('corrigir', a.corrigir !== false, 'Corrigir valores pelo rendimento', 'Estima o valor de hoje desde o último informado. Renda variável não muda.')}
       ${linhaChaveIdx(S.d.indices)}</section>
+    ${cardPerdaBens()}
     ${opcoesOport()}
     ${opcoesAtalho()}`;
 }
@@ -9904,7 +9907,9 @@ if (window.__selectSheet) window.__selectSheet.icon = sel => {
 };
 // 1.72.0: o título de cada campo de uma janela (e de Mais) com o ícone pequeno antes, pelas palavras dele, quando o
 // campo ainda não traz o seu (o padrão da família: todo título de linha com ícone)
-const ICONE_CAMPO = [[/^fotos/i, 'image'], [/^o que é/i, 'info'], [/senha/i, 'lock'], [/milhas/i, 'plane'], [/taxa|%|índice/i, 'percent'], [/página|endereço|link|^site/i, 'external-link'],
+const ICONE_CAMPO = [[/^cor\b/i, 'palette'], [/como pagou|onde entrou|de onde sai|^no caixa/i, 'wallet'], [/^situação/i, 'check'],
+  [/^atalhos/i, 'zap'], [/ganha/i, 'gift'], [/investi/i, 'trend'], [/de onde v/i, 'bank'], [/a partir de|vale até/i, 'calendar'],
+  [/^renova/i, 'repeat'], [/^imagens/i, 'image'], [/^como\b(?!\s+(é|pagou))/i, 'blocks'], [/^fotos/i, 'image'], [/^o que é/i, 'info'], [/senha/i, 'lock'], [/milhas/i, 'plane'], [/taxa|%|índice/i, 'percent'], [/página|endereço|link|^site/i, 'external-link'],
   [/cole|mensagem/i, 'clipboard-paste'], [/valor|quanto|r\$|rendimento|cobrança|saldo|limite|preço|moeda/i, 'wallet'],
   [/meses|anos|data|vence|venc|fecha|dia\b|quando|período/i, 'calendar'], [/hora/i, 'clock'], [/banco|conta\b/i, 'bank'],
   [/cartão|cartões|como é pago|fatura/i, 'card'], [/fixo|repet|parcela|assinatura/i, 'repeat'], [/de quem|pessoa|titular|quem/i, 'user'],
@@ -10176,8 +10181,8 @@ function montarAplicar() {
   return {
     titulo: `Aplicar em ${esc(inv.nome)}`,
     // às vezes só se sabe o total novo (o app do banco mostra o saldo): o aporte é a diferença para o valor de hoje
-    corpo: `<div class="seg ap-modo" style="margin-bottom:14px"><button class="${a.modo !== 'total' ? 'on' : ''}" data-a="ap-modo" data-v="aplicou">${ic('wallet')}Quanto apliquei</button>
-        <button class="${a.modo === 'total' ? 'on' : ''}" data-a="ap-modo" data-v="total">${ic('chart')}Quanto tem agora</button></div>
+    corpo: `<div class="campo"><div class="lbl">Valor</div><div class="seg ap-modo" style="margin:0"><button class="${a.modo !== 'total' ? 'on' : ''}" data-a="ap-modo" data-v="aplicou">${ic('wallet')}Quanto apliquei</button>
+        <button class="${a.modo === 'total' ? 'on' : ''}" data-a="ap-modo" data-v="total">${ic('chart')}Quanto tem agora</button></div></div>
       <div class="campo"><label for="ap-v">${a.modo === 'total' ? 'Quanto tem agora, no total' : 'Quanto você aplicou'}</label><div class="pref grande${a.erro ? ' erro' : ''}"><span>R$</span><input id="ap-v" data-ap="${a.modo === 'total' ? 'total' : 'valor'}" aria-required="true" inputmode="numeric" value="${a.modo === 'total' ? (a.total ? NF2.format(a.total) : '') : (a.valor ? NF2.format(a.valor) : '')}" placeholder="0,00"></div>
         ${a.erro ? `<div class="msg-erro">${esc(a.erro)}</div>` : ''}
         <div class="ajuda" id="ap-ajuda">${aplicarAjuda(atual)}</div></div>
@@ -10186,7 +10191,7 @@ function montarAplicar() {
         ${pend.map(l => chip(l.id, `Baixa no ${esc(l.descricao.toLowerCase().startsWith('aporte') ? 'aporte' : l.descricao)} de ${MESES_LONGOS[+String(l.competencia || l.data).slice(5, 7) - 1]} (${brl(+l.valor || 0, 0)})`)).join('')}
         ${chip('novo', pend.length ? 'Lançar à parte' : 'Lançar como aporte')}${chip('nenhum', 'Não lançar')}</div>
         ${pl ? `<div class="ajuda">Sai de ${esc(nomeConta(contaDe(pl.conta)) || 'sem conta')}.</div>` : inv.titular === 'terceiros' && a.destino === 'nenhum' ? '<div class="ajuda">Dinheiro de terceiros não mexe no caixa.</div>' : ''}
-        ${a.destino === 'novo' ? `<div class="chips" style="margin:10px 0 0">${contas().map(k => `<button class="chip${a.conta === k.id ? ' on' : ''}" data-a="ap-conta" data-v="${k.id}" style="--c:${corOk(k.cor) || '#B5B9C2'}"><span class="bol"></span>${esc(nomeConta(k))}</button>`).join('')}</div>` : ''}</div>`,
+        </div>${a.destino === 'novo' ? `<div class="campo ap-conta-campo"><div class="lbl">De qual conta</div><div class="chips" style="margin:0">${contas().map(k => `<button class="chip${a.conta === k.id ? ' on' : ''}" data-a="ap-conta" data-v="${k.id}" style="--c:${corOk(k.cor) || '#B5B9C2'}"><span class="bol"></span>${esc(nomeConta(k))}</button>`).join('')}</div></div>` : ''}`,
     pe: `<button class="btn pri" data-a="ap-ok">${ic('check')}Aplicar${a.valor ? ' ' + brl(a.valor, 0) : ''}</button>`,
   };
 }
@@ -10310,13 +10315,13 @@ function camposBens(f) {
     const soma = Object.values(f.partes || {}).reduce((a, v) => a + (+v || 0), 0);
     return `<div class="campo"><div class="lbl">Valor por categoria</div><div class="bens-partes">${catsBens().map(([k, n]) =>
       `<label class="bens-tx"><span>${esc(n)}<small>${rotPerda(taxaBem(k))}</small></span><span class="pref mini larga"><span>R$</span><input data-fparte="${k}" inputmode="numeric" value="${f.partes && f.partes[k] ? NF2.format(f.partes[k]) : ''}" placeholder="0,00" aria-label="Valor em ${esc(n)}"></span></label>`).join('')}</div>
-      <div class="ajuda" id="partes-soma">Total: <b>${brl(soma)}</b>. As taxas ficam em Mais › Invest.</div>
+      <div class="ajuda" id="partes-soma">Total: <b>${brl(soma)}</b>. As taxas ficam em Configurações › Opções.</div>
       <button type="button" class="link" data-a="f-dividir" data-v="">${ic('layers', 'ic-s')}Usar uma categoria só</button></div>`;
   }
   const cs = catsBens(), extra = f.categoria_bem && !cs.some(c => c[0] === f.categoria_bem) ? [[f.categoria_bem, nomeCatBem(f.categoria_bem)]] : [];
   return `<div class="campo"><div class="lbl">Categoria</div><div class="chips" style="margin:0">${[...cs, ...extra].map(([k, n]) =>
       `<button class="chip${(f.categoria_bem || 'outros') === k ? ' on' : ''}" data-a="f-set" data-k="categoria_bem" data-v="${k}">${ic('sofa', 'ic-s')}${n}</button>`).join('')}</div>
-      <div class="ajuda">${rotPerda(taxaBem(f.categoria_bem || 'outros'))}. As taxas ficam em Mais › Invest.</div>
+      <div class="ajuda">${rotPerda(taxaBem(f.categoria_bem || 'outros'))}. As taxas ficam em Configurações › Opções.</div>
       <button type="button" class="link" data-a="f-dividir" data-v="1">${ic('layers', 'ic-s')}Separar o valor por categoria</button></div>`;
 }
 
@@ -10446,7 +10451,7 @@ function salvarInvestimento(eOutro) {
     nome: (f.nome || '').trim() || `${tipoDe(f.tipo).nome}${nomeBanco && f.tipo !== 'dinheiro' && f.tipo !== 'bens' ? ' ' + nomeBanco : ''}`,
     banco: f.tipo === 'dinheiro' || f.tipo === 'bens' ? '' : f.banco || '', conta: f.tipo === 'dinheiro' || f.tipo === 'bens' || !f.banco ? '' : contaDoInvest(f, bancos), tipo: f.tipo, valor: Math.round(f.valor * 100) / 100, data_valor: f.data_valor || iso(hoje()),
     indexador: f.indexador, taxa: ix.taxa ? +f.taxa : 0, liquidez: f.liquidez, vencimento: f.vencimento || null,
-    // bens: a taxa vem da tabela de perda por categoria (Mais › Invest)
+    // bens: a taxa vem da tabela de perda por categoria (Configurações › Opções)
     ...(f.tipo === 'bens' ? { indexador: 'deprecia', taxa: taxaBem(f.categoria_bem || 'outros'), categoria_bem: f.categoria_bem || 'outros', liquidez: 'diaria', vencimento: null } : {}),
     ...(f.tipo === 'bens' && f.dividir ? (() => {
       const partes = Object.keys(f.partes || {}).filter(k => +f.partes[k] > 0).map(k => ({ categoria: k, valor: round2(+f.partes[k]), taxa: taxaBem(k) }));
@@ -10854,7 +10859,7 @@ function marcarTela() {
   } catch (e) { /* ok */ }
 }
 // um atalho para um quadro de Mais (Índices, Dicas...) abre a tela (e a aba de Configurações) onde ele está
-const MAIS_ANCORA = { indices: ['invest'], oportunidades: ['invest'], 'op-oport': ['config', 'opcoes'], 'perda-bens': ['invest'], dicas: ['caixa'], fixos: ['caixa'], ia: ['config', 'integracoes'], bens: ['config', 'integracoes'] };
+const MAIS_ANCORA = { indices: ['invest'], oportunidades: ['invest'], 'op-oport': ['config', 'opcoes'], 'perda-bens': ['config', 'opcoes'], dicas: ['invest'], fixos: ['caixa'], ia: ['config', 'integracoes'], bens: ['config', 'integracoes'] };
 function irPara(tab, ancora, tela = '') {
   const de = S.ui.tab, antes = maisTela();
   S.ui.tab = tab;
@@ -11409,7 +11414,7 @@ document.addEventListener('input', ev => {
     el.value = dig ? NF2.format(v) : '';
     F.valor = round2(Object.values(F.partes).reduce((a, x) => a + (+x || 0), 0)); delete F.erros.valor;
     const vi = $('[data-f="valor"]'); if (vi) vi.value = F.valor ? NF2.format(F.valor) : '';
-    const ps = $('#partes-soma'); if (ps) ps.innerHTML = `Total: <b>${brl(F.valor)}</b>. As taxas ficam em Mais › Invest.`;
+    const ps = $('#partes-soma'); if (ps) ps.innerHTML = `Total: <b>${brl(F.valor)}</b>. As taxas ficam em Configurações › Opções.`;
     return;
   }
   if (el.dataset.f && F) {
@@ -11746,8 +11751,8 @@ function cardBens(a) {
   if (!b) return h + `<div class="status manual">Procurando o InventarIA…</div></section>`;
   if (!b.ok) return h + `<div class="status manual">${esc(b.motivo || 'O InventarIA não respondeu.')}</div>
     <button class="btn out" data-a="bens-atualizar">${ic('refresh')}Tentar de novo</button></section>`;
-  // sem itens com valor no InventarIA, Mais › Invest não tem as categorias dele
-  h += `${bensOn() ? '<p class="nota" style="margin:0 0 12px">Quanto cada categoria perde ou valoriza por ano fica em Mais › Invest.</p>' : ''}
+  // sem itens com valor no InventarIA, o Valor dos bens por ano (Configurações › Opções) não tem as categorias dele
+  h += `${bensOn() ? '<p class="nota" style="margin:0 0 12px">Quanto cada categoria perde ou valoriza por ano fica em <button class="link-in" data-a="tab" data-v="mais" data-ancora="perda-bens">Opções</button>.</p>' : ''}
     <button class="btn out" data-a="bens-atualizar">${ic('refresh')}Atualizar do InventarIA</button></section>`;
   return h;
 }
@@ -11763,7 +11768,7 @@ function montarBens() {
       <button class="link" data-a="bens-evolucao" style="margin:0 0 6px">${ic('chart', 'ic-s')}Ver na Evolução</button>
       <h3 class="ia-sec">Por categoria</h3>${b.categorias.map(c => linha(c.nome, `${plural(c.n, 'item', 'itens')} · ${c.taxa > 0 ? `−${pct(c.taxa)}% ao ano` : c.taxa < 0 ? `+${pct(-c.taxa)}% ao ano` : 'mantém o valor'}`, c.hoje)).join('')}
       <h3 class="ia-sec">Por cômodo</h3>${b.comodos.map(c => linha(c.nome, plural(c.n, 'item', 'itens'), c.hoje)).join('')}
-      <p class="nota">Pelo valor de cada item no InventarIA, com o que a categoria perde ou valoriza por ano desde a data desse valor. As taxas ficam em Mais › Invest.</p>`,
+      <p class="nota">Pelo valor de cada item no InventarIA, com o que a categoria perde ou valoriza por ano desde a data desse valor. As taxas ficam em Configurações › Opções.</p>`,
     pe: `<button class="btn" data-a="fechar">${ic('x')}Fechar</button><button class="btn pri" data-a="bens-atualizar">${ic('refresh', 'ic-s')}Atualizar</button>`,
   };
 }

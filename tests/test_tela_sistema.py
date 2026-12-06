@@ -947,7 +947,7 @@ class TestPrevia(TelaSistema):
     def test_conferir_dicas_agora_na_previa(self):
         spotify = {"id": "r-spot", "tipo": "despesa", "descricao": "Spotify", "valor": 23.9, "dia": 22, "inicio": "2026-01", "conta": "k-ana", "cartao": True,
                    "categoria": "c-assinaturas"}
-        self.abrir(base(bancos=BANCOS, recorrencias=[spotify]), ui={"tab": "mais", "maisTela": "caixa"})
+        self.abrir(base(bancos=BANCOS, recorrencias=[spotify]), ui={"tab": "mais", "maisTela": "invest"})
         self.js("T.carregarDicas()")
         self.esperar()
         self.clicar('#dicas [data-a="dicas-conferir"]')
@@ -1502,7 +1502,7 @@ class TestOpcoes(TelaSistema):
         self.assertEqual(self.pg.get_attribute('#op-inicio [data-k="dicas"]', "aria-checked"), "false")
         self.ir("inicio")
         self.assertEqual(self.conta(".card.dicas"), 0)
-        self.ir_mais("caixa")
+        self.ir_mais("invest")
         self.assertEqual(self.limpo("#dicas .status"), "Desligadas em Mais › Configurações › Opções.")
         self.ir_mais("config", "opcoes")
         self.chave("dicas")
@@ -1608,13 +1608,13 @@ class TestBens(TelaSistema):
         self.esperar()
 
     def test_perda_de_valor_lista_as_categorias_pelo_valor(self):
-        self.abrir(base(investimentos=[CARRO, PRAIA]), ui={"tab": "mais", "maisTela": "invest"}, bens=BENS)
+        self.abrir(base(investimentos=[CARRO, PRAIA]), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"}, bens=BENS)
         linhas = self.js("[...document.querySelectorAll('#perda-bens .bens-tx')].map(l => [l.querySelector('span').innerText.replace(/\\s+/g, ' '), l.querySelector('input').value])")
         self.assertEqual(linhas, [["Veículos R$ 40.000", "15"], ["Móveis R$ 26.000", "10"], ["Eletrônicos R$ 14.000", "20"]],
                          "o carro, os móveis (8 mil daqui e 18 mil do InventarIA) e os eletrônicos (2 mil e 12 mil)")
 
     def test_mudar_a_perda_salva_e_vale_para_os_bens_daqui(self):
-        self.abrir(base(investimentos=[CARRO, PRAIA]), ui={"tab": "mais", "maisTela": "invest"}, bens=BENS)
+        self.abrir(base(investimentos=[CARRO, PRAIA]), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"}, bens=BENS)
         self.perda("eletronicos", "25")
         d = self.dados()
         self.assertEqual(d["ajustes"]["bens_taxas"], {"eletronicos": 25})
@@ -1632,7 +1632,7 @@ class TestBens(TelaSistema):
         return self.texto(f'#perda-bens [data-a="bens-dir"][data-k="{k}"].on')
 
     def test_valoriza_ao_lado_da_perda(self):
-        self.abrir(base(investimentos=[CARRO, PRAIA]), ui={"tab": "mais", "maisTela": "invest"}, bens=BENS)
+        self.abrir(base(investimentos=[CARRO, PRAIA]), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"}, bens=BENS)
         self.assertEqual(self.texto("#perda-bens h2"), "Valor dos bens por ano")
         self.assertEqual(self.js("[...document.querySelectorAll('#perda-bens .tx-dir')].map(g => [...g.querySelectorAll('button')].map(b => b.textContent))"),
                          [["Perde", "Valoriza"]] * 3, "cada categoria: Perde ou Valoriza")
@@ -1658,7 +1658,7 @@ class TestBens(TelaSistema):
         self.assertEqual(self.texto('#app .hl-row[data-a="bens"]').split("\n")[-1], "mantêm o valor")
 
     def test_perda_fica_entre_menos_50_e_100(self):
-        self.abrir(base(investimentos=[PRAIA]), ui={"tab": "mais", "maisTela": "invest"}, bens=BENS)
+        self.abrir(base(investimentos=[PRAIA]), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"}, bens=BENS)
         # um número negativo digitado também vale: vira Valoriza, e o campo mostra a % sem sinal
         for digitado, salvo, mostrado in [("150", 100, "100"), ("-80", -50, "50"), ("abc", 0, "0"), ("−5", -5, "5"), ("7,5", -7.5, "7,5")]:  # com Valoriza marcado, a % digitada valoriza
             with self.subTest(digitado):
@@ -1928,7 +1928,7 @@ class TestCasosDeCanto(TelaSistema):
         self.js("(T.fecharCamera(true), true)")
 
     def test_dicas_mostram_a_ultima_verificacao(self):
-        self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "caixa"})
+        self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "invest"})
         self.js("(T.S.dicas = { dicas: [], assinaturas: [], conferindo: false, catalogo: ['Spotify'], atualizado: '2026-11-01T21:05:00-03:00' }, T.render(), true)")
         self.assertEqual(self.limpo("#dicas .dica-quando"), "Última verificação: ontem às 21:05.")
 

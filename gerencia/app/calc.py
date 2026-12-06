@@ -126,7 +126,7 @@ def taxa_anual(inv, ind):
         return ((1 + mensal) * (1 + tr)) ** 12 - 1
     if k == "estimado":
         return t
-    if k == "deprecia":  # bens: perdem a taxa da categoria por ano (a taxa vem da tabela de Mais › Invest)
+    if k == "deprecia":  # bens: perdem a taxa da categoria por ano (a taxa vem da tabela de Configurações › Opções)
         return -t
     return 0.0
 

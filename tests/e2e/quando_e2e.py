@@ -21,8 +21,8 @@ with sync_playwright() as p:
     at1 = get('api/dicas').get('atualizado') or ''
     tem(at1, date.today().isoformat() + 'T', 'sem assinaturas: a verificação de hoje fica marcada')
     pg.goto(B); pg.wait_for_timeout(800)
-    ir_mais(pg, 'caixa', espera=1200)
-    igual(pg.inner_text('#dicas .dica-quando'), f'Última verificação: hoje às {at1[11:16]}.', 'Mais › Caixa: a data e a hora da última verificação')
+    ir_mais(pg, 'invest', espera=1200)
+    igual(pg.inner_text('#dicas .dica-quando'), f'Última verificação: hoje às {at1[11:16]}.', 'Mais › Invest: a data e a hora da última verificação')
     pg.click('[data-a="dicas-conferir"]'); pg.wait_for_timeout(9000)
     at2 = get('api/dicas').get('atualizado') or ''
     sim(at2 >= at1 and at2.startswith(date.today().isoformat()), 'Conferir agora: verifica de novo', (at1, at2))
