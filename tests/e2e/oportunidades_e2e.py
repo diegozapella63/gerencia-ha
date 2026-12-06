@@ -71,16 +71,18 @@ with sync_playwright() as p:
     igual(estado(pg)["ajustes"]["op_ipca"], 7, "o alvo fica gravado no servidor")
     igual([(x[0], x[2]) for x in linhas(pg, "ipca")], [("Tesouro IPCA+ 2032", True), ("Tesouro IPCA+ 2040", False)], "IPCA + 7,04% passou do alvo de 7%")
 
-    # as ofertas vêm dos bancos cadastrados: sem página, o banco aparece em "Sem página de ofertas"
+    # as ofertas vêm dos bancos cadastrados: sem página, o banco vai para a busca na internet (1.141.0; a IA simulada
+    # não busca na web, e a linha diz)
     d = req("api/state")
     d["bancos"] = [{"id": "b-sol", "nome": "Banco Sol", "cor": "#FFA23E", "contas": [{"id": "k-sol", "pessoa": "Ana", "cartao": False, "fechamento": 1, "vencimento": 10}]}]
     req("api/state", d, "PUT")
     pg.reload()
-    pg.wait_for_selector("#oportunidades .op-sem", timeout=30000)
-    igual(pg.inner_text("#oportunidades .op-sem"), "Sem página de ofertas: Banco Sol.", "o banco sem página")
-    igual(pg.locator("#op-url, #oportunidades .op-pag").count(), 0, "sem lista de páginas para pôr à mão")
+    pg.wait_for_function("() => (document.querySelector('#oportunidades .op-busca') || {}).textContent.includes('não busca na web')", timeout=30000)
+    igual(pg.inner_text("#oportunidades .op-busca"),
+          "Pela busca na internet: Banco Sol. A IA Para pesquisar na internet não busca na web: escolha outra em Configurações › Integrações.", "o banco sem página")
+    igual(pg.locator("#op-url, #oportunidades .op-pag, #oportunidades .op-sem").count(), 0, "sem lista de páginas para pôr à mão")
     # a página do banco: a IA simulada lê, o fundo fica de fora, a LCA vem com o equivalente em CDB
-    pg.click('#oportunidades .op-sem [data-a="banco"]')
+    pg.click('#oportunidades .op-busca [data-a="banco"]')
     pg.fill("#b-ofertas", URL)
     pg.click('#folhas [data-a="b-salvar"]')
     pg.wait_for_function("() => (document.querySelector('#oportunidades .op-bancos') || {}).textContent === 'Ofertas dos seus bancos: Banco Sol (2 ofertas).'", timeout=30000)

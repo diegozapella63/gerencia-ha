@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.140.0';
+const VERSAO = '1.141.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -716,6 +716,10 @@ function apiDemo() {
       const prox = String(c.origem || '').startsWith('conta:') ? simProximo(fonte) : null;
       const metas = simMetas(fonte).filter(m => !(prox && m.tipo === 'investido' && m.valor === prox.valor));
       if (!itens.length && !metas.length && !prox) throw new Error('A IA não achou benefícios nem oportunidades aqui.');
+      if (!c.origem) for (const x of itens.concat(metas)) {  // 1.141.0: sem De onde vêm, a de cada um pelo nome escrito
+        const o = simOrigem([x.nome, x.ganha, x.plano, x.obs, x.trecho].join(' '));
+        if (o) Object.assign(x, { origem: o, de: origemBeneficio({ origem: o }).nome });
+      }
       return Object.assign({ beneficios: itens, oportunidades: metas, recusados: 0, origem: c.origem || '' }, prox ? { proximo: prox } : {}, memoria ? { memoria: true } : {});
     },
     // o que é um benefício, na prévia: a IA simulada (beneficios.explicado_simulado), sem site
@@ -2765,8 +2769,13 @@ function montarFormLanc() {
   }
   c += `<div class="campo">${botaoObs(f, 'lf-obs')}
     ${f.obsAberta ? `<textarea class="inp" data-lf="obs" rows="3" style="margin-top:10px;resize:vertical" placeholder="Algo para lembrar">${esc(f.obs)}</textarea>` : ''}</div>`;
-  // um gasto fixo, como uma assinatura, também dá benefícios
-  if (r && !rec && !r.aporte && iaOn()) c += `<div class="campo">${botaoBen('fixo:' + r.id)}</div>`;
+  // um gasto fixo, como uma assinatura, também dá benefícios. 1.141.0 (o dono: "se eu gastar 2 reais de comida aparecer
+  // identificar benefícios… deve ser para assinaturas"; "precisa ter algum indicador de assinatura"): o Identificar só
+  // no fixo da categoria Assinaturas; o Ver os benefícios, também noutro fixo que já tem algum
+  if (r && !rec && !r.aporte && iaOn()) {
+    const bens = botaoBen('fixo:' + r.id, ehAssinatura(f.categoria));
+    if (bens) c += `<div class="campo">${bens}</div>`;
+  }
   const lix = f.id ? lixeiraPe('lf-excluir') : '';
   let pe;
   // 1.131.2 (o dono: "os botões verdes de gravar, devem mostrar Adicionar, se de fato estou adicionando, se não deve mostrar
@@ -5632,6 +5641,9 @@ function carregarOport(forcar) {
     .finally(() => { oportPedido = null; });
   return oportPedido;
 }
+// 1.141.0: o que a busca na internet achou, em palavras (ok: quantas de cada banco, na linha)
+const ST_BUSCA = { sem_ofertas: 'Nenhuma oferta achada.', nao_confere: 'As taxas achadas não bateram com as páginas.',
+  sem_busca: 'A IA Para pesquisar na internet não busca na web: escolha outra em Configurações › Integrações.', erro_ia: 'A IA não respondeu.', sem_ia: 'Sem IA no Home Assistant.' };
 const ST_PAGINA = { ok: '', sem_ofertas: 'nenhuma oferta', nao_confere: 'as taxas não bateram', sem_acesso: 'a página não abriu',
   erro_ia: 'a IA não respondeu', sem_ia: 'sem IA no Home Assistant', ia_desligada: 'IA desligada', pendente: 'ainda não lida' };
 // as ofertas vêm dos bancos cadastrados: a página pronta do banco, achada pelo nome, ou a Página de ofertas dele
@@ -5662,7 +5674,8 @@ function paginasDosBancos(d = S.d) {
 const dominioUrl = url => String(url || '').replace(/^https?:\/\/(www\.)?/i, '').split(/[/?#]/)[0];
 function linhaOport(x) {
   const eq = equivalente(x), passa = passaAlvo(x), m = compararMeus(x);
-  const sub = [x.origem === 'tesouro' ? 'Tesouro Direto' : x.fonte, x.vencimento ? `vence ${fData(pData(x.vencimento))}` : '',
+  // 1.141.0: a da busca na internet diz o banco e onde foi vista, com a data
+  const sub = [x.origem === 'tesouro' ? 'Tesouro Direto' : x.origem === 'busca' ? `${x.banco} · vista em ${x.fonte}${x.data ? ', ' + fData(pData(x.data)) : ''}` : x.fonte, x.vencimento ? `vence ${fData(pData(x.vencimento))}` : '',
     x.origem !== 'tesouro' && x.liquidez === 'diaria' ? 'liquidez diária' : '', x.condicao || ''].filter(Boolean).join(' · ');
   const extra = x.isento ? `como CDB de ${eq.grupo === 'pos' ? numOp(eq.valor, 0) + '%' : valorOp(eq.grupo, eq.valor)}` : ['selic_mais', 'cdi_mais'].includes(x.indexador) ? valorOp('pos', eq.valor) : '';
   const meus = !m ? '' : m.abaixo === m.n ? (m.n === 1 ? 'Mais que o seu' : `Mais que os seus ${m.n}`) : !m.abaixo ? (m.n === 1 ? 'Menos que o seu' : 'Menos que os seus')
@@ -5672,7 +5685,7 @@ function linhaOport(x) {
   // o rendimento em destaque (o foco da linha), na largura toda; embaixo, a diferença para o seu melhor
   const ganhoH = `<div class="op-ganho"><b>+${esc(brl(ganho, 0))}</b><span>em 1 ano com ${esc(brlCurto(valor))}</span>${m && Math.abs(dif) >= 1
     ? `<span class="op-dif${dif > 0 ? ' mais' : ''}">${esc(brl(Math.abs(dif), 0))} ${dif > 0 ? 'a mais' : 'a menos'} que o seu melhor</span>` : ''}</div>`;
-  const b = x.origem === 'pagina' ? bancoPorNome(x.emissor) : null;
+  const b = x.origem === 'pagina' ? bancoPorNome(x.emissor) : x.origem === 'busca' ? bancoPorNome(x.banco) : null;
   const meta = b && (b.contas || []).map(c => metaNivel(c, b.id)).find(z => z && z.falta > 0);
   return `<div class="op-row${passa ? ' passa' : ''}"><div class="op-t"><b>${esc(x.nome)}</b><span>${esc(sub)}</span>${meus && !m ? `<span class="op-meus">${meus}</span>` : ''}</div>
     <div class="op-v"><b>${esc(taxaOp(x))}</b>${extra ? `<small>${esc(extra)}</small>` : ''}${passa ? `<em class="op-tag">${ic('check', 'ic-s')}${passa === 'meus' ? 'Melhor que os seus' : 'No alvo'}</em>` : ''}</div>
@@ -5717,7 +5730,15 @@ function cardOportunidades() {
     const st = p => { const l = lidas.find(x => x.url === p.url) || { status: 'pendente', ofertas: 0 };
       return l.status === 'ok' ? plural(l.ofertas, 'oferta', 'ofertas') : l.status === 'pendente' && O && O.conferindo ? 'lendo…' : ST_PAGINA[l.status] || ''; };
     if (paginas.length) h += `<p class="dica-quando op-bancos">${ic('bank', 'ic ic-s')}<span>Ofertas dos seus bancos: ${paginas.map(p => `${esc(p.banco)} (${esc(st(p))})`).join(', ')}.</span></p>`;
-    if (sem.length) h += `<p class="dica-quando op-sem">${ic('bank', 'ic ic-s')}<span>Sem página de ofertas: ${sem.map(b => `<button class="link-in" data-a="banco" data-id="${esc(b.id)}">${esc(b.nome)}</button>`).join(', ')}.</span></p>`;
+    // 1.141.0 (o dono: "se você encontra aqui, pq não encontra dentro do APP?"): o banco sem página, ou com uma que não
+    // abre ou não mostra as taxas, vai para a busca na internet (pela IA Para pesquisar na internet); o nome abre o banco
+    const B = O && O.busca, nomeBanco = n => { const b = (S.d.bancos || []).find(x => String(x.nome || '').trim() === n);
+      return b ? `<button class="link-in" data-a="banco" data-id="${esc(b.id)}">${esc(n)}</button>` : esc(n); };
+    if (B && (B.bancos || []).length) {
+      const por = x => B.status === 'ok' ? ` (${x.ofertas ? plural(x.ofertas, 'oferta', 'ofertas') : 'nenhuma oferta'})` : '';
+      const geral = B.status === 'pendente' ? (O.conferindo ? ' Buscando…' : '') : ST_BUSCA[B.status] ? ' ' + ST_BUSCA[B.status] : '';
+      h += `<p class="dica-quando op-busca${B.status === 'sem_busca' || B.status === 'erro_ia' ? ' erro' : ''}">${ic('search', 'ic ic-s')}<span>Pela busca na internet: ${B.bancos.map(x => nomeBanco(x.banco) + por(x)).join(', ')}.${esc(geral)}</span></p>`;
+    } else if (sem.length) h += `<p class="dica-quando op-sem">${ic('bank', 'ic ic-s')}<span>Sem página de ofertas: ${sem.map(b => `<button class="link-in" data-a="banco" data-id="${esc(b.id)}">${esc(b.nome)}</button>`).join(', ')}.</span></p>`;
     if (!paginas.length && !sem.length) h += `<p class="dica-quando op-bancos">${ic('bank', 'ic ic-s')}<span>As ofertas vêm dos seus bancos (Mais › Bancos).</span></p>`;
   }
   h += `<button class="btn out" data-a="op-conferir"${O && O.conferindo ? ' disabled' : ''}>${ic('refresh')}${O && O.conferindo ? 'Conferindo…' : 'Conferir agora'}</button>`;
@@ -5759,6 +5780,20 @@ function cicloBeneficio(b, h = hoje()) {
   const ate = ates.length ? ates.reduce((a, x) => (x < a ? x : a)) : null, conta = ['contagem', 'saldo'].includes(b.tipo);
   return { inicio: iso(inicio), fim: fim ? iso(fim) : null, usado: r2(usado), restante: conta ? r2(Math.max(0, (+b.total || 0) - usado)) : null,
     ate: ate ? iso(ate) : null, vencido: !!(validade && validade < h) };
+}
+// a origem pelo nome escrito, na prévia (a regra do beneficios.origem_pelo_nome do servidor): o fixo mais comprido; senão o
+// banco, com a conta da pessoa citada ou a primeira
+function simOrigem(texto) {
+  const nrm = x => ' ' + semAcento(x).replace(/[^a-z0-9]+/g, ' ').trim() + ' ', t = nrm(texto);
+  const fx = fixosBen('').filter(([, n]) => nrm(n).length >= 6 && t.includes(nrm(n))).sort((a, b) => b[1].length - a[1].length)[0];
+  if (fx) return fx[0];
+  let ach = null;
+  for (const b of S.d.bancos) {
+    const n = nrm(b.nome).replace(/^ banco /, ' '), ks = (b.contas || []).filter(k => k.id);
+    if (n.length >= 5 && ks.length && t.includes(n) && (!ach || n.length > ach[0].length)) ach = [n, ks];
+  }
+  if (!ach) return '';
+  return 'conta:' + (ach[1].find(k => k.pessoa && t.includes(nrm(k.pessoa))) || ach[1][0]).id;
 }
 function origemBeneficio(b, d = S.d) {
   const o = String(b.origem || '');
@@ -6010,9 +6045,11 @@ function blocoPromos() {
   // 1.127.0 (o dono: "assinaturas em promoção e para ganhar mais são seções… nos padrões das outras telas"): um cartão
   let h = `<section class="card promo-grupo" id="promocoes">${maisCab('percent', 'Assinaturas em promoção', lista.length ? String(lista.length) : '')}
     ${lista.length ? lista.map(linhaPromo).join('') : `<p class="vazio promo-vazio">${P.conferindo && !quando ? 'Conferindo as páginas oficiais…' : 'Nenhuma agora.'}</p>`}
-    <p class="dica-quando promo-st">${ic(P.conferindo ? 'refresh' : 'clock', 'ic ic-s')}<span>${esc(st + ap)}</span></p>
-    <div class="dica-btns promo-btns"><button class="btn out" data-a="promo-conferir"${P.conferindo ? ' disabled' : ''}>${ic('refresh')}${P.conferindo ? 'Conferindo…' : 'Conferir agora'}</button></div>`;
-  h += recolhido('promo-sem', 'Sem como conferir', sem.length, sem.map(x => `<p class="promo-sem-l">${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.nome)}</a>` : esc(x.nome)} <small>${esc(ST_PROMO[x.status] || '')}</small></p>`).join(''), 'alert');
+    <p class="dica-quando promo-st">${ic(P.conferindo ? 'refresh' : 'clock', 'ic ic-s')}<span>${esc(st + ap)}</span></p>`;
+  // 1.141.0 (o dono: "sem como conferir deixa acima do conferir agora, e coloca em 2 colunas quando eu abrir de tela
+  // grande"): o recolhido antes do botão, e a lista dele numa grade (duas colunas a partir de 1000 px)
+  h += recolhido('promo-sem', 'Sem como conferir', sem.length, `<div class="promo-sem-lista">${sem.map(x => `<p class="promo-sem-l">${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.nome)}</a>` : esc(x.nome)} <small>${esc(ST_PROMO[x.status] || '')}</small></p>`).join('')}</div>`, 'alert');
+  h += `<div class="dica-btns promo-btns"><button class="btn out" data-a="promo-conferir"${P.conferindo ? ' disabled' : ''}>${ic('refresh')}${P.conferindo ? 'Conferindo…' : 'Conferir agora'}</button></div>`;
   return h + '</section>';
 }
 function promosDemo() {
@@ -6386,11 +6423,13 @@ function abrirLerBeneficios(origem = '', sobre = false, foco = '', troca = false
 }
 // Identificar benefícios de uma conta (em Editar banco) ou de um fixo, como uma assinatura (no fixo): a IA lê o print,
 // o PDF ou a página do cartão ou do plano, já com ele em De onde vêm; com quantos ele já tem. Só com a IA ligada.
-function botaoBen(origem) {
+// 1.141.0: a categoria Assinaturas (a c-assinaturas, ou uma com esse nome) é o que diz que o fixo é uma assinatura
+const ehAssinatura = cat => cat === 'c-assinaturas' || semAcento((S.d.categorias.find(c => c.id === cat) || {}).nome) === 'assinaturas';
+function botaoBen(origem, identificar = true) {
   if (!iaOn()) return '';
   const n = (S.d.beneficios || []).filter(b => b.origem === origem).length;
   // 1.74.2: os cadastrados abrem ali mesmo, por cima (Ver os N benefícios)
-  return `<button type="button" class="btn out larga bc-ben" data-a="ben-identificar" data-v="${esc(origem)}">${ic('ia', 'ic-s')}Identificar benefícios</button>${n ? `<button type="button" class="btn out larga bc-ben-n" data-a="ben-ver" data-v="${esc(origem)}">${ic('gift', 'ic-s')}${n === 1 ? 'Ver o benefício' : `Ver os ${n} benefícios`}</button>` : ''}`;
+  return `${identificar ? `<button type="button" class="btn out larga bc-ben" data-a="ben-identificar" data-v="${esc(origem)}">${ic('ia', 'ic-s')}Identificar benefícios</button>` : ''}${n ? `<button type="button" class="btn out larga bc-ben-n" data-a="ben-ver" data-v="${esc(origem)}">${ic('gift', 'ic-s')}${n === 1 ? 'Ver o benefício' : `Ver os ${n} benefícios`}</button>` : ''}`;
 }
 // em Editar banco, só nas contas já salvas
 const botaoBenConta = c => c.id && contas().some(k => k.id === c.id) ? botaoBen('conta:' + c.id) : '';
@@ -6408,8 +6447,8 @@ function montarLerBeneficios() {
       titulo: s.itens.length ? 'Benefícios encontrados' : s.metas.length ? 'Oportunidades encontradas' : 'Próximo nível encontrado',
       corpo: `<p class="da-intro" style="margin:0 0 8px">${s.memoria ? `Do que a IA achou na internet${de ? ` sobre ${esc(de)}` : ''}: confira no app ou no site antes de cadastrar. ` : de ? `De ${esc(de)}. ` : ''}Desmarque o que não quiser.${s.troca && velhosBen(s.origem) ? ` Ficam no lugar ${velhosBen(s.origem) === 1 ? 'do de agora' : `dos ${velhosBen(s.origem)} de agora`}.` : ''}</p>
         ${s.proximo ? `${s.itens.length || s.metas.length ? '<div class="lbl bler-sec">Próximo nível da conta</div>' : ''}<div class="bler-lista">${item('bler-prox', 0, s.proximo, 'Nível ' + s.proximo.nivel, 'Pede ' + brlCurto(+s.proximo.valor || 0) + ' investidos')}</div>${s.itens.length ? '<div class="lbl bler-sec">Benefícios</div>' : ''}` : ''}
-        ${s.itens.length ? `<div class="bler-lista">${s.itens.map((x, k) => item('bler-marca', k, x, x.nome, subBen(x))).join('')}</div>` : ''}
-        ${s.metas.length ? `${s.itens.length ? '<div class="lbl bler-sec">Oportunidades</div>' : ''}<div class="bler-lista">${s.metas.map((x, k) => item('bler-meta', k, x, x.ganha, subMetaLida(x))).join('')}</div>` : ''}`,
+        ${s.itens.length ? `<div class="bler-lista">${s.itens.map((x, k) => item('bler-marca', k, x, x.nome, subBen(x) + deLido(x))).join('')}</div>` : ''}
+        ${s.metas.length ? `${s.itens.length ? '<div class="lbl bler-sec">Oportunidades</div>' : ''}<div class="bler-lista">${s.metas.map((x, k) => item('bler-meta', k, x, x.ganha, subMetaLida(x) + deLido(x))).join('')}</div>` : ''}`,
       pe: `<button class="btn" data-a="bler-voltar">${ic('back')}Voltar</button><button class="btn pri" data-a="bler-salvar"${n ? '' : ' disabled'}>${ic('plus')}Adicionar${n ? ' ' + n : ''}</button>`,
     };
   }
@@ -6463,14 +6502,16 @@ async function blerLer() {
     // o que já está cadastrado (mesmo nome, mesma origem) vem desmarcado; 1.77.0: com De onde vêm, o que achou fica no
     // lugar do que ela já tinha (os de antes saem), então vem tudo marcado
     const troca = !!(s.troca && s.origem);
+    // 1.141.0: sem De onde vêm, cada um vem com a origem que a IA (ou o nome) achou
+    const deOnde = x => s.origem || x.origem || '';
     s.itens = (r.beneficios || []).map(x => {
-      const ja = S.d.beneficios.some(b => semAcento(b.nome) === semAcento(x.nome) && (b.origem || '') === (s.origem || ''));
+      const ja = S.d.beneficios.some(b => semAcento(b.nome) === semAcento(x.nome) && (b.origem || '') === deOnde(x));
       return Object.assign({}, x, { ja, on: troca || !ja });
     });
     // as oportunidades (o que ganha a mais cumprindo uma condição): a mesma condição já cadastrada vem desmarcada
     // um plano que não custa mais que o de agora não é oportunidade (a IA às vezes traz os mais baratos da página)
-    s.metas = (r.oportunidades || []).filter(x => !(x.tipo === 'plano' && String(s.origem).startsWith('fixo:') && progressoMeta(Object.assign({}, x, { origem: s.origem })).ja)).map(x => {
-      const ja = S.d.metas.some(m => m.tipo === x.tipo && +m.valor === +x.valor && (m.origem || '') === (s.origem || ''));
+    s.metas = (r.oportunidades || []).filter(x => !(x.tipo === 'plano' && deOnde(x).startsWith('fixo:') && progressoMeta(Object.assign({}, x, { origem: deOnde(x) })).ja)).map(x => {
+      const ja = S.d.metas.some(m => m.tipo === x.tipo && +m.valor === +x.valor && (m.origem || '') === deOnde(x));
       return Object.assign({}, x, { ja, on: troca || !ja });
     });
     s.etapa = 'revisao';
@@ -6499,6 +6540,12 @@ function aplicarMilhas(f, r) {
   if (r.url && !f.url) f.url = r.url;
   return novo;
 }
+// 1.141.0: de onde vem o que foi lido sem De onde vêm ("· de Banco Azul · Ana"); com a origem escolhida, nada (está no alto)
+function deLido(x) {
+  if (BLER && BLER.origem || !x.origem) return '';
+  const o = origemBeneficio({ origem: x.origem });
+  return ' · de ' + (o.ativa ? o.nome : x.de || o.nome);
+}
 // a oportunidade lida, em palavras: Investindo R$ 50 mil; Gastando R$ 3 mil por mês; Plano 2 TB por R$ 34,99 por mês
 function subMetaLida(x) {
   const por = x.periodo === 'ano' ? ' por ano' : ' por mês';
@@ -6515,7 +6562,7 @@ function salvarLerBeneficios() {
   const antes = troca ? new Map((S.d.beneficios || []).filter(b => b.origem === s.origem && b.tipo !== 'milhas').map(b => [semAcento(b.nome), b])) : new Map();
   const novos = s.itens.filter(x => x.on).map(x => {
     const v = antes.get(semAcento(x.nome));
-    const b = { id: v ? v.id : 'bn-' + uid(), nome: String(x.nome).slice(0, 60), origem: s.origem || '', tipo: x.tipo, renova: x.tipo === 'vantagem' ? 'nunca' : x.renova, desde: (v && v.desde) || hj, usos: v && Array.isArray(v.usos) ? v.usos : [] };
+    const b = { id: v ? v.id : 'bn-' + uid(), nome: String(x.nome).slice(0, 60), origem: s.origem || x.origem || '', tipo: x.tipo, renova: x.tipo === 'vantagem' ? 'nunca' : x.renova, desde: (v && v.desde) || hj, usos: v && Array.isArray(v.usos) ? v.usos : [] };
     if (x.tipo !== 'vantagem') b.total = +x.total || 0;
     if (x.tipo === 'saldo') b.moeda = x.moeda === 'USD' ? 'USD' : 'BRL';
     if (x.obs) b.obs = String(x.obs).slice(0, 80);
@@ -6524,7 +6571,7 @@ function salvarLerBeneficios() {
     return b;
   });
   const metas = s.metas.filter(x => x.on).map(x => {
-    const m = { id: 'mt-' + uid(), tipo: x.tipo, origem: s.origem || '', valor: +x.valor || 0, ganha: String(x.ganha).slice(0, 60) };
+    const m = { id: 'mt-' + uid(), tipo: x.tipo, origem: s.origem || x.origem || '', valor: +x.valor || 0, ganha: String(x.ganha).slice(0, 60) };
     if (x.tipo !== 'investido') m.periodo = x.periodo === 'ano' ? 'ano' : 'mes';
     if (x.tipo === 'plano' && x.plano) m.plano = String(x.plano).slice(0, 40);
     if (x.trecho) m.trecho = String(x.trecho).slice(0, 160);

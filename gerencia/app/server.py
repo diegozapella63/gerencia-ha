@@ -44,7 +44,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.140.0"
+VERSAO = "1.141.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -2483,13 +2483,15 @@ def beneficios_ler(corpo):
     fixo = next((r for r in d.get("recorrencias") or [] if origem.startswith("fixo:") and r.get("id") == origem[5:]), None)
     preco = calc.mensal_recorrencia(fixo) if fixo else 0  # o plano de agora: a IA só traz os mais caros
     conferir = texto if not arquivos else ""  # do print e da foto não há texto para conferir
+    opcoes = [] if origem else beneficios.origens(d)  # 1.141.0: sem De onde vêm, a IA diz de qual conta ou fixo vem cada um
+    validas = {c for c, _ in opcoes}
     if IA_MOCK:
         time.sleep(0.3)
         registrar_uso("beneficios", "ai_task.simulada", 1500, 400, len(arquivos), 0.3, "ok")
         dados = beneficios.simulados(beneficios.EXEMPLO_MEMORIA if memoria else texto if not arquivos else beneficios.EXEMPLO_ANEXO)
     else:
         mandar = beneficios.trechos(texto) if url else texto[:14000]
-        instr = beneficios.prompt(de, url, mandar, bool(arquivos), preco, memoria=memoria, conta=origem.startswith("conta:"))
+        instr = beneficios.prompt(de, url, mandar, bool(arquivos), preco, memoria=memoria, conta=origem.startswith("conta:"), opcoes=opcoes)
         try:
             # 1.76.1: sem print, texto nem página, pesquisa no site oficial de hoje, pela IA Para pesquisar na internet
             dados = ia_tarefa(d, "beneficios", "GerencIA: ler benefícios", instr, arquivos, uso="pesquisa" if memoria else None)
@@ -2500,12 +2502,12 @@ def beneficios_ler(corpo):
                 raise ValueError(str(e)) from None
             conferir = (texto + "\n" + extra).strip()
             try:
-                dados = ia_tarefa(d, "beneficios", "GerencIA: ler benefícios", beneficios.prompt(de, "", conferir[:14000], preco=preco, conta=origem.startswith("conta:")))
+                dados = ia_tarefa(d, "beneficios", "GerencIA: ler benefícios", beneficios.prompt(de, "", conferir[:14000], preco=preco, conta=origem.startswith("conta:"), opcoes=opcoes))
             except ErroHA as e2:
                 raise ValueError(str(e2)) from None
     parsed = extrair_json(dados)
-    itens, recusados = beneficios.limpar(parsed, conferir or None)
-    metas, recusadas = beneficios.limpar_metas(parsed, conferir or None)
+    itens, recusados = beneficios.limpar(parsed, conferir or None, validas)
+    metas, recusadas = beneficios.limpar_metas(parsed, conferir or None, validas)
     # 1.74.2: numa conta, o próximo nível e quanto pede (a mesma condição não vem de novo como oportunidade)
     prox = beneficios.limpar_proximo(parsed, conferir or None) if origem.startswith("conta:") else None
     if prox:
@@ -2522,6 +2524,8 @@ def beneficios_ler(corpo):
                          if recusados or recusadas else "A IA não achou benefícios nem oportunidades aqui.")
     if not IA_MOCK:
         _conferir_sites(itens)
+    if not origem:
+        beneficios.dar_origens(d, itens, metas)
     r = {"beneficios": itens, "oportunidades": metas, "recusados": recusados + recusadas, "origem": origem}
     if prox:
         r["proximo"] = prox
@@ -3175,6 +3179,75 @@ def ler_pagina_ofertas(url, d):
     return {**base, "status": "ok", "ofertas": ofertas}
 
 
+OPORT_BUSCA = os.environ.get("GERENCIA_OPORT_BUSCA", "")  # só para testes: o endereço com a resposta da busca
+
+
+def buscar_ofertas(d, bancos, velho=None):
+    """1.141.0: as ofertas dos bancos sem uma página que funcione, numa busca na web só, pela IA Para pesquisar na
+    internet. A IA que não busca na web: sem_busca; a que falhou: erro_ia, com as de antes. Cada página de onde veio uma
+    oferta é aberta: a que abre e não tem o trecho com a taxa fica de fora (a que não abre, como uma que pede o login,
+    fica, com o trecho que a IA copiou)."""
+    base = {"em": agora_iso(), "status": "erro_ia", "bancos": list(bancos),
+            "ofertas": [o for o in (velho or {}).get("ofertas") or [] if isinstance(o, dict) and o.get("banco") in bancos]}
+    if not ia_disponivel(d):
+        return {**base, "status": "sem_ia"}
+    try:
+        if IA_MOCK:  # nos testes, a resposta da "busca" é a página GERENCIA_OPORT_BUSCA (sem ela, a IA simulada não busca)
+            try:
+                with _abrir_url(OPORT_BUSCA) as r:
+                    dados = r.read(256 * 1024).decode("utf-8", "replace")
+            except Exception:  # noqa: BLE001
+                dados = '{"erro": "sem_busca"}'
+            registrar_uso("ofertas", "ai_task.simulada", 600, 400, 0, 0.5, "ok")
+        else:
+            payload = {"task_name": "GerencIA: ofertas na internet", "instructions": oportunidades.prompt_busca(bancos)}
+            if ia_ent(d, "pesquisa"):
+                payload["entity_id"] = ia_ent(d, "pesquisa")
+            dados = ((ia_chamar("ofertas", payload, 0) or {}).get("service_response") or {}).get("data")
+        parsed = extrair_json(dados) if dados is not None else None
+        if not isinstance(parsed, dict):
+            raise ValueError("A IA não devolveu resposta.")
+        if parsed.get("erro"):
+            return {**base, "status": "sem_busca", "ofertas": []}
+        ofertas, recusadas = oportunidades.limpar_busca(parsed, bancos, so_https=not IA_MOCK)
+    except (ErroHA, ValueError) as e:
+        log("Ofertas na internet:", e)
+        return base
+    paginas, fora = {}, 0
+    for o in list(ofertas):
+        url = o["url"]
+        if url not in paginas:
+            try:
+                with _abrir_url(url, timeout=15) as r:
+                    bruto = r.read(4 * 1024 * 1024)
+                    paginas[url] = assinaturas.html_texto(bruto.decode(r.headers.get_content_charset() or "utf-8", "replace"))
+            except Exception:  # noqa: BLE001
+                paginas[url] = None
+        if paginas[url] and not oportunidades.confere_na_pagina(o, paginas[url]):
+            ofertas.remove(o)
+            fora += 1
+    if not ofertas:
+        return {**base, "status": "nao_confere" if recusadas or fora else "sem_ofertas", "ofertas": []}
+    return {**base, "status": "ok", "ofertas": ofertas}
+
+
+def _busca_velha(b, bancos, forcar):
+    """A busca na internet precisa ser feita de novo? Outros bancos, sempre; uma vez por dia; um erro, depois de uma
+    hora; no Conferir agora, sempre."""
+    if forcar or not b or not b.get("em") or sorted(b.get("bancos") or []) != sorted(bancos):
+        return True
+    if b.get("status") in ("ok", "sem_ofertas", "nao_confere", "sem_busca"):
+        return str(b["em"])[:10] != date.today().isoformat()
+    return _idade_s(b["em"]) >= 3600
+
+
+def oport_todas(d, c):
+    """As oportunidades de agora (as das páginas e as da busca só com a IA ligada)."""
+    if not ia_ligada(d):
+        return oportunidades.todas(c, [])
+    return oportunidades.todas(c, urls_oport(d), oportunidades.bancos_para_busca(d, c.get("paginas")))
+
+
 def _pagina_velha(p, forcar):
     """A página precisa ser lida de novo? Uma vez por dia; um erro, depois de uma hora; no Conferir agora, sempre."""
     if forcar or not p or not p.get("em"):
@@ -3196,6 +3269,13 @@ def _conferir_oport(forcar=False, manual=False, avisar=False):
                 paginas[url] = ler_pagina_ofertas(url, d)
                 log("Ofertas:", oportunidades.dominio(url), paginas[url]["status"], len(paginas[url]["ofertas"]))
         c["paginas"] = {u: p for u, p in paginas.items() if u in urls}
+        # 1.141.0: os bancos sem uma página que funcione vão para a busca na internet
+        bancos = oportunidades.bancos_para_busca(d, c["paginas"]) if ia_ligada(d) else []
+        if not bancos:
+            c.pop("busca", None)
+        elif _busca_velha(c.get("busca"), bancos, forcar):
+            c["busca"] = buscar_ofertas(d, bancos, c.get("busca"))
+            log("Ofertas na internet:", c["busca"]["status"], len(c["busca"]["ofertas"]))
         c["atualizado"] = agora_iso()
         if avisar:
             c["dia"] = date.today().isoformat()
@@ -3256,12 +3336,20 @@ def oport_estado(d, disparar=True):
     ia = ia_ligada(d)
     dos_bancos, sem_pagina = oportunidades.paginas_dos_bancos(d)
     urls = [p["url"] for p in dos_bancos]
+    bancos = oportunidades.bancos_para_busca(d, paginas) if ia else []
+    busca = c.get("busca") or {}
     velho = (_idade_s(t.get("em")) >= TESOURO_VALE_S and _idade_s(t.get("em_erro")) >= 600
-             or ia and any(_pagina_velha(paginas.get(u), False) for u in urls))
+             or ia and any(_pagina_velha(paginas.get(u), False) for u in urls)
+             or bool(bancos) and _busca_velha(busca, bancos, False))
     # disparou: a resposta diz "conferindo" mesmo que a busca já tenha terminado (a tela pergunta de novo e vê as taxas)
     disparou = bool(disparar and velho and not _oport_conferindo.is_set() and iniciar_oport())
     return {"titulos": oportunidades.do_tesouro(t.get("titulos")),
-            "ofertas": [o for u in urls if ia for o in (paginas.get(u) or {}).get("ofertas") or []],
+            "ofertas": [o for u in urls if ia for o in (paginas.get(u) or {}).get("ofertas") or []]
+                       + [o for o in busca.get("ofertas") or [] if isinstance(o, dict) and o.get("banco") in bancos],
+            # 1.141.0: a busca na internet dos bancos sem uma página que funcione (status e quantas ofertas de cada)
+            "busca": {"status": busca.get("status") if sorted(busca.get("bancos") or []) == sorted(bancos) else "pendente",
+                      "em": busca.get("em"), "bancos": [{"banco": b, "ofertas": sum(1 for o in busca.get("ofertas") or [] if isinstance(o, dict) and o.get("banco") == b)}
+                                                        for b in bancos]} if bancos else None,
             "paginas": [{"banco": p["banco"], "url": p["url"], "dominio": oportunidades.dominio(p["url"]),
                          "status": (paginas.get(p["url"]) or {}).get("status") or "pendente",
                          "ofertas": len((paginas.get(p["url"]) or {}).get("ofertas") or []), "em": (paginas.get(p["url"]) or {}).get("em")}
@@ -3274,7 +3362,7 @@ def oport_estado(d, disparar=True):
 def oport_passam(d, c=None):
     """As oportunidades de agora que passam do que a pessoa quer (as das páginas só com a IA ligada)."""
     c = c if c is not None else oport_ler()
-    ops = oportunidades.todas(c, urls_oport(d) if ia_ligada(d) else [])
+    ops = oport_todas(d, c)
     return [x for x in oportunidades.avaliar(ops, d) if x["passa"]]
 
 
@@ -3296,7 +3384,7 @@ def avisar_oport(d, silencioso=False):
         c = oport_ler()
         antes = c.get("avisadas") or {}
         novas, avisadas = oportunidades.para_avisar(oportunidades.avaliar(
-            oportunidades.todas(c, urls_oport(d) if ia_ligada(d) else []), d), antes)
+            oport_todas(d, c), d), antes)
         enviados = 0
         if novas and not silencioso:
             try:
@@ -3694,7 +3782,7 @@ def chat_extras(d):
     except Exception as e:  # noqa: BLE001
         log("Conversa (dicas):", e)
     try:
-        av = oportunidades.avaliar(oportunidades.todas(oport_ler(), urls_oport(d) if ia_ligada(d) else []), d)
+        av = oportunidades.avaliar(oport_todas(d, oport_ler()), d)
         if av:
             un = {"pos": "% do CDI", "pre": "% ao ano", "ipca": "IPCA +"}
             L.append("Oportunidades de investimento (o rendimento como o de um CDB, antes do IR; * passa do que a pessoa quer):")
@@ -3935,7 +4023,7 @@ def usar_ferramenta(corpo):
         d = ler()
         a = corpo.get("argumentos") if isinstance(corpo.get("argumentos"), dict) else {}
         c = oport_ler()
-        av = oportunidades.avaliar(oportunidades.todas(c, urls_oport(d) if ia_ligada(d) else []), d)
+        av = oportunidades.avaliar(oport_todas(d, c), d)
         t = c.get("tesouro") or {}
         aviso = "" if av else ("O Tesouro Direto ainda não foi lido: abra Mais › Oportunidades no GerencIA." if not t.get("titulos") else "")
         CORRERIA_USO["ultimo"] = {"app": cliente, "em": agora_iso(), "nome": nome}

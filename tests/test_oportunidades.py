@@ -166,6 +166,77 @@ class TestOfertas(unittest.TestCase):
         self.assertIn(self.URL, O.prompt_ofertas(self.URL, "CDB 120% do CDI"))
 
 
+
+class TestBuscaNaInternet(unittest.TestCase):
+    """1.141.0: as ofertas dos bancos sem uma página que funcione, buscadas na internet pela IA (limpas como as das
+    páginas: o trecho com a taxa, de um banco pedido, com a página e a data da publicação)."""
+    BANCOS = ["Banco Azul", "Corretora Verde"]
+
+    def oferta(self, **x):
+        o = {"onde": "Banco Azul", "emissor": "Banco Sol", "produto": "cdb", "indexador": "cdi_pct", "taxa": 112,
+             "fonte": "https://noticias.exemplo/vitrine", "data": HOJE.isoformat(), "trecho": "CDB Banco Sol: 112% do CDI"}
+        o.update(x)
+        return o
+
+    def test_so_o_que_vale(self):
+        ofs, rec = O.limpar_busca({"ofertas": [
+            self.oferta(),
+            self.oferta(onde="Corretora Verde Investimentos", emissor="", taxa=7.2, indexador="ipca_mais", trecho="LCA: IPCA + 7,20% ao ano",
+                        produto="lca", data=(HOJE - timedelta(days=15)).isoformat()),
+            self.oferta(onde="Banco Roxo"),  # não é um banco pedido
+            self.oferta(fonte="http://noticias.exemplo/x"),  # sem https
+            self.oferta(fonte=""),
+            self.oferta(data=(HOJE - timedelta(days=16)).isoformat()),  # velha demais
+            self.oferta(data=(HOJE + timedelta(days=3)).isoformat()),  # no futuro
+            self.oferta(data=""),
+            self.oferta(taxa=120),  # o número não está no trecho
+            self.oferta(), "lixo"]}, self.BANCOS, HOJE)
+        self.assertEqual([(o["banco"], o["emissor"], o["origem"], o["taxa"], o["fonte"], o["url"], o["data"]) for o in ofs], [
+            ("Banco Azul", "Banco Sol", "busca", 112.0, "noticias.exemplo", "https://noticias.exemplo/vitrine", "2026-11-02"),
+            ("Corretora Verde", "Corretora Verde", "busca", 7.2, "noticias.exemplo", "https://noticias.exemplo/vitrine", "2026-10-18")],
+            "sem o emissor, o banco; a repetida uma vez só")
+        self.assertEqual(ofs[0]["trecho"], "CDB Banco Sol: 112% do CDI")
+        self.assertEqual(rec, 7)
+        amanha, _ = O.limpar_busca({"ofertas": [self.oferta(data=(HOJE + timedelta(days=1)).isoformat())]}, self.BANCOS, HOJE)
+        self.assertEqual(len(amanha), 1, "amanhã vale (o fuso de quem publicou)")
+        http, _ = O.limpar_busca({"ofertas": [self.oferta(fonte="http://127.0.0.1/x")]}, self.BANCOS, HOJE, so_https=False)
+        self.assertEqual(len(http), 1, "nos testes, a página local")
+        self.assertEqual(O.limpar_busca({"ofertas": "x"}, self.BANCOS), ([], 0))
+        self.assertEqual(O.limpar_busca([], self.BANCOS), ([], 0))
+        muitas = [self.oferta(taxa=100 + k, trecho=f"CDB {100 + k}% do CDI") for k in range(50)]
+        self.assertEqual(len(O.limpar_busca({"ofertas": muitas}, self.BANCOS, HOJE)[0]), O.MAX_BUSCA_OFERTAS)
+
+    def test_qual_banco(self):
+        self.assertEqual(O._do_banco("Banco Azul", self.BANCOS), "Banco Azul")
+        self.assertEqual(O._do_banco("Azul", self.BANCOS), "Banco Azul")
+        self.assertEqual(O._do_banco("a Corretora Verde S.A.", self.BANCOS), "Corretora Verde")
+        self.assertEqual(O._do_banco("Azulão", self.BANCOS), "", "a palavra inteira")
+        self.assertEqual(O._do_banco("", self.BANCOS), "")
+        self.assertEqual(O._do_banco("Banco Azul", ["", "Banco Azul"]), "Banco Azul")
+
+    def test_quais_bancos_vao_para_a_busca(self):
+        d = {"bancos": [{"id": "b1", "nome": "Banco Azul"}, {"id": "b2", "nome": "Nubank"},
+                        {"id": "b3", "nome": "Banco Coral", "ofertas": "https://coral.exemplo/cdb"}, {"id": "b4", "nome": "Inter"}, "lixo", {"nome": " "}]}
+        lidas = {"https://nubank.com.br/nu/caixinhas": {"status": "ok"}, "https://coral.exemplo/cdb": {"status": "sem_acesso"},
+                 "https://inter.co/pra-voce/investimentos/meu-porquinho/": {"status": "erro_ia"}}
+        self.assertEqual(O.bancos_para_busca(d, lidas), ["Banco Azul", "Banco Coral"],
+                         "sem página e a página que não abriu; a que leu e a IA que falhou, não")
+        self.assertEqual(O.bancos_para_busca(d, None), ["Banco Azul"])
+        muitos = {"bancos": [{"id": f"b{k}", "nome": f"Banco {k}"} for k in range(12)]}
+        self.assertEqual(len(O.bancos_para_busca(muitos, {})), O.MAX_BUSCA)
+
+    def test_todas_e_o_pedido(self):
+        c = {"busca": {"ofertas": [{"id": "of:1", "banco": "Banco Azul"}, {"id": "of:2", "banco": "Banco Roxo"}, "lixo"]}}
+        self.assertEqual([o["id"] for o in O.todas(c, [], ["Banco Azul"])], ["of:1"], "só a dos bancos que ainda vão para a busca")
+        self.assertEqual(O.todas(c, []), [])
+        p = O.prompt_busca(self.BANCOS, HOJE)
+        self.assertIn("Banco Azul; Corretora Verde", p)
+        self.assertIn("02/11/2026", p)
+        self.assertIn('"erro": "sem_busca"', p)
+        self.assertTrue(O.confere_na_pagina({"trecho": "112% do CDI", "taxa": 112}, "O CDB rende 112% do CDI."))
+        self.assertFalse(O.confere_na_pagina({"trecho": "112% do CDI", "taxa": 112}, "Faça login."))
+
+
 # ---------------------------------------------------------------------------------------------------------------
 class TestConta(unittest.TestCase):
     """equivalente, passa_alvo e comparar_meus (calc.py; os mesmos no app.js, conferidos em test_tela.py)."""
@@ -437,6 +508,100 @@ class TestConferirEEstado(ComServidor):
         S._oport_conferindo.set()
         self.addCleanup(S._oport_conferindo.clear)
         self.assertFalse(S.iniciar_oport())
+
+
+class TestBuscaNoServidor(ComServidor):
+    """1.141.0: a busca na internet dos bancos sem uma página que funcione (a resposta da IA de mentira vem da página
+    /busca; as páginas das ofertas: /vitrine confirma, /outra não tem o trecho, /fora não abre)."""
+    def setUp(self):
+        super().setUp()
+        hoje = date.today().isoformat()
+        u = self.falso.url
+        self.resposta = {"ofertas": [
+            {"onde": "Banco Azul", "emissor": "Banco Sol", "produto": "cdb", "indexador": "cdi_pct", "taxa": 112, "fonte": u + "/vitrine", "data": hoje, "trecho": "CDB Banco Sol 112% do CDI"},
+            {"onde": "Banco Azul", "emissor": "Banco Lua", "produto": "lci", "indexador": "cdi_pct", "taxa": 93, "fonte": u + "/outra", "data": hoje, "trecho": "LCI Banco Lua 93% do CDI"},
+            {"onde": "Banco Verde", "emissor": "", "produto": "cdb", "indexador": "pre", "taxa": 14.5, "fonte": u + "/fora", "data": hoje, "trecho": "CDB 14,50% ao ano"}]}
+        self.falso.rotas.update({"/busca": (200, self.resposta), "/vitrine": (200, "<p>Vitrine: CDB Banco Sol 112% do CDI</p>"), "/outra": (200, "<p>Faça login</p>")})
+        Trocar(self, OPORT_BUSCA=u + "/busca")
+
+    def test_busca_e_confere_as_paginas(self):
+        d = self.salvar()
+        b = S.buscar_ofertas(d, ["Banco Azul", "Banco Verde"])
+        self.assertEqual(b["status"], "ok")
+        self.assertEqual([(o["banco"], o["taxa"]) for o in b["ofertas"]], [("Banco Azul", 112.0), ("Banco Verde", 14.5)],
+                         "a página que abre sem o trecho fica de fora; a que não abre fica")
+        self.falso.rotas["/vitrine"] = (200, "<p>Faça login</p>")
+        self.resposta["ofertas"] = self.resposta["ofertas"][:2]
+        self.assertEqual(S.buscar_ofertas(d, ["Banco Azul"])["status"], "nao_confere")
+        self.falso.rotas["/busca"] = (200, {"ofertas": []})
+        self.assertEqual(S.buscar_ofertas(d, ["Banco Azul"])["status"], "sem_ofertas")
+        self.falso.rotas["/busca"] = (200, {"erro": "sem_busca"})
+        self.assertEqual(S.buscar_ofertas(d, ["Banco Azul"])["status"], "sem_busca")
+        self.falso.rotas["/busca"] = (200, "não é JSON")
+        velho = {"ofertas": [{"id": "of:1", "banco": "Banco Azul"}, {"id": "of:2", "banco": "Banco Roxo"}]}
+        e = S.buscar_ofertas(d, ["Banco Azul"], velho)
+        self.assertEqual((e["status"], [o["id"] for o in e["ofertas"]]), ("erro_ia", ["of:1"]), "a IA falhou: ficam as de antes")
+        with mock.patch.object(S, "ia_disponivel", return_value=False):
+            self.assertEqual(S.buscar_ofertas(d, ["Banco Azul"])["status"], "sem_ia")
+        Trocar(self, OPORT_BUSCA="")
+        self.assertEqual(S.buscar_ofertas(d, ["Banco Azul"])["status"], "sem_busca", "sem a resposta, a IA de mentira não busca")
+
+    def test_busca_fora_do_mock(self):
+        Trocar(self, IA_MOCK=False)
+        d = self.salvar(ia_pesquisa="ai_task.busca")
+        pedidos = []
+
+        def chamar(tipo, payload, _):
+            pedidos.append((tipo, payload))
+            return {"service_response": {"data": json.dumps({"ofertas": []})}}
+        with mock.patch.object(S, "ia_chamar", side_effect=chamar), mock.patch.object(S, "ia_disponivel", return_value=True):
+            self.assertEqual(S.buscar_ofertas(d, ["Banco Azul"])["status"], "sem_ofertas")
+        self.assertEqual(pedidos[0][0], "ofertas")
+        self.assertEqual(pedidos[0][1]["entity_id"], "ai_task.busca")
+        self.assertIn("Banco Azul", pedidos[0][1]["instructions"])
+        with mock.patch.object(S, "ia_chamar", return_value={}), mock.patch.object(S, "ia_disponivel", return_value=True):
+            self.assertEqual(S.buscar_ofertas(d, ["Banco Azul"])["status"], "erro_ia")
+
+    def test_busca_velha(self):
+        agora = S.agora_iso()
+        b = {"em": agora, "status": "ok", "bancos": ["A", "B"]}
+        self.assertFalse(S._busca_velha(b, ["B", "A"], False))
+        self.assertTrue(S._busca_velha(b, ["A"], False), "outros bancos")
+        self.assertTrue(S._busca_velha(b, ["A", "B"], True), "Conferir agora")
+        self.assertTrue(S._busca_velha(dict(b, em=(datetime.now() - timedelta(days=1)).isoformat()), ["A", "B"], False))
+        self.assertFalse(S._busca_velha(dict(b, status="erro_ia"), ["A", "B"], False), "um erro espera uma hora")
+        self.assertTrue(S._busca_velha(dict(b, status="erro_ia", em=(datetime.now() - timedelta(hours=2)).isoformat()), ["A", "B"], False))
+        self.assertTrue(S._busca_velha(None, ["A"], False))
+
+    def test_conferir_e_o_que_a_tela_ve(self):
+        bancos = [{"id": "b-azul", "nome": "Banco Azul"}, {"id": "b-verde", "nome": "Banco Verde", "ofertas": self.falso.url + "/vazia"},
+                  {"id": "b-lua", "nome": "Banco Lua", "ofertas": self.falso.url + "/pagina"}]
+        self.salvar(bancos=bancos)
+        S.iniciar_oport(esperar=True)
+        e = S.oport_estado(S.ler(), disparar=False)
+        self.assertEqual(e["busca"]["status"], "ok")
+        self.assertEqual(e["busca"]["bancos"], [{"banco": "Banco Azul", "ofertas": 1}, {"banco": "Banco Verde", "ofertas": 1}],
+                         "o sem página e o da página sem ofertas")
+        self.assertEqual(sorted(o.get("banco", "") for o in e["ofertas"] if o["origem"] == "busca"), ["Banco Azul", "Banco Verde"])
+        self.assertEqual(len([o for o in e["ofertas"] if o["origem"] == "pagina"]), 4)
+        av = S.oport_todas(S.ler(), S.oport_ler())
+        self.assertEqual(len([o for o in av if o.get("origem") == "busca"]), 2, "as da busca também para o aviso e o CorrerIA")
+        n = len(self.pedidos("/busca"))
+        S.iniciar_oport(esperar=True)
+        self.assertEqual(len(self.pedidos("/busca")), n, "uma busca por dia")
+        # o banco que ganhou uma página que funciona sai da busca; sem nenhum, a busca some
+        self.salvar(bancos=[bancos[2]])
+        S.iniciar_oport(esperar=True)
+        self.assertNotIn("busca", S.oport_ler())
+        self.assertIsNone(S.oport_estado(S.ler(), disparar=False)["busca"])
+        # com outros bancos, a tela vê "pendente" até a busca nova; com a IA desligada, nada da busca
+        S.oport_gravar(dict(S.oport_ler(), busca={"em": S.agora_iso(), "status": "ok", "bancos": ["Banco Roxo"], "ofertas": []}))
+        self.salvar(bancos=bancos)
+        with mock.patch.object(S, "iniciar_oport", return_value=True):
+            e = S.oport_estado(S.ler())
+        self.assertEqual((e["busca"]["status"], e["conferindo"]), ("pendente", True))
+        self.salvar(bancos=bancos, ia=False)
+        self.assertEqual(S.oport_todas(S.ler(), S.oport_ler()), O.todas(S.oport_ler(), []))
 
 
 class TestAvisar(ComServidor):

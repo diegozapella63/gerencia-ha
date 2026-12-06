@@ -411,6 +411,38 @@ class TestLerComIA(TelaBen):
         self.assertEqual((len(cred), cred[0]["id"], cred[0]["usos"]), (1, CREDITO["id"], CREDITO.get("usos", [])), "um só, com o id e os usos de antes")
         self.assertEqual({b["origem"] for b in self.dados()["beneficios"]}, {"fixo:r-sol"})
 
+    def test_1_141_de_onde_vem_cada_um(self):
+        """1.141.0 (o dono: "sem origem não tem como identificar a origem quando le com IA?"): sem De onde vêm, cada um
+        vem com a origem que o texto diz (na conferência, «· de …») e é cadastrado com ela; o que não diz fica sem."""
+        self.abrir_ben([])
+        self.clicar('[data-a="ben-ler"]')
+        self.preencher("#bler-txt", "6 acessos à sala VIP por ano no cartão do Banco Azul da Beto\nUS$ 100 em créditos de uso por mês no Plano Sol\nFrete grátis")
+        self.ler()
+        self.assertEqual([i[:3] for i in self.itens()], [[True, "Sala VIP", "6 por ano · de Banco Azul · Beto"],
+                                                         [True, "Créditos de uso", "US$ 100 por mês · de Plano Sol"], [True, "Frete grátis", "Vantagem"]])
+        self.clicar('#folhas [data-a="bler-salvar"]')
+        self.assertEqual(self.esperar_aviso("cadastrados"), "3 benefícios cadastrados")
+        self.assertEqual([(b["nome"], b["origem"]) for b in self.dados()["beneficios"]],
+                         [("Sala VIP", "conta:k-beto"), ("Créditos de uso", "fixo:r-sol"), ("Frete grátis", "")])
+
+    def test_1_141_identificar_so_numa_assinatura(self):
+        """1.141.0 (o dono: "deve ser para assinaturas… precisa ter algum indicador de assinatura"): o Identificar
+        benefícios só num fixo da categoria Assinaturas; num outro fixo, só o Ver, quando já tem benefícios."""
+        luz = {"id": "r-luz", "tipo": "despesa", "descricao": "Conta de luz", "valor": 200, "dia": 10, "freq": "mensal", "inicio": "2026-01", "categoria": "c-casa"}
+        nova = {"id": "c-minhas", "nome": "Assinaturas", "cor": "#2f6fd6"}
+        mes = {"id": "r-mes", "tipo": "despesa", "descricao": "Clube Lua", "valor": 30, "dia": 3, "freq": "mensal", "inicio": "2026-01", "categoria": "c-minhas"}
+        d = base(bancos=BANCOS, recorrencias=[FIXO, luz, mes], beneficios=[CREDITO, dict(SEGURO, id="bn-luz", origem="fixo:r-luz")])
+        d["categorias"] = [c for c in d.get("categorias", []) if c.get("id") != "c-assinaturas"] + [nova]
+        self.abrir(d, ui={"tab": "mais", "maisTela": "caixa"})
+        self.clicar('#app [data-a="fixo"][data-id="r-luz"]')
+        self.assertEqual(self.conta('.folha [data-a="ben-identificar"]'), 0, "a conta de luz não é assinatura")
+        self.assertEqual(self.texto('.folha .bc-ben-n'), "Ver o benefício", "o que já tem continua à vista")
+        self.assertFalse(self.js("parseFloat(getComputedStyle(document.querySelector('.folha .bc-ben-n')).marginTop) > 0"), "sem o vão de cima")
+        self.clicar('#folhas .folha-cab [data-a="fechar"]')
+        self.clicar('#app [data-a="fixo"][data-id="r-mes"]')
+        self.assertEqual(self.texto('.folha [data-a="ben-identificar"]'), "Identificar benefícios", "uma categoria chamada Assinaturas")
+        self.assertEqual(self.conta('.folha .bc-ben-n'), 0)
+
     def test_sem_identificar_num_recebimento_nem_num_lancamento_avulso(self):
         sal = {"id": "r-sal", "tipo": "receita", "descricao": "Salário", "valor": 5000, "dia": 5, "freq": "mensal", "inicio": "2026-01", "categoria": "c-salario"}
         self.abrir(base(bancos=BANCOS, recorrencias=[FIXO, sal]), ui={"tab": "mais", "maisTela": "caixa"})
@@ -870,7 +902,8 @@ class TestPromocoes(TelaBen):
         st = " ".join(self.texto("#promocoes .promo-st").split())
         self.assertEqual(st, "2 assinaturas conferidas hoje, às 08:01. Nos seus aparelhos: TV LG, PlayStation e celular.")
         # 1.138.0 (o dono: "botão conferir agora das assinaturas no botão padrão à direita"): o botão embaixo da linha
-        self.assertEqual(self.texto('#promocoes .promo-st + .dica-btns > .btn.out[data-a="promo-conferir"]'), "Conferir agora")
+        # 1.141.0 (o dono: "sem como conferir deixa acima do conferir agora"): a linha, o Sem como conferir e o botão
+        self.assertEqual(self.texto('#promocoes .promo-st + .recolhido[data-rec="promo-sem"] + .dica-btns > .btn.out[data-a="promo-conferir"]'), "Conferir agora")
         # 1.135.0 (o dono: "se é fora dos aparelhos não interessa, pode tirar"): sem o Fora dos seus aparelhos
         self.assertEqual(self.textos("#promocoes .recolhido-t"), ["Sem como conferir (2)"], "recolhidos no fim")
         self.clicar('#promocoes [data-a="recolher"][data-v="promo-sem"]')
@@ -878,6 +911,28 @@ class TestPromocoes(TelaBen):
                          ["Tela Azul o preço em reais só aparece no navegador", "Som Mais o site não deixa o app abrir a página"],
                          "1.70.0: o motivo escrito pelo que acontece")
         self.assertEqual(self.texto("#metas .vazio"), "Nenhuma oportunidade ainda.", "as oportunidades de antes continuam, no cartão delas")
+        self.assertEqual(self.js("getComputedStyle(document.querySelector('#promocoes .promo-sem-lista')).gridTemplateColumns.split(' ').length"), 1,
+                         "no celular, uma coluna")
+
+    def test_1_141_sem_como_conferir_em_duas_colunas(self):
+        """1.141.0 (o dono: "coloca em 2 colunas quando eu abrir de tela grande"): a partir de 1000 px, duas colunas com a
+        linha fina em pé entre elas, e o botão logo embaixo."""
+        self.pg.set_viewport_size({"width": 1280, "height": 900})
+        self.addCleanup(lambda: self.pg.set_viewport_size({"width": self.LARGURA, "height": self.ALTURA}))
+        tres = dict(PROMOS, servicos=PROMOS["servicos"] + [{"id": "radio", "nome": "Rádio Lua", "tipo": "musica", "url": "https://example.com/radio",
+                                                            "status": "sem_precos", "promocoes": 0}])
+        self.abrir_p(tres)
+        self.clicar('#promocoes [data-a="recolher"][data-v="promo-sem"]')
+        g = self.js("""(() => { const l = [...document.querySelectorAll('#promocoes .promo-sem-l')].map(e => e.getBoundingClientRect());
+            const st = [...document.querySelectorAll('#promocoes .promo-sem-l')].map(e => getComputedStyle(e).boxShadow);
+            const b = document.querySelector('#promocoes [data-a="promo-conferir"]').getBoundingClientRect();
+            return {cols: getComputedStyle(document.querySelector('#promocoes .promo-sem-lista')).gridTemplateColumns.split(' ').length,
+                    mesmaLinha: Math.abs(l[0].top - l[1].top) < 2, segunda: l[2].left === l[0].left, sombra: st,
+                    botaoDepois: b.top >= Math.max(...l.map(r => r.bottom))}; })()""")
+        self.assertEqual((g["cols"], g["mesmaLinha"], g["segunda"], g["botaoDepois"]), (2, True, True, True))
+        self.assertNotEqual(g["sombra"][0], "none", "a linha em pé na da esquerda")
+        self.assertEqual(g["sombra"][1:], ["none", "none"], "a da direita e a última sozinha, sem")
+        self.clicar('#promocoes [data-a="recolher"][data-v="promo-sem"]')
 
     def test_1_70_achada_pela_busca_da_ia(self):
         """A página não trouxe o preço em reais: a busca da IA achou; a linha diz e o toque abre a página onde ela viu."""

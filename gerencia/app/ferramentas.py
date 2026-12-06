@@ -1644,11 +1644,13 @@ def texto_arquivo_lido(o_que, r):
                 quanto = calc.fmt_num(b.get("total") or 0, 0) + " (contagem)"
             renova = {"mes": ", renova todo mês", "ano": ", renova todo ano"}.get(b.get("renova"), "")
             out.append(f"- {b.get('nome')}: {quanto}{renova} [tipo {b.get('tipo')}]" + (f"; o que é: {b['descricao']}" if b.get("descricao") else "")
-                       + (f"; site: {b['url']}" if b.get("url") else ""))
+                       + (f"; site: {b['url']}" if b.get("url") else "")
+                       # 1.141.0: de onde vem (a conta ou o fixo), com o código para a origem do gerencia_novo_beneficio
+                       + (f"; origem: {b['origem']} ({b.get('de') or ''})" if b.get("origem") else ""))
         if not out:
             return "A IA não achou benefícios no arquivo."
         return ("Benefícios lidos do arquivo (nada foi cadastrado; para cadastrar, gerencia_novo_beneficio, um para cada, com o que é "
-                "em descricao):\n" + "\n".join(out))
+                "em descricao e, quando houver, a origem):\n" + "\n".join(out))
     lanc, invs = r.get("lancamentos") or [], r.get("investimentos") or []
     out = [f"- {x.get('descricao') or 'Sem descrição'}: {_brl(float(x.get('valor') or 0))} ({'recebimento' if x.get('tipo') == 'receita' else 'gasto'}"
            + (f", {_dm(x['data'])}" if x.get("data") else "") + (f", parcela {x['parcela_atual']}/{x['parcelas_total']}" if x.get("parcelas_total") else "") + ")"

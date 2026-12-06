@@ -13,7 +13,7 @@ Só biblioteca padrão do Python.
 import hashlib
 import re
 import unicodedata
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from urllib.parse import urlparse
 
 import assinaturas
@@ -190,6 +190,36 @@ def prompt_ofertas(url, trechos):
     return PROMPT.format(url=url, trechos=trechos)
 
 
+def _oferta(o, hoje, cmp, url, vistos):
+    """Uma oferta da IA, limpa: produto com FGC, indexador conhecido, taxa que faz sentido e o trecho escrito no texto
+    (cmp) com aquele número. Devolve (oferta, recusada); a repetida volta (None, False)."""
+    if not isinstance(o, dict):
+        return None, False
+    prod = str(o.get("produto") or "").strip().lower()
+    idx = str(o.get("indexador") or "").strip().lower()
+    taxa = calc.num_br(o.get("taxa"), None)
+    if prod not in PRODUTOS or idx not in FAIXA or taxa is None or not FAIXA[idx][0] <= taxa <= FAIXA[idx][1]:
+        return None, True
+    if not assinaturas.confere(str(o.get("trecho") or ""), taxa, cmp):
+        return None, True
+    emissor = re.sub(r"\s+", " ", str(o.get("emissor") or "")).strip()[:60]
+    nome_prod = re.sub(r"\s+", " ", str(o.get("nome") or "")).strip()[:40]
+    condicao = re.sub(r"\s+", " ", str(o.get("condicao") or "")).strip().rstrip(".")[:90]
+    venc = calc.parse_data(o.get("vencimento"))
+    venc = venc.isoformat() if venc and venc > hoje else ""
+    liq = o.get("liquidez") if o.get("liquidez") in ("diaria", "vencimento") else ""
+    chave = (prod, emissor.lower(), nome_prod.lower(), idx, round(taxa, 4), venc, liq, condicao.lower())
+    if chave in vistos:
+        return None, False
+    vistos.add(chave)
+    return {"id": "of:" + hashlib.sha1(repr((url,) + chave).encode()).hexdigest()[:12],
+            "nome": (f"{nome_prod} ({emissor})" if nome_prod and emissor and emissor.lower() not in nome_prod.lower() else nome_prod)
+                    or f"{PRODUTOS[prod]} {emissor}".strip(), "origem": "pagina", "fonte": dominio(url), "url": url,
+            "produto": prod, "emissor": emissor, "condicao": condicao, "familia": calc.GRUPO_IDX[idx], "indexador": idx, "taxa": round(taxa, 4),
+            "isento": prod in ISENTOS, "vencimento": venc, "liquidez": liq,
+            "minimo": round(max(0.0, calc.num_br(o.get("minimo"), 0.0)), 2)}, False
+
+
 def limpar_ofertas(parsed, texto, url, hoje=None):
     """Fica só com as ofertas que a página confirma: produto com FGC, indexador conhecido, taxa que faz sentido e o trecho
     escrito na página com aquele número. Devolve (ofertas, quantas a página não confirmou)."""
@@ -198,34 +228,109 @@ def limpar_ofertas(parsed, texto, url, hoje=None):
     cmp = assinaturas.para_comparar(texto)
     out, vistos, recusadas = [], set(), 0
     for o in (lista if isinstance(lista, list) else [])[:60]:
+        item, recusada = _oferta(o, hoje, cmp, url, vistos)
+        recusadas += recusada
+        if item:
+            out.append(item)
+    return out, recusadas
+
+
+# ---------------------------------------------------------------- 1.141.0: as ofertas buscadas na internet
+
+# (o dono, com as ofertas dos bancos dele que achei numa vitrine: "se você encontra aqui, pq não encontra
+# dentro do APP?") o banco sem página de ofertas, ou com uma que não abre ou não mostra as taxas (pede o login), ganha
+# a busca na internet, pela IA Para pesquisar na internet: as ofertas que o próprio banco ou uma publicação recente
+# mostra. Cada taxa precisa estar no trecho que a IA copiou da página; a página que abre e não tem o trecho fica de fora.
+BUSCA_DIAS = 15        # a publicação mais velha que vale
+MAX_BUSCA = 8          # bancos numa busca
+MAX_BUSCA_OFERTAS = 40
+PAGINA_FALHOU = ("sem_acesso", "sem_ofertas", "nao_confere")
+
+PROMPT_BUSCA = """Use a busca na web agora. Hoje é {hoje}.
+Procure as ofertas de renda fixa com garantia do FGC (CDB, RDB, LC, LCI e LCA, e as caixinhas e cofrinhos que rendem
+uma taxa) que estes bancos e corretoras mostram hoje ao público: {bancos}.
+Procure na página de investimentos de cada um e em publicações recentes, de até {dias} dias, que listam as ofertas da
+vitrine dele (sites de notícias de investimentos). Uma oferta por taxa: "100% do CDI" e "até 120% do CDI para clientes X"
+são duas.
+
+Responda só com JSON, sem texto fora dele:
+{{"ofertas": [{{"onde": "o banco ou a corretora da lista onde a oferta está (ex.: o nome como está na lista)",
+  "emissor": "o banco que emite (ex.: Banco Sol)", "nome": "o nome do produto, ou vazio",
+  "produto": "cdb | rdb | lc | lci | lca | conta", "condicao": "a condição para essa taxa, curta, ou vazio",
+  "indexador": "cdi_pct | cdi_mais | pre | ipca_mais",
+  "taxa": número (110 para 110% do CDI; 1.5 para CDI + 1,5%; 14.2 para 14,2% ao ano; 7.1 para IPCA + 7,1%),
+  "vencimento": "AAAA-MM-DD ou vazio", "liquidez": "diaria | vencimento | vazio", "minimo": número em reais ou 0,
+  "fonte": "o endereço https da página onde está a oferta", "data": "AAAA-MM-DD da publicação (hoje, na página do próprio banco)",
+  "trecho": "o pedaço da página, copiado igual, com a taxa"}}]}}
+
+Regras: só o que está escrito na página (não invente nem calcule); fundos, ações, debêntures, CRI, CRA e Tesouro ficam
+de fora; no máximo {max} ofertas; sem nenhuma, {{"ofertas": []}}. Se você não consegue buscar na web, {{"erro": "sem_busca"}}."""
+
+
+def prompt_busca(bancos, hoje=None):
+    return PROMPT_BUSCA.format(hoje=(hoje or date.today()).strftime("%d/%m/%Y"), bancos="; ".join(bancos), dias=BUSCA_DIAS, max=MAX_BUSCA_OFERTAS)
+
+
+def _do_banco(onde, bancos):
+    """O banco cadastrado que é este ("Banco Lua Investimentos" é o Lua; "Banco Azul" é o Azul), ou ""."""
+    n = _nome_banco(onde)
+    if not n:
+        return ""
+    for b in bancos:
+        nb = _nome_banco(b)
+        if nb and (n == nb or re.search(r"(?<![a-z0-9])" + re.escape(nb) + r"(?![a-z0-9])", n)
+                   or re.search(r"(?<![a-z0-9])" + re.escape(n) + r"(?![a-z0-9])", nb)):
+            return b
+    return ""
+
+
+def limpar_busca(parsed, bancos, hoje=None, so_https=True):
+    """As ofertas da busca na internet, limpas como as das páginas (o trecho com a taxa), de um dos bancos pedidos, com a
+    página (https) e a data da publicação (até BUSCA_DIAS dias). Devolve (ofertas, recusadas)."""
+    hoje = hoje or date.today()
+    lista = parsed.get("ofertas") if isinstance(parsed, dict) else []
+    out, vistos, recusadas = [], set(), 0
+    for o in (lista if isinstance(lista, list) else [])[:80]:
         if not isinstance(o, dict):
             continue
-        prod = str(o.get("produto") or "").strip().lower()
-        idx = str(o.get("indexador") or "").strip().lower()
-        taxa = calc.num_br(o.get("taxa"), None)
-        if prod not in PRODUTOS or idx not in FAIXA or taxa is None or not FAIXA[idx][0] <= taxa <= FAIXA[idx][1]:
+        banco = _do_banco(o.get("onde") or o.get("emissor"), bancos)
+        url = limpar_url(o.get("fonte"))
+        data = calc.parse_data(o.get("data"))
+        # a publicação de até BUSCA_DIAS dias (amanhã vale: o fuso de quem publicou)
+        recente = bool(data) and timedelta(days=-1) <= hoje - data <= timedelta(days=BUSCA_DIAS)
+        if not banco or not url or (so_https and not url.lower().startswith("https://")) or not recente:
             recusadas += 1
             continue
-        if not assinaturas.confere(str(o.get("trecho") or ""), taxa, cmp):
-            recusadas += 1
-            continue
-        emissor = re.sub(r"\s+", " ", str(o.get("emissor") or "")).strip()[:60]
-        nome_prod = re.sub(r"\s+", " ", str(o.get("nome") or "")).strip()[:40]
-        condicao = re.sub(r"\s+", " ", str(o.get("condicao") or "")).strip().rstrip(".")[:90]
-        venc = calc.parse_data(o.get("vencimento"))
-        venc = venc.isoformat() if venc and venc > hoje else ""
-        liq = o.get("liquidez") if o.get("liquidez") in ("diaria", "vencimento") else ""
-        chave = (prod, emissor.lower(), nome_prod.lower(), idx, round(taxa, 4), venc, liq, condicao.lower())
-        if chave in vistos:
-            continue
-        vistos.add(chave)
-        out.append({"id": "of:" + hashlib.sha1(repr((url,) + chave).encode()).hexdigest()[:12],
-                    "nome": (f"{nome_prod} ({emissor})" if nome_prod and emissor and emissor.lower() not in nome_prod.lower() else nome_prod)
-                            or f"{PRODUTOS[prod]} {emissor}".strip(), "origem": "pagina", "fonte": dominio(url), "url": url,
-                    "produto": prod, "emissor": emissor, "condicao": condicao, "familia": calc.GRUPO_IDX[idx], "indexador": idx, "taxa": round(taxa, 4),
-                    "isento": prod in ISENTOS, "vencimento": venc, "liquidez": liq,
-                    "minimo": round(max(0.0, calc.num_br(o.get("minimo"), 0.0)), 2)})
+        trecho = str(o.get("trecho") or "")
+        item, recusada = _oferta(o, hoje, assinaturas.para_comparar(trecho), url, vistos)
+        recusadas += recusada
+        if item:
+            item.update(origem="busca", banco=banco, data=data.isoformat(), trecho=re.sub(r"\s+", " ", trecho).strip()[:200])
+            if not item["emissor"]:
+                item["emissor"] = banco
+            out.append(item)
+            if len(out) >= MAX_BUSCA_OFERTAS:
+                break
     return out, recusadas
+
+
+def confere_na_pagina(item, texto):
+    """A página da oferta, aberta, tem o trecho com a taxa? (a que não abre, como uma que pede login, fica)"""
+    return assinaturas.confere(item.get("trecho") or "", item.get("taxa") or 0, assinaturas.para_comparar(texto))
+
+
+def bancos_para_busca(d, paginas_lidas):
+    """Os bancos que vão para a busca: os sem página e os com uma página que não abriu ou não mostrou as taxas
+    (paginas_lidas: {url: {status}}). No máximo MAX_BUSCA, na ordem de Mais › Bancos."""
+    lidas = paginas_lidas or {}
+    paginas, sem = paginas_dos_bancos(d)
+    falhou = {p["banco"] for p in paginas if (lidas.get(p["url"]) or {}).get("status") in PAGINA_FALHOU}
+    out = []
+    for b in d.get("bancos") or []:
+        nome = str(b.get("nome") or "").strip() if isinstance(b, dict) else ""
+        if nome and (nome in sem or nome in falhou) and nome not in out:
+            out.append(nome)
+    return out[:MAX_BUSCA]
 
 
 _SIMULADA = re.compile(r"\b(CDB|RDB|LCI|LCA|LC|Caixinha|Cofrinho)\s+(.+?)\s+(?:(\d+(?:,\d+)?)%\s+do\s+CDI|CDI\s*\+\s*(\d+(?:,\d+)?)%|"
@@ -335,11 +440,14 @@ def _mesma_pronta(b, url):
     return bool(p) and dominio(p) == dominio(url)
 
 
-def todas(cache, paginas):
-    """As oportunidades de agora: os títulos do Tesouro e as ofertas das páginas que a pessoa ainda tem na lista."""
+def todas(cache, paginas, bancos=None):
+    """As oportunidades de agora: os títulos do Tesouro, as ofertas das páginas que a pessoa ainda tem na lista e
+    (1.141.0) as da busca na internet dos bancos que ainda vão para a busca (bancos)."""
     ops = do_tesouro((cache.get("tesouro") or {}).get("titulos"))
     for url in paginas or []:
         ops += [o for o in ((cache.get("paginas") or {}).get(url) or {}).get("ofertas") or [] if isinstance(o, dict)]
+    if bancos:
+        ops += [o for o in (cache.get("busca") or {}).get("ofertas") or [] if isinstance(o, dict) and o.get("banco") in bancos]
     return ops
 
 

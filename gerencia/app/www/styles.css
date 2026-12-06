@@ -1623,8 +1623,8 @@ input[readonly] { opacity: .8; }
 .bler-t > span { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
 .bler-t em { display: inline-block; margin-top: 4px; font: 600 12px/1 var(--font); font-style: normal; color: var(--text-2); background: var(--card-2); border-radius: 999px; padding: 4px 8px; }
 /* Oportunidades: as ofertas dos bancos cadastrados e os bancos sem página (o nome abre o banco) */
-.dica-quando.op-bancos, .dica-quando.op-sem { align-items: flex-start; }
-.op-bancos .ic-s, .op-sem .ic-s { flex: none; margin-top: 2px; }
+.dica-quando.op-bancos, .dica-quando.op-sem, .dica-quando.op-busca { align-items: flex-start; }
+.op-bancos .ic-s, .op-sem .ic-s, .op-busca .ic-s { flex: none; margin-top: 2px; }
 /* Faturas por e-mail: o fixo ligado ao remetente e as regras (Sempre é um fixo, Nunca considerar) */
 .email-l small.email-fixo { display: flex; align-items: center; gap: 4px; color: var(--accent-text); }
 .email-l .icbtn { flex: none; }
@@ -1705,6 +1705,7 @@ input[readonly] { opacity: .8; }
 .pref.grande input { padding-top: 4px; padding-bottom: 4px; }
 .bc-ben { margin-top: 12px; }
 .btn.bc-ben-n { margin-top: 8px; }  /* 1.74.2: Ver os N benefícios, logo abaixo do Identificar */
+.btn.bc-ben-n:first-child { margin-top: 0; }  /* 1.141.0: sem o Identificar (um fixo que não é assinatura) */
 
 /* Milhas (1.63.0): no formulário, o Ler com IA no alto, os lotes que vencem e as listas lidas da página do programa
    (as vantagens do nível, a tabela de resgate com o que já dá, como trocar) */
@@ -1730,6 +1731,14 @@ input[readonly] { opacity: .8; }
 .promo-sem-l { margin: 6px 0; font-size: 14px; }
 .promo-sem-l a { color: var(--text); }
 .promo-sem-l small { color: var(--muted); }
+/* 1.141.0: na tela grande, o Sem como conferir em duas colunas, com a linha fina em pé entre elas */
+@media (min-width: 1000px) {
+  .promo-sem-lista { display: grid; grid-template-columns: 1fr 1fr; }
+  .promo-sem-lista > .promo-sem-l:nth-child(odd) { padding-right: 16px; }
+  .promo-sem-lista > .promo-sem-l:nth-child(odd):not(:last-child) { box-shadow: inset -1px 0 var(--line); }
+  .promo-sem-lista > .promo-sem-l:nth-child(even) { padding-left: 16px; }
+  .promo-sem-lista > .promo-sem-l { margin: 0; padding-top: 6px; padding-bottom: 6px; }
+}
 .promo-grupo .recolhido { margin-top: 8px; }
 
 /* 1.71.0 (padrão da família): todo botão com texto tem ícone; os que não são .btn alinham o ícone com o texto */

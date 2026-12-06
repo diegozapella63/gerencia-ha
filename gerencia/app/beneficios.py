@@ -58,6 +58,81 @@ def nome_origem(d, origem):
     return ""
 
 
+# 1.141.0 (o dono, com os benefícios lidos em Sem origem: "não tem como identificar a origem quando lê com IA? você trouxe
+# todos os dados mas deixou sem origem"): sem De onde vêm escolhido, a IA recebe as contas e os fixos da casa e diz de
+# qual vem cada benefício; o que ela deixa vazio, o app acha pelo nome do banco ou do fixo escrito no benefício.
+MAX_ORIGENS = 40
+
+
+def origens(d, hoje=None):
+    """As origens possíveis de um benefício: [(código, nome)]: cada conta de banco ("Banco · Pessoa") e cada fixo de
+    gasto que vale este mês ou depois (sem os recebimentos e os aportes, como o fixosBen do app.js). No máximo MAX_ORIGENS."""
+    ym = (hoje or date.today()).isoformat()[:7]
+    out = []
+    for bc in d.get("bancos") or []:
+        if not isinstance(bc, dict):
+            continue
+        for c in bc.get("contas") or []:
+            if isinstance(c, dict) and c.get("id"):
+                nome = str(bc.get("nome") or "Banco").strip() + (" · " + str(c["pessoa"]).strip() if c.get("pessoa") else "")
+                out.append(("conta:" + str(c["id"]), nome))
+    for r in d.get("recorrencias") or []:
+        if (isinstance(r, dict) and r.get("id") and r.get("tipo") != "receita" and not r.get("aporte")
+                and str(r.get("descricao") or "").strip() and not (r.get("fim") and str(r["fim"]) < ym)):
+            out.append(("fixo:" + str(r["id"]), str(r["descricao"]).strip()))
+    return out[:MAX_ORIGENS]
+
+
+def _tem_palavras(n, texto):
+    """O nome (normalizado) está no texto (normalizado) como palavras inteiras?"""
+    return bool(n) and re.search(r"(?<![a-z0-9])" + re.escape(n) + r"(?![a-z0-9])", texto) is not None
+
+
+def origem_pelo_nome(d, texto, hoje=None):
+    """De onde vem pelo que está escrito no benefício ("Prêmio Banco Azul", "Créditos do Plano Sol"): o fixo cujo nome
+    aparece (o mais comprido), senão o banco: a conta da pessoa citada, a única do banco ou a primeira. "" sem nenhum."""
+    t = assinaturas.normal(texto)
+    if not t:
+        return ""
+    fixos = [(len(n), cod) for cod, nome in origens(d, hoje) if cod.startswith("fixo:")
+             for n in [assinaturas.normal(nome)] if len(n) >= 4 and _tem_palavras(n, t)]
+    if fixos:
+        return max(fixos)[1]
+    achados = []
+    for bc in d.get("bancos") or []:
+        if not isinstance(bc, dict):
+            continue
+        n = re.sub(r"^banco ", "", assinaturas.normal(bc.get("nome")))
+        contas = [c for c in bc.get("contas") or [] if isinstance(c, dict) and c.get("id")]
+        if len(n) >= 3 and contas and _tem_palavras(n, t):
+            achados.append((len(n), bc, contas))
+    if not achados:
+        return ""
+    _, bc, contas = max(achados, key=lambda x: x[0])
+    da_pessoa = [c for c in contas if c.get("pessoa") and _tem_palavras(assinaturas.normal(c["pessoa"]), t)]
+    return "conta:" + str((da_pessoa or contas)[0]["id"])
+
+
+def dar_origens(d, itens, metas, hoje=None):
+    """Depois do limpar: o que a IA deixou sem origem ganha a do nome (origem_pelo_nome, pelo nome, a condição e o
+    trecho); cada um com origem leva também "de", o nome dela, para a tela e para o CorrerIA."""
+    nomes = dict(origens(d, hoje))
+    for x in list(itens) + list(metas):
+        if not x.get("origem"):
+            o = origem_pelo_nome(d, " ".join(str(x.get(k) or "") for k in ("nome", "ganha", "plano", "obs", "trecho")), hoje)
+            if o:
+                x["origem"] = o
+        if x.get("origem") in nomes:
+            x["de"] = nomes[x["origem"]]
+        else:
+            x.pop("origem", None)
+
+
+ORIGENS_TXT = ("\nSem a origem escolhida, cada benefício e cada oportunidade vem de um destes (o código entre colchetes): {lista}."
+               " Em \"origem\", ponha o código quando o texto disser de onde vem (o nome do banco, da conta, do cartão ou da"
+               " assinatura, ou a pessoa); sem certeza, \"\".")
+
+
 PROMPT = """Você lê {fonte}{de} e lista os benefícios que a pessoa ganha: salas VIP, créditos de uso, cashback, seguros, milhas, frete grátis, descontos e serviços incluídos.
 Para cada benefício, devolva:
 - "nome": curto e claro, até 40 caracteres (ex.: "Sala VIP", "Créditos de API", "Seguro viagem", "Cashback").
@@ -76,9 +151,9 @@ Liste também, em "oportunidades", o que a pessoa ganha a mais cumprindo uma con
 - "ganha": o que a pessoa ganha, curto, até 40 caracteres (ex.: "Sem anuidade", "Sala VIP", "Nível Black", "2 TB e mais 4 pessoas").
 - "plano": o nome do plano mais caro, só no tipo "plano"; "" no resto.
 - "trecho": o pedaço do texto onde aparece a condição com o valor, copiado exatamente como está (até 100 caracteres).
-Use só o que estiver escrito{onde}. Não use o que você sabe de memória (só na "descricao" e no "site"). Ignore preços, tarifas, taxas de juros e propaganda sem benefício concreto.{qual} No máximo 20 benefícios e 10 oportunidades.{prox}
+Use só o que estiver escrito{onde}. Não use o que você sabe de memória (só na "descricao" e no "site"). Ignore preços, tarifas, taxas de juros e propaganda sem benefício concreto.{qual} No máximo 20 benefícios e 10 oportunidades.{prox}{origens}
 Responda somente com JSON válido, sem markdown e sem texto antes ou depois, neste formato:
-{{"beneficios":[{{"nome":"","tipo":"vantagem","total":0,"moeda":"","renova":"nunca","condicao":"","trecho":"","descricao":"","site":""}}],"oportunidades":[{{"tipo":"investido","valor":0,"periodo":"","ganha":"","plano":"","trecho":""}}]{prox_fmt}}}{texto}"""
+{{"beneficios":[{{"nome":"","tipo":"vantagem","total":0,"moeda":"","renova":"nunca","condicao":"","trecho":"","descricao":"","site":""{org_fmt}}}],"oportunidades":[{{"tipo":"investido","valor":0,"periodo":"","ganha":"","plano":"","trecho":""{org_fmt}}}]{prox_fmt}}}{texto}"""
 
 
 # 1.74.0: só com o banco e o nível (Identificar benefícios sem print, texto nem página): o que a IA sabe dele, para conferir
@@ -103,8 +178,12 @@ PROX = ("\nEm \"proximo_nivel\", o nível de conta logo acima do da pessoa nesse
 PROX_FMT = ',"proximo_nivel":{{"nivel":"","valor":0,"trecho":""}}'
 
 
-def prompt(origem="", url="", texto="", anexo=False, preco=0, memoria=False, conta=False, hoje=""):
+def prompt(origem="", url="", texto="", anexo=False, preco=0, memoria=False, conta=False, hoje="", opcoes=None):
     prox = {"prox": PROX.replace("{{", "{").replace("}}", "}") if conta else "", "prox_fmt": PROX_FMT.replace("{{", "{").replace("}}", "}") if conta else ""}
+    # 1.141.0: sem a origem, a lista das contas e dos fixos, e o "origem" de cada um
+    opc = [] if origem or memoria else list(opcoes or [])
+    prox["origens"] = ORIGENS_TXT.format(lista="; ".join(f"[{c}] {n}" for c, n in opc)) if opc else ""
+    prox["org_fmt"] = ',"origem":""' if opc else ""
     if memoria:
         qual = (" Os benefícios são só os do nível e do cartão dela; os de um nível acima entram em \"oportunidades\", com o valor que"
                 " ele pede" + (", menos o logo acima, que vai em \"proximo_nivel\"." if conta else "."))
@@ -145,9 +224,9 @@ TIPOS_META = ("investido", "gasto", "plano")
 MAX_METAS = 10
 
 
-def limpar_metas(parsed, texto=None):
+def limpar_metas(parsed, texto=None, validas=None):
     """As oportunidades que a IA devolveu, limpas: com texto, só as que estão escritas lá, com o valor no trecho (a IA
-    não inventa o número). Devolve (oportunidades, recusadas)."""
+    não inventa o número). validas: os códigos de origem que a IA podia dar (1.141.0). Devolve (oportunidades, recusadas)."""
     lista = parsed.get("oportunidades") if isinstance(parsed, dict) else None
     cmp = assinaturas.para_comparar(texto) if texto else None
     saida, recusadas, vistos = [], 0, set()
@@ -177,6 +256,8 @@ def limpar_metas(parsed, texto=None):
         plano = re.sub(r"\s+", " ", str(o.get("plano") or "")).strip()[:40]
         if o["tipo"] == "plano" and plano:
             item["plano"] = plano
+        if validas and str(o.get("origem") or "") in validas:
+            item["origem"] = str(o["origem"])
         saida.append(item)
         if len(saida) >= MAX_METAS:
             break
@@ -273,9 +354,9 @@ def _moeda(m, trecho):
     return "USD" if re.search(r"US\$|USD|d[oó]lar|\$", trecho, re.I) else "BRL"
 
 
-def limpar(parsed, texto=None):
+def limpar(parsed, texto=None, validas=None):
     """Os benefícios que a IA devolveu, limpos. Com texto (a página ou o que foi colado), só fica o que está escrito lá.
-    Devolve (beneficios, recusados)."""
+    validas: os códigos de origem que a IA podia dar (1.141.0). Devolve (beneficios, recusados)."""
     lista = parsed.get("beneficios") if isinstance(parsed, dict) else parsed
     cmp = assinaturas.para_comparar(texto) if texto else None
     saida, recusados, vistos = [], 0, set()
@@ -310,6 +391,8 @@ def limpar(parsed, texto=None):
             item["moeda"] = _moeda(b.get("moeda"), trecho)
         if obs:
             item["obs"] = obs
+        if validas and str(b.get("origem") or "") in validas:
+            item["origem"] = str(b["origem"])
         saida.append(item)
         if len(saida) >= MAX:
             break

@@ -126,6 +126,40 @@ class TestCartao(TelaOport):
         self.assertEqual(cx[:2], ["Caixinha (Banco Sol)", "112% do CDI"])
         self.assertIn("liquidez diária · clientes Sol Mais", self.linha("#oportunidades .op-row", "Caixinha"), "a condição da taxa")
 
+    def busca(self, status="ok", ofertas=True):
+        """1.141.0: o que o servidor devolve com a busca na internet (a prévia não busca: o teste põe na resposta)."""
+        self.js("""(T.api._oport0 = T.api._oport0 || T.api.oportunidades, T.api.oportunidades = async () => { const r = T.oportDemo();
+            if (a.ofertas) r.ofertas.push({ id: 'of:busca1', nome: 'CDB Banco Lua', origem: 'busca', fonte: 'noticias.exemplo', url: 'https://noticias.exemplo/vitrine',
+              produto: 'cdb', emissor: 'Banco Lua', banco: 'Banco Azul', indexador: 'cdi_pct', taxa: 121, isento: false, vencimento: '2028-12-01',
+              liquidez: 'vencimento', minimo: 1000, data: '2026-11-01', trecho: 'CDB Banco Lua 121% do CDI' });
+            r.busca = { status: a.status, em: new Date().toISOString(), bancos: [{ banco: 'Banco Azul', ofertas: a.ofertas ? 1 : 0 }, { banco: 'Banco Verde', ofertas: 0 }] };
+            return r; }, true)""", {"status": status, "ofertas": ofertas})
+        self.addCleanup(lambda: self.js("(T.api.oportunidades = T.api._oport0, true)"))
+
+    def test_1_141_ofertas_pela_busca_na_internet(self):
+        """1.141.0 (o dono: "se você encontra aqui, pq não encontra dentro do APP?"): os bancos sem página vão para a busca
+        na internet; a linha diz quantas cada um teve, e a oferta diz de qual banco e onde foi vista."""
+        self.busca()
+        self.abrir_invest()
+        self.assertEqual(self.texto("#oportunidades .op-busca"), "Pela busca na internet: Banco Azul (1 oferta), Banco Verde (nenhuma oferta).")
+        self.assertEqual(self.conta("#oportunidades .op-sem"), 0, "no lugar do Sem página de ofertas")
+        self.assertEqual(self.grupo("pos")[0][:2], ["CDB Banco Lua", "121% do CDI"])
+        self.assertIn("Banco Azul · vista em noticias.exemplo, 01/11/2026 · vence 01/12/2028", self.linha("#oportunidades .op-row", "CDB Banco Lua"))
+        self.clicar('#oportunidades .op-busca [data-a="banco"]')
+        self.assertEqual(self.folha(), "Editar banco", "o nome abre o banco")
+        self.voltar()
+
+    def test_1_141_a_busca_que_nao_deu(self):
+        for st, frase in (("sem_busca", "A IA Para pesquisar na internet não busca na web: escolha outra em Configurações › Integrações."),
+                          ("erro_ia", "A IA não respondeu."), ("nao_confere", "As taxas achadas não bateram com as páginas."), ("sem_ofertas", "Nenhuma oferta achada.")):
+            self.busca(st, False)
+            self.abrir_invest()
+            self.assertEqual(self.texto("#oportunidades .op-busca"), "Pela busca na internet: Banco Azul, Banco Verde. " + frase)
+            self.assertEqual("erro" in self.pg.get_attribute("#oportunidades .op-busca", "class"), st in ("sem_busca", "erro_ia"))
+        self.busca("pendente", False)
+        self.abrir_invest()
+        self.assertEqual(self.texto("#oportunidades .op-busca"), "Pela busca na internet: Banco Azul, Banco Verde.")
+
     def test_sem_alvo_vale_o_que_rende_mais_que_os_seus(self):
         self.abrir_invest(sol=True)
         pos = self.grupo("pos")

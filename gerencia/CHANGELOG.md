@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.141.0
+
+- **Oportunidades**: o banco sem página de ofertas (ou com uma que não abre ou não mostra as taxas) é procurado na internet pela IA **Para pesquisar na internet**. Vale a oferta com a taxa escrita e a página de onde veio, dos últimos 15 dias; **Pela busca na internet** diz quantas cada banco teve, e a oferta diz onde foi vista.
+- **Benefícios › Ler com IA**: sem escolher **De onde vêm**, cada benefício vem com a origem que o print ou o texto mostra (o banco e a pessoa, ou a assinatura), em vez de **Sem origem**. A conferência mostra «· de …» ao lado.
+- **Identificar benefícios** só aparece numa assinatura (um gasto fixo da categoria **Assinaturas**) e nas contas dos bancos. Num fixo de outra categoria, fica só o **Ver os benefícios**, quando ele já tem algum.
+- **Assinaturas em promoção**: **Sem como conferir** fica acima do **Conferir agora** e, na tela grande, em duas colunas.
+
 ## 1.140.0
 
 - **Valor dos bens por ano** saiu de Mais › Invest e foi para **Mais › Configurações › Opções**, logo depois de Investimentos: é uma configuração. Em Integrações › Bens no InventarIA, **Opções** leva até ele.

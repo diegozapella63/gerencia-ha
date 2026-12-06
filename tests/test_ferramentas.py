@@ -1105,11 +1105,11 @@ class TestArquivoLido(unittest.TestCase):
 
     def test_beneficios(self):
         t = F.texto_arquivo_lido("beneficios", {"beneficios": [{"nome": "Crédito na Loja Azul", "tipo": "saldo", "total": 27, "moeda": "BRL", "renova": "nunca",
-                                                                  "descricao": "Crédito para gastar na loja", "url": "https://loja.exemplo.com"},
+                                                                  "descricao": "Crédito para gastar na loja", "url": "https://loja.exemplo.com", "origem": "conta:k1", "de": "Banco Azul · Ana"},
                                                                  {"nome": "Créditos de uso", "tipo": "saldo", "total": 100, "moeda": "USD", "renova": "mes"},
                                                                  {"nome": "Sala VIP", "tipo": "contagem", "total": 6, "renova": "ano"}, {"nome": "Seguro viagem", "tipo": "vantagem"}]})
-        self.assertEqual(t.split("\n"), ["Benefícios lidos do arquivo (nada foi cadastrado; para cadastrar, gerencia_novo_beneficio, um para cada, com o que é em descricao):",
-                                         "- Crédito na Loja Azul: R$ 27,00 [tipo saldo]; o que é: Crédito para gastar na loja; site: https://loja.exemplo.com", "- Créditos de uso: US$ 100,00, renova todo mês [tipo saldo]",
+        self.assertEqual(t.split("\n"), ["Benefícios lidos do arquivo (nada foi cadastrado; para cadastrar, gerencia_novo_beneficio, um para cada, com o que é em descricao e, quando houver, a origem):",
+                                         "- Crédito na Loja Azul: R$ 27,00 [tipo saldo]; o que é: Crédito para gastar na loja; site: https://loja.exemplo.com; origem: conta:k1 (Banco Azul · Ana)", "- Créditos de uso: US$ 100,00, renova todo mês [tipo saldo]",
                                          "- Sala VIP: 6 (contagem), renova todo ano [tipo contagem]", "- Seguro viagem: vantagem [tipo vantagem]"])
         self.assertEqual(F.texto_arquivo_lido("beneficios", {}), "A IA não achou benefícios no arquivo.")
 

@@ -150,6 +150,59 @@ class TestOrigemEPedido(unittest.TestCase):
                           ("Frete grátis", "vantagem", 0, "nunca"), ("Cashback", "vantagem", 0, "nunca")])
 
 
+class TestOrigemLida(unittest.TestCase):
+    """1.141.0: sem De onde vêm, a IA recebe as contas e os fixos e diz de qual vem cada um; o que ela deixa vazio, o
+    app acha pelo nome do banco ou do fixo escrito no benefício."""
+    D2 = {"recorrencias": [{"id": "r-sol", "descricao": "Plano Sol", "tipo": "despesa"}, {"id": "r-sal", "descricao": "Salário", "tipo": "receita"},
+                           {"id": "r-ap", "descricao": "Aporte", "aporte": True}, {"id": "r-velho", "descricao": "Plano Lua", "fim": "2020-01"},
+                           {"id": "r-sol2", "descricao": "Plano Sol Família"}, {"id": "r-x", "descricao": " "}, "lixo"],
+          "bancos": [{"id": "b1", "nome": "Banco Azul", "contas": [{"id": "k1", "pessoa": "Ana"}, {"id": "k2", "pessoa": "Beto"}]},
+                     {"id": "b2", "nome": "Verde", "contas": [{"id": "k3"}]}, {"id": "b3", "nome": "Sem conta", "contas": []}, "lixo"]}
+
+    def test_as_origens(self):
+        self.assertEqual(B.origens(self.D2, date(2026, 11, 2)), [
+            ("conta:k1", "Banco Azul · Ana"), ("conta:k2", "Banco Azul · Beto"), ("conta:k3", "Verde"),
+            ("fixo:r-sol", "Plano Sol"), ("fixo:r-sol2", "Plano Sol Família")], "sem os recebimentos, os aportes e os que acabaram")
+        muitos = {"bancos": [{"nome": "B", "contas": [{"id": f"k{i}"} for i in range(60)]}]}
+        self.assertEqual(len(B.origens(muitos)), B.MAX_ORIGENS)
+
+    def test_pelo_nome(self):
+        h = date(2026, 11, 2)
+        self.assertEqual(B.origem_pelo_nome(self.D2, "Créditos do Plano Sol Família", h), "fixo:r-sol2", "o fixo mais comprido")
+        self.assertEqual(B.origem_pelo_nome(self.D2, "Sala VIP do Plano Sol", h), "fixo:r-sol")
+        self.assertEqual(B.origem_pelo_nome(self.D2, "Pontos do Banco Azul da Beto", h), "conta:k2", "a conta da pessoa citada")
+        self.assertEqual(B.origem_pelo_nome(self.D2, "Cashback Azul", h), "conta:k1", "sem a pessoa, a primeira conta; sem o «banco» do começo")
+        self.assertEqual(B.origem_pelo_nome(self.D2, "Seguro do cartão Verde", h), "conta:k3")
+        self.assertEqual(B.origem_pelo_nome(self.D2, "Azulejo grátis", h), "", "a palavra inteira")
+        self.assertEqual(B.origem_pelo_nome(self.D2, "Plano Lua", h), "", "o fixo que acabou não vale")
+        self.assertEqual(B.origem_pelo_nome(self.D2, "Frete grátis", h), "")
+        self.assertEqual(B.origem_pelo_nome(self.D2, "", h), "")
+
+    def test_pedido_e_limpar(self):
+        opc = B.origens(self.D2)
+        p = B.prompt(texto="Frete grátis", opcoes=opc)
+        self.assertIn("[conta:k1] Banco Azul · Ana; [conta:k2] Banco Azul · Beto", p)
+        self.assertIn('"site":"","origem":""}', p)
+        self.assertIn('"trecho":"","origem":""}', p)
+        for sem in (B.prompt("Plano Sol", texto="x", opcoes=opc), B.prompt("Banco Azul", memoria=True, opcoes=opc), B.prompt(texto="x")):
+            self.assertNotIn('"origem"', sem, "com a origem escolhida (ou só o que a IA sabe dela), sem a lista")
+        validas = {c for c, _ in opc}
+        bs, _ = B.limpar({"beneficios": [{"nome": "Frete", "trecho": "Frete", "origem": "conta:k2"}, {"nome": "Cashback", "trecho": "x", "origem": "conta:inventada"}]},
+                         None, validas)
+        self.assertEqual([b.get("origem") for b in bs], ["conta:k2", None], "só um código da lista")
+        ms, _ = B.limpar_metas({"oportunidades": [{"tipo": "investido", "valor": 5000, "ganha": "Sala VIP", "trecho": "R$ 5000", "origem": "fixo:r-sol"},
+                                                  {"tipo": "gasto", "valor": 300, "ganha": "Milhas", "trecho": "R$ 300", "origem": "fixo:nao"}]}, None, validas)
+        self.assertEqual([m.get("origem") for m in ms], ["fixo:r-sol", None])
+        self.assertEqual(B.limpar({"beneficios": [{"nome": "Frete", "trecho": "Frete", "origem": "conta:k2"}]})[0][0].get("origem"), None, "sem a lista, nada")
+
+    def test_dar_origens(self):
+        itens = [{"nome": "Frete", "origem": "conta:k2"}, {"nome": "Pontos", "obs": "no Banco Azul"}, {"nome": "Seguro"}, {"nome": "Sala", "origem": "conta:sumiu"}]
+        metas = [{"ganha": "Mais espaço", "plano": "Plano Sol"}]
+        B.dar_origens(self.D2, itens, metas, date(2026, 11, 2))
+        self.assertEqual([(x.get("origem"), x.get("de")) for x in itens + metas], [
+            ("conta:k2", "Banco Azul · Beto"), ("conta:k1", "Banco Azul · Ana"), (None, None), (None, None), ("fixo:r-sol", "Plano Sol")])
+
+
 class TestOportunidades(unittest.TestCase):
     """1.54: na mesma leitura, o que a pessoa ganha a mais cumprindo uma condição (investindo, gastando no cartão, um plano
     mais caro), conferido como os benefícios: o trecho escrito lá e o valor no trecho. Bancos e planos inventados."""
@@ -213,6 +266,16 @@ class TestLerNoServidor(unittest.TestCase):
                           ("Seguro viagem", "vantagem", None, None, "nunca", None)])
         self.assertEqual((r["origem"], r["recusados"]), ("conta:k1", 0))
         self.assertEqual(r["oportunidades"], [], "a página não tem condição para ganhar mais")
+
+    def test_sem_de_onde_vem_cada_um_tem_a_sua(self):
+        """1.141.0: sem De onde vêm, o que está escrito diz de onde vem cada um (a IA simulada não dá a origem: vale o nome)."""
+        self.salvar()
+        r = S.beneficios_ler({"texto": "Cashback de 2% no cartão do Banco Azul\nFrete grátis\nPlano Sol por R$ 130 por mês"})
+        self.assertEqual([(b["nome"], b.get("origem"), b.get("de")) for b in r["beneficios"]],
+                         [("Cashback", "conta:k1", "Banco Azul · Ana"), ("Frete grátis", None, None)])
+        self.assertEqual([(m["tipo"], m.get("origem")) for m in r["oportunidades"]], [("plano", "fixo:r-sol")], "o nome do fixo no trecho")
+        r = S.beneficios_ler({"origem": "fixo:r-sol", "texto": "Cashback de 2% no cartão do Banco Azul"})
+        self.assertNotIn("origem", r["beneficios"][0], "com a origem escolhida, ela vale para todos")
 
     def test_so_oportunidades(self):
         self.salvar()
