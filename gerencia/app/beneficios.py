@@ -224,9 +224,19 @@ Responda somente com JSON válido, sem markdown e sem texto antes ou depois, nes
 {{"descricao":"","site":""}}"""
 
 
-def prompt_explicar(nome, origem="", hoje=""):
-    return PROMPT_EXPLICAR.format(nome=str(nome or "").strip()[:60], de=f" (de {origem})" if origem else "",
-                                  hoje=hoje or date.today().strftime("%d/%m/%Y"))
+# 1.135.1 (o dono: "cliquei em explicar por IA e nada aconteceu"): sem achar na internet (ou com uma IA de pesquisar que não
+# busca), uma segunda vez pelo que a IA de conversar sabe; um nome conhecido, como o saldo de uma loja, ela explica
+PROMPT_EXPLICAR_SABE = """Explique, para quem nunca ouviu falar, o benefício "{nome}"{de}: o que é, para que serve e como usar, em uma ou duas frases curtas (até 200 caracteres), e o endereço oficial dele (https://…), se tiver certeza.
+Use o que você sabe dele. Sem saber o que é, devolva "descricao" vazia; sem certeza do site, "site" vazio.
+Responda somente com JSON válido, sem markdown e sem texto antes ou depois, neste formato:
+{{"descricao":"","site":""}}"""
+
+
+def prompt_explicar(nome, origem="", hoje="", pesquisar=True):
+    de = f" (de {origem})" if origem else ""
+    if not pesquisar:
+        return PROMPT_EXPLICAR_SABE.format(nome=str(nome or "").strip()[:60], de=de)
+    return PROMPT_EXPLICAR.format(nome=str(nome or "").strip()[:60], de=de, hoje=hoje or date.today().strftime("%d/%m/%Y"))
 
 
 def explicado_simulado(nome):

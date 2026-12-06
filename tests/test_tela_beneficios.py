@@ -361,6 +361,28 @@ class TestLerComIA(TelaBen):
         b = self.dados()["beneficios"][0]
         self.assertEqual((b["descricao"], "url" in b), ("Clube Sabor: benefício de exemplo, explicado pela IA simulada.", False))
 
+    def test_explicar_com_ia_aberto_e_o_erro_escrito(self):
+        """1.135.1 (o dono: "cliquei em explicar por IA e nada aconteceu"): com o O que é fechado, o que a IA escreveu abre o
+        campo; o que deu errado fica escrito embaixo do botão, e some ao tentar de novo."""
+        gp = {"id": "bn-gp", "nome": "Saldo Loja de Apps", "origem": "", "tipo": "saldo", "total": 50, "moeda": "BRL", "renova": "nunca", "desde": "2026-10-01"}
+        self.abrir_ben([gp])
+        self.clicar('#beneficios [data-a="ben-editar"]')
+        self.clicar('.folha .dobra-c:has(#fben-desc) > .lbl')
+        self.assertTrue(self.js("!!document.querySelector('.folha .dobra-c.shut #fben-desc')"), "fechado")
+        self.js("(window.__explicar = window.GERENCIA_TESTE.api.beneficiosExplicar, true)")
+        self.addCleanup(lambda: self.js("(window.GERENCIA_TESTE.api.beneficiosExplicar = window.__explicar, true)"))
+        self.js("(window.GERENCIA_TESTE.api.beneficiosExplicar = () => Promise.reject(new Error('A IA não sabe o que é Saldo Loja de Apps.')), true)")
+        self.clicar('[data-a="fben-explicar"]')
+        self.pg.wait_for_selector('#folhas .msg-ia')
+        self.assertEqual(self.texto('#folhas .msg-ia'), "A IA não sabe o que é Saldo Loja de Apps.")
+        self.js("(window.GERENCIA_TESTE.api.beneficiosExplicar = c => Promise.resolve({ descricao: 'Saldo para comprar apps e jogos na loja.' }), true)")
+        self.clicar('[data-a="fben-explicar"]')
+        self.pg.wait_for_function("() => !window.GERENCIA_TESTE.FBEN.explicando")
+        self.esperar()
+        self.assertEqual(self.js("document.querySelectorAll('#folhas .msg-ia').length"), 0, "o erro sai")
+        self.assertFalse(self.js("!!document.querySelector('.folha .dobra-c.shut #fben-desc')"), "o campo abre com o que a IA escreveu")
+        self.assertEqual(self.pg.input_value('#fben-desc'), "Saldo para comprar apps e jogos na loja.")
+
     def test_identificar_beneficios_de_uma_assinatura(self):
         """1.53: um gasto fixo, como uma assinatura, também dá benefícios: no fixo, Identificar benefícios abre a leitura
         por IA já com ele em De onde vêm (a assinatura com o nome dela); cadastrar volta para o fixo."""

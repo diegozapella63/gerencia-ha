@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.135.1
+
+- **Explicar com IA** (no benefício): sem achar na internet, a IA explica pelo que sabe. O que ela escreveu abre o campo **O que é**, e se não deu, o motivo fica escrito embaixo do botão (antes, só um aviso que sumia).
+- Pelo CorrerIA (o WhatsApp e as IAs com MCP), o benefício novo já vem com o **O que é** escrito, pelo print e pelo que a IA sabe, e com o site quando ela sabe. Também dá para pedir para mudar o O que é e o site de um que já existe.
+
 ## 1.135.0
 
 - **Nova oportunidade**: em **Qual conta**, só a conta (o banco e a pessoa), sem o cartão. No **Gastando**, embaixo da conta, **Quais cartões**: o **Débito**, o **Crédito** ou os dois. A média soma os escolhidos; no débito, contam os gastos da conta fora do cartão, sem os fixos, os ajustes, os aportes e o pagamento da fatura.

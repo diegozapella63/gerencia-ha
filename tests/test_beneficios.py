@@ -438,6 +438,22 @@ class TestIaDeVerdade(unittest.TestCase):
         self.ia({"descricao": "Restaurantes", "site": ""})
         S.beneficios_explicar({"nome": "Clube Sabor"})
         self.assertEqual(self.pedidos[-1][1].get("entity_id"), "ai_task.pesquisa")
+        # 1.135.1 (o dono: "cliquei em explicar por IA e nada aconteceu"): sem achar na internet, ou com a IA de pesquisar fora
+        # do ar, pelo que a IA de conversar sabe
+        self.pedidos.clear()
+        self.ia({"descricao": "", "site": ""}, {"descricao": "Saldo da carteira da loja de apps.", "site": ""})
+        self.assertEqual(S.beneficios_explicar({"nome": "Saldo Loja de Apps"}), {"descricao": "Saldo da carteira da loja de apps."})
+        self.assertEqual([p[1].get("entity_id") for p in self.pedidos], ["ai_task.pesquisa", "ai_task.conversa"])
+        self.assertIn("Pesquise na internet", self.pedidos[0][1]["instructions"])
+        self.assertIn("Use o que você sabe dele", self.pedidos[1][1]["instructions"])
+        self.ia(S.ErroHA("A busca caiu."), {"descricao": "Restaurantes", "site": ""})
+        self.assertEqual(S.beneficios_explicar({"nome": "Clube Sabor"}), {"descricao": "Restaurantes"})
+        self.ia({"descricao": ""}, S.ErroHA("A IA caiu."))
+        with self.assertRaisesRegex(ValueError, "A IA caiu."):
+            S.beneficios_explicar({"nome": "Clube Sabor"})
+        self.ia({"descricao": ""}, {"descricao": ""})
+        with self.assertRaisesRegex(ValueError, "A IA não sabe o que é Clube Sabor"):
+            S.beneficios_explicar({"nome": "Clube Sabor"})
         falso = ServidorFalso({"/ok": (200, "<html>ok</html>")})
         self.addCleanup(falso.fechar)
         self.assertEqual((S._site_abre(falso.url + "/ok"), S._site_abre(falso.url + "/nao")), (True, False))

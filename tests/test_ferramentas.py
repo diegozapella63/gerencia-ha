@@ -988,35 +988,41 @@ class TestBeneficios1103(unittest.TestCase):
         self.d["beneficios"] = []
 
     def test_novo_saldo(self):
-        t, mudou = chamar("novo_beneficio", {"nome": "  Crédito na  Loja Azul ", "tipo": "saldo", "total": 27}, self.d)
-        self.assertEqual((t, mudou), ("Benefício cadastrado em Mais › Benefícios: Crédito na Loja Azul: R$ 27,00.", True))
+        t, mudou = chamar("novo_beneficio", {"nome": "  Crédito na  Loja Azul ", "tipo": "saldo", "total": 27, "descricao": " Crédito para  gastar na loja. "}, self.d)
+        self.assertEqual((t, mudou), ("Benefício cadastrado em Mais › Benefícios: Crédito na Loja Azul: R$ 27,00. O que é: Crédito para gastar na loja.", True))
         b = self.d["beneficios"][0]
         self.assertTrue(b["id"].startswith("bn-"))
         self.assertEqual({k: v for k, v in b.items() if k != "id"}, {"nome": "Crédito na Loja Azul", "origem": "", "tipo": "saldo", "renova": "nunca",
-                                                                      "desde": HOJE.isoformat(), "usos": [], "total": 27.0, "moeda": "BRL"})
+                                                                      "desde": HOJE.isoformat(), "usos": [], "total": 27.0, "moeda": "BRL",
+                                                                      "descricao": "Crédito para gastar na loja."})
         self.assertIn("Crédito na Loja Azul", chamar("beneficios", {}, self.d)[0], "aparece no que a IA lê")
         self.assertIn("Restam R$ 20,00", chamar("usar_beneficio", {"beneficio": "Crédito na Loja Azul", "quantidade": 7}, self.d)[0])
 
     def test_contagem_vantagem_e_origem(self):
         t = chamar("novo_beneficio", {"nome": "Sala VIP", "tipo": "contagem", "total": 6, "renova": "ano", "validade": "31/12/2027", "origem": "Banco Azul",
                                        "observacao": "Com 1 acompanhante", "descricao": "Acesso às salas dos aeroportos."}, self.d)[0]
-        self.assertEqual(t, "Benefício cadastrado em Mais › Benefícios: Sala VIP: 6 usos, renova todo ano, vale até 31/12/2027.")
+        self.assertEqual(t, "Benefício cadastrado em Mais › Benefícios: Sala VIP: 6 usos, renova todo ano, vale até 31/12/2027. O que é: Acesso às salas dos aeroportos.")
         b = self.d["beneficios"][0]
         self.assertEqual((b["total"], b["renova"], b["validade"], b["obs"], b["descricao"], "moeda" in b), (6.0, "ano", "2027-12-31", "Com 1 acompanhante", "Acesso às salas dos aeroportos.", False))
         self.assertTrue(b["origem"] == "" or b["origem"].startswith("conta:"))
-        t = chamar("novo_beneficio", {"nome": "Seguro viagem", "tipo": "vantagem", "total": 5, "renova": "mes"}, self.d)[0]
-        self.assertEqual(t, "Benefício cadastrado em Mais › Benefícios: Seguro viagem: vantagem.")
+        t = chamar("novo_beneficio", {"nome": "Seguro viagem", "tipo": "vantagem", "total": 5, "renova": "mes", "descricao": "Seguro nas viagens.",
+                                       "site": "https://azul.exemplo.com/seguro"}, self.d)[0]
+        self.assertEqual(t, "Benefício cadastrado em Mais › Benefícios: Seguro viagem: vantagem. O que é: Seguro nas viagens.")
+        self.assertEqual(self.d["beneficios"][1]["url"], "https://azul.exemplo.com/seguro", "o site, como o do formulário")
         self.assertEqual(("total" in self.d["beneficios"][1], self.d["beneficios"][1]["renova"]), (False, "nunca"))
-        t = chamar("novo_beneficio", {"nome": "Crédito em dólar", "tipo": "saldo", "total": 100, "moeda": "USD", "renova": "mes", "origem": "fixo:r-1"}, self.d)[0]
+        t = chamar("novo_beneficio", {"nome": "Crédito em dólar", "tipo": "saldo", "total": 100, "moeda": "USD", "renova": "mes", "origem": "fixo:r-1", "descricao": "Créditos"}, self.d)[0]
         self.assertIn("US$ 100,00, renova todo mês", t)
         self.assertEqual(self.d["beneficios"][2]["origem"], "fixo:r-1")
         self.assertEqual(F._origem_beneficio(self.d, "não existe"), "")
 
     def test_erros(self):
-        base = {"nome": "Vale", "tipo": "saldo", "total": 10}
-        for args, parte in ((dict(base, nome=" "), "Falta o nome"), (dict(base, tipo="cupom"), "tipo: saldo"), ({"nome": "Vale", "tipo": "saldo"}, "Falta o total: o valor"),
-                            ({"nome": "Vale", "tipo": "contagem"}, "quantos usos"), (dict(base, moeda="EUR"), "moeda"), (dict(base, renova="semana"), "renova"),
-                            (dict(base, validade="31/02/2027"), "inválida"), (dict(base, total=0), "inválido")):
+        base = {"nome": "Vale", "tipo": "saldo", "total": 10, "descricao": "Vale da loja"}
+        for args, parte in ((dict(base, nome=" "), "Falta o nome"), (dict(base, tipo="cupom"), "tipo: saldo"), ({"nome": "Vale", "tipo": "saldo", "descricao": "x"}, "Falta o total: o valor"),
+                            ({"nome": "Vale", "tipo": "contagem", "descricao": "x"}, "quantos usos"), (dict(base, moeda="EUR"), "moeda"), (dict(base, renova="semana"), "renova"),
+                            (dict(base, validade="31/02/2027"), "inválida"), (dict(base, total=0), "inválido"),
+                            # 1.135.1 (o dono: "se você tem o contexto, porque não deixar escrito no benefício o que é?")
+                            ({"nome": "Vale", "tipo": "saldo", "total": 10}, "Falta a descricao"), (dict(base, descricao="  "), "Falta a descricao"),
+                            (dict(base, site="vale.exemplo.com"), "site: o endereço")):
             with self.assertRaises(F.ErroFerramenta) as cm:
                 chamar("novo_beneficio", args, self.d)
             self.assertIn(parte, str(cm.exception), args)
@@ -1029,11 +1035,20 @@ class TestBeneficios1103(unittest.TestCase):
             chamar("novo_beneficio", dict(base, nome="Mais um"), self.d)
 
     def test_editar_e_apagar(self):
-        chamar("novo_beneficio", {"nome": "Vale", "tipo": "saldo", "total": 10, "validade": "2027-01-10", "observacao": "x"}, self.d)
-        t, mudou = chamar("editar_beneficio", {"beneficio": "Vale", "nome": "Vale presente", "total": 50, "moeda": "USD", "renova": "ano", "validade": "", "observacao": ""}, self.d)
+        chamar("novo_beneficio", {"nome": "Vale", "tipo": "saldo", "total": 10, "validade": "2027-01-10", "observacao": "x", "descricao": "Vale"}, self.d)
+        t, mudou = chamar("editar_beneficio", {"beneficio": "Vale", "nome": "Vale presente", "total": 50, "moeda": "USD", "renova": "ano", "validade": "", "observacao": "",
+                                               "descricao": ""}, self.d)
         self.assertEqual((t, mudou), ("Benefício mudado: Vale presente: US$ 50,00, renova todo ano.", True))
         b = self.d["beneficios"][0]
-        self.assertEqual(("validade" in b, "obs" in b, b["total"]), (False, False, 50.0))
+        self.assertEqual(("validade" in b, "obs" in b, "descricao" in b, b["total"]), (False, False, False, 50.0))
+        # 1.135.1: o O que é e o site também pela IA (antes, só pela tela)
+        t = chamar("editar_beneficio", {"beneficio": "Vale presente", "descricao": "Vale para gastar na loja.", "site": "https://loja.exemplo.com"}, self.d)[0]
+        self.assertEqual(t, "Benefício mudado: Vale presente: US$ 50,00, renova todo ano. O que é: Vale para gastar na loja.")
+        self.assertEqual((b["descricao"], b["url"]), ("Vale para gastar na loja.", "https://loja.exemplo.com"))
+        chamar("editar_beneficio", {"beneficio": "Vale presente", "site": ""}, self.d)
+        self.assertNotIn("url", b)
+        f = next(x for x in F.lista() if x["nome"] == "novo_beneficio")
+        self.assertEqual(f["entrada"]["required"], ["nome", "tipo", "descricao"], "a IA escreve o que é")
         for args, parte in (({"beneficio": "Vale presente"}, "Nada a mudar"), ({"beneficio": "Vale presente", "nome": ""}, "não pode ficar vazio"), ({"beneficio": "Outro", "total": 1}, "não encontrado")):
             with self.assertRaises(F.ErroFerramenta) as cm:
                 chamar("editar_beneficio", args, self.d)
@@ -1057,11 +1072,12 @@ class TestArquivoLido(unittest.TestCase):
         self.assertEqual((f["grava"], f["anexo"]), (False, ["image/jpeg", "image/png", "application/pdf"]))
 
     def test_beneficios(self):
-        t = F.texto_arquivo_lido("beneficios", {"beneficios": [{"nome": "Crédito na Loja Azul", "tipo": "saldo", "total": 27, "moeda": "BRL", "renova": "nunca"},
+        t = F.texto_arquivo_lido("beneficios", {"beneficios": [{"nome": "Crédito na Loja Azul", "tipo": "saldo", "total": 27, "moeda": "BRL", "renova": "nunca",
+                                                                  "descricao": "Crédito para gastar na loja", "url": "https://loja.exemplo.com"},
                                                                  {"nome": "Créditos de uso", "tipo": "saldo", "total": 100, "moeda": "USD", "renova": "mes"},
                                                                  {"nome": "Sala VIP", "tipo": "contagem", "total": 6, "renova": "ano"}, {"nome": "Seguro viagem", "tipo": "vantagem"}]})
-        self.assertEqual(t.split("\n"), ["Benefícios lidos do arquivo (nada foi cadastrado; para cadastrar, gerencia_novo_beneficio):",
-                                         "- Crédito na Loja Azul: R$ 27,00 [tipo saldo]", "- Créditos de uso: US$ 100,00, renova todo mês [tipo saldo]",
+        self.assertEqual(t.split("\n"), ["Benefícios lidos do arquivo (nada foi cadastrado; para cadastrar, gerencia_novo_beneficio, um para cada, com o que é em descricao):",
+                                         "- Crédito na Loja Azul: R$ 27,00 [tipo saldo]; o que é: Crédito para gastar na loja; site: https://loja.exemplo.com", "- Créditos de uso: US$ 100,00, renova todo mês [tipo saldo]",
                                          "- Sala VIP: 6 (contagem), renova todo ano [tipo contagem]", "- Seguro viagem: vantagem [tipo vantagem]"])
         self.assertEqual(F.texto_arquivo_lido("beneficios", {}), "A IA não achou benefícios no arquivo.")
 

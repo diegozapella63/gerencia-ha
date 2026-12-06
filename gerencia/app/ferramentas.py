@@ -10,6 +10,7 @@ import unicodedata
 from datetime import date, datetime, timedelta
 
 import assinaturas
+import beneficios
 import calc
 import cambio
 import chat
@@ -52,6 +53,11 @@ def _obj(props, obrig=()):
 
 
 _DATA = {"type": "string", "description": "AAAA-MM-DD"}
+# 1.135.1 (o dono: "você só colocou o valor e o nome do benefício, nada de 'o que é'… se você tem o contexto, porque não deixar
+# escrito no benefício o que é?"): o O que é e o Site do formulário, também pela IA
+_DESC_BEN = {"type": "string", "description": "O que é, para que serve e como usar, em uma ou duas frases (até 200 letras), como "
+                                              "«Saldo da carteira do Google Play para comprar apps, jogos e assinaturas na loja»."}
+_SITE_BEN = {"type": "string", "description": "O site oficial (https://…), se souber; vazio tira."}
 _ID = {"type": "string", "description": "O id do lançamento (de gerencia_lancamentos, gerencia_resumo ou gerencia_contas_a_pagar)."}
 _FIXO = {"type": "string", "description": "O id do fixo (r-...; em gerencia_cadastros) ou o de um mês dele (v:r-...:AAAA-MM)."}
 
@@ -293,7 +299,9 @@ FERRAMENTAS = [
      "descricao": "Cadastra um benefício em Mais › Benefícios, para usar depois: um saldo ou crédito (um vale, um cupom, o crédito de "
                   "uma loja: tipo saldo, com o valor em total), uma quantidade de usos (acessos à sala VIP, diárias: tipo contagem, com "
                   "quantos em total) ou uma vantagem sem conta (seguro, frete grátis: tipo vantagem). É o que a pessoa pede com "
-                  "«adiciona esse saldo», «guarda esse crédito», «tenho um vale de…». Não é um lançamento do caixa.",
+                  "«adiciona esse saldo», «guarda esse crédito», «tenho um vale de…». Não é um lançamento do caixa. Escreva sempre "
+                  "em descricao o que é e como usar, pelo que a pessoa mandou (o print, a mensagem) e pelo que você sabe; num print "
+                  "com mais de um benefício (um saldo e uma vantagem, por exemplo), um cadastro para cada.",
      "entrada": _obj({"nome": {"type": "string", "description": "O nome do benefício, como «Crédito na Google Store»."},
                       "tipo": {"type": "string", "enum": ["saldo", "contagem", "vantagem"]},
                       "total": {"type": "number", "exclusiveMinimum": 0, "description": "Saldo: o valor. Contagem: quantos. Vantagem: não tem."},
@@ -301,15 +309,15 @@ FERRAMENTAS = [
                       "renova": {"type": "string", "enum": ["mes", "ano", "nunca"], "description": "De quanto em quanto tempo volta ao total; padrão nunca."},
                       "validade": {"type": "string", "description": "AAAA-MM-DD: até quando vale (se tiver)."},
                       "origem": {"type": "string", "description": "De onde vem, se vier de um banco ou de um fixo cadastrado: o nome dele."},
-                      "observacao": {"type": "string"}, "descricao": {"type": "string", "description": "O que é, em poucas palavras."}}, ["nome", "tipo"])},
+                      "observacao": {"type": "string"}, "descricao": _DESC_BEN, "site": _SITE_BEN}, ["nome", "tipo", "descricao"])},
     {"nome": "editar_beneficio", "titulo": "Mudar ou apagar um benefício", "grava": True, "apaga": True,
-     "descricao": "Muda um benefício de Mais › Benefícios (o nome, o total, a moeda, quando renova, a validade, a observação) ou apaga "
-                  "(apagar true). Para anotar um uso, é o gerencia_usar_beneficio.",
+     "descricao": "Muda um benefício de Mais › Benefícios (o nome, o total, a moeda, quando renova, a validade, a observação, o que é "
+                  "e o site) ou apaga (apagar true). Para anotar um uso, é o gerencia_usar_beneficio.",
      "entrada": _obj({"beneficio": {"type": "string", "description": "O id ou o nome do benefício."}, "nome": {"type": "string"},
                       "total": {"type": "number", "exclusiveMinimum": 0}, "moeda": {"type": "string", "enum": ["BRL", "USD"]},
                       "renova": {"type": "string", "enum": ["mes", "ano", "nunca"]},
                       "validade": {"type": "string", "description": "AAAA-MM-DD; vazio tira."}, "observacao": {"type": "string"},
-                      "apagar": {"type": "boolean"}}, ["beneficio"])},
+                      "descricao": _DESC_BEN, "site": _SITE_BEN, "apagar": {"type": "boolean"}}, ["beneficio"])},
     {"nome": "nova_meta", "titulo": "Nova oportunidade de benefício", "grava": True,
      "descricao": "Cadastra uma oportunidade em Mais › Benefícios: o que a pessoa ganha se chegar a um valor. tipo investido (ter "
                   "tanto investido numa conta), gasto (gastar tanto pela conta por mês ou por ano, no débito, no crédito ou nos dois: "
@@ -1541,8 +1549,19 @@ def _campos_beneficio(b, a, hoje):
             b["obs"] = _texto(a.get("observacao"), 80)
         else:
             b.pop("obs", None)
-    if _texto(a.get("descricao"), 200):
-        b["descricao"] = _texto(a.get("descricao"), 200)
+    if "descricao" in a:
+        if _texto(a.get("descricao"), 200):
+            b["descricao"] = _texto(a.get("descricao"), 200)
+        else:
+            b.pop("descricao", None)
+    if "site" in a:
+        site = str(a.get("site") or "").strip()
+        if not site:
+            b.pop("url", None)
+        elif beneficios.SITE_RE.fullmatch(site) and len(site) <= 300:
+            b["url"] = site
+        else:
+            raise ErroFerramenta("site: o endereço do site, começando com https://")
 
 
 def _texto_beneficio(b):
@@ -1553,7 +1572,8 @@ def _texto_beneficio(b):
     else:
         quanto = calc.fmt_num(b["total"], 0) + (" uso" if b["total"] == 1 else " usos")
     renova = {"mes": ", renova todo mês", "ano": ", renova todo ano"}.get(b.get("renova"), "")
-    return f"{b['nome']}: {quanto}{renova}{', vale até ' + _dm(b['validade']) if b.get('validade') else ''}"
+    return (f"{b['nome']}: {quanto}{renova}{', vale até ' + _dm(b['validade']) if b.get('validade') else ''}"
+            + (f". O que é: {b['descricao'].rstrip('.')}" if b.get("descricao") else ""))
 
 
 def _novo_beneficio(d, a, hoje):
@@ -1562,6 +1582,8 @@ def _novo_beneficio(d, a, hoje):
         raise ErroFerramenta("Falta o nome do benefício.")
     if a.get("tipo") not in ("saldo", "contagem", "vantagem"):
         raise ErroFerramenta("tipo: saldo (um valor para gastar), contagem (uma quantidade de usos) ou vantagem.")
+    if not _texto(a.get("descricao"), 200):
+        raise ErroFerramenta("Falta a descricao: o que é, para que serve e como usar, pelo que a pessoa mandou e pelo que você sabe.")
     bs = d.setdefault("beneficios", [])
     if len(bs) >= MAX_BENEFICIOS:
         raise ErroFerramenta(f"Já há {MAX_BENEFICIOS} benefícios cadastrados.")
@@ -1581,8 +1603,8 @@ def _editar_beneficio(d, a, hoje):
         return f"Benefício apagado: {b.get('nome')}."
     if b.get("tipo") == "milhas":
         raise ErroFerramenta(f"{b.get('nome')} é um programa de milhas: o saldo muda pelo gerencia_atualizar_milhas.")
-    if not any(k in a for k in ("nome", "total", "moeda", "renova", "validade", "observacao")):
-        raise ErroFerramenta("Nada a mudar: mande nome, total, moeda, renova, validade ou observacao (ou apagar true).")
+    if not any(k in a for k in ("nome", "total", "moeda", "renova", "validade", "observacao", "descricao", "site")):
+        raise ErroFerramenta("Nada a mudar: mande nome, total, moeda, renova, validade, observacao, descricao ou site (ou apagar true).")
     if "nome" in a:
         nome = _texto(a.get("nome"), 60)
         if not nome:
@@ -1605,10 +1627,12 @@ def texto_arquivo_lido(o_que, r):
             else:
                 quanto = calc.fmt_num(b.get("total") or 0, 0) + " (contagem)"
             renova = {"mes": ", renova todo mês", "ano": ", renova todo ano"}.get(b.get("renova"), "")
-            out.append(f"- {b.get('nome')}: {quanto}{renova} [tipo {b.get('tipo')}]")
+            out.append(f"- {b.get('nome')}: {quanto}{renova} [tipo {b.get('tipo')}]" + (f"; o que é: {b['descricao']}" if b.get("descricao") else "")
+                       + (f"; site: {b['url']}" if b.get("url") else ""))
         if not out:
             return "A IA não achou benefícios no arquivo."
-        return "Benefícios lidos do arquivo (nada foi cadastrado; para cadastrar, gerencia_novo_beneficio):\n" + "\n".join(out)
+        return ("Benefícios lidos do arquivo (nada foi cadastrado; para cadastrar, gerencia_novo_beneficio, um para cada, com o que é "
+                "em descricao):\n" + "\n".join(out))
     lanc, invs = r.get("lancamentos") or [], r.get("investimentos") or []
     out = [f"- {x.get('descricao') or 'Sem descrição'}: {_brl(float(x.get('valor') or 0))} ({'recebimento' if x.get('tipo') == 'receita' else 'gasto'}"
            + (f", {_dm(x['data'])}" if x.get("data") else "") + (f", parcela {x['parcela_atual']}/{x['parcelas_total']}" if x.get("parcelas_total") else "") + ")"

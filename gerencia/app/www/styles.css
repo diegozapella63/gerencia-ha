@@ -390,6 +390,7 @@ button.btn.nova { background: var(--nova, #d9480f); border-color: transparent; c
 .campo { margin-bottom: 18px; }
 .campo > label, .campo > .lbl { display: block; color: var(--text-2); font: 500 14px/1.3 var(--font); margin-bottom: 7px; }
 .ajuda { color: var(--muted); font-size: 13px; margin-top: 7px; }
+.ajuda.msg-ia { color: var(--danger); margin: 8px 0 0; }
 /* Atalho no celular: os passos e o caminho com o Copiar ao lado */
 .passos { margin: 0 0 14px; padding-left: 20px; color: var(--text-2); font-size: 14px; line-height: 1.5; }
 .passos li + li { margin-top: 4px; }

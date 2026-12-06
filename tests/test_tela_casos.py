@@ -631,7 +631,8 @@ class TestBeneficiosComPouco(Casos):
         self.assertEqual(self.explicar({"nome": "Sala VIP", "descricao": "antes"}, {"descricao": "", "url": "https://bancoazul.example"}), "Explicado, com o site. Confira e salve.")
         self.assertEqual(self.js("[T.FBEN.descricao, T.FBEN.url, T.FBEN.explicando]"), ["antes", "https://bancoazul.example", False], "sem a descrição: a de antes")
         self.assertEqual(self.explicar({"nome": "Sala VIP"}, {"descricao": "Acesso"}), "Explicado. Confira e salve.")
-        self.assertEqual(self.explicar({"nome": "Sala VIP"}, "erro"), "A IA não respondeu.")
+        self.explicar({"nome": "Sala VIP"}, "erro")
+        self.assertEqual(self.js("[T.FBEN.erroIA, T.FBEN.explicando]"), ["A IA não respondeu.", False], "o erro fica escrito embaixo do botão")
 
     def salvar(self, fben):
         self.js("(T.FBEN = a, T.salvarBeneficio(), true)", fben)

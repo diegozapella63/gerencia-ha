@@ -44,7 +44,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.135.0"
+VERSAO = "1.135.1"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -2559,17 +2559,29 @@ def beneficios_explicar(corpo):
     if not nome:
         raise ValueError("Dê um nome ao benefício.")
     de = beneficios.nome_origem(d, str(corpo.get("origem") or "")[:60])
-    if IA_MOCK:
-        registrar_uso("beneficios", "ai_task.simulada", 300, 80, 0, 0.1, "ok")
-        dados = beneficios.explicado_simulado(nome)
-    else:
-        if not ia_disponivel(d):
-            raise ValueError("Nenhuma IA configurada no Home Assistant (integração com tarefa de IA).")
+    if not IA_MOCK and not ia_disponivel(d):
+        raise ValueError("Nenhuma IA configurada no Home Assistant (integração com tarefa de IA).")
+
+    def pedir(pesquisar):
+        if IA_MOCK:
+            registrar_uso("beneficios", "ai_task.simulada", 300, 80, 0, 0.1, "ok")
+            return beneficios.sobre(beneficios.explicado_simulado(nome))
+        dados = ia_tarefa(d, "beneficios", "GerencIA: explicar benefício", beneficios.prompt_explicar(nome, de, pesquisar=pesquisar),
+                          uso="pesquisa" if pesquisar else "conversa")
+        return beneficios.sobre(extrair_json(dados))
+    # 1.135.1: primeiro pesquisando na internet; sem achar, ou com a IA de pesquisar fora do ar (outra que a de conversar),
+    # pelo que a IA de conversar sabe
+    try:
+        r = pedir(True)
+    except ErroHA as e:
+        if IA_MOCK or ia_ent(d, "pesquisa") == ia_ent(d, "conversa"):
+            raise ValueError(str(e)) from None
+        r = {}
+    if not r.get("descricao"):
         try:
-            dados = ia_tarefa(d, "beneficios", "GerencIA: explicar benefício", beneficios.prompt_explicar(nome, de), uso="pesquisa")
+            r = pedir(False)
         except ErroHA as e:
             raise ValueError(str(e)) from None
-    r = beneficios.sobre(extrair_json(dados))
     if not r.get("descricao"):
         raise ValueError(f"A IA não sabe o que é {nome}.")
     if r.get("url") and not IA_MOCK and not _site_abre(r["url"]):

@@ -396,6 +396,7 @@ button.btn.nova { background: var(--nova, #d9480f); border-color: transparent; c
 .campo { margin-bottom: 18px; }
 .campo > label, .campo > .lbl { display: block; color: var(--text-2); font: 500 14px/1.3 var(--font); margin-bottom: 7px; }
 .ajuda { color: var(--muted); font-size: 13px; margin-top: 7px; }
+.ajuda.msg-ia { color: var(--danger); margin: 8px 0 0; }
 /* Atalho no celular: os passos e o caminho com o Copiar ao lado */
 .passos { margin: 0 0 14px; padding-left: 20px; color: var(--text-2); font-size: 14px; line-height: 1.5; }
 .passos li + li { margin-top: 4px; }
@@ -2951,7 +2952,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.135.0';
+const VERSAO = '1.135.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -9180,23 +9181,42 @@ function campoSobreBen(f) {
   return `<div class="campo"><label for="fben-desc">O que é <span style="color:var(--muted);font-weight:400">(opcional)</span></label><textarea id="fben-desc" class="inp grow" rows="2" data-fben="descricao" placeholder="Para que serve, como usar" autocomplete="off">${esc(f.descricao || '')}</textarea></div>
     <div class="campo"><label for="fben-site">Site <span style="color:var(--muted);font-weight:400">(opcional)</span></label><input id="fben-site" class="inp" data-fben="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(f.url || '')}" placeholder="https://…">
       ${site ? `<a class="link ben-site" href="${esc(site)}" target="_blank" rel="noopener">${ic('external-link', 'ic-s')}Abrir ${esc(dominioUrl(site))}</a>` : ''}</div>
-    ${iaOn() ? `<button type="button" class="btn out larga ben-explicar" data-a="fben-explicar"${f.explicando ? ' disabled' : ''}>${ic('ia', 'ic-s')}${f.explicando ? 'Perguntando à IA…' : f.descricao ? 'Explicar de novo com IA' : 'Explicar com IA'}</button>` : ''}`;
+    ${iaOn() ? `<button type="button" class="btn out larga ben-explicar" data-a="fben-explicar"${f.explicando ? ' disabled' : ''}>${ic('ia', 'ic-s')}${f.explicando ? 'Perguntando à IA…' : f.descricao ? 'Explicar de novo com IA' : 'Explicar com IA'}</button>
+      ${f.erroIA && !f.explicando ? `<p class="ajuda msg-ia" role="alert">${esc(f.erroIA)}</p>` : ''}` : ''}`;
+}
+// 1.135.1 (o dono: "cliquei em explicar por IA e nada aconteceu"): o que a IA escreveu abre o campo (fechado, só aparecia ao
+// lado do título) e vem à vista; o que deu errado fica escrito embaixo do botão, e não só no aviso que some
+function abrirCampoDe(sel) {
+  const el = $(sel), c = el && el.closest('.dobra-c.shut'), t = c && c.querySelector(':scope > .lbl');
+  if (t) alternarCampo(t);
+  return el;
 }
 async function explicarBeneficio() {
   const f = FBEN, nome = String((f && f.nome) || '').trim();
   if (!f || f.explicando) return;
   if (!nome) { f.erro = 'nome'; pintarFolha(); toast('Dê um nome ao benefício.'); return; }
-  f.explicando = true; pintarFolha();
+  f.explicando = true; f.erroIA = ''; pintarFolha();
+  let ok = false, comSite = false;
   try {
     const r = await api.beneficiosExplicar({ nome, origem: f.origem || '' });
     if (FBEN !== f) return;
     f.descricao = r.descricao || f.descricao;
     if (r.url) f.url = r.url;
+    ok = true; comSite = !!r.url;
     toast(r.url ? 'Explicado, com o site. Confira e salve.' : 'Explicado. Confira e salve.');
   } catch (e) {
-    if (FBEN === f) toast(e.message);
+    if (FBEN === f) f.erroIA = e.message || 'A IA não respondeu. Tente de novo.';
   }
-  if (FBEN === f) { f.explicando = false; pintarFolha(); }
+  if (FBEN !== f) return;
+  f.explicando = false; pintarFolha();
+  if (ok) {
+    if (comSite) abrirCampoDe('#fben-site');
+    const el = abrirCampoDe('#fben-desc');
+    if (el) el.scrollIntoView({ block: 'nearest' });
+  } else {
+    const m = $('#folhas .msg-ia');
+    if (m) m.scrollIntoView({ block: 'nearest' });
+  }
 }
 // Milhas: o saldo mudou, a data dele vira hoje (os resgates de antes já estão no saldo novo)
 function salvarMilhas() {
