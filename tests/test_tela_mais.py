@@ -916,10 +916,31 @@ class TestMaisCaixa(TelaMais):
         self.assertFalse(trava(), "pago: o consumo não muda mais")
         self.js("(T.fecharFolha(), true)")
         self.esperar()
-        # outro mês: o consumo só atualiza o deste mês
-        abrir("v:r-luz:2026-12")
+        # 1.144.1 (o dono: "ainda está deixando alterar o valor… se tá configurado o medidor da luz não deveria deixar alterar o
+        # valor"): o mês que vem também (o toque no Fixos abre ele), com a estimativa pelo consumo deste mês
+        self.clicar('#fixos [data-a="fixo"][data-id="r-luz"]')
+        self.esperar()
         self.assertEqual(self.js("T.LF.competencia"), "2026-12")
-        self.assertFalse(trava())
+        self.assertTrue(trava())
+        self.assertEqual(self.js("document.querySelector('#lf-valor').value"), "199,90", "a estimativa: o deste mês")
+        self.assertIn("quando o mês começar", self.texto(".folha .lf-luz .ajuda"))
+        self.assertIn("O valor vem do consumo de energia.", self.texto(".folha .aviso-fixo"))
+        self.assertNotIn("Valor padrão", self.texto(".folha .aviso-fixo"))
+        self.clicar('.folha [data-a="lf-pago"][data-v="1"]')
+        self.assertFalse(trava(), "pago, abre")
+        self.clicar('.folha [data-a="lf-pago"][data-v=""]')
+        self.assertTrue(trava())
+        self.assertEqual(self.js("T.LF.valor"), 199.9)
+        self.js("(T.fecharFolha(), true)")
+        self.esperar()
+        # um mês que passou e ficou a pagar: travado também
+        abrir("v:r-luz:2026-10")
+        self.assertTrue(trava())
+        self.assertIn("Vem do consumo de energia", self.texto(".folha .lf-luz .ajuda"))
+        self.js("(T.fecharFolha(), true)")
+        self.esperar()
+        # um recebimento com o mesmo fixo não é a conta de luz
+        self.assertFalse(self.js("T.luzTravada({id: 'x', tipo: 'receita', recorrencia: 'r-luz', pago: false})"))
 
     def test_tocar_no_fixo_abre_o_do_proximo_mes(self):
         self.abrir_caixa(base(bancos=BANCOS, recorrencias=FIXOS))

@@ -2999,7 +2999,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.144.0';
+const VERSAO = '1.144.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -5657,6 +5657,7 @@ function abrirLancamento(id, preset) {
       partes: clone(l.partes || []), descontos: clone(l.descontos || []), descAberto: String(id).startsWith('d:'), recibo: null, lendoRecibo: false,
       vinculo: l.vinculo || '', ligadosNovos: [], aporte: ehAporte(l), pagoOrig: !!l.pago, valorOrig: +l.valor || 0,
       investimento: l.investimento || (l.recorrencia && recPorId().get(l.recorrencia)?.investimento) || '' };
+    if (luzTravada(LF) && LF.virtual && (LF.competencia || '') > ymHoje()) { const m = luzDoMes(LF.recorrencia); if (m) LF.valor = LF.valorOrig = +m.valor || 0; }
   } else {
     const tipo = preset?.tipo || 'despesa';
     LF = Object.assign({ id: null, tipo, valor: 0, descricao: '', categoria: '', data: iso(hoje()), pago: true, pagoMexido: false,
@@ -5698,9 +5699,13 @@ function tilesIA(modo) {
 
 // 1.143.1 (o dono: "se a despesa é de luz e tá configurado para sincronizar automaticamente, aqui deve bloquear o valor"):
 // com a Conta de luz ligada, o valor deste mês do fixo dela vem do consumo e muda sozinho até ser pago (atualizar_energia)
+// 1.144.1 (o dono: "ainda está deixando alterar o valor da [conta de luz]… se tá configurado o medidor da luz não deveria
+// deixar alterar o valor"): todo mês ainda não pago do fixo, também os próximos (o toque no Fixos abre o mês que vem)
 function luzTravada(f) {
-  return !!S.luzFixo && !!f.id && f.tipo !== 'receita' && f.recorrencia === S.luzFixo && f.competencia === ymHoje() && !f.pago;
+  return !!S.luzFixo && !!f.id && f.tipo !== 'receita' && f.recorrencia === S.luzFixo && !f.pago;
 }
+// o lançamento deste mês do fixo da luz, com a projeção que o atualizar_energia escreve
+const luzDoMes = rid => S.d.lancamentos.find(l => l.recorrencia === rid && l.competencia === ymHoje() && !l.pulado && /(?:^| · )Energia: /.test(l.obs || ''));
 function montarFormLanc() {
   const f = LF, rec = f.tipo === 'receita', hj = iso(hoje());
   const cats = [...S.d.categorias, ...f.catsNovas].filter(c => c.tipo === f.tipo);
@@ -5726,7 +5731,7 @@ function montarFormLanc() {
   const anualR = r && r.freq === 'anual';
   if (r && r.aporte) c += `<div class="aviso-fixo">${ic('wallet', 'ic-s')}<span>Aporte nos seus investimentos, ${anualR ? `todo ano em ${MESES_LONGOS[+r.inicio.slice(5) - 1]}, dia ${r.dia}` : `todo dia ${r.dia}`}. Valor padrão ${brl(r.valor)}; ele soma o aporte por mês da projeção na aba Invest.</span></div>`;
   else if (r && r.vinculo && !rec) c += `<div class="aviso-fixo">${ic('repeat', 'ic-s')}<span>Gasto fixo, descontado de ${esc(recPorId().get(r.vinculo)?.descricao || 'um recebimento')} todo mês. Valor padrão ${brl(r.valor)}.</span></div>`;
-  else if (r) c += `<div class="aviso-fixo">${ic('repeat', 'ic-s')}<span>${rec ? 'Recebimento' : 'Gasto'} fixo, ${anualR ? `todo ano em ${MESES_LONGOS[+r.inicio.slice(5) - 1]}, dia ${r.dia}` : `todo dia ${r.dia}`}. Valor padrão ${brl(r.valor)}. ${f.virtual ? (anualR ? 'Este ano ainda não foi confirmado.' : 'Este mês ainda não foi confirmado.') : ''}</span></div>`;
+  else if (r) c += `<div class="aviso-fixo">${ic('repeat', 'ic-s')}<span>${rec ? 'Recebimento' : 'Gasto'} fixo, ${anualR ? `todo ano em ${MESES_LONGOS[+r.inicio.slice(5) - 1]}, dia ${r.dia}` : `todo dia ${r.dia}`}. ${!rec && r.id === S.luzFixo ? 'O valor vem do consumo de energia.' : `Valor padrão ${brl(r.valor)}.`} ${f.virtual ? (anualR ? 'Este ano ainda não foi confirmado.' : 'Este mês ainda não foi confirmado.') : ''}</span></div>`;
   if (f.parcela) c += `<div class="aviso-fixo">${ic('calendar', 'ic-s')}<span>Parcela ${esc(f.parcela)}</span></div>`;
   const comPartes = false;
   const brutoTxt = rec && (f.descontos.length || f.descAberto) ? 'bruto' : '';
@@ -5736,7 +5741,7 @@ function montarFormLanc() {
     ? `<div class="campo"><div class="lbl">${rotValor}</div><div class="pref grande lido"><span>R$</span><b id="lf-bruto">${NF2.format(somaPartes(f.partes))}</b></div>${msg('valor')}</div>`
     : luzTravada(f)
       ? `<div class="campo lf-luz"><label for="lf-valor">${rotValor}</label><div class="pref grande travado"><span>R$</span><input id="lf-valor" readonly aria-readonly="true" inputmode="none" value="${f.valor ? NF2.format(f.valor) : ''}" placeholder="0,00">${ic('lock', 'ic-s')}</div>
-        <div class="ajuda">${ic('zap', 'ic-s')}Vem do consumo de energia e muda sozinho. Para pôr o valor da conta, marque como pago.</div></div>`
+        <div class="ajuda">${ic('zap', 'ic-s')}${(f.competencia || '') > ymHoje() ? 'Estimativa pelo consumo deste mês. O valor entra sozinho quando o mês começar.' : 'Vem do consumo de energia e muda sozinho.'} Para pôr o valor da conta, marque como pago.</div></div>`
       : `<div class="campo"><label for="lf-valor">${rotValor}</label><div class="pref grande${err('valor')}"><span>R$</span><input id="lf-valor" data-lf="valor" aria-required="true" inputmode="numeric" value="${f.valor ? NF2.format(f.valor) : ''}" placeholder="0,00"></div>${msg('valor')}</div>`;
   c += secaoDescontos(f);
   const sugest = [...new Set(S.d.lancamentos.filter(l => l.tipo === f.tipo && !l.ajuste).map(l => l.descricao))].slice(-60);
@@ -7635,8 +7640,7 @@ function cardFixos() {
   const quando = r => (r.freq === 'anual' ? `Todo ano, ${r.dia} de ${MESES_LONGOS[+String(r.inicio).slice(5) - 1]}` : `Todo dia ${r.dia}`) + (r.fim ? ` · até ${nomeMes(r.fim, true)}` : '');
   // 1.142.0 (o dono: "integrei com a conta de luz, mas mostra zero aqui, no caixa mostra a conta de luz"): o fixo da Conta de
   // luz vale o que o lançamento do mês diz (a projeção pelo consumo, a mesma do Caixa), não o valor padrão
-  const ymH = ymDe(iso(hoje()));
-  const luzMes = r => S.d.lancamentos.find(l => l.recorrencia === r.id && l.competencia === ymH && !l.pulado && /(?:^| · )Energia: /.test(l.obs || ''));
+  const luzMes = r => luzDoMes(r.id);
   const valorFixo = r => { const m = r.freq !== 'anual' && luzMes(r); return m ? +m.valor || 0 : +r.valor || 0; };
   const linha = r => `<button class="banco-row" data-a="fixo" data-id="${esc(r.id)}"><span class="ini" style="--c:${corCat(r)}">${esc((r.descricao || '?').slice(0, 1).toUpperCase())}</span>
     <div class="op-t"><b>${esc(r.descricao)}</b><span>${quando(r)}${r.conta ? ' · ' + esc(nomeConta(contaDe(r.conta))) + (r.cartao ? ' · cartão' : '') : ''}${nBeneficios('fixo:' + r.id) ? ' · ' + plural(nBeneficios('fixo:' + r.id), 'benefício', 'benefícios') : ''}</span></div>

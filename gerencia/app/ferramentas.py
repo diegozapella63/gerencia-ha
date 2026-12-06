@@ -1050,8 +1050,10 @@ def _trava_luz(d, a, luz, hoje):
         return
     l = _achar_lanc(d, a.get("id"))
     pago = a["pago"] is True if "pago" in a else bool(l.get("pago"))
-    if l.get("recorrencia") == luz and l.get("competencia") == hoje.strftime("%Y-%m") and not pago:
-        raise ErroFerramenta("O valor da conta de luz deste mês vem do consumo de energia e muda sozinho até ser pago. Para pôr "
+    # 1.144.1 (o dono: "ainda está deixando alterar o valor… se tá configurado o medidor da luz não deveria deixar alterar o
+    # valor"): todo mês ainda não pago do fixo, também os próximos (o valor entra pelo consumo quando o mês começa)
+    if l.get("recorrencia") == luz and l.get("tipo") != "receita" and not pago:
+        raise ErroFerramenta("O valor da conta de luz vem do consumo de energia e muda sozinho até ser pago. Para pôr "
                              "o valor da conta, mande pago: true junto (ou use marcar_pago com o valor).")
 
 

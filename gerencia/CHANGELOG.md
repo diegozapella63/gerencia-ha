@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.144.1
+
+- **Conta de luz**: o valor do fixo da luz fica travado em todo mês ainda não pago, também nos próximos (o toque no Fixos abre o mês que vem). Num mês que ainda não começou, aparece a estimativa pelo consumo deste mês. Para pôr o valor da conta, marque como pago.
+
 ## 1.144.0
 
 - **Conversa**: o **Ctrl+V** com uma foto ou um PDF copiado anexa como o clipe, até 6 por mensagem. O texto colado continua indo para a caixa.

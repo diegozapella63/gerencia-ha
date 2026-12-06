@@ -270,7 +270,10 @@ class Servidor(Base):
                 F.chamar("editar_lancamento", args, d, hoje=hoje, luz="r-net")
             self.assertIn("vem do consumo de energia", str(cm.exception))
         F.chamar("editar_lancamento", {"id": x["id"], "descricao": "Luz"}, d, hoje=hoje, luz="r-net")  # sem o valor, muda
-        F.chamar("editar_lancamento", {"id": "v:r-net:2026-12", "valor": 99}, d, hoje=hoje, luz="r-net")  # outro mês, muda
+        # 1.144.1: o mês que vem também (o valor entra pelo consumo quando o mês começa)
+        with self.assertRaises(F.ErroFerramenta):
+            F.chamar("editar_lancamento", {"id": "v:r-net:2026-12", "valor": 99}, d, hoje=hoje, luz="r-net")
+        F.chamar("editar_lancamento", {"id": "v:r-net:2026-12", "valor": 99, "pago": True}, d, hoje=hoje, luz="r-net")  # pago, muda
         t, _ = F.chamar("editar_lancamento", {"id": x["id"], "valor": 201.3, "pago": True}, d, hoje=hoje, luz="r-net")
         self.assertIn("201,30", t)
         F.chamar("editar_lancamento", {"id": x["id"], "valor": 205}, d, hoje=hoje, luz="r-net")  # já pago, muda
