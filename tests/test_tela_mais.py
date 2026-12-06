@@ -945,6 +945,25 @@ class TestIntegracoes(TelaMais):
         self.pg.dispatch_event("#en-preco", "change")
         self.pg.wait_for_function("document.body.innerText.includes('Guardado')")
 
+    def test_1_133_1_fixo_criado_depois_aparece_na_conta_de_luz(self):
+        """1.133.1: o Fixo (a conta de luz) lista os fixos de agora: um fixo criado com as Configurações já abertas aparece,
+        pelo nome; uma receita e um que acabou, não."""
+        self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"})
+        self.pg.wait_for_selector("#energia #en-fixo")
+        self.assertEqual(self.js("[...document.querySelectorAll('#en-fixo option')].map(o => o.textContent)"), ["Escolha"])
+        novos = [{"id": "r-luz", "tipo": "despesa", "descricao": "Luz Exemplo", "valor": 0.01, "dia": 10, "inicio": "2026-01"},
+                 {"id": "r-agua", "tipo": "despesa", "descricao": "Água", "valor": 80, "dia": 5, "inicio": "2026-01"},
+                 {"id": "r-sal", "tipo": "receita", "descricao": "Salário", "valor": 5000, "dia": 5, "inicio": "2026-01"},
+                 {"id": "r-velho", "tipo": "despesa", "descricao": "Aluguel antigo", "valor": 900, "dia": 1, "inicio": "2000-01", "fim": "2001-01"}]
+        self.js("T.persistir(d => { d.recorrencias.push(...a); })", novos)
+        self.esperar()
+        self.assertEqual(self.js("[...document.querySelectorAll('#en-fixo option')].map(o => o.textContent)"), ["Escolha", "Água", "Luz Exemplo"])
+        self.pg.select_option("#en-fixo", "r-luz")
+        # o campo é guardado 250 ms depois e a tela redesenhada: espera aqui, para não cair no meio do teste seguinte
+        self.pg.wait_for_function("window.GERENCIA_TESTE.S.energia && window.GERENCIA_TESTE.S.energia.fixo === 'r-luz'")
+        self.esperar()
+        self.assertEqual(self.pg.locator("#en-fixo").input_value(), "r-luz")
+
     def test_1_99_cotacoes_da_b3(self):
         """1.99.0: o cartão Cotações da B3: a chave da brapi (só o fim volta), o Atualizar agora e o Tirar a chave; vale sem a IA."""
         papel = dict(INV_CDB, id="p1", tipo="acoes", ticker="BOLA3", qtd=10)
@@ -955,6 +974,8 @@ class TestIntegracoes(TelaMais):
         self.clicar('#cotacoes [data-a="cot-salvar"]')
         self.pg.wait_for_function("document.body.innerText.includes('Cole a chave da brapi')")
         self.pg.fill("#brapi-token", "chave-de-teste-abcd")
+        self.js("(T.render(), true)")  # 1.133.1: outro cartão que termina de carregar redesenha a tela; a chave colada fica
+        self.assertEqual(self.pg.locator("#brapi-token").input_value(), "chave-de-teste-abcd")
         self.clicar('#cotacoes [data-a="cot-salvar"]')
         self.pg.wait_for_selector("#cot-status")
         self.assertEqual(self.texto("#cot-status"), "Chave ••••abcd · 1 investimento com código · ainda não atualizou")

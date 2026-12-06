@@ -70,6 +70,19 @@ class Modulo(unittest.TestCase):
 
 
 class Servidor(Base):
+    def test_1_133_1_os_fixos_que_valem_pelo_nome(self):
+        """1.133.1: os fixos de despesa que valem neste mês ou depois, pelo nome; o que acabou sai, menos o escolhido."""
+        d = S.ler()
+        d["recorrencias"] += [
+            {"id": "r-agua", "tipo": "despesa", "descricao": "Água", "valor": 80, "dia": 5, "inicio": "2026-01", "fim": "2099-12"},
+            {"id": "r-velho", "tipo": "despesa", "descricao": "Aluguel antigo", "valor": 900, "dia": 1, "inicio": "2000-01", "fim": "2001-01"},
+            {"id": "r-luz", "tipo": "despesa", "descricao": "Luz Exemplo", "valor": 0.01, "dia": 10, "inicio": "2026-01"}]
+        S.salvar(d, versao=False)
+        nomes = [f["nome"] for f in S.energia_estado()["fixos"]]
+        self.assertEqual(nomes, ["Água", "Internet", "Luz Exemplo"], "pelo nome; o que acabou sai; a receita não entra")
+        S.energia_mudar({"fixo": "r-velho"})
+        self.assertIn("Aluguel antigo", [f["nome"] for f in S.energia_estado()["fixos"]], "o escolhido fica, mesmo acabado")
+
     def test_escolher_ligar_e_o_fixo_do_mes(self):
         e = S.energia_estado()
         self.assertEqual((e["ligado"], e["fixos"], e["medidores"], e["ultimo"]), (False, [{"id": "r-net", "nome": "Internet"}], MED, None))

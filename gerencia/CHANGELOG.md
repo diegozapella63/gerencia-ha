@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.133.1
+
+- **Conta de luz**: o **Fixo (a conta de luz)** mostra os gastos fixos de agora. Um fixo criado com as Configurações já abertas não aparecia na lista; agora aparece, em ordem alfabética, e um fixo que vale até um mês que ainda vem também entra.
+- **Cotações da B3**: a chave colada no campo não some mais quando outro cartão das Integrações termina de carregar.
+
 ## 1.133.0
 
 - Pelo CorrerIA, a IA do GerencIA lê todas as fotos e PDFs que você manda numa mensagem, não só um: um gasto em várias fotos, ou a fatura e um print juntos.

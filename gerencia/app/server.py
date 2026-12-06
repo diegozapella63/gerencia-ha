@@ -44,7 +44,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.133.0"
+VERSAO = "1.133.1"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -1967,7 +1967,11 @@ def energia_kwh(sensor, agora):
 def energia_estado(d=None, medidores=True):
     c = _energia_ler()
     d = d if d is not None else ler()
-    fixos = [{"id": r["id"], "nome": r.get("descricao") or "Fixo"} for r in d.get("recorrencias", []) if r.get("id") and r.get("tipo") != "receita" and not r.get("fim")]
+    # 1.133.1: os que valem neste mês ou depois (um fixo que acaba no fim do ano ainda vale), pelo nome; o escolhido fica
+    ym = date.today().strftime("%Y-%m")
+    fixos = sorted(({"id": r["id"], "nome": r.get("descricao") or "Fixo"} for r in d.get("recorrencias", [])
+                    if r.get("id") and r.get("tipo") != "receita" and (not r.get("fim") or str(r["fim"]) >= ym or r["id"] == c.get("fixo"))),
+                   key=lambda x: calc._sem_acento(x["nome"]).lower())
     return {"ligado": c.get("ligado") is True, "fixo": c.get("fixo") or "", "sensor": c.get("sensor") or "", "preco": c.get("preco") or 0,
             "extra": c.get("extra") or 0, "onde": c.get("onde") or "", "tarifa": c.get("tarifa") or None, "ultimo": c.get("ultimo") or None,
             "erro": c.get("erro") or "", "fixos": fixos, "medidores": energia_medidores() if medidores else [],

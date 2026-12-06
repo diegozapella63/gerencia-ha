@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.133.0';
+const VERSAO = '1.133.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -4914,6 +4914,14 @@ function emailDeAdicionar() {
 // 1.99.0: Cotações da B3 (a brapi): a chave da casa (só o fim volta para a tela), quando atualizou e o Atualizar agora
 // 1.101.0 (o dono: "vincular uma conta fixa… com o consumo de energia… configurar isso na tela de config… um percentual fixo a
 // mais"; "tem que mostrar os dois, o atual e o projetado"; "se a IA sabe o valor, faz ela baixar"): Conta de luz pelo consumo
+// 1.133.1 (o dono, com o print do Fixo da conta de luz só com o «Escolha»): os fixos saem dos dados de agora (S.d), não do
+// S.energia, que é lido uma vez: um fixo criado depois de abrir as Configurações não aparecia. Os de despesa que valem
+// neste mês ou depois (sem o que acabou), pelo nome; o escolhido fica, mesmo acabado.
+function fixosDeLuz(escolhido) {
+  const ym = ymHoje();
+  return (S.d.recorrencias || []).filter(r => r.id && r.tipo !== 'receita' && (!(r.fim && r.fim < ym) || r.id === escolhido))
+    .map(r => ({ id: r.id, nome: r.descricao || 'Fixo' })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
 function cardEnergia() {
   if (S.energia === undefined) carregarEnergia();
   const E = S.energia;
@@ -4926,7 +4934,7 @@ function cardEnergia() {
     const T = E.tarifa, R = S.enRasc || {};  // o que está sendo escrito e ainda não foi guardado não some num redesenho
     corpo = `<div class="linha-sw"><div>${tituloLinha('zap', 'Atualizar o fixo pelo consumo')}<span>O fixo do mês fica com a projeção até ser pago.</span></div>
         <button class="sw${E.ligado ? ' on' : ''}" data-a="en-ligar" role="switch" aria-checked="${!!E.ligado}" aria-label="Atualizar o fixo pelo consumo"></button></div>
-      ${subOpcoes(`<div class="campo">${tituloLinha('repeat', 'Fixo (a conta de luz)')}<select class="inp" id="en-fixo" data-en="fixo" aria-label="Fixo da conta de luz" style="margin-top:8px">${op(E.fixos || [], E.fixo, 'Escolha')}</select></div>
+      ${subOpcoes(`<div class="campo">${tituloLinha('repeat', 'Fixo (a conta de luz)')}<select class="inp" id="en-fixo" data-en="fixo" aria-label="Fixo da conta de luz" style="margin-top:8px">${op(fixosDeLuz(E.fixo), E.fixo, 'Escolha')}</select></div>
         <div class="campo">${tituloLinha('zap', 'Medidor de energia')}<select class="inp" id="en-sensor" data-en="sensor" aria-label="Medidor de energia" style="margin-top:8px">${op(E.medidores || [], E.sensor, (E.medidores || []).length ? 'Escolha' : 'Nenhum medidor no Home Assistant')}</select></div>
         <div class="en-2"><div class="campo">${tituloLinha('wallet', 'Preço do kWh')}<input class="inp" id="en-preco" data-en="preco" inputmode="decimal" autocomplete="off" placeholder="Ex.: 0,95" value="${esc(R.preco != null ? R.preco : E.preco ? String(E.preco).replace('.', ',') : '')}" aria-label="Preço do kWh" style="margin-top:8px"></div>
           <div class="campo">${tituloLinha('percent', 'A mais (%)')}<input class="inp" id="en-extra" data-en="extra" inputmode="decimal" autocomplete="off" placeholder="Ex.: 20" value="${esc(R.extra != null ? R.extra : E.extra ? String(E.extra).replace('.', ',') : '')}" aria-label="Percentual a mais" style="margin-top:8px"></div></div>
@@ -4958,7 +4966,7 @@ function cardCotacoes() {
   let corpo;
   if (!C) corpo = `<div class="status manual">Carregando…</div>`;
   else if (!C.tem) corpo = `<div class="campo" style="margin:0">${tituloLinha('lock', 'Chave da brapi')}
-      <input class="inp" id="brapi-token" type="password" autocomplete="off" placeholder="Cole a chave aqui" aria-label="Chave da brapi" style="margin-top:8px">
+      <input class="inp" id="brapi-token" type="password" autocomplete="off" value="${esc(S.cotRasc || '')}" placeholder="Cole a chave aqui" aria-label="Chave da brapi" style="margin-top:8px">
       <span class="ajuda">Grátis, criada no site da ${brapi}.</span></div>
     <button class="btn out" data-a="cot-salvar" style="margin-top:12px">${ic('check')}Salvar e testar</button>`;
   else {
@@ -4976,7 +4984,7 @@ function carregarCotacoes() {
   S.cotacoesPedido = api.cotacoes().then(r => r, () => null).then(r => { S.cotacoes = r || { tem: false, fim: '', papeis: 0 }; S.cotacoesPedido = null; if (S.ui.maisTela === 'config') render(); });
 }
 function cotacoesAcao(corpo, ok) {
-  return api.cotacoesMudar(corpo).then(r => { S.cotacoes = r; toast(r.erro || ok); if (!DEMO) return api.state().then(d => { S.d = normalizar(d); }); })
+  return api.cotacoesMudar(corpo).then(r => { S.cotacoes = r; if (r.tem) S.cotRasc = ''; toast(r.erro || ok); if (!DEMO) return api.state().then(d => { S.d = normalizar(d); }); })
     .catch(e => toast(e.message)).then(() => render());
 }
 function cardSenhas() {
@@ -8295,6 +8303,7 @@ document.addEventListener('click', ev => {
 document.addEventListener('input', ev => {
   const el = ev.target;
   if (el.id === 'en-preco' || el.id === 'en-extra' || el.id === 'en-onde') { (S.enRasc = S.enRasc || {})[el.id.slice(3)] = el.value; return; }
+  if (el.id === 'brapi-token') { S.cotRasc = el.value; return; }  // 1.133.1: a chave meio colada não some quando outro cartão termina de carregar
   if (el.dataset.ch === 'texto' && CH) {
     CH.texto = el.value;
     ajustarAlturaChat(el);
