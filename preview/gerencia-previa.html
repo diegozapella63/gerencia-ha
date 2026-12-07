@@ -1118,7 +1118,6 @@ details summary { list-style-position: inside; }
 .imp-tile .ic { width: 22px; height: 22px; color: var(--accent-text); }
 .imp-tile:focus-visible { border-color: var(--text-2); background: var(--card-2); }
 .imp-tile:active { background: var(--card-2); }
-.imp-ajuda { margin: 10px 0 0; color: var(--muted); font-size: 13.5px; }
 .imp-tile small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 400; }
 /* com Falar são quatro: dois por linha, ícone ao lado do texto */
 .imp-tiles.quatro { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1974,6 +1973,9 @@ input[readonly] { opacity: .8; }
 .dobrar-linha:has(> .dobrar-tudo[hidden]) { display: none; }
 /* 1.114.0: nas janelas, no alto (o dobrartudo.js põe) */
 .folha-corpo > .dobrar-linha.dt-janela { margin: 0 0 8px; }
+/* 1.146.0 (o dono, com o print do Novo investimento: "E essas linhas duplicadas no topo da tela?"): logo embaixo do
+   título, a linha do título já separa; a do Abrir tudo some e o botão fica à direita */
+.folha-corpo > .dobrar-linha.dt-janela:first-child::before { background: transparent; }
 .dobrar-tudo { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--accent-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .dobrar-tudo[hidden] { display: none; }
 /* PADROES.md (o dono: "Deixa o abrir e o fechar ao lado da busca"): o Abrir tudo e o Fechar tudo na linha da busca, à direita */
@@ -2052,6 +2054,13 @@ header.cab { margin-bottom: 14px; }
 @media (max-width: 360px) { .card.inv-sec { padding-left: 14px; padding-right: 14px; } }
 /* sozinho (o Cadastrar aporte), o botão na largura do cartão, sem quebrar o texto */
 .card.inv-sec .btns-2 > .btn:only-child { grid-column: 1 / -1; }
+/* 1.147.0 (o dono: "Opção de abrir e fechar tudo"): os gráficos do Caixa (Fluxo e Categorias) em seções que fecham, como as
+   do Investimentos; o Procurar dos lançamentos com o Abrir tudo ao lado */
+.card.cx-sec { margin-bottom: 18px; }
+.card.cx-sec .graf-card { border: 0; padding: 4px 0 0; margin-bottom: 8px; background: none; }
+.card.cx-sec .tabela-rola { margin-top: 4px; }
+@media (max-width: 360px) { .card.cx-sec { padding-left: 14px; padding-right: 14px; } }
+.cx-busca-linha > .cx-busca { flex: 1; min-width: 0; margin: 0; }
 /* 1.145.0 (o dono, com o print do Filtros do Investimentos: "espaçamentos fora do padrão, botões que não ficam até o final
    igual os outros padrões"; "em telas maiores a opção de liga e desliga dali deixa em 2 colunas"): os bancos e as pessoas em
    botões que vão até o fim da linha (as escolhas em botões), o mesmo vão de 8 px entre tudo, e as chaves num grupo, em duas
@@ -2592,7 +2601,8 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
      --ha-bg-dark,  --ha-card-dark    os do tema escuro
    As do modo em que o Home Assistant está agora vêm dele (--primary-background-color e --card-background-color, como ele
    pinta a tela, inclusive de um tema da pessoa); as do outro modo, e fora do Home Assistant (a prévia, os testes), são
-   as do tema padrão dele. Quando o tema ou o modo do Home Assistant muda, as cores mudam junto.
+   as do tema padrão dele. Quando o tema ou o modo do Home Assistant muda, as cores mudam junto. As cores saem sem
+   transparência: um cartão rgba vira a cor dele pintada sobre o fundo (as janelas não deixam ver a tela de trás).
 
    window.__haTema: { aplicar(), cores, doHA } (cores: o que está publicado; doHA: o modo lido do Home Assistant, ou
    null). Sem dependências: vai como <script> antes do app (ou importado pelo build dos apps em Lit). */
@@ -2628,6 +2638,32 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
     return (0.2126 * r[0] + 0.7152 * r[1] + 0.0722 * r[2]) / 255 < 0.5;
   }
 
+  /* a cor sem transparência (o dono, com o print de uma janela em que a tela de trás aparecia: "Os menus de adicionar
+     ficam muito feios no celular, pq?"): num tema "de vidro" o cartão é meio transparente (rgba), e as janelas dos apps,
+     pintadas com ele, deixavam ver o que estava atrás. Aqui a cor é a que se vê: ela pintada por cima de embaixo (o
+     fundo, já sem transparência). Uma cor que o navegador não entende fica como veio. */
+  function opaca(cor, embaixo) {
+    try {
+      var cv = document.createElement("canvas");
+      cv.width = cv.height = 1;
+      var c = cv.getContext("2d");
+      if (!c) return cor;
+      c.fillStyle = "#010203";
+      c.fillStyle = cor;
+      var lida = String(c.fillStyle);
+      if (lida.charAt(0) === "#") return cor; // sem transparência: fica como veio
+      if (lida === "#010203" || !/^rgba?\(/.test(lida)) return cor; // o navegador não entendeu
+      c.fillStyle = embaixo;
+      c.fillRect(0, 0, 1, 1);
+      c.fillStyle = cor;
+      c.fillRect(0, 0, 1, 1);
+      var p = c.getImageData(0, 0, 1, 1).data;
+      return "#" + [p[0], p[1], p[2]].map(function (n) { return (n < 16 ? "0" : "") + n.toString(16); }).join("");
+    } catch (e) {
+      return cor;
+    }
+  }
+
   function lerHA() {
     var h = ha();
     if (!h) return null;
@@ -2638,7 +2674,9 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
       if (!bg) return null;
       var t = h.el.hass && h.el.hass.themes;
       var dark = t && typeof t.darkMode === "boolean" ? t.darkMode : escura(bg);
-      return { modo: dark ? "dark" : "light", bg: bg, card: card || PADRAO[dark ? "dark" : "light"].card };
+      var base = PADRAO[dark ? "dark" : "light"];
+      bg = opaca(bg, base.bg);
+      return { modo: dark ? "dark" : "light", bg: bg, card: card ? opaca(card, bg) : base.card };
     } catch (e) {
       return null;
     }
@@ -2995,6 +3033,207 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
 
 </script>
 <script>
+/* semcorte.js: igual em todos os apps (tools/iguais.py; o PADROES.md, «O texto de um botão nunca é cortado»).
+   O dono, com os prints do Lançamentos e do Recebimento cortados no celular: "os textos nunca devem cortar nos botões,
+   em todos os apps, coloca no padrão". Numa fileira de botões (os do mesmo pai) em que um nome não cabe:
+     1. os botões da fileira perdem o ícone, todos juntos (ficam iguais);
+     2. se ainda não cabe, o nome vai para a linha de baixo, entre as palavras;
+     3. se ainda não cabe (uma palavra sozinha), a letra da fileira diminui aos poucos, até 80%;
+     4. e, se nem assim, a palavra quebra: nunca o «…» nem a letra comida pela borda.
+   Quando a largura muda (a tela girou, o zoom), confere tudo do começo: o botão que voltou a caber volta ao de sempre.
+   Quando a tela muda (o app desenhou de novo), só sobe: o botão novo de uma fileira ajudada fica igual aos outros, e a
+   fileira que ainda corta passa ao passo seguinte. Assim nada fica indo e voltando.
+
+   Uso: semCorte.observar(raiz, { botoes }) com a raiz do app (o document ou o shadowRoot); botoes são os seletores dos
+   botões a conferir (de início, o SELETOR). semCorte.conferir(raiz) confere tudo na hora (os testes) e devolve quantas
+   fileiras precisaram de ajuda. Um elemento com data-sc-fora (o botão ou o que está em volta) fica de fora. */
+(function () {
+  "use strict";
+  if (typeof window === "undefined" || window.semCorte) return;
+  var SELETOR = ".seg > button, .btn, .chip, .pick, .pk, .escolha";
+  var MIN = 0.8, PASSO = 0.05;
+  var CLASSES = ["sc-sem-ic", "sc-quebra", "sc-parte"];
+  var CSS = ".sc-sem-ic > svg, .sc-sem-ic > .ic { display: none !important; }\n"
+    + ".sc-quebra { white-space: normal !important; height: auto !important; text-overflow: clip !important; line-height: 1.15 !important; }\n"
+    + ".sc-quebra * { white-space: normal !important; text-overflow: clip !important; }\n"
+    + ".sc-parte, .sc-parte * { overflow-wrap: anywhere !important; word-break: break-word !important; }\n";
+  var ests = new WeakMap(); // a raiz → { botoes, pedido, tudo, mo, folha, tag, largura } (também a conferida sem observar)
+  var raizes = new WeakSet(); // as raízes observadas
+  var estado = new WeakMap(); // o botão → { n: o passo (1 a 4), k: a letra, letra: a de antes, antes: o estilo de antes }
+
+  function temTexto(b) { return !!(b.textContent || "").trim(); }
+
+  // o nome passa da borda do botão (ou de uma parte dele que corta, como o «…»)?
+  function corta(b) {
+    if (!b.getClientRects().length) return false; // escondido
+    if (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 2) return true;
+    var dentro = b.querySelectorAll("*");
+    for (var i = 0; i < dentro.length; i++) {
+      var e = dentro[i];
+      if (e.closest("svg") || e.closest("[data-sc-fora]")) continue;
+      var cw = e.clientWidth;
+      if (cw && e.scrollWidth > cw + 1) return true;
+    }
+    return false;
+  }
+
+  function guardar(b, e) {
+    if (!e.antes) e.antes = ["font-size", "min-height"].map(function (k) { return [k, b.style.getPropertyValue(k), b.style.getPropertyPriority(k)]; });
+  }
+
+  // o botão volta ao de sempre
+  function limpar(b) {
+    var e = estado.get(b);
+    if (!e) return;
+    CLASSES.forEach(function (c) { if (b.classList.contains(c)) b.classList.remove(c); });
+    if (e.antes) e.antes.forEach(function (a) {
+      if (a[1]) b.style.setProperty(a[0], a[1], a[2]);
+      else b.style.removeProperty(a[0]);
+    });
+    estado.delete(b);
+  }
+
+  // põe o botão no passo n (com a letra k no passo 3 em diante): só o que falta
+  function por(b, n, k) {
+    var e = estado.get(b);
+    if (!e) {
+      e = { n: 0, k: 1, letra: 0, antes: null };
+      estado.set(b, e);
+    }
+    if (n >= 1 && !b.classList.contains("sc-sem-ic")) b.classList.add("sc-sem-ic");
+    if (n >= 2 && !b.classList.contains("sc-quebra")) {
+      guardar(b, e);
+      var h = b.offsetHeight;
+      if (h) b.style.setProperty("min-height", h + "px", "important");
+      b.classList.add("sc-quebra");
+    }
+    if (n >= 3 && e.k !== k) {
+      guardar(b, e);
+      if (!e.letra) e.letra = parseFloat(getComputedStyle(b).fontSize) || 0;
+      if (e.letra) b.style.setProperty("font-size", (e.letra * k).toFixed(2) + "px", "important");
+      e.k = k;
+    }
+    if (n >= 4 && !b.classList.contains("sc-parte")) b.classList.add("sc-parte");
+    if (n > e.n) e.n = n;
+  }
+
+  function aplicar(f, n, k) { f.forEach(function (b) { por(b, n, k); }); }
+  function algum(f) { return f.some(corta); }
+
+  // a fileira sobe de passo até nenhum botão cortar (ou até o último)
+  function subir(f, n, k) {
+    aplicar(f, n, k);
+    while (n < 4 && algum(f)) {
+      if (n < 3) n++;
+      else if (k - PASSO >= MIN - 1e-9) k = Math.round((k - PASSO) * 100) / 100;
+      else n = 4;
+      if (n === 3 && k === 1) k = 1 - PASSO;
+      aplicar(f, n, k);
+    }
+  }
+
+  function estDe(raiz) {
+    var est = ests.get(raiz);
+    if (!est) {
+      est = { botoes: SELETOR, pedido: false, tudo: true, mo: null, folha: null, tag: null, largura: -1 };
+      ests.set(raiz, est);
+    }
+    return est;
+  }
+
+  function estilo(raiz, est) {
+    if (raiz.nodeType !== 9 && "adoptedStyleSheets" in raiz && typeof CSSStyleSheet === "function") {
+      if (est.folha && raiz.adoptedStyleSheets.indexOf(est.folha) >= 0) return;
+      try {
+        var f = est.folha || new CSSStyleSheet();
+        if (!est.folha) f.replaceSync(CSS);
+        est.folha = f;
+        raiz.adoptedStyleSheets = raiz.adoptedStyleSheets.concat([f]);
+        return;
+      } catch (e) {
+        est.folha = null; // sem as folhas de estilo de construir: a <style> de sempre
+      }
+    }
+    var onde = raiz.nodeType === 9 ? raiz.head || raiz.documentElement : raiz;
+    if (est.tag && est.tag.parentNode === onde) return;
+    var doc = raiz.nodeType === 9 ? raiz : raiz.ownerDocument || document;
+    est.tag = doc.createElement("style");
+    est.tag.setAttribute("data-semcorte", "");
+    est.tag.textContent = CSS;
+    onde.appendChild(est.tag);
+  }
+
+  /* confere a raiz. tudo: do começo (a largura mudou); sem ele, só sobe. Devolve quantas fileiras estão ajudadas. */
+  function conferir(raiz, tudo) {
+    if (tudo === undefined) tudo = true;
+    var est = estDe(raiz);
+    estilo(raiz, est);
+    var fileiras = new Map(); // os botões com o mesmo pai
+    Array.prototype.forEach.call(raiz.querySelectorAll(est.botoes), function (b) {
+      if (b.closest("[data-sc-fora]") || !temTexto(b)) return limpar(b);
+      if (tudo) limpar(b);
+      var p = b.parentNode;
+      if (!fileiras.has(p)) fileiras.set(p, []);
+      fileiras.get(p).push(b);
+    });
+    var ajudadas = 0;
+    fileiras.forEach(function (f) {
+      var n = 0, k = 1;
+      f.forEach(function (b) {
+        var e = estado.get(b);
+        if (e && e.n > n) n = e.n;
+        if (e && e.k < k) k = e.k;
+      });
+      if (n) subir(f, n, k);
+      else if (algum(f)) subir(f, 1, 1);
+      else return;
+      ajudadas++;
+    });
+    if (est.mo) est.mo.takeRecords(); // o que mudou aqui não pede outra conferida
+    return ajudadas;
+  }
+
+  function observar(raiz, opc) {
+    if (!raiz || raizes.has(raiz)) return;
+    var est = estDe(raiz);
+    if (opc && opc.botoes) est.botoes = opc.botoes;
+    raizes.add(raiz);
+    var quadro = window.requestAnimationFrame ? function (f) { window.requestAnimationFrame(f); } : function (f) { setTimeout(f, 16); };
+    function agendar(tudo) {
+      if (tudo) est.tudo = true;
+      if (est.pedido) return;
+      est.pedido = true;
+      quadro(function () {
+        var t = est.tudo;
+        est.pedido = false;
+        est.tudo = false;
+        conferir(raiz, t);
+      });
+    }
+    if (typeof MutationObserver === "function") {
+      est.mo = new MutationObserver(function () { agendar(false); });
+      est.mo.observe(raiz, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "hidden", "open", "aria-pressed", "aria-expanded"] });
+    }
+    var alvo = raiz.host || raiz.documentElement;
+    if (typeof ResizeObserver === "function" && alvo) {
+      new ResizeObserver(function (es) {
+        var w = Math.round(es[0].contentRect.width);
+        if (w !== est.largura) {
+          est.largura = w;
+          agendar(true);
+        }
+      }).observe(alvo);
+    }
+    var doc = raiz.nodeType === 9 ? raiz : raiz.ownerDocument;
+    if (doc && doc.fonts && doc.fonts.ready) doc.fonts.ready.then(function () { agendar(true); }, function () {});
+    agendar(true);
+  }
+
+  window.semCorte = { observar: observar, conferir: conferir, corta: corta, SELETOR: SELETOR };
+})();
+
+</script>
+<script>
 /* GerencIA · controle de investimentos dentro do Home Assistant */
 (() => {
 'use strict';
@@ -3012,7 +3251,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.145.0';
+const VERSAO = '1.146.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -3222,6 +3461,7 @@ const P = {
   package: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="M3.29 7 12 12l8.71-5"/><path d="m7.5 4.27 9 5.15"/>',
   clapperboard: '<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
   'book-open': '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  table: '<path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/>',
   'external-link': '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
 };
 const ic = (n, c = 'ic') => `<svg class="${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
@@ -3347,7 +3587,7 @@ const S = {
   usuario: null,
   oculto: store.get('oculto', false),
   ui: Object.assign({
-    tab: 'inicio', filtro: 'todos', pessoa: null, banco: null, busca: '', buscaAberta: false,
+    tab: 'inicio', filtro: 'todos', pessoa: null, banco: null, busca: '', buscaAberta: false, cxBusca: '',
     gAnos: 5, gIR: false, gSemBens: false, gAgrup: 'banco', gSel: null, gVenc: '', gVencSel: null,
     cxModo: 'lista', cxMes: null, cxFiltro: 'tudo', cxPeriodo: 'meio', cxAtras: 24, cxFrente: 0, cxCatTipo: 'despesa', cxSel: null, faturaAberta: null,
     maisTela: '', maisAba: 'integracoes',
@@ -3999,9 +4239,12 @@ function pintarRelatorio() {
 // 1.145.0: as abas do Relatório (o padrão das abas da família, as mesmas das Configurações)
 const REL_ABAS = [['patrimonio', 'Patrimônio', 'wallet'], ['ob', 'Benefícios e oportunidades', 'target']];
 const relAba = () => S.ui.relAba === 'ob' ? 'ob' : 'patrimonio';
-const abasRelatorio = () => `<div class="abas-wrap rel-abas"><div class="mais-abas" role="tablist" aria-label="Relatórios">${REL_ABAS.map(([k, n, i]) =>
-  `<button role="tab" class="${relAba() === k ? 'on' : ''}" aria-selected="${relAba() === k}" data-a="rel-aba" data-v="${k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div>
+// 1.147.0 (o dono, com o print do Caixa: "Lançamentos fluxo e categorias são abas, deveria estar no padrão de abas igual
+// das configs. Vale para todos os apps"): as abas da família num lugar só (as Configurações, o Relatório e o Caixa)
+const abasHtml = (itens, atual, acao, rotulo, cls = '') => `<div class="abas-wrap${cls ? ' ' + cls : ''}"><div class="mais-abas" role="tablist" aria-label="${esc(rotulo)}">${itens.map(([k, n, i]) =>
+  `<button role="tab" class="${atual === k ? 'on' : ''}" aria-selected="${atual === k}" data-a="${acao}" data-v="${k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div>
   <span class="abas-fim esq" aria-hidden="true">${ic('back', 'ic-s')}</span><span class="abas-fim dir" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`;
+const abasRelatorio = () => abasHtml(REL_ABAS, relAba(), 'rel-aba', 'Relatórios', 'rel-abas');
 // R: a escolha e a parte de um relatório; aba: a do Relatório; url: a página do servidor; mudou: as escolhas novas pedem a tela de novo
 function pintarParteRel(R, aba, url, query, mudou) {
   const el = document.getElementById('rel-corpo'), aqui = maisTela() === 'relatorio' && relAba() === aba;
@@ -5079,11 +5322,11 @@ function navMes(ym) {
     <button class="icbtn" data-a="cx-mes" data-v="1" aria-label="Próximo mês">${ic('chev')}</button></div>`;
 }
 
+const CX_ABAS = [['lista', 'Lançamentos', 'list-checks'], ['fluxo', 'Fluxo', 'fluxo'], ['categorias', 'Categorias', 'chart-column']];
 function telaCaixa() {
   const u = S.ui;
   let html = cabecalho('Caixa', `<button class="icbtn" data-a="olho" aria-label="${S.oculto ? 'Mostrar' : 'Esconder'} valores">${ic(S.oculto ? 'eyeOff' : 'eye')}</button>`);
-  html += `<div class="seg">${[['lista', 'Lançamentos'], ['fluxo', 'Fluxo'], ['categorias', 'Categorias']].map(([k, n]) =>
-    `<button class="${u.cxModo === k ? 'on' : ''}" data-a="cx-modo" data-v="${k}">${ic({ lista: 'list-checks', fluxo: 'fluxo', categorias: 'chart-column' }[k], 'ic-s')}${n}</button>`).join('')}</div>`;
+  html += abasHtml(CX_ABAS, CX_ABAS.some(([k]) => k === u.cxModo) ? u.cxModo : 'lista', 'cx-modo', 'Partes do Caixa', 'cx-abas');
   if (!temCaixa()) {
     return html + `<div class="vazio"><b>Comece pelo que entra e sai todo mês.</b><br><br>
       <div class="btns" style="justify-content:center"><button class="btn pri" data-a="lanc-novo" data-v="despesa">${ic('minus')}Despesa</button>
@@ -5115,6 +5358,7 @@ function caixaLista() {
   const filHtml = filtrosHtml('caixa', (CX_F.find(([k]) => k === u.cxFiltro) || CX_F[0])[1], `<div class="chips c4">${CX_F.map(([k, n]) =>
     `<button class="chip${u.cxFiltro === k ? ' on' : ''}" data-a="cx-filtro" data-v="${k}">${ic({ tudo: 'layers', entradas: 'plus', saidas: 'minus', pendentes: 'clock' }[k], 'ic-s')}${n}</button>`).join('')}</div>`);
   let lista = lancamentosEntre(ym, ym);
+  const q = dobraTxt(u.cxBusca);
   if (u.cxFiltro === 'entradas') lista = lista.filter(ehRec);
   if (u.cxFiltro === 'saidas') lista = lista.filter(l => !ehRec(l));
   if (u.cxFiltro === 'pendentes') {
@@ -5122,6 +5366,8 @@ function caixaLista() {
     // no mês de hoje, o que ficou para trás sem pagar (os 2 meses que o aviso de atrasadas conta) aparece primeiro
     if (atual) lista = [...lancamentosEntre(addYm(ym, -2), addYm(ym, -1)).filter(l => !l.pago && !l.ajuste && !l.vinculo && !l.desconto && l.dc < hj), ...lista];
   }
+  // 1.147.0 (o dono: "Campo buscar"): o que se escreve no Procurar, na descrição, na categoria, na conta, no valor ou na obs
+  if (q) lista = lista.filter(l => achaLanc(l, q));
   const faturas = faturasDe(lista);
   const naFatura = new Set(faturas.flatMap(f => f.itens.map(l => l.id)));
   // impostos na fonte e despesas ligadas (plano de saúde) ficam dentro do recebimento; no filtro Saídas aparecem soltos
@@ -5146,11 +5392,16 @@ function caixaLista() {
     ...(porCat ? faturas.flatMap(f => f.itens.map(l => ({ dc: l.data || l.dc, html: linhaLanc(l, 'cartao', op), net: sinal(l) * (+l.valor || 0), ord: 1, l })))
       : faturas.map(f => ({ dc: f.dc, html: linhaFatura(f), net: -f.total, ord: 2, f }))),
   ].sort((a, b) => a.dc < b.dc ? -1 : a.dc > b.dc ? 1 : a.ord - b.ord);
+  // o Procurar no alto da lista, com o Abrir tudo e o Fechar tudo ao lado (o PADROES.md, «Abrir tudo e Fechar tudo»)
+  const dobrar = como !== 'data' ? '<button type="button" class="dobrar-tudo" data-cabecas=".cx-grupo > .cx-grupo-h" data-escopo="#app" data-min="1" hidden></button>' : '';
+  const busca = `<div class="busca-linha cx-busca-linha"><div class="busca cx-busca">${ic('search', 'ic-s')}<input id="cx-q" type="search" data-ui="cx-busca" value="${esc(u.cxBusca || '')}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="Procurar nos lançamentos">
+    ${u.cxBusca ? `<button class="icbtn mini" data-a="cx-busca-limpar" aria-label="Limpar a busca">${ic('x', 'ic-s')}</button>` : ''}</div>${dobrar}</div>`;
   if (!entradas.length) {
-    return html + `<div class="card alto-lista">${filHtml}</div><div class="vazio">Nada ${u.cxFiltro === 'tudo' ? 'lançado' : 'com esse filtro'} em ${nomeMes(ym).split(' ')[0]}.<br><br>
-      <button class="btn" data-a="lanc-novo" data-v="despesa">${ic('plus')}Lançar</button></div></div></div>`;
+    const mes = nomeMes(ym).split(' ')[0];
+    return html + `${busca}<div class="card alto-lista">${filHtml}</div><div class="vazio">${q ? `Nada com isso em ${mes}.` : `Nada ${u.cxFiltro === 'tudo' ? 'lançado' : 'com esse filtro'} em ${mes}.<br><br>
+      <button class="btn" data-a="lanc-novo" data-v="despesa">${ic('plus')}Lançar</button>`}</div></div></div>`;
   }
-  html += `<div class="card alto-lista">${filHtml}${cxAgruparHtml()}</div>` + sel.cab;
+  html += `${busca}<div class="card alto-lista">${filHtml}${cxAgruparHtml()}</div>` + sel.cab;
   if (como !== 'data') return html + gruposCaixa(entradas, como, hj) + sel.pe + '</div></div>';
   let dia = null;
   for (const e of entradas) {
@@ -5218,6 +5469,13 @@ function gruposCaixa(entradas, como, hj) {
    descontos, as despesas que dão baixa com um recebimento, os ajustes e os aportes ficam de fora (têm regras próprias).
    Um fixo do mês ainda não lançado é lançado com a mudança; apagar um fixo tira só o deste mês, e uma parcela, só ela.
    Vale só para o que está na lista (mudou o mês ou o filtro, sai o que sumiu); o Voltar do celular sai. */
+// 1.147.0: o lançamento casa com o Procurar (sem acento nem maiúscula): a descrição, a categoria, a conta, a obs ou o valor
+function achaLanc(l, q) {
+  const cat = l.ajuste ? 'Ajuste de saldo' : (catDe(l.categoria)?.nome || 'Sem categoria');
+  const c = contaDe(l.conta), v = +l.valor || 0;
+  const txt = [l.descricao, cat, c ? nomeConta(c) : '', l.obs, brl(v), brl(v, 0), String(v).replace('.', ',')].join(' ');
+  return dobraTxt(txt).includes(q);
+}
 const podeSel = l => !String(l.id).startsWith('d:') && !l.desconto && !(l.vinculo && !ehRec(l)) && !l.ajuste && !ehAporte(l);
 let LSEL_TIPO = '';
 function selLanc(lista, visiveis) {
@@ -5225,11 +5483,9 @@ function selLanc(lista, visiveis) {
   if (!LS) {
     LSEL_TIPO = '';
     const n = lista.filter(l => !l.desconto).length;
-    // 1.128.0 (o PADROES.md, «Abrir tudo e Fechar tudo»: sem busca, na linha da contagem, logo à esquerda do Selecionar;
-    // o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir"): agrupado, o dos grupos, já com um
-    const dobrar = cxAgrupar() !== 'data' ? '<button type="button" class="dobrar-tudo" data-cabecas=".cx-grupo > .cx-grupo-h" data-escopo="#app" data-min="1" hidden></button>' : '';
+    // 1.147.0: o Abrir tudo e o Fechar tudo dos grupos foram para o lado do Procurar (o PADROES.md: com um campo de busca, ao lado dele)
     const selBt = lista.some(podeSel) ? `<button class="btn peq" data-a="lsel-comecar">${ic('list-checks', 'ic-s')}Selecionar</button>` : '';
-    return { cab: selBt || dobrar ? `<div class="lsum"><span>${plural(n, 'lançamento', 'lançamentos')}</span>${dobrar}${selBt}</div>` : '', pe: '' };
+    return { cab: selBt ? `<div class="lsum"><span>${plural(n, 'lançamento', 'lançamentos')}</span>${selBt}</div>` : '', pe: '' };
   }
   const daLista = new Map(lista.filter(podeSel).map(l => [l.id, l]));
   for (const id of [...LS]) if (!daLista.has(id)) LS.delete(id);
@@ -5444,7 +5700,9 @@ function caixaFluxo() {
   const outroOn = u.cxPeriodo === 'outro';
   let html = `<div class="chips c4">${[['passado', '12 atrás'], ['meio', '6 + 6'], ['futuro', '12 à frente'], ['outro', outroOn ? rotPeriodo(...mesesFluxo()) : 'Outro']].map(([k, n]) =>
     `<button class="chip${u.cxPeriodo === k ? ' on' : ''}" data-a="cx-periodo" data-v="${k}"${k === 'outro' ? ' aria-label="Outro período"' : ''}>${ic(k === 'outro' ? 'sliders' : 'calendar', 'ic-s')}${n}</button>`).join('')}</div>`;
-  html += `<div class="graf-card"><h3 class="g-tit">${rotIc('chart')}<span>Fluxo de caixa mensal</span></h3>
+  // 1.147.0 (o dono: "Opção de abrir e fechar tudo"): cada gráfico numa seção que fecha (como no Investimentos)
+  html += '<div class="dobrar-linha cx-dobrar"><button type="button" class="dobrar-tudo" data-cabecas=".card.cx-sec > .rot" data-escopo="#app" hidden></button></div>';
+  html += cxSec('fluxo-mensal', 'chart', 'Fluxo de caixa mensal', `<div class="graf-card">
     <div class="stat-duo">${passado.length ? `<div><span>Sobrou por mês, em média</span><b>${brlS(soma(passado, 'net') / passado.length, 0)}</b><small>${nomeMes(passado[0].ym, true)} a ${nomeMes(passado[passado.length - 1].ym, true)}</small></div>` : ''}
       ${futuro.length ? `<div><span>Deve sobrar à frente</span><b>${brlS(soma(futuro, 'net'), 0)}</b><small>${S.d.ajustes.prever_dia !== false ? 'fixos, parcelas, faturas e dia a dia' : 'fixos, parcelas e faturas já lançados'}</small></div>` : ''}</div>
     <div class="chart" id="ch-fluxo" role="img" aria-label="Entradas e saídas por mês"></div>
@@ -5453,19 +5711,20 @@ function caixaFluxo() {
       ${S.d.ajustes.prever_dia !== false ? '<span><i class="sw-q est"></i>Dia a dia (média)</span>' : ''}<span><i class="pt-q"></i>Sobrou</span><span><i class="sw-q prev"></i>Previsto</span></div>
     <div class="sep" style="margin:14px 6px"></div>
     <div class="linha-sw" style="margin:0 6px"><div>${tituloLinha('fluxo', 'Prever o dia a dia')}<span>Média dos gastos que não são fixos nem parcelas: ${brl(mediaVariaveis(), 0)} por mês.</span></div>
-      ${chave('prever_dia', S.d.ajustes.prever_dia !== false, 'Prever o dia a dia')}</div></div>`;
-  html += `<div class="graf-card"><h3 class="g-tit">${rotIc('wallet', 'bom')}<span>Saldo em caixa</span></h3>
+      ${chave('prever_dia', S.d.ajustes.prever_dia !== false, 'Prever o dia a dia')}</div></div>
+    <p class="nota">Compras no cartão entram no mês em que a fatura vence.</p>`);
+  html += cxSec('saldo-caixa', 'wallet', 'Saldo em caixa', `<div class="graf-card">
     <div class="stat-duo"><div><span>Hoje</span><b>${brl(saldoCaixa(), 0)}</b></div>
       <div><span>Em ${nomeMes(serie[serie.length - 1].ym, true)}</span><b>${brl(serie[serie.length - 1].saldo, 0)}</b></div></div>
     <div class="chart" id="ch-saldo" role="img" aria-label="Saldo em caixa no fim de cada mês"></div>
-    <div class="leg"><span><i class="k" style="--kc:var(--accent)"></i>Fechado</span><span><i class="k tr" style="--kc:var(--accent)"></i>Previsto</span></div></div>`;
-  html += `<p class="nota">Compras no cartão entram no mês em que a fatura vence.</p>
-  <details class="card" style="margin-top:16px"><summary>Ver tabela por mês</summary>
-  <div class="tabela-rola"><table class="tabela"><thead><tr><th>Mês</th><th class="n">Entrou</th><th class="n">Saiu</th><th class="n">Sobrou</th><th class="n">Saldo</th></tr></thead><tbody>
+    <div class="leg"><span><i class="k" style="--kc:var(--accent)"></i>Fechado</span><span><i class="k tr" style="--kc:var(--accent)"></i>Previsto</span></div></div>`, 'bom');
+  html += cxSec('tabela-mes', 'table', 'Tabela por mês', `<div class="tabela-rola"><table class="tabela"><thead><tr><th>Mês</th><th class="n">Entrou</th><th class="n">Saiu</th><th class="n">Sobrou</th><th class="n">Saldo</th></tr></thead><tbody>
   ${serie.map(m => `<tr><td>${nomeMes(m.ym, true)}${m.prev ? ' *' : ''}</td><td class="n">${brl(m.ent, 0)}</td><td class="n">${brl(m.sai, 0)}</td><td class="n">${brl(m.net, 0)}</td><td class="n">${brl(m.saldo, 0)}</td></tr>`).join('')}
-  </tbody></table></div><p class="nota">* previsto</p></details>`;
+  </tbody></table></div><p class="nota">* previsto</p>`, '', true);
   return html;
 }
+// 1.147.0: uma seção do Caixa (um cartão que fecha pelo título; o aparelho lembra), com o gráfico dentro
+const cxSec = (id, icone, titulo, corpo, tom = '', fechado = false) => `<section class="card cx-sec" id="cx-${id}"${fechado ? ' data-fechado' : ''}><div class="rot">${rotIc(icone, tom)}<span class="rot-t">${titulo}</span></div>${corpo}</section>`;
 
 function desenharFluxo() {
   const el = $('#ch-fluxo');
@@ -5612,7 +5871,7 @@ function caixaCategorias() {
   const sel = gs.find(g => g.k === u.cxSel);
   const nome = g => g.k === '_outras' ? `Outras (${g.outras})` : g.k === '-' ? 'Sem categoria' : (catDe(g.k)?.nome || 'Sem categoria');
   const cor = g => g.k === '_outras' || g.k === '-' ? 'var(--c0)' : (corOk(catDe(g.k)?.cor) || 'var(--c0)');
-  html += `<div class="graf-card" style="padding:18px 18px 8px">
+  html += cxSec('por-categoria', 'chart-column', tipo === 'despesa' ? 'Gastos por categoria' : 'Recebimentos por categoria', `<div class="graf-card">
     <div class="stat-duo" style="margin:0 0 10px"><div><span>${tipo === 'despesa' ? 'Gastos' : 'Recebimentos'} em ${MESES_LONGOS[+ym.slice(5) - 1]}</span><b>${brl(total, 0)}</b></div>
       <div><span>Média dos 3 meses antes</span><b>${brl(ant.reduce((s, m) => s + [...m.values()].reduce((a, g) => a + g.v, 0), 0) / 3, 0)}</b></div></div>
     <div class="pilha-cap">${sel ? `<b>${esc(nome(sel))}</b> · ${brl(sel.v, 0)} · ${pct1(sel.v / total * 100)}%` : 'Toque numa parte para ver o valor'}</div>
@@ -5625,7 +5884,7 @@ function caixaCategorias() {
         <div class="vl">${brl(g.v, 0)}<small>${pct1(g.v / total * 100)}%${dif != null && Math.abs(dif) >= 10 ? ` · ${dif > 0 ? '▲' : '▼'} ${pct(Math.round(Math.abs(dif)))}%` : ''}</small></div>
         <div class="barra"><i style="width:${(g.v / gs[0].v * 100).toFixed(1)}%"></i></div></div>`;
     }).join('')}</div></div>
-    <p class="nota">Pela data da compra.</p>`;
+    <p class="nota">Pela data da compra.</p>`);
   return html;
 }
 
@@ -5713,7 +5972,6 @@ function tilesIA(modo) {
   const t = (inicio, icone, txt, nota) => `<button type="button" class="imp-tile" data-a="ia-de" data-v="${modo}" data-ini="${inicio}">${ic(icone)}<span>${txt}${nota ? `<small>${nota}</small>` : ''}</span></button>`;
   return `<div class="campo imp-campo" data-modo="${modo}"><div class="lbl">Trazer de mensagem ou imagem</div>
     <div class="imp-tiles${voz ? ' quatro' : ''}">${t('texto', 'clipboard-paste', 'Colar mensagem')}${t('arquivo', modo === 'caixa' ? 'receipt' : 'image', pdf ? 'Escolher fotos ou PDF' : 'Escolher fotos')}${t('camera', 'scan', 'Digitalizar com\u00a0IA', camOk() ? '' : 'Precisa de https')}${voz ? t('voz', 'mic', 'Falar') : ''}</div>
-    <p class="imp-ajuda">Dá para colar a imagem direto aqui.</p>
     ${modo === 'invest' && S.d.investimentos.length && !(F && F.id) ? `<button type="button" class="link imp-saldos" data-a="ia-saldos" data-sobre="1" data-v="${esc(F && F.titular === 'terceiros' ? F.terceiro || '' : '')}">${ic('ia', 'ic-s')}Atualizar saldos de vários</button>` : ''}</div>`;
 }
 
@@ -8494,9 +8752,7 @@ function telaMais() {
       '<button type="button" class="dobrar-tudo" data-cabecas=".card > .mais-head, .card > .rot" data-escopo=".mais-painel" data-todas hidden></button>');
     if (temBusca('config') || S.cfgTodas) return `${cabecalho(MAIS_TELAS[tela], '', status, true)}${busca}<div class="mais-painel config-tudo">${CONFIG_ABAS.map(([k]) => fns[k]()).join('')}</div>`;
     const painel = fns[aba]();
-    corpo = `${busca}<div class="abas-wrap"><div class="mais-abas" role="tablist" aria-label="Seções de Configurações">${CONFIG_ABAS.map(([k, n, i]) =>
-        `<button role="tab" class="${aba === k ? 'on' : ''}" aria-selected="${aba === k}" data-a="mais-aba" data-v="${k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div>
-      <span class="abas-fim esq" aria-hidden="true">${ic('back', 'ic-s')}</span><span class="abas-fim dir" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>
+    corpo = `${busca}${abasHtml(CONFIG_ABAS, aba, 'mais-aba', 'Seções de Configurações')}
       <div class="mais-painel abas" role="tabpanel" aria-label="${CONFIG_ABAS.find(([k]) => k === aba)[1]}">${painel}</div>`;
   }
   // 1.127.0 (o dono: "na aba invest: opção de procurar e de abrir tudo/fechar tudo, aba caixa a mesma coisa, aba bancos a
@@ -10566,7 +10822,12 @@ function montarFormInv() {
   const aplicar = f.id ? `<div class="inv-aplicar"><div class="inv-acoes"><button class="btn out" data-a="inv-aplicar" data-v="${esc(f.id)}">${ic('plus', 'ic-s')}Aplicar mais</button>
     ${S.d.investimentos.length > 1 ? `<button class="btn out" data-a="inv-transferir" data-v="${esc(f.id)}">${ic('swap', 'ic-s')}Transferir</button>` : ''}</div>
 </div>` : '';
-  let c = `${aplicar}${!f.id && !f.duplicando && !f.daIA ? tilesIA('invest') : ''}<div class="campo"><div class="lbl">De quem é este dinheiro?</div>
+  // dinheiro em espécie e bens: sem banco, sem rendimento, sem vencimento (bens perdem a taxa da categoria)
+  const especie = f.tipo === 'dinheiro' || f.tipo === 'bens', oculto = especie ? ' hidden' : '';
+  // 1.146.0 (o dono: "Nome bota acima de quem é"): o nome primeiro, como nas outras janelas
+  let c = `${aplicar}${!f.id && !f.duplicando && !f.daIA ? tilesIA('invest') : ''}
+    <div class="campo"><label for="f-nome">Nome</label><textarea id="f-nome" rows="1" class="inp grow" data-f="nome" placeholder="${f.tipo === 'bens' ? 'Ex.: Carro da mãe' : especie ? 'Ex.: Dinheiro em casa' : 'Ex.: CDB Inter 2028'}" autocomplete="off">${esc(f.nome)}</textarea></div>
+    <div class="campo"><div class="lbl">De quem é este dinheiro?</div>
     <div class="seg dono-seg" style="margin-bottom:10px">
       <button class="${f.titular !== 'terceiros' ? 'on' : ''}" data-a="f-set" data-k="titular" data-v="meu">${ic('user', 'ic-s')}Meu</button>
       <button class="${f.titular === 'terceiros' ? 'on terc' : ''}" data-a="f-set" data-k="titular" data-v="terceiros">${ic('users', 'ic-s')}De terceiros</button></div>`;
@@ -10574,10 +10835,7 @@ function montarFormInv() {
     c += `<input class="inp${err('terceiro')}" data-f="terceiro" aria-required="true" value="${esc(f.terceiro)}" placeholder="De quem? Ex.: Mãe, Pedro, condomínio" autocomplete="off">${msg('terceiro')}`;
     if (ps.length) c += `<div class="chips" style="margin:10px 0 0">${ps.map(p => `<button class="chip${f.terceiro === p ? ' on' : ''}" data-a="f-set" data-k="terceiro" data-v="${esc(p)}">${ic('user', 'ic-s')}${esc(p)}</button>`).join('')}</div>`;
   }
-  // dinheiro em espécie e bens: sem banco, sem rendimento, sem vencimento (bens perdem a taxa da categoria)
-  const especie = f.tipo === 'dinheiro' || f.tipo === 'bens', oculto = especie ? ' hidden' : '';
   c += `</div>
-    <div class="campo"><label for="f-nome">Nome</label><textarea id="f-nome" rows="1" class="inp grow" data-f="nome" placeholder="${f.tipo === 'bens' ? 'Ex.: Carro da mãe' : especie ? 'Ex.: Dinheiro em casa' : 'Ex.: CDB Inter 2028'}" autocomplete="off">${esc(f.nome)}</textarea></div>
     <div class="campo dobra-c" data-dobra="inv-banco"${oculto}><div class="lbl">Banco${(() => { const atual = f.banco ? contaDoInvest(f, bancos) : null, o = opcoesBanco(bancos).find(o => f.banco === o.banco && (!o.conta || o.conta === atual)); return o ? `<span class="fl-val">· ${esc(o.nome)}</span>` : ''; })()}</div><div class="chips" style="margin:0">
       ${(() => { const atual = f.banco ? contaDoInvest(f, bancos) : null; return opcoesBanco(bancos).map(o => `<button class="chip${f.banco === o.banco && (!o.conta || o.conta === atual) ? ' on' : ''}" data-a="f-banco" data-v="${o.banco}" data-conta="${o.conta}" style="--c:${corOk(o.cor) || '#B5B9C2'}"><span class="bol"></span>${esc(o.nome)}</button>`).join(''); })()}
       <button class="chip add" data-a="f-nb">${ic('plus', 'ic-s')}Banco</button></div>`;
@@ -10591,9 +10849,9 @@ function montarFormInv() {
   c += `</div>
     <div class="campo dobra-c" data-dobra="inv-tipo"><div class="lbl">Tipo${(TIPOS.find(t => t.id === f.tipo) || {}).nome ? `<span class="fl-val">· ${esc(TIPOS.find(t => t.id === f.tipo).nome)}</span>` : ''}</div><div class="chips" style="margin:0">${TIPOS.map(t =>
       `<button class="chip${f.tipo === t.id ? ' on' : ''}" data-a="f-tipo" data-v="${t.id}">${ic(TIPO_IC[t.id] || 'wallet', 'ic-s')}${t.nome}</button>`).join('')}</div></div>
-    <div class="campo" style="margin-bottom:6px"><label for="f-valor">Valor atual</label>
-        <div class="pref${err('valor')}"><span>R$</span><input id="f-valor" data-f="valor" aria-required="true" inputmode="numeric" value="${f.valor ? NF2.format(f.valor) : ''}" placeholder="0,00"${f.tipo === 'bens' && f.dividir ? ' readonly aria-readonly="true" title="A soma das categorias"' : ''}></div></div>
-    ${msg('valor')}<div class="ajuda" id="aj-valor" style="color:var(--muted);font-size:14.5px;margin-bottom:16px"></div>
+    <div class="campo"><label for="f-valor">Valor atual</label>
+        <div class="pref${err('valor')}"><span>R$</span><input id="f-valor" data-f="valor" aria-required="true" inputmode="numeric" value="${f.valor ? NF2.format(f.valor) : ''}" placeholder="0,00"${f.tipo === 'bens' && f.dividir ? ' readonly aria-readonly="true" title="A soma das categorias"' : ''}></div>
+        ${msg('valor')}<div class="ajuda" id="aj-valor" style="font-size:14.5px"></div></div>
     ${campoData('f-data', 'Valor em', f.data_valor, 'data-f="data_valor"', { tipo: 'passado', max: iso(hoje()) })}
     ${f.tipo === 'acoes' ? camposPapel(f, msg('ticker')) : ''}
     ${f.tipo === 'bens' ? camposBens(f) : ''}
@@ -10873,7 +11131,8 @@ function aplicarDobras(raiz = document) {
   for (const cab of raiz.querySelectorAll('.card > .mais-head, .card > .rot')) {
     const card = cab.parentElement, k = chaveDobra(card);
     if (!k) continue;
-    const off = f.has(k);
+    // 1.147.0: um cartão com data-fechado começa fechado (a Tabela por mês do Fluxo); aberto, fica guardado como «+chave»
+    const off = card.hasAttribute('data-fechado') ? !f.has('+' + k) : f.has(k);
     card.classList.add('dobra');
     card.classList.toggle('fechada', off);
     cab.setAttribute('role', 'button');
@@ -10882,8 +11141,9 @@ function aplicarDobras(raiz = document) {
   }
 }
 function alternarDobra(cab) {
-  const k = chaveDobra(cab.parentElement);
-  if (!k) return;
+  const card = cab.parentElement, k0 = chaveDobra(card);
+  if (!k0) return;
+  const k = card.hasAttribute('data-fechado') ? '+' + k0 : k0;
   const f = fechadas();
   if (f.has(k)) f.delete(k); else f.add(k);
   try { localStorage.setItem(DOBRA_KEY, JSON.stringify([...f])); } catch (e) { /* janela anônima: só por agora */ }
@@ -11385,6 +11645,7 @@ document.addEventListener('click', ev => {
     case 'inv': abrirInvestimento(id); break;
     case 'olho': S.oculto = !S.oculto; store.set('oculto', S.oculto); render(); break;
     case 'busca-limpar': S.ui.busca = ''; render(); { const q = $('#q'); if (q) q.focus(); } break;
+    case 'cx-busca-limpar': S.ui.cxBusca = ''; render(); { const q = $('#cx-q'); if (q) q.focus(); } break;
     case 'busca-x': { // 1.110.0: o X limpa o campo e a lista volta inteira
       const tudo = v === 'config' && temBusca(v);
       delete BUSCA[v];
@@ -11448,7 +11709,6 @@ document.addEventListener('click', ev => {
     }
     case 'banco': abrirBanco(id); break;
     case 'bens': abrirFolha(montarBens); break;
-    case 'bens-evolucao': fecharFolha(); S.invFoco = 'evolucao'; Object.assign(S.ui, { tab: 'investimentos', filtro: S.ui.filtro === 'terc' ? 'meus' : S.ui.filtro, pessoa: null, banco: null }); salvarUI(); render(); break;
     case 'bens-atualizar': S.bens = null; render(); if (FOLHA) pintarFolha(); carregarBens(true); break;
     case 'bens-dir': { const t = taxaBem(el.dataset.k), v = Math.abs(t) * +el.dataset.v; if (v !== t && Math.abs(t)) salvarTaxaBem(el.dataset.k, v); else if (!Math.abs(t)) { el.parentNode.querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === el); x.setAttribute('aria-pressed', x === el); }); } break; }
     case 'banco-sug': abrirBanco(null, v); break;
@@ -11824,6 +12084,7 @@ document.addEventListener('input', ev => {
     return;
   }
   if (el.dataset.ui === 'busca') { S.ui.busca = el.value; render(); return; }
+  if (el.dataset.ui === 'cx-busca') { S.ui.cxBusca = el.value; render(); return; }
 });
 
 // Arrastar para o lado troca de aba no celular, como no ResolvIA, no CronologIA e no InventarIA: Início ⇄ Caixa ⇄ Invest ⇄ Mais
@@ -11868,6 +12129,7 @@ document.addEventListener('keydown', ev => {
     const q = $('#q'); if (q) { ev.preventDefault(); q.focus(); } else if (S.d && S.d.investimentos.length) { ev.preventDefault(); irBuscar(); }
   }
   if (ev.key === 'Escape' && document.activeElement?.id === 'q' && S.ui.busca) { S.ui.busca = ''; render(); }
+  if (ev.key === 'Escape' && document.activeElement?.id === 'cx-q' && S.ui.cxBusca) { S.ui.cxBusca = ''; render(); }
   if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('div[role="button"][data-a]')) { ev.preventDefault(); ev.target.click(); }
   // 1.82.5: no celular (o teclado da tela), o Enter da Conversa vai para a próxima linha e quem envia é o botão
   if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && ev.target.id === 'ch-txt' && CH && !noCelular()) { ev.preventDefault(); enviarChat(CH.texto); }
@@ -11991,7 +12253,6 @@ function montarBens() {
     corpo: `<div class="stat-duo" style="margin:0 0 14px"><div><span>Hoje</span><b>${brl(b.hoje, 0)}</b><small>registrado ${brl(b.registrado, 0)}</small></div>
         <div><span>${b.perde_ano < 0 ? 'Valorizam por ano' : 'Perdem por ano'}</span><b>${brl(Math.abs(b.perde_ano), 0)}</b></div></div>
       <div class="bens-evo">${[1, 5, 10].map(a => `<div><span>Em ${a === 1 ? '1 ano' : a + ' anos'}</span><b>${brl(bensEm(a * 12), 0)}</b></div>`).join('')}</div>
-      <button class="link" data-a="bens-evolucao" style="margin:0 0 6px">${ic('chart', 'ic-s')}Ver na Evolução</button>
       <h3 class="ia-sec">Por categoria</h3>${b.categorias.map(c => linha(c.nome, `${plural(c.n, 'item', 'itens')} · ${c.taxa > 0 ? `−${pct(c.taxa)}% ao ano` : c.taxa < 0 ? `+${pct(-c.taxa)}% ao ano` : 'mantém o valor'}`, c.hoje)).join('')}
       <h3 class="ia-sec">Por cômodo</h3>${b.comodos.map(c => linha(c.nome, plural(c.n, 'item', 'itens'), c.hoje)).join('')}
       <p class="nota">Pelo valor de cada item no InventarIA, com o que a categoria perde ou valoriza por ano desde a data desse valor. As taxas ficam em Configurações › Opções.</p>`,
@@ -12085,7 +12346,7 @@ async function iniciar() {
   if (!['inicio', 'caixa', 'investimentos', 'mais'].includes(S.ui.tab)) S.ui.tab = 'inicio';
   delete S.ui.invModo; delete S.ui.gEscopo;  // 1.127.0: sem o menu; o «De quem» sai do Filtros
   S.ui.cxMes = null; S.ui.faturaAberta = null; S.ui.cxSel = null;
-  S.ui.busca = ''; S.ui.buscaAberta = false; S.ui.gSel = null;
+  S.ui.busca = ''; S.ui.buscaAberta = false; S.ui.gSel = null; S.ui.cxBusca = '';
   render();
   irRotaHA();
   if (JANELA) abrirJanelaNovo();
@@ -12210,6 +12471,8 @@ if (window.dobrarTudo) window.dobrarTudo.observar(document, { janelas: [{ janela
 // 1.114.0 (o dono: "nas telas de configurações o abrir tudo e fechar vale para todas as abas"): por um instante, as
 // Configurações desenham os cartões de todas as abas, e o Abrir tudo e o Fechar tudo tocam em todos
 document.addEventListener('dobrartudo-todas', (e) => { S.cfgTodas = !!e.detail.liga; render(); });
+// 1.146.0 (o dono: "os textos nunca devem cortar nos botões, em todos os apps"): sem o ícone, a linha de baixo, a letra menor
+if (window.semCorte) window.semCorte.observar(document, { botoes: '.seg > button, .btn, .chip' });
 if (window.abaNova) window.abaNova.ligar(document); // 1.113.0: a tela numa aba nova pelo botão do meio do mouse
 if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#folhas .folha, .sair-caixa', grupos: '.chips, .seg, .imp-tiles, .escolhas, .cores, [role=radiogroup], [role=group]', adicionar: JANELA ? '' : '#nav [data-a="novo"]' });  // 1.121.0: na janela do CorrerIA, sem o F2
 })();

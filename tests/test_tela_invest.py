@@ -1178,10 +1178,25 @@ class TestEditar(_TelaInvest):
         self.editar("pre")
         hoje = 10000 * 1.12 ** (65 / 252)
         self.assertEqual(" ".join(self.texto("#aj-valor").split()), f"Hoje: ≈ {brl(hoje)}, corrigido desde 03/08/2026. Usar este valor")
+        # 1.146.0 (o dono: "O hoje e o usar este valor deixa dentro do retraivel do valor atual"): fecham com o Valor atual
+        campo = '.folha .campo:has(> label[for="f-valor"])'
+        self.assertEqual(self.conta(f'{campo} #aj-valor'), 1)
+        self.clicar(f'{campo} > .lbl')
+        self.assertFalse(self.pg.is_visible("#aj-valor"))
+        self.assertFalse(self.pg.is_visible('.folha [data-a="f-usar-est"]'))
+        self.assertEqual(" ".join(self.texto(f"{campo} > .lbl").replace("·", " · ").split()), "Valor atual · R$ 10.000,00")
+        self.clicar(f'{campo} > .lbl')
         self.clicar('.folha [data-a="f-usar-est"]')
         self.assertEqual((self.pg.input_value("#f-valor"), self.pg.input_value("#f-data")), (brl(hoje)[3:], HOJE_ISO))
         self.clicar(SALVAR)
         self.assertEqual(self.salvo()["valor"], round(hoje, 2))
+
+    def test_o_nome_vem_primeiro(self):
+        """1.146.0 (o dono: "Nome bota acima de quem é")."""
+        self.invest()
+        self.editar("cdb")
+        ordem = self.js("""[...document.querySelectorAll('.folha-corpo > .campo')].map(c => (c.querySelector(':scope > .lbl, :scope > label') || {}).textContent || '').map(t => t.trim().split('·')[0].trim())""")
+        self.assertEqual(ordem[:2], ["Nome", "De quem é este dinheiro?"])
 
     def test_duplicar(self):
         self.invest()
@@ -1381,18 +1396,14 @@ class TestBensDaCasa(_TelaInvest):
     def test_janela_bens_da_casa(self):
         self.invest(bens=BENS)
         self.clicar("#app .inv-ro")
-        self.js("(T.S.ui.filtro = 'terc', true)")  # como se a pessoa estivesse em Terceiros
         self.assertEqual(self.folha(), "Bens da casa")
         self.assertEqual(self.textos(".folha .bens-evo b"), [brl(BENS_1, 0), brl(BENS_5, 0), brl(BENS_10, 0)], "quanto valem em 1, 5 e 10 anos")
         self.assertEqual(self.textos(".folha .stat-duo b"), ["R$ 12.000", "R$ 1.700"])
         linhas = self.textos(".folha .bens-l")
         self.assertEqual([l.split("\n") for l in linhas], [["Móveis", "4 itens · −10% ao ano", "R$ 7.000"], ["Eletrônicos", "3 itens · −20% ao ano", "R$ 5.000"],
                                                            ["Sala", "4 itens", "R$ 8.000"], ["Quarto", "3 itens", "R$ 4.000"]])
-        self.clicar('.folha [data-a="bens-evolucao"]')
-        self.assertIsNone(self.folha())
-        self.assertEqual(self.js("T.S.ui.filtro"), "meus", "de terceiros não tem bens: vai para os meus")
-        self.assertFalse(self.js("document.getElementById('inv-evolucao').classList.contains('fechada')"), "a Evolução aberta")
-        self.assertEqual(self.conta("#ch-evo .l-bens"), 1)
+        # 1.146.0 (o dono: "Tirar esse ver na evolução"): a janela sem o link para a Evolução
+        self.assertEqual(self.conta('.folha [data-a="bens-evolucao"]'), 0)
 
     def test_patrimonio_com_e_sem_os_bens(self):
         meus_mes = brl(RENDE["cdb"] + RENDE["lci"] + RENDE["tes"], 0)

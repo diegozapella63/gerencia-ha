@@ -1112,7 +1112,6 @@ details summary { list-style-position: inside; }
 .imp-tile .ic { width: 22px; height: 22px; color: var(--accent-text); }
 .imp-tile:focus-visible { border-color: var(--text-2); background: var(--card-2); }
 .imp-tile:active { background: var(--card-2); }
-.imp-ajuda { margin: 10px 0 0; color: var(--muted); font-size: 13.5px; }
 .imp-tile small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 400; }
 /* com Falar são quatro: dois por linha, ícone ao lado do texto */
 .imp-tiles.quatro { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1968,6 +1967,9 @@ input[readonly] { opacity: .8; }
 .dobrar-linha:has(> .dobrar-tudo[hidden]) { display: none; }
 /* 1.114.0: nas janelas, no alto (o dobrartudo.js põe) */
 .folha-corpo > .dobrar-linha.dt-janela { margin: 0 0 8px; }
+/* 1.146.0 (o dono, com o print do Novo investimento: "E essas linhas duplicadas no topo da tela?"): logo embaixo do
+   título, a linha do título já separa; a do Abrir tudo some e o botão fica à direita */
+.folha-corpo > .dobrar-linha.dt-janela:first-child::before { background: transparent; }
 .dobrar-tudo { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--accent-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .dobrar-tudo[hidden] { display: none; }
 /* PADROES.md (o dono: "Deixa o abrir e o fechar ao lado da busca"): o Abrir tudo e o Fechar tudo na linha da busca, à direita */
@@ -2046,6 +2048,13 @@ header.cab { margin-bottom: 14px; }
 @media (max-width: 360px) { .card.inv-sec { padding-left: 14px; padding-right: 14px; } }
 /* sozinho (o Cadastrar aporte), o botão na largura do cartão, sem quebrar o texto */
 .card.inv-sec .btns-2 > .btn:only-child { grid-column: 1 / -1; }
+/* 1.147.0 (o dono: "Opção de abrir e fechar tudo"): os gráficos do Caixa (Fluxo e Categorias) em seções que fecham, como as
+   do Investimentos; o Procurar dos lançamentos com o Abrir tudo ao lado */
+.card.cx-sec { margin-bottom: 18px; }
+.card.cx-sec .graf-card { border: 0; padding: 4px 0 0; margin-bottom: 8px; background: none; }
+.card.cx-sec .tabela-rola { margin-top: 4px; }
+@media (max-width: 360px) { .card.cx-sec { padding-left: 14px; padding-right: 14px; } }
+.cx-busca-linha > .cx-busca { flex: 1; min-width: 0; margin: 0; }
 /* 1.145.0 (o dono, com o print do Filtros do Investimentos: "espaçamentos fora do padrão, botões que não ficam até o final
    igual os outros padrões"; "em telas maiores a opção de liga e desliga dali deixa em 2 colunas"): os bancos e as pessoas em
    botões que vão até o fim da linha (as escolhas em botões), o mesmo vão de 8 px entre tudo, e as chaves num grupo, em duas

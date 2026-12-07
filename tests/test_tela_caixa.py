@@ -1666,3 +1666,76 @@ class TestAgruparPor(Caixa):
         self.clicar('[data-a="lsel-comecar"]')
         self.clicar('[data-a="lsel-todos"]')
         self.assertEqual(self.texto('.lsum .sel-n'), "2 selecionados", "a compra do cartão também")
+
+
+class TestCaixaAbasEBusca(Caixa):
+    """1.146.0 (o dono, com o print do Caixa: "Lançamentos fluxo e categorias são abas, deveria estar no padrão de abas igual
+    das configs"; "Campo buscar"; no Fluxo: "Opção de abrir e fechar tudo"): as abas da família (as mesmas das
+    Configurações); o Procurar dos lançamentos com o Fechar tudo ao lado; no Fluxo e no Categorias, os gráficos em seções
+    que fecham."""
+
+    def test_abas_iguais_as_das_configuracoes(self):
+        self.caixa(lancamentos=[PADARIA])
+        self.assertEqual(self.textos('#app .cx-abas .mais-abas [role="tab"]'), ["Lançamentos", "Fluxo", "Categorias"])
+        self.assertEqual(self.conta('#app > .seg [data-a="cx-modo"]'), 0, "sem a barra de escolhas de antes")
+        self.assertEqual(self.js("document.querySelector('.cx-abas [aria-selected=\"true\"]').dataset.v"), "lista")
+        self.clicar('[data-a="cx-modo"][data-v="fluxo"]')
+        self.assertEqual(self.js("document.querySelector('.cx-abas [aria-selected=\"true\"]').dataset.v"), "fluxo")
+        # o mesmo visual das abas das Configurações
+        estilo = "(s => [s.backgroundColor, s.borderTopWidth, s.borderRadius])(getComputedStyle(document.querySelector('.mais-abas')))"
+        caixa = self.js(estilo)
+        self.ir_mais("config")
+        self.assertEqual(self.js(estilo), caixa)
+
+    def test_procurar_nos_lancamentos(self):
+        self.caixa(lancamentos=[PADARIA, MERC, NET, FREELA, GAS])
+        self.assertEqual(self.js("document.getElementById('cx-q').placeholder"), "Procurar")
+        self.assertEqual(self.js("document.getElementById('cx-q').getAttribute('aria-label')"), "Procurar nos lançamentos")
+        self.preencher('#cx-q', 'padaria')
+        self.assertEqual(self.ids(), ["l1"], "pela descrição, sem maiúscula")
+        self.assertEqual(self.js("document.activeElement && document.activeElement.id"), "cx-q", "o campo continua com o foco")
+        self.preencher('#cx-q', 'gas')
+        self.assertEqual(self.ids(), ["l-gas"], "sem acento")
+        self.preencher('#cx-q', '99,90')
+        self.assertEqual(self.ids(), ["l-net"], "pelo valor")
+        self.preencher('#cx-q', self.js("T.catDe('c-mercado').nome").lower())
+        self.assertEqual(sorted(self.ids()), ["l-merc", "l1"], "pela categoria")
+        self.preencher('#cx-q', 'zzz')
+        self.assertEqual(self.ids(), [])
+        self.assertIn("Nada com isso em novembro", self.tela())
+        self.clicar('[data-a="cx-busca-limpar"]')
+        self.assertEqual(len(self.ids()), 5, "o X limpa")
+        # agrupado, o Fechar tudo dos grupos fica ao lado do Procurar, fora da linha do Selecionar
+        self.clicar('[data-a="cx-agrupar"][data-v="categoria"]')
+        self.pg.wait_for_function("() => { const b = document.querySelector('#app .cx-busca-linha > .dobrar-tudo'); return b && !b.hidden; }")
+        self.assertEqual(self.conta('.lsum .dobrar-tudo'), 0)
+        self.clicar('#app .cx-busca-linha > .dobrar-tudo')
+        self.assertEqual(self.conta('.cx-grupo:not(.fechado)'), 0, "fecha todos os grupos")
+        self.clicar('#app .cx-busca-linha > .dobrar-tudo')
+        self.assertEqual(self.conta('.cx-grupo.fechado'), 0)
+        self.clicar('[data-a="cx-agrupar"][data-v="data"]')
+        self.assertEqual(self.conta('#app .cx-busca-linha > .dobrar-tudo'), 0, "na Data, sem grupos")
+        # o Esc limpa
+        self.preencher('#cx-q', 'padaria')
+        self.pg.locator('#cx-q').press("Escape")
+        self.esperar()
+        self.assertEqual(len(self.ids()), 5)
+
+    def test_fluxo_e_categorias_em_secoes_que_fecham(self):
+        self.caixa(ui={"cxModo": "fluxo"}, lancamentos=[PADARIA, FREELA])
+        self.assertEqual(self.textos('#app .cx-sec > .rot .rot-t'), ["Fluxo de caixa mensal", "Saldo em caixa", "Tabela por mês"])
+        self.assertEqual(self.js("document.getElementById('cx-tabela-mes').classList.contains('fechada')"), True, "a tabela começa fechada")
+        dt = '#app .cx-dobrar > .dobrar-tudo'
+        self.pg.wait_for_function(f"() => {{ const b = document.querySelector({dt!r}); return b && !b.hidden; }}")
+        self.clicar(dt)
+        self.assertEqual(self.conta('#app .cx-sec:not(.fechada)'), 0, "Fechar tudo")
+        self.clicar(dt)
+        self.assertEqual(self.conta('#app .cx-sec.fechada'), 0, "Abrir tudo, também a tabela")
+        self.assertEqual(self.conta('#ch-fluxo .pt-net'), 12, "o gráfico desenhado de novo")
+        guardadas = "JSON.parse(localStorage.getItem('gerencia.fechadas') || '[]')"
+        self.assertIn("+cx-tabela-mes", self.js(guardadas), "a tabela aberta fica guardada")
+        self.clicar('#cx-tabela-mes > .rot')
+        self.assertEqual(self.js("document.getElementById('cx-tabela-mes').classList.contains('fechada')"), True)
+        self.assertNotIn("+cx-tabela-mes", self.js(guardadas))
+        self.clicar('[data-a="cx-modo"][data-v="categorias"]')
+        self.assertEqual(self.textos('#app .cx-sec > .rot .rot-t'), ["Gastos por categoria"])

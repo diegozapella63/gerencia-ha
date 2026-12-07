@@ -1,5 +1,17 @@
 # Mudanças
 
+## 1.146.0
+
+- **Caixa em abas**: Lançamentos, Fluxo e Categorias são abas, iguais às das Configurações.
+- **Procurar nos lançamentos**: o campo no alto da lista acha no mês pela descrição, pela categoria, pela conta ou pelo valor. Agrupado, o **Abrir tudo** e o **Fechar tudo** ficam ao lado dele.
+- **Fluxo e Categorias**: cada gráfico fecha pelo título, com o **Abrir tudo** e o **Fechar tudo**. A **Tabela por mês** começa fechada.
+- **O texto dos botões nunca é cortado**: com a letra do celular maior ou a tela estreita, os botões da fileira perdem o ícone; se o nome ainda não cabe, ele vai para a linha de baixo e, se preciso, a letra diminui um pouco. O **Lançamentos** do Caixa e o **Recebimento** da Nova despesa cabem inteiros.
+- **Temas «de vidro»**: com um tema do Home Assistant em que o cartão é meio transparente, as janelas ficam sólidas e não deixam mais ver a tela de trás.
+- **Novo investimento** e **Editar investimento**: o **Nome** vem primeiro, antes de **De quem é este dinheiro?**. O valor de hoje e o **Usar este valor** ficam dentro do campo **Valor atual** e fecham com ele.
+- Saiu a frase «Dá para colar a imagem direto aqui.» (colar a imagem continua funcionando).
+- **Bens da casa**: saiu o **Ver na Evolução** da janela (a Evolução continua no Investimentos).
+- Nas janelas, a linha do **Abrir tudo** logo embaixo do título não fica mais dobrada com a linha do título.
+
 ## 1.145.0
 
 - **Relatório em abas**: o Relatório de oportunidades e benefícios virou uma aba do **Relatório**, ao lado do **Patrimônio**. A barra lateral fica só com o Relatório; a aba escolhida fica guardada.

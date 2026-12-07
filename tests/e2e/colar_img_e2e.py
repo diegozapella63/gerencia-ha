@@ -21,7 +21,7 @@ with sync_playwright() as p:
     pg.click('#nav [data-a="novo"]'); pg.wait_for_timeout(400)
     igual(pg.inner_text('.imp-campo .lbl'), 'Trazer de mensagem ou imagem', 'Novo investimento: trazer de mensagem ou imagem')
     igual([x.replace('\n', ' ').replace('\xa0', ' ') for x in pg.locator('.imp-tile').all_inner_texts()], ['Colar mensagem', 'Escolher fotos', 'Digitalizar com IA', 'Falar'], 'os quadrinhos')
-    igual(pg.inner_text('.imp-ajuda'), 'Dá para colar a imagem direto aqui.', 'ajuda')
+    igual(pg.locator('.imp-ajuda').count(), 0, 'sem a frase de colar (1.146.0: o dono pediu para tirar)')
     pg.screenshot(path=f'{SP}/shots/colar-inv.png')
     pg.evaluate(JS, [img, 'paste']); pg.wait_for_timeout(1200)
     igual((pg.inner_text('.folha-cab h2'), pg.locator('.folha .seg').count(), pg.locator('.ia-prev').count()), ('Escolher fotos', 0, 1), 'colou: abre a leitura com a imagem, sem escolher tipo')

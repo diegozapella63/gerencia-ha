@@ -1,5 +1,5 @@
 """Bens da casa (InventarIA) na Carteira: um cartão só de leitura em Todos e em Meus (não em Terceiros), com o total,
-os itens e a perda por mês; ele abre Bens da casa, com quanto valem em 1, 5 e 10 anos, e o Ver na Evolução."""
+os itens e a perda por mês; ele abre Bens da casa, com quanto valem em 1, 5 e 10 anos."""
 import sys, json, urllib.request
 from playwright.sync_api import sync_playwright
 from _confere import igual, tem, sim, perto, valores
@@ -39,8 +39,5 @@ with sync_playwright() as p:
         perto(v, round(em(anos)), f'quanto valem em {anos} {"ano" if anos == 1 else "anos"} (cada categoria perde a sua taxa)', tol=0.6)
     igual(len(valores(evo)), 3, 'em 1, 5 e 10 anos')
     pg.screenshot(path=f'{SP}/shots/bens-janela2.png')
-    pg.click('[data-a="bens-evolucao"]'); pg.wait_for_timeout(600)
-    igual(pg.locator('.folha').count(), 0, 'Ver na Evolução fecha a janela')
-    igual(pg.locator('#inv-evolucao.fechada').count(), 0, 'e abre a Evolução')
-    igual(pg.locator('#ch-evo .l-bens').count(), 1, 'com a linha dos bens')
+    igual(pg.locator('[data-a="bens-evolucao"]').count(), 0, 'sem o Ver na Evolução (1.146.0)')
     print('ERROS', erros); b.close()

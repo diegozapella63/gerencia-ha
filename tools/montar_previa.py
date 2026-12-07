@@ -19,9 +19,11 @@ campos = open(os.path.join(W, "textareas.js"), encoding="utf-8").read()
 dobrar = open(os.path.join(W, "dobrartudo.js"), encoding="utf-8").read()
 # a tela numa aba nova pelo botão do meio (o mesmo arquivo dos outros apps)
 abanova = open(os.path.join(W, "abanova.js"), encoding="utf-8").read()
+# o texto dos botões que nunca corta (o mesmo arquivo dos outros apps)
+semcorte = open(os.path.join(W, "semcorte.js"), encoding="utf-8").read()
 # o fundo e os cartões do tema do Home Assistant (o mesmo arquivo dos outros apps)
 tema = open(os.path.join(W, "hatema.js"), encoding="utf-8").read()
-assert "</script" not in js and "</script" not in caixas and "</script" not in campos and "</script" not in tema
+assert "</script" not in js and "</script" not in caixas and "</script" not in campos and "</script" not in tema and "</script" not in semcorte
 
 
 def embute(m):
@@ -59,6 +61,9 @@ html = f'''<!doctype html>
 </script>
 <script>
 {dobrar}
+</script>
+<script>
+{semcorte}
 </script>
 <script>
 {js}

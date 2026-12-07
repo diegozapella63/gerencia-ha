@@ -87,6 +87,16 @@ class TemaDoHomeAssistant(unittest.TestCase):
         self.assertEqual(app.evaluate(CORES), ["#fafafa", "#ffffff", "#0d1a26", "#172636"])
         self.assertEqual(app.evaluate(FUNDO), "rgb(13, 26, 38)", "o fundo do tema escuro")
         self.assertEqual(app.evaluate(CARTAO), "rgb(23, 38, 54)", "o cartão do tema escuro")
+        # um tema "de vidro" (o cartão meio transparente; o dono: "Os menus de adicionar ficam muito feios no celular"):
+        # a cor é a do cartão por cima do fundo, e a janela fica sólida
+        pg.evaluate("() => window.modo(true, '#000000', 'rgba(255, 255, 255, 0.5)')")
+        pg.wait_for_timeout(900)
+        self.assertIn(app.evaluate(CORES)[3], ("#7f7f7f", "#808080"), "o cartão sem a transparência")
+        self.assertIn(app.evaluate(CARTAO), ("rgb(127, 127, 127)", "rgb(128, 128, 128)"))
+        # um fundo transparente fica o do tema padrão, e o cartão em cima dele
+        pg.evaluate("() => window.modo(true, 'transparent', 'rgba(0, 0, 0, 0)')")
+        pg.wait_for_timeout(900)
+        self.assertEqual(app.evaluate(CORES)[2:], ["#111111", "#111111"])
         self.assertEqual(erros, [])
         ctx.close()
 
