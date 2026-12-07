@@ -65,7 +65,7 @@ with sync_playwright() as p:
     pg.click('[data-a="lf-tipo"][data-v="receita"]'); pg.wait_for_timeout(300)
     pg.fill('#lf-desc','Cooperativa')
     pg.click('[data-a="lf-set"][data-k="repete"][data-v="mensal"]'); pg.wait_for_timeout(200)
-    pg.click('[data-a="lf-desc-abrir"]'); pg.wait_for_timeout(300)
+    if pg.locator('.desc-sec.shut').count(): pg.click('.desc-sec.shut > .lbl'); pg.wait_for_timeout(300)  # 1.148.0: vazio, começa fechado
     with pg.expect_file_chooser() as fc: pg.click('[data-a="lf-ler-recibo"]')
     fc.value.set_files(f'{SP}/recibo-teste.pdf'); pg.wait_for_timeout(2500)
     # recibo de teste: créditos R$ 13.050,00; INSS 840,00 e taxa 587,25 (impostos); plano 320,00 e coparticipação 85,40; líquido 11.217,35

@@ -197,7 +197,7 @@ class TestCarteira(_TelaInvest):
         self.assertEqual(self.tc('#app [data-a="filtro"].on'), ["Terceiros 2"])
         # 1.115.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos
         # apps"): o Filtros num cartão, com a borda dos cartões
-        self.assertEqual(self.pg.locator("#app .card.alto-lista > .agrupar.filtros").count(), 1)
+        self.assertEqual(self.pg.locator("#app > .card.alto-lista > .agrupar.filtros").count(), 1)  # (1.148.0: o Horizonte, outro, dentro da Evolução)
         self.assertEqual(self.pg.evaluate("getComputedStyle(document.querySelector('#app .card.alto-lista')).borderTopStyle"), "solid")
 
     def test_filtro_por_pessoa(self):
@@ -399,13 +399,41 @@ class TestEvolucao(_TelaInvest):
         self.assertEqual(self.stat()[1], ("Em 1 ano", brl(com_aporte, 0), f"+{brl(com_aporte - 16000, 0)} de rendimento"))
         self.assertIn("Investido + aportes", self.texto("#app .leg"))
         self.escopo("terc")
-        self.assertIn("Aportes contam só nos seus investimentos.", self.texto("#app .ctrl"))
+        self.assertIn("Aportes contam só nos seus investimentos.", self.texto("#app #inv-aporte"))
         self.assertEqual(self.stat()[1][1], brl(1500 * (1 + taxa("poupanca")), 0), "o dinheiro de terceiros sem aporte")
         self.assertNotIn("Investido + aportes", self.texto("#app .leg"))
 
+    def test_1_148_horizonte_no_alto_e_o_aporte_numa_secao(self):
+        # o dono: "A opção de Horizonte deve estar acima do gráfico como a primeira coisa no card no modelo padrão de filtros,
+        # com a borda e card do filtro"; "A parte de aportes coloca em um card novo abaixo da evolução"
+        ap = {"id": "ap1", "tipo": "despesa", "aporte": True, "descricao": "Aporte", "valor": 500, "dia": 6, "inicio": "2026-01", "categoria": "c-investimentos"}
+        self.invest(base(bancos=BANCOS, investimentos=[PRE, POUP], recorrencias=[ap]), ui={"gAnos": 1})
+        primeiro = self.js("document.querySelector('#inv-evolucao > .rot').nextElementSibling.className")
+        self.assertIn("alto-lista", primeiro, "o cartão do Horizonte logo depois do título")
+        self.assertEqual(self.texto('#filtros-horizonte'), "Horizonte")
+        self.assertEqual(self.conta('#inv-evolucao .card.alto-lista .filtros-corpo .chips.c5 .chip'), 5)
+        self.assertEqual(self.conta('#inv-evolucao .ctrl'), 0, "o Horizonte de antes, embaixo do gráfico, saiu")
+        topo = self.js("[document.querySelector('#inv-evolucao .card.alto-lista').getBoundingClientRect().bottom, document.querySelector('#ch-evo').getBoundingClientRect().top]")
+        self.assertLess(topo[0], topo[1], "o Horizonte acima do gráfico")
+        # fechado, o escolhido ao lado do nome (o aparelho lembra)
+        self.clicar('#filtros-horizonte')
+        self.assertEqual(self.texto('#inv-evolucao .agrupar-val'), "· 1 ano")
+        self.assertEqual(self.conta('#inv-evolucao .chips.c5'), 0)
+        self.clicar('#filtros-horizonte')
+        self.clicar('#app [data-a="g"][data-k="gAnos"][data-v="5"]')
+        self.assertEqual(self.stat()[1][0], "Em 5 anos")
+        # o Aporte por mês, a seção logo embaixo da Evolução
+        ids = self.js("[...document.querySelectorAll('#app section.card.inv-sec')].map(c => c.id)")
+        self.assertEqual(ids.index("inv-aporte"), ids.index("inv-evolucao") + 1)
+        self.assertEqual(self.texto('#inv-aporte > .rot .rot-t'), "Aporte por mês")
+        self.assertEqual(self.textos("#inv-aporte .aporte-info > *"), ["R$ 500,00", "Todo dia 6."])
+        self.assertEqual(self.conta('#inv-evolucao [data-a^="aporte-"]'), 0, "nada do aporte dentro da Evolução")
+        # a Divisão: o Agrupar por no mesmo cartão do filtro
+        self.assertEqual(self.conta('#inv-divisao > .card.alto-lista > .agrupar #agrupar-divisao'), 1)
+
     def test_sem_aporte_oferece_cadastrar(self):
         self.invest(base(bancos=BANCOS, investimentos=[PRE]), ui={"sec": "evolucao"})
-        self.assertIn("Nenhum. Cadastre uma conta a pagar do tipo Aporte, todo mês.", self.texto("#app .ctrl"))
+        self.assertIn("Nenhum. Cadastre uma conta a pagar do tipo Aporte, todo mês.", self.texto("#app #inv-aporte"))
         self.clicar('#app [data-a="aporte-novo"]')
         self.assertEqual(self.folha(), "Novo aporte")
 

@@ -694,7 +694,7 @@ details summary { list-style-position: inside; }
 .tipo-seg button.on.apo-on { background: var(--apo); border-color: var(--apo); color: var(--bg); }
 .op-ic.apo { background: color-mix(in srgb, var(--apo) 18%, transparent); color: var(--apo); }
 /* Invest › Evolução: o aporte por mês vem das contas a pagar do tipo Aporte */
-.aporte-info { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
+.aporte-info { display: flex; padding: 4px 0 2px; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
 .aporte-info b { font: 600 26px/1.1 var(--font-d); }
 .aporte-info span { color: var(--muted); font-size: 14px; }
 /* dois botões do mesmo tamanho, nas mesmas colunas das escolhas de cima (Horizonte) */
@@ -880,9 +880,12 @@ details summary { list-style-position: inside; }
 .link-in { color: var(--accent-text); font: inherit; text-decoration: underline; text-underline-offset: 2px; padding: 0; background: none; border: 0; cursor: pointer; }
 
 /* ---------- recebimento: créditos e descontos na fonte */
-.desc-sec { border: 1px solid var(--line); border-radius: 16px; padding: 14px; background: color-mix(in srgb, var(--card-2) 45%, transparent); }
+/* 1.148.0: o Descontos na fonte é um campo que fecha pelo título; o que vai dentro, no quadro recuado («Itens dentro de um
+   campo» do PADROES.md: um tom acima do cartão, a borda fina, recuado até depois do ícone do título) */
+.desc-box { margin-left: 26px; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--card-2) 55%, var(--card)); }
 .desc-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
-.desc-cab .lbl { margin: 0; }
+.desc-cab .sub-lbl { margin: 0; }
+@media (max-width: 380px) { .desc-box { margin-left: 0; padding: 12px; } }
 .sub-lbl { font: 600 12px/1.2 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 14px 0 8px; }
 .parte-l { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 8px; }
 .parte-l .pref { margin: 0; }
@@ -1773,6 +1776,8 @@ input[readonly] { opacity: .8; }
 .chips.c4 > .chip > .ic-s, .chips.c5 > .chip > .ic-s { width: 16px; height: 16px; }
 /* 1.127.1: num celular estreito (360 px ou menos), as cinco do Horizonte sem o ícone: com ele, «2 anos» ia a duas linhas e a 57 px */
 @media (max-width: 360px) { .chips.c5 > .chip:has(> .ic-s) { padding: 3px 2px; } .chips.c5 > .chip > .ic-s { display: none; } }
+/* 1.148.0: no cartão do Horizonte, dentro da Evolução, há menos lugar: sem o ícone até 430 px (como o semcorte.js faz, o ícone sai primeiro) */
+@media (max-width: 430px) { .hz-card .chips.c5 > .chip:has(> .ic-s) { padding: 3px 2px; } .hz-card .chips.c5 > .chip > .ic-s { display: none; } }
 /* três escolhas lado a lado (Toda semana, A cada 15 dias, Todo mês): o ícone ao lado e o texto em até duas linhas, para caber */
 #op-dicas .op-freq button { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 5px; padding: 4px 6px; font-size: 14px; line-height: 1.15; white-space: normal; text-align: left; }
 #op-dicas .op-freq button > .ic-s { flex: none; width: 16px; height: 16px; }
@@ -2015,7 +2020,8 @@ html:not([data-foco="teclado"]) :has(> input:focus-visible) { outline: none !imp
 .rel-tools .seg { margin: 0; }
 .rel-tools .rel-det { padding: 10px 0 2px; }
 .rel-tools .btn { justify-content: center; text-decoration: none; }
-@media (min-width: 1000px) { .rel-tools { grid-template-columns: minmax(0, 1fr) 280px; align-items: start; } }
+/* 1.148.0 (o dono: "Coloca o baixar PDF abaixo dos filtros"): no computador, embaixo do cartão, à direita, com 280 px */
+@media (min-width: 1000px) { .rel-tools > .btn { justify-self: end; width: 280px; } }
 .rel-corpo { display: block; margin-top: 14px; }
 @media (min-width: 1000px) { .menu-list > li.na-lateral { display: none; } }
 /* 1.121.0 («Adicionar pelo CorrerIA»: ?novo=<tipo>&janela=1, o html[data-janela] do app.js): só a janela de cadastro, na
@@ -2040,6 +2046,7 @@ header.cab { margin-bottom: 14px; }
 .inv-busca-linha > .inv-busca { flex: 1; min-width: 0; margin: 0; }
 .card.inv-sec { margin-bottom: 14px; }
 .card.inv-sec > .rot > b { margin-left: auto; font: 600 19px/1 var(--font-d); white-space: nowrap; }
+.card.inv-sec > .card.alto-lista { margin: 4px 0 14px; } /* 1.148.0: o Horizonte e o Agrupar por, o cartão do filtro no alto da seção */
 .card.inv-sec .graf-card { border: 0; padding: 4px 0 0; margin-bottom: 8px; background: none; }
 /* a Ver tabela por ano dentro da seção: sem o cartão de dentro (o recuo duplo fazia a tabela rolar para o lado) */
 .card.inv-sec details.card { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 14px 0 0; background: none; box-shadow: none; }

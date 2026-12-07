@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.148.0
+
+- **Investimentos › Evolução**: o **Horizonte** fica no alto da seção, num cartão como o do Filtros, antes do gráfico; fechado, mostra o escolhido ao lado do nome.
+- **Aporte por mês**: virou uma seção dele, logo embaixo da Evolução, com **Mudar o aporte** e **Outro aporte**.
+- **Divisão**: o **Agrupar por** também fica num cartão, no alto da seção.
+- **Relatório**: o **Baixar PDF** fica embaixo do Filtros (no computador, à direita), nas duas abas.
+- **Novo aporte**: tem o **Trazer de mensagem ou imagem**, como a Nova despesa e o Novo recebimento.
+- **Descontos na fonte**: ficam logo embaixo da Descrição e fecham pelo título, como os outros campos. Começam fechados quando não há desconto; fechados, mostram o que têm e o total.
+- **Agora**: no celular, o **Caixa do mês** vem logo depois dos destaques, acima dos avisos.
+
 ## 1.147.0
 
 - **Caixa › Lançamentos:** o Procurar e o cartão do Filtros e do Agrupar por vêm primeiro, no alto. Embaixo deles ficam o mês, o Entrou, Saiu e Sobrou e o saldo. No computador, o Procurar e o Filtros vão na largura toda; o mês fica ao lado da lista, como antes.

@@ -29,7 +29,7 @@ with sync_playwright() as p:
     sw = pg.locator('[data-k="gSemBens"]')
     igual((sw.count(), sw.get_attribute('aria-checked') if sw.count() else None), (1, 'false'), 'a chave Ocultar bens, desligada')
     sw.scroll_into_view_if_needed()
-    pg.locator('.card.alto-lista').screenshot(path=f'{SP}/shots/sem-bens-chave.png')
+    pg.locator('#app > .card.alto-lista').screenshot(path=f'{SP}/shots/sem-bens-chave.png')
     sw.click(); pg.wait_for_timeout(500)
     duo2 = pg.inner_text('#inv-evolucao .stat-duo')
     h2, f2 = valores(duo2.split('\n')[1])[0], valores(duo2.split('Em ')[1])[0]

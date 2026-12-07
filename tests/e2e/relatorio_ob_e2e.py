@@ -102,7 +102,7 @@ with sync_playwright() as p:
     pg3.click('#lado .side-link[data-v="relatorio"]')
     pg3.locator('#rel-corpo .cab h1').wait_for()
     pg3.click('#app .rel-abas [data-v="ob"]')
-    pg3.wait_for_function("document.getElementById('rel-corpo').shadowRoot.querySelector('.cab h1').textContent.includes('oportunidades')")
+    pg3.wait_for_function("(document.getElementById('rel-corpo')?.shadowRoot?.querySelector('.cab h1')?.textContent || '').includes('oportunidades')")
     igual(pg3.inner_text('#lado .side-link[aria-current="page"]').strip(), 'Relatório', 'computador: o Relatório marcado na barra lateral')
     igual(pg3.locator('#app .uplink').is_visible(), False, 'computador: sem o ‹ Mais')
     pg3.click('#lado .side-link[data-v="mais"]'); pg3.wait_for_timeout(400)

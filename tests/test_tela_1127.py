@@ -19,14 +19,14 @@ class TestInvestSecoes(_TelaInvest):
         self.invest(bens=BENS)
         self.assertEqual(self.conta('#app [data-a="inv-modo"]'), 0, "sem o menu Carteira | Evolução | Divisão")
         ids = self.js("[...document.querySelectorAll('#app section.card.inv-sec')].map(c => c.id)")
-        self.assertEqual(ids, ["inv-carteira", "inv-evolucao", "inv-divisao"])
+        self.assertEqual(ids, ["inv-carteira", "inv-evolucao", "inv-aporte", "inv-divisao"])
         # o Abrir tudo à direita do Procurar
         dt = '#app .inv-busca-linha > .dobrar-tudo'
         self.assertEqual(self.conta('#app .inv-busca-linha > .inv-busca'), 1)
         self.pg.wait_for_function("() => { const b = document.querySelector('#app .inv-busca-linha > .dobrar-tudo'); return b && !b.hidden; }")
         self.assertEqual(self.texto(dt), "Fechar tudo")
         self.clicar(dt)
-        self.assertEqual(self.js("[...document.querySelectorAll('#app .card.inv-sec')].map(c => c.classList.contains('fechada'))"), [True, True, True])
+        self.assertEqual(self.js("[...document.querySelectorAll('#app .card.inv-sec')].map(c => c.classList.contains('fechada'))"), [True, True, True, True])
         self.pg.wait_for_function("() => document.querySelector('#app .inv-busca-linha > .dobrar-tudo').textContent.includes('Abrir tudo')")
         # aberta de novo, a Evolução desenha o gráfico
         self.clicar('#inv-evolucao > .rot')
@@ -165,13 +165,18 @@ class TestRelatorioComputador(TestRelatorioFiltros):
     def test_filtros_num_cartao_e_o_pdf_embaixo_no_celular(self):  # noqa: D102 (no computador, é o teste de baixo)
         pass
 
-    def test_no_computador_o_pdf_ao_lado(self):
-        self.relatorio()
-        card = self.js("(() => { const r = document.querySelector('#app .rel-tools > .card').getBoundingClientRect(); return [r.right, r.top]; })()")
-        pdf = self.js("(() => { const r = document.querySelector('#app [data-a=\"rel-pdf\"]').getBoundingClientRect(); return [r.left, r.top, r.width]; })()")
-        self.assertGreater(pdf[0], card[0], "à direita do Filtros")
-        self.assertAlmostEqual(pdf[1], card[1], delta=1)
-        self.assertAlmostEqual(pdf[2], 280, delta=1)
+    def test_no_computador_o_pdf_embaixo_a_direita(self):
+        # 1.148.0 (o dono: "Coloca o baixar PDF abaixo dos filtros"): embaixo do cartão, à direita, com 280 px, nas duas abas
+        for aba in ("patrimonio", "ob"):
+            with self.subTest(aba=aba):
+                self.relatorio()
+                if aba == "ob":
+                    self.clicar('#app [data-a="rel-aba"][data-v="ob"]')
+                card = self.js("(() => { const r = document.querySelector('#app .rel-tools > .card').getBoundingClientRect(); return [r.right, r.bottom]; })()")
+                pdf = self.js("(() => { const r = document.querySelector('#app [data-a=\"rel-pdf\"]').getBoundingClientRect(); return [r.right, r.top, r.width]; })()")
+                self.assertAlmostEqual(pdf[0], card[0], delta=1, msg="alinhado pela direita com o Filtros")
+                self.assertAlmostEqual(pdf[1] - card[1], 18, delta=1, msg="embaixo do Filtros, a 18 px")
+                self.assertAlmostEqual(pdf[2], 280, delta=1)
 
 
 class TestAltoMesmaAltura(_TelaInvest):

@@ -272,6 +272,14 @@ class TestInicio(TelaMais):
         self.assertIn("+ R$ 190 a pagar", card, "internet e academia de novembro")
         self.assertIn("Saldo hoje R$ 3.800 · fim do mês R$ 3.460", card, "3.800 menos luz, internet e academia")
 
+    def test_1_148_o_caixa_logo_antes_dos_avisos(self):
+        # o dono, com o print do Agora: "Caixa de dezembro deve aparecer acima dos avisos"
+        self.abrir(base(bancos=BANCOS, investimentos=INVS, lancamentos=LANC))
+        ordem = self.js("""(() => { const t = e => e.getBoundingClientRect().top;
+          return [t(document.querySelector('#app .hl')), t(document.querySelector('#app .cx-card')), t(document.querySelector('#app .ini-gb .op'))]; })()""")
+        self.assertLess(ordem[0], ordem[1], "no celular, os destaques antes do Caixa do mês")
+        self.assertLess(ordem[1], ordem[2], "e o Caixa logo antes dos Avisos")
+
     def test_investimento_que_vence_em_breve_avisa(self):
         self.abrir(base(bancos=BANCOS, investimentos=[dict(INV_CDB, vencimento="2026-11-20")]))
         self.assertIsNone(self.linha("#app .op", "Vence em"), "1.69.0: 18 dias antes, sem aviso")

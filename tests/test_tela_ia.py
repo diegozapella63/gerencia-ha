@@ -1060,7 +1060,7 @@ class TestReciboDePagamento(TelaIA):
         self.clicar('#folhas [data-a="lf-tipo"][data-v="receita"]')
         if fixo:
             self.clicar('#folhas [data-a="lf-set"][data-k="repete"][data-v="mensal"]')
-        self.clicar('#folhas [data-a="lf-desc-abrir"]')
+        self.abrir_descontos()
         escolha = self.galeria('#folhas [data-a="lf-ler-recibo"]')
         accept = escolha.element.get_attribute("accept")
         escolha.set_files(PDF)
@@ -1140,7 +1140,7 @@ class TestIADesligada(TelaIA):
         self.abrir(base(bancos=BANCOS, ajustes=IA_DESLIGADA))
         self.nova_despesa()
         self.clicar('#folhas [data-a="lf-tipo"][data-v="receita"]')
-        self.clicar('#folhas [data-a="lf-desc-abrir"]')
+        self.abrir_descontos()
         self.assertTrue(self.visivel('#folhas [data-lfd], #folhas [data-a="lf-desc-add"]'), "os impostos na fonte continuam")
         self.assertFalse(self.visivel('#folhas [data-a="lf-ler-recibo"]'), "sem Ler recibo com IA")
 

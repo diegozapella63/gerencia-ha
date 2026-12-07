@@ -295,6 +295,15 @@ class TestNovoLancamento(Caixa):
                          (True, 800, 2, "2026-11", "c-investimentos", "Aporte nos investimentos"))
         self.assertEqual(self.aviso(), "Aporte cadastrado: todo mês, também na projeção")
 
+    def test_1_148_novo_aporte_com_a_ia(self):
+        # o dono, com o print do Novo aporte: "Veja que aporte não trás a parte da IA, deve trazer também"
+        self.abrir(base(bancos=BANCOS))
+        self.clicar('#nav [data-a="novo"]')
+        self.clicar('.escolhas [data-a="aporte-novo"]')
+        self.assertEqual(self.folha(), "Novo aporte")
+        self.assertTrue(self.conta('.folha .imp-campo[data-modo="caixa"]'),
+                        "o Trazer de mensagem ou imagem também no aporte")
+
 
 # ---------------------------------------------------------------------------------------------------------------
 PADARIA = desp("l1", "Padaria", 12.5, "2026-11-01", True, conta="k-verde", categoria="c-mercado")
@@ -825,7 +834,7 @@ class TestSalario(Caixa):
         self.caixa()
         self.nova("receita")
         self.digitar('#lf-valor', '500000')
-        self.clicar('.folha [data-a="lf-desc-abrir"]')
+        self.abrir_descontos()
         self.clicar('.folha [data-a="lf-desc-add"][data-v="0"]')  # INSS
         self.digitar('.folha [data-lfd="valor"][data-i="0"]', '11')
 
@@ -836,6 +845,31 @@ class TestSalario(Caixa):
         self.assertEqual(self.texto('#lfd-v-0'), "− R$ 550,00", "11% de 5.000")
         self.assertEqual(self.texto('#lf-desc-res').split("\n"),
                          ["Bruto", "R$ 5.000,00", "Descontos", "− R$ 550,00", "Líquido", "R$ 4.450,00", "cai na conta"])
+
+    def test_1_148_descontos_embaixo_da_descricao_e_fecham(self):
+        # o dono, com o print do Novo recebimento: "A parte de desconto da fonte deve ficar abaixo da descrição e no mesmo
+        # padrao de retrair"
+        self.caixa()
+        self.nova("receita")
+        ordem = self.js("[...document.querySelectorAll('.folha-corpo > *')].map(e => e.id || e.querySelector('#lf-valor, #lf-desc')?.id || (e.matches('.desc-sec') ? 'desc' : '')).filter(Boolean)")
+        self.assertLess(ordem.index("lf-desc"), ordem.index("desc"), "o Descontos na fonte logo depois da Descrição")
+        self.assertEqual(ordem.index("desc") - ordem.index("lf-desc"), 1)
+        self.assertEqual(self.conta('.folha .desc-sec.shut'), 1, "vazio, começa fechado")
+        self.assertEqual(self.conta('.folha [data-a="lf-desc-add"]:visible'), 0)
+        self.assertEqual(self.js("getComputedStyle(document.querySelector('#lf-desc-val')).display"), "inline", "fechado, diz o que tem")
+        self.assertEqual(self.texto('#lf-desc-val'), "· Nenhum")
+        self.assertEqual(self.js("document.querySelector('.folha .desc-sec > .lbl').getAttribute('aria-expanded')"), "false")
+        self.assertEqual(self.conta('.folha .desc-sec > .lbl svg'), 1, "com o ícone, como os outros campos")
+        self.digitar('#lf-valor', '500000')
+        self.abrir_descontos()
+        self.assertEqual(self.conta('.folha .desc-sec.shut'), 0)
+        self.clicar('.folha [data-a="lf-desc-add"][data-v="0"]')  # INSS
+        self.digitar('.folha [data-lfd="valor"][data-i="0"]', '11')
+        self.clicar('.folha .desc-sec > .lbl')  # fecha
+        self.assertEqual(self.conta('.folha .desc-sec.shut'), 1)
+        self.assertEqual(self.texto('#lf-desc-val'), "· INSS · − R$ 550,00", "fechado, quais e quanto")
+        self.clicar('.folha .desc-sec > .lbl')  # e abre de novo
+        self.assertEqual(self.conta('.folha .desc-sec.shut'), 0)
 
     def test_tirar_um_imposto_e_mudar_o_nome(self):
         self.salario_com_inss()

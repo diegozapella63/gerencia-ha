@@ -77,7 +77,7 @@ with sync_playwright() as p:
     d["bancos"] = [{"id": "b-sol", "nome": "Banco Sol", "cor": "#FFA23E", "contas": [{"id": "k-sol", "pessoa": "Ana", "cartao": False, "fechamento": 1, "vencimento": 10}]}]
     req("api/state", d, "PUT")
     pg.reload()
-    pg.wait_for_function("() => (document.querySelector('#oportunidades .op-busca') || {}).textContent.includes('não busca na web')", timeout=30000)
+    pg.wait_for_function("() => ((document.querySelector('#oportunidades .op-busca') || {}).textContent || '').includes('não busca na web')", timeout=30000)
     igual(pg.inner_text("#oportunidades .op-busca"),
           "Pela busca na internet: Banco Sol. A IA Para pesquisar na internet não busca na web: escolha outra em Configurações › Integrações.", "o banco sem página")
     igual(pg.locator("#op-url, #oportunidades .op-pag, #oportunidades .op-sem").count(), 0, "sem lista de páginas para pôr à mão")

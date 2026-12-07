@@ -249,6 +249,11 @@ class Tela(unittest.TestCase):
         self.pg.locator(sel).nth(n).click()
         self.esperar()
 
+    def abrir_descontos(self):
+        """Abre o Descontos na fonte do recebimento (1.148.0: um campo que fecha pelo título; vazio, começa fechado)."""
+        if self.conta('#folhas .desc-sec.shut'):
+            self.clicar('#folhas .desc-sec.shut > .lbl')
+
     def digitar(self, sel, texto):
         """Clica no campo, apaga e digita (nos campos de dinheiro, os números entram como centavos: 5990 = 59,90)."""
         el = self.pg.locator(sel).first

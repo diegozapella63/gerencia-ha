@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.147.0';
+const VERSAO = '1.148.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -1179,7 +1179,6 @@ function telaInicio() {
     ],
   });
 
-  html += `<div class="ini-ga">${temCaixa() ? cardCaixaInicio() + cardDicas() : ''}</div>`;
   // destaques
   const rows = [];
   // 1.69.0: só o rendimento do que é seu (o de terceiros fica no Invest, filtro Terceiros); sem nada seu, sem a linha
@@ -1213,7 +1212,9 @@ function telaInicio() {
   const ganho = pr[12].valor - pr[0].valor;
   rows.push(`<button class="hl-row" data-a="inv-modo" data-v="evolucao"><div><div class="hl-k">${ic('chart', 'ic-s')}${meus.length ? 'Seu dinheiro em 1 ano' : 'Em 1 ano'}</div>
     <div class="hl-v">${apM ? `Com aporte de ${brl(apM, 0)} por mês` : 'Sem novos aportes'}</div></div><div class="hl-n">${brl(pr[12].valor, 0)}<small>+${brl(ganho, 0)}</small></div></button>`);
-  html += `<div class="hl">${rows.join('')}</div><div class="ini-gb">`;
+  // 1.148.0 (o dono, com o print do Agora: "Caixa de dezembro deve aparecer acima dos avisos"): no celular, o Caixa do mês
+  // (e as Dicas) logo antes dos Avisos, depois dos destaques; no computador, a grade põe cada um no seu lugar (ini-g)
+  html += `<div class="hl">${rows.join('')}</div><div class="ini-ga">${temCaixa() ? cardCaixaInicio() + cardDicas() : ''}</div><div class="ini-gb">`;
 
   // o dinheiro de terceiros fica no Invest (filtro Terceiros), fora do Início (desde a 1.47.0)
 
@@ -1380,8 +1381,9 @@ function telaInvest() {
     ${l.length || bensCard ? `<div class="inv-lista">${l.map(x => cardInv(x.i, x.v)).join('')}${bensCard ? cardBensInventaria() : ''}</div>` : '<div class="vazio">Nenhum investimento com esse filtro.</div>'}</section>`;
   const g = listaGraf();
   const sec = (id, icone, titulo, corpo) => `<section class="card inv-sec" id="inv-${id}"><div class="rot">${rotIc(icone)}<span class="rot-t">${titulo}</span></div>${corpo}</section>`;
-  if (!g.length && !comBensG()) return html + sec('evolucao', 'trend', 'Evolução', '<div class="vazio">Nada nesse filtro.</div>');
-  return html + sec('evolucao', 'trend', 'Evolução', grafEvolucao(g)) + sec('divisao', 'chart-column', 'Divisão', grafComposicao(g));
+  const aporte = sec('aporte', 'repeat', 'Aporte por mês', aporteInfo(escopoFiltro() === 'terc' ? 0 : aporteMensal()));
+  if (!g.length && !comBensG()) return html + sec('evolucao', 'trend', 'Evolução', '<div class="vazio">Nada nesse filtro.</div>') + aporte;
+  return html + sec('evolucao', 'trend', 'Evolução', grafEvolucao(g)) + aporte + sec('divisao', 'chart-column', 'Divisão', grafComposicao(g));
 }
 // o «De quem» dos gráficos sai do Filtros; com um banco ou uma pessoa, só os dele
 const escopoFiltro = () => S.ui.filtro === 'meus' ? 'meu' : S.ui.filtro === 'terc' ? 'terc' : 'tudo';
@@ -1464,7 +1466,13 @@ function grafEvolucao(lista) {
   const rend = fim.valor - fim.aplicado + (bi0 - biN), perdaBens = (bi0 - biN) + (b0 - bN);
   if (soBens || u.banco || (u.filtro === 'terc' && u.pessoa)) CACHE.hist = [];
   const anosTxt = u.gAnos === 1 ? '1 ano' : `${u.gAnos} anos`;
-  let html = `<div class="graf-card">
+  // 1.148.0 (o dono: "A opção de Horizonte deve estar acima do gráfico como a primeira coisa no card no modelo padrão de
+  // filtros, com a borda e card do filtro"): o Horizonte no alto, no cartão do Filtros (fecha pelo título, como ele)
+  const outroAnos = !HZ_FIXOS.includes(u.gAnos);
+  const hz = `<div class="chips c5">${HZ_FIXOS.map(a =>
+    `<button class="chip${u.gAnos === a ? ' on' : ''}" data-a="g" data-k="gAnos" data-v="${a}">${ic('calendar', 'ic-s')}${a === 1 ? '1 ano' : a + ' anos'}</button>`).join('')}<button class="chip${outroAnos ? ' on' : ''}" data-a="g-anos-outro" aria-label="Outro horizonte">${ic('sliders', 'ic-s')}${outroAnos ? u.gAnos + ' anos' : 'Outro'}</button></div>`;
+  let html = `<div class="card alto-lista hz-card">${filtrosHtml('horizonte', anosTxt, hz, 'Horizonte', 'calendar')}</div>
+  <div class="graf-card">
     <div class="stat-duo"><div><span>${soBens ? 'Bens hoje' : 'Hoje'}</span><b>${brl(pj.pts[0].valor + b0, 0)}</b>${CACHE.bens && !soBens ? `<small class="neutro">com ${brl(b0, 0)} em bens</small>` : ''}</div>
       <div><span>Em ${anosTxt}${u.gIR && !soBens ? ', líquido' : ''}</span><b>${brl(fim.valor + bN, 0)}</b><small${soBens ? ' class="neutro"' : ''}>${soBens ? `perdem ${brl(b0 - bN, 0)}` : `+${brl(rend, 0)} de rendimento${perdaBens > 0.5 ? ` · bens −${brl(perdaBens, 0)}` : perdaBens < -0.5 ? ` · bens +${brl(-perdaBens, 0)}` : ''}`}</small></div></div>
     <div class="chart" id="ch-evo" role="img" aria-label="Evolução do dinheiro: registrado até hoje e projetado para ${anosTxt}"></div>
@@ -1475,12 +1483,7 @@ function grafEvolucao(lista) {
       <span><i class="k" style="--kc:var(--c2)"></i>Em dinheiro de hoje</span>
       ${CACHE.bens ? '<span><i class="k" style="--kc:var(--c4)"></i>Bens</span>' : ''}`}
     </div></div>`;
-  const outroAnos = !HZ_FIXOS.includes(u.gAnos);
-  html += `<div class="ctrl"><div class="lbl">Horizonte</div><div class="chips c5">${HZ_FIXOS.map(a =>
-    `<button class="chip${u.gAnos === a ? ' on' : ''}" data-a="g" data-k="gAnos" data-v="${a}">${ic('calendar', 'ic-s')}${a === 1 ? '1 ano' : a + ' anos'}</button>`).join('')}<button class="chip${outroAnos ? ' on' : ''}" data-a="g-anos-outro" aria-label="Outro horizonte">${ic('sliders', 'ic-s')}${outroAnos ? u.gAnos + ' anos' : 'Outro'}</button></div>
-    ${escopo === 'terc' ? `<div class="lbl">Aporte por mês</div><p class="ajuda" style="margin:0">Aportes contam só nos seus investimentos.</p>` : aporteInfo(ap)}
-  </div>
-  <p class="nota">Com os índices de hoje (CDI ${pct(S.d.indices.cdi)}%, IPCA ${pct(S.d.indices.ipca)}%): rendimento médio de ${pct(pj.rMed * 100)}% a.a. "Em dinheiro de hoje" desconta a inflação.</p>
+  html += `<p class="nota">Com os índices de hoje (CDI ${pct(S.d.indices.cdi)}%, IPCA ${pct(S.d.indices.ipca)}%): rendimento médio de ${pct(pj.rMed * 100)}% a.a. "Em dinheiro de hoje" desconta a inflação.</p>
   <details class="card" style="margin-top:16px"><summary style="cursor:pointer;font-weight:600">Ver tabela por ano</summary>
   <div class="tabela-rola"><table class="tabela"><thead><tr><th>Quando</th>${soBens ? '' : '<th class="n">Projetado</th><th class="n">Rendeu</th><th class="n">Em dinheiro de hoje</th>'}${CACHE.bens ? '<th class="n">Bens</th>' : ''}</tr></thead><tbody>
   ${Array.from({ length: u.gAnos }, (_, k) => pj.pts[(k + 1) * 12]).map(p =>
@@ -1506,17 +1509,18 @@ function aplicarHorizonte(v) {
 }
 
 // O aporte por mês não se digita aqui: vem das contas a pagar do tipo Aporte (o compromisso de aplicar).
+// 1.148.0 (o dono: "A parte de aportes coloca em um card novo abaixo da evolução para deixar mais separado e bonito"):
+// a seção Aporte por mês, logo embaixo da Evolução
 function aporteInfo(ap) {
+  if (escopoFiltro() === 'terc') return '<p class="ajuda aporte-terc">Aportes contam só nos seus investimentos.</p>';
   const fx = aportesFixos();
   if (!fx.length) {
-    return `<div class="lbl">Aporte por mês nos seus investimentos</div>
-      <p class="ajuda" style="margin:0 0 10px">Nenhum. Cadastre uma conta a pagar do tipo <b>Aporte</b>, todo mês.</p>
+    return `<p class="ajuda" style="margin:0 0 10px">Nenhum. Cadastre uma conta a pagar do tipo <b>Aporte</b>, todo mês.</p>
       <div class="btns-2"><button class="btn out" data-a="aporte-novo">${ic('plus', 'ic-s')}Cadastrar aporte</button></div>`;
   }
   const r = fx[0], conta = r.conta ? contaDe(r.conta) : null;
   const quando = fx.length > 1 ? `${fx.length} aportes fixos nas contas a pagar` : `${r.freq === 'anual' ? `todo ano em ${MESES_LONGOS[+String(r.inicio).slice(5, 7) - 1]}, dividido por 12` : `todo dia ${r.dia}`}${conta ? `, saindo de ${esc(nomeConta(conta))}` : ''}`;
-  return `<div class="lbl">Aporte por mês nos seus investimentos</div>
-    <div class="aporte-info"><b>${brl(ap)}</b><span>${quando[0].toUpperCase() + quando.slice(1)}.</span></div>
+  return `<div class="aporte-info"><b>${brl(ap)}</b><span>${quando[0].toUpperCase() + quando.slice(1)}.</span></div>
     <div class="btns-2" style="margin-top:10px"><button class="btn" data-a="aporte-ajustar">${ic('edit', 'ic-s')}${fx.length > 1 ? 'Ver os aportes' : 'Mudar o aporte'}</button>
       <button class="btn" data-a="aporte-novo">${ic('plus', 'ic-s')}Outro aporte</button></div>`;
 }
@@ -1664,7 +1668,9 @@ function grafComposicao(lista) {
   const sel = gs.find(g => g.k === u.gSel);
   const opts = [['banco', 'Banco'], ['dono', 'De quem'], ['tipo', 'Tipo'], ['liq', 'Liquidez']];
   // 1.92.0: o Agrupar por da família (antes, botões soltos)
-  let html = agruparHtml('divisao', opts.map(([k, n]) => [k, n, { banco: 'bank', dono: 'user', tipo: 'layers', liq: 'clock' }[k]]), u.gAgrup, k => `data-a="g" data-k="gAgrup" data-v="${k}"`);
+  // 1.148.0: o Agrupar por no cartão do alto das listas, como o Horizonte da Evolução (o PADROES.md, «O alto das listas»)
+  const agr = agruparHtml('divisao', opts.map(([k, n]) => [k, n, { banco: 'bank', dono: 'user', tipo: 'layers', liq: 'clock' }[k]]), u.gAgrup, k => `data-a="g" data-k="gAgrup" data-v="${k}"`);
+  let html = agr ? `<div class="card alto-lista">${agr}</div>` : '';
   html += `<div class="graf-card" style="padding:18px 18px 8px">
     <div class="stat-duo" style="margin:0 0 10px"><div><span>Total</span><b>${brl(total, 0)}</b></div><div><span>Rende por mês</span><b>${brl(gs.reduce((s, g) => s + g.mes, 0), 0)}</b></div></div>
     <div class="pilha-cap">${sel ? `<b>${esc(sel.nome)}</b> · ${brl(sel.v, 0)} · ${pct1(sel.v / total * 100)}%` : 'Toque numa parte para ver o valor'}</div>
@@ -2200,9 +2206,10 @@ function agruparHtml(chave, opcoes, atual, attrs) {
 }
 // 1.109.2 (PADROES.md, «O alto das listas»: embaixo da busca, o Filtros e o Agrupar por, cada um uma linha que fecha): o
 // bloco dos filtros, com o escolhido ao lado do nome quando fechado (o aparelho lembra)
-function filtrosHtml(chave, val, corpo) {
+// (1.148.0: o mesmo bloco, com outro nome e ícone, para o Horizonte da Evolução)
+function filtrosHtml(chave, val, corpo, titulo = 'Filtros', icone = 'sliders') {
   const shut = store.get('filtros-fechado', {})[chave] === true;
-  return `<div class="agrupar filtros${shut ? ' fechado' : ''}"><button class="agrupar-l" id="filtros-${chave}" tabindex="-1" data-a="filtros-dobra" data-v="${chave}" aria-expanded="${!shut}">${ic('sliders', 'ic-s')}<span>Filtros</span>${shut ? `<span class="agrupar-val">· ${esc(val)}</span>` : ''}</button>
+  return `<div class="agrupar filtros${shut ? ' fechado' : ''}"><button class="agrupar-l" id="filtros-${chave}" tabindex="-1" data-a="filtros-dobra" data-v="${chave}" aria-expanded="${!shut}">${ic(icone, 'ic-s')}<span>${titulo}</span>${shut ? `<span class="agrupar-val">· ${esc(val)}</span>` : ''}</button>
     ${shut ? '' : `<div class="filtros-corpo">${corpo}</div>`}</div>`;
 }
 const cxAgruparHtml = () => S.lsel ? '' : agruparHtml('caixa', CX_AGRUPAR, cxAgrupar(), k => `data-a="cx-agrupar" data-v="${k}"`);
@@ -2765,7 +2772,9 @@ function montarFormLanc() {
   const apo = !rec && !!f.aporte;
   const titulo = f.ajuste ? 'Ajuste de saldo' : f.confirmando ? 'Confirmar recebimento' : f.id ? (rec ? 'Recebimento' : apo ? 'Aporte' : 'Despesa') : (rec ? 'Novo recebimento' : apo ? 'Novo aporte' : 'Nova despesa');
   let c = '';
-  if (!f.id && !f.ajuste && !f.aporte) c += tilesIA('caixa');
+  // 1.148.0 (o dono, com o print do Novo aporte: "Veja que aporte não trás a parte da IA, deve trazer também"): também no
+  // Novo aporte (a leitura do caixa já entende «apliquei 500 no CDB»: a saída como aporte e o investimento)
+  if (!f.id && !f.ajuste) c += tilesIA('caixa');
   if (!f.id) {
     // 1.140.0 (o dono: "revisar o gerencia pois parece que você não aplicou os padrões"): toda escolha num campo com título
     c += `<div class="campo"><div class="lbl">Tipo</div><div class="seg tipo-seg" style="margin:0"><button class="${!rec && !apo ? 'on sai-on' : ''}" data-a="lf-tipo" data-v="despesa">${ic('minus', 'ic-s')}Despesa</button>
@@ -2788,10 +2797,10 @@ function montarFormLanc() {
       ? `<div class="campo lf-luz"><label for="lf-valor">${rotValor}</label><div class="pref grande travado"><span>R$</span><input id="lf-valor" readonly aria-readonly="true" inputmode="none" value="${f.valor ? NF2.format(f.valor) : ''}" placeholder="0,00">${ic('lock', 'ic-s')}</div>
         <div class="ajuda">${ic('zap', 'ic-s')}${(f.competencia || '') > ymHoje() ? 'Estimativa pelo consumo deste mês. O valor entra sozinho quando o mês começar.' : 'Vem do consumo de energia e muda sozinho.'} Para pôr o valor da conta, marque como pago.</div></div>`
       : `<div class="campo"><label for="lf-valor">${rotValor}</label><div class="pref grande${err('valor')}"><span>R$</span><input id="lf-valor" data-lf="valor" aria-required="true" inputmode="numeric" value="${f.valor ? NF2.format(f.valor) : ''}" placeholder="0,00"></div>${msg('valor')}</div>`;
-  c += secaoDescontos(f);
   const sugest = [...new Set(S.d.lancamentos.filter(l => l.tipo === f.tipo && !l.ajuste).map(l => l.descricao))].slice(-60);
   c += `<div class="campo"><label for="lf-desc">Descrição</label><textarea id="lf-desc" class="inp grow" rows="1" data-lf="descricao" placeholder="${rec ? 'Ex.: Salário, Pix do João' : apo ? 'Ex.: Aporte nos investimentos, Tesouro do mês' : 'Ex.: Mercado, Aluguel, iFood'}" data-sug="dl-desc" autocomplete="off">${esc(f.descricao)}</textarea>
     <datalist id="dl-desc">${sugest.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>`;
+  c += secaoDescontos(f);
   if (!f.ajuste && !apo) {
     c += `<div class="campo"><div class="lbl">Categoria</div><div class="chips" style="margin:0">${cats.map(k =>
       `<button class="chip${f.categoria === k.id ? ' on' : ''}" data-a="lf-set" data-k="categoria" data-v="${k.id}" style="--c:${corOk(k.cor) || '#B5B9C2'}"><span class="bol"></span>${esc(k.nome)}</button>`).join('')}
@@ -4530,21 +4539,30 @@ function resumoDescHTML(f) {
   }
   return h;
 }
+// 1.148.0 (o dono, com o print do Novo recebimento: "A parte de desconto da fonte deve ficar abaixo da descrição e no mesmo
+// padrao de retrair"): um campo que fecha pelo título, logo depois da Descrição; vazio, começa fechado (data-fechado), com
+// «· Nenhum» ao lado; com descontos, fechado diz quais e quanto (o #lf-desc-val, que o atualizarDescontosVivo acompanha)
+function descValTxt(f) {
+  const lig = ligadosDoForm(f).filter(o => o.existe || o.sel);
+  const nomes = [...f.descontos.map(x => (x.descricao || '').trim() || 'Desconto'), ...lig.map(o => o.descricao)];
+  if (!nomes.length) return 'Nenhum';
+  const desc = round2(totalDescontos(lfComo(f)) + lig.reduce((s2, o) => s2 + o.valor, 0));
+  return `${nomes.join(', ')} · − ${brl(desc)}`;
+}
 function secaoDescontos(f) {
   if (f.tipo !== 'receita' || f.repete === 'parcelado' || f.ajuste) return '';
-  const lig = ligadosDoForm(f);
-  if (!f.descontos.length && !lig.length && !f.descAberto) {
-    return `<div class="campo"><button class="abre" data-a="lf-desc-abrir">${ic('plus', 'ic-s')}Descontos na fonte (impostos, plano de saúde)</button></div>`;
-  }
+  const lig = ligadosDoForm(f), vazio = !f.descontos.length && !lig.length;
   const l = lfComo(f);
-  let h = `<div class="campo desc-sec"><div class="desc-cab"><div class="lbl">Impostos na fonte</div>
+  let h = `<div class="campo dobra-c desc-sec" data-dobra="lf-descontos"${vazio ? ' data-fechado' : ''}>
+    <div class="lbl">${ic('percent', 'ic-s campo-ic')}Descontos na fonte<span class="fl-val" id="lf-desc-val">· ${esc(descValTxt(f))}</span></div>
+    <div class="desc-box"><div class="desc-cab"><div class="sub-lbl">Impostos</div>
     <button class="btn peq out" data-a="lf-ler-recibo"${f.lendoRecibo ? ' disabled' : ''}>${f.lendoRecibo ? '<span class="giro mini"></span>Lendo…' : ic('ia', 'ic-s') + 'Ler recibo com IA'}</button></div>`;
   h += f.descontos.map((x, i) => `<div class="desc-ed2">
     <input class="inp" data-lfd="descricao" data-i="${i}" value="${esc(x.descricao)}" placeholder="Ex.: INSS" aria-label="Nome do imposto" autocomplete="off">
     ${x.modo === 'fixo' // um desconto em reais (de dados antigos): fica em reais
       ? `<div class="pref"><span>R$</span><input data-lfd="valor" data-i="${i}" inputmode="numeric" value="${x.valor ? NF2.format(x.valor) : ''}" placeholder="0,00" aria-label="Valor do desconto"></div>`
       : `<div class="pref"><input data-lfd="valor" data-i="${i}" inputmode="decimal" value="${x.valor ? NFP4.format(x.valor) : ''}" placeholder="0" aria-label="Porcentagem do bruto"><span>%</span></div>`}
-    <button class="icbtn" data-a="lf-desc-rm" data-v="${i}" aria-label="Tirar imposto">${ic('x')}</button>
+    <button class="icbtn" data-a="lf-desc-rm" data-v="${i}" tabindex="-1" aria-label="Tirar imposto">${ic('x')}</button>
     <b class="desc-v" id="lfd-v-${i}">− ${brl(valorDesc(l, x))}</b></div>`).join('');
   h += `<div class="chips" style="margin:6px 0 0">${DESC_RAPIDOS.map(([n], k) => [n, k]).filter(([n]) => n === 'Outro imposto' || !f.descontos.some(x => semAcento(x.descricao) === semAcento(n))).map(([n, k]) =>
     `<button class="chip add" data-a="lf-desc-add" data-v="${k}">${ic('plus', 'ic-s')}${n}</button>`).join('')}</div>`;
@@ -4557,8 +4575,8 @@ function secaoDescontos(f) {
   h += `<div class="ajuda">${f.recorrencia || f.repete === 'mensal'
     ? 'Outros descontos (plano de saúde…): na despesa, em "Como é pago", escolha este recebimento.'
     : 'Para ligar outros descontos, o recebimento precisa ser fixo (Repetir: Todo mês).'}</div>`;
-  h += `<div class="desc-res" id="lf-desc-res">${resumoDescHTML(f)}</div></div>`;
-  return h;
+  if (!vazio) h += `<div class="desc-res" id="lf-desc-res">${resumoDescHTML(f)}</div>`;
+  return h + '</div></div>';
 }
 
 function atualizarDescontosVivo() {
@@ -4566,6 +4584,7 @@ function atualizarDescontosVivo() {
   if (f.partes.length) { f.valor = somaPartes(f.partes); const b = $('#lf-bruto'); if (b) b.textContent = NF2.format(f.valor); }
   f.descontos.forEach((x, i) => { const e = $('#lfd-v-' + i); if (e) e.textContent = '− ' + brl(valorDesc(l, x)); });
   const r = $('#lf-desc-res'); if (r) r.innerHTML = resumoDescHTML(f);
+  const v = $('#lf-desc-val'); if (v) v.textContent = '· ' + descValTxt(f);
 }
 function addDesconto(k) {
   const [n, modo, cat] = DESC_RAPIDOS[k] || DESC_RAPIDOS[DESC_RAPIDOS.length - 1];
@@ -8008,7 +8027,8 @@ function aplicarCampos(raiz = document) {
   for (const c of raiz.querySelectorAll('.dobra-c')) {
     const t = c.querySelector(':scope > .lbl, :scope > .ben-grupo-cab'), k = c.dataset.dobra;
     if (!t || !k) continue;
-    const off = f.has(k) && !c.querySelector('.erro, [aria-invalid="true"], .msg-erro');  // com erro, aberto
+    // 1.148.0: um campo com data-fechado começa fechado (o Descontos na fonte vazio); aberto, fica guardado como «+chave»
+    const off = (c.hasAttribute('data-fechado') ? !f.has('+' + k) : f.has(k)) && !c.querySelector('.erro, [aria-invalid="true"], .msg-erro');  // com erro, aberto
     c.classList.toggle('shut', off);
     t.setAttribute('role', 'button');
     t.tabIndex = -1;
@@ -8040,7 +8060,7 @@ function linhasFixas(raiz) {
   }
 }
 function alternarCampo(t) {
-  const k = t.parentElement.dataset.dobra, f = camposFechados();
+  const c = t.parentElement, k = (c.hasAttribute('data-fechado') ? '+' : '') + c.dataset.dobra, f = camposFechados();
   if (f.has(k)) f.delete(k); else f.add(k);
   try { localStorage.setItem(CAMPOS_KEY, JSON.stringify([...f])); } catch (e) { /* janela anônima: só por agora */ }
   aplicarCampos();
@@ -8293,7 +8313,6 @@ document.addEventListener('click', ev => {
     case 'lf-conta': LF.conta = v; if (!contaDe(v)?.cartao) LF.cartao = false; LF.pagoMexido = LF.id ? LF.pagoMexido : false; pintarFolha(); break;
     case 'lf-cartao': LF.cartao = !!v; if (!LF.id) LF.pagoMexido = false; pintarFolha(); break;
     case 'lf-obs': LF.obsAberta = !LF.obsAberta; pintarFolha(); break;
-    case 'lf-desc-abrir': LF.descAberto = true; pintarFolha(); break;
     case 'lf-desc-add': addDesconto(+v); break;
     case 'lf-desc-rm': LF.descontos.splice(+v, 1); pintarFolha(); break;
     case 'lf-desc-modo': trocarModoDesc(+el.dataset.i, v); break;
