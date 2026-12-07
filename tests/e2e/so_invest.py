@@ -18,7 +18,9 @@ with sync_playwright() as p:
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(300)
     pg.click('#nav [data-a="novo"]'); pg.wait_for_timeout(400)
     pg.click('[data-a="ia-de"][data-ini="texto"]'); pg.wait_for_timeout(400)
-    pg.fill('#ia-txt', '15mil dinheiro\n30.350,00 Banco Lua\n\nTudo dinheiro da mãe'); pg.click('[data-a="ia-ler"]'); pg.wait_for_timeout(2600)
+    pg.fill('#ia-txt', '15mil dinheiro\n30.350,00 Banco Lua\n\nTudo dinheiro da mãe'); pg.click('[data-a="ia-ler"]')
+    # a leitura pela IA de mentira pode demorar mais que 2,6 s numa máquina ocupada (o GitHub): espera a conferência
+    pg.wait_for_function("() => { const h = document.querySelector('.folha-cab h2'); return h && h.textContent !== 'Lendo com IA'; }", timeout=20000)
     igual(pg.inner_text('.folha-cab h2'), 'Conferir investimentos', 'conferir só investimentos')
     igual(pg.locator('[data-iai="contasel"]').count(), 0, 'nenhum lançamento para o caixa')
     itens = [it.inner_text().split('\n') for it in pg.locator('.ia-item').all()]

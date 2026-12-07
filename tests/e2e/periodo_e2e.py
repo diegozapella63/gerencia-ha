@@ -38,7 +38,7 @@ with sync_playwright() as p:
     pequeno = pg.inner_text('.stat-duo > div:nth-child(1) small')
     igual(pequeno, f'{nome_mes(mes(-6))} a {nome_mes(mes())}', 'a média do que sobrou começa no primeiro mês com lançamentos')
     media = valores_s(pg.inner_text('.stat-duo > div:nth-child(1) b'))[0]
-    pg.click('details.card summary'); pg.wait_for_timeout(200)
+    pg.click('#cx-tabela-mes > .rot'); pg.wait_for_timeout(200)  # 1.146.0: a Tabela por mês é uma seção que começa fechada
     sobras = []
     for tr in pg.locator('.tabela tbody tr').all():
         tds = tr.locator('td').all_inner_texts()
