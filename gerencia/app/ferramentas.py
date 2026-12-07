@@ -96,9 +96,10 @@ FERRAMENTAS = [
                   "lançamento que parece repetido (mesma descrição, valor e dia) e a compra grande que não é de costume. A primeira "
                   "linha diz quantos.",
      "entrada": _obj({})},
-    {"nome": "previsao_mes", "titulo": "Previsão de gastos do mês", "grava": False,
-     "descricao": "Quanto a casa deve gastar neste mês, sem IA: o que já saiu, o que já está marcado até o fim do mês (fixos, parcelas "
-                  "e contas lançadas) e o dia a dia que ainda deve vir, pela média dos últimos meses; com a média deles para comparar.",
+    {"nome": "previsao_mes", "titulo": "Previsão do mês", "grava": False,
+     "descricao": "Como o mês deve fechar, sem IA: se vai sobrar ou faltar dinheiro no fim do mês (o que entra menos o que sai, com o "
+                  "dia a dia que ainda deve vir), e quanto a casa deve gastar: o que já saiu, o que já está marcado até o fim do mês "
+                  "(fixos, parcelas e contas lançadas) e o dia a dia, pela média dos últimos meses; com a média deles para comparar.",
      "entrada": _obj({})},
     {"nome": "conta_de_luz", "titulo": "Conta de luz pelo consumo", "grava": False,
      "descricao": "Quanto a conta de luz deste mês já deu até hoje e a projeção do mês inteiro, pelo medidor de energia do Home "
@@ -759,7 +760,13 @@ def _previsao_mes(d, hoje):
     p = calc.previsao_mes(d, hoje)
     mes = f"{MESES_NOME[hoje.month - 1]} de {hoje.year}"
     falta = p["dias_mes"] - p["dia"]
-    linhas = [f"Previsão de gastos de {mes}: {_brl(p['previsto'])}.",
+    # 1.149.0: primeiro, como o mês fecha (o cartão Fim do mês do Agora, calc.fim_do_mes)
+    f = calc.fim_do_mes(d, hoje)
+    res = round(f["resultado"])
+    fecha = "fecha no zero" if not res else f"vai {'sobrar' if res > 0 else 'faltar'} {_brl(abs(f['resultado']))}"
+    sai = f"sai {_brl(f['sai'])}" + (f" e mais {_brl(f['dia_a_dia'])} do dia a dia" if f["dia_a_dia"] else "")
+    linhas = [f"Fim de {mes}: {fecha} (entra {_brl(f['entra'])}, {sai}).",
+              f"Previsão de gastos de {mes}: {_brl(p['previsto'])}.",
               f"- Até hoje (dia {p['dia']}): {_brl(p['ate_hoje'])}",
               f"- Já marcado até o fim do mês (fixos, parcelas e contas lançadas): {_brl(p['marcado'])}"]
     if p["meses_base"] and falta:

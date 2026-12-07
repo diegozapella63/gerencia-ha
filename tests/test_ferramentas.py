@@ -966,6 +966,8 @@ class TestLote2(unittest.TestCase):
         t, mudou = chamar("previsao_mes", {}, d)
         self.assertFalse(mudou)
         linhas = t.split("\n")
+        self.assertEqual(linhas.pop(0), "Fim de novembro de 2026: vai faltar R$ 646,77 (entra R$ 0,00, sai R$ 500,00 e mais R$ 146,77 do dia a dia).",
+                         "1.149.0: primeiro, como o mês fecha; sem salário em novembro, falta tudo o que sai")
         self.assertEqual(linhas[0], "Previsão de gastos de novembro de 2026: R$ 646,77.")
         self.assertEqual(linhas[1:3], ["- Até hoje (dia 15): R$ 150,00", "- Já marcado até o fim do mês (fixos, parcelas e contas lançadas): R$ 350,00"])
         self.assertEqual(linhas[3], "- Dia a dia que ainda deve vir (R$ 9,78 por dia, a média de 3 meses, em 15 dias): R$ 146,77")
@@ -977,6 +979,31 @@ class TestLote2(unittest.TestCase):
         um = dict(vazio, lancamentos=vazio["lancamentos"] + [{"id": "y", "tipo": "despesa", "descricao": "Pão", "valor": 310, "data": "2026-10-02"}])
         self.assertIn("a média de 1 mês, em 15 dias", chamar("previsao_mes", {}, um)[0])
         self.assertIn("O mês anterior com gastos somou R$ 310,00, 48% abaixo.", chamar("previsao_mes", {}, um)[0])
+
+    def test_1_149_fim_do_mes(self):
+        """1.149.0 (o dono: "Criar um card bonito com a previsão para o final do mês, se sobrar dinheiro uma cor, se faltar outra"):
+        o que entra menos o que sai no mês, pela data do caixa, com os descontos na fonte e o dia a dia que ainda deve vir."""
+        d = self.casa()
+        d["bancos"] = [{"id": "b1", "nome": "Banco Azul", "contas": [{"id": "k1", "pessoa": "Ana", "cartao": True, "fechamento": 1, "vencimento": 8}]}]
+        d["lancamentos"] += [
+            {"id": "s11", "tipo": "receita", "descricao": "Salário", "valor": 5000, "data": "2026-11-05", "pago": True,
+             "descontos": [{"id": "x1", "descricao": "INSS", "modo": "pct", "valor": 10}]},
+            {"id": "b11", "tipo": "receita", "descricao": "Bico", "valor": 300, "data": "2026-11-28"},
+            {"id": "c11", "tipo": "despesa", "descricao": "Tênis", "valor": 400, "data": "2026-11-10", "conta": "k1", "cartao": True},
+            {"id": "z11", "tipo": "despesa", "descricao": "Pulado", "valor": 77, "data": "2026-11-12", "pulado": True}]
+        f = calc.fim_do_mes(d, HOJE)
+        # entra: 5.000 pago e 300 a receber; sai: o INSS (500, pago com o salário), o mercado, o dentista e a internet (500 a
+        # pagar); o tênis no cartão vai para a fatura de dezembro; o acerto e o pulado ficam de fora
+        self.assertEqual((f["entrou"], f["a_receber"], f["saiu"], f["a_pagar"]), (5000.0, 300.0, 500.0, 500.0))
+        self.assertEqual((f["entra"], f["sai"], f["mes"], f["dia"], f["dias_mes"]), (5300.0, 1000.0, "2026-11", 15, 30))
+        self.assertAlmostEqual(f["resultado"], round(5300 - 1000 - f["dia_a_dia"], 2), places=2)
+        self.assertEqual(f["dia_a_dia"], calc.previsao_mes(d, HOJE)["dia_a_dia"])
+        t = chamar("previsao_mes", {}, d)[0].split("\n")[0]
+        self.assertEqual(t, "Fim de novembro de 2026: vai sobrar R$ 4.153,23 (entra R$ 5.300,00, sai R$ 1.000,00 e mais R$ 146,77 do dia a dia).")
+        zero = {"lancamentos": [{"id": "a", "tipo": "receita", "descricao": "Venda", "valor": 80, "data": "2026-11-02", "pago": True},
+                                {"id": "b", "tipo": "despesa", "descricao": "Conserto", "valor": 80, "data": "2026-11-03", "pago": True}],
+                "recorrencias": [], "categorias": []}
+        self.assertEqual(chamar("previsao_mes", {}, zero)[0].split("\n")[0], "Fim de novembro de 2026: fecha no zero (entra R$ 80,00, sai R$ 80,00).")
 
     def test_lancar_sem_categoria_usa_a_que_a_casa_costuma_dar(self):
         d = self.casa()

@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.148.0';
+const VERSAO = '1.149.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -201,6 +201,7 @@ const P = {
   sofa: '<path d="M5 10V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3"/><path d="M3 18v-6a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v6z"/><path d="M5 18v2M19 18v2"/>',
   alert: '<path d="M12 4 2.5 20h19L12 4Z"/><path d="M12 10v4M12 17h.01"/>',
   trend: '<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  trendDown: '<path d="m3 7 6 6 4-4 8 8"/><path d="M15 17h6v-6"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   percent: '<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/>',
@@ -1158,7 +1159,7 @@ function telaInicio() {
     const r = resumoMes(ymHoje());
     html += placar({ cab: 'Saldo em caixa', data: fData(h), valor: numf(saldoCaixa(), 0), rotulo: `Saldo em caixa de ${brl(saldoCaixa(), 0)}`,
       cols: [['Entrou', brl(r.entrou, 0), 'ent'], ['Saiu', brl(r.saiu, 0), 'sai'], ['Sobrou', brl(r.sobra, 0), true]] });
-    return html.replace('<section class="placar', '<div class="ini-g so-caixa"><section class="placar') + `<div class="ini-ga">${cardDicas()}</div><div class="ini-gb">${avisosInicio(h)}</div></div>`;
+    return html.replace('<section class="placar', '<div class="ini-g so-caixa"><section class="placar') + `${cardFimDoMes()}<div class="ini-ga">${cardDicas()}</div><div class="ini-gb">${avisosInicio(h)}</div></div>`;
   }
 
   // o patrimônio é só o seu: investimentos seus e, com o InventarIA, os bens da casa (o dinheiro de terceiros fica de fora)
@@ -1178,6 +1179,9 @@ function telaInicio() {
       ['Por mês', (S.oculto ? '' : '+') + brl(tm.mes, 0), true],
     ],
   });
+
+  // 1.149.0: a previsão do fim do mês logo depois do placar, bem à vista (no computador, embaixo dele)
+  html += cardFimDoMes();
 
   // destaques
   const rows = [];
@@ -1264,6 +1268,35 @@ function linhaPrevisao() {
   if (!p || !(p.previsto > 0)) return '';
   const dif = p.media > 0 ? Math.round((p.previsto - p.media) / p.media * 100) : null;
   return `<div class="cx-card-pe cx-prev" id="cx-previsao"><span>Gasto previsto no mês <b>${brl(p.previsto, 0)}</b>${dif == null ? '' : ` · ${Math.abs(dif)}% ${dif >= 0 ? 'acima' : 'abaixo'} da média`}</span></div>`;
+}
+// 1.149.0 (o dono: "Criar um card bonito com a previsão para o final do mês, se sobrar dinheiro uma cor, se faltar outra, para
+// que fique bem evidente no agora se estou indo bem ou não para o mês atual"): o que entra no mês menos o que sai, pela data do
+// caixa, e menos o dia a dia que ainda deve vir (o dia_a_dia do calc.previsao_mes, pedido ao servidor); a conta do calc.fim_do_mes
+function fimDoMes(ym = ymHoje()) {
+  const r = resumoMes(ym), p = S.previsao && S.previsao.mes === ym ? S.previsao : null;
+  const dia = p ? Math.max(0, +p.dia_a_dia || 0) : 0, ent = r.entrou + r.aEntrar, sai = r.saiu + r.aSair;
+  return Object.assign({}, r, { ent, sai, dia, res: round2(ent - sai - dia) });
+}
+function cardFimDoMes() {
+  if (!temCaixa()) return '';
+  pedirPrevisao();
+  const ym = ymHoje(), f = fimDoMes(ym), h = hoje();
+  if (!f.ent && !f.sai && !f.dia) return '';
+  const r0 = Math.round(f.res), cls = r0 < 0 ? 'falta' : 'sobra';
+  const diz = r0 > 0 ? 'Vai sobrar' : r0 < 0 ? 'Vai faltar' : 'Fecha no zero', valor = brl(Math.abs(f.res), 0);
+  const dias = new Date(h.getFullYear(), h.getMonth() + 1, 0).getDate() - h.getDate();
+  const quando = dias > 1 ? `Faltam ${dias} dias` : dias === 1 ? 'Falta 1 dia' : 'Último dia do mês';
+  const escala = Math.max(f.ent, f.sai + f.dia, 1), w = v => `${(Math.max(0, v) / escala * 100).toFixed(2)}%`;
+  const partes = l => l.filter(x => x[0] > 0.004).map(x => `${brl(x[0], 0)} ${x[1]}`).join(' · ');
+  const linha = (k, nome, total, barras, txt) => `<div class="fim-b ${k}"><div class="fim-bk"><span>${nome}</span><b>${brl(total, 0)}</b></div>
+    <div class="fim-trilho" aria-hidden="true">${barras}</div>${txt ? `<small>${txt}</small>` : ''}</div>`;
+  return `<div class="card fim-mes ${cls}" id="fim-mes"><div class="rot">${rotIc(r0 < 0 ? 'trendDown' : 'trend', cls)}<span class="rot-t">Fim de ${MESES_LONGOS[+ym.slice(5) - 1]}</span>
+      <b class="fim-rv">${r0 ? (r0 > 0 ? '+' : '−') + valor : valor}</b></div>
+    <div class="fim-hero"><span class="fim-diz">${diz}</span><b class="fim-v">${valor}</b><span class="fim-q">${quando}</span></div>
+    ${linha('ent', 'Entra', f.ent, `<i class="ja" style="width:${w(f.entrou)}"></i><i class="vem" style="width:${w(f.aEntrar)}"></i>`,
+      partes([[f.entrou, 'já entrou'], [f.aEntrar, 'a receber']]))}
+    ${linha('sai', 'Sai', f.sai + f.dia, `<i class="ja" style="width:${w(f.saiu)}"></i><i class="vem" style="width:${w(f.aSair)}"></i><i class="dia" style="width:${w(f.dia)}"></i>`,
+      partes([[f.saiu, 'já saiu'], [f.aSair, 'a pagar'], [f.dia, 'do dia a dia']]))}</div>`;
 }
 function cardCaixaInicio() {
   const ym = ymHoje();
@@ -7165,7 +7198,7 @@ if (window.__selectSheet) window.__selectSheet.icon = sel => {
 };
 // 1.72.0: o título de cada campo de uma janela (e de Mais) com o ícone pequeno antes, pelas palavras dele, quando o
 // campo ainda não traz o seu (o padrão da família: todo título de linha com ícone)
-const ICONE_CAMPO = [[/^cor\b/i, 'palette'], [/como pagou|onde entrou|de onde sai|^no caixa/i, 'wallet'], [/^situação/i, 'check'],
+const ICONE_CAMPO = [[/^cor\b/i, 'palette'], [/^descontos/i, 'percent'], [/como pagou|onde entrou|de onde sai|^no caixa/i, 'wallet'], [/^situação/i, 'check'],
   [/^atalhos/i, 'zap'], [/ganha/i, 'gift'], [/investi/i, 'trend'], [/de onde v/i, 'bank'], [/a partir de|vale até/i, 'calendar'],
   [/^renova/i, 'repeat'], [/^imagens/i, 'image'], [/^como\b(?!\s+(é|pagou))/i, 'blocks'], [/^fotos/i, 'image'], [/^o que é/i, 'info'], [/senha/i, 'lock'], [/milhas/i, 'plane'], [/taxa|%|índice/i, 'percent'], [/página|endereço|link|^site/i, 'external-link'],
   [/cole|mensagem/i, 'clipboard-paste'], [/valor|quanto|r\$|rendimento|cobrança|saldo|limite|preço|moeda/i, 'wallet'],

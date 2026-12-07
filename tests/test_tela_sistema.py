@@ -680,7 +680,8 @@ class TestTelaComServidor(TelaServidor):
         self.js("(document.dispatchEvent(new Event('visibilitychange')), true)")
         self.pg.wait_for_function("window.GERENCIA_TESTE.S.d.lancamentos[0].pago === true")
         self.esperar()
-        self.assertEqual(self.pedidos(), [["GET", "api/state"]])
+        # 1.149.0: com a revisão nova, o Fim do mês do Agora pede a previsão de novo
+        self.assertEqual(self.pedidos(), [["GET", "api/state"], ["GET", "api/previsao"]])
 
     def test_voltar_para_o_app_com_janela_aberta_nao_troca_os_dados(self):
         self.abrir(base())

@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.149.0
+
+- **Agora**: um cartão novo, **Fim de dezembro** (o mês de agora), logo depois do placar, diz como o mês vai fechar. Em verde, **Vai sobrar** e quanto; em vermelho, **Vai faltar** e quanto. Embaixo, o que entra e o que sai, em barras: o que já aconteceu cheio, o que ainda vem mais claro e o dia a dia previsto listrado.
+- A conta é a do caixa do mês: o que entrou e ainda entra, menos o que saiu e ainda sai (as compras no cartão contam no mês da fatura), menos o gasto do dia a dia que ainda deve vir pela média dos últimos meses.
+- O cartão fecha pelo título; fechado, mostra o resultado ao lado do nome. No computador, fica embaixo do placar.
+- Pelo CorrerIA, a **previsão do mês** também diz quanto vai sobrar ou faltar.
+- **Descontos na fonte** com o ícone de porcentagem (estava com o lápis).
+
 ## 1.148.0
 
 - **Investimentos › Evolução**: o **Horizonte** fica no alto da seção, num cartão como o do Filtros, antes do gráfico; fechado, mostra o escolhido ao lado do nome.

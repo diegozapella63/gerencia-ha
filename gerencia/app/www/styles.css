@@ -624,6 +624,33 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .cx-resumo span { display: block; font: 600 12px/1.2 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .cx-resumo b { display: block; font: 600 19px/1.15 var(--font-d); margin-top: 4px; white-space: nowrap; }
 .cx-resumo small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; } /* 1.147.0: quebra a linha, nunca «…» (o «a pagar» cortava) */
+/* 1.149.0 (o dono: "Criar um card bonito com a previsão para o final do mês, se sobrar dinheiro uma cor, se faltar outra"):
+   o Fim do mês no Agora, logo depois do placar: o cartão inteiro na cor do resultado, o valor grande e as barras do que entra
+   e do que sai (cheio o que já aconteceu, claro o que ainda vem, listrado o dia a dia previsto) */
+.fim-mes { --fc: var(--good); position: relative; overflow: hidden;
+  background-color: var(--card);
+  background-image: linear-gradient(160deg, color-mix(in srgb, var(--fc) 24%, var(--card)) 0%, color-mix(in srgb, var(--fc) 7%, var(--card)) 62%, var(--card) 100%);
+  border-color: color-mix(in srgb, var(--fc) 48%, var(--line)); box-shadow: 0 10px 26px color-mix(in srgb, var(--fc) 14%, transparent); }
+.fim-mes.falta { --fc: var(--danger); }
+.rot-ic.sobra { background: color-mix(in srgb, var(--good) 20%, transparent); color: var(--good); }
+.rot-ic.falta { background: color-mix(in srgb, var(--danger) 20%, transparent); color: var(--danger); }
+.fim-mes .fim-rv { color: var(--fc); font: 700 21px/1 var(--font-d); white-space: nowrap; }
+.fim-mes:not(.fechada) .fim-rv { display: none; }
+.fim-hero { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 2px 0 16px; }
+.fim-diz { font: 600 13px/1.2 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--fc); }
+.fim-v { font: 700 clamp(40px, 12vw, 54px)/1.02 var(--font-d); color: var(--fc); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.fim-q { font-size: 14px; color: var(--muted); }
+.fim-b { margin-top: 12px; }
+.fim-bk { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+.fim-bk b { font: 600 18px/1 var(--font-d); color: var(--text); white-space: nowrap; }
+.fim-trilho { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--card) 86%, var(--text)); }
+.fim-trilho i { display: block; height: 100%; flex: none; }
+.fim-b.ent { --bc: var(--entra); }
+.fim-b.sai { --bc: var(--sai); }
+.fim-trilho .ja { background: var(--bc); }
+.fim-trilho .vem { background: color-mix(in srgb, var(--bc) 42%, transparent); }
+.fim-trilho .dia { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--bc) 42%, transparent) 0 5px, transparent 5px 9px); }
+.fim-b small { display: block; margin-top: 6px; font-size: 13px; color: var(--muted); }
 .cx-card { padding: 18px 0 0; overflow: hidden; }
 .cx-card.fechada { padding-bottom: 18px; } /* 1.130.2: fechado, o mesmo respiro embaixo do título que em cima */
 .cx-card .rot { padding: 0 18px; margin-bottom: 10px; }
@@ -1274,8 +1301,9 @@ button.side-brand.marca { display: block; width: 100%; }
   .stat-duo { margin: 0 0 16px; }
 
   /* Início: o placar com os números ao lado e, abaixo, dois grupos lado a lado */
-  .ini-g { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "p h" "a b"; gap: 0 40px; align-items: start; }
-  .ini-g.so-caixa { grid-template-areas: "p b" "a b"; }
+  .ini-g { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "p h" "f b" "a b"; gap: 0 40px; align-items: start; }
+  .ini-g.so-caixa { grid-template-areas: "p b" "f b" "a b"; }
+  .ini-g > .fim-mes { grid-area: f; } /* 1.149.0: o Fim do mês embaixo do placar */
   .ini-g > .placar { grid-area: p; align-self: center; margin: 0 0 40px; }
   .ini-g > .hl { grid-area: h; align-self: center; margin: 0 0 40px; }
   .ini-ga { display: block; grid-area: a; min-width: 0; }

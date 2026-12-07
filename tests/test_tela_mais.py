@@ -272,6 +272,48 @@ class TestInicio(TelaMais):
         self.assertIn("+ R$ 190 a pagar", card, "internet e academia de novembro")
         self.assertIn("Saldo hoje R$ 3.800 · fim do mês R$ 3.460", card, "3.800 menos luz, internet e academia")
 
+    def test_1_149_fim_do_mes(self):
+        # o dono: "Criar um card bonito com a previsão para o final do mês, se sobrar dinheiro uma cor, se faltar outra, para que
+        # fique bem evidente no agora se estou indo bem ou não para o mês atual"
+        cor = """(sel, v) => { const e = document.createElement('i'); e.style.color = `var(${v})`; document.querySelector('#app').append(e);
+          const c = getComputedStyle(e).color; e.remove(); return getComputedStyle(document.querySelector(sel)).color === c; }"""
+        for invs in ([], INVS):
+            self.abrir(base(bancos=BANCOS, investimentos=invs, lancamentos=LANC))
+            self.assertEqual(self.texto("#fim-mes .fim-hero"), "VAI SOBRAR\nR$ 3.610\nFaltam 28 dias", "entra 5.000, sai 1.200 e 190 a pagar")
+            self.assertEqual(self.texto("#fim-mes .rot-t"), "Fim de novembro")
+            self.assertEqual(self.textos("#fim-mes .fim-bk"), ["Entra\nR$ 5.000", "Sai\nR$ 1.390"])
+            self.assertEqual(self.textos("#fim-mes .fim-b small"), ["R$ 5.000 já entrou", "R$ 1.200 já saiu · R$ 190 a pagar"])
+            self.assertTrue(self.js("document.querySelector('#fim-mes').classList.contains('sobra')"))
+            self.assertTrue(self.pg.evaluate(f"({cor})('#fim-mes .fim-v', '--good')"), "sobra: o verde")
+            ordem = self.js("""(() => { const t = s => document.querySelector(s)?.getBoundingClientRect().top;
+              return [t('#app .placar'), t('#fim-mes'), t('#app .hl') ?? t('#app .ini-gb .card')]; })()""")
+            self.assertLess(ordem[0], ordem[1], "logo depois do placar")
+            self.assertLess(ordem[1], ordem[2], "antes dos destaques e dos avisos")
+        larg = self.js("[...document.querySelectorAll('#fim-mes .fim-trilho i')].map(i => Math.round(parseFloat(i.style.width)))")
+        self.assertEqual(larg, [100, 0, 24, 4, 0], "a escala é o maior: o que entra (5.000); sai 1.200 e 190")
+        # com o dia a dia que ainda deve vir (o servidor), falta: o vermelho e a seta para baixo
+        self.js("(T.S.previsaoRev = T.S.d.rev, T.S.previsao = a, T.render())", {"mes": "2026-11", "previsto": 5590, "media": 3000, "dia_a_dia": 4000})
+        self.assertEqual(self.texto("#fim-mes .fim-hero"), "VAI FALTAR\nR$ 390\nFaltam 28 dias")
+        self.assertEqual(self.textos("#fim-mes .fim-bk")[1], "Sai\nR$ 5.390")
+        self.assertEqual(self.textos("#fim-mes .fim-b small")[1], "R$ 1.200 já saiu · R$ 190 a pagar · R$ 4.000 do dia a dia")
+        self.assertTrue(self.js("document.querySelector('#fim-mes').classList.contains('falta')"))
+        self.assertTrue(self.pg.evaluate(f"({cor})('#fim-mes .fim-v', '--danger')"), "falta: o vermelho")
+        self.assertEqual(self.js("document.querySelectorAll('#fim-mes .fim-trilho.dia, #fim-mes .fim-trilho .dia').length"), 1)
+        # fecha pelo título; fechado, o resultado ao lado do nome
+        self.assertFalse(self.visivel("#fim-mes .fim-rv"))
+        self.clicar("#fim-mes > .rot")
+        self.assertEqual(self.texto("#fim-mes .fim-rv"), "−R$ 390")
+        self.assertFalse(self.visivel("#fim-mes .fim-hero"))
+        self.clicar("#fim-mes > .rot")
+        self.assertTrue(self.visivel("#fim-mes .fim-hero"))
+        for w in (390, 320):
+            self.pg.set_viewport_size({"width": w, "height": 800})
+            self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), w)
+        self.pg.set_viewport_size({"width": 390, "height": 844})
+        # sem nada no mês, sem o cartão
+        self.abrir(base(bancos=BANCOS, investimentos=INVS))
+        self.assertEqual(self.conta("#fim-mes"), 0)
+
     def test_1_148_o_caixa_logo_antes_dos_avisos(self):
         # o dono, com o print do Agora: "Caixa de dezembro deve aparecer acima dos avisos"
         self.abrir(base(bancos=BANCOS, investimentos=INVS, lancamentos=LANC))

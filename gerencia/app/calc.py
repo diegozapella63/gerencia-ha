@@ -682,6 +682,37 @@ def previsao_mes(data, hoje=None):
             "meses_base": len(totais), "media": _r2(sum(totais) / len(totais)) if totais else 0.0}
 
 
+def fim_do_mes(data, hoje=None):
+    """1.149.0 (o dono: "Criar um card bonito com a previsão para o final do mês, se sobrar dinheiro uma cor, se faltar outra"):
+    o que entra no mês (o que já entrou e o que falta receber) menos o que sai (o que já saiu, o que falta pagar e os
+    descontos na fonte), pela data do caixa, e menos o dia a dia que ainda deve vir (o do previsao_mes). Positivo, sobra;
+    negativo, falta. A mesma conta do fimDoMes do app.js (o cartão do Agora)."""
+    hoje = hoje or date.today()
+    ym = hoje.isoformat()[:7]
+    cartoes = mapa_contas(data)
+    r = {"entrou": 0.0, "a_receber": 0.0, "saiu": 0.0, "a_pagar": 0.0}
+    vistos = []
+    for k in (2, 1, 0):
+        vistos += ocorrencias_mes(data, _data_mes(hoje.year, hoje.month - k, 1).isoformat()[:7])
+    for l in vistos:
+        if l.get("ajuste"):
+            continue
+        dc = data_caixa(l, cartoes, data)
+        if not dc or dc.isoformat()[:7] != ym:
+            continue
+        v, pago = num(l.get("valor")), bool(l.get("pago"))
+        if l.get("tipo") == "receita":
+            r["entrou" if pago else "a_receber"] += v
+        else:  # os descontos na fonte já vêm do ocorrencias_mes, como saídas
+            r["saiu" if pago else "a_pagar"] += v
+    dia = previsao_mes(data, hoje)["dia_a_dia"]
+    entra, sai = r["entrou"] + r["a_receber"], r["saiu"] + r["a_pagar"]
+    out = {k: _r2(x) for k, x in r.items()}
+    out.update(mes=ym, dia=hoje.day, dias_mes=calendar.monthrange(hoje.year, hoje.month)[1], entra=_r2(entra), sai=_r2(sai),
+               dia_a_dia=dia, resultado=_r2(entra - sai - dia))
+    return out
+
+
 def caixa(data, hoje=None):
     """Saldo em caixa (pagos até hoje, pela data do caixa) e o movimento do mês atual. Ajustes só entram no saldo."""
     hoje = hoje or date.today()
