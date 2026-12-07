@@ -623,7 +623,7 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .cx-resumo > div + div { border-left: 1px solid var(--line); }
 .cx-resumo span { display: block; font: 600 12px/1.2 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .cx-resumo b { display: block; font: 600 19px/1.15 var(--font-d); margin-top: 4px; white-space: nowrap; }
-.cx-resumo small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cx-resumo small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; } /* 1.147.0: quebra a linha, nunca «…» (o «a pagar» cortava) */
 .cx-card { padding: 18px 0 0; overflow: hidden; }
 .cx-card.fechada { padding-bottom: 18px; } /* 1.130.2: fechado, o mesmo respiro embaixo do título que em cima */
 .cx-card .rot { padding: 0 18px; margin-bottom: 10px; }
@@ -2086,7 +2086,6 @@ header.cab { margin-bottom: 18px; }
 .card.alto-lista > .agrupar:last-child { margin-bottom: 4px; }
 .card.alto-lista > .agrupar.fechado:last-child { margin-bottom: 0; } /* 1.130.2: fechado, o mesmo respiro embaixo do título que em cima */
 #app > .chips, #app > .graf-card, #app > details.card { margin-bottom: 18px; }
-.cx-lado > .mes-nav:first-child { margin-top: 0; }
 
 /* 1.130.0 (o dono, com o print da tela de uma lista do ResolvIA: "Gostei dessa linha abaixo do título principal lá em cima…
    coloca esse divisor do título em todos os apps"; o PADROES.md, «O alto das telas»): embaixo do título, a linha de 6 px,

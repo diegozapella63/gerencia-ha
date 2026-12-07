@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.147.0
+
+- **Caixa › Lançamentos:** o Procurar e o cartão do Filtros e do Agrupar por vêm primeiro, no alto. Embaixo deles ficam o mês, o Entrou, Saiu e Sobrou e o saldo. No computador, o Procurar e o Filtros vão na largura toda; o mês fica ao lado da lista, como antes.
+- O «+ R$ … a pagar» e o «previsto» embaixo dos números do mês quebram a linha em vez de cortar com «…».
+
 ## 1.146.0
 
 - **Caixa em abas**: Lançamentos, Fluxo e Categorias são abas, iguais às das Configurações.

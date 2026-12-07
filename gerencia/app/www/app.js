@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.146.0';
+const VERSAO = '1.147.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -2112,10 +2112,13 @@ function resumoCaixaHTML(ym) {
 
 function caixaLista() {
   const u = S.ui, ym = mesCaixa(), atual = ym === ymHoje(), hj = iso(hoje());
-  let html = '<div class="cx-duas"><div class="cx-lado">' + navMes(ym) + resumoCaixaHTML(ym);
+  // 1.147.0 (o dono: "O procurar e filtros deve ficar acima, o dezembro ali e o entrou e saiu abaixo"): o Procurar e o
+  // cartão do Filtros e do Agrupar por no alto, na largura toda; embaixo, o mês, o Entrou e Saiu e o saldo (no computador,
+  // à direita da lista, parados) e a lista
+  let lado = '<div class="cx-duas"><div class="cx-lado">' + navMes(ym) + resumoCaixaHTML(ym);
   const saldoTxt = atual ? 'Saldo em caixa hoje' : ym < ymHoje() ? 'Saldo no fim do mês' : 'Saldo previsto no fim do mês';
   const saldoV = atual ? saldoCaixa() : ym < ymHoje() ? saldoCaixa(dataNoMes(ym, 31)) : saldoPrevisto(ym);
-  html += `<div class="cx-saldo"><div><span>${saldoTxt}</span><b>${brl(saldoV)}</b>${atual ? `<small>No fim do mês: ${brl(saldoPrevisto(ym), 0)}</small>` : ''}</div>
+  lado += `<div class="cx-saldo"><div><span>${saldoTxt}</span><b>${brl(saldoV)}</b>${atual ? `<small>No fim do mês: ${brl(saldoPrevisto(ym), 0)}</small>` : ''}</div>
     ${atual ? `<button class="btn peq" data-a="cx-ajuste">${ic('sliders', 'ic-s')}Ajustar saldo</button>` : ''}</div></div><div class="cx-lista">`;
   const CX_F = [['tudo', 'Tudo'], ['entradas', 'Entradas'], ['saidas', 'Saídas'], ['pendentes', 'A pagar e receber']];
   // 1.129.0 (o PADROES.md, «O alto das listas»): o Filtros e o Agrupar por num cartão só (.card.alto-lista)
@@ -2130,7 +2133,7 @@ function caixaLista() {
     // no mês de hoje, o que ficou para trás sem pagar (os 2 meses que o aviso de atrasadas conta) aparece primeiro
     if (atual) lista = [...lancamentosEntre(addYm(ym, -2), addYm(ym, -1)).filter(l => !l.pago && !l.ajuste && !l.vinculo && !l.desconto && l.dc < hj), ...lista];
   }
-  // 1.147.0 (o dono: "Campo buscar"): o que se escreve no Procurar, na descrição, na categoria, na conta, no valor ou na obs
+  // 1.146.0 (o dono: "Campo buscar"): o que se escreve no Procurar, na descrição, na categoria, na conta, no valor ou na obs
   if (q) lista = lista.filter(l => achaLanc(l, q));
   const faturas = faturasDe(lista);
   const naFatura = new Set(faturas.flatMap(f => f.itens.map(l => l.id)));
@@ -2162,10 +2165,10 @@ function caixaLista() {
     ${u.cxBusca ? `<button class="icbtn mini" data-a="cx-busca-limpar" aria-label="Limpar a busca">${ic('x', 'ic-s')}</button>` : ''}</div>${dobrar}</div>`;
   if (!entradas.length) {
     const mes = nomeMes(ym).split(' ')[0];
-    return html + `${busca}<div class="card alto-lista">${filHtml}</div><div class="vazio">${q ? `Nada com isso em ${mes}.` : `Nada ${u.cxFiltro === 'tudo' ? 'lançado' : 'com esse filtro'} em ${mes}.<br><br>
+    return `${busca}<div class="card alto-lista">${filHtml}</div>${lado}<div class="vazio">${q ? `Nada com isso em ${mes}.` : `Nada ${u.cxFiltro === 'tudo' ? 'lançado' : 'com esse filtro'} em ${mes}.<br><br>
       <button class="btn" data-a="lanc-novo" data-v="despesa">${ic('plus')}Lançar</button>`}</div></div></div>`;
   }
-  html += `${busca}<div class="card alto-lista">${filHtml}${cxAgruparHtml()}</div>` + sel.cab;
+  let html = `${busca}<div class="card alto-lista">${filHtml}${cxAgruparHtml()}</div>${lado}` + sel.cab;
   if (como !== 'data') return html + gruposCaixa(entradas, como, hj) + sel.pe + '</div></div>';
   let dia = null;
   for (const e of entradas) {
@@ -2247,7 +2250,7 @@ function selLanc(lista, visiveis) {
   if (!LS) {
     LSEL_TIPO = '';
     const n = lista.filter(l => !l.desconto).length;
-    // 1.147.0: o Abrir tudo e o Fechar tudo dos grupos foram para o lado do Procurar (o PADROES.md: com um campo de busca, ao lado dele)
+    // 1.146.0: o Abrir tudo e o Fechar tudo dos grupos foram para o lado do Procurar (o PADROES.md: com um campo de busca, ao lado dele)
     const selBt = lista.some(podeSel) ? `<button class="btn peq" data-a="lsel-comecar">${ic('list-checks', 'ic-s')}Selecionar</button>` : '';
     return { cab: selBt ? `<div class="lsum"><span>${plural(n, 'lançamento', 'lançamentos')}</span>${selBt}</div>` : '', pe: '' };
   }
