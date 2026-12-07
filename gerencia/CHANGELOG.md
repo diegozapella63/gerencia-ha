@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.149.1
+
+- **Agora**, no computador: com muitos avisos à direita, o **Fim do mês** deixava um vão grande embaixo dele. Agora o **Caixa** do mês vem logo embaixo, e o espaço que sobra fica no fim da coluna.
+
 ## 1.149.0
 
 - **Agora**: um cartão novo, **Fim de dezembro** (o mês de agora), logo depois do placar, diz como o mês vai fechar. Em verde, **Vai sobrar** e quanto; em vermelho, **Vai faltar** e quanto. Embaixo, o que entra e o que sai, em barras: o que já aconteceu cheio, o que ainda vem mais claro e o dia a dia previsto listrado.

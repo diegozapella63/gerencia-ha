@@ -314,6 +314,18 @@ class TestInicio(TelaMais):
         self.abrir(base(bancos=BANCOS, investimentos=INVS))
         self.assertEqual(self.conta("#fim-mes"), 0)
 
+    def test_1_149_1_sem_vao_embaixo_do_fim_do_mes(self):
+        # o dono, com o print do computador e muitos avisos à direita: "e esse espaço em branco aqui?"
+        self.pg.set_viewport_size({"width": 1440, "height": 900})
+        self.addCleanup(lambda: self.pg.set_viewport_size({"width": 390, "height": 844}))
+        for invs in ([], INVS):
+            self.abrir(base(bancos=BANCOS, investimentos=invs, lancamentos=LANC))
+            self.js("(document.querySelector('.ini-gb').style.minHeight = '2400px', true)")  # avisos bem compridos
+            vao = self.js("""(() => { const f = document.querySelector('#fim-mes').getBoundingClientRect();
+              const a = document.querySelector('.ini-ga'); if (!a.children.length) a.innerHTML = '<div class="card">x</div>';
+              return Math.round(a.firstElementChild.getBoundingClientRect().top - f.bottom); })()""")
+            self.assertLessEqual(vao, 20, f"o cartão seguinte logo embaixo do Fim do mês ({'só caixa' if not invs else 'com o placar'})")
+
     def test_1_148_o_caixa_logo_antes_dos_avisos(self):
         # o dono, com o print do Agora: "Caixa de dezembro deve aparecer acima dos avisos"
         self.abrir(base(bancos=BANCOS, investimentos=INVS, lancamentos=LANC))

@@ -1301,9 +1301,10 @@ button.side-brand.marca { display: block; width: 100%; }
   .stat-duo { margin: 0 0 16px; }
 
   /* Início: o placar com os números ao lado e, abaixo, dois grupos lado a lado */
-  .ini-g { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "p h" "f b" "a b"; gap: 0 40px; align-items: start; }
+  .ini-g { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "p h" "f b" "a b"; grid-template-rows: auto auto 1fr; gap: 0 40px; align-items: start; }
   .ini-g.so-caixa { grid-template-areas: "p b" "f b" "a b"; }
-  .ini-g > .fim-mes { grid-area: f; } /* 1.149.0: o Fim do mês embaixo do placar */
+  .ini-g > .fim-mes { grid-area: f; } /* 1.149.0: o Fim do mês embaixo do placar; 1.149.1: a última linha (1fr) fica com a
+     sobra dos avisos compridos, e não a do Fim do mês, que deixava um vão embaixo dele */
   .ini-g > .placar { grid-area: p; align-self: center; margin: 0 0 40px; }
   .ini-g > .hl { grid-area: h; align-self: center; margin: 0 0 40px; }
   .ini-ga { display: block; grid-area: a; min-width: 0; }
