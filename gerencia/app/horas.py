@@ -1,0 +1,234 @@
+"""Salário por hora (1.150.0; o dono: "criar um recurso de poder definir que o recebimento é por hora corrida, então eu vou
+ter um fixo que é salário, nas configs (bem parecido com o que fizemos na parte da luz) eu vou indicar quanto ganho por
+hora. E conforme eu for aumentando as horas, o valor do salário vai aumentando automaticamente"; "fazer isso ser ativado
+via parâmetro, eu poder associar a qual fixo se refere a este processo, a estimativa de horas padrão do mês, exemplo 200
+horas"; "a projeção financeira deve levar em médias as horas em dias úteis, então se em 10 dias eu apontei 75 horas, qual a
+média por dia e qual a previsão com base em dias úteis (tirando sábado e domingo) para o mês").
+
+As horas lançadas (d["horas"]: {id, data, horas, obs}) de um mês viram o salário do mês seguinte (o dono: as horas de
+novembro, o salário de dezembro). No mês de agora, a previsão é a média por dia útil já passado vezes os dias úteis do mês
+(sábado e domingo fora; feriado conta como dia útil); sem horas ainda, a estimativa do mês. O salário do mês seguinte fica
+com a previsão e o deste mês, com as horas do mês passado, enquanto não forem recebidos; o valor padrão do fixo fica com a
+estimativa (os meses mais à frente). A mesma conta do app.js (estadoHoras, aplicarHoras): os dois escrevem a mesma coisa."""
+
+import calendar
+import copy
+import re
+from datetime import date
+
+import calc
+
+MAX_HORAS = 744  # numa linha: até um mês inteiro (quem lança o total do mês)
+MAX_VALOR = 100000.0  # o valor da hora
+MAX_MES = 744.0  # a estimativa do mês
+MAX_LANCES = 5000
+MAX_OBS = 200
+ESTIMATIVA_PADRAO = 160
+MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
+OBS_RE = re.compile(r"(?:^| · )?Horas: .*$")
+_HM_RE = re.compile(r"(\d{1,3})\s*(?:h|:)\s*(\d{1,2})?\s*(?:min|m)?")
+_DATA_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def horas_de(v):
+    """As horas como a pessoa escreve: «6», «6,5», «7.5», «6:30», «6h30», «6h»; None fora de (0, 744]."""
+    if isinstance(v, bool) or v is None:
+        return None
+    if isinstance(v, (int, float)):
+        n = float(v)
+    else:
+        t = str(v).strip().lower().replace(" ", "")
+        m = _HM_RE.fullmatch(t)
+        if m:
+            mi = int(m.group(2) or 0)
+            if mi >= 60:
+                return None
+            n = int(m.group(1)) + mi / 60
+        else:
+            n = calc.num_br(t, None)
+            if n is None:
+                return None
+    n = calc._r2(n)
+    return n if 0 < n <= MAX_HORAS else None
+
+
+def fmt_h(h):
+    """«7,5», «172» (uma casa, sem o «,0»): o mesmo do fmtH do app.js."""
+    x = calc._r2(h)
+    x = int(x * 10 + 0.5) / 10 if x >= 0 else -int(-x * 10 + 0.5) / 10
+    t = f"{x:.1f}".replace(".", ",")
+    return t[:-2] if t.endswith(",0") else t
+
+
+def config(d):
+    a = d.get("ajustes") or {}
+    return {"ligado": a.get("hora_on") is True, "fixo": str(a.get("hora_fixo") or ""),
+            "valor": calc.num(a.get("hora_valor")), "estimativa": calc.num(a.get("hora_mes"), ESTIMATIVA_PADRAO)}
+
+
+def limpar_ajustes(aj):
+    """O que vale nos ajustes (o normalizar do server.py)."""
+    aj["hora_on"] = aj.get("hora_on") is True
+    aj["hora_fixo"] = str(aj.get("hora_fixo") or "")[:40] if isinstance(aj.get("hora_fixo"), str) else ""
+    v = aj.get("hora_valor")
+    aj["hora_valor"] = calc._r2(float(v)) if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= MAX_VALOR else 0
+    e = aj.get("hora_mes")
+    aj["hora_mes"] = calc._r2(float(e)) if isinstance(e, (int, float)) and not isinstance(e, bool) and 0 <= e <= MAX_MES else ESTIMATIVA_PADRAO
+
+
+def limpar_lances(lista):
+    """As linhas de horas que valem: o id, a data (AAAA-MM-DD), as horas e a observação; as últimas MAX_LANCES."""
+    out = []
+    for x in lista if isinstance(lista, list) else []:
+        if not isinstance(x, dict) or not _DATA_RE.match(str(x.get("data") or "")) or not calc.parse_data(x["data"]):
+            continue
+        h = horas_de(x.get("horas"))
+        if h is None or not isinstance(x.get("id"), str) or not x["id"]:
+            continue
+        o = {"id": x["id"][:40], "data": x["data"], "horas": h}
+        obs = " ".join(str(x.get("obs") or "").split())[:MAX_OBS]
+        if obs:
+            o["obs"] = obs
+        out.append(o)
+    return out[-MAX_LANCES:]
+
+
+def lances(d):
+    return [x for x in d.get("horas") or [] if isinstance(x, dict)]
+
+
+def do_mes(d, ym):
+    s = 0.0
+    for x in lances(d):
+        if str(x.get("data") or "")[:7] == ym:
+            s += calc.num(x.get("horas"))
+    return calc._r2(s)
+
+
+def uteis(a, m, ate):
+    """Os dias úteis (segunda a sexta) do dia 1 ao dia `ate` do mês."""
+    return sum(1 for dia in range(1, ate + 1) if date(a, m, dia).weekday() < 5)
+
+
+def mes_de(d, hoje):
+    """As horas do mês de hoje: lançadas, os dias úteis passados (hoje conta quando já tem horas lançadas), a média por dia
+    útil e a previsão do mês (a média vezes os dias úteis do mês; sem horas, a estimativa)."""
+    c = config(d)
+    ym, a, m = hoje.isoformat()[:7], hoje.year, hoje.month
+    total = uteis(a, m, calendar.monthrange(a, m)[1])
+    feitas = do_mes(d, ym)
+    hoje_tem = any(str(x.get("data") or "") == hoje.isoformat() for x in lances(d))
+    passados = uteis(a, m, hoje.day - 1) + (1 if hoje.weekday() < 5 and hoje_tem else 0)
+    if feitas > 0 and passados > 0:
+        media, previsao, fonte = calc._r2(feitas / passados), calc._r2(max(feitas, feitas / passados * total)), "media"
+    else:
+        media, previsao, fonte = 0.0, calc._r2(max(feitas, c["estimativa"])), "estimativa"
+    return {"mes": ym, "horas": feitas, "uteis": passados, "uteis_mes": total, "media": media, "previsao": previsao, "fonte": fonte}
+
+
+def _fixo(d, c):
+    return next((r for r in d.get("recorrencias", []) if isinstance(r, dict) and r.get("id") == c["fixo"] and r.get("tipo") == "receita"), None)
+
+
+def _entra(d, r, ym):
+    """O dia em que o salário daquele mês entra: o do lançamento, se já tem um (e não foi pulado), ou o dia do fixo."""
+    x = next((l for l in d.get("lancamentos", []) if isinstance(l, dict) and l.get("recorrencia") == r["id"]
+              and l.get("competencia") == ym and not l.get("pulado")), None)
+    if x and calc.parse_data(x.get("data")):
+        return str(x["data"])[:10]
+    return calc._data_mes(int(ym[:4]), int(ym[5:7]), r.get("dia")).isoformat()
+
+
+def estado(d, hoje=None):
+    """Tudo o que a tela e as ferramentas mostram: os ajustes, o fixo, o mês de agora, a previsão e os valores."""
+    hoje = hoje or date.today()
+    c = config(d)
+    r = _fixo(d, c)
+    me = mes_de(d, hoje)
+    ant = calc._ym_mais(me["mes"], -1)
+    h_ant, v = do_mes(d, ant), c["valor"]
+    return dict(c, **me, fixo_nome=str((r or {}).get("descricao") or ""), pronto=bool(c["ligado"] and r and v > 0),
+                para=calc._ym_mais(me["mes"], 1), entra=_entra(d, r, calc._ym_mais(me["mes"], 1)) if r else "", atual=calc._r2(me["horas"] * v), projetado=calc._r2(me["previsao"] * v),
+                anterior={"mes": ant, "horas": h_ant, "valor": calc._r2(h_ant * v)})
+
+
+def nome_mes(ym):
+    return MESES[int(ym[5:7]) - 1]
+
+
+def _dias(n):
+    return f"{n} dia útil" if n == 1 else f"{n} dias úteis"
+
+
+def obs_previsao(e):
+    """A linha que o salário do mês seguinte leva na observação (o «Energia: …» da conta de luz)."""
+    m = nome_mes(e["mes"])
+    if e["fonte"] == "media":
+        return (f"Horas: {m}, {fmt_h(e['horas'])} h em {_dias(e['uteis'])} ({fmt_h(e['media'])} h por dia) · "
+                f"previsão de {fmt_h(e['previsao'])} h em {_dias(e['uteis_mes'])}")
+    if e["horas"] > 0:
+        return f"Horas: {m}, {fmt_h(e['horas'])} h até agora · previsão de {fmt_h(e['previsao'])} h pela estimativa"
+    return f"Horas: {m}, previsão de {fmt_h(e['previsao'])} h pela estimativa"
+
+
+def obs_final(ym, h):
+    return f"Horas: {nome_mes(ym)}, {fmt_h(h)} h"
+
+
+def _materializar(r, ym, novo_id):
+    """O fixo daquele mês virando um lançamento (o materializar(ocorrencia(r, ym)) do app.js)."""
+    a, m = int(ym[:4]), int(ym[5:7])
+    o = {"id": novo_id, "tipo": "receita", "descricao": r.get("descricao", ""), "valor": calc.num(r.get("valor")),
+         "categoria": r.get("categoria", ""), "conta": r.get("conta", ""), "cartao": bool(r.get("cartao")),
+         "data": calc._data_mes(a, m, r.get("dia")).isoformat(), "pago": False, "obs": r.get("obs", ""),
+         "recorrencia": r["id"], "competencia": ym}
+    for k in ("aporte", "vinculo", "partes", "descontos"):
+        if r.get(k):
+            o[k] = copy.deepcopy(r[k])
+    return o
+
+
+def aplicar(d, hoje, novo_id):
+    """Põe as horas no salário: o deste mês (as horas do mês passado, se tem alguma) e o do mês seguinte (a previsão), os
+    dois enquanto não forem recebidos nem pulados; e o valor padrão do fixo, a estimativa vezes a hora. True se mudou.
+    novo_id(): o id de um lançamento novo."""
+    e = estado(d, hoje)
+    if not e["pronto"]:
+        return False
+    r = _fixo(d, e)
+    alvos = []
+    if e["anterior"]["horas"] > 0:
+        alvos.append((e["mes"], e["anterior"]["horas"], obs_final(e["anterior"]["mes"], e["anterior"]["horas"])))
+    alvos.append((e["para"], e["previsao"], obs_previsao(e)))
+    mudou = False
+    d.setdefault("lancamentos", [])
+    for ym, h, obs in alvos:
+        if not calc.ativa_em(r, ym):
+            continue
+        x = next((l for l in d["lancamentos"] if l.get("recorrencia") == r["id"] and l.get("competencia") == ym), None)
+        if x and (x.get("pago") or x.get("pulado")):
+            continue
+        if not x:
+            x = _materializar(r, ym, novo_id())
+            d["lancamentos"].append(x)
+            mudou = True
+        valor = calc._r2(h * e["valor"])
+        resto = OBS_RE.sub("", str(x.get("obs") or "")).strip(" ·")
+        novo_obs = (resto + " · " if resto else "") + obs
+        if x.get("valor") != valor or x.get("obs") != novo_obs:
+            x.update(valor=valor, obs=novo_obs)
+            mudou = True
+    padrao = calc._r2(e["estimativa"] * e["valor"])
+    if padrao > 0 and calc.num(r.get("valor")) != padrao:
+        r["valor"] = padrao
+        mudou = True
+    return mudou
+
+
+def travado(d, l, hoje=None):
+    """O lançamento é um mês ainda não recebido do fixo do salário por hora, deste mês em diante (o valor vem das horas;
+    o horaTravada do app.js)."""
+    e = config(d)
+    ym = str(l.get("competencia") or l.get("data") or "")[:7]
+    return bool(e["ligado"] and e["fixo"] and l.get("recorrencia") == e["fixo"] and l.get("tipo") == "receita"
+                and not l.get("pago") and ym >= (hoje or date.today()).isoformat()[:7])

@@ -35,6 +35,7 @@ import avisos  # noqa: E402
 import memoria_ia  # noqa: E402
 import pdfsenha  # noqa: E402
 import emails  # noqa: E402
+import horas  # noqa: E402
 import pdf  # noqa: E402
 import oportunidades  # noqa: E402
 import beneficios  # noqa: E402
@@ -44,7 +45,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.149.1"
+VERSAO = "1.150.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -90,7 +91,11 @@ AJUSTES_PADRAO = {"tema": "auto", "cor": "#62B5FF", "cor_dia": True, "corrigir":
                   "email": False, "email_de": [], "email_remetentes": [], "email_aviso": False, "email_para": [], "correria": False,
                   # Oportunidades de investimento (Mais › Invest): o que a pessoa quer (Avisar quando passar de: % do CDI,
                   # % ao ano, IPCA + %; None = não escolheu), as páginas de ofertas e o aviso no celular no horário
-                  "op_cdi": None, "op_pre": None, "op_ipca": None, "op_aviso": False, "op_para": [], "op_hora": "10:00", "op_dias": 1, "op_simular": 10000}
+                  "op_cdi": None, "op_pre": None, "op_ipca": None, "op_aviso": False, "op_para": [], "op_hora": "10:00", "op_dias": 1, "op_simular": 10000,
+                  # 1.150.0: O mês fecha (Mais › Configurações › Opções › Fluxo de caixa): no último dia, num dia fixo ou no
+                  # dia em que o salário entra (calc.fecha_cfg); e o Salário por hora (horas.py)
+                  "mes_fecha": "ultimo", "mes_dia": calc.FECHA_DIA_PADRAO, "mes_fixo": "",
+                  "hora_on": False, "hora_fixo": "", "hora_valor": 0, "hora_mes": horas.ESTIMATIVA_PADRAO}
 # 1.109.0 (o PADROES.md: "De início, o básico"): numa casa nova (sem o arquivo de dados ainda), o CronologIA, os Bens da
 # casa e as Dicas de economia começam desligados e se ligam nas Configurações; uma casa que já usava fica como estava
 DESLIGADOS_NA_NOVA = {"integracao": False, "bens": False, "dicas": False}
@@ -99,7 +104,7 @@ OP_FAIXA = {"op_cdi": (50.0, 300.0), "op_pre": (1.0, 60.0), "op_ipca": (0.0, 30.
 # Conferir sozinho: de quanto em quanto tempo os preços das assinaturas são conferidos de novo na página oficial
 DICAS_FREQ = {"semana": 7, "quinzena": 15, "mes": 30}
 HORA_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
-LISTAS = ("bancos", "investimentos", "historico", "lancamentos", "recorrencias", "categorias", "beneficios", "metas")
+LISTAS = ("bancos", "investimentos", "historico", "lancamentos", "recorrencias", "categorias", "beneficios", "metas", "horas")
 
 
 def log(*a):
@@ -127,6 +132,7 @@ def vazio():
         "categorias": calc.categorias_padrao(),
         "beneficios": [],  # Mais › Benefícios: salas VIP, créditos… ligados a um fixo ou a uma conta (calc.ciclo_beneficio)
         "metas": [],  # Mais › Benefícios › Oportunidades: o que falta para ganhar mais (calc.progresso_meta)
+        "horas": [],  # 1.150.0: as horas lançadas do Salário por hora (horas.py)
     }
 
 
@@ -196,6 +202,13 @@ def normalizar(d):
     aj["op_simular"] = round(float(sim), 2) if isinstance(sim, (int, float)) and not isinstance(sim, bool) and 100 <= sim <= 1e8 else 10000
     para = aj.get("op_para") if isinstance(aj.get("op_para"), list) else []
     aj["op_para"] = list(dict.fromkeys(p for p in para if isinstance(p, str) and avisos.PESSOA_RE.match(p)))[:20]
+    # 1.150.0: O mês fecha e o Salário por hora
+    aj["mes_fecha"] = aj.get("mes_fecha") if aj.get("mes_fecha") in calc.FECHA_MODOS else "ultimo"
+    md = aj.get("mes_dia")
+    aj["mes_dia"] = int(md) if isinstance(md, (int, float)) and not isinstance(md, bool) and 1 <= md <= 28 and md == int(md) else calc.FECHA_DIA_PADRAO
+    aj["mes_fixo"] = aj["mes_fixo"][:40] if isinstance(aj.get("mes_fixo"), str) else ""
+    horas.limpar_ajustes(aj)
+    base["horas"] = horas.limpar_lances(base["horas"])
     try:
         base["rev"] = int(base["rev"])
     except (TypeError, ValueError):
@@ -2568,6 +2581,18 @@ def energia_na_hora(agora=None):
         return True
 
 
+def horas_na_hora(hoje=None):
+    """1.150.0: põe as horas no salário (horas.aplicar) e grava, se mudou: a previsão muda com o dia útil que passa e, na
+    virada do mês, as horas do mês passado vão para o salário deste. True se gravou."""
+    with TRAVA:
+        d = ler()
+        if not horas.aplicar(d, hoje or date.today(), integracao.uid):
+            return False
+        d["rev"] = d["rev"] + 1  # a tela aberta vê pelo /api/rev
+        salvar(d, versao=False)
+        return True
+
+
 def energia_sem_erro():
     try:
         atualizar_energia()
@@ -4295,7 +4320,7 @@ TIPOS_MIME = {
     ".txt": "text/plain; charset=utf-8",
 }
 
-CAMPOS_USUARIO = ("bancos", "investimentos", "ajustes", "exemplo", "lancamentos", "recorrencias", "categorias", "beneficios", "metas")
+CAMPOS_USUARIO = ("bancos", "investimentos", "ajustes", "exemplo", "lancamentos", "recorrencias", "categorias", "beneficios", "metas", "horas")
 
 
 # share/gerencia/integracao.json: o mesmo começo em todos os apps da família (app, nome, versao, gravado_em com o fuso)
@@ -4340,7 +4365,12 @@ def correria_conversa(d=None):
 
 
 def correria_estado(d):
-    return correria_ligada(d), correria_conversa(d)
+    return correria_ligada(d), correria_conversa(d), horas_no_novo(d)
+
+
+def horas_no_novo(d):
+    """1.150.0: com o Salário por hora ligado e pronto, as Horas entram no Adicionar do CorrerIA."""
+    return horas.estado(d)["pronto"]
 
 
 # 1.121.0 (o dono, no CorrerIA: "do lado do tela cheia quero um adicionar… ele deveria abrir a tela do próprio app"): o
@@ -4358,6 +4388,7 @@ NOVOS = [{"tipo": "despesa", "nome": "Despesa", "ic": "receipt"}, {"tipo": "rece
          {"tipo": "aporte", "nome": "Aporte", "ic": "piggy-bank"}, {"tipo": "investimento", "nome": "Investimento", "ic": "trending-up"},
          {"tipo": "fixo", "nome": "Fixo", "ic": "repeat"}, {"tipo": "banco", "nome": "Banco", "ic": "landmark"},
          {"tipo": "beneficio", "nome": "Benefício", "ic": "gift"}, {"tipo": "oportunidade", "nome": "Oportunidade", "ic": "target"}]
+NOVO_HORAS = {"tipo": "horas", "nome": "Horas trabalhadas", "ic": "clock"}  # 1.150.0: só com o Salário por hora ligado
 
 
 def _tela_ler():
@@ -4399,7 +4430,7 @@ def anotar_tela(cabecalhos):
 
 def publicar_correria(d=None):
     d = d or ler()
-    extra = {"ferramentas": "/api/integracao/ferramentas", "novos": [dict(n) for n in NOVOS]}
+    extra = {"ferramentas": "/api/integracao/ferramentas", "novos": [dict(n) for n in NOVOS] + ([dict(NOVO_HORAS)] if horas_no_novo(d) else [])}
     if TELA["v"]:
         extra["tela"] = TELA["v"]
     # 1.102.1 (o dono: "Pq o preço kWh tá aqui [no CorrerIA]? Tem que estar no gerencia"): o preço do kWh da Conta de luz vai no
@@ -4547,6 +4578,7 @@ def usar_ferramenta(corpo):
         return {"texto": texto}
     with TRAVA:
         d = ler()
+        antes = correria_estado(d)
         args = corpo.get("argumentos")
         em_moeda = nome == "lancar" and isinstance(args, dict) and cambio.moeda(args.get("moeda")) in cambio.MOEDAS
         texto, mudou = ferramentas.chamar(nome, args, d, bens=bens_estado(d) if nome in ("resumo", "investimentos") else None,
@@ -4557,6 +4589,8 @@ def usar_ferramenta(corpo):
             d["rev"] = d["rev"] + 1
             salvar(d)
     CORRERIA_USO["ultimo"] = {"app": cliente, "em": agora_iso(), "nome": nome}
+    if mudou and correria_estado(d) != antes:  # 1.150.0: o Salário por hora ligado pela conversa põe as Horas no Adicionar do CorrerIA
+        publicar_correria(d)
     if mudou and nome in ("novo_investimento", "atualizar_investimento") and _brapi_ler().get("token") and cotacoes.papeis(d):
         threading.Thread(target=cotacoes_sem_erro, daemon=True).start()  # 1.99.0: o papel novo já fica com o valor do dia
     if mudou:
@@ -5092,6 +5126,8 @@ class Handler(BaseHTTPRequestHandler):
                 atual["historico"] = corpo["historico"]
             d = normalizar(atual)
             d["rev"] = atual["rev"] + 1
+            if corpo.get("zerar") is not True:
+                horas.aplicar(d, date.today(), integracao.uid)  # 1.150.0: o salário pelas horas (a tela já faz o mesmo)
             if corpo.get("zerar") is True:
                 # 1.82.1, Começar do zero: a cópia de antes fica em Versões anteriores na hora (antes, só se a última
                 # tivesse mais de 10 minutos: o que mudou nesse meio tempo se perdia)
@@ -5654,6 +5690,8 @@ def rotina():
                 d = atualizar_indices()
             if energia_na_hora():  # 1.101.0: a conta de luz pelo consumo
                 energia_sem_erro()
+            if horas_na_hora():  # 1.150.0: o salário por hora acompanha o dia útil que passa e o mês que vira
+                d = ler()
             if cotacoes_na_hora():  # 1.99.0: as cotações da B3
                 atualizar_cotacoes()
                 d = ler()

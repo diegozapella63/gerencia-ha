@@ -617,7 +617,7 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .sai { color: var(--sai); }
 .mes-nav { display: flex; align-items: center; gap: 4px; margin: 0 -6px 12px; }
 .mes-nome { flex: 1; text-align: center; font: 600 22px/1.1 var(--font-d); }
-.mes-nome small { display: block; font: 500 12px var(--font); color: var(--accent-text); text-transform: none; margin-top: 2px; }
+.mes-nome small { display: block; flex-basis: 100%; font: 500 12px var(--font); color: var(--accent-text); text-transform: none; margin-top: 2px; }
 .cx-resumo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--card); border: 1px solid var(--line); border-radius: 18px; margin-bottom: 12px; }
 .cx-resumo > div { padding: 12px 12px 11px; min-width: 0; }
 .cx-resumo > div + div { border-left: 1px solid var(--line); }
@@ -2144,3 +2144,40 @@ header.cab::after {
 
 /* 1.130.3: o ‹ Mais de uma tela que fica na barra lateral (o Relatório) só no celular */
 @media (min-width: 1000px) { .uplink.na-lateral { display: none; } }
+
+/* 1.150.0: O mês fecha (Configurações › Opções › Fluxo de caixa) e de que dia a que dia vai o mês do caixa */
+.comp-campo { margin-top: 14px; }
+.comp-campo > .linha-sw.sem-sw { margin-bottom: 10px; }
+.comp-seg { margin: 0; }
+.comp-seg button { min-width: 0; }
+.comp-ex { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; font-size: 14px; color: var(--muted); line-height: 1.4; }
+.comp-ex > .ic-s { flex: none; margin-top: 2px; color: var(--accent-text); }
+.comp-ex b { color: var(--text); font-weight: 600; }
+.sub-box > .comp-ex:first-child { margin-top: 0; }
+.comp-faixa { display: block; font: 500 12px var(--font); color: var(--muted); letter-spacing: 0; text-transform: none; margin-top: 2px; }
+
+/* 1.150.0: Salário por hora. No Agora, o cartão das horas do mês na cor do que entra: a previsão grande, quanto dá no
+   salário, a barra do que já foi lançado e os números; a janela Lançar horas com a prévia de como o mês fica. */
+.hr-card { --hc: var(--entra); position: relative; overflow: hidden; background-color: var(--card);
+  background-image: linear-gradient(160deg, color-mix(in srgb, var(--hc) 16%, var(--card)) 0%, var(--card) 70%);
+  border-color: color-mix(in srgb, var(--hc) 38%, var(--line)); }
+.hr-card .hr-rv { color: var(--hc); font: 700 21px/1 var(--font-d); white-space: nowrap; }
+.hr-card:not(.fechada) .hr-rv { display: none; }
+.hr-hero { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 2px 0 14px; }
+.hr-k { font: 600 13px/1.2 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--hc); }
+.hr-v { font: 700 clamp(38px, 11vw, 50px)/1.02 var(--font-d); color: var(--hc); font-variant-numeric: tabular-nums; }
+.hr-q { font-size: 14px; color: var(--muted); }
+.hr-q b { color: var(--text); font-weight: 600; }
+.hr-trilho { --bc: var(--hc); }
+.hr-bk { display: flex; justify-content: space-between; gap: 10px; margin: 6px 0 14px; font-size: 13px; color: var(--muted); }
+.hr-nums { margin-bottom: 14px; }
+.hr-nums b { font-variant-numeric: tabular-nums; }
+.hr-bts { margin-top: 2px; }
+.hr-pref input { font-variant-numeric: tabular-nums; }
+.hr-prev { margin-top: 4px; }
+.hv-nav { margin: 0 0 12px; }
+.hv-lista { display: flex; flex-direction: column; }
+.hv-lista > .op + .op { border-top: 1px solid var(--line); }
+.hr-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.hr-2 .campo { min-width: 0; margin: 0; }
+.hr-2 .pref input { min-width: 0; width: 100%; }

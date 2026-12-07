@@ -1477,17 +1477,20 @@ class TestOpcoes(TelaSistema):
     def test_as_tres_chaves_comecam_ligadas_com_o_que_fazem(self):
         self.abrir(self.casa(), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})
         self.assertEqual(self.textos("#app .mais-painel .linha-sw b"), ["Dicas de economia", "Conferir sozinho", "Avisar no celular",
-                                                                      "Prever o dia a dia", "Corrigir valores pelo rendimento", "Atualizar sozinho", "Avisar no celular"])
+                                                                      "Prever o dia a dia", "O mês fecha", "Salário por hora", "Corrigir valores pelo rendimento",
+                                                                      "Atualizar sozinho", "Avisar no celular"])  # 1.150.0: O mês fecha e o Salário por hora
         self.assertEqual(self.textos_opcoes(), [
             "Na Agora, planos anuais mais baratos e categorias acima da média.",
             "Uma assinatura nova é conferida logo, sem esperar o Conferir agora.",
             "Avisa quando aparece uma dica nova.",  # 1.107.0: o que faz, sem «Ligado» nem «Desligado»
             "Os próximos meses somam a média do dia a dia, R$ 617 por mês, além dos fixos, das parcelas e das faturas.",  # (450 + 500 + 900) / 3
+            "O Caixa, o Fluxo e o Fim do mês contam o mês até esse dia.",
+            "Um recebimento fixo vem das horas que você lança.",
             "Estima o valor de hoje desde o último informado. Renda variável não muda.",
             "Busca os índices (CDI, Selic, IPCA e TR) no Banco Central a cada 12 horas.",  # 1.127.1: nas Opções
             "As oportunidades que passam, no horário."])
         self.assertEqual(self.js("[...document.querySelectorAll('#app .mais-painel .sw')].map(b => b.getAttribute('aria-checked'))"),
-                         ["true", "true", "false", "true", "true", "false", "false"])
+                         ["true", "true", "false", "true", "false", "true", "false", "false"])
 
     def test_com_a_ia_desligada_as_dicas_explicam_que_planos_anuais_precisam_dela(self):
         self.abrir(self.casa(ia=False), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})

@@ -193,7 +193,7 @@ class TestTiposDaTela(unittest.TestCase):
         with open(os.path.join(os.path.dirname(S.__file__), "www", "app.js"), encoding="utf-8") as f:
             fonte = f.read()
         bloco = fonte.split("const NOVOS = {", 1)[1].split("\n};", 1)[0]
-        self.assertEqual(re.findall(r"^  ([a-z_]+): \[", bloco, re.M), [n["tipo"] for n in S.NOVOS])
+        self.assertEqual(re.findall(r"^  ([a-z_]+): \[", bloco, re.M), [n["tipo"] for n in S.NOVOS] + [S.NOVO_HORAS["tipo"]])
 
 
 if __name__ == "__main__":

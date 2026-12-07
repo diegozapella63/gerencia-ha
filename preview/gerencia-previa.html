@@ -623,7 +623,7 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .sai { color: var(--sai); }
 .mes-nav { display: flex; align-items: center; gap: 4px; margin: 0 -6px 12px; }
 .mes-nome { flex: 1; text-align: center; font: 600 22px/1.1 var(--font-d); }
-.mes-nome small { display: block; font: 500 12px var(--font); color: var(--accent-text); text-transform: none; margin-top: 2px; }
+.mes-nome small { display: block; flex-basis: 100%; font: 500 12px var(--font); color: var(--accent-text); text-transform: none; margin-top: 2px; }
 .cx-resumo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--card); border: 1px solid var(--line); border-radius: 18px; margin-bottom: 12px; }
 .cx-resumo > div { padding: 12px 12px 11px; min-width: 0; }
 .cx-resumo > div + div { border-left: 1px solid var(--line); }
@@ -2151,6 +2151,43 @@ header.cab::after {
 /* 1.130.3: o ‹ Mais de uma tela que fica na barra lateral (o Relatório) só no celular */
 @media (min-width: 1000px) { .uplink.na-lateral { display: none; } }
 
+/* 1.150.0: O mês fecha (Configurações › Opções › Fluxo de caixa) e de que dia a que dia vai o mês do caixa */
+.comp-campo { margin-top: 14px; }
+.comp-campo > .linha-sw.sem-sw { margin-bottom: 10px; }
+.comp-seg { margin: 0; }
+.comp-seg button { min-width: 0; }
+.comp-ex { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; font-size: 14px; color: var(--muted); line-height: 1.4; }
+.comp-ex > .ic-s { flex: none; margin-top: 2px; color: var(--accent-text); }
+.comp-ex b { color: var(--text); font-weight: 600; }
+.sub-box > .comp-ex:first-child { margin-top: 0; }
+.comp-faixa { display: block; font: 500 12px var(--font); color: var(--muted); letter-spacing: 0; text-transform: none; margin-top: 2px; }
+
+/* 1.150.0: Salário por hora. No Agora, o cartão das horas do mês na cor do que entra: a previsão grande, quanto dá no
+   salário, a barra do que já foi lançado e os números; a janela Lançar horas com a prévia de como o mês fica. */
+.hr-card { --hc: var(--entra); position: relative; overflow: hidden; background-color: var(--card);
+  background-image: linear-gradient(160deg, color-mix(in srgb, var(--hc) 16%, var(--card)) 0%, var(--card) 70%);
+  border-color: color-mix(in srgb, var(--hc) 38%, var(--line)); }
+.hr-card .hr-rv { color: var(--hc); font: 700 21px/1 var(--font-d); white-space: nowrap; }
+.hr-card:not(.fechada) .hr-rv { display: none; }
+.hr-hero { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 2px 0 14px; }
+.hr-k { font: 600 13px/1.2 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--hc); }
+.hr-v { font: 700 clamp(38px, 11vw, 50px)/1.02 var(--font-d); color: var(--hc); font-variant-numeric: tabular-nums; }
+.hr-q { font-size: 14px; color: var(--muted); }
+.hr-q b { color: var(--text); font-weight: 600; }
+.hr-trilho { --bc: var(--hc); }
+.hr-bk { display: flex; justify-content: space-between; gap: 10px; margin: 6px 0 14px; font-size: 13px; color: var(--muted); }
+.hr-nums { margin-bottom: 14px; }
+.hr-nums b { font-variant-numeric: tabular-nums; }
+.hr-bts { margin-top: 2px; }
+.hr-pref input { font-variant-numeric: tabular-nums; }
+.hr-prev { margin-top: 4px; }
+.hv-nav { margin: 0 0 12px; }
+.hv-lista { display: flex; flex-direction: column; }
+.hv-lista > .op + .op { border-top: 1px solid var(--line); }
+.hr-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.hr-2 .campo { min-width: 0; margin: 0; }
+.hr-2 .pref input { min-width: 0; width: 100%; }
+
 </style>
 <main id="app" aria-live="polite"></main>
 <nav id="nav" aria-label="Menu principal"><div class="in"></div></nav>
@@ -3286,7 +3323,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.149.1';
+const VERSAO = '1.150.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -3365,7 +3402,8 @@ function taxaBem(k) {
 
 const INDICES_PADRAO = { cdi: 13.65, selic: 13.75, ipca: 4.58, tr: 0.17, auto: true, fonte: 'padrao', atualizado_em: null, datas: {}, erro: null };
 const AJUSTES_PADRAO = { tema: 'auto', cor: '#62B5FF', cor_dia: true, corrigir: true, sensores: false, sensores_v: 2, ia_entidade: '', ia_fotos: '', ia_pesquisa: '', voz_motor: '', bens: true, bens_taxas: {}, dicas_fora: [], integracao: true, ia: true, dicas: true, prever_dia: true,
-  op_cdi: null, op_pre: null, op_ipca: null, op_aviso: false, op_para: [], op_hora: '10:00', op_dias: 1, op_simular: 10000 };
+  op_cdi: null, op_pre: null, op_ipca: null, op_aviso: false, op_para: [], op_hora: '10:00', op_dias: 1, op_simular: 10000,
+  mes_fecha: 'ultimo', mes_dia: 10, mes_fixo: '', hora_on: false, hora_fixo: '', hora_valor: 0, hora_mes: 160 };
 
 /* ------------------------------------------------------------------ util */
 const $ = (s, el = document) => el.querySelector(s);
@@ -3654,6 +3692,7 @@ function normalizar(d) {
     investimentos: Array.isArray(d.investimentos) ? d.investimentos : [],
     beneficios: lista(d.beneficios),
     metas: lista(d.metas),
+    horas: lista(d.horas),
     indices: Object.assign({}, INDICES_PADRAO, d.indices || {}),
     ajustes: Object.assign({}, AJUSTES_PADRAO, d.ajustes || {}),
     historico: Array.isArray(d.historico) ? d.historico : [],
@@ -3918,7 +3957,7 @@ function apiDemo() {
     },  // a conta é do servidor: na prévia, o cartão fica sem a linha
     async save(c) {
       if (c.rev !== d.rev) { const e = new Error('conflito'); e.conflito = true; e.d = clone(d); throw e; }
-      for (const k of ['bancos', 'investimentos', 'ajustes', 'exemplo', 'lancamentos', 'recorrencias', 'categorias', 'beneficios', 'metas']) if (k in c) d[k] = c[k];
+      for (const k of ['bancos', 'investimentos', 'ajustes', 'exemplo', 'lancamentos', 'recorrencias', 'categorias', 'beneficios', 'metas', 'horas']) if (k in c) d[k] = c[k];
       if (c.substituir_historico) d.historico = c.historico || [];
       d.rev++; registrarHistorico(d); return clone(d);
     },
@@ -4125,7 +4164,7 @@ const api = DEMO ? apiDemo() : apiServidor;
 let fila = Promise.resolve();
 /* Desfazer um Apagar: o que a ação tirou volta para o mesmo lugar, o que ela mudou volta como era e o que ela criou
    (a linha que pula um mês de um fixo) sai. O que outro aparelho mudou depois fica. */
-const LISTAS_DESFAZER = ['lancamentos', 'recorrencias', 'investimentos', 'bancos', 'beneficios', 'metas', 'categorias'];
+const LISTAS_DESFAZER = ['lancamentos', 'recorrencias', 'investimentos', 'bancos', 'beneficios', 'metas', 'categorias', 'horas'];
 const fotografia = d => Object.fromEntries(LISTAS_DESFAZER.map(k => [k, clone(d[k] || [])]));
 function desfazerPara(d, antes, depois) {
   const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -4148,8 +4187,9 @@ function persistir(mut, ok, desfazer) {
     const novo = clone(S.d);
     const antes = desfazer ? fotografia(S.d) : null;
     mut(novo);
+    if (!novo._zerar) aplicarHoras(novo);  // 1.150.0: as horas no salário (o servidor faz o mesmo ao gravar)
     const corpo = { rev: novo.rev, bancos: novo.bancos, investimentos: novo.investimentos, ajustes: novo.ajustes, exemplo: novo.exemplo,
-      lancamentos: novo.lancamentos, recorrencias: novo.recorrencias, categorias: novo.categorias, beneficios: novo.beneficios, metas: novo.metas };
+      lancamentos: novo.lancamentos, recorrencias: novo.recorrencias, categorias: novo.categorias, beneficios: novo.beneficios, metas: novo.metas, horas: novo.horas };
     if (novo._hist) { corpo.substituir_historico = true; corpo.historico = novo._hist; }
     if (novo._zerar) corpo.zerar = true;  // Começar do zero: uma cópia em Versões anteriores antes, sem esperar os 10 minutos
     try {
@@ -4427,10 +4467,10 @@ function telaInicio() {
   // fecham, no fim da linha fina, à direita, antes deles; já com um (data-min)
   html += '<div class="dobrar-linha agora-dobrar"><button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" data-min="1" hidden></button></div>';
   if (!d.investimentos.length) {
-    const r = resumoMes(ymHoje());
+    const r = resumoMes(compHoje());
     html += placar({ cab: 'Saldo em caixa', data: fData(h), valor: numf(saldoCaixa(), 0), rotulo: `Saldo em caixa de ${brl(saldoCaixa(), 0)}`,
       cols: [['Entrou', brl(r.entrou, 0), 'ent'], ['Saiu', brl(r.saiu, 0), 'sai'], ['Sobrou', brl(r.sobra, 0), true]] });
-    return html.replace('<section class="placar', '<div class="ini-g so-caixa"><section class="placar') + `${cardFimDoMes()}<div class="ini-ga">${cardDicas()}</div><div class="ini-gb">${avisosInicio(h)}</div></div>`;
+    return html.replace('<section class="placar', '<div class="ini-g so-caixa"><section class="placar') + `${cardFimDoMes()}<div class="ini-ga">${cardHoras()}${cardDicas()}</div><div class="ini-gb">${avisosInicio(h)}</div></div>`;
   }
 
   // o patrimônio é só o seu: investimentos seus e, com o InventarIA, os bens da casa (o dinheiro de terceiros fica de fora)
@@ -4489,7 +4529,7 @@ function telaInicio() {
     <div class="hl-v">${apM ? `Com aporte de ${brl(apM, 0)} por mês` : 'Sem novos aportes'}</div></div><div class="hl-n">${brl(pr[12].valor, 0)}<small>+${brl(ganho, 0)}</small></div></button>`);
   // 1.148.0 (o dono, com o print do Agora: "Caixa de dezembro deve aparecer acima dos avisos"): no celular, o Caixa do mês
   // (e as Dicas) logo antes dos Avisos, depois dos destaques; no computador, a grade põe cada um no seu lugar (ini-g)
-  html += `<div class="hl">${rows.join('')}</div><div class="ini-ga">${temCaixa() ? cardCaixaInicio() + cardDicas() : ''}</div><div class="ini-gb">`;
+  html += `<div class="hl">${rows.join('')}</div><div class="ini-ga">${cardHoras()}${temCaixa() ? cardCaixaInicio() + cardDicas() : ''}</div><div class="ini-gb">`;
 
   // o dinheiro de terceiros fica no Invest (filtro Terceiros), fora do Início (desde a 1.47.0)
 
@@ -4532,7 +4572,7 @@ function avisoIndices(I, h) {
 function pedirPrevisao() {
   if (S.previsaoRev === S.d.rev) return;
   S.previsaoRev = S.d.rev;
-  api.previsao().then(p => { S.previsao = p && p.mes === ymHoje() ? p : null; if (S.ui.tab === 'inicio' && !FOLHA) render(); }).catch(() => { S.previsao = null; });
+  api.previsao().then(p => { S.previsao = p && p.mes === compHoje() ? p : null; if (S.ui.tab === 'inicio' && !FOLHA) render(); }).catch(() => { S.previsao = null; });
 }
 function linhaPrevisao() {
   const p = S.previsao;
@@ -4543,7 +4583,7 @@ function linhaPrevisao() {
 // 1.149.0 (o dono: "Criar um card bonito com a previsão para o final do mês, se sobrar dinheiro uma cor, se faltar outra, para
 // que fique bem evidente no agora se estou indo bem ou não para o mês atual"): o que entra no mês menos o que sai, pela data do
 // caixa, e menos o dia a dia que ainda deve vir (o dia_a_dia do calc.previsao_mes, pedido ao servidor); a conta do calc.fim_do_mes
-function fimDoMes(ym = ymHoje()) {
+function fimDoMes(ym = compHoje()) {
   const r = resumoMes(ym), p = S.previsao && S.previsao.mes === ym ? S.previsao : null;
   const dia = p ? Math.max(0, +p.dia_a_dia || 0) : 0, ent = r.entrou + r.aEntrar, sai = r.saiu + r.aSair;
   return Object.assign({}, r, { ent, sai, dia, res: round2(ent - sai - dia) });
@@ -4551,12 +4591,14 @@ function fimDoMes(ym = ymHoje()) {
 function cardFimDoMes() {
   if (!temCaixa()) return '';
   pedirPrevisao();
-  const ym = ymHoje(), f = fimDoMes(ym), h = hoje();
+  const ym = compHoje(), f = fimDoMes(ym), h = hoje();
   if (!f.ent && !f.sai && !f.dia) return '';
   const r0 = Math.round(f.res), cls = r0 < 0 ? 'falta' : 'sobra';
   const diz = r0 > 0 ? 'Vai sobrar' : r0 < 0 ? 'Vai faltar' : 'Fecha no zero', valor = brl(Math.abs(f.res), 0);
-  const dias = new Date(h.getFullYear(), h.getMonth() + 1, 0).getDate() - h.getDate();
-  const quando = dias > 1 ? `Faltam ${dias} dias` : dias === 1 ? 'Falta 1 dia' : 'Último dia do mês';
+  // 1.150.0: com O mês fecha, o mês acaba no dia escolhido (ou no salário)
+  const dias = Math.max(0, diasEntre(h, pData(fimComp(ym))));
+  const quando = (dias > 1 ? `Faltam ${dias} dias` : dias === 1 ? 'Falta 1 dia' : 'Último dia do mês')
+    + (compOn() ? ` · fecha em ${diaMes(fimComp(ym))}${fechaCfg().modo === 'salario' ? ', com o salário' : ''}` : '');
   const escala = Math.max(f.ent, f.sai + f.dia, 1), w = v => `${(Math.max(0, v) / escala * 100).toFixed(2)}%`;
   const partes = l => l.filter(x => x[0] > 0.004).map(x => `${brl(x[0], 0)} ${x[1]}`).join(' · ');
   const linha = (k, nome, total, barras, txt) => `<div class="fim-b ${k}"><div class="fim-bk"><span>${nome}</span><b>${brl(total, 0)}</b></div>
@@ -4570,16 +4612,17 @@ function cardFimDoMes() {
       partes([[f.saiu, 'já saiu'], [f.aSair, 'a pagar'], [f.dia, 'do dia a dia']]))}</div>`;
 }
 function cardCaixaInicio() {
-  const ym = ymHoje();
+  const ym = compHoje();
   pedirPrevisao();
-  return `<div class="card cx-card"><div class="rot">${rotIc('fluxo')}<span class="rot-t">Caixa de ${MESES_LONGOS[+ym.slice(5) - 1]}</span></div>${resumoCaixaHTML(ym)}${linhaPrevisao()}
-    <button class="cx-card-pe" data-a="tab" data-v="caixa"><span>Saldo hoje <b>${brl(saldoCaixa(), 0)}</b> · fim do mês <b>${brl(saldoPrevisto(ym), 0)}</b></span>${ic('chev', 'chev')}</button></div>`;
+  const faixa = compOn() ? `<small class="comp-faixa">${faixaComp(ym)}</small>` : '';
+  return `<div class="card cx-card"><div class="rot">${rotIc('fluxo')}<span class="rot-t">Caixa de ${MESES_LONGOS[+ym.slice(5) - 1]}${faixa}</span></div>${resumoCaixaHTML(ym)}${linhaPrevisao()}
+    <button class="cx-card-pe" data-a="tab" data-v="caixa"><span>Saldo hoje <b>${brl(saldoCaixa(), 0)}</b> · ${compOn() ? 'em ' + diaMes(fimComp(ym)) : 'fim do mês'} <b>${brl(saldoPrevisto(ym), 0)}</b></span>${ic('chev', 'chev')}</button></div>`;
 }
 function avisosCaixa(h) {
   const av = avisosEmail();
   if (!temCaixa()) return av;
   const hj = iso(h);
-  const pend = lancamentosEntre(addYm(ymHoje(), -2), addYm(ymHoje(), 1)).filter(l => !l.pago && !l.ajuste && !ehRec(l) && !l.vinculo && !l.desconto);
+  const pend = lancamentosEntre(addYm(compHoje(), -2), addYm(compHoje(), 1)).filter(l => !l.pago && !l.ajuste && !ehRec(l) && !l.vinculo && !l.desconto);
   const nomes = l => l.cartao && contaDe(l.conta)?.cartao ? 'Fatura ' + nomeConta(contaDe(l.conta)) : l.descricao;
   const agrupar = lista => { const m = new Map(); for (const l of lista) { const k = nomes(l); m.set(k, (m.get(k) || 0) + (+l.valor || 0)); } return m; };
   const atras = agrupar(pend.filter(l => l.dc < hj));
@@ -5059,10 +5102,53 @@ function dataNoMes(ym, dia) {
   return `${ym}-${String(Math.min(Math.max(1, +dia || 1), ult)).padStart(2, '0')}`;
 }
 const somaMeses = (data, n) => dataNoMes(addYm(ymDe(data), n), +String(data).slice(8, 10));
+const somaDia = (s, n) => { const x = pData(s); x.setDate(x.getDate() + n); return iso(x); };
 
 // memória por versão dos dados (recalcula só quando S.d muda)
 let MEMO = { d: null };
 function memo(k, fn) { if (MEMO.d !== S.d) MEMO = { d: S.d }; if (!(k in MEMO)) MEMO[k] = fn(); return MEMO[k]; }
+
+/* 1.150.0 (o dono: "meu salario é do mes, então novembro eu recebo dia 10 de dezembro, mas a fatura do dia 03 de dezembro
+   ainda cai na competencia de novembro"): O mês fecha (Configurações › Opções › Fluxo de caixa) no último dia, num dia fixo
+   ou no dia em que o salário entra. Com o dia 10, «novembro» vai de 11/11 a 10/12. O mês tem o nome de onde fica a maior
+   parte dele: fechando até o dia 15, o mês em que começa; depois, o em que termina. As mesmas contas do calc.fecha_cfg,
+   fim_comp, ini_comp e comp_ym. Sem escolha, o mês do calendário, como sempre. */
+const FECHA_DIA_PADRAO = 10;
+function fechaCfg() {
+  return memo('fecha', () => {
+    const a = S.d.ajustes;
+    if (a.mes_fecha === 'dia') { const d = a.mes_dia; return { modo: 'dia', dia: Number.isInteger(d) && d >= 1 && d <= 28 ? d : FECHA_DIA_PADRAO }; }
+    if (a.mes_fecha === 'salario') {
+      const r = S.d.recorrencias.find(x => x.id === a.mes_fixo && x.tipo === 'receita');
+      if (r) return { modo: 'salario', dia: Math.max(1, Math.min(31, Math.trunc(+r.dia) || 1)), r };
+    }
+    return { modo: 'ultimo', dia: 31 };
+  });
+}
+const compOn = () => fechaCfg().modo !== 'ultimo';
+function fimComp(ym) {
+  return memo('fc:' + ym, () => {
+    const c = fechaCfg();
+    if (c.modo === 'ultimo') return dataNoMes(ym, 31);
+    const k = c.dia <= 15 ? addYm(ym, 1) : ym;
+    if (c.modo === 'salario') {
+      const x = S.d.lancamentos.find(l => l.recorrencia === c.r.id && l.competencia === k && !l.pulado);
+      if (x && pData(x.data)) return String(x.data).slice(0, 10);
+    }
+    return dataNoMes(k, c.dia);
+  });
+}
+const iniComp = ym => somaDia(fimComp(addYm(ym, -1)), 1);
+// o mês do caixa (AAAA-MM) de uma data AAAA-MM-DD
+function compYm(dt) {
+  const ym = ymDe(dt);
+  if (!compOn()) return ym;
+  for (const k of [addYm(ym, -1), ym]) if (dt <= fimComp(k)) return k;
+  return addYm(ym, 1);
+}
+const compHoje = () => compYm(iso(hoje()));
+const diaMes = s => `${+s.slice(8, 10)}/${+s.slice(5, 7)}`;
+const faixaComp = ym => `${diaMes(iniComp(ym))} a ${diaMes(fimComp(ym))}`;
 
 function contas() {
   return memo('contas', () => {
@@ -5200,14 +5286,15 @@ function lancamentosEntre(ymIni, ymFim) {
     const out = [];
     for (const l of S.d.lancamentos) {
       if (l.pulado) continue;
-      const dc = dataCaixa(l), ym = ymDe(dc);
+      const dc = dataCaixa(l), ym = compYm(dc);
       if (ym >= ymIni && ym <= ymFim) out.push(Object.assign({ dc }, l));
     }
     const f = feitos();
-    for (let ym = addYm(ymIni, -2); ym <= ymFim; ym = addYm(ym, 1)) {
+    // 1.150.0: com O mês fecha, o fixo do mês seguinte pode cair neste (o salário de 10/12 em novembro)
+    for (let ym = addYm(ymIni, -2), ate = addYm(ymFim, 1); ym <= ate; ym = addYm(ym, 1)) {
       for (const r of S.d.recorrencias) {
         if (!ativaEm(r, ym) || f.has(r.id + '|' + ym)) continue;
-        const o = ocorrencia(r, ym), y = ymDe(o.dc);
+        const o = ocorrencia(r, ym), y = compYm(o.dc);
         if (y >= ymIni && y <= ymFim) out.push(o);
       }
     }
@@ -5217,11 +5304,14 @@ function lancamentosEntre(ymIni, ymFim) {
 // Lançamentos pela data da compra (para as categorias)
 function lancamentosCompetencia(ym) {
   return memo('c:' + ym, () => {
-    const out = S.d.lancamentos.filter(l => !l.pulado && ymDe(l.data) === ym).map(l => Object.assign({ dc: dataCaixa(l) }, l));
+    const out = S.d.lancamentos.filter(l => !l.pulado && compYm(String(l.data || '').slice(0, 10)) === ym).map(l => Object.assign({ dc: dataCaixa(l) }, l));
     const f = feitos();
-    for (const r of S.d.recorrencias) {
-      if (!ativaEm(r, ym) || f.has(r.id + '|' + ym)) continue;
-      out.push(ocorrencia(r, ym));
+    for (const y of compOn() ? [addYm(ym, -1), ym, addYm(ym, 1)] : [ym]) {
+      for (const r of S.d.recorrencias) {
+        if (!ativaEm(r, y) || f.has(r.id + '|' + y)) continue;
+        const o = ocorrencia(r, y);
+        if (compYm(o.data) === ym) out.push(o);
+      }
     }
     return comDescontos(out);
   });
@@ -5263,8 +5353,8 @@ function resumoMes(ym) {
   return { entrou, saiu, aEntrar, aSair, sobra: entrou - saiu, previsto: entrou + aEntrar - saiu - aSair };
 }
 function saldoPrevisto(ym) {
-  let s = saldoCaixa(dataNoMes(ym, 31));
-  const ini = addYm(ymHoje(), -2);
+  let s = saldoCaixa(fimComp(ym));
+  const ini = addYm(compHoje(), -2);
   if (ym < ini) return s;
   for (const l of lancamentosEntre(ini, ym)) if (!l.pago) s += sinal(l) * (+l.valor || 0);
   return s;
@@ -5389,10 +5479,12 @@ function marcarFaturasPagas(d) {
 }
 
 /* ------------------------------------------------------------------ Caixa (telas) */
-function mesCaixa() { return S.ui.cxMes || ymHoje(); }
+function mesCaixa() { return S.ui.cxMes || compHoje(); }
 function navMes(ym) {
+  // 1.150.0: com O mês fecha, embaixo do nome, de que dia a que dia ele vai
+  const sub = [compOn() ? faixaComp(ym) : '', ym === compHoje() ? '' : 'voltar para hoje'].filter(Boolean).join(' · ');
   return `<div class="mes-nav"><button class="icbtn" data-a="cx-mes" data-v="-1" aria-label="Mês anterior">${ic('chevL')}</button>
-    <button class="mes-nome" data-a="cx-mes" data-v="0">${ic('calendar', 'ic-s')}${maiuscula(nomeMes(ym))}${ym === ymHoje() ? '' : '<small>voltar para hoje</small>'}</button>
+    <button class="mes-nome" data-a="cx-mes" data-v="0">${ic('calendar', 'ic-s')}${maiuscula(nomeMes(ym))}${sub ? `<small>${sub}</small>` : ''}</button>
     <button class="icbtn" data-a="cx-mes" data-v="1" aria-label="Próximo mês">${ic('chev')}</button></div>`;
 }
 
@@ -5421,14 +5513,14 @@ function resumoCaixaHTML(ym) {
 }
 
 function caixaLista() {
-  const u = S.ui, ym = mesCaixa(), atual = ym === ymHoje(), hj = iso(hoje());
+  const u = S.ui, ym = mesCaixa(), atual = ym === compHoje(), hj = iso(hoje());
   // 1.147.0 (o dono: "O procurar e filtros deve ficar acima, o dezembro ali e o entrou e saiu abaixo"): o Procurar e o
   // cartão do Filtros e do Agrupar por no alto, na largura toda; embaixo, o mês, o Entrou e Saiu e o saldo (no computador,
   // à direita da lista, parados) e a lista
   let lado = '<div class="cx-duas"><div class="cx-lado">' + navMes(ym) + resumoCaixaHTML(ym);
-  const saldoTxt = atual ? 'Saldo em caixa hoje' : ym < ymHoje() ? 'Saldo no fim do mês' : 'Saldo previsto no fim do mês';
-  const saldoV = atual ? saldoCaixa() : ym < ymHoje() ? saldoCaixa(dataNoMes(ym, 31)) : saldoPrevisto(ym);
-  lado += `<div class="cx-saldo"><div><span>${saldoTxt}</span><b>${brl(saldoV)}</b>${atual ? `<small>No fim do mês: ${brl(saldoPrevisto(ym), 0)}</small>` : ''}</div>
+  const saldoTxt = atual ? 'Saldo em caixa hoje' : ym < compHoje() ? 'Saldo no fim do mês' : 'Saldo previsto no fim do mês';
+  const saldoV = atual ? saldoCaixa() : ym < compHoje() ? saldoCaixa(fimComp(ym)) : saldoPrevisto(ym);
+  lado += `<div class="cx-saldo"><div><span>${saldoTxt}</span><b>${brl(saldoV)}</b>${atual ? `<small>${compOn() ? 'Em ' + diaMes(fimComp(ym)) : 'No fim do mês'}: ${brl(saldoPrevisto(ym), 0)}</small>` : ''}</div>
     ${atual ? `<button class="btn peq" data-a="cx-ajuste">${ic('sliders', 'ic-s')}Ajustar saldo</button>` : ''}</div></div><div class="cx-lista">`;
   const CX_F = [['tudo', 'Tudo'], ['entradas', 'Entradas'], ['saidas', 'Saídas'], ['pendentes', 'A pagar e receber']];
   // 1.129.0 (o PADROES.md, «O alto das listas»): o Filtros e o Agrupar por num cartão só (.card.alto-lista)
@@ -5722,7 +5814,7 @@ function mesesFluxo() {
   return [6, 6];
 }
 function periodoFluxo() {
-  const [at, fr] = mesesFluxo(), a = ymHoje();
+  const [at, fr] = mesesFluxo(), a = compHoje();
   return at ? [addYm(a, -(at - 1)), addYm(a, fr)] : [a, addYm(a, fr - 1)];
 }
 const rotPeriodo = (a, f) => a && f ? `${a} + ${f}` : a ? `${a} atrás` : `${f} à frente`;
@@ -5751,19 +5843,19 @@ function aplicarPeriodo(a, f) {
 // Gastos do dia a dia: o que não é fixo nem parcela (mercado, restaurante, combustível...)
 const ehVariavel = l => !ehRec(l) && !l.ajuste && !l.recorrencia && !l.grupo && !l.desconto;
 function variaveisDoMes(ym) { return lancamentosEntre(ym, ym).filter(ehVariavel).reduce((s, l) => s + (+l.valor || 0), 0); }
-function mediaVariaveis() { const a = ymHoje(); return memo('mv', () => [1, 2, 3].reduce((s, k) => s + variaveisDoMes(addYm(a, -k)), 0) / 3); }
+function mediaVariaveis() { const a = compHoje(); return memo('mv', () => [1, 2, 3].reduce((s, k) => s + variaveisDoMes(addYm(a, -k)), 0) / 3); }
 function serieFluxo() {
   const [ini, fim] = periodoFluxo();
   const meses = [];
   for (let ym = ini; ym <= fim; ym = addYm(ym, 1)) meses.push(ym);
-  const atual = ymHoje(), estimar = S.d.ajustes.prever_dia !== false, media = mediaVariaveis();
+  const atual = compHoje(), estimar = S.d.ajustes.prever_dia !== false, media = mediaVariaveis();
   let acum = 0;
   return meses.map(ym => {
     let ent = 0, sai = 0, apo = 0;
     for (const l of lancamentosEntre(ym, ym)) { if (l.ajuste) continue; if (ehRec(l)) ent += +l.valor || 0; else if (ehAporte(l)) apo += +l.valor || 0; else sai += +l.valor || 0; }
     const est = estimar && ym >= atual ? Math.max(0, media - variaveisDoMes(ym)) : 0;
     acum += est;
-    const saldo = ym < atual ? saldoCaixa(dataNoMes(ym, 31)) : saldoPrevisto(ym) - acum;
+    const saldo = ym < atual ? saldoCaixa(fimComp(ym)) : saldoPrevisto(ym) - acum;
     return { ym, ent, sai, apo, est, net: ent - sai - apo - est, prev: ym > atual, atual: ym === atual, saldo };
   });
 }
@@ -5993,12 +6085,220 @@ function abrirEscolhaNovo() {
     corpo: `<div class="escolhas">
       <button class="op" data-a="lanc-novo" data-v="despesa"><span class="op-ic alerta">${ic('minus')}</span><span class="op-t"><b>Despesa</b><span>Conta, compra, gasto fixo ou parcelado</span></span>${ic('chev', 'chev')}</button>
       <button class="op" data-a="lanc-novo" data-v="receita"><span class="op-ic ok">${ic('plus')}</span><span class="op-t"><b>Recebimento</b><span>Salário, freelance, pix recebido</span></span>${ic('chev', 'chev')}</button>
+      ${estadoHoras().pronto ? `<button class="op" data-a="horas-nova"><span class="op-ic ok">${ic('clock')}</span><span class="op-t"><b>Horas trabalhadas</b><span>As horas de um dia, para o salário por hora</span></span>${ic('chev', 'chev')}</button>` : ''}
       <button class="op" data-a="aporte-novo"><span class="op-ic apo">${ic('wallet')}</span><span class="op-t"><b>Aporte</b><span>Compromisso de aplicar nos seus investimentos</span></span>${ic('chev', 'chev')}</button>
       <button class="op" data-a="ia" data-v="caixa"><span class="op-ic">${ic('ia')}</span><span class="op-t"><b>Ler com IA</b><span>Fatura em PDF, print, foto de papel ou texto do WhatsApp</span></span>${ic('chev', 'chev')}</button>
       <button class="op" data-a="novo-inv"><span class="op-ic neutro">${ic('wallet')}</span><span class="op-t"><b>Investimento</b><span>CDB, Tesouro, poupança, ações</span></span>${ic('chev', 'chev')}</button>
       ${S.d.investimentos.length ? `<button class="op" data-a="ia-saldos" data-v=""><span class="op-ic">${ic('ia')}</span><span class="op-t"><b>Atualizar saldos</b><span>Lista com o valor de agora de cada investimento; a IA calcula os aportes</span></span>${ic('chev', 'chev')}</button>` : ''}
     </div>`,
   }));
+}
+
+/* ------------------------------------------------------------------ Salário por hora */
+// 1.150.0 (o dono: "criar um recurso de poder definir que o recebimento é por hora corrida, então eu vou ter um fixo que é
+// salário, nas configs (bem parecido com o que fizemos na parte da luz) eu vou indicar quanto ganho por hora. E conforme eu
+// for aumentando as horas, o valor do salário vai aumentando automaticamente"; "fazer isso ser ativado via parâmetro, eu
+// poder associar a qual fixo se refere a este processo, a estimativa de horas padrão do mês, exemplo 200 horas"; "a projeção
+// financeira deve levar em médias as horas em dias úteis"): as mesmas contas do horas.py (estado, aplicar), que o servidor
+// também faz ao gravar. As horas de um mês viram o salário do mês seguinte (as de dezembro, o que entra em 10/1); no mês de
+// agora, a previsão é a média por dia útil já passado vezes os dias úteis do mês (sábado e domingo fora); sem horas, a
+// estimativa. O salário fica com o valor das horas enquanto não é recebido (horaTravada, como a conta de luz).
+const HORAS_EST = 160, HORAS_MAX = 744, HORAS_OBS_RE = /(?:^| · )?Horas: .*$/;
+function horasDe(v) {
+  if (v == null || typeof v === 'boolean') return null;
+  let n;
+  if (typeof v === 'number') n = v;
+  else {
+    const t = String(v).trim().toLowerCase().replace(/\s/g, ''), m = /^(\d{1,3})(?:h|:)(\d{1,2})?(?:min|m)?$/.exec(t);
+    if (m) { const mi = +(m[2] || 0); if (mi >= 60) return null; n = +m[1] + mi / 60; } else n = parseNum(t);
+  }
+  if (!Number.isFinite(n)) return null;
+  n = round2(n);
+  return n > 0 && n <= HORAS_MAX ? n : null;
+}
+// «7,5», «172» (uma casa, sem o «,0»): o mesmo do fmt_h do horas.py
+const fmtH = h => { const t = (Math.floor(round2(h) * 10 + 0.5) / 10).toFixed(1).replace('.', ','); return t.endsWith(',0') ? t.slice(0, -2) : t; };
+const nomeMesH = ym => MESES_LONGOS[+ym.slice(5, 7) - 1];
+const diasUteisTxt = n => `${n} ${n === 1 ? 'dia útil' : 'dias úteis'}`;
+function horasCfg(d = S.d) {
+  const a = d.ajustes, e = a.hora_mes;
+  return { ligado: a.hora_on === true, fixo: String(a.hora_fixo || ''), valor: +a.hora_valor || 0, estimativa: e == null || e === '' || !Number.isFinite(+e) ? HORAS_EST : +e };
+}
+const listaHoras = (d = S.d) => (d.horas || []).filter(x => x && typeof x === 'object');
+function horasDoMes(ym, d = S.d) { let s = 0; for (const x of listaHoras(d)) if (String(x.data || '').slice(0, 7) === ym) s += +x.horas || 0; return round2(s); }
+function uteisAte(a, m, ate) { let n = 0; for (let dia = 1; dia <= ate; dia++) { const w = new Date(a, m - 1, dia).getDay(); if (w > 0 && w < 6) n++; } return n; }
+function fixoHoras(d, c) { return d.recorrencias.find(r => r.id === c.fixo && r.tipo === 'receita') || null; }
+function entraHoras(d, r, ym) {
+  const x = d.lancamentos.find(l => l.recorrencia === r.id && l.competencia === ym && !l.pulado);
+  return x && pData(x.data) ? String(x.data).slice(0, 10) : dataNoMes(ym, r.dia);
+}
+function estadoHoras(d = S.d, h = hoje()) {
+  const c = horasCfg(d), r = fixoHoras(d, c), ym = iso(h).slice(0, 7), a = h.getFullYear(), m = h.getMonth() + 1;
+  const total = uteisAte(a, m, new Date(a, m, 0).getDate()), feitas = horasDoMes(ym, d);
+  const hojeTem = listaHoras(d).some(x => String(x.data || '') === iso(h));
+  const passados = uteisAte(a, m, h.getDate() - 1) + (h.getDay() > 0 && h.getDay() < 6 && hojeTem ? 1 : 0);
+  let media = 0, previsao, fonte = 'estimativa';
+  if (feitas > 0 && passados > 0) { media = round2(feitas / passados); previsao = round2(Math.max(feitas, feitas / passados * total)); fonte = 'media'; }
+  else previsao = round2(Math.max(feitas, c.estimativa));
+  const ant = addYm(ym, -1), hAnt = horasDoMes(ant, d), para = addYm(ym, 1);
+  return Object.assign({}, c, { mes: ym, horas: feitas, uteis: passados, uteis_mes: total, media, previsao, fonte,
+    fixo_nome: r ? String(r.descricao || '') : '', pronto: !!(c.ligado && r && c.valor > 0), para, entra: r ? entraHoras(d, r, para) : '',
+    atual: round2(feitas * c.valor), projetado: round2(previsao * c.valor), anterior: { mes: ant, horas: hAnt, valor: round2(hAnt * c.valor) } });
+}
+function obsPrevisaoHoras(e) {
+  const m = nomeMesH(e.mes);
+  if (e.fonte === 'media') return `Horas: ${m}, ${fmtH(e.horas)} h em ${diasUteisTxt(e.uteis)} (${fmtH(e.media)} h por dia) · previsão de ${fmtH(e.previsao)} h em ${diasUteisTxt(e.uteis_mes)}`;
+  if (e.horas > 0) return `Horas: ${m}, ${fmtH(e.horas)} h até agora · previsão de ${fmtH(e.previsao)} h pela estimativa`;
+  return `Horas: ${m}, previsão de ${fmtH(e.previsao)} h pela estimativa`;
+}
+const obsFinalHoras = (ym, h) => `Horas: ${nomeMesH(ym)}, ${fmtH(h)} h`;
+// põe as horas no salário: o deste mês (as do mês passado) e o do mês seguinte (a previsão), enquanto não forem recebidos;
+// e o valor padrão do fixo, a estimativa vezes a hora (os meses mais à frente). true se mudou.
+function aplicarHoras(d, h = hoje()) {
+  const e = estadoHoras(d, h);
+  if (!e.pronto) return false;
+  const r = fixoHoras(d, e), alvos = [];
+  if (e.anterior.horas > 0) alvos.push([e.mes, e.anterior.horas, obsFinalHoras(e.anterior.mes, e.anterior.horas)]);
+  alvos.push([e.para, e.previsao, obsPrevisaoHoras(e)]);
+  let mudou = false;
+  for (const [ym, hh, obs] of alvos) {
+    if (!ativaEm(r, ym)) continue;
+    let x = d.lancamentos.find(l => l.recorrencia === r.id && l.competencia === ym);
+    if (x && (x.pago || x.pulado)) continue;
+    if (!x) { x = materializar(ocorrencia(r, ym)); d.lancamentos.push(x); mudou = true; }
+    const valor = round2(hh * e.valor), resto = String(x.obs || '').replace(HORAS_OBS_RE, '').replace(/^[ ·]+|[ ·]+$/g, '');
+    const novoObs = (resto ? resto + ' · ' : '') + obs;
+    if (x.valor !== valor || x.obs !== novoObs) { x.valor = valor; x.obs = novoObs; mudou = true; }
+  }
+  const padrao = round2(e.estimativa * e.valor);
+  if (padrao > 0 && (+r.valor || 0) !== padrao) { r.valor = padrao; mudou = true; }
+  return mudou;
+}
+// o mês ainda não recebido do fixo do salário por hora: o valor vem das horas (como a conta de luz, luzTravada)
+// (deste mês em diante: um mês passado ainda não recebido fica livre)
+function horaTravada(f) {
+  const c = horasCfg();
+  return c.ligado && !!c.fixo && !!f.id && f.tipo === 'receita' && f.recorrencia === c.fixo && !f.pago && (f.competencia || ymDe(f.data)) >= ymHoje();
+}
+function ajudaHora(f) {
+  const mh = addYm(f.competencia || ymDe(f.data), -1), e = estadoHoras();
+  const de = mh <= e.mes ? `Vem das horas de ${nomeMesH(mh)} e muda sozinho.` : `Pela estimativa de ${fmtH(e.estimativa)} h.`;
+  return `${de} Para pôr o valor que entrou, marque como recebido.`;
+}
+// o salário deste mês do fixo, com as horas do mês passado (o cardFixos mostra ele no lugar do valor padrão)
+const horasDoFixo = rid => horasCfg().ligado && rid === horasCfg().fixo ? S.d.lancamentos.find(l => l.recorrencia === rid && l.competencia === ymHoje() && !l.pulado && /(?:^| · )Horas: /.test(l.obs || '')) : null;
+
+// o cartão do Agora: a previsão do mês, quanto dá no salário, o que já foi lançado e os botões
+function cardHoras() {
+  const e = estadoHoras();
+  if (!e.pronto) return '';
+  const nm = nomeMesH(e.mes), falta = Math.max(0, round2(e.previsao - e.horas)), w = e.previsao > 0 ? Math.min(100, e.horas / e.previsao * 100) : 0;
+  return `<div class="card hr-card" id="horas"><div class="rot">${rotIc('clock')}<span class="rot-t">Horas de ${nm}</span><b class="hr-rv">${fmtH(e.previsao)} h</b></div>
+    <div class="hr-hero"><span class="hr-k">${e.fonte === 'media' ? 'Previsão do mês' : 'Pela estimativa'}</span><b class="hr-v">${fmtH(e.previsao)} h</b>
+      <span class="hr-q"><b>${brl(e.projetado, 0)}</b> no salário de ${nm}, que entra em ${diaMes(e.entra)}</span></div>
+    <div class="fim-trilho hr-trilho" aria-hidden="true"><i class="ja" style="width:${w.toFixed(2)}%"></i></div>
+    <div class="hr-bk"><span>${fmtH(e.horas)} h lançadas</span>${falta ? `<span>faltam ${fmtH(falta)} h</span>` : ''}</div>
+    <div class="cx-resumo hr-nums"><div><span>Lançadas</span><b>${fmtH(e.horas)} h</b><small>${brl(e.atual, 0)}</small></div>
+      <div><span>Por dia útil</span><b>${e.media ? fmtH(e.media) + ' h' : '–'}</b><small>${e.uteis} de ${e.uteis_mes} dias</small></div>
+      <div><span>Estimativa</span><b>${fmtH(e.estimativa)} h</b><small>${brl(round2(e.estimativa * e.valor), 0)}</small></div></div>
+    <div class="btns-2 hr-bts"><button class="btn nova" data-a="horas-nova">${ic('plus')}Lançar horas</button><button class="btn out" data-a="horas-ver">${ic('list-checks')}Ver horas</button></div></div>`;
+}
+
+// Lançar horas: as horas, o dia (até hoje) e a observação; embaixo, como o mês fica com elas
+let HF = null;
+function abrirHoras(id, ym, sobre) {
+  const x = id ? listaHoras().find(y => y.id === id) : null;
+  if (id && !x) { toast('Essa linha de horas não existe mais.'); return; }
+  const hj = iso(hoje()), data = x ? x.data : ym && ym < hj.slice(0, 7) ? dataNoMes(ym, 31) : hj;
+  HF = { id: x ? x.id : null, horas: x ? fmtH(x.horas) : '', data, obs: x ? x.obs || '' : '', erro: '' };
+  abrirFolha(montarHoras, () => { HF = null; }, sobre);
+}
+function previaHoras() {
+  const f = HF, n = horasDe(f.horas), ym = ymDe(f.data);
+  if (!n || !pData(f.data)) return '';
+  const d2 = Object.assign({}, S.d, { horas: listaHoras().filter(y => y.id !== f.id).concat([{ id: '_', data: f.data, horas: n }]) }), c = horasCfg();
+  if (ym === ymHoje()) {
+    const e = estadoHoras(d2);
+    return `Com estas ${fmtH(n)} h, ${nomeMesH(ym)} fica com <b>${fmtH(e.horas)} h em ${diasUteisTxt(e.uteis)}</b>${e.media ? `, ${fmtH(e.media)} h por dia` : ''}. Previsão de ${fmtH(e.previsao)} h, ${brl(e.projetado, 0)} no salário de ${nomeMesH(ym)}.`;
+  }
+  const t = horasDoMes(ym, d2);
+  return `Com estas ${fmtH(n)} h, ${nomeMesH(ym)} fica com <b>${fmtH(t)} h</b>, ${brl(round2(t * c.valor), 0)} no salário de ${nomeMesH(ym)}.`;
+}
+function montarHoras() {
+  const f = HF, p = previaHoras();
+  const corpo = `<div class="campo"><label for="hf-horas">${ic('clock', 'ic-s')}Horas</label><div class="pref grande hr-pref${f.erro ? ' erro' : ''}"><input id="hf-horas" data-hf="horas" aria-required="true" inputmode="decimal" autocomplete="off" placeholder="8" value="${esc(f.horas)}"><span>h</span></div>
+      ${f.erro ? `<div class="msg-erro">${esc(f.erro)}</div>` : '<div class="ajuda">Como 8, 7,5 ou 7:30.</div>'}</div>
+    ${campoData('hf-data', `${ic('calendar', 'ic-s')}Dia`, f.data, 'data-hf="data"', { tipo: 'passado', max: iso(hoje()) })}
+    <div class="campo"><label for="hf-obs">${ic('edit', 'ic-s')}Observação</label><textarea id="hf-obs" class="inp grow" rows="1" data-hf="obs" maxlength="200" placeholder="Ex.: projeto, cliente">${esc(f.obs)}</textarea></div>
+    <p class="comp-ex hr-prev" id="hf-prev"${p ? '' : ' hidden'}>${ic('clock', 'ic-s')}<span>${p}</span></p>`;
+  return { titulo: f.id ? 'Editar horas' : 'Lançar horas', icone: 'clock', corpo,
+    pe: `${f.id ? lixeiraPe('horas-apagar') : ''}<button class="btn pri larga" data-a="horas-salvar">${ic(f.id ? 'check' : 'plus')}${f.id ? 'Salvar' : 'Adicionar'}</button>` };
+}
+function salvarHoras() {
+  const f = HF, n = horasDe(f.horas);
+  if (n == null) { f.erro = 'Coloque as horas, como 8, 7,5 ou 7:30.'; pintarFolha(); return; }
+  if (!pData(f.data) || f.data > iso(hoje())) { f.erro = 'Escolha um dia até hoje.'; pintarFolha(); return; }
+  const obs = String(f.obs || '').replace(/\s+/g, ' ').trim().slice(0, 200), id = f.id;
+  persistir(d => {
+    d.horas = listaHoras(d);
+    const o = Object.assign({ id: id || uid(), data: f.data, horas: n }, obs ? { obs } : {}), i = id ? d.horas.findIndex(y => y.id === id) : -1;
+    if (i >= 0) d.horas[i] = o; else d.horas.push(o);
+  }, id ? 'Horas salvas' : `${fmtH(n)} h lançadas`, true).then(ok => { if (ok) fecharFolha(false, true); });
+}
+function apagarHoras() {
+  const id = HF && HF.id;
+  if (!id) return;
+  persistir(d => { d.horas = listaHoras(d).filter(y => y.id !== id); }, 'Horas apagadas', true).then(ok => { if (ok) fecharFolha(false, true); });
+}
+
+// Ver horas: as linhas de um mês, com o total, a média por dia útil e o salário
+let HV = null;
+function abrirVerHoras() { HV = { ym: ymHoje() }; abrirFolha(montarVerHoras, () => { HV = null; }); }
+function montarVerHoras() {
+  const ym = HV.ym, atual = ym === ymHoje(), c = horasCfg(), tot = horasDoMes(ym), [a, m] = ym.split('-').map(Number);
+  const e = atual ? estadoHoras() : null, uteis = uteisAte(a, m, new Date(a, m, 0).getDate());
+  const r = fixoHoras(S.d, c), entra = r ? entraHoras(S.d, r, addYm(ym, 1)) : '';
+  const linhas = listaHoras().filter(x => String(x.data).slice(0, 7) === ym).sort((x, y) => String(y.data).localeCompare(String(x.data)));
+  const dia = s => { const dt = pData(s); return `${maiuscula(DIAS_SEMANA[dt.getDay()])}, ${dt.getDate()} de ${MESES[dt.getMonth()]}`; };
+  const nums = atual
+    ? `<div><span>Lançadas</span><b>${fmtH(tot)} h</b><small>${brl(e.atual, 0)}</small></div><div><span>Por dia útil</span><b>${e.media ? fmtH(e.media) + ' h' : '–'}</b><small>${e.uteis} de ${e.uteis_mes} dias</small></div>
+      <div><span>Previsão</span><b>${fmtH(e.previsao)} h</b><small>${brl(e.projetado, 0)}</small></div>`
+    : `<div><span>Lançadas</span><b>${fmtH(tot)} h</b><small>${linhas.length} ${linhas.length === 1 ? 'linha' : 'linhas'}</small></div><div><span>Por dia útil</span><b>${tot ? fmtH(round2(tot / uteis)) + ' h' : '–'}</b><small>${uteis} dias úteis</small></div>
+      <div><span>No salário</span><b>${brl(round2(tot * c.valor), 0)}</b>${entra ? `<small>entra em ${diaMes(entra)}</small>` : ''}</div>`;
+  const corpo = `<div class="mes-nav hv-nav"><button class="icbtn" data-a="hv-mes" data-v="-1" aria-label="Mês anterior">${ic('chevL')}</button>
+      <div class="mes-nome">${ic('calendar', 'ic-s')}${maiuscula(nomeMes(ym))}</div>
+      <button class="icbtn" data-a="hv-mes" data-v="1" aria-label="Próximo mês"${atual ? ' disabled' : ''}>${ic('chev')}</button></div>
+    <div class="cx-resumo hr-nums">${nums}</div>
+    ${linhas.length ? `<div class="hv-lista">${linhas.map(x => `<button class="op" data-a="horas-editar" data-id="${esc(x.id)}"><span class="op-ic ok">${ic('clock')}</span>
+      <span class="op-t"><b>${dia(x.data)}</b>${x.obs ? `<span>${esc(x.obs)}</span>` : ''}</span><span class="op-n ent">${fmtH(x.horas)} h</span>${ic('chev', 'chev')}</button>`).join('')}</div>`
+      : `<p class="nota">Nenhuma hora lançada em ${nomeMesH(ym)}.</p>`}`;
+  return { titulo: `Horas de ${nomeMesH(ym)}`, icone: 'clock', corpo,
+    pe: `<button class="btn nova larga" data-a="horas-nova" data-v="${ym}">${ic('plus')}Lançar horas</button>` };
+}
+
+// Configurações › Opções › Salário por hora: a chave e, ligada, o fixo, o valor da hora e a estimativa do mês
+function opcoesHoras() {
+  const a = S.d.ajustes, c = horasCfg(), recs = recebimentosFixos();
+  let h = `<section class="card" id="op-horas">${maisCab('clock', 'Salário por hora')}
+    ${linhaChave('hora_on', c.ligado, 'Salário por hora', 'Um recebimento fixo vem das horas que você lança.')}`;
+  if (!c.ligado) return h + '</section>';
+  const v = c.fixo, e = estadoHoras();
+  const fixo = recs.length ? `<div class="campo">${tituloLinha('repeat', 'Fixo do salário')}<select class="inp" id="hr-fixo" data-hora="fixo" aria-label="Fixo do salário" style="margin-top:8px">
+      <option value=""${recs.some(r => r.id === v) ? '' : ' selected'}>Escolha</option>${recs.map(r => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.descricao || 'Recebimento')} · todo dia ${+r.dia || 1}</option>`).join('')}</select></div>`
+    : `<p class="nota">Cadastre o salário como um recebimento fixo para escolher aqui.</p>`;
+  const sub = `${fixo}<div class="hr-2"><div class="campo">${tituloLinha('wallet', 'Valor da hora')}<div class="pref" style="margin-top:8px"><span>R$</span><input id="hr-valor" data-hora="valor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${c.valor ? NF2.format(c.valor) : ''}" aria-label="Valor da hora"></div></div>
+      <div class="campo">${tituloLinha('calendar', 'Estimativa')}<div class="pref" style="margin-top:8px"><input id="hr-mes" data-hora="mes" inputmode="decimal" autocomplete="off" placeholder="${HORAS_EST}" value="${fmtH(c.estimativa)}" aria-label="Estimativa de horas do mês"><span>h</span></div></div></div>
+    ${e.pronto ? `<p class="comp-ex">${ic('info', 'ic-s')}<span>As horas de um mês viram o salário do mês seguinte: as de ${nomeMesH(e.mes)} entram em <b>${diaMes(e.entra)}</b>. Antes de lançar, vale a estimativa: ${brl(round2(c.estimativa * c.valor), 0)}.</span></p>` : ''}`;
+  return h + subOpcoes(sub) + '</section>';
+}
+function salvarCampoHora(el) {
+  const k = el.dataset.hora;
+  if (k === 'fixo') { persistir(d => { d.ajustes.hora_fixo = el.value; }, el.value ? 'Fixo do salário escolhido' : 'Sem fixo'); return; }
+  const txt = String(el.value || '').trim(), n = txt ? parseNum(txt.replace(/^R\$\s*/i, '')) : 0;
+  const [lim, chave, msg] = k === 'valor' ? [100000, 'hora_valor', 'Valor da hora salvo'] : [HORAS_MAX, 'hora_mes', 'Estimativa salva'];
+  if (!Number.isFinite(n) || n < 0 || n > lim) { toast(k === 'valor' ? 'Use um valor de R$ 0 a R$ 100.000.' : `Use de 0 a ${HORAS_MAX} horas.`); render(); return; }
+  if (round2(n) === round2(S.d.ajustes[chave] ?? (k === 'mes' ? HORAS_EST : 0))) return;
+  persistir(d => { d.ajustes[chave] = round2(n); }, msg);
 }
 
 /* --------- lançamento */
@@ -6089,7 +6389,7 @@ function montarFormLanc() {
   const anualR = r && r.freq === 'anual';
   if (r && r.aporte) c += `<div class="aviso-fixo">${ic('wallet', 'ic-s')}<span>Aporte nos seus investimentos, ${anualR ? `todo ano em ${MESES_LONGOS[+r.inicio.slice(5) - 1]}, dia ${r.dia}` : `todo dia ${r.dia}`}. Valor padrão ${brl(r.valor)}; ele soma o aporte por mês da projeção na aba Invest.</span></div>`;
   else if (r && r.vinculo && !rec) c += `<div class="aviso-fixo">${ic('repeat', 'ic-s')}<span>Gasto fixo, descontado de ${esc(recPorId().get(r.vinculo)?.descricao || 'um recebimento')} todo mês. Valor padrão ${brl(r.valor)}.</span></div>`;
-  else if (r) c += `<div class="aviso-fixo">${ic('repeat', 'ic-s')}<span>${rec ? 'Recebimento' : 'Gasto'} fixo, ${anualR ? `todo ano em ${MESES_LONGOS[+r.inicio.slice(5) - 1]}, dia ${r.dia}` : `todo dia ${r.dia}`}. ${!rec && r.id === S.luzFixo ? 'O valor vem do consumo de energia.' : `Valor padrão ${brl(r.valor)}.`} ${f.virtual ? (anualR ? 'Este ano ainda não foi confirmado.' : 'Este mês ainda não foi confirmado.') : ''}</span></div>`;
+  else if (r) c += `<div class="aviso-fixo">${ic('repeat', 'ic-s')}<span>${rec ? 'Recebimento' : 'Gasto'} fixo, ${anualR ? `todo ano em ${MESES_LONGOS[+r.inicio.slice(5) - 1]}, dia ${r.dia}` : `todo dia ${r.dia}`}. ${!rec && r.id === S.luzFixo ? 'O valor vem do consumo de energia.' : rec && horasCfg().ligado && r.id === horasCfg().fixo ? 'O valor vem das horas que você lança.' : `Valor padrão ${brl(r.valor)}.`} ${f.virtual ? (anualR ? 'Este ano ainda não foi confirmado.' : 'Este mês ainda não foi confirmado.') : ''}</span></div>`;
   if (f.parcela) c += `<div class="aviso-fixo">${ic('calendar', 'ic-s')}<span>Parcela ${esc(f.parcela)}</span></div>`;
   const comPartes = false;
   const brutoTxt = rec && (f.descontos.length || f.descAberto) ? 'bruto' : '';
@@ -6100,6 +6400,9 @@ function montarFormLanc() {
     : luzTravada(f)
       ? `<div class="campo lf-luz"><label for="lf-valor">${rotValor}</label><div class="pref grande travado"><span>R$</span><input id="lf-valor" readonly aria-readonly="true" inputmode="none" value="${f.valor ? NF2.format(f.valor) : ''}" placeholder="0,00">${ic('lock', 'ic-s')}</div>
         <div class="ajuda">${ic('zap', 'ic-s')}${(f.competencia || '') > ymHoje() ? 'Estimativa pelo consumo deste mês. O valor entra sozinho quando o mês começar.' : 'Vem do consumo de energia e muda sozinho.'} Para pôr o valor da conta, marque como pago.</div></div>`
+    : horaTravada(f)
+      ? `<div class="campo lf-luz lf-hora"><label for="lf-valor">${rotValor}</label><div class="pref grande travado"><span>R$</span><input id="lf-valor" readonly aria-readonly="true" inputmode="none" value="${f.valor ? NF2.format(f.valor) : ''}" placeholder="0,00">${ic('lock', 'ic-s')}</div>
+        <div class="ajuda">${ic('clock', 'ic-s')}${ajudaHora(f)}</div></div>`
       : `<div class="campo"><label for="lf-valor">${rotValor}</label><div class="pref grande${err('valor')}"><span>R$</span><input id="lf-valor" data-lf="valor" aria-required="true" inputmode="numeric" value="${f.valor ? NF2.format(f.valor) : ''}" placeholder="0,00"></div>${msg('valor')}</div>`;
   const sugest = [...new Set(S.d.lancamentos.filter(l => l.tipo === f.tipo && !l.ajuste).map(l => l.descricao))].slice(-60);
   c += `<div class="campo"><label for="lf-desc">Descrição</label><textarea id="lf-desc" class="inp grow" rows="1" data-lf="descricao" placeholder="${rec ? 'Ex.: Salário, Pix do João' : apo ? 'Ex.: Aporte nos investimentos, Tesouro do mês' : 'Ex.: Mercado, Aluguel, iFood'}" data-sug="dl-desc" autocomplete="off">${esc(f.descricao)}</textarea>
@@ -6175,7 +6478,7 @@ function montarFormLanc() {
 }
 
 function salvarLanc(alcance, eOutro) {
-  const f = LF, travada = luzTravada(f);
+  const f = LF, travada = luzTravada(f) || horaTravada(f);
   f.erros = {};
   if (!(f.valor > 0) && !travada) f.erros.valor = 'Coloque o valor.';  // travado, o valor vem do consumo (zero no começo do mês)
   if (!f.id && f.repete === 'parcelado' && !(+f.vezes >= 2 && +f.vezes <= 120)) f.erros.vezes = 'De 2 a 120 vezes.';
@@ -8008,11 +8311,11 @@ function cardFixos() {
   const quando = r => (r.freq === 'anual' ? `Todo ano, ${r.dia} de ${MESES_LONGOS[+String(r.inicio).slice(5) - 1]}` : `Todo dia ${r.dia}`) + (r.fim ? ` · até ${nomeMes(r.fim, true)}` : '');
   // 1.142.0 (o dono: "integrei com a conta de luz, mas mostra zero aqui, no caixa mostra a conta de luz"): o fixo da Conta de
   // luz vale o que o lançamento do mês diz (a projeção pelo consumo, a mesma do Caixa), não o valor padrão
-  const luzMes = r => luzDoMes(r.id);
-  const valorFixo = r => { const m = r.freq !== 'anual' && luzMes(r); return m ? +m.valor || 0 : +r.valor || 0; };
+  const luzMes = r => luzDoMes(r.id), horaMes = r => horasDoFixo(r.id);
+  const valorFixo = r => { const m = r.freq !== 'anual' && (luzMes(r) || horaMes(r)); return m ? +m.valor || 0 : +r.valor || 0; };
   const linha = r => `<button class="banco-row" data-a="fixo" data-id="${esc(r.id)}"><span class="ini" style="--c:${corCat(r)}">${esc((r.descricao || '?').slice(0, 1).toUpperCase())}</span>
     <div class="op-t"><b>${esc(r.descricao)}</b><span>${quando(r)}${r.conta ? ' · ' + esc(nomeConta(contaDe(r.conta))) + (r.cartao ? ' · cartão' : '') : ''}${nBeneficios('fixo:' + r.id) ? ' · ' + plural(nBeneficios('fixo:' + r.id), 'benefício', 'benefícios') : ''}</span></div>
-    <span class="op-n ${r.tipo === 'receita' ? 'ent' : 'sai'}">${brl(valorFixo(r), 0)}<small>${r.freq === 'anual' ? 'por ano' : luzMes(r) ? (luzMes(r).pago ? 'este mês' : 'projeção') : temDescontos(r) ? 'líquido ' + brl(liquidoDe(r), 0) : 'padrão'}</small></span>${ic('chev', 'chev')}</button>`;
+    <span class="op-n ${r.tipo === 'receita' ? 'ent' : 'sai'}">${brl(valorFixo(r), 0)}<small>${r.freq === 'anual' ? 'por ano' : luzMes(r) ? (luzMes(r).pago ? 'este mês' : 'projeção') : horaMes(r) ? (horaMes(r).pago ? 'este mês' : 'pelas horas') : temDescontos(r) ? 'líquido ' + brl(liquidoDe(r), 0) : 'padrão'}</small></span>${ic('chev', 'chev')}</button>`;
   const mensais = ativos.filter(r => r.freq !== 'anual'), anuais = ativos.filter(r => r.freq === 'anual');
   const rec = mensais.filter(r => r.tipo === 'receita'), des = mensais.filter(r => r.tipo !== 'receita');
   const soma = l => l.reduce((s, r) => s + valorFixo(r), 0);
@@ -8744,10 +9047,10 @@ const rotIc = (icone, tom = '') => `<span class="rot-ic ${tom}" aria-hidden="tru
 const maisCab = (icone, titulo, aside = '') => `<div class="mais-head"><span class="mais-ic" aria-hidden="true">${ic(icone)}</span><h2>${titulo}</h2>${aside ? `<b class="mais-aside">${aside}</b>` : ''}</div>`;
 const maisLead = t => `<p class="painel-lead">${t}</p>`;
 const chave = (k, on, rotulo, acao = 'ajuste') => `<button class="sw${on ? ' on' : ''}" data-a="${acao}" data-k="${k}" role="switch" aria-checked="${on}" aria-label="${esc(rotulo)}"></button>`;
-const DESLIGADAS_PADRAO = new Set(['dicas_aviso', 'email', 'email_aviso', 'correria', 'op_aviso']);
+const DESLIGADAS_PADRAO = new Set(['dicas_aviso', 'email', 'email_aviso', 'correria', 'op_aviso', 'hora_on']);
 // 1.71.0 (padrão da família): toda linha com título tem um ícone pequeno antes dele
 const ICONE_LINHA = { 'ias-guardar': 'lock', ia: 'ia', email: 'mail', op_aviso: 'send', sensores: 'chart-column', cor_dia: 'calendar', dicas: 'percent',
-  prever_dia: 'fluxo', corrigir: 'refresh', dicas_auto: 'clock', dicas_aviso: 'send', email_aviso: 'send', bens: 'sofa', correria: 'zap', integracao: 'calendar-days' };
+  prever_dia: 'fluxo', corrigir: 'refresh', dicas_auto: 'clock', dicas_aviso: 'send', email_aviso: 'send', bens: 'sofa', correria: 'zap', integracao: 'calendar-days', hora_on: 'clock' };
 const tituloLinha = (icone, titulo) => `<b>${ic(icone, 'ic-s')}${titulo}</b>`;
 const linhaChave = (k, on, titulo, texto, acao) => `<div class="linha-sw"><div>${tituloLinha(ICONE_LINHA[k] || 'toggle-right', titulo)}<span>${texto}</span></div>${chave(k, on, titulo, acao)}</div>`;
 const TAG_SW = 'M8 0h20a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8L0 13V7z', FURO_SW = 'M9.7 10a2.7 2.7 0 1 0-5.4 0a2.7 2.7 0 1 0 5.4 0z';
@@ -10315,13 +10618,42 @@ function maisOpcoes() {
     ${opcoesDicas()}
     ${opcoesEmail()}
     <section class="card" id="op-caixa">${maisCab('fluxo', 'Fluxo de caixa')}
-      ${linhaChave('prever_dia', a.prever_dia !== false, 'Prever o dia a dia', `Os próximos meses somam a média do dia a dia, ${brl(mediaVariaveis(), 0)} por mês, além dos fixos, das parcelas e das faturas.`)}</section>
+      ${linhaChave('prever_dia', a.prever_dia !== false, 'Prever o dia a dia', `Os próximos meses somam a média do dia a dia, ${brl(mediaVariaveis(), 0)} por mês, além dos fixos, das parcelas e das faturas.`)}
+      ${opcoesFecha()}</section>
+    ${opcoesHoras()}
     <section class="card" id="op-invest">${maisCab('wallet', 'Investimentos')}
       ${linhaChave('corrigir', a.corrigir !== false, 'Corrigir valores pelo rendimento', 'Estima o valor de hoje desde o último informado. Renda variável não muda.')}
       ${linhaChaveIdx(S.d.indices)}</section>
     ${cardPerdaBens()}
     ${opcoesOport()}
     ${opcoesAtalho()}`;
+}
+/* 1.150.0: O mês fecha (no Fluxo de caixa): no último dia, num dia fixo ou no dia em que o salário entra. Embaixo, de que
+   dia a que dia vai o mês de agora e o que isso muda. */
+const FECHA_OPS = [['ultimo', 'No último dia', 'calendar'], ['dia', 'Num dia fixo', 'calendar-days'], ['salario', 'No salário', 'wallet']];
+function opcoesFecha() {
+  const a = S.d.ajustes, modo = ['dia', 'salario'].includes(a.mes_fecha) ? a.mes_fecha : 'ultimo';
+  const seg = `<div class="seg comp-seg" role="radiogroup" aria-label="O mês fecha">${FECHA_OPS.map(([k, n, i]) =>
+    `<button class="${k === modo ? 'on' : ''}" role="radio" aria-checked="${k === modo}" data-a="comp-modo" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div>`;
+  let h = `<div class="comp-campo"><div class="linha-sw sem-sw"><div>${tituloLinha('calendar-days', 'O mês fecha')}<span>O Caixa, o Fluxo e o Fim do mês contam o mês até esse dia.</span></div></div>${seg}`;
+  if (modo === 'ultimo') return h + '</div>';
+  let sub = '';
+  if (modo === 'dia') {
+    const d = fechaCfg().dia;
+    sub = `<div class="campo">${tituloLinha('calendar', 'Dia')}<select class="inp" id="comp-dia" data-comp="dia" aria-label="Dia em que o mês fecha" style="margin-top:8px">${
+      Array.from({ length: 28 }, (_, k) => k + 1).map(n => `<option value="${n}"${n === d ? ' selected' : ''}>Dia ${n}</option>`).join('')}</select></div>`;
+  } else {
+    const recs = recebimentosFixos(), v = a.mes_fixo || '';
+    sub = recs.length ? `<div class="campo">${tituloLinha('repeat', 'Recebimento')}<select class="inp" id="comp-rec" data-comp="fixo" aria-label="Recebimento do salário" style="margin-top:8px">
+        <option value=""${recs.some(r => r.id === v) ? '' : ' selected'}>Escolha</option>${recs.map(r => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.descricao || 'Recebimento')} · todo dia ${+r.dia || 1}</option>`).join('')}</select></div>`
+      : `<p class="nota">Cadastre o salário como um recebimento fixo (Caixa › Fixos) para escolher aqui.</p>`;
+  }
+  if (compOn()) {
+    const ym = compHoje(), fim = fimComp(ym), nm = MESES_LONGOS[+ym.slice(5) - 1];
+    sub += `<p class="comp-ex">${ic('info', 'ic-s')}<span>Agora: <b>${maiuscula(nm)}, de ${faixaComp(ym)}</b>. ${fechaCfg().modo === 'salario'
+      ? `O salário que entra em ${diaMes(fim)} paga o que vence até lá: entra em ${nm}.` : `O que vence até ${diaMes(fim)} entra em ${nm}.`}</span></p>`;
+  }
+  return h + subOpcoes(sub) + '</div>';
 }
 // Atalho no celular (igual em todos os apps da família): o caminho do app no Home Assistant, para um ícone na tela inicial
 // que abre o app direto (Atalho fixado do app do Home Assistant no Android). Fora do Home Assistant, não aparece.
@@ -11524,6 +11856,13 @@ document.addEventListener('click', ev => {
     case 'aj-sinal': if (AJ) { AJ.neg = v === '-'; pintarFolha(); } break;
     case 'cx-modo': S.ui.cxModo = v; S.ui.cxSel = null; salvarUI(); render(); break;
     case 'cx-mes': S.ui.cxMes = +v === 0 ? null : addYm(mesCaixa(), +v); S.ui.faturaAberta = null; S.ui.cxSel = null; render(); break;
+    case 'comp-modo': {
+      // 1.150.0: no salário, sem escolha, o primeiro recebimento fixo
+      const fx = v === 'salario' && !recebimentosFixos().some(r => r.id === S.d.ajustes.mes_fixo) ? (recebimentosFixos()[0] || {}).id || '' : null;
+      persistir(d => { d.ajustes.mes_fecha = v; if (fx !== null) d.ajustes.mes_fixo = fx; },
+        { ultimo: 'O mês fecha no último dia', dia: 'O mês fecha num dia fixo', salario: 'O mês fecha no salário' }[v]).then(ok => { if (ok) { S.ui.cxMes = null; S.previsaoRev = null; render(); } });
+      break;
+    }
     case 'cx-filtro': S.ui.cxFiltro = v; salvarUI(); render(); break;
     case 'cx-agrupar': store.set('agrupar', { ...store.get('agrupar', {}), caixa: v }); render(); break;
     case 'agrupar-dobra': { const f = store.get('agrupar-fechado', {}); f[v] = !f[v]; store.set('agrupar-fechado', f); render(); break; }
@@ -11613,7 +11952,7 @@ document.addEventListener('click', ev => {
     case 'en-atualizar': toast('Lendo o medidor…'); energiaAcao({ atualizar: true }, 'Conta de luz atualizada'); break;
     case 'en-buscar': { const onde = ($('#en-onde') || {}).value || ''; if (S.energia) S.energia.onde = onde; S.enBuscando = true; render(); energiaAcao({ buscar_preco: true, onde }, 'Preço do kWh preenchido'); break; }
     case 'lf-set': LF[el.dataset.k] = v; if (el.dataset.k === 'categoria') LF.catAuto = false; pintarFolha(); break;
-    case 'lf-pago': LF.pago = !!v; LF.pagoMexido = true; if (luzTravada(LF) && 'valorOrig' in LF) LF.valor = LF.valorOrig; pintarFolha(); break;
+    case 'lf-pago': LF.pago = !!v; LF.pagoMexido = true; if ((luzTravada(LF) || horaTravada(LF)) && 'valorOrig' in LF) LF.valor = LF.valorOrig; pintarFolha(); break;
     case 'lf-conta': LF.conta = v; if (!contaDe(v)?.cartao) LF.cartao = false; LF.pagoMexido = LF.id ? LF.pagoMexido : false; pintarFolha(); break;
     case 'lf-cartao': LF.cartao = !!v; if (!LF.id) LF.pagoMexido = false; pintarFolha(); break;
     case 'lf-obs': LF.obsAberta = !LF.obsAberta; pintarFolha(); break;
@@ -11774,7 +12113,7 @@ document.addEventListener('click', ev => {
       break;
     case 'apagar-tudo':
       confirmar({ titulo: 'Apagar tudo?', texto: `Saem ${plural(S.d.investimentos.length, 'investimento', 'investimentos')} e ${plural(S.d.bancos.length, 'banco', 'bancos')}. Uma cópia fica em Versões anteriores.`, botao: 'Apagar tudo', perigo: true,
-        acao: () => persistir(d => { d.bancos = []; d.investimentos = []; d.lancamentos = []; d.recorrencias = []; d.beneficios = []; d.metas = []; d.exemplo = false; d._hist = []; d._zerar = true; }, 'Tudo apagado').then(ok => { if (ok) { S.emails = undefined; carregarEmails(); } }) });  // _zerar (1.82.1): o servidor guarda a cópia de antes na hora
+        acao: () => persistir(d => { d.bancos = []; d.investimentos = []; d.lancamentos = []; d.recorrencias = []; d.beneficios = []; d.metas = []; d.horas = []; d.exemplo = false; d._hist = []; d._zerar = true; }, 'Tudo apagado').then(ok => { if (ok) { S.emails = undefined; carregarEmails(); } }) });  // _zerar (1.82.1): o servidor guarda a cópia de antes na hora
       break;
     case 'tema': store.set('tema', v); aplicarTema(); render(); break;  // só neste aparelho
     // escolher uma cor desliga a Cor do dia e fica com ela
@@ -11782,7 +12121,13 @@ document.addEventListener('click', ev => {
     case 'ajuste': {
       // as chaves vêm ligadas por padrão; as de DESLIGADAS_PADRAO (o aviso no celular), desligadas
       const k = el.dataset.k; const nv = DESLIGADAS_PADRAO.has(k) ? S.d.ajustes[k] !== true : S.d.ajustes[k] === false;
-      persistir(d => { d.ajustes[k] = nv; }).then(ok => {
+      persistir(d => {
+        d.ajustes[k] = nv;
+        // 1.150.0: ligou o salário por hora sem fixo: começa com o primeiro recebimento fixo
+        if (k === 'hora_on' && nv && !d.recorrencias.some(r => r.id === d.ajustes.hora_fixo && r.tipo === 'receita')) {
+          const r = d.recorrencias.find(x => x.tipo === 'receita'); if (r) d.ajustes.hora_fixo = r.id;
+        }
+      }).then(ok => {
         if (!ok) return;
         if (k === 'ia') { S.ia = null; S.uso = null; S.emails = undefined; carregarVoz(); render(); }
         if (k === 'dicas') carregarDicas();
@@ -11798,6 +12143,12 @@ document.addEventListener('click', ev => {
       break;
     }
     case 'banco': abrirBanco(id); break;
+    case 'horas-nova': abrirHoras(null, v || null, !!(FOLHA && FOLHA.montar === montarVerHoras)); break;
+    case 'horas-editar': abrirHoras(id, null, !!(FOLHA && FOLHA.montar === montarVerHoras)); break;
+    case 'horas-ver': abrirVerHoras(); break;
+    case 'horas-salvar': salvarHoras(); break;
+    case 'horas-apagar': apagarHoras(); break;
+    case 'hv-mes': if (HV) { const n = addYm(HV.ym, +v || 0); if (n <= ymHoje()) { HV.ym = n; pintarFolha(); } } break;
     case 'bens': abrirFolha(montarBens); break;
     case 'bens-atualizar': S.bens = null; render(); if (FOLHA) pintarFolha(); carregarBens(true); break;
     case 'bens-dir': { const t = taxaBem(el.dataset.k), v = Math.abs(t) * +el.dataset.v; if (v !== t && Math.abs(t)) salvarTaxaBem(el.dataset.k, v); else if (!Math.abs(t)) { el.parentNode.querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === el); x.setAttribute('aria-pressed', x === el); }); } break; }
@@ -12088,6 +12439,13 @@ document.addEventListener('input', ev => {
     if (b) b.textContent = 'Transferir' + (TR.valor ? ' ' + brl(TR.valor, 0) : '');
     return;
   }
+  if (el.dataset.hf && HF) {
+    HF[el.dataset.hf] = el.value;
+    if (HF.erro) { HF.erro = ''; const m = $('#folhas .msg-erro'); if (m) m.outerHTML = '<div class="ajuda">Como 8, 7,5 ou 7:30.</div>'; }
+    const pv = $('#hf-prev'), t = previaHoras();
+    if (pv) { pv.hidden = !t; pv.querySelector('span').innerHTML = t; }
+    return;
+  }
   if (el.dataset.ap && AP) {
     if (el.dataset.ap === 'valor' || el.dataset.ap === 'total') {
       const dig = el.value.replace(/\D/g, '').slice(0, 13), n = dig ? parseInt(dig, 10) / 100 : 0;
@@ -12244,6 +12602,12 @@ document.addEventListener('change', ev => {
   }
   if (el.dataset.origemSel) { const f = formOrigem(el.dataset.origemSel.split('-')[0]); if (f) { if (f === FMETA) origemMeta(el.value); else { f.origem = el.value; f.origemModo = el.value ? null : 'fixo'; } pintarFolha(); } return; }
   if (el.dataset.opAlvo) { salvarAlvoOport(el); return; }
+  if (el.dataset.hora) { salvarCampoHora(el); return; }
+  if (el.dataset.comp) {
+    const k = el.dataset.comp === 'dia' ? 'mes_dia' : 'mes_fixo', v = k === 'mes_dia' ? parseInt(el.value, 10) : el.value;
+    persistir(d => { d.ajustes[k] = v; }, k === 'mes_dia' ? `O mês fecha no dia ${v}` : 'Recebimento escolhido').then(ok => { if (ok) { S.ui.cxMes = null; S.previsaoRev = null; render(); } });
+    return;
+  }
   if (el.matches('[data-op-simular]')) {
     const v = Math.round((numDinheiro(el.value) || 0) * 100) / 100;
     if (!(v >= 100 && v <= 1e8)) { toast('Use um valor a partir de R$ 100.'); el.value = NF0.format(+S.d.ajustes.op_simular || 10000); return; }
@@ -12490,8 +12854,9 @@ const NOVOS = {
   banco: [() => abrirBanco(null), ['bancos']],
   beneficio: [() => abrirBeneficio(null), ['beneficios']],
   oportunidade: [() => abrirMeta(null), ['metas']],
+  horas: [() => abrirHoras(null), ['horas']],  // 1.150.0: só com o salário por hora pronto (o servidor também só oferece assim)
 };
-const temNovo = t => Object.prototype.hasOwnProperty.call(NOVOS, t);
+const temNovo = t => Object.prototype.hasOwnProperty.call(NOVOS, t) && (t !== 'horas' || estadoHoras().pronto);
 const JAN = { tipo: JANELA ? new URLSearchParams(location.search).get('novo') || '' : '', aberta: false, salvou: false, ids: null };
 function avisarFora(msg) {
   if (window.parent === window) return false;
@@ -12510,7 +12875,7 @@ function nomeDoNovo() {
   for (const k of NOVOS[JAN.tipo][1]) {
     const novos = (S.d[k] || []).filter(x => x && !JAN.ids[k].has(x.id));
     const x = novos[novos.length - 1];
-    if (x) return String(x.descricao || x.nome || x.ganha || '').trim();
+    if (x) return String(x.descricao || x.nome || x.ganha || (x.horas ? fmtH(x.horas) + ' h' : '')).trim();
   }
   return '';
 }

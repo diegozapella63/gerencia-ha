@@ -438,6 +438,24 @@ O cartão mostra os dois valores: **Até hoje** (o que já foi consumido neste m
 
 O preço do kWh: com a IA ligada, escreva a cidade (ou a distribuidora) e toque em **Buscar o preço com IA**: a IA de pesquisar na internet procura a tarifa residencial com os impostos e a bandeira do mês e preenche o campo. Confira com a sua conta (o total dividido pelos kWh) e mude se precisar. Sem a IA, é só escrever o preço.
 
+## Salário por hora
+
+Para quem recebe pelas horas trabalhadas. Em **Mais › Configurações › Opções › Salário por hora**, ligue a chave e escolha o **Fixo do salário** (um recebimento fixo, cadastrado em Caixa › Fixos), o **Valor da hora** e a **Estimativa** de horas do mês (160 de início; por exemplo, 200).
+
+As horas de um mês viram o salário do mês seguinte: as de novembro entram no salário que cai em dezembro. No **Agora**, o cartão **Horas** mostra a previsão do mês, quanto ela dá no salário e quando ele entra. **Lançar horas** pede as horas do dia (8, 7,5 ou 7:30), o dia (até hoje) e uma observação; embaixo, já mostra como o mês fica com elas. **Ver horas** lista as linhas de cada mês, com o total e a média; um toque numa linha muda ou apaga.
+
+A previsão usa a média por dia útil: as horas lançadas divididas pelos dias úteis que já passaram (de segunda a sexta; hoje só conta se já tem horas), vezes os dias úteis do mês. Lançou 75 horas em 10 dias úteis num mês de 22? São 7,5 h por dia e 165 h no mês. Antes da primeira hora do mês, vale a estimativa.
+
+O salário do mês seguinte fica com a previsão e muda sozinho a cada lançamento; o deste mês fica com as horas do mês passado. Como na conta de luz, o valor fica travado (com o cadeado) enquanto o salário não for recebido: para pôr o valor que entrou, marque como **Recebido**. O valor padrão do fixo vira a estimativa vezes o valor da hora.
+
+No CorrerIA 1.105.0, a linha **Horas** do **Hoje nos apps** tem o botão **Adicionar**, que abre o Lançar horas daqui sem sair de lá. A IA também lança ("lança 8 horas hoje"), apaga, mostra as horas do mês e muda o valor da hora e a estimativa.
+
+## O mês fecha
+
+Em **Mais › Configurações › Opções › Fluxo de caixa**, **O mês fecha** diz até que dia vai o mês do Caixa: **No último dia** (o de sempre), **Num dia fixo** (de 1 a 28) ou **No salário** (o dia em que o recebimento escolhido entra). Assim, se o salário de novembro cai em 10 de dezembro, a fatura de 3 de dezembro ainda é de novembro: com o dia 10, «novembro» vai de 11/11 a 10/12.
+
+Até o dia 15, o mês vai do dia seguinte do mês anterior até esse dia do mês que vem (com o dia 10, novembro vai até 10/12); do 16 em diante, termina no próprio mês (com o dia 20, novembro vai de 21/10 a 20/11). No salário, o fim é o dia em que o salário daquele mês entrou (ou, ainda sem o lançamento, o dia do fixo). O **Caixa** (o mês, o que entrou e saiu, o saldo no fim), o **Fim do mês** do Agora e a previsão de gastos contam o mês assim, e embaixo do nome do mês aparece de que dia a que dia ele vai.
+
 ## Câmbio do Banco Central
 
 Na conta de um banco com **cartão de débito ou crédito global**, embaixo da Moeda aparece a cotação de hoje (dólar, euro ou libra): é a cotação de venda que o Banco Central publica, sem chave nem cadastro. Pelo CorrerIA dá para perguntar a cotação, converter um valor e lançar um gasto dito em outra moeda: ele entra em reais pela cotação de hoje e a observação guarda o valor na moeda. No cartão o valor da fatura sai um pouco diferente (a cotação do banco e o IOF): confira quando a fatura chegar.

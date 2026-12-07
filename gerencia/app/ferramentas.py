@@ -17,6 +17,7 @@ import chat
 import cotacoes
 import bens as bens_mod
 import emails
+import horas
 import integracao
 import promocoes
 
@@ -183,6 +184,11 @@ FERRAMENTAS = [
                   "um crédito, um vale, um cupom ou os benefícios de um cartão ou plano. Depois, proponha a mudança com gerencia_lancar, "
                   "gerencia_novo_beneficio ou a que couber.",
      "entrada": _obj({"o_que": {"type": "string", "enum": ["lancamentos", "beneficios"]}})},
+    # 1.150.0: o Salário por hora (as que gravam ficam com as outras dele, mais abaixo)
+    {"nome": "horas", "titulo": "Horas trabalhadas", "grava": False,
+     "descricao": "O Salário por hora: as horas lançadas no mês (com o id de cada linha), a média por dia útil, a previsão do mês "
+                  "e quanto vai no salário, que entra no mês seguinte. Sem mês, o de agora.",
+     "entrada": _obj({"mes": {"type": "string", "description": "AAAA-MM. Padrão: o mês de agora."}})},
     {"nome": "conferir_agora", "titulo": "Conferir agora", "grava": True,
      "descricao": "Manda o app conferir de novo, agora, em segundo plano (os botões Conferir e Atualizar da tela): o_que dicas (os preços "
                   "das assinaturas), oportunidades (as taxas e as ofertas de investimento), promocoes (as assinaturas em promoção), cotacoes "
@@ -397,6 +403,27 @@ FERRAMENTAS = [
      "descricao": "Dispensa uma dica de economia (ela não aparece mais), pelo nome da assinatura como está em gerencia_dicas; ou, com "
                   "voltar_todas true, traz de volta as dispensadas.",
      "entrada": _obj({"assinatura": {"type": "string"}, "voltar_todas": {"type": "boolean"}})},
+    # 1.150.0 (o dono: "também criar no agora do correria a opção de colocar as horas trabalhadas"): o Salário por hora e o
+    # O mês fecha de Mais › Configurações › Opções
+    {"nome": "lancar_horas", "titulo": "Lançar horas trabalhadas", "grava": True,
+     "descricao": "Lança as horas de um dia no Salário por hora (só com ele ligado). O salário do mês seguinte muda sozinho.",
+     "entrada": _obj({"horas": {"type": "string", "description": "Como a pessoa disse: 8, 7,5, 7:30 ou 7h30."},
+                      "data": {"type": "string", "description": "AAAA-MM-DD, hoje ou ontem; até hoje. Padrão: hoje."},
+                      "obs": {"type": "string", "description": "Projeto, cliente… (até 200 letras)."}}, ["horas"])},
+    {"nome": "apagar_horas", "titulo": "Apagar horas lançadas", "grava": True, "apaga": True,
+     "descricao": "Apaga uma linha de horas do Salário por hora, pelo id (de gerencia_horas) ou pela data, quando o dia tem uma só.",
+     "entrada": _obj({"id": {"type": "string"}, "data": {"type": "string", "description": "AAAA-MM-DD."}})},
+    {"nome": "salario_por_hora", "titulo": "Ligar ou ajustar o Salário por hora", "grava": True,
+     "descricao": "Liga ou desliga o Salário por hora e muda o fixo de recebimento que vem das horas, o valor da hora e a "
+                  "estimativa de horas do mês (o que vale antes de lançar).",
+     "entrada": _obj({"ligado": {"type": "boolean"}, "fixo": {"type": "string", "description": "Id ou nome do fixo de recebimento."},
+                      "valor_hora": {"type": "number", "minimum": 0}, "estimativa_mes": {"type": "number", "minimum": 0, "maximum": 744}})},
+    {"nome": "mes_fecha", "titulo": "Quando o mês do caixa fecha", "grava": True,
+     "descricao": "O dia em que o mês do caixa fecha (o O mês fecha das Opções): no último dia (o de sempre), num dia fixo ou no dia "
+                  "em que o salário entra. Fechando no dia 10, «novembro» vai de 11/11 a 10/12.",
+     "entrada": _obj({"modo": {"type": "string", "enum": ["ultimo", "dia", "salario"]},
+                      "dia": {"type": "integer", "minimum": 1, "maximum": 28, "description": "Com o modo dia."},
+                      "recebimento": {"type": "string", "description": "Com o modo salario: o id ou o nome do fixo de recebimento."}}, ["modo"])},
     {"nome": "novo_banco", "titulo": "Cadastrar banco ou conta", "grava": True,
      "descricao": "Cadastra um banco com a conta de uma pessoa, ou acrescenta a conta de outra pessoa num banco que já existe; com o "
                   "cartão de crédito (o dia em que a fatura fecha e o dia em que vence), se houver.",
@@ -758,7 +785,10 @@ def _fora_do_padrao(d, hoje):
 def _previsao_mes(d, hoje):
     """1.98.0: a previsão de gastos do mês, pela conta do calc.previsao_mes (a mesma do cartão do Agora)."""
     p = calc.previsao_mes(d, hoje)
-    mes = f"{MESES_NOME[hoje.month - 1]} de {hoje.year}"
+    # 1.150.0: o mês do caixa (O mês fecha); fora do dia 1, com o começo e o fim
+    mes = f"{MESES_NOME[int(p['mes'][5:7]) - 1]} de {p['mes'][:4]}"
+    if p["inicio"][8:] != "01":
+        mes += f" (de {_dm(p['inicio'])[:5]} a {_dm(p['fim'])[:5]})"
     falta = p["dias_mes"] - p["dia"]
     # 1.149.0: primeiro, como o mês fecha (o cartão Fim do mês do Agora, calc.fim_do_mes)
     f = calc.fim_do_mes(d, hoje)
@@ -810,6 +840,16 @@ def texto_agora(d, hoje, avisos=()):
         if a.get("titulo"):
             itens.append((0 if tom == "atrasado" else 2, "~", {"texto": str(a["titulo"]), **({"detalhe": str(a["texto"])} if a.get("texto") else {}), **({"tom": tom} if tom else {}),
                                                         "tipo": AVISO_TIPO.get(a.get("tipo"), "aviso")}))
+    e = horas.estado(d, hoje)
+    if e["pronto"]:
+        # 1.150.0 (o dono: "também criar no agora do correria a opção de colocar as horas trabalhadas"): o novo abre o
+        # Lançar horas do GerencIA pelo Adicionar do CorrerIA
+        hoje_tem = any(str(x.get("data") or "") == hoje.isoformat() for x in horas.lances(d))
+        det = (f"{horas.fmt_h(e['horas'])} h lançadas · previsão de {horas.fmt_h(e['previsao'])} h · {_brl(e['projetado'])}"
+               if e["horas"] else f"nenhuma hora lançada · estimativa de {horas.fmt_h(e['previsao'])} h")
+        sem = hoje.weekday() < 5 and not hoje_tem
+        itens.append((1 if sem else 2, "~h", {"texto": f"Horas de {horas.nome_mes(e['mes'])}", "detalhe": ("hoje sem horas · " if sem else "") + det,
+                                              **({"tom": "hoje"} if sem else {}), "tipo": "horas", "novo": "horas"}))
     itens.sort(key=lambda x: (x[0], x[1]))
     return _json({"linhas": [x[2] for x in itens[:AGORA_MAX]], "total": len(itens)})
 
@@ -1062,6 +1102,16 @@ def _trava_luz(d, a, luz, hoje):
     if l.get("recorrencia") == luz and l.get("tipo") != "receita" and not pago:
         raise ErroFerramenta("O valor da conta de luz vem do consumo de energia e muda sozinho até ser pago. Para pôr "
                              "o valor da conta, mande pago: true junto (ou use marcar_pago com o valor).")
+
+
+def _trava_horas(d, a, hoje):
+    """1.150.0: o salário por hora, como a luz: o valor de um mês ainda não recebido vem das horas; só muda junto com o pago."""
+    if "valor" not in a:
+        return
+    l = _achar_lanc(d, a.get("id"))
+    if horas.travado(d, l, hoje) and not (a.get("pago") is True):
+        raise ErroFerramenta("O valor desse salário vem das horas lançadas e muda sozinho até ser recebido. Para pôr o valor "
+                             "que entrou, mande pago: true junto (ou use marcar_pago com o valor).")
 
 
 def _editar(d, a, hoje):
@@ -1440,6 +1490,9 @@ def _editar_fixo(d, a, hoje):
         r["descricao"] = _texto(a["descricao"], 60)
         mud.append("descrição")
     if a.get("valor") is not None:
+        c = horas.config(d)
+        if c["ligado"] and c["fixo"] == r.get("id"):
+            raise ErroFerramenta("O valor desse fixo vem das horas: mude o valor da hora ou a estimativa do mês em gerencia_salario_por_hora.")
         r["valor"] = _valor(a["valor"])
         mud.append("valor")
     if a.get("dia") is not None:
@@ -1487,6 +1540,167 @@ def _encerrar_fixo(d, a, hoje):
         r["fim"] = f"{y - (m == 0):04d}-{(m - 1) % 12 + 1 if m else 12:02d}"
     d["lancamentos"] = [x for x in d["lancamentos"] if not (x.get("recorrencia") == rid and (x.get("competencia") or "") >= ym and not x.get("pago"))]
     return f"Fixo encerrado: {r.get('descricao')} não aparece mais a partir de {ym[5:]}/{ym[:4]}. O que já foi lançado antes continua."
+
+
+def _ym_mes(v, hoje):
+    s = str(v or "").strip()
+    if not s:
+        return hoje.isoformat()[:7]
+    if not re.fullmatch(r"\d{4}-\d{2}", s[:7]) or not 1 <= int(s[5:7]) <= 12:
+        raise ErroFerramenta(f"mes inválido: {v}. Use AAAA-MM.")
+    return s[:7]
+
+
+def _sem_horas(d):
+    c = horas.config(d)
+    if not c["ligado"]:
+        raise ErroFerramenta("O Salário por hora está desligado: ligue em Mais › Configurações › Opções (ou com gerencia_salario_por_hora).")
+    if not horas._fixo(d, c):
+        raise ErroFerramenta("Falta escolher o fixo do salário (gerencia_salario_por_hora com fixo).")
+    if c["valor"] <= 0:
+        raise ErroFerramenta("Falta o valor da hora (gerencia_salario_por_hora com valor_hora).")
+    return c
+
+
+def _dia_h(iso):
+    dt = date.fromisoformat(iso)
+    return f"{DIAS_SEMANA_CURTO[dt.weekday()]}, {_dm(iso)[:5]}"
+
+
+DIAS_SEMANA_CURTO = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
+
+
+def _horas(d, a, hoje):
+    """1.150.0: o Ver horas da tela, em texto."""
+    c = horas.config(d)
+    if not c["ligado"]:
+        return "O Salário por hora está desligado (Mais › Configurações › Opções). Com ele, um fixo de recebimento vem das horas lançadas."
+    ym, e, r = _ym_mes(a.get("mes"), hoje), horas.estado(d, hoje), horas._fixo(d, c)
+    linhas = sorted((x for x in horas.lances(d) if str(x.get("data") or "")[:7] == ym), key=lambda x: x["data"])
+    tot = horas.do_mes(d, ym)
+    out = [f"Salário por hora: {_brl(c['valor'])} a hora, estimativa de {horas.fmt_h(c['estimativa'])} h por mês"
+           + (f", no fixo {r.get('descricao')} ({r['id']})." if r else ". Falta escolher o fixo do salário.")]
+    entra = horas._entra(d, r, calc._ym_mais(ym, 1)) if r else ""
+    quando = f" (entra em {_dm(entra)})" if entra else ""
+    if ym == e["mes"]:
+        out.append(f"Horas de {horas.nome_mes(ym)}: {horas.fmt_h(e['horas'])} h em {e['uteis']} de {e['uteis_mes']} dias úteis"
+                   + (f", {horas.fmt_h(e['media'])} h por dia útil." if e["media"] else "."))
+        out.append(f"Previsão do mês: {horas.fmt_h(e['previsao'])} h ({'pela média' if e['fonte'] == 'media' else 'pela estimativa'}), "
+                   f"{_brl(e['projetado'])} no salário de {horas.nome_mes(ym)}{quando}.")
+    else:
+        out.append(f"Horas de {horas.nome_mes(ym)} de {ym[:4]}: {horas.fmt_h(tot)} h, {_brl(calc._r2(tot * c['valor']))} no salário{quando}.")
+    if linhas:
+        out.append("Lançadas:")
+        out += [f"- {_dia_h(x['data'])}: {horas.fmt_h(x['horas'])} h" + (f" · {x['obs']}" if x.get("obs") else "") + f" · id: {x['id']}" for x in linhas]
+    else:
+        out.append("Nenhuma hora lançada nesse mês.")
+    return "\n".join(out)
+
+
+def _lancar_horas(d, a, hoje):
+    c = _sem_horas(d)
+    h = horas.horas_de(a.get("horas"))
+    if h is None:
+        raise ErroFerramenta(f"Horas inválidas: {a.get('horas')}. Como 8, 7,5 ou 7:30, até {horas.MAX_HORAS}.")
+    dia = _data(a.get("data"), hoje)
+    if dia > hoje:
+        raise ErroFerramenta("Só dá para lançar horas até hoje.")
+    o = {"id": integracao.uid(), "data": dia.isoformat(), "horas": h}
+    obs = _texto(a.get("obs"), horas.MAX_OBS)
+    if obs:
+        o["obs"] = obs
+    d.setdefault("horas", []).append(o)
+    d["horas"] = horas.limpar_lances(d["horas"])
+    horas.aplicar(d, hoje, integracao.uid)
+    e = horas.estado(d, hoje)
+    ym = o["data"][:7]
+    tot = horas.do_mes(d, ym)
+    fim = (f" Previsão de {horas.nome_mes(ym)}: {horas.fmt_h(e['previsao'])} h, {_brl(e['projetado'])} no salário."
+           if ym == e["mes"] else f" Total de {horas.nome_mes(ym)}: {horas.fmt_h(tot)} h, {_brl(calc._r2(tot * c['valor']))}.")
+    return f"Lançadas {horas.fmt_h(h)} h em {_dia_h(o['data'])}." + fim + f" id: {o['id']}"
+
+
+def _apagar_horas(d, a, hoje):
+    ls = horas.lances(d)
+    if a.get("id"):
+        x = next((y for y in ls if y.get("id") == str(a["id"])), None)
+        if not x:
+            raise ErroFerramenta(f"Horas não encontradas: {a['id']}. Veja os ids em gerencia_horas.")
+    elif a.get("data"):
+        dia = _data(a["data"], hoje).isoformat()
+        achados = [y for y in ls if y.get("data") == dia]
+        if not achados:
+            raise ErroFerramenta(f"Nenhuma hora lançada em {_dm(dia)}.")
+        if len(achados) > 1:
+            raise ErroFerramenta(f"{_dm(dia)} tem {len(achados)} linhas: diga o id (" + ", ".join(f"{horas.fmt_h(y['horas'])} h: {y['id']}" for y in achados) + ").")
+        x = achados[0]
+    else:
+        raise ErroFerramenta("Diga o id (de gerencia_horas) ou a data.")
+    d["horas"] = [y for y in ls if y is not x]
+    horas.aplicar(d, hoje, integracao.uid)
+    return f"Apagadas {horas.fmt_h(x['horas'])} h de {_dia_h(x['data'])}."
+
+
+def _salario_por_hora(d, a, hoje):
+    aj = d.setdefault("ajustes", {})
+    mud = []
+    if a.get("fixo") not in (None, ""):
+        r = _fixo(d, a["fixo"])
+        if r.get("tipo") != "receita":
+            raise ErroFerramenta(f"{r.get('descricao')} é um gasto: escolha um fixo de recebimento.")
+        aj["hora_fixo"] = r["id"]
+        mud.append(f"fixo {r.get('descricao')}")
+    if a.get("valor_hora") is not None:
+        v = calc.num(a["valor_hora"], -1)
+        if not 0 <= v <= horas.MAX_VALOR:
+            raise ErroFerramenta("valor_hora inválido.")
+        aj["hora_valor"] = calc._r2(v)
+        mud.append(f"hora a {_brl(v)}")
+    if a.get("estimativa_mes") is not None:
+        v = calc.num(a["estimativa_mes"], -1)
+        if not 0 <= v <= horas.MAX_MES:
+            raise ErroFerramenta("estimativa_mes: de 0 a 744 horas.")
+        aj["hora_mes"] = calc._r2(v)
+        mud.append(f"estimativa de {horas.fmt_h(v)} h")
+    if isinstance(a.get("ligado"), bool):
+        aj["hora_on"] = a["ligado"]
+        if a["ligado"] and not aj.get("hora_fixo"):
+            r = next((x for x in d.get("recorrencias", []) if x.get("tipo") == "receita"), None)
+            if r:
+                aj["hora_fixo"] = r["id"]
+        mud.append("ligado" if a["ligado"] else "desligado")
+    if not mud:
+        raise ErroFerramenta("Diga o que muda: ligado, fixo, valor_hora ou estimativa_mes.")
+    horas.aplicar(d, hoje, integracao.uid)
+    e = horas.estado(d, hoje)
+    fim = (f" Previsão de {horas.nome_mes(e['mes'])}: {horas.fmt_h(e['previsao'])} h, {_brl(e['projetado'])} no salário."
+           if e["pronto"] else (" Falta o fixo ou o valor da hora." if e["ligado"] else ""))
+    return f"Salário por hora: {', '.join(mud)}." + fim
+
+
+def _mes_fecha(d, a, hoje):
+    aj = d.setdefault("ajustes", {})
+    modo = str(a.get("modo") or "")
+    if modo not in calc.FECHA_MODOS:
+        raise ErroFerramenta("modo: ultimo, dia ou salario.")
+    if modo == "dia":
+        dia = int(calc.num(a.get("dia"), calc.FECHA_DIA_PADRAO))
+        if not 1 <= dia <= 28:
+            raise ErroFerramenta("dia: de 1 a 28.")
+        aj["mes_dia"] = dia
+    if modo == "salario":
+        v = a.get("recebimento") or aj.get("mes_fixo") or aj.get("hora_fixo")
+        if not v:
+            raise ErroFerramenta("Diga o fixo de recebimento (recebimento).")
+        r = _fixo(d, v)
+        if r.get("tipo") != "receita":
+            raise ErroFerramenta(f"{r.get('descricao')} é um gasto: escolha um fixo de recebimento.")
+        aj["mes_fixo"] = r["id"]
+    aj["mes_fecha"] = modo
+    p = calc.previsao_mes(d, hoje)
+    como = {"ultimo": "no último dia", "dia": f"no dia {aj.get('mes_dia')}", "salario": "no dia em que o salário entra"}[modo]
+    return (f"O mês do caixa fecha {como}. O mês de agora ({MESES_NOME[int(p['mes'][5:7]) - 1]}) vai de {_dm(p['inicio'])} "
+            f"a {_dm(p['fim'])}.")
 
 
 def _beneficio(d, v):
@@ -2517,12 +2731,16 @@ def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None, lu
         return _metas(d, hoje), False
     if nome == "gastos_mes":
         return _gastos_mes(d, a, hoje), False
+    if nome == "horas":
+        return _horas(d, a, hoje), False
     if nome.endswith("_email") or nome in ("agora", "oportunidades", "dicas", "assinaturas","cambio", "conta_de_luz", "ler_arquivo", "conferir_agora", "fazer_backup", "dispensar_dica"):  # ficam com o server.py (as faturas do e-mail, as páginas lidas)
         raise LookupError(f"{nome}: só pelo servidor.")
     if nome == "regra_remetente" and a.get("acao") is None and not a.get("de"):
         return _regra_remetente(d, a, hoje), False  # só lista as regras
     if nome == "editar_lancamento" and luz:
         _trava_luz(d, a, luz, hoje)
+    if nome == "editar_lancamento":
+        _trava_horas(d, a, hoje)
     faz = {"lancar": _lancar, "editar_lancamento": _editar, "alterar_lancamentos": _alterar_lote, "apagar_lancamento": _apagar, "marcar_pago": _marcar_pago,
            "atualizar_investimento": _atualizar_inv, "novo_investimento": _novo_inv, "novo_fixo": _novo_fixo,
            "ajustar_saldo": _ajustar_saldo, "editar_fixo": _editar_fixo, "encerrar_fixo": _encerrar_fixo, "usar_beneficio": _usar_beneficio,
@@ -2531,5 +2749,8 @@ def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None, lu
            "transferir_investimento": _transferir_inv, "apagar_investimento": _apagar_inv, "nova_meta": _nova_meta, "editar_meta": _editar_meta,
            "novo_programa_milhas": _novo_programa_milhas,
            "atualizar_milhas": _atualizar_milhas, "nova_categoria": _nova_categoria, "novo_banco": _novo_banco,
-           "editar_categoria": _editar_categoria, "editar_banco": _editar_banco}[nome]
-    return faz(d, a, hoje), True
+           "editar_categoria": _editar_categoria, "editar_banco": _editar_banco,
+           "lancar_horas": _lancar_horas, "apagar_horas": _apagar_horas, "salario_por_hora": _salario_por_hora, "mes_fecha": _mes_fecha}[nome]
+    texto = faz(d, a, hoje)
+    horas.aplicar(d, hoje, integracao.uid)  # 1.150.0: o salário pelas horas, como a tela (um fixo mudado, um mês recebido)
+    return texto, True

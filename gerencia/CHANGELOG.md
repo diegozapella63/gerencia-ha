@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.150.0
+
+- **Salário por hora**: em **Configurações › Opções**, ligue e escolha o fixo do salário, o valor da hora e a estimativa de horas do mês. Lance as horas de cada dia pelo cartão **Horas** do Agora: a previsão do mês sai da média por dia útil (sem sábado e domingo) e o salário do mês seguinte muda sozinho. Enquanto não for recebido, o valor do salário fica travado, como o da conta de luz.
+- **O mês fecha**: em **Configurações › Opções › Fluxo de caixa**, o mês do Caixa pode fechar no último dia, num dia fixo ou no dia em que o salário entra. Com o salário de novembro caindo em 10 de dezembro, a fatura de 3 de dezembro conta em novembro. O Caixa, o Fim do mês e a previsão mostram de que dia a que dia o mês vai.
+- **CorrerIA**: as horas aparecem no Hoje nos apps, com o botão para lançar (CorrerIA 1.105.0), e a IA lança, apaga e mostra as horas, e muda o Salário por hora e O mês fecha.
+
 ## 1.149.1
 
 - **Agora**, no computador: com muitos avisos à direita, o **Fim do mês** deixava um vão grande embaixo dele. Agora o **Caixa** do mês vem logo embaixo, e o espaço que sobra fica no fim da coluna.

@@ -10,6 +10,7 @@ import threading
 from datetime import date, datetime, timedelta
 
 import calc
+import horas
 import integracao
 
 MAX_GUARDADAS = 60   # mensagens que ficam guardadas
@@ -179,6 +180,11 @@ def resumo(d, hoje=None, bens=None, extras=""):
             tipo = "aporte" if r.get("aporte") else "recebimento" if r.get("tipo") == "receita" else "gasto"
             L.append(f"{r.get('descricao', '')} | {tipo} | {_brl(calc.num(r.get('valor')))} | {quando} | {cats.get(r.get('categoria'), '')}")
         _mais(L, len(fixos), 40, "fixos")
+    e = horas.estado(d, hoje)
+    if e["pronto"]:  # 1.150.0: o Salário por hora
+        L.append(f"\nSalário por hora ({e['fixo_nome']}, {_brl(e['valor'])} a hora): em {horas.nome_mes(e['mes'])}, {horas.fmt_h(e['horas'])} h "
+                 f"lançadas em {e['uteis']} de {e['uteis_mes']} dias úteis; previsão de {horas.fmt_h(e['previsao'])} h, {_brl(e['projetado'])} "
+                 f"no salário que entra em {e['entra']}.")
 
     invs = d.get("investimentos", [])
     if invs:

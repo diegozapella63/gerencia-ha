@@ -56,7 +56,7 @@ class TestHTTP(unittest.TestCase):
         """1.98.0: a conta do cartão do Agora (calc.previsao_mes)."""
         st, _, r = self.s.get("/api/previsao")
         self.assertEqual(st, 200)
-        self.assertEqual(sorted(r), ["ate_hoje", "dia", "dia_a_dia", "dias_mes", "marcado", "media", "mes", "meses_base", "por_dia", "previsto"])
+        self.assertEqual(sorted(r), ["ate_hoje", "dia", "dia_a_dia", "dias_mes", "fim", "inicio", "marcado", "media", "mes", "meses_base", "por_dia", "previsto"])
 
     # ---- páginas
     def test_paginas_e_arquivos(self):

@@ -592,6 +592,80 @@ def ocorrencias_mes(data, ym):
     return vivos + [d for l in vivos for d in descontos_de(l)]
 
 
+# 1.150.0 (o dono: "meu salario é do mes, então novembro eu recebo dia 10 de dezembro, mas a fatura do dia 03 de dezembro
+# ainda cai na competencia de novembro, então entende que para o financeiro, o fluxo de caixa etc. ainda é meu salário de
+# novembro que vai pagar essa divida do dia 03. Como podemos resolver isto?"): o mês do caixa pode fechar num dia fixo ou no
+# dia em que o salário entra. Com o dia 10, «novembro» vai de 11/11 a 10/12: a fatura de 3/12 e o salário de 10/12 entram
+# nele. O mês tem o nome de onde fica a maior parte dele: fechando até o dia 15, o mês em que começa; depois, o em que
+# termina. Sem escolha, o mês fecha no último dia, como sempre. As mesmas contas do fimComp e do compYm do app.js.
+FECHA_MODOS = ("ultimo", "dia", "salario")
+FECHA_DIA_PADRAO = 10
+
+
+def fecha_cfg(data):
+    """(o modo, o dia, o fixo do salário) do mês do caixa; sem o fixo do salário, o último dia."""
+    a = data.get("ajustes") or {}
+    modo = a.get("mes_fecha") if a.get("mes_fecha") in FECHA_MODOS else "ultimo"
+    if modo == "dia":
+        d = a.get("mes_dia")
+        return ("dia", int(d) if isinstance(d, int) and not isinstance(d, bool) and 1 <= d <= 28 else FECHA_DIA_PADRAO, None)
+    if modo == "salario":
+        r = next((x for x in data.get("recorrencias", []) if isinstance(x, dict) and x.get("id") == a.get("mes_fixo")
+                  and x.get("tipo") == "receita"), None)
+        if r:
+            return ("salario", max(1, min(31, int(num(r.get("dia"), 1)))), r)
+    return ("ultimo", 31, None)
+
+
+def _ym_de(ym):
+    return int(ym[:4]), int(ym[5:7])
+
+
+def fim_comp(data, ym, cfg=None):
+    """O último dia do mês `ym` do caixa (com o dia em que fecha)."""
+    modo, dia, r = cfg or fecha_cfg(data)
+    a, m = _ym_de(ym)
+    if modo == "ultimo":
+        return _data_mes(a, m, 31)
+    k = _ym_mais(ym, 1) if dia <= 15 else ym
+    if modo == "salario":
+        x = next((l for l in data.get("lancamentos", []) if l.get("recorrencia") == r.get("id") and l.get("competencia") == k
+                  and not l.get("pulado")), None)
+        dt = parse_data(x.get("data")) if x else None
+        if dt:
+            return dt
+    return _data_mes(*_ym_de(k), dia)
+
+
+def ini_comp(data, ym, cfg=None):
+    """O primeiro dia do mês `ym` do caixa: o dia seguinte ao fim do anterior."""
+    return fim_comp(data, _ym_mais(ym, -1), cfg) + timedelta(days=1)
+
+
+def comp_ym(data, dt, cfg=None):
+    """O mês do caixa (AAAA-MM) de uma data."""
+    cfg = cfg or fecha_cfg(data)
+    ym = dt.isoformat()[:7]
+    if cfg[0] == "ultimo":
+        return ym
+    for k in (_ym_mais(ym, -1), ym):
+        if dt <= fim_comp(data, k, cfg):
+            return k
+    return _ym_mais(ym, 1)
+
+
+def ocorrencias_periodo(data, ini, fim):
+    """As ocorrências (ocorrencias_mes) com a data (a da compra ou do fixo) entre ini e fim, os dois inclusive."""
+    out, ym = [], ini.isoformat()[:7]
+    while ym <= fim.isoformat()[:7]:
+        for l in ocorrencias_mes(data, ym):
+            dt = parse_data(l.get("data"))
+            if dt and ini <= dt <= fim:
+                out.append(l)
+        ym = _ym_mais(ym, 1)
+    return out
+
+
 # 1.98.0 (o dono, às ideias com a IA: "pode seguir no lote 2"): o que o app aprende com o uso, sem a IA.
 _MES_DESC_RE = re.compile(r"\b(?:de |do |da )?(?:janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b")
 APRENDE_ULTIMOS, APRENDE_MIN, APRENDE_PARTE = 12, 3, 0.8
@@ -645,29 +719,28 @@ def _conta_no_gasto(l):
 def previsao_mes(data, hoje=None):
     """Quanto a casa deve gastar no mês: o que já saiu até hoje, o que já está marcado até o fim do mês (fixos, parcelas e
     contas lançadas) e o dia a dia que ainda deve vir (a média por dia dos gastos soltos, sem fixos nem parcelas, dos últimos
-    3 meses com gasto, vezes os dias que faltam). Sem os ajustes, os aportes, o pagamento de fatura e os pulados."""
+    3 meses com gasto, vezes os dias que faltam). Sem os ajustes, os aportes, o pagamento de fatura e os pulados. 1.150.0:
+    o mês é o do caixa (fecha no dia escolhido em O mês fecha; sem escolha, o mês do calendário)."""
     hoje = hoje or date.today()
-    ym = hoje.isoformat()[:7]
-    dias_mes = calendar.monthrange(hoje.year, hoje.month)[1]
+    cfg = fecha_cfg(data)
+    ym = comp_ym(data, hoje, cfg)
+    ini, fim = ini_comp(data, ym, cfg), fim_comp(data, ym, cfg)
+    dias_mes = (fim - ini).days + 1
     ate, marcado = 0.0, 0.0
-    for l in ocorrencias_mes(data, ym):
-        dt = str(l.get("data") or "")[:10]
-        if dt[:7] != ym or not _conta_no_gasto(l):
+    for l in ocorrencias_periodo(data, ini, fim):
+        if not _conta_no_gasto(l):
             continue
-        if int(dt[8:10] or 0) <= hoje.day:
+        if parse_data(l.get("data")) <= hoje:
             ate += num(l.get("valor"))
         else:
             marcado += num(l.get("valor"))
     totais, por_dia = [], []
-    a, m = hoje.year, hoje.month
-    for _ in range(3):
-        m -= 1
-        if m == 0:
-            a, m = a - 1, 12
-        y = f"{a:04d}-{m:02d}"
+    for k in (1, 2, 3):
+        y = _ym_mais(ym, -k)
+        i, f = ini_comp(data, y, cfg), fim_comp(data, y, cfg)
         tot = solto = 0.0
-        for l in ocorrencias_mes(data, y):
-            if str(l.get("data") or "")[:7] != y or not _conta_no_gasto(l):
+        for l in ocorrencias_periodo(data, i, f):
+            if not _conta_no_gasto(l):
                 continue
             v = num(l.get("valor"))
             tot += v
@@ -675,9 +748,10 @@ def previsao_mes(data, hoje=None):
                 solto += v
         if tot > 0:
             totais.append(tot)
-            por_dia.append(solto / calendar.monthrange(a, m)[1])
-    dia_a_dia = (sum(por_dia) / len(por_dia)) * (dias_mes - hoje.day) if por_dia else 0.0
-    return {"mes": ym, "dia": hoje.day, "dias_mes": dias_mes, "ate_hoje": _r2(ate), "marcado": _r2(marcado), "dia_a_dia": _r2(dia_a_dia),
+            por_dia.append(solto / ((f - i).days + 1))
+    dia_a_dia = (sum(por_dia) / len(por_dia)) * max(0, (fim - hoje).days) if por_dia else 0.0
+    return {"mes": ym, "inicio": ini.isoformat(), "fim": fim.isoformat(), "dia": (hoje - ini).days + 1, "dias_mes": dias_mes,
+            "ate_hoje": _r2(ate), "marcado": _r2(marcado), "dia_a_dia": _r2(dia_a_dia),
             "por_dia": _r2(sum(por_dia) / len(por_dia)) if por_dia else 0.0, "previsto": _r2(ate + marcado + dia_a_dia),
             "meses_base": len(totais), "media": _r2(sum(totais) / len(totais)) if totais else 0.0}
 
@@ -686,19 +760,18 @@ def fim_do_mes(data, hoje=None):
     """1.149.0 (o dono: "Criar um card bonito com a previsão para o final do mês, se sobrar dinheiro uma cor, se faltar outra"):
     o que entra no mês (o que já entrou e o que falta receber) menos o que sai (o que já saiu, o que falta pagar e os
     descontos na fonte), pela data do caixa, e menos o dia a dia que ainda deve vir (o do previsao_mes). Positivo, sobra;
-    negativo, falta. A mesma conta do fimDoMes do app.js (o cartão do Agora)."""
+    negativo, falta. A mesma conta do fimDoMes do app.js (o cartão do Agora). 1.150.0: o mês do caixa (fecha_cfg)."""
     hoje = hoje or date.today()
-    ym = hoje.isoformat()[:7]
+    cfg = fecha_cfg(data)
+    ym = comp_ym(data, hoje, cfg)
+    ini, fim = ini_comp(data, ym, cfg), fim_comp(data, ym, cfg)
     cartoes = mapa_contas(data)
     r = {"entrou": 0.0, "a_receber": 0.0, "saiu": 0.0, "a_pagar": 0.0}
-    vistos = []
-    for k in (2, 1, 0):
-        vistos += ocorrencias_mes(data, _data_mes(hoje.year, hoje.month - k, 1).isoformat()[:7])
-    for l in vistos:
+    for l in _vistos(data, ini, fim):
         if l.get("ajuste"):
             continue
         dc = data_caixa(l, cartoes, data)
-        if not dc or dc.isoformat()[:7] != ym:
+        if not dc or not ini <= dc <= fim:
             continue
         v, pago = num(l.get("valor")), bool(l.get("pago"))
         if l.get("tipo") == "receita":
@@ -708,16 +781,29 @@ def fim_do_mes(data, hoje=None):
     dia = previsao_mes(data, hoje)["dia_a_dia"]
     entra, sai = r["entrou"] + r["a_receber"], r["saiu"] + r["a_pagar"]
     out = {k: _r2(x) for k, x in r.items()}
-    out.update(mes=ym, dia=hoje.day, dias_mes=calendar.monthrange(hoje.year, hoje.month)[1], entra=_r2(entra), sai=_r2(sai),
-               dia_a_dia=dia, resultado=_r2(entra - sai - dia))
+    out.update(mes=ym, inicio=ini.isoformat(), fim=fim.isoformat(), dia=(hoje - ini).days + 1, dias_mes=(fim - ini).days + 1,
+               entra=_r2(entra), sai=_r2(sai), dia_a_dia=dia, resultado=_r2(entra - sai - dia))
+    return out
+
+
+def _vistos(data, ini, fim):
+    """As ocorrências que podem cair no caixa entre ini e fim: as dos meses de ini até fim e as dos dois meses antes (o
+    cartão empurra a saída para frente)."""
+    out, ym = [], _ym_mais(ini.isoformat()[:7], -2)
+    while ym <= fim.isoformat()[:7]:
+        out += ocorrencias_mes(data, ym)
+        ym = _ym_mais(ym, 1)
     return out
 
 
 def caixa(data, hoje=None):
-    """Saldo em caixa (pagos até hoje, pela data do caixa) e o movimento do mês atual. Ajustes só entram no saldo."""
+    """Saldo em caixa (pagos até hoje, pela data do caixa) e o movimento do mês atual. Ajustes só entram no saldo. 1.150.0:
+    o mês do caixa (fecha_cfg)."""
     hoje = hoje or date.today()
     hi = hoje.isoformat()
-    ym = hi[:7]
+    cfg = fecha_cfg(data)
+    ym = comp_ym(data, hoje, cfg)
+    ini, fim = ini_comp(data, ym, cfg), fim_comp(data, ym, cfg)
     cartoes = mapa_contas(data)
     r = {"saldo": 0.0, "entrou_mes": 0.0, "saiu_mes": 0.0, "a_receber_mes": 0.0, "a_pagar_mes": 0.0, "atrasado": 0.0}
     for l in data.get("lancamentos", []):
@@ -728,12 +814,7 @@ def caixa(data, hoje=None):
             r["saldo"] += num(l.get("valor")) * (1 if l.get("tipo") == "receita" else -1)
             r["saldo"] -= sum(d["valor"] for d in descontos_de(l))
     # movimento do mês: competências deste mês e dos dois anteriores (o cartão empurra a saída para frente)
-    a, m = hoje.year, hoje.month
-    vistos = []
-    for k in (2, 1, 0):
-        mm = _data_mes(a, m - k, 1)
-        vistos += ocorrencias_mes(data, mm.isoformat()[:7])
-    for l in vistos:
+    for l in _vistos(data, ini, fim):
         if l.get("ajuste"):
             continue
         dc = data_caixa(l, cartoes, data)
@@ -744,13 +825,15 @@ def caixa(data, hoje=None):
         pago = bool(l.get("pago"))
         if not pago and not rec and dc.isoformat() < hi:
             r["atrasado"] += v
-        if dc.isoformat()[:7] != ym:
+        if not ini <= dc <= fim:
             continue
         if rec:
             r["entrou_mes" if pago else "a_receber_mes"] += v
         else:
             r["saiu_mes" if pago else "a_pagar_mes"] += v
-    return {k: round(x, 2) for k, x in r.items()}
+    out = {k: round(x, 2) for k, x in r.items()}
+    out.update(mes=ym, inicio=ini.isoformat(), fim=fim.isoformat())
+    return out
 
 
 # ---------------------------------------------------------------- benefícios (Mais › Benefícios)

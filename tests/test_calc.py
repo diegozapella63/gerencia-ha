@@ -351,7 +351,8 @@ class TestCaixa(unittest.TestCase):
         self.assertEqual(c["atrasado"], 150 + 90)
 
     def test_vazio(self):
-        self.assertEqual(calc.caixa({}, hoje=self.HOJE), {"saldo": 0, "entrou_mes": 0, "saiu_mes": 0, "a_receber_mes": 0, "a_pagar_mes": 0, "atrasado": 0})
+        self.assertEqual(calc.caixa({}, hoje=self.HOJE), {"saldo": 0, "entrou_mes": 0, "saiu_mes": 0, "a_receber_mes": 0, "a_pagar_mes": 0, "atrasado": 0,
+                                                       "mes": "2026-11", "inicio": "2026-11-01", "fim": "2026-11-30"})
 
 
 class TestCorDoDia(unittest.TestCase):
