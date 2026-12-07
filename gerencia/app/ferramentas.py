@@ -290,10 +290,12 @@ FERRAMENTAS = [
      "entrada": _obj({"id": {"type": "string", "description": "O id da fatura em gerencia_faturas_do_email."}}, ["id"])},
     # 1.88.0 (o dono: "todas", das que faltavam): o que a tela faz e a IA não fazia
     {"nome": "editar_fixo", "titulo": "Mudar um fixo", "grava": True,
-     "descricao": "Muda um fixo de agora em diante (o valor, a descrição, o dia, a categoria, a conta): os meses que ainda não foram "
+     "descricao": "Muda um fixo de agora em diante (o valor, a descrição, o dia, o fim de semana, a categoria, a conta): os meses que ainda não foram "
                   "lançados seguem o novo; os já lançados ficam como foram. Para mudar só um mês, use gerencia_editar_lancamento.",
      "entrada": _obj({"id": _FIXO, "descricao": {"type": "string"}, "valor": {"type": "number", "exclusiveMinimum": 0},
-                      "dia": {"type": "integer", "minimum": 1, "maximum": 31}, "categoria": {"type": "string"},
+                      "dia": {"type": "integer", "minimum": 1, "maximum": 31}, "fim_de_semana": {"type": "string", "enum": ["mantem", "segunda", "sexta"],
+                                        "description": "Se o dia cai num sábado ou domingo: mantem (o dia mesmo, o padrão), segunda (a segunda depois) ou sexta (a sexta antes)."},
+                      "categoria": {"type": "string"},
                       "conta": {"type": "string", "description": "Id ou nome; vazio tira a conta."}, "cartao": {"type": "boolean"}}, ["id"])},
     {"nome": "encerrar_fixo", "titulo": "Encerrar ou apagar um fixo", "grava": True, "apaga": True,
      "descricao": "Para um fixo a partir de um mês: o que foi lançado antes continua, e os meses dali em diante que não foram pagos "
@@ -438,6 +440,8 @@ FERRAMENTAS = [
                       "valor": {"type": "number", "exclusiveMinimum": 0},
                       "data": {"type": "string", "description": "A primeira vez (AAAA-MM-DD): o dia vale para os próximos meses."},
                       "repete": {"type": "string", "enum": ["mensal", "anual"], "description": "Padrão: mensal."},
+                      "fim_de_semana": {"type": "string", "enum": ["mantem", "segunda", "sexta"],
+                                        "description": "Se o dia cai num sábado ou domingo: mantem (o dia mesmo, o padrão), segunda (a segunda depois) ou sexta (a sexta antes)."},
                       "categoria": {"type": "string"}, "conta": {"type": "string"}, "cartao": {"type": "boolean"}},
                      ["tipo", "descricao", "valor", "data"])},
 ]
@@ -935,6 +939,8 @@ def _cadastros(d):
     for r in d.get("recorrencias", []):
         it = {"id": r.get("id"), "descricao": r.get("descricao", ""), "tipo": r.get("tipo", "despesa"), "valor": round(calc.num(r.get("valor")), 2),
               "dia": r.get("dia"), "repete": "anual" if r.get("freq") == "anual" else "mensal", "desde": r.get("inicio")}
+        if calc.fds_de(r):
+            it["fim_de_semana"] = {"seg": "segunda", "sex": "sexta"}[calc.fds_de(r)]
         if r.get("fim"):
             it["ate"] = r["fim"]
         if r.get("categoria"):
@@ -1431,6 +1437,25 @@ def _novo_inv(d, a, hoje):
             + (f" · vence {_dm(venc)}" if venc else "") + (f" · de {dono}" if dono else "") + f". id: {inv['id']}")
 
 
+FDS_ARG = {"mantem": "", "segunda": "seg", "sexta": "sex"}
+
+
+def _fds(v):
+    """1.152.0: o fim_de_semana das ferramentas virando o fds do fixo («» o dia mesmo, «seg» ou «sex»)."""
+    v = str(v or "").strip().lower()
+    if v not in FDS_ARG:
+        raise ErroFerramenta("fim_de_semana: mantem, segunda ou sexta.")
+    return FDS_ARG[v]
+
+
+def _quando_fixo(r):
+    """Todo dia 10 (no fim de semana, na segunda depois); todo ano em 10/03."""
+    dia = r.get("dia")
+    base = f"todo ano em {int(calc.num(dia, 1)):02d}/{str(r.get('inicio') or '')[5:7]}" if r.get("freq") == "anual" else f"todo dia {dia}"
+    f = calc.fds_de(r)
+    return base + (f" ({calc.FDS_TXT[f]})" if f else "")
+
+
 def _novo_fixo(d, a, hoje):
     tipo = a.get("tipo")
     if tipo not in ("despesa", "receita"):
@@ -1450,11 +1475,12 @@ def _novo_fixo(d, a, hoje):
          "obs": "", "dia": data.day, "inicio": data.isoformat()[:7], "fim": None}
     if anual:
         r["freq"] = "anual"
+    if a.get("fim_de_semana") is not None and _fds(a["fim_de_semana"]):
+        r["fds"] = _fds(a["fim_de_semana"])
     if tipo == "despesa" and cat == "c-investimentos":
         r.update(aporte=True, cartao=False)
     d["recorrencias"].append(r)
-    quando = f"todo ano em {data.day:02d}/{data.month:02d}" if anual else f"todo dia {data.day}"
-    return (f"Fixo cadastrado: {desc} · {_brl(valor)} · {quando}, a partir de {_dm(data.isoformat())}"
+    return (f"Fixo cadastrado: {desc} · {_brl(valor)} · {_quando_fixo(r)}, a partir de {_dm(data.isoformat())}"
             + (f" · {_nome_cat(d, cat)}" if cat else "") + f". O deste mês: id v:{r['id']}:{data.isoformat()[:7]}.")
 
 
@@ -1485,6 +1511,7 @@ def _ym_de(v, hoje):
 
 def _editar_fixo(d, a, hoje):
     r = _fixo(d, a.get("id"))
+    antes = dict(r)
     mud = []
     if a.get("descricao") not in (None, ""):
         r["descricao"] = _texto(a["descricao"], 60)
@@ -1501,6 +1528,13 @@ def _editar_fixo(d, a, hoje):
             raise ErroFerramenta("dia: de 1 a 31.")
         r["dia"] = dia
         mud.append("dia")
+    if a.get("fim_de_semana") is not None:
+        f = _fds(a["fim_de_semana"])
+        if f:
+            r["fds"] = f
+        else:
+            r.pop("fds", None)
+        mud.append("fim de semana")
     if a.get("categoria") is not None:
         r["categoria"] = _categoria(d, a["categoria"], r.get("tipo", "despesa"))
         mud.append("categoria")
@@ -1515,8 +1549,12 @@ def _editar_fixo(d, a, hoje):
         r["cartao"] = a["cartao"] and r.get("tipo") == "despesa"
         mud.append("cartão")
     if not mud:
-        raise ErroFerramenta("Diga o que muda: descricao, valor, dia, categoria, conta ou cartao.")
+        raise ErroFerramenta("Diga o que muda: descricao, valor, dia, fim_de_semana, categoria, conta ou cartao.")
+    if (antes.get("dia"), calc.fds_de(antes)) != (r.get("dia"), calc.fds_de(r)):
+        calc.realinhar(d, antes, r, hoje.isoformat()[:7])  # 1.152.0: os meses já lançados e não pagos vão para o dia novo
     quando = "todo ano" if r.get("freq") == "anual" else f"todo dia {r.get('dia')}"
+    if calc.fds_de(r):
+        quando += f" ({calc.FDS_TXT[calc.fds_de(r)]})"
     return (f"Fixo mudado ({', '.join(mud)}): {r.get('descricao')} · {_brl(calc.num(r.get('valor')))} · {quando}"
             + (f" · {_nome_cat(d, r.get('categoria'))}" if r.get("categoria") else "") + ". Os meses já lançados ficam como foram.")
 

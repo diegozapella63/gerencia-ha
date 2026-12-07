@@ -1230,3 +1230,37 @@ class TestAgora1106(unittest.TestCase):
             chamar("agora", {}, dados())
         self.assertFalse(next(f for f in F.lista() if f["nome"] == "agora")["grava"])
 
+
+
+class TestFimDeSemana1152(unittest.TestCase):
+    """1.152.0 (o dono: "precisamos de opção para indicar que se a data cai em final de semana ele deve jogar para a
+    próxima segunda"): o fim_de_semana no novo_fixo e no editar_fixo. 10/01/2027 é um domingo."""
+
+    def test_novo_fixo_e_editar(self):
+        d = dados()
+        t, _ = chamar("novo_fixo", {"tipo": "despesa", "descricao": "Aluguel", "valor": 3000, "data": "2026-12-10", "fim_de_semana": "segunda"}, d)
+        r = d["recorrencias"][-1]
+        self.assertEqual(r["fds"], "seg")
+        self.assertIn("todo dia 10 (no fim de semana, na segunda depois)", t)
+        jan = next(c for c in json_de("contas_a_pagar", {"de": "2027-01-01", "ate": "2027-01-31"}, d)["contas"] if c["id"] == f"v:{r['id']}:2027-01")
+        self.assertEqual(jan["vencimento"], "2027-01-11")
+        fixo = next(x for x in json_de("cadastros", {}, d)["fixos"] if x["id"] == r["id"])
+        self.assertEqual(fixo["fim_de_semana"], "segunda")
+        # um mês já lançado (a pagar) vai junto para a sexta
+        d["lancamentos"].append({"id": "m-jan", "tipo": "despesa", "descricao": "Aluguel", "valor": 3000, "data": "2027-01-11", "pago": False,
+                                 "recorrencia": r["id"], "competencia": "2027-01"})
+        t, mudou = chamar("editar_fixo", {"id": r["id"], "fim_de_semana": "sexta"}, d)
+        self.assertTrue(mudou)
+        self.assertEqual(r["fds"], "sex")
+        self.assertIn("(no fim de semana, na sexta antes)", t)
+        self.assertEqual(next(x for x in d["lancamentos"] if x["id"] == "m-jan")["data"], "2027-01-08")
+        chamar("editar_fixo", {"id": r["id"], "fim_de_semana": "mantem"}, d)
+        self.assertNotIn("fds", r)
+        self.assertEqual(next(x for x in d["lancamentos"] if x["id"] == "m-jan")["data"], "2027-01-10")
+        self.assertNotIn("fim_de_semana", next(x for x in json_de("cadastros", {}, d)["fixos"] if x["id"] == r["id"]))
+        chamar("novo_fixo", {"tipo": "despesa", "descricao": "Condomínio", "valor": 900, "data": "2026-12-05", "fim_de_semana": "mantem"}, d)
+        self.assertNotIn("fds", d["recorrencias"][-1])
+        for nome, a in (("novo_fixo", {"tipo": "despesa", "descricao": "X", "valor": 1, "data": "2026-12-05", "fim_de_semana": "domingo"}),
+                        ("editar_fixo", {"id": r["id"], "fim_de_semana": "talvez"})):
+            with self.assertRaisesRegex(F.ErroFerramenta, "mantem, segunda ou sexta"):
+                chamar(nome, a, d)

@@ -465,6 +465,51 @@ def _data_mes(a, m, dia):
     return date(a, m, max(1, min(int(dia or 1), ult)))
 
 
+# 1.152.0 (o dono, com o print do Todo dia 10 do salário: "precisamos de opção para indicar que se a data cai em final de
+# semana ele deve jogar para a próxima segunda"): o fixo guarda o fds, «seg» (a segunda depois) ou «sex» (a sexta antes);
+# sem ele, o dia fica onde cai. A mesma conta do dataFixo do app.js.
+FDS = ("seg", "sex")
+FDS_TXT = {"seg": "no fim de semana, na segunda depois", "sex": "no fim de semana, na sexta antes"}
+
+
+def ajusta_fds(d, fds):
+    """O dia num sábado ou num domingo vai para a segunda seguinte («seg») ou para a sexta anterior («sex»)."""
+    wd = d.weekday()
+    if wd < 5 or fds not in FDS:
+        return d
+    return d + timedelta(days=7 - wd) if fds == "seg" else d - timedelta(days=wd - 4)
+
+
+def data_fixo(r, a, m):
+    """O dia em que o fixo `r` cai no mês (a, m): o dia dele, no fim do mês se o mês é mais curto, e o fim de semana."""
+    return ajusta_fds(_data_mes(a, m, r.get("dia")), r.get("fds"))
+
+
+def data_fixo_ym(r, ym):
+    return data_fixo(r, int(ym[:4]), int(ym[5:7]))
+
+
+def fds_de(r):
+    return r.get("fds") if r.get("fds") in FDS else ""
+
+
+def realinhar(data, antes, r, desde):
+    """Depois de mudar o dia ou o fim de semana de um fixo: os meses dele já lançados, a partir de `desde` (AAAA-MM), ainda
+    não pagos nem pulados e no dia que a regra de antes dava, passam para o dia da regra nova (o salário do mês seguinte
+    que as horas lançam, a conta de luz). Quantos mudaram. O realinharFixo do app.js."""
+    n = 0
+    for l in data.get("lancamentos", []):
+        ym = str(l.get("competencia") or "")
+        if (l.get("recorrencia") != r.get("id") or not re.fullmatch(r"\d{4}-\d{2}", ym) or ym < desde or l.get("pago")
+                or l.get("pulado") or str(l.get("data") or "")[:10] != data_fixo_ym(antes, ym).isoformat()):
+            continue
+        novo = data_fixo_ym(r, ym).isoformat()
+        if novo != l.get("data"):
+            l["data"] = novo
+            n += 1
+    return n
+
+
 def mapa_contas(data):
     """Contas de cada banco, por id. Cada conta é de uma pessoa e pode ter cartão de crédito."""
     contas = {}
@@ -521,7 +566,7 @@ def data_vinculo(l, data):
     m = next((x for x in data.get("lancamentos", []) if x.get("recorrencia") == r.get("id") and x.get("competencia") == ym), None)
     if m and not m.get("pulado"):
         return parse_data(m.get("data"))
-    return _data_mes(int(ym[:4]), int(ym[5:7]), r.get("dia")) if ativa_em(r, ym) else None
+    return data_fixo_ym(r, ym) if ativa_em(r, ym) else None
 
 
 def data_caixa(l, contas, data=None):
@@ -586,7 +631,7 @@ def ocorrencias_mes(data, ym):
         if not ativa_em(r, ym) or (r.get("id"), ym) in feitos:
             continue
         o = dict(r)
-        o.update({"data": _data_mes(a, m, r.get("dia")).isoformat(), "pago": False, "recorrencia": r.get("id"), "competencia": ym})
+        o.update({"data": data_fixo(r, a, m).isoformat(), "pago": False, "recorrencia": r.get("id"), "competencia": ym})
         out.append(o)
     vivos = [l for l in out if not l.get("pulado")]
     return vivos + [d for l in vivos for d in descontos_de(l)]
@@ -634,6 +679,7 @@ def fim_comp(data, ym, cfg=None):
         dt = parse_data(x.get("data")) if x else None
         if dt:
             return dt
+        return data_fixo_ym(r, k)  # 1.152.0: o salário no fim de semana vai para a segunda (ou a sexta)
     return _data_mes(*_ym_de(k), dia)
 
 
@@ -656,8 +702,10 @@ def comp_ym(data, dt, cfg=None):
 
 def ocorrencias_periodo(data, ini, fim):
     """As ocorrências (ocorrencias_mes) com a data (a da compra ou do fixo) entre ini e fim, os dois inclusive."""
-    out, ym = [], ini.isoformat()[:7]
-    while ym <= fim.isoformat()[:7]:
+    # 1.152.0: o mês antes e o depois também, porque o fim de semana pode levar um fixo para o mês vizinho (o dia 31 num
+    # sábado, na segunda depois); os lançamentos de cada mês só aparecem no mês deles, então nada se repete
+    out, ym, ate = [], _ym_mais(ini.isoformat()[:7], -1), _ym_mais(fim.isoformat()[:7], 1)
+    while ym <= ate:
         for l in ocorrencias_mes(data, ym):
             dt = parse_data(l.get("data"))
             if dt and ini <= dt <= fim:
@@ -789,8 +837,8 @@ def fim_do_mes(data, hoje=None):
 def _vistos(data, ini, fim):
     """As ocorrências que podem cair no caixa entre ini e fim: as dos meses de ini até fim e as dos dois meses antes (o
     cartão empurra a saída para frente)."""
-    out, ym = [], _ym_mais(ini.isoformat()[:7], -2)
-    while ym <= fim.isoformat()[:7]:
+    out, ym, ate = [], _ym_mais(ini.isoformat()[:7], -2), _ym_mais(fim.isoformat()[:7], 1)  # 1.152.0: e o mês depois (o fds)
+    while ym <= ate:
         out += ocorrencias_mes(data, ym)
         ym = _ym_mais(ym, 1)
     return out

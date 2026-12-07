@@ -142,6 +142,9 @@ class TestOQueAIARecebe(unittest.TestCase):
     def test_fixos_sem_os_encerrados(self):
         self.assertIn("Internet | gasto | R$ 120,00 | todo dia 25 | Contas da casa", self.r)
         self.assertNotIn("Academia", self.r)
+        d = dados()
+        next(r for r in d["recorrencias"] if r["id"] == "r-net")["fds"] = "seg"
+        self.assertIn("Internet | gasto | R$ 120,00 | todo dia 25 (no fim de semana, na segunda depois) | Contas da casa", C.resumo(d, HOJE), "1.152.0")
 
     def test_investimentos_e_patrimonio(self):
         self.assertIn("i-cdb | CDB Azul | Banco Azul | meu | R$ 1.000,00 | 100% do CDI | - | no vencimento", self.r)

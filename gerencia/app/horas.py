@@ -136,7 +136,7 @@ def _entra(d, r, ym):
               and l.get("competencia") == ym and not l.get("pulado")), None)
     if x and calc.parse_data(x.get("data")):
         return str(x["data"])[:10]
-    return calc._data_mes(int(ym[:4]), int(ym[5:7]), r.get("dia")).isoformat()
+    return calc.data_fixo_ym(r, ym).isoformat()
 
 
 def estado(d, hoje=None):
@@ -180,7 +180,7 @@ def _materializar(r, ym, novo_id):
     a, m = int(ym[:4]), int(ym[5:7])
     o = {"id": novo_id, "tipo": "receita", "descricao": r.get("descricao", ""), "valor": calc.num(r.get("valor")),
          "categoria": r.get("categoria", ""), "conta": r.get("conta", ""), "cartao": bool(r.get("cartao")),
-         "data": calc._data_mes(a, m, r.get("dia")).isoformat(), "pago": False, "obs": r.get("obs", ""),
+         "data": calc.data_fixo(r, a, m).isoformat(), "pago": False, "obs": r.get("obs", ""),
          "recorrencia": r["id"], "competencia": ym}
     for k in ("aporte", "vinculo", "partes", "descontos"):
         if r.get(k):

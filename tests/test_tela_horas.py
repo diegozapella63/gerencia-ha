@@ -79,6 +79,24 @@ class TestSalarioPorHora(Tela):
         self.clicar('#hr-sals .lanc[data-a="lanc"]:not(.feito)')
         self.assertEqual(self.pg.locator("#lf-valor[readonly]").count(), 1, "o de novembro abre travado")
 
+    def test_1_152_horas_acima_do_fim_do_mes(self):
+        # o dono, com o print do Agora: "Horas de dezembro deixa acima do fim de dezembro"
+        acima = """(() => { const h = document.querySelector('#horas'), f = document.querySelector('#fim-mes');
+          return [h.parentElement.className, f.parentElement.className, !!(h.compareDocumentPosition(f) & 4),
+                  Math.round(f.getBoundingClientRect().top - h.getBoundingClientRect().bottom)]; })()"""
+        for w in (390, 1440):
+            with self.subTest(largura=w):
+                self.pg.set_viewport_size({"width": w, "height": 900})
+                self.abrir(ligado(), ui={"tab": "inicio"})
+                pais, pai_f, antes, vao = self.js(acima)
+                self.assertEqual((pais, pai_f), ("ini-gf", "ini-gf"), "os dois juntos")
+                self.assertTrue(antes, "as Horas antes do Fim do mês")
+                self.assertTrue(0 <= vao <= 24, f"logo embaixo ({vao} px)")
+                if w > 1000:
+                    self.assertEqual(self.js("getComputedStyle(document.querySelector('.ini-gf')).gridArea.split(' / ')[0]"), "f",
+                                     "no computador, na área do Fim do mês, embaixo do placar")
+        self.pg.set_viewport_size({"width": 390, "height": 844})
+
     def test_cartao_lancar_ver_e_apagar(self):
         self.abrir(ligado())
         self.ir("inicio")

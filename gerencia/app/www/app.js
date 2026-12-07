@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.151.0';
+const VERSAO = '1.152.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -1162,7 +1162,7 @@ function telaInicio() {
     const r = resumoMes(compHoje());
     html += placar({ cab: 'Saldo em caixa', data: fData(h), valor: numf(saldoCaixa(), 0), rotulo: `Saldo em caixa de ${brl(saldoCaixa(), 0)}`,
       cols: [['Entrou', brl(r.entrou, 0), 'ent'], ['Saiu', brl(r.saiu, 0), 'sai'], ['Sobrou', brl(r.sobra, 0), true]] });
-    return html.replace('<section class="placar', '<div class="ini-g so-caixa"><section class="placar') + `${cardFimDoMes()}<div class="ini-ga">${cardHoras()}${cardDicas()}</div><div class="ini-gb">${avisosInicio(h)}</div></div>`;
+    return html.replace('<section class="placar', '<div class="ini-g so-caixa"><section class="placar') + `${cardFimHoras()}<div class="ini-ga">${cardDicas()}</div><div class="ini-gb">${avisosInicio(h)}</div></div>`;
   }
 
   // o patrimônio é só o seu: investimentos seus e, com o InventarIA, os bens da casa (o dinheiro de terceiros fica de fora)
@@ -1184,7 +1184,7 @@ function telaInicio() {
   });
 
   // 1.149.0: a previsão do fim do mês logo depois do placar, bem à vista (no computador, embaixo dele)
-  html += cardFimDoMes();
+  html += cardFimHoras();
 
   // destaques
   const rows = [];
@@ -1221,7 +1221,7 @@ function telaInicio() {
     <div class="hl-v">${apM ? `Com aporte de ${brl(apM, 0)} por mês` : 'Sem novos aportes'}</div></div><div class="hl-n">${brl(pr[12].valor, 0)}<small>+${brl(ganho, 0)}</small></div></button>`);
   // 1.148.0 (o dono, com o print do Agora: "Caixa de dezembro deve aparecer acima dos avisos"): no celular, o Caixa do mês
   // (e as Dicas) logo antes dos Avisos, depois dos destaques; no computador, a grade põe cada um no seu lugar (ini-g)
-  html += `<div class="hl">${rows.join('')}</div><div class="ini-ga">${cardHoras()}${temCaixa() ? cardCaixaInicio() + cardDicas() : ''}</div><div class="ini-gb">`;
+  html += `<div class="hl">${rows.join('')}</div><div class="ini-ga">${temCaixa() ? cardCaixaInicio() + cardDicas() : ''}</div><div class="ini-gb">`;
 
   // o dinheiro de terceiros fica no Invest (filtro Terceiros), fora do Início (desde a 1.47.0)
 
@@ -1280,6 +1280,9 @@ function fimDoMes(ym = compHoje()) {
   const dia = p ? Math.max(0, +p.dia_a_dia || 0) : 0, ent = r.entrou + r.aEntrar, sai = r.saiu + r.aSair;
   return Object.assign({}, r, { ent, sai, dia, res: round2(ent - sai - dia) });
 }
+// 1.152.0 (o dono, com o print do Agora: "Horas de dezembro deixa acima do fim de dezembro"): as Horas e o Fim do mês juntos,
+// as Horas primeiro (no computador, os dois na área do Fim do mês, embaixo do placar)
+const cardFimHoras = () => `<div class="ini-gf">${cardHoras()}${cardFimDoMes()}</div>`;
 function cardFimDoMes() {
   if (!temCaixa()) return '';
   pedirPrevisao();
@@ -1794,6 +1797,28 @@ function dataNoMes(ym, dia) {
   return `${ym}-${String(Math.min(Math.max(1, +dia || 1), ult)).padStart(2, '0')}`;
 }
 const somaMeses = (data, n) => dataNoMes(addYm(ymDe(data), n), +String(data).slice(8, 10));
+// 1.152.0 (o dono, com o print do Todo dia 10 do salário: "precisamos de opção para indicar que se a data cai em final de
+// semana ele deve jogar para a próxima segunda"): o fds do fixo, «seg» (a segunda depois) ou «sex» (a sexta antes); sem ele,
+// o dia fica onde cai. A mesma conta do calc.data_fixo.
+const FDS = ['seg', 'sex'];
+const FDS_TXT = { seg: 'no fim de semana, na segunda depois', sex: 'no fim de semana, na sexta antes' };
+function ajustaFds(data, fds) {
+  if (!FDS.includes(fds)) return data;
+  const x = pData(data), w = x.getDay();
+  if (w !== 0 && w !== 6) return data;
+  x.setDate(x.getDate() + (fds === 'seg' ? (w === 6 ? 2 : 1) : (w === 6 ? -1 : -2)));
+  return iso(x);
+}
+const dataFixo = (r, ym) => ajustaFds(dataNoMes(ym, r.dia), r.fds);
+const fdsTxt = r => FDS.includes(r && r.fds) ? ` (${FDS_TXT[r.fds]})` : '';
+// depois de mudar o dia ou o fim de semana de um fixo: os meses já lançados, a partir de `desde`, ainda não pagos nem pulados
+// e no dia que a regra de antes dava, vão para o dia da regra nova (o calc.realinhar)
+function realinharFixo(d, antes, r, desde) {
+  for (const l of d.lancamentos) {
+    if (l.recorrencia !== r.id || !/^\d{4}-\d{2}$/.test(l.competencia || '') || l.competencia < desde || l.pago || l.pulado) continue;
+    if (String(l.data || '').slice(0, 10) === dataFixo(antes, l.competencia)) l.data = dataFixo(r, l.competencia);
+  }
+}
 const somaDia = (s, n) => { const x = pData(s); x.setDate(x.getDate() + n); return iso(x); };
 
 // memória por versão dos dados (recalcula só quando S.d muda)
@@ -1826,6 +1851,7 @@ function fimComp(ym) {
     if (c.modo === 'salario') {
       const x = S.d.lancamentos.find(l => l.recorrencia === c.r.id && l.competencia === k && !l.pulado);
       if (x && pData(x.data)) return String(x.data).slice(0, 10);
+      return dataFixo(c.r, k);  // 1.152.0: o salário no fim de semana vai para a segunda (ou a sexta)
     }
     return dataNoMes(k, c.dia);
   });
@@ -1895,8 +1921,8 @@ function categoriaAprendida(tipo, descricao) {
 }
 
 function ocorrencia(r, ym) {
-  const o = Object.assign({}, r, { id: `v:${r.id}:${ym}`, virtual: true, recorrencia: r.id, competencia: ym, data: dataNoMes(ym, r.dia), pago: false });
-  delete o.inicio; delete o.fim; delete o.dia;
+  const o = Object.assign({}, r, { id: `v:${r.id}:${ym}`, virtual: true, recorrencia: r.id, competencia: ym, data: dataFixo(r, ym), pago: false });
+  delete o.inicio; delete o.fim; delete o.dia; delete o.fds;
   o.dc = dataCaixa(o);
   return o;
 }
@@ -1951,7 +1977,7 @@ function dataVinculo(l) {
   const r = recPorId().get(l.vinculo);
   if (!r) return null;
   const ym = compDe(l), m = recMat().get(r.id + '|' + ym);
-  return m && !m.pulado ? m.data : (ativaEm(r, ym) ? dataNoMes(ym, r.dia) : null);
+  return m && !m.pulado ? m.data : (ativaEm(r, ym) ? dataFixo(r, ym) : null);
 }
 const nomeVinculo = l => recPorId().get(l.vinculo)?.descricao || 'recebimento';
 const recebimentosFixos = () => S.d.recorrencias.filter(r => r.tipo === 'receita' && (!r.fim || r.fim >= ymHoje()));
@@ -1998,7 +2024,8 @@ function lancamentosCompetencia(ym) {
   return memo('c:' + ym, () => {
     const out = S.d.lancamentos.filter(l => !l.pulado && compYm(String(l.data || '').slice(0, 10)) === ym).map(l => Object.assign({ dc: dataCaixa(l) }, l));
     const f = feitos();
-    for (const y of compOn() ? [addYm(ym, -1), ym, addYm(ym, 1)] : [ym]) {
+    // o mês antes e o depois: com O mês fecha, ou com o fim de semana levando o fixo para o mês vizinho (1.152.0)
+    for (const y of [addYm(ym, -1), ym, addYm(ym, 1)]) {
       for (const r of S.d.recorrencias) {
         if (!ativaEm(r, y) || f.has(r.id + '|' + y)) continue;
         const o = ocorrencia(r, y);
@@ -2822,7 +2849,7 @@ function uteisAte(a, m, ate) { let n = 0; for (let dia = 1; dia <= ate; dia++) {
 function fixoHoras(d, c) { return d.recorrencias.find(r => r.id === c.fixo && r.tipo === 'receita') || null; }
 function entraHoras(d, r, ym) {
   const x = d.lancamentos.find(l => l.recorrencia === r.id && l.competencia === ym && !l.pulado);
-  return x && pData(x.data) ? String(x.data).slice(0, 10) : dataNoMes(ym, r.dia);
+  return x && pData(x.data) ? String(x.data).slice(0, 10) : dataFixo(r, ym);
 }
 function estadoHoras(d = S.d, h = hoje()) {
   const c = horasCfg(d), r = fixoHoras(d, c), ym = iso(h).slice(0, 7), a = h.getFullYear(), m = h.getMonth() + 1;
@@ -3026,13 +3053,14 @@ function abrirLancamento(id, preset) {
       repete: 'nao', vezes: 12, erros: {}, novaCat: null, catsNovas: [],
       partes: clone(l.partes || []), descontos: clone(l.descontos || []), descAberto: String(id).startsWith('d:'), recibo: null, lendoRecibo: false,
       vinculo: l.vinculo || '', ligadosNovos: [], aporte: ehAporte(l), pagoOrig: !!l.pago, valorOrig: +l.valor || 0,
-      investimento: l.investimento || (l.recorrencia && recPorId().get(l.recorrencia)?.investimento) || '' };
+      investimento: l.investimento || (l.recorrencia && recPorId().get(l.recorrencia)?.investimento) || '',
+      fds: (l.recorrencia && recPorId().get(l.recorrencia)?.fds) || '' };
     if (luzTravada(LF) && LF.virtual && (LF.competencia || '') > ymHoje()) { const m = luzDoMes(LF.recorrencia); if (m) LF.valor = LF.valorOrig = +m.valor || 0; }
   } else {
     const tipo = preset?.tipo || 'despesa';
     LF = Object.assign({ id: null, tipo, valor: 0, descricao: '', categoria: '', data: iso(hoje()), pago: true, pagoMexido: false,
       obs: '', obsAberta: false, repete: 'nao', vezes: 10, erros: {}, novaCat: null, catsNovas: [],
-      partes: [], descontos: [], descAberto: false, recibo: null, lendoRecibo: false, vinculo: '', ligadosNovos: [], pagoOrig: false, investimento: '' }, ultimaConta(tipo), preset || {});
+      partes: [], descontos: [], descAberto: false, recibo: null, lendoRecibo: false, vinculo: '', ligadosNovos: [], pagoOrig: false, investimento: '', fds: '' }, ultimaConta(tipo), preset || {});
   }
   abrirFolha(montarFormLanc);
 }
@@ -3075,6 +3103,24 @@ function luzTravada(f) {
 }
 // o lançamento deste mês do fixo da luz, com a projeção que o atualizar_energia escreve
 const luzDoMes = rid => S.d.lancamentos.find(l => l.recorrencia === rid && l.competencia === ymHoje() && !l.pulado && /(?:^| · )Energia: /.test(l.obs || ''));
+// 1.152.0: Se cair no fim de semana, no fixo novo (Todo mês, Todo ano) e no que já existe (vale no Todos os meses).
+// O exemplo é a próxima vez que o dia cai num sábado ou domingo, a partir do mês da data.
+function campoFds(f, r) {
+  const v = FDS.includes(f.fds) ? f.fds : '', anual = r ? r.freq === 'anual' : f.repete === 'anual';
+  const dia = r ? +r.dia || 1 : +String(f.data).slice(8, 10) || 1, ym0 = ymDe(f.data);
+  const b = (k, icone, txt) => `<button class="${v === k ? 'on' : ''}" data-a="lf-set" data-k="fds" data-v="${k}">${ic(icone, 'ic-s')}${txt}</button>`;
+  let ex = '';
+  for (let k = 0; v && !ex && k < (anual ? 8 : 12); k++) {
+    const ym = addYm(ym0, anual ? k * 12 : k), d0 = dataNoMes(ym, dia), w = pData(d0).getDay();
+    if (w !== 0 && w !== 6) continue;
+    const d1 = ajustaFds(d0, v), ano = ym.slice(0, 4) !== iso(hoje()).slice(0, 4) ? ` de ${ym.slice(0, 4)}` : '';
+    ex = `Em ${MESES_LONGOS[+ym.slice(5) - 1]}${ano}, o dia ${+d0.slice(8)} cai num ${DIAS_LONGOS[w]}: fica para ${DIAS_LONGOS[pData(d1).getDay()]}, ${+d1.slice(8)}${d1.slice(0, 7) !== d0.slice(0, 7) ? ` de ${MESES_LONGOS[+d1.slice(5, 7) - 1]}` : ''}.`;
+  }
+  const mudou = r && v !== (FDS.includes(r.fds) ? r.fds : '');
+  return `<div class="campo lf-fds"><div class="lbl">Se cair no fim de semana</div><div class="seg mini" style="margin:0">
+    ${b('', 'calendar', 'No mesmo dia')}${b('seg', 'chev', 'Na segunda')}${b('sex', 'back', 'Na sexta')}</div>
+    ${ex || mudou ? `<div class="ajuda">${ex}${ex && mudou ? ' ' : ''}${mudou ? `Vale ao salvar em Todos os ${anual ? 'anos' : 'meses'}.` : ''}</div>` : ''}</div>`;
+}
 function montarFormLanc() {
   const f = LF, rec = f.tipo === 'receita', hj = iso(hoje());
   const cats = [...S.d.categorias, ...f.catsNovas].filter(c => c.tipo === f.tipo);
@@ -3100,9 +3146,9 @@ function montarFormLanc() {
     if (apo) c += `<div class="aviso-fixo">${ic('wallet', 'ic-s')}<span>${f.repete === 'mensal' || f.repete === 'anual' ? 'Entra no aporte por mês da projeção.' : 'Para entrar na projeção, escolha Todo mês.'}</span></div>`;
   }
   const anualR = r && r.freq === 'anual';
-  if (r && r.aporte) c += `<div class="aviso-fixo">${ic('wallet', 'ic-s')}<span>Aporte nos seus investimentos, ${anualR ? `todo ano em ${MESES_LONGOS[+r.inicio.slice(5) - 1]}, dia ${r.dia}` : `todo dia ${r.dia}`}. Valor padrão ${brl(r.valor)}; ele soma o aporte por mês da projeção na aba Invest.</span></div>`;
+  if (r && r.aporte) c += `<div class="aviso-fixo">${ic('wallet', 'ic-s')}<span>Aporte nos seus investimentos, ${anualR ? `todo ano em ${MESES_LONGOS[+r.inicio.slice(5) - 1]}, dia ${r.dia}` : `todo dia ${r.dia}`}${fdsTxt(r)}. Valor padrão ${brl(r.valor)}; ele soma o aporte por mês da projeção na aba Invest.</span></div>`;
   else if (r && r.vinculo && !rec) c += `<div class="aviso-fixo">${ic('repeat', 'ic-s')}<span>Gasto fixo, descontado de ${esc(recPorId().get(r.vinculo)?.descricao || 'um recebimento')} todo mês. Valor padrão ${brl(r.valor)}.</span></div>`;
-  else if (r) c += `<div class="aviso-fixo">${ic('repeat', 'ic-s')}<span>${rec ? 'Recebimento' : 'Gasto'} fixo, ${anualR ? `todo ano em ${MESES_LONGOS[+r.inicio.slice(5) - 1]}, dia ${r.dia}` : `todo dia ${r.dia}`}. ${!rec && r.id === S.luzFixo ? 'O valor vem do consumo de energia.' : rec && horasCfg().ligado && r.id === horasCfg().fixo ? 'O valor vem das horas que você lança.' : `Valor padrão ${brl(r.valor)}.`} ${f.virtual ? (anualR ? 'Este ano ainda não foi confirmado.' : 'Este mês ainda não foi confirmado.') : ''}</span></div>`;
+  else if (r) c += `<div class="aviso-fixo">${ic('repeat', 'ic-s')}<span>${rec ? 'Recebimento' : 'Gasto'} fixo, ${anualR ? `todo ano em ${MESES_LONGOS[+r.inicio.slice(5) - 1]}, dia ${r.dia}` : `todo dia ${r.dia}`}${fdsTxt(r)}. ${!rec && r.id === S.luzFixo ? 'O valor vem do consumo de energia.' : rec && horasCfg().ligado && r.id === horasCfg().fixo ? 'O valor vem das horas que você lança.' : `Valor padrão ${brl(r.valor)}.`} ${f.virtual ? (anualR ? 'Este ano ainda não foi confirmado.' : 'Este mês ainda não foi confirmado.') : ''}</span></div>`;
   if (f.parcela) c += `<div class="aviso-fixo">${ic('calendar', 'ic-s')}<span>Parcela ${esc(f.parcela)}</span></div>`;
   const comPartes = false;
   const brutoTxt = rec && (f.descontos.length || f.descAberto) ? 'bruto' : '';
@@ -3132,7 +3178,7 @@ function montarFormLanc() {
     }
     c += `</div>`;
   }
-  c += campoData('lf-data', noCartao ? 'Data da compra' : 'Data', f.data, 'data-lf="data"', { tipo: 'livre' }) + `
+  c += campoData('lf-data', noCartao ? 'Data da compra' : 'Data', f.data, 'data-lf="data"', { tipo: 'livre' }) + (r && !f.ajuste ? campoFds(f, r) : '') + `
     <div class="campo"><div class="lbl">Situação</div>${vinc ? `<p class="vinc-st">${ic('repeat', 'ic-s')}Baixa com ${esc(vinc.descricao)}</p>` : `<div class="seg mini" style="margin:0">
       <button class="${f.pago ? 'on' : ''}" data-a="lf-pago" data-v="1">${ic('check', 'ic-s')}${rec ? 'Recebido' : apo ? 'Aplicado' : 'Pago'}</button>
       <button class="${!f.pago ? 'on' : ''}" data-a="lf-pago" data-v="">${ic('clock', 'ic-s')}${rec ? 'A receber' : apo ? 'A aplicar' : 'A pagar'}</button></div>`}</div>`;
@@ -3169,6 +3215,7 @@ function montarFormLanc() {
         <div class="ajuda" style="margin:0;align-self:center">${n >= 2 && f.valor ? `${n}x de <b>${brl(Math.floor(f.valor * 100 / n) / 100)}</b>` : ''}</div></div>${msg('vezes')}`;
     }
     c += `</div>`;
+    if (f.repete === 'mensal' || f.repete === 'anual') c += campoFds(f, null);
   }
   c += `<div class="campo">${botaoObs(f, 'lf-obs')}
     ${f.obsAberta ? `<textarea class="inp" data-lf="obs" rows="3" style="margin-top:10px;resize:vertical" placeholder="Algo para lembrar">${esc(f.obs)}</textarea>` : ''}</div>`;
@@ -3241,6 +3288,7 @@ function salvarLanc(alcance, eOutro) {
         const r = { id: 'r-' + uid(), tipo: base.tipo, descricao: base.descricao, valor: base.valor, categoria: base.categoria, conta: base.conta,
           cartao: base.cartao, obs: base.obs, dia: +f.data.slice(8, 10), inicio: ymDe(f.data), fim: null };
         if (f.repete === 'anual') r.freq = 'anual';
+        if (FDS.includes(f.fds)) r.fds = f.fds;
         if (base.partes) r.partes = clone(base.partes);
         if (base.descontos) r.descontos = clone(base.descontos);
         if (base.vinculo) r.vinculo = base.vinculo;
@@ -3269,11 +3317,20 @@ function salvarLanc(alcance, eOutro) {
       return;
     }
     if (f.recorrencia && alcance === 'todos') {
-      const r = d.recorrencias.find(x => x.id === f.recorrencia);
-      // um fixo do dia 31 aparece no dia 30 num mês de 30 dias: se a data não mudou, o dia do fixo continua o mesmo
-      const dia = r && dataNoMes(ymDe(f.data), r.dia) === f.data ? r.dia : +f.data.slice(8, 10);
+      const r = d.recorrencias.find(x => x.id === f.recorrencia), antes = r ? clone(r) : null, ymc = f.competencia || ymDe(f.data);
+      // um fixo do dia 31 aparece no dia 30 num mês de 30 dias (e o do sábado, na segunda): se a data não mudou, o dia do
+      // fixo continua o mesmo
+      const igual = r && dataFixo(r, ymc) === f.data, dia = igual ? r.dia : +f.data.slice(8, 10);
       if (r) semDesc(Object.assign(r, { descricao: base.descricao, valor: travada ? r.valor : base.valor, categoria: base.categoria, conta: base.conta, cartao: base.cartao, obs: base.obs, dia },
         base.partes ? { partes: clone(base.partes) } : {}, base.descontos ? { descontos: clone(base.descontos) } : {}, base.vinculo ? { vinculo: base.vinculo } : {}));
+      if (r) {
+        if (FDS.includes(f.fds)) r.fds = f.fds; else delete r.fds;
+        // 1.152.0: mudou o dia ou o fim de semana: este mês (se a data era a do fixo) e os já lançados e não pagos seguem
+        if (antes.dia !== r.dia || (antes.fds || '') !== (r.fds || '')) {
+          if (igual) base.data = dataFixo(r, ymc);
+          realinharFixo(d, antes, r, ymc);
+        }
+      }
     }
     const mat = Object.assign({}, base, { recorrencia: f.recorrencia, competencia: f.competencia });
     if (f.virtual) {
@@ -5021,7 +5078,7 @@ function cardFixos() {
   // os que acabaram (o último mês já passou): no fim, recolhidos
   const encerrados = S.d.recorrencias.filter(r => !ativos.includes(r) && r.fim).sort((a, b) => String(b.fim).localeCompare(String(a.fim)));
   if (!ativos.length && !encerrados.length) return '';
-  const quando = r => (r.freq === 'anual' ? `Todo ano, ${r.dia} de ${MESES_LONGOS[+String(r.inicio).slice(5) - 1]}` : `Todo dia ${r.dia}`) + (r.fim ? ` · até ${nomeMes(r.fim, true)}` : '');
+  const quando = r => (r.freq === 'anual' ? `Todo ano, ${r.dia} de ${MESES_LONGOS[+String(r.inicio).slice(5) - 1]}` : `Todo dia ${r.dia}`) + fdsTxt(r) + (r.fim ? ` · até ${nomeMes(r.fim, true)}` : '');
   // 1.142.0 (o dono: "integrei com a conta de luz, mas mostra zero aqui, no caixa mostra a conta de luz"): o fixo da Conta de
   // luz vale o que o lançamento do mês diz (a projeção pelo consumo, a mesma do Caixa), não o valor padrão
   const luzMes = r => luzDoMes(r.id), horaMes = r => horasDoFixo(r.id);
@@ -7513,7 +7570,7 @@ if (window.__selectSheet) window.__selectSheet.icon = sel => {
 };
 // 1.72.0: o título de cada campo de uma janela (e de Mais) com o ícone pequeno antes, pelas palavras dele, quando o
 // campo ainda não traz o seu (o padrão da família: todo título de linha com ícone)
-const ICONE_CAMPO = [[/^cor\b/i, 'palette'], [/^descontos/i, 'percent'], [/como pagou|onde entrou|de onde sai|^no caixa/i, 'wallet'], [/^situação/i, 'check'],
+const ICONE_CAMPO = [[/^cor\b/i, 'palette'], [/^descontos/i, 'percent'], [/como pagou|onde entrou|de onde sai|^no caixa/i, 'wallet'], [/^situação/i, 'check'], [/fim de semana/i, 'calendar'],
   [/^atalhos/i, 'zap'], [/ganha/i, 'gift'], [/investi/i, 'trend'], [/de onde v/i, 'bank'], [/a partir de|vale até/i, 'calendar'],
   [/^renova/i, 'repeat'], [/^imagens/i, 'image'], [/^como\b(?!\s+(é|pagou))/i, 'blocks'], [/^fotos/i, 'image'], [/^o que é/i, 'info'], [/senha/i, 'lock'], [/milhas/i, 'plane'], [/taxa|%|índice/i, 'percent'], [/página|endereço|link|^site/i, 'external-link'],
   [/cole|mensagem/i, 'clipboard-paste'], [/valor|quanto|r\$|rendimento|cobrança|saldo|limite|preço|moeda/i, 'wallet'],

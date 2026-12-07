@@ -305,6 +305,81 @@ class TestNovoLancamento(Caixa):
                         "o Trazer de mensagem ou imagem também no aporte")
 
 
+class TestFimDeSemana1152(Caixa):
+    """1.152.0 (o dono, com o print do Novo recebimento: "Todo dia 10, a partir de dezembro, mas precisamos de opção para
+    indicar que se a data cai em final de semana ele deve jogar para a próxima segunda"). 10/01/2027 é um domingo;
+    10/04/2027 e 10/07/2027, sábados."""
+
+    def fds(self, v):
+        self.clicar(f'.folha [data-a="lf-set"][data-k="fds"][data-v="{v}"]')
+
+    def test_novo_fixo_na_segunda(self):
+        self.caixa()
+        self.nova("receita")
+        self.data("2026-12-10")
+        self.digitar('#lf-valor', '500000')
+        self.preencher('#lf-desc', 'Salário')
+        self.assertEqual(self.conta('.folha .lf-fds'), 0, "Uma vez: sem o fim de semana")
+        self.repetir("mensal")
+        self.assertEqual(self.marcados('[data-a="lf-set"][data-k="fds"]'), ["No mesmo dia"])
+        self.assertNotIn("cai num", self.folha_texto())
+        self.fds("seg")
+        self.assertIn("Em janeiro de 2027, o dia 10 cai num domingo: fica para segunda, 11.", self.folha_texto())
+        self.assertNotIn("Vale ao salvar", self.folha_texto())
+        self.salvar()
+        r = self.dados()["recorrencias"][0]
+        self.assertEqual((r["dia"], r["fds"]), (10, "seg"))
+        self.assertEqual(self.js("T.ocorrencia(T.S.d.recorrencias[0], '2027-01').data"), "2027-01-11")
+        self.assertEqual(self.js("T.dataFixo(T.S.d.recorrencias[0], '2026-12')"), "2026-12-10", "no meio da semana, o dia mesmo")
+        self.assertEqual(self.js("T.ajustaFds('2027-01-10', 'nada')"), "2027-01-10")
+        self.mes(2)
+        self.assertEqual(self.ids(), [f"v:{r['id']}:2027-01"])
+
+    def test_todo_ano_e_o_fim_do_mes_que_vai_para_o_mes_seguinte(self):
+        self.caixa()
+        self.nova()
+        self.data("2027-01-31")
+        self.digitar('#lf-valor', '10000')
+        self.repetir("anual")
+        self.fds("seg")
+        self.assertIn("Em janeiro de 2027, o dia 31 cai num domingo: fica para segunda, 1 de fevereiro.", self.folha_texto())
+        self.salvar()
+        r = self.dados()["recorrencias"][0]
+        self.assertEqual((r["freq"], r["fds"]), ("anual", "seg"))
+        # o de janeiro de 2027 cai em fevereiro, e o mês das categorias também o conta em fevereiro
+        self.assertEqual(self.js("T.lancamentosCompetencia('2027-02').filter(o => o.recorrencia === a).map(o => o.data)", r["id"]), ["2027-02-01"])
+        self.assertEqual(self.js("T.lancamentosCompetencia('2027-01').filter(o => o.recorrencia === a).length", r["id"]), 0)
+
+    def test_fixo_que_ja_existe(self):
+        abr = desp("m-abr", "Luz", 150, "2027-04-10", recorrencia="r-luz", competencia="2027-04")
+        self.caixa(recorrencias=[dict(LUZ)], lancamentos=[abr])
+        self.js("(T.abrirLancamento('v:r-luz:2027-01'), true)")
+        self.assertEqual(self.marcados('[data-a="lf-set"][data-k="fds"]'), ["No mesmo dia"])
+        self.assertEqual(self.pg.locator('.folha .lf-fds .lbl').inner_text(), "Se cair no fim de semana")
+        self.fds("sex")
+        self.assertIn("Em janeiro de 2027, o dia 10 cai num domingo: fica para sexta, 8. Vale ao salvar em Todos os meses.", self.folha_texto())
+        self.salvar("todos")
+        self.assertEqual(self.dados()["recorrencias"][0]["fds"], "sex")
+        self.assertEqual(self.lanc("m-abr")["data"], "2027-04-09", "o de abril, já lançado e a pagar, vai junto para a sexta")
+        self.assertEqual(self.js("T.ocorrencia(T.S.d.recorrencias[0], '2027-01').data"), "2027-01-08")
+        self.js("(T.abrirLancamento('v:r-luz:2027-07'), true)")
+        t = self.folha_texto()
+        self.assertIn("todo dia 10 (no fim de semana, na sexta antes)", t)
+        self.assertIn("Em julho de 2027, o dia 10 cai num sábado: fica para sexta, 9.", t)
+        self.assertEqual(self.pg.input_value('#lf-data'), "2027-07-09")
+        self.assertEqual(self.marcados('[data-a="lf-set"][data-k="fds"]'), ["Na sexta"])
+        # Só este mês não muda o fixo
+        self.fds("seg")
+        self.salvar("este")
+        self.assertEqual(self.dados()["recorrencias"][0]["fds"], "sex")
+        # e No mesmo dia, em Todos os meses, tira
+        self.js("(T.abrirLancamento('v:r-luz:2027-01'), true)")
+        self.fds("")
+        self.salvar("todos")
+        self.assertNotIn("fds", self.dados()["recorrencias"][0])
+        self.assertEqual(self.lanc("m-abr")["data"], "2027-04-10", "o de abril volta para o dia 10")
+
+
 # ---------------------------------------------------------------------------------------------------------------
 PADARIA = desp("l1", "Padaria", 12.5, "2026-11-01", True, conta="k-verde", categoria="c-mercado")
 

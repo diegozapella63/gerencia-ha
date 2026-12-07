@@ -384,3 +384,16 @@ class TestServidor(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFimDeSemana1152(unittest.TestCase):
+    def test_o_salario_entra_na_segunda(self):
+        # 1.152.0 (o dono, com o print do Todo dia 10: "se a data cai em final de semana ele deve jogar para a próxima segunda"):
+        # o dia do salário pelo fim de semana do fixo; o de janeiro de 2027 (10, um domingo) entra na segunda, 11
+        d = casa()
+        r = d["recorrencias"][0]
+        r.update(dia=10, fds="seg")
+        self.assertEqual(horas._entra(d, r, "2027-01"), "2027-01-11")
+        self.assertEqual(horas.estado(d, HOJE)["entra"], "2027-01-11")
+        horas.aplicar(d, HOJE, ids())
+        self.assertEqual(next(l for l in d["lancamentos"] if l["competencia"] == "2027-01")["data"], "2027-01-11", "o salário de janeiro, lançado")

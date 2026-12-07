@@ -73,6 +73,8 @@ Ao lançar uma despesa ou recebimento, escolha **Repetir: Todo mês**. O fixo ap
 
 Para o que vence uma vez por ano (anuidade, IPVA, seguro, plano anual), escolha **Todo ano**: o fixo aparece só no mês da data escolhida, todo ano.
 
+**Se cair no fim de semana**: com Todo mês ou Todo ano, escolha o que acontece quando o dia cai num sábado ou domingo. **No mesmo dia** deixa como está; **Na segunda** leva para a segunda seguinte (o salário do dia 10 num domingo entra no dia 11); **Na sexta** traz para a sexta antes. Embaixo, o app mostra a próxima vez que isso acontece. Num fixo que já existe, o campo fica logo depois da Data e vale ao salvar em **Todos os meses**; os meses já lançados e ainda não pagos vão junto para o dia novo.
+
 Quando o valor real de um mês for diferente (um salário maior, uma conta de luz menor), toque no lançamento, troque o valor e salve em **Só este mês**. O valor padrão continua o mesmo para os próximos meses. Para mudar o padrão, salve em **Todos os meses** ou abra **Mais › Fixos e categorias › Fixos**.
 
 ### Salário bruto, impostos e descontos
@@ -444,7 +446,7 @@ Para quem recebe pelas horas trabalhadas. Funciona como a Conta de luz: em **Mai
 
 Embaixo, o cartão mostra as **Horas** do mês com o valor delas, a **Previsão do mês** e, em **Recebido?**, os dois salários que vêm das horas (o deste mês e o do mês seguinte), com o mesmo ✓ do Caixa: toque nele quando o salário entrar, e um toque na linha abre o recebimento.
 
-As horas de um mês viram o salário do mês seguinte: as de novembro entram no salário que cai em dezembro. No **Agora**, o cartão **Horas** mostra a previsão do mês, quanto ela dá no salário e quando ele entra. **Lançar horas** pede as horas do dia (8, 7,5 ou 7:30), o dia (até hoje) e uma observação; embaixo, já mostra como o mês fica com elas. **Ver horas** lista as linhas de cada mês, com o total e a média; um toque numa linha muda ou apaga.
+As horas de um mês viram o salário do mês seguinte: as de novembro entram no salário que cai em dezembro. No **Agora**, o cartão **Horas** (logo antes do Fim do mês) mostra a previsão do mês, quanto ela dá no salário e quando ele entra. **Lançar horas** pede as horas do dia (8, 7,5 ou 7:30), o dia (até hoje) e uma observação; embaixo, já mostra como o mês fica com elas. **Ver horas** lista as linhas de cada mês, com o total e a média; um toque numa linha muda ou apaga.
 
 A previsão usa a média por dia útil: as horas lançadas divididas pelos dias úteis que já passaram (de segunda a sexta; hoje só conta se já tem horas), vezes os dias úteis do mês. Lançou 75 horas em 10 dias úteis num mês de 22? São 7,5 h por dia e 165 h no mês. Antes da primeira hora do mês, vale a estimativa.
 

@@ -518,3 +518,72 @@ class TestOportunidadesDosBeneficios(unittest.TestCase):
         d = self.dados(invs=invs)
         self.assertEqual(calc.investido_na_conta(self.BANCOS[0]["contas"][0], "b-azul", d, self.HOJE), 1000, "os seus, sem a conta")
         self.assertEqual(calc.investido_na_conta(self.BANCOS[0]["contas"][1], "b-azul", d, self.HOJE), 7000, "os do terceiro com o nome da conta")
+
+
+class TestFimDeSemana1152(unittest.TestCase):
+    """1.152.0 (o dono, com o print do Todo dia 10: "precisamos de opção para indicar que se a data cai em final de semana
+    ele deve jogar para a próxima segunda"): o fds do fixo. 10/01/2027 é um domingo; 31/01/2026 e 28/02/2026, sábados;
+    01/02/2026, um domingo. Dados inventados."""
+
+    def test_ajusta_fds(self):
+        dom, sab, qui = date(2027, 1, 10), date(2027, 1, 9), date(2026, 12, 10)
+        self.assertEqual(calc.ajusta_fds(dom, "seg"), date(2027, 1, 11))
+        self.assertEqual(calc.ajusta_fds(sab, "seg"), date(2027, 1, 11))
+        self.assertEqual(calc.ajusta_fds(dom, "sex"), date(2027, 1, 8))
+        self.assertEqual(calc.ajusta_fds(sab, "sex"), date(2027, 1, 8))
+        self.assertEqual(calc.ajusta_fds(qui, "seg"), qui, "no meio da semana, o dia mesmo")
+        self.assertEqual(calc.ajusta_fds(dom, ""), dom)
+        self.assertEqual(calc.ajusta_fds(dom, "outro"), dom)
+
+    def test_data_fixo(self):
+        r = {"id": "r1", "dia": 10, "fds": "seg"}
+        self.assertEqual(calc.data_fixo_ym(r, "2027-01"), date(2027, 1, 11))
+        self.assertEqual(calc.data_fixo_ym(r, "2026-12"), date(2026, 12, 10))
+        self.assertEqual(calc.data_fixo_ym({"dia": 31, "fds": "seg"}, "2026-01"), date(2026, 2, 2), "para o mês seguinte")
+        self.assertEqual(calc.data_fixo_ym({"dia": 31}, "2026-01"), date(2026, 1, 31))
+        self.assertEqual(calc.fds_de(r), "seg")
+        self.assertEqual(calc.fds_de({"fds": "x"}), "")
+        self.assertEqual(calc.data_vinculo({"vinculo": "r1", "competencia": "2027-01"}, {"recorrencias": [dict(r, inicio="2026-01")], "lancamentos": []}),
+                         date(2027, 1, 11), "o plano de saúde descontado do salário vai junto")
+
+    def dados(self, *fixos):
+        return {"recorrencias": [dict(r, inicio="2025-12", tipo="despesa", valor=10) for r in fixos], "lancamentos": [], "bancos": [], "ajustes": {}}
+
+    def test_ocorrencias_do_mes_e_do_periodo(self):
+        d = self.dados({"id": "r10", "dia": 10, "fds": "seg"}, {"id": "r31", "dia": 31, "fds": "seg"}, {"id": "r1", "dia": 1, "fds": "sex"})
+        jan27 = {o["recorrencia"]: o["data"] for o in calc.ocorrencias_mes(d, "2027-01")}
+        self.assertEqual(jan27["r10"], "2027-01-11")
+        per = lambda a, b: sorted((o["recorrencia"], o["competencia"], o["data"]) for o in calc.ocorrencias_periodo(d, a, b))
+        jan26 = per(date(2026, 1, 1), date(2026, 1, 31))
+        self.assertIn(("r1", "2026-02", "2026-01-30"), jan26, "o do dia 1 de fevereiro (domingo) volta para a sexta de janeiro")
+        self.assertNotIn("r31", [x[0] for x in jan26], "o 31 de janeiro (sábado) vai para fevereiro")
+        fev26 = per(date(2026, 2, 1), date(2026, 2, 28))
+        self.assertIn(("r31", "2026-01", "2026-02-02"), fev26)
+        self.assertNotIn(("r31", "2026-02", "2026-03-02"), fev26, "o de fevereiro (28, sábado) vai para março")
+        self.assertIn(("r1", "2026-03", "2026-02-27"), fev26, "o de março (1, domingo) volta para a sexta de fevereiro")
+        self.assertIn(("r1", "2026-02", "2026-01-30"), jan26)
+        self.assertEqual(len([x for x in per(date(2026, 1, 1), date(2026, 12, 31)) if x[0] == "r31"]), 12, "nenhum repetido")
+
+    def test_o_mes_fecha_no_salario(self):
+        d = self.dados()
+        d["recorrencias"] = [{"id": "r-sal", "tipo": "receita", "descricao": "Salário", "valor": 100, "dia": 10, "fds": "seg", "inicio": "2026-01"}]
+        d["ajustes"] = {"mes_fecha": "salario", "mes_fixo": "r-sal"}
+        self.assertEqual(calc.fim_comp(d, "2026-12"), date(2027, 1, 11), "o salário de janeiro, na segunda")
+        self.assertEqual(calc.ini_comp(d, "2027-01"), date(2027, 1, 12))
+        self.assertEqual(calc.comp_ym(d, date(2027, 1, 11)), "2026-12")
+
+    def test_realinhar(self):
+        antes = {"id": "r10", "dia": 10}
+        r = dict(antes, fds="seg")
+        d = {"lancamentos": [
+            {"id": "a", "recorrencia": "r10", "competencia": "2027-01", "data": "2027-01-10"},
+            {"id": "b", "recorrencia": "r10", "competencia": "2027-01", "data": "2027-01-10", "pago": True},
+            {"id": "c", "recorrencia": "r10", "competencia": "2027-01", "data": "2027-01-15"},
+            {"id": "d", "recorrencia": "r10", "competencia": "2026-01", "data": "2026-01-10"},
+            {"id": "e", "recorrencia": "r10", "competencia": "2027-01", "data": "2027-01-10", "pulado": True},
+            {"id": "f", "recorrencia": "outro", "competencia": "2027-01", "data": "2027-01-10"},
+            {"id": "g", "recorrencia": "r10", "competencia": "2027-02", "data": "2027-02-10"}]}
+        self.assertEqual(calc.realinhar(d, antes, r, "2026-12"), 1)
+        self.assertEqual({l["id"]: l["data"] for l in d["lancamentos"]},
+                         {"a": "2027-01-11", "b": "2027-01-10", "c": "2027-01-15", "d": "2026-01-10", "e": "2027-01-10", "f": "2027-01-10",
+                          "g": "2027-02-10"}, "só o não pago, no dia da regra de antes; fevereiro (quarta) fica")

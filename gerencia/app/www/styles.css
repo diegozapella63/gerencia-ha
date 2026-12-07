@@ -1217,7 +1217,7 @@ details summary { list-style-position: inside; }
    No celular e no tablet nada muda: os invólucros abaixo somem (display: contents). */
 :root { --side-w: 272px; }
 #lado, .top-acts { display: none; }
-.ini-g, .ini-ga, .ini-gb, .cx-duas, .cx-lado, .cx-lista, .inv-filtros, .inv-lista { display: contents; }
+.ini-g, .ini-ga, .ini-gb, .ini-gf, .cx-duas, .cx-lado, .cx-lista, .inv-filtros, .inv-lista { display: contents; }
 .comps { margin-top: 8px; }
 
 .side-brand { font: 700 25px/1 var(--font-d); padding: 4px 10px 18px; color: var(--text); }
@@ -1303,7 +1303,7 @@ button.side-brand.marca { display: block; width: 100%; }
   /* Início: o placar com os números ao lado e, abaixo, dois grupos lado a lado */
   .ini-g { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "p h" "f b" "a b"; grid-template-rows: auto auto 1fr; gap: 0 40px; align-items: start; }
   .ini-g.so-caixa { grid-template-areas: "p b" "f b" "a b"; }
-  .ini-g > .fim-mes { grid-area: f; } /* 1.149.0: o Fim do mês embaixo do placar; 1.149.1: a última linha (1fr) fica com a
+  .ini-gf { display: block; grid-area: f; min-width: 0; } /* 1.149.0: o Fim do mês embaixo do placar (1.152.0: as Horas em cima dele); 1.149.1: a última linha (1fr) fica com a
      sobra dos avisos compridos, e não a do Fim do mês, que deixava um vão embaixo dele */
   .ini-g > .placar { grid-area: p; align-self: center; margin: 0 0 40px; }
   .ini-g > .hl { grid-area: h; align-self: center; margin: 0 0 40px; }

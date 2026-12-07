@@ -134,14 +134,14 @@ def _ocorrencias(d, ym_ini, ym_fim):
             out.append(dict(l, dc=dc.isoformat()))
     feitos = {(l.get("recorrencia"), l.get("competencia")) for l in d.get("lancamentos", []) if l.get("recorrencia")}
     ym = add_ym(ym_ini, -2)  # o cartão empurra a saída até dois meses para frente
-    while ym <= ym_fim:
+    while ym <= add_ym(ym_fim, 1):  # 1.152.0: e o fim de semana pode trazer o fixo do mês seguinte (a sexta antes)
         a, m = int(ym[:4]), int(ym[5:7])
         for r in d.get("recorrencias", []):
             if not r.get("id") or not calc.ativa_em(r, ym) or (r["id"], ym) in feitos:
                 continue
             o = dict(r, id=f"v:{r['id']}:{ym}", virtual=True, recorrencia=r["id"], competencia=ym,
-                     data=calc._data_mes(a, m, r.get("dia")).isoformat(), pago=False)
-            for k in ("inicio", "fim", "dia"):
+                     data=calc.data_fixo(r, a, m).isoformat(), pago=False)
+            for k in ("inicio", "fim", "dia", "fds"):
                 o.pop(k, None)
             dc = calc.data_caixa(o, contas, d)
             if dc and ym_ini <= dc.isoformat()[:7] <= ym_fim:
@@ -369,7 +369,7 @@ def _achar(d, cid):
             return feito
         a, m = int(ym[:4]), int(ym[5:7])
         return dict(r, id=cid, virtual=True, recorrencia=rid, competencia=ym,
-                    data=calc._data_mes(a, m, r.get("dia")).isoformat(), pago=False)
+                    data=calc.data_fixo(r, a, m).isoformat(), pago=False)
     x = next((y for y in d.get("lancamentos", []) if y.get("id") == cid), None)
     if not x:
         raise LookupError("Conta não encontrada.")

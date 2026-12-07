@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.152.0
+
+- **Se cair no fim de semana**: um fixo de Todo mês ou Todo ano pode ir para a **segunda** depois ou para a **sexta** antes quando o dia cai num sábado ou domingo. O salário do dia 10, num domingo, entra no dia 11. A janela mostra a próxima vez que isso acontece. Num fixo que já existe, o campo fica logo depois da Data e vale ao salvar em **Todos os meses**.
+- O Caixa, o Fim do mês, as contas a pagar, o Salário por hora e o **O mês fecha** no salário usam o dia certo.
+- **Agora**: o cartão **Horas** fica logo acima do **Fim do mês**.
+- **CorrerIA**: o novo fixo e o mudar fixo aceitam o fim de semana.
+
 ## 1.151.0
 
 - **Salário por hora** foi para **Configurações › Integrações**, logo depois da **Conta de luz**, e funciona do mesmo jeito: ligue **Atualizar o fixo pelas horas** e escolha o **Fixo (o salário)**, o recebimento fixo ligado às horas, o valor da hora e a estimativa.

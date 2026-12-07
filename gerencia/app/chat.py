@@ -177,6 +177,8 @@ def resumo(d, hoje=None, bens=None, extras=""):
         L.append("\nFixos (descrição | tipo | valor | quando | categoria):")
         for r in fixos[:40]:
             quando = f"todo ano, dia {r.get('dia')}/{str(r.get('inicio') or '')[5:7]}" if r.get("freq") == "anual" else f"todo dia {r.get('dia')}"
+            if calc.fds_de(r):
+                quando += f" ({calc.FDS_TXT[calc.fds_de(r)]})"
             tipo = "aporte" if r.get("aporte") else "recebimento" if r.get("tipo") == "receita" else "gasto"
             L.append(f"{r.get('descricao', '')} | {tipo} | {_brl(calc.num(r.get('valor')))} | {quando} | {cats.get(r.get('categoria'), '')}")
         _mais(L, len(fixos), 40, "fixos")
