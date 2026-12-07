@@ -1,4 +1,4 @@
-"""1.150.0, a tela: o Salário por hora (Configurações › Opções, o cartão Horas do Agora, o Lançar horas, o Ver horas e o salário
+"""1.150.0, a tela: o Salário por hora (Configurações › Integrações desde a 1.151.0, o cartão Horas do Agora, o Lançar horas, o Ver horas e o salário
 travado) e o O mês fecha (Opções › Fluxo de caixa, com o Caixa e o Fim do mês). O relógio da tela fica em 02/11/2026, uma
 segunda; novembro de 2026 tem 21 dias úteis. Dados inventados (Ana, Banco Azul)."""
 import unittest
@@ -21,11 +21,15 @@ class TestSalarioPorHora(Tela):
     def salario(self, ym):
         return self.js("T.S.d.lancamentos.find(l => l.recorrencia === 'r-sal' && l.competencia === a) || null", ym)
 
-    def test_ligar_nas_opcoes(self):
+    def test_ligar_nas_integracoes(self):
+        # 1.151.0 (o dono: "É um processo bem parecido com a parte do da conta de luz"): logo depois da Conta de luz
         self.abrir(base(recorrencias=[dict(r) for r in FIXOS]))
-        self.ir_mais("config", "opcoes")
-        self.assertEqual(self.pg.locator("#op-horas #hr-valor").count(), 0, "desligado: só a chave")
-        self.clicar('#op-horas [data-k="hora_on"]')
+        self.ir_mais("config", "integracoes")
+        ids = self.js("[...document.querySelectorAll('#app .mais-painel > section.card')].map(s => s.id)")
+        self.assertEqual(ids[ids.index("energia") + 1], "salario-hora")
+        self.assertEqual(self.pg.locator("#salario-hora #hr-valor").count(), 0, "desligado: só a chave")
+        self.assertIn("Atualizar o fixo pelas horas", self.pg.inner_text("#salario-hora"))
+        self.clicar('#salario-hora [data-k="hora_on"]')
         self.assertEqual(self.js("[T.S.d.ajustes.hora_on, T.S.d.ajustes.hora_fixo]"), [True, "r-sal"], "o primeiro recebimento fixo")
         self.assertEqual(self.pg.locator("#hr-fixo option").all_inner_texts(), ["Escolha", "Salário da Ana · todo dia 5", "Bônus · todo dia 20"])
         self.assertEqual(self.pg.input_value("#hr-mes"), "160")
@@ -36,7 +40,7 @@ class TestSalarioPorHora(Tela):
         self.pg.dispatch_event("#hr-mes", "change")
         self.esperar()
         self.assertEqual(self.js("[T.S.d.ajustes.hora_valor, T.S.d.ajustes.hora_mes]"), [52.5, 180])
-        self.assertIn("as de novembro entram em 5/12", self.pg.inner_text("#op-horas .comp-ex"))
+        self.assertIn("as de novembro entram em 5/12", self.pg.inner_text("#salario-hora .comp-ex"))
         self.assertEqual(self.js("T.S.d.recorrencias.find(r => r.id === 'r-sal').valor"), 9450, "o valor padrão: a estimativa vezes a hora")
         self.pg.fill("#hr-valor", "-3")
         self.pg.dispatch_event("#hr-valor", "change")
@@ -52,7 +56,28 @@ class TestSalarioPorHora(Tela):
         self.assertEqual(self.js("T.S.d.ajustes.hora_fixo"), "r-bonus")
         self.pg.select_option("#hr-fixo", "")
         self.esperar()
-        self.assertEqual(self.pg.locator("#op-horas .comp-ex").count(), 0, "sem fixo, sem a conta")
+        self.assertEqual(self.pg.locator("#salario-hora .comp-ex").count(), 0, "sem fixo, sem a conta")
+        self.assertEqual(self.pg.locator("#hr-sals").count(), 0)
+
+    def test_recebido_pelas_integracoes(self):
+        # 1.151.0 (o dono: "Eu preciso dizer que eu já recebi, que não"): os dois salários das horas, com o ✓ do Caixa
+        self.abrir(ligado())
+        self.ir_mais("config", "integracoes")
+        conta = self.pg.inner_text("#hr-conta")
+        self.assertIn("Horas de novembro", conta)
+        self.assertIn("R$ 10.000,00", conta, "pela estimativa: 200 h × R$ 50")
+        self.assertEqual([t.strip() for t in self.pg.locator("#hr-sals .hr-sal-k").all_inner_texts()], ["Horas de outubro", "Horas de novembro"])
+        self.assertEqual(self.pg.locator("#hr-sals .lanc").count(), 2)
+        self.assertIn("A receber", self.pg.inner_text("#hr-sals"))
+        self.assertIn("toque no ✓", self.pg.inner_text("#hr-sals"))
+        self.clicar('#hr-sals [data-a="lanc-pagar"][data-id="v:r-sal:2026-12"]')
+        self.clicar('[data-a="pg-ok"]')
+        dez = self.salario("2026-12")
+        self.assertTrue(dez["pago"], "recebido pelo ✓")
+        self.assertEqual(self.pg.locator('#hr-sals .lanc.feito').count(), 1)
+        self.assertEqual(self.pg.locator('#hr-sals [data-a="lanc-pagar"]').count(), 1, "o outro ainda a receber")
+        self.clicar('#hr-sals .lanc[data-a="lanc"]:not(.feito)')
+        self.assertEqual(self.pg.locator("#lf-valor[readonly]").count(), 1, "o de novembro abre travado")
 
     def test_cartao_lancar_ver_e_apagar(self):
         self.abrir(ligado())

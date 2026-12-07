@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.151.0
+
+- **Salário por hora** foi para **Configurações › Integrações**, logo depois da **Conta de luz**, e funciona do mesmo jeito: ligue **Atualizar o fixo pelas horas** e escolha o **Fixo (o salário)**, o recebimento fixo ligado às horas, o valor da hora e a estimativa.
+- Embaixo aparecem as horas do mês com o valor delas, a previsão e, em **Recebido?**, os dois salários que vêm das horas, com o ✓ do Caixa: toque quando o salário entrar.
+
 ## 1.150.0
 
 - **Salário por hora**: em **Configurações › Opções**, ligue e escolha o fixo do salário, o valor da hora e a estimativa de horas do mês. Lance as horas de cada dia pelo cartão **Horas** do Agora: a previsão do mês sai da média por dia útil (sem sábado e domingo) e o salário do mês seguinte muda sozinho. Enquanto não for recebido, o valor do salário fica travado, como o da conta de luz.

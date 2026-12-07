@@ -2181,3 +2181,8 @@ header.cab::after {
 .hr-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
 .hr-2 .campo { min-width: 0; margin: 0; }
 .hr-2 .pref input { min-width: 0; width: 100%; }
+/* 1.151.0: os dois salários que vêm das horas, em Integrações, com o ✓ do Recebi */
+.hr-sals { margin: 16px 0 0; }
+.hr-sals .hr-sal-k { margin: 10px 0 4px; font-size: 13px; color: var(--muted); }
+.hr-sals .lanc { margin-bottom: 0; }
+.hr-sals > .nota { margin-top: 10px; }

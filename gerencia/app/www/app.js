@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.150.0';
+const VERSAO = '1.151.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -2968,20 +2968,41 @@ function montarVerHoras() {
     pe: `<button class="btn nova larga" data-a="horas-nova" data-v="${ym}">${ic('plus')}Lançar horas</button>` };
 }
 
-// Configurações › Opções › Salário por hora: a chave e, ligada, o fixo, o valor da hora e a estimativa do mês
-function opcoesHoras() {
-  const a = S.d.ajustes, c = horasCfg(), recs = recebimentosFixos();
-  let h = `<section class="card" id="op-horas">${maisCab('clock', 'Salário por hora')}
-    ${linhaChave('hora_on', c.ligado, 'Salário por hora', 'Um recebimento fixo vem das horas que você lança.')}`;
-  if (!c.ligado) return h + '</section>';
-  const v = c.fixo, e = estadoHoras();
-  const fixo = recs.length ? `<div class="campo">${tituloLinha('repeat', 'Fixo do salário')}<select class="inp" id="hr-fixo" data-hora="fixo" aria-label="Fixo do salário" style="margin-top:8px">
-      <option value=""${recs.some(r => r.id === v) ? '' : ' selected'}>Escolha</option>${recs.map(r => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.descricao || 'Recebimento')} · todo dia ${+r.dia || 1}</option>`).join('')}</select></div>`
-    : `<p class="nota">Cadastre o salário como um recebimento fixo para escolher aqui.</p>`;
-  const sub = `${fixo}<div class="hr-2"><div class="campo">${tituloLinha('wallet', 'Valor da hora')}<div class="pref" style="margin-top:8px"><span>R$</span><input id="hr-valor" data-hora="valor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${c.valor ? NF2.format(c.valor) : ''}" aria-label="Valor da hora"></div></div>
-      <div class="campo">${tituloLinha('calendar', 'Estimativa')}<div class="pref" style="margin-top:8px"><input id="hr-mes" data-hora="mes" inputmode="decimal" autocomplete="off" placeholder="${HORAS_EST}" value="${fmtH(c.estimativa)}" aria-label="Estimativa de horas do mês"><span>h</span></div></div></div>
-    ${e.pronto ? `<p class="comp-ex">${ic('info', 'ic-s')}<span>As horas de um mês viram o salário do mês seguinte: as de ${nomeMesH(e.mes)} entram em <b>${diaMes(e.entra)}</b>. Antes de lançar, vale a estimativa: ${brl(round2(c.estimativa * c.valor), 0)}.</span></p>` : ''}`;
-  return h + subOpcoes(sub) + '</section>';
+// 1.151.0 (o dono: "Onde é que está a parte da configuração onde eu… digo a qual contas a receber ele está vinculado?… Eu
+// preciso dizer que eu já recebi, que não. No caso da conta de luz… Eu quero também fazer a conta atrelada"; "É um processo
+// bem parecido com a parte do da conta de luz"): Configurações › Integrações › Salário por hora, logo depois da Conta de
+// luz e do mesmo jeito: a chave, o fixo (o salário), o valor da hora e a estimativa; embaixo, o que já deu e a previsão, e os
+// dois salários que vêm das horas, com o ✓ do Recebi (o mesmo do Caixa)
+function salarioDoMes(r, ym) {
+  if (!ativaEm(r, ym)) return null;
+  const x = S.d.lancamentos.find(l => l.recorrencia === r.id && l.competencia === ym);
+  if (x) return x.pulado ? null : Object.assign({ dc: dataCaixa(x) }, x);
+  return ocorrencia(r, ym);
+}
+function cardSalarioHora() {
+  const c = horasCfg(), recs = recebimentosFixos();
+  let corpo = linhaChave('hora_on', c.ligado, 'Atualizar o fixo pelas horas', 'O salário de cada mês fica com o valor das horas até ser recebido.');
+  if (c.ligado) {
+    const v = c.fixo, e = estadoHoras();
+    const fixo = recs.length ? `<div class="campo">${tituloLinha('repeat', 'Fixo (o salário)')}<select class="inp" id="hr-fixo" data-hora="fixo" aria-label="Fixo do salário" style="margin-top:8px">
+        <option value=""${recs.some(r => r.id === v) ? '' : ' selected'}>Escolha</option>${recs.map(r => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.descricao || 'Recebimento')} · todo dia ${+r.dia || 1}</option>`).join('')}</select></div>`
+      : `<p class="nota">Cadastre o salário como um recebimento fixo, em Caixa › Fixos, para escolher aqui.</p>`;
+    corpo += subOpcoes(`${fixo}<div class="hr-2"><div class="campo">${tituloLinha('wallet', 'Valor da hora')}<div class="pref" style="margin-top:8px"><span>R$</span><input id="hr-valor" data-hora="valor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${c.valor ? NF2.format(c.valor) : ''}" aria-label="Valor da hora"></div></div>
+        <div class="campo">${tituloLinha('calendar', 'Estimativa')}<div class="pref" style="margin-top:8px"><input id="hr-mes" data-hora="mes" inputmode="decimal" autocomplete="off" placeholder="${HORAS_EST}" value="${fmtH(c.estimativa)}" aria-label="Estimativa de horas do mês"><span>h</span></div></div></div>`);
+    if (e.pronto) {
+      const r = fixoHoras(S.d, c), nm = nomeMesH(e.mes);
+      const sals = [[e.mes, e.anterior.mes], [e.para, e.mes]].map(([ym, mh]) => [salarioDoMes(r, ym), mh]).filter(([l]) => l);
+      corpo += `<div class="en-conta" id="hr-conta"><div><span>Horas de ${nm}</span><b id="hr-atual">${brl(e.atual)}</b><small>${fmtH(e.horas)} h lançadas</small></div>
+          <div><span>${e.fonte === 'media' ? 'Previsão do mês' : 'Pela estimativa'}</span><b id="hr-proj">${brl(e.projetado)}</b><small>${fmtH(e.previsao)} h</small></div></div>
+        <p class="comp-ex">${ic('info', 'ic-s')}<span>As horas de um mês viram o salário do mês seguinte: as de ${nm} entram em <b>${diaMes(e.entra)}</b>. Antes de lançar, vale a estimativa: ${brl(round2(c.estimativa * c.valor), 0)}.</span></p>
+        ${sals.length ? `<div class="campo hr-sals" id="hr-sals">${tituloLinha('check', 'Recebido?')}
+          ${sals.map(([l, mh]) => `<p class="hr-sal-k">Horas de ${nomeMesH(mh)}</p>${linhaLanc(l, false, { data: true })}`).join('')}
+          ${sals.some(([l]) => !l.pago) ? `<p class="nota">Quando o salário entrar, toque no ✓. Recebido, o valor não muda mais.</p>` : ''}</div>` : ''}`;
+    }
+  }
+  return `<section class="card" id="salario-hora">${maisCab('clock', 'Salário por hora')}
+    ${maisLead('As horas que você lança viram o valor de um recebimento fixo: o que já deu e a previsão do mês.')}
+    ${corpo}</section>`;
 }
 function salvarCampoHora(el) {
   const k = el.dataset.hora;
@@ -7175,7 +7196,7 @@ function maisIntegracoes() {
     ...(iaOn() ? [['sensor.gerencia_ia_hoje', 'chamadas de IA hoje, com erros, cota e tokens estimados']] : []),
   ];
   // a ordem da família: os outros apps › CorrerIA › IA › Falar › Uso da IA › (as faturas por e-mail) › Sensores
-  return cardOutrosApps(a) + cardBens(a) + cardCorreria(a) + cardIA() + (iaOn() ? cardMemoria() + cardFalar() + cardUsoIA() + cardEmail() + cardSenhas() : '') + cardEnergia() + cardCotacoes() + `
+  return cardOutrosApps(a) + cardBens(a) + cardCorreria(a) + cardIA() + (iaOn() ? cardMemoria() + cardFalar() + cardUsoIA() + cardEmail() + cardSenhas() : '') + cardEnergia() + cardSalarioHora() + cardCotacoes() + `
     <section class="card" id="sensores">${maisCab('chart-column', 'Sensores no Home Assistant')}
       ${maisLead('Para usar em painéis e automações do Home Assistant.')}
       ${linhaChave('sensores', sens, 'Criar sensores', 'O saldo, as contas e os investimentos viram sensores no Home Assistant.')}
@@ -7312,7 +7333,6 @@ function maisOpcoes() {
     <section class="card" id="op-caixa">${maisCab('fluxo', 'Fluxo de caixa')}
       ${linhaChave('prever_dia', a.prever_dia !== false, 'Prever o dia a dia', `Os próximos meses somam a média do dia a dia, ${brl(mediaVariaveis(), 0)} por mês, além dos fixos, das parcelas e das faturas.`)}
       ${opcoesFecha()}</section>
-    ${opcoesHoras()}
     <section class="card" id="op-invest">${maisCab('wallet', 'Investimentos')}
       ${linhaChave('corrigir', a.corrigir !== false, 'Corrigir valores pelo rendimento', 'Estima o valor de hoje desde o último informado. Renda variável não muda.')}
       ${linhaChaveIdx(S.d.indices)}</section>

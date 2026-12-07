@@ -2020,7 +2020,7 @@ class TestMenuMais(TelaMais):
               ("Configurações", "Integrações, dados, aparência e opções."), ("Sobre", "CorrerIA Code, os apps e o GitHub.")]
     # tela: (título, os quadros que ela tem)
     TELAS = {"bancos": ("Bancos", ["bancos"]), "caixa": ("Fixos e categorias", ["fixos", "categorias"]),
-             "invest": ("Invest", ["indices", "oportunidades", "dicas"]), "beneficios": ("Benefícios", ["beneficios", "metas"]), "config": ("Configurações", ["outros-apps", "bens", "correria", "ia", "memoria-ia", "falar", "uso-ia", "email", "senhas-pdf", "energia", "cotacoes", "sensores"]),
+             "invest": ("Invest", ["indices", "oportunidades", "dicas"]), "beneficios": ("Benefícios", ["beneficios", "metas"]), "config": ("Configurações", ["outros-apps", "bens", "correria", "ia", "memoria-ia", "falar", "uso-ia", "email", "senhas-pdf", "energia", "salario-hora", "cotacoes", "sensores"]),
              "sobre": ("Sobre", ["por-que", "os-apps"])}
 
     def no_menu(self):
@@ -2073,7 +2073,7 @@ class TestMenuMais(TelaMais):
         self.ir_mais("config")
         self.assertEqual([t.strip() for t in self.textos("#app .mais-abas button")], ["Integrações", "Dados", "Aparência", "Opções"])
         for aba, quadros in (("dados", ["exportar", "backup", "importar", "versoes", "onde", "zerar"]), ("aparencia", ["tema", "cor"]),
-                             ("opcoes", ["op-inicio", "op-dicas", "op-caixa", "op-horas", "op-invest", "op-oport"])):
+                             ("opcoes", ["op-inicio", "op-dicas", "op-caixa", "op-invest", "op-oport"])):
             self.clicar(f'#app .mais-abas [data-v="{aba}"]')
             self.assertEqual(self.js("[...document.querySelectorAll('#app .mais-painel > section.card')].map(s => s.id)"), quadros)
             self.assertEqual(self.js("document.querySelector('#app .mais-abas [aria-selected=\"true\"]').dataset.v"), aba)

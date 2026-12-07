@@ -440,7 +440,9 @@ O preço do kWh: com a IA ligada, escreva a cidade (ou a distribuidora) e toque 
 
 ## Salário por hora
 
-Para quem recebe pelas horas trabalhadas. Em **Mais › Configurações › Opções › Salário por hora**, ligue a chave e escolha o **Fixo do salário** (um recebimento fixo, cadastrado em Caixa › Fixos), o **Valor da hora** e a **Estimativa** de horas do mês (160 de início; por exemplo, 200).
+Para quem recebe pelas horas trabalhadas. Funciona como a Conta de luz: em **Mais › Configurações › Integrações › Salário por hora**, logo depois da Conta de luz, ligue **Atualizar o fixo pelas horas** e escolha o **Fixo (o salário)**, o recebimento fixo a que as horas ficam ligadas (cadastrado em Caixa › Fixos), o **Valor da hora** e a **Estimativa** de horas do mês (160 de início; por exemplo, 200).
+
+Embaixo, o cartão mostra as **Horas** do mês com o valor delas, a **Previsão do mês** e, em **Recebido?**, os dois salários que vêm das horas (o deste mês e o do mês seguinte), com o mesmo ✓ do Caixa: toque nele quando o salário entrar, e um toque na linha abre o recebimento.
 
 As horas de um mês viram o salário do mês seguinte: as de novembro entram no salário que cai em dezembro. No **Agora**, o cartão **Horas** mostra a previsão do mês, quanto ela dá no salário e quando ele entra. **Lançar horas** pede as horas do dia (8, 7,5 ou 7:30), o dia (até hoje) e uma observação; embaixo, já mostra como o mês fica com elas. **Ver horas** lista as linhas de cada mês, com o total e a média; um toque numa linha muda ou apaga.
 

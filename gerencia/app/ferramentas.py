@@ -1554,7 +1554,7 @@ def _ym_mes(v, hoje):
 def _sem_horas(d):
     c = horas.config(d)
     if not c["ligado"]:
-        raise ErroFerramenta("O Salário por hora está desligado: ligue em Mais › Configurações › Opções (ou com gerencia_salario_por_hora).")
+        raise ErroFerramenta("O Salário por hora está desligado: ligue em Mais › Configurações › Integrações (ou com gerencia_salario_por_hora).")
     if not horas._fixo(d, c):
         raise ErroFerramenta("Falta escolher o fixo do salário (gerencia_salario_por_hora com fixo).")
     if c["valor"] <= 0:
@@ -1574,7 +1574,7 @@ def _horas(d, a, hoje):
     """1.150.0: o Ver horas da tela, em texto."""
     c = horas.config(d)
     if not c["ligado"]:
-        return "O Salário por hora está desligado (Mais › Configurações › Opções). Com ele, um fixo de recebimento vem das horas lançadas."
+        return "O Salário por hora está desligado (Mais › Configurações › Integrações). Com ele, um fixo de recebimento vem das horas lançadas."
     ym, e, r = _ym_mes(a.get("mes"), hoje), horas.estado(d, hoje), horas._fixo(d, c)
     linhas = sorted((x for x in horas.lances(d) if str(x.get("data") or "")[:7] == ym), key=lambda x: x["data"])
     tot = horas.do_mes(d, ym)
