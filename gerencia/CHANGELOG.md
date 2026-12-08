@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.153.0
+
+- **Caixa**: o mês, o resumo (**Entrou / Saiu / Sobrou**) e o **Saldo em caixa hoje** (com **Ajustar saldo**) ficam logo abaixo do cartão de **Filtros** e **Agrupar por**, acima da lista na largura toda; em telas grandes, quando há espaço, ficam todos juntos em uma linha só.
+
 ## 1.152.0
 
 - **Se cair no fim de semana**: um fixo de Todo mês ou Todo ano pode ir para a **segunda** depois ou para a **sexta** antes quando o dia cai num sábado ou domingo. O salário do dia 10, num domingo, entra no dia 11. A janela mostra a próxima vez que isso acontece. Num fixo que já existe, o campo fica logo depois da Data e vale ao salvar em **Todos os meses**.

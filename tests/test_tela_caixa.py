@@ -1844,20 +1844,23 @@ class TestCaixaAbasEBusca(Caixa):
         self.caixa(ui={"cxMes": "2026-08"}, lancamentos=[PADARIA])
         ordem = [self.js(f"{topo}({s!r})") for s in ('#app .cx-busca-linha', '#app .card.alto-lista', '#app .mes-nav', '#app .vazio')]
         self.assertEqual(ordem, sorted(ordem), ordem)
-        # no computador, o Procurar e o Filtros na largura toda; embaixo, a lista à esquerda e o mês à direita, na mesma altura
+        # no computador (1.153.0): Procurar, Filtros/Agrupar por, o bloco do mês (tudo numa linha só quando cabe) e a lista abaixo, na largura toda
         self.pg.set_viewport_size({"width": 1280, "height": 900})
         self.addCleanup(lambda: self.pg.set_viewport_size({"width": self.LARGURA, "height": self.ALTURA}))
         self.caixa(lancamentos=[PADARIA, MERC, FREELA])
         busca, card = self.js(f"{caixa}('#app .cx-busca-linha')"), self.js(f"{caixa}('#app .card.alto-lista')")
         lado, lista = self.js(f"{caixa}('#app .cx-lado')"), self.js(f"{caixa}('#app .cx-lista')")
+        mes, resumo, saldo = (self.js(f"{caixa}({s!r})") for s in ('#app .mes-nav', '#app .cx-resumo', '#app .cx-saldo'))
         self.assertLess(busca[3], card[1])
-        self.assertAlmostEqual(card[2], lado[2], delta=1, msg="o Filtros vai até o fim, sobre as duas colunas")
+        self.assertAlmostEqual(card[0], lado[0], delta=1)
+        self.assertAlmostEqual(card[2], lado[2], delta=1, msg="o bloco do mês na largura toda, logo abaixo do Filtros")
         self.assertAlmostEqual(card[0], lista[0], delta=1)
-        self.assertGreaterEqual(lado[1], card[3], "o mês embaixo do Filtros")
-        self.assertGreater(lado[0], lista[2], "o mês à direita da lista")
-        mes, lsum = self.js(f"{caixa}('#app .mes-nav')"), self.js(f"{caixa}('#app .lsum')")
-        self.assertAlmostEqual(mes[1] - card[3], 8, delta=1)
-        self.assertAlmostEqual(lsum[1] - card[3], 8, delta=1, msg="a linha da contagem na mesma altura do mês")
+        self.assertAlmostEqual(card[2], lista[2], delta=1, msg="a lista na largura toda abaixo do bloco do mês")
+        self.assertGreaterEqual(lado[1], card[3], "o mês logo abaixo do Filtros")
+        self.assertGreaterEqual(lista[1], lado[3], "a lista abaixo do mês, resumo e saldo")
+        self.assertLess(mes[2], resumo[0] + 1, "na tela grande, mês à esquerda do Entrou/Saiu/Sobrou")
+        self.assertLess(resumo[2], saldo[0] + 1, "na tela grande, Entrou/Saiu/Sobrou à esquerda do saldo")
+        self.assertLess(abs((mes[1] + mes[3]) / 2 - (saldo[1] + saldo[3]) / 2), 16, "mês, resumo e saldo alinhados na mesma linha")
 
     def test_fluxo_e_categorias_em_secoes_que_fecham(self):
         self.caixa(ui={"cxModo": "fluxo"}, lancamentos=[PADARIA, FREELA])

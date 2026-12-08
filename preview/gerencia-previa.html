@@ -1318,11 +1318,11 @@ button.side-brand.marca { display: block; width: 100%; }
   .hl-row { padding: 10px 6px; }
   .hl-n { font-size: 21px; }
 
-  /* Caixa: a lista à esquerda e o mês (números e saldo) à direita, parado na tela */
-  .cx-duas { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 0 40px; align-items: start; }
-  .cx-lado { display: block; grid-column: 2; grid-row: 1; position: sticky; top: 24px; }
-  .cx-lista { display: block; grid-column: 1; grid-row: 1; min-width: 0; }
-  .cx-lado .cx-saldo { flex-wrap: wrap; margin: 18px 2px 0; }
+  /* 1.153.0 (o dono: "deve ficar logo abaixo dos filtros e agrupar por, se sobrar espaço por abrir em tela grande, deixa
+     tudo em uma linha só"): o mês, o Entrou/Saiu/Sobrou e o saldo ficam logo abaixo do Filtros e Agrupar por (acima da
+     lista), na largura toda e em uma linha só quando há espaço */
+  .cx-duas { display: block; }
+  .cx-lista { display: block; min-width: 0; }
   .cx-lista > .chips:first-child { margin-bottom: 4px; }
   .dia-cab { margin: 22px 0 0; padding: 0 8px 8px; border-bottom: 1px solid var(--line); }
   .lanc { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; margin: 0; padding: 11px 8px; }
@@ -2128,6 +2128,16 @@ header.cab { margin-bottom: 18px; }
 .card.alto-lista > .agrupar:last-child { margin-bottom: 4px; }
 .card.alto-lista > .agrupar.fechado:last-child { margin-bottom: 0; } /* 1.130.2: fechado, o mesmo respiro embaixo do título que em cima */
 #app > .chips, #app > .graf-card, #app > details.card { margin-bottom: 18px; }
+/* 1.153.0: no computador, .cx-lado (mês + Entrou/Saiu/Sobrou + Saldo) logo abaixo do Filtros/Agrupar por, em uma linha só quando cabe */
+@media (min-width: 1000px) {
+  .cx-lado { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; position: static; margin: 0 0 18px; }
+  .cx-lado .mes-nav { margin: 0; flex: 0 0 auto; gap: 2px; }
+  .cx-lado .mes-nome { flex: none; padding: 0 4px; }
+  .cx-lado .cx-resumo { flex: 1 1 300px; margin: 0; }
+  .cx-lado .cx-saldo { flex: 0 1 auto; flex-wrap: nowrap; margin: 0; gap: 12px; }
+  .cx-lado .cx-saldo > div { flex: 0 1 auto; }
+  .cx-lado .cx-saldo b, .cx-lado .cx-saldo small { white-space: nowrap; }
+}
 
 /* 1.130.0 (o dono, com o print da tela de uma lista do ResolvIA: "Gostei dessa linha abaixo do título principal lá em cima…
    coloca esse divisor do título em todos os apps"; o PADROES.md, «O alto das telas»): embaixo do título, a linha de 6 px,
@@ -3328,7 +3338,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.152.0';
+const VERSAO = '1.153.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -5546,9 +5556,8 @@ function resumoCaixaHTML(ym) {
 
 function caixaLista() {
   const u = S.ui, ym = mesCaixa(), atual = ym === compHoje(), hj = iso(hoje());
-  // 1.147.0 (o dono: "O procurar e filtros deve ficar acima, o dezembro ali e o entrou e saiu abaixo"): o Procurar e o
-  // cartão do Filtros e do Agrupar por no alto, na largura toda; embaixo, o mês, o Entrou e Saiu e o saldo (no computador,
-  // à direita da lista, parados) e a lista
+  // 1.147.0 / 1.153.0: o Procurar e o cartão do Filtros e Agrupar por no alto, na largura toda; logo abaixo, o mês, o
+  // Entrou/Saiu/Sobrou e o saldo (no computador, em uma linha só quando há espaço) e embaixo a lista na largura toda
   let lado = '<div class="cx-duas"><div class="cx-lado">' + navMes(ym) + resumoCaixaHTML(ym);
   const saldoTxt = atual ? 'Saldo em caixa hoje' : ym < compHoje() ? 'Saldo no fim do mês' : 'Saldo previsto no fim do mês';
   const saldoV = atual ? saldoCaixa() : ym < compHoje() ? saldoCaixa(fimComp(ym)) : saldoPrevisto(ym);

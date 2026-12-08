@@ -44,8 +44,9 @@ with sync_playwright() as p:
     tem(pg.inner_text('#lado [aria-current="page"]'), 'Caixa', 'Caixa marcado na barra lateral')
     igual(pg.inner_text('.cab h1'), 'Caixa', 'título grande: Caixa')
     lado_b = pg.locator('.cx-lado').bounding_box(); lista = pg.locator('.cx-lista').bounding_box()
-    sim(lado_b['x'] > lista['x'] + lista['width'] - 1, 'no Caixa, o mês fica à direita da lista', (lado_b, lista))
-    igual(pg.evaluate("getComputedStyle(document.querySelector('.cx-lado')).position"), 'sticky', 'o mês fica parado ao rolar')
+    sim(lista['y'] >= lado_b['y'] + lado_b['height'] - 1, 'no Caixa, o mês/resumo/saldo ficam acima da lista', (lado_b, lista))
+    mes_b, res_b, sal_b = (pg.locator(s).bounding_box() for s in ('.cx-lado .mes-nav', '.cx-lado .cx-resumo', '.cx-lado .cx-saldo'))
+    sim(mes_b['x'] < res_b['x'] < sal_b['x'], 'na tela grande, mês, Entrou/Saiu/Sobrou e saldo ficam em uma linha só', (mes_b, res_b, sal_b))
     # banco na barra lateral
     nu = [i for i in st['investimentos'] if i.get('banco') == 'b-lua']
     pg.click('#lado [data-a="lado-banco"][data-v="b-lua"]'); pg.wait_for_timeout(400)

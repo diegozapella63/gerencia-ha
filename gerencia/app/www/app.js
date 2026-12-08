@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.152.0';
+const VERSAO = '1.153.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -2233,9 +2233,8 @@ function resumoCaixaHTML(ym) {
 
 function caixaLista() {
   const u = S.ui, ym = mesCaixa(), atual = ym === compHoje(), hj = iso(hoje());
-  // 1.147.0 (o dono: "O procurar e filtros deve ficar acima, o dezembro ali e o entrou e saiu abaixo"): o Procurar e o
-  // cartão do Filtros e do Agrupar por no alto, na largura toda; embaixo, o mês, o Entrou e Saiu e o saldo (no computador,
-  // à direita da lista, parados) e a lista
+  // 1.147.0 / 1.153.0: o Procurar e o cartão do Filtros e Agrupar por no alto, na largura toda; logo abaixo, o mês, o
+  // Entrou/Saiu/Sobrou e o saldo (no computador, em uma linha só quando há espaço) e embaixo a lista na largura toda
   let lado = '<div class="cx-duas"><div class="cx-lado">' + navMes(ym) + resumoCaixaHTML(ym);
   const saldoTxt = atual ? 'Saldo em caixa hoje' : ym < compHoje() ? 'Saldo no fim do mês' : 'Saldo previsto no fim do mês';
   const saldoV = atual ? saldoCaixa() : ym < compHoje() ? saldoCaixa(fimComp(ym)) : saldoPrevisto(ym);
