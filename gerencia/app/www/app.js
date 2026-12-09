@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.153.12';
+const VERSAO = '1.153.13';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -4807,7 +4807,7 @@ function cardDicasMais() {
   if (S.d.ajustes.dicas === false) return h + `<div class="status manual">Desligadas em Mais › Configurações › Opções.</div></section>`;
   // conferir o plano anual depende da IA; as dicas de categoria acima da média, não
   if (!iaOn()) return h + `<div class="status manual">Com a IA desligada, os planos anuais não são conferidos.</div></section>`;
-  if (!st) h += `<p class="sr-only" role="status">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:52%"></div><div class="skel-bar" style="width:86%"></div></div>`;
+  if (!st) h += `<p class="sr-only">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:52%"></div><div class="skel-bar" style="width:86%"></div></div>`;
   else if (!subs.length) h += `<div class="status manual">Nenhuma dessas assinaturas nos seus fixos ou faturas.</div>`;
   else {
     h += subs.map(a => {
@@ -5424,7 +5424,7 @@ function cardEnergia() {
   if (S.energia === undefined) carregarEnergia();
   const E = S.energia;
   let corpo;
-  if (!E) corpo = `<p class="sr-only" role="status">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:48%"></div><div class="skel-bar" style="width:84%"></div></div>`;
+  if (!E) corpo = `<p class="sr-only">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:48%"></div><div class="skel-bar" style="width:84%"></div></div>`;
   else if (!E.disponivel) corpo = `<div class="status manual">Só dentro do Home Assistant.</div>`;
   else {
     const op = (lista, v, vazio) => `<option value=""${v ? '' : ' selected'}>${vazio}</option>` + lista.map(x => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}>${esc(x.nome)}</option>`).join('');
@@ -9561,7 +9561,8 @@ async function iniciar() {
     S.d = normalizar(st);
   } catch (e) {
     $('#app').classList.add('falhou');  // 1.121.0: na janela do CorrerIA também
-    $('#app').innerHTML = `<div class="vazio">Não consegui abrir os dados.<br>${esc(e.message)}<br><br><button class="btn" onclick="location.reload()">${ic('refresh')}Tentar de novo</button></div>`;
+    $('#app').innerHTML = `<div class="vazio">Não consegui abrir os dados.<br>${esc(e.message)}<br><br><button class="btn" data-recarregar>${ic('refresh')}Tentar de novo</button></div>`;
+    $('#app [data-recarregar]').addEventListener('click', () => location.reload());  // sem onclick: a CSP só roda os scripts do app
     return;
   }
   if (S.ui.tab === 'graficos') { S.ui.tab = 'investimentos'; S.invFoco = 'evolucao'; }

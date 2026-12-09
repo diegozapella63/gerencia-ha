@@ -36,6 +36,7 @@ import chat  # noqa: E402
 import ferramentas  # noqa: E402
 import avisos  # noqa: E402
 import memoria_ia  # noqa: E402
+import seguranca  # noqa: E402
 import pdfsenha  # noqa: E402
 import emails  # noqa: E402
 import horas  # noqa: E402
@@ -48,7 +49,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.153.12"
+VERSAO = "1.153.13"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -238,17 +239,50 @@ def ler():
             return vazio()
 
 
-_GRAVANDO = threading.Lock()
+_TRAVAS_ARQ = {}
+_TRAVAS_ARQ_GUARDA = threading.Lock()
+
+
+def _trava_do_arquivo(caminho):
+    """Uma gravação de cada vez por arquivo; arquivos diferentes gravam juntos."""
+    with _TRAVAS_ARQ_GUARDA:
+        return _TRAVAS_ARQ.setdefault(os.path.abspath(caminho), threading.RLock())
+
+
+def _sem_temporario(tmp):
+    try:
+        os.remove(tmp)
+    except OSError:
+        pass
+
+
+def _firmar_pasta(pasta):
+    """Grava no cartão a troca de nome feita na pasta: sem isso, faltar luz logo depois pode desfazer a troca."""
+    try:
+        fd = os.open(pasta, os.O_RDONLY)
+    except OSError:  # o Windows não abre uma pasta assim
+        return
+    try:
+        os.fsync(fd)
+    except OSError:  # nem todo sistema de arquivos deixa
+        pass
+    finally:
+        os.close(fd)
 
 
 def gravar_arquivo(caminho, conteudo):
     tmp = f"{caminho}.{os.getpid()}.{threading.get_ident()}.tmp"
-    with _GRAVANDO:
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(conteudo)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, caminho)
+    with _trava_do_arquivo(caminho):
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(conteudo)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, caminho)
+        except BaseException:
+            _sem_temporario(tmp)
+            raise
+    _firmar_pasta(os.path.dirname(caminho) or ".")
 
 
 def guardar_versao(motivo="auto", forcar=False):
@@ -4841,16 +4875,15 @@ class Handler(BaseHTTPRequestHandler):
             tipo = "application/json; charset=utf-8"
         elif isinstance(corpo, str):
             corpo = corpo.encode("utf-8")
-        cab = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin",
-               "Permissions-Policy": "geolocation=(), payment=(), usb=(), camera=(self), microphone=(self)",
-               "Cross-Origin-Resource-Policy": "same-origin", **(extra or {})}
+        cab = {"Cache-Control": "no-store", **seguranca.CABECALHOS, **(extra or {})}
         if tipo.startswith("text/html") and "Content-Security-Policy" not in cab:
-            cab["Content-Security-Policy"] = "connect-src 'self' blob: data:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
-        if (len(corpo) >= 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
-                and tipo.startswith(("text/", "application/javascript", "application/json", "image/svg+xml"))):
-            corpo = _gzip(corpo) if "ETag" in cab else gzip.compress(corpo, compresslevel=6)
-            cab["Content-Encoding"] = "gzip"
-            cab["Vary"] = "Accept-Encoding"
+            cab["Content-Security-Policy"] = seguranca.csp(corpo)
+        if tipo.startswith(("text/", "application/javascript", "application/json", "image/svg+xml")):
+            cab.setdefault("Vary", "Accept-Encoding")  # a resposta muda com o Accept-Encoding, comprimida ou não
+            if len(corpo) >= 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower():
+                # o arquivo da tela (com ETag) fica guardado no nível 6; o que muda a cada pedido vai no 1, rápido no Raspberry Pi
+                corpo = _gzip(corpo) if "ETag" in cab else gzip.compress(corpo, compresslevel=1)
+                cab["Content-Encoding"] = "gzip"
         self.send_response(status)
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(corpo)))
@@ -4863,6 +4896,27 @@ class Handler(BaseHTTPRequestHandler):
     def baixar(self, corpo, tipo, nome):
         self.enviar(200, corpo, tipo, {"Content-Disposition": f'attachment; filename="{nome}"'})
 
+    ESPERA_DESCARTE = 2  # segundos por pedaço do corpo grande demais que se joga fora
+
+    def _descartar(self, n, teto):
+        """Lê e joga fora o corpo grande demais (até o teto): quem ainda está mandando recebe a resposta, não a conexão
+        fechada no meio. Quem só diz o tamanho e não manda o corpo espera no máximo ESPERA_DESCARTE segundos."""
+        antes = self.connection.gettimeout()
+        self.connection.settimeout(self.ESPERA_DESCARTE)
+        try:
+            falta = min(n, teto)
+            while falta > 0:
+                pedaco = self.rfile.read(min(falta, 65536))
+                if not pedaco:
+                    break
+                falta -= len(pedaco)
+        except OSError:  # o corpo não veio a tempo (o TimeoutError é um OSError)
+            self.close_connection = True
+        finally:
+            self.connection.settimeout(antes)
+        if n > teto:
+            self.close_connection = True
+
     def corpo(self):
         try:
             n = int(self.headers.get("Content-Length") or 0)
@@ -4871,6 +4925,7 @@ class Handler(BaseHTTPRequestHandler):
         if n < 0:
             raise ValueError("Pedido inválido.")
         if n > MAX_CORPO:
+            self._descartar(n, MAX_CORPO * 4)  # sem isso, quem ainda está mandando via a conexão cair no lugar do erro
             raise ValueError("Arquivo grande demais.")
         return self.rfile.read(n) if n else b""
 
@@ -4886,6 +4941,9 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---- GET
     def do_HEAD(self):
+        # HEAD só nos arquivos da tela: numa rota da API, o GET inteiro rodaria à toa (montaria um relatório, um ZIP)
+        if self.caminho().startswith("/api/"):
+            return self.enviar(405, {"erro": "Use GET nesta rota."}, extra={"Allow": "GET, POST"})
         self.do_GET()
 
     def do_GET(self):
@@ -5003,6 +5061,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def estatico(self, p):
         rel = "index.html" if p == "/" else p.lstrip("/")
+        if "\x00" in rel:  # o byte nulo derrubaria o realpath
+            return self.enviar(404, {"erro": "não encontrado"})
         alvo = os.path.realpath(os.path.join(WWW, rel))
         if not alvo.startswith(os.path.realpath(WWW) + os.sep) or not os.path.isfile(alvo):
             return self.enviar(404, {"erro": "não encontrado"})

@@ -72,6 +72,7 @@ class TestHTTP(unittest.TestCase):
         self.assertEqual(cab.get("Referrer-Policy"), "same-origin")
         self.assertEqual(cab.get("Cross-Origin-Resource-Policy"), "same-origin")
         self.assertIn("frame-ancestors 'self'", cab.get("Content-Security-Policy", ""))
+        self.assertIn("default-src 'self'; script-src 'self'", cab.get("Content-Security-Policy", ""))  # seguranca.py
         self.assertIn("geolocation=()", cab.get("Permissions-Policy", ""))
         self.assertEqual(cab.get("Cache-Control"), "no-cache")
         etag = cab.get("ETag")

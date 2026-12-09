@@ -1,47 +1,62 @@
 # Mudanças
 
+## 1.153.13
+
+- O botão de voltar ao começo agora se chama **Ir para o começo**. Ficou um pouco maior e sem transparência, como a barra fina do alto. Ele some com uma janela, a Conversa ou uma confirmação aberta. O toque leva ao começo e põe o foco no título da tela.
+- Os cartões não entram mais esmaecidos ao rolar. Um campo errado volta a ficar vermelho só depois do **Salvar**.
+- O termo procurado fica marcado só nos resultados, sem pegar a barra lateral nem o alto da tela.
+- Com leitor de tela, o app não lê mais a tela inteira a cada mudança, e o aviso de um campo errado é lido uma vez só.
+- Um envio grande demais mostra o aviso, em vez de a conexão cair.
+- Por dentro: o servidor ficou mais protegido, a gravação dos dados ficou mais segura se faltar luz e saiu o código que nenhuma tela usava.
+
 ## 1.153.12
-- Servidor HTTP mais resiliente: escrita atômica serializada por lock, fila de conexões ampliada, timeout por conexão, cache de gzip para estáticos, Vary em 304 e validação de Content-Length.
+
+- Por dentro: os dados são gravados um de cada vez e inteiros, e o servidor aguenta melhor conexões ruins.
 
 ## 1.153.11
-- Revisão de código (Bloco 1 — Frontend): limpeza de listeners (`tecladoComputador` teardown), botão «Voltar ao topo» escopado no Shadow DOM / abaixo de folhas abertas, `closedby` respeitando `cancel`/guarda de alterações não salvas, endurecimento XSS em `limparHtml`, limiar linear de contraste corrigido (`0.179`), correção de seletores de abas/cabeçalho e grade de 2 colunas no desktop.
+
+- O botão **Voltar ao topo** fica atrás das janelas abertas.
+- Por dentro: arrumação no código do teclado e da rolagem.
 
 ## 1.153.10
-- Mantém as cores fixas `#1e8e3e` e `#d9480f` do `PADROES.md` nos botões principais para preservar a detecção do atalho `F4` (`teclas.js`).
+
+- Os botões verde e laranja voltam às cores de sempre: com a cor nova, o F4 do computador não achava o botão **Salvar**.
 
 ## 1.153.9
-- Ajuste de contraste WCAG AA (≥ 4,5:1) nas cores de destaque do tema claro (`--terc`, `--danger`, `--good`) e atributo `lang="pt-BR"` na prévia.
+
+- No tema claro, os textos coloridos e os botões verde e laranja ficaram mais escuros, mais fáceis de ler.
 
 ## 1.153.8
-- Botão flutuante «Voltar ao topo» consciente da rolagem (CSS `scroll-state` com fallback `IntersectionObserver` e recuperação de foco) e barra sutil de progresso de rolagem / elevação do cabeçalho em CSS puro (`animation-timeline: scroll()`).
+
+- Depois de rolar, aparece embaixo, à direita, o botão redondo **Voltar ao topo**, com a seta para cima. No alto, uma barra fina mostra quanto a tela já rolou.
 
 ## 1.153.7
-- Datas de calendário sem desvio de fuso (`dataSemFuso`, `somarMesesSemFuso`, `mesAnoComparar`), comandos declarativos `commandfor`/`command`, `moverSemPerderEstado` (`moveBefore`), trava de rolagem em modais (`dialog:modal`), transições de grupo (`.vt-item`), contraste automático (`contrast-color`) e indicadores visuais de rolagem em CSS puro (`.scroll-fade-x` e `.scroll-shadow-y`).
+
+- No celular, o arrastar dos lançamentos para dar baixa saiu.
 
 ## 1.153.6
 
-- Adiciona sanitizador safeSetHTML (Sanitizer API + política Trusted Types) e trava connect-src 'self' na CSP.
-- Adiciona agendamento por prioridade (scheduler.postTask), scrollend, field-sizing: content em textareas e erros inline.
-- Corrige ação dedicada do swipe de baixa e sincroniza versão em app.js.
+- No celular, o botão que aparece ao arrastar um lançamento passa a dar baixa direto, sem abrir o lançamento.
 
 ## 1.153.5
 
-- Permite deslizar lançamentos em aberto no celular (CSS Scroll Snap) para dar baixa rapidamente.
-- Sincroniza erros acessíveis com :user-invalid, pausa animações fora da tela e realça buscas sem alterar o DOM.
-- Adiciona transições isoladas por componente e fade suave ao rolar.
+- No celular, arrastar um lançamento em aberto para o lado mostra o botão para dar baixa.
+- O termo procurado fica marcado na tela, e os cartões entram com um leve esmaecido ao rolar.
+- Com leitor de tela, o aviso de um campo errado é lido em voz alta.
 
 ## 1.153.4
 
-- Padrões web modernos (Modern Web Guidance): suporte a escala de fonte do sistema (text-scale), prioridade baixa em requisições de segundo plano, validação de origem (Origin API), formatação de durações (Intl.DurationFormat) e proteção IME no teclado.
+- No celular, o Enter espera o teclado terminar a palavra sugerida antes de agir.
+- Por dentro: o app pede ao navegador para seguir o tamanho de letra do celular, onde ele já sabe fazer isso, e deixa para depois o que roda em segundo plano.
 
 ## 1.153.3
 
-- Polimento de UI (Modern Web Guidance): popovers ancorados, View Transitions direcionais, busca Ctrl+F em seções dobradas (beforematch), @container, text-box, scroll-state sticky, scrollbar-gutter/scroll-margin, tipografia/accent-color/:has(:user-invalid) e skeletons de carregamento.
+- Enquanto as **Dicas de economia** e a conta de luz carregam, barras cinzas ocupam o lugar. Os títulos quebram a linha de um jeito mais equilibrado.
 
 ## 1.153.2
 
-- Respostas do servidor mais rápidas e seguras (compressão gzip, cache com ETag/304 e cabeçalhos de segurança).
-- Imagens com dimensões fixas, conferência de origem nas mensagens, transições suaves, validação de formulários e suporte a alto contraste.
+- As fotos chegam com o espaço certo, e a tela não pula enquanto carregam. Um campo preenchido errado fica com a borda vermelha quando você sai dele.
+- Por dentro: o servidor manda menos dados e ganhou mais proteção.
 
 ## 1.153.1
 
