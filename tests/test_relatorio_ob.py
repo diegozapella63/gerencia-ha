@@ -10,11 +10,11 @@ from tests.base import importar_servidor, ler_pdf
 S = importar_servidor()
 
 
-def casa():
+def casa(hoje=None):
     """Ana e Beto: dois bancos, um clube por assinatura, quatro benefícios (um vencido), um programa de milhas, duas metas,
     cinco ofertas de investimento, duas promoções e uma dica. Tudo inventado."""
     d = S.vazio()
-    hoje = date.today()
+    hoje = hoje or date.today()
     d["indices"].update({"cdi": 14.9, "selic": 15.0, "ipca": 4.6})
     d["bancos"] = [{"id": "b1", "nome": "Banco Sol", "contas": [{"id": "k1", "pessoa": "Ana", "cartao": True, "fechamento": 5, "vencimento": 12,
                      "nivel": "Prata", "cartao_nivel": "Black", "meta_nivel": "Ouro", "meta_valor": 50000}]},
@@ -57,7 +57,7 @@ def textos(pdf):
 
 class TestDados(unittest.TestCase):
     def test_tudo(self):
-        d, ins = casa()
+        d, ins = casa(date(2026, 12, 6))
         r = S.dados_relatorio_ob(d, insumos=ins, agora=datetime(2026, 12, 6, 9, 5))
         self.assertEqual(r["gerado"], "06/12/2026 às 09:05")
         self.assertEqual([s["titulo"] for s in r["secoes"]], ["Benefícios", "Milhas", "Para ganhar mais", "Pós-fixado", "Prefixado", "IPCA+",
