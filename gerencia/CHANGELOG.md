@@ -1,5 +1,8 @@
 # Mudanças
 
+## 1.153.9
+- Ajuste de contraste WCAG AA (≥ 4,5:1) nas cores de destaque do tema claro (`--terc`, `--danger`, `--good`) e atributo `lang="pt-BR"` na prévia.
+
 ## 1.153.8
 - Botão flutuante «Voltar ao topo» consciente da rolagem (CSS `scroll-state` com fallback `IntersectionObserver` e recuperação de foco) e barra sutil de progresso de rolagem / elevação do cabeçalho em CSS puro (`animation-timeline: scroll()`).
 

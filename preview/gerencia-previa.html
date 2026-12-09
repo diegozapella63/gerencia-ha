@@ -1,4 +1,5 @@
 <!doctype html>
+<html lang="pt-BR">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GerencIA</title>
@@ -57,7 +58,7 @@
   color-scheme: light;
   --bg: var(--ha-bg-light, #fafafa); --card: var(--ha-card-light, #ffffff);
   --text: #121820; --text-2: #3d4754; --muted: #667180;
-  --terc: #a85f00; --danger: #c63d2f; --good: #0f8a5f; --apo: #2a78d6;
+  --terc: #8a4c00; --danger: #b03023; --good: #0c7a53; --apo: #2a78d6;
   --placar-bg: #e6eaf0; --placar-borda: #cdd4de; --placar-ink: #121820; --placar-muted: #5c6673;
   --placar-tile-a: #ffffff; --placar-tile-b: #f1f4f8; --placar-fresta: #c2cad5;
   --placar-brilho: rgba(255, 255, 255, .9); --placar-sombra: rgba(20, 30, 45, .2);
@@ -72,7 +73,7 @@
     color-scheme: light;
     --bg: var(--ha-bg-light, #fafafa); --card: var(--ha-card-light, #ffffff);
     --text: #121820; --text-2: #3d4754; --muted: #667180;
-    --terc: #a85f00; --danger: #c63d2f; --good: #0f8a5f; --apo: #2a78d6;
+    --terc: #8a4c00; --danger: #b03023; --good: #0c7a53; --apo: #2a78d6;
     --placar-bg: #e6eaf0; --placar-borda: #cdd4de; --placar-ink: #121820; --placar-muted: #5c6673;
     --placar-tile-a: #ffffff; --placar-tile-b: #f1f4f8; --placar-fresta: #c2cad5;
     --placar-brilho: rgba(255, 255, 255, .9); --placar-sombra: rgba(20, 30, 45, .2);
@@ -296,10 +297,10 @@ svg { display: block; }
   border: 1.5px solid var(--line-2); background: transparent; color: var(--text); text-decoration: none;
 }
 /* PADROES.md (o dono: "os botões de adicionar/salvar devem ficar com outra cor, verde talvez… um verde padrão que não tenha nas cores dos temas"): a ação principal em verde, as escolhas na cor do app */
-.btn.pri { background: var(--acao, #1e8e3e); border-color: transparent; color: #fff; font-weight: 600; }
+.btn.pri { background: var(--acao, #187a34); border-color: transparent; color: #fff; font-weight: 600; }
 /* PADROES.md (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser cor laranja que não temos em
-   nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #d9480f, fora da paleta */
-button.btn.nova { background: var(--nova, #d9480f); border-color: transparent; color: #fff; font-weight: 600; }
+   nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #c23e0a, fora da paleta */
+button.btn.nova { background: var(--nova, #c23e0a); border-color: transparent; color: #fff; font-weight: 600; }
 /* 1.109.2 (PADROES.md, «A cor só no que importa»): um botão cheio na cor do app por cartão; os outros com o contorno na cor
    das linhas e o texto na cor do texto */
 .btn.out { background: transparent; border: 1.5px solid var(--line-2); color: var(--text); }
@@ -3490,7 +3491,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.153.8';
+const VERSAO = '1.153.9';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];

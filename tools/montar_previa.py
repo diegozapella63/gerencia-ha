@@ -34,6 +34,7 @@ def embute(m):
 css = re.sub(r'url\("fonts/([\w-]+)\.woff2"\) format\("woff2"\), url\("fonts/[\w-]+\.woff"\) format\("woff"\)', embute, css)
 assert "fonts/" not in css
 html = f'''<!doctype html>
+<html lang="pt-BR">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GerencIA</title>
