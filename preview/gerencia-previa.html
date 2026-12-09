@@ -3423,7 +3423,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.153.3';
+const VERSAO = '1.153.4';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -3965,11 +3965,11 @@ async function jsonOk(r) {
 }
 const apiServidor = {
   state: () => fetch('api/state', { cache: 'no-store' }).then(jsonOk),
-  previsao: () => fetch('api/previsao', { cache: 'no-store' }).then(jsonOk),
-  cambio: () => fetch('api/cambio', { cache: 'no-store' }).then(jsonOk),
-  energia: () => fetch('api/energia', { cache: 'no-store' }).then(jsonOk),
+  previsao: () => fetch('api/previsao', { cache: 'no-store', priority: 'low' }).then(jsonOk),
+  cambio: () => fetch('api/cambio', { cache: 'no-store', priority: 'low' }).then(jsonOk),
+  energia: () => fetch('api/energia', { cache: 'no-store', priority: 'low' }).then(jsonOk),
   energiaMudar: c => fetch('api/energia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) }).then(jsonOk),
-  cotacoes: () => fetch('api/cotacoes', { cache: 'no-store' }).then(jsonOk),
+  cotacoes: () => fetch('api/cotacoes', { cache: 'no-store', priority: 'low' }).then(jsonOk),
   cotacoesMudar: c => fetch('api/cotacoes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) }).then(jsonOk),
   async save(corpo) {
     const r = await fetch('api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
@@ -11026,7 +11026,7 @@ function pintarFolha(scrollPara) {
 let SALVOU = false;
 const salvou = () => { SALVOU = true; setTimeout(() => { SALVOU = false; }, 0); };
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.folha .folha-pe button, .folha .btn.pri')) salvou(); }, true);
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.folha input, .folha textarea')) salvou(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && e.target.matches && e.target.matches('.folha input, .folha textarea')) salvou(); }, true);
 document.addEventListener('input', e => {
   const t = e.target;
   if (!t || !t.getAttribute || t.getAttribute('aria-invalid') !== 'true') return;
