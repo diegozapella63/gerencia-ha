@@ -2497,10 +2497,15 @@ function linhaLanc(l, dentroFatura, op = {}) {
     : !baixa ? '' : l.pago ? `<span class="visto on" role="img" aria-label="${feito}" title="${feito}">${ic('check')}</span>`
     : `<button class="visto${atras ? ' atras' : ''}" data-a="lanc-pagar" data-id="${esc(l.id)}" aria-label="${verbo}: ${esc(l.descricao)}" title="${verbo}">${ic('check')}</button>`;
   const acao = !LS ? 'data-a="lanc"' : pode ? `data-a="lsel-marcar" aria-pressed="${on}"` : 'aria-disabled="true"';
-  return `<div class="lanc${dentroFatura === true ? ' sub' : ''}${baixa && l.pago ? ' feito' : ''}${LS && !pode ? ' fora' : ''}${on ? ' marcado' : ''}" ${acao} data-id="${esc(l.id)}" role="button" tabindex="0">${selMarca}
+  const canSwipe = !LS && baixa && !l.pago;
+  const miolo = `${selMarca}
     <span class="ini${apo ? ' apo' : ''}" style="--c:${corCat(l)}">${apo ? ic('wallet') : esc((l.descricao || '?').slice(0, 1).toUpperCase())}</span>
     <span class="lanc-t"><b>${esc(l.descricao)}</b><span>${esc([quando, op.semCat ? '' : nomeCat, conta, ...extras].filter(Boolean).join(' · '))}</span></span>
-    <span class="lanc-d"><b class="${rec ? 'ent' : 'sai'}">${rec ? '+' : '−'} ${brl(+l.valor || 0)}</b>${estado}</span>${marca}
+    <span class="lanc-d"><b class="${rec ? 'ent' : 'sai'}">${rec ? '+' : '−'} ${brl(+l.valor || 0)}</b>${estado}</span>${marca}`;
+  if (canSwipe) {
+    return `<div class="lanc${dentroFatura === true ? ' sub' : ''} sr-item" ${acao} data-id="${esc(l.id)}" role="button" tabindex="0"><div class="sr-main">${miolo}</div><div class="sr-panel" role="group" aria-label="Ações rápidas de ${esc(l.descricao)}"><button type="button" class="sr-act" tabindex="-1" data-a="lanc-pagar" data-id="${esc(l.id)}" aria-label="${verbo}: ${esc(l.descricao)}">${ic('check')}${verbo}</button></div></div>`;
+  }
+  return `<div class="lanc${dentroFatura === true ? ' sub' : ''}${baixa && l.pago ? ' feito' : ''}${LS && !pode ? ' fora' : ''}${on ? ' marcado' : ''}" ${acao} data-id="${esc(l.id)}" role="button" tabindex="0">${miolo}
   </div>`;
 }
 

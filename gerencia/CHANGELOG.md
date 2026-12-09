@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.153.5
+
+- Permite deslizar lançamentos em aberto no celular (CSS Scroll Snap) para dar baixa rapidamente.
+- Sincroniza erros acessíveis com :user-invalid, pausa animações fora da tela e realça buscas sem alterar o DOM.
+- Adiciona transições isoladas por componente e fade suave ao rolar.
+
 ## 1.153.4
 
 - Padrões web modernos (Modern Web Guidance): suporte a escala de fonte do sistema (text-scale), prioridade baixa em requisições de segundo plano, validação de origem (Origin API), formatação de durações (Intl.DurationFormat) e proteção IME no teclado.

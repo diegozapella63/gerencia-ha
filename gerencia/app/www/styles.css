@@ -2273,3 +2273,40 @@ p, .lead, .help, .hint, .nota { text-wrap: pretty; }
   .skeleton[aria-busy="true"] { --skeleton-tone: GrayText; --skeleton-highlight: GrayText; }
   .skeleton[aria-busy="true"] :is(.skel-bar, .skel-kpi) { forced-color-adjust: none; }
 }
+::highlight(busca-rapida) { background-color: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; text-decoration: underline 2px var(--accent); text-underline-offset: 2px; }
+.graf svg, .cx-graf svg { content-visibility: auto; contain-intrinsic-size: auto none auto 200px; }
+[data-offscreen="true"], [data-offscreen="true"] * { animation-play-state: paused !important; }
+.card, .panel { view-transition-scope: all; }
+.sr-main { display: contents; }
+.sr-panel { display: none; }
+@media (max-width: 999px) {
+  .lanc.sr-item {
+    display: grid; grid-template-columns: 100% max-content; align-items: stretch; gap: 0; padding: 0;
+    overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+    overscroll-behavior: auto; overscroll-behavior: chain;
+  }
+  .lanc.sr-item::-webkit-scrollbar { display: none; }
+  .lanc.sr-item > .sr-main {
+    display: flex; align-items: center; gap: 12px; min-width: 0; padding: 11px 12px;
+    scroll-snap-align: start; scroll-initial-target: nearest;
+  }
+  .lanc.sr-item > .sr-panel {
+    display: flex; align-items: stretch; padding: 4px 4px 4px 8px; scroll-snap-align: end;
+  }
+  .lanc.sr-item .sr-act {
+    display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; border: 0; border-radius: 10px;
+    background: var(--good, #1e8e3e); color: #fff; font: 600 14px/1 var(--font); white-space: nowrap; flex: none; cursor: pointer;
+  }
+  .lanc.sr-item .sr-act .ic, .lanc.sr-item .sr-act svg { width: 16px; height: 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lanc.sr-item { scroll-behavior: smooth; }
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @keyframes panel-reveal { from { opacity: 0.45; } to { opacity: 1; } }
+    :is(.page, main) > :is(.card, .panel) {
+      animation: panel-reveal auto linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 20%;
+    }
+  }
+}
