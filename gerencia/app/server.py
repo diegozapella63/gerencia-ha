@@ -47,7 +47,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.153.5"
+VERSAO = "1.153.6"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -4836,7 +4836,7 @@ class Handler(BaseHTTPRequestHandler):
                "Permissions-Policy": "geolocation=(), payment=(), usb=(), camera=(self), microphone=(self)",
                "Cross-Origin-Resource-Policy": "same-origin", **(extra or {})}
         if tipo.startswith("text/html") and "Content-Security-Policy" not in cab:
-            cab["Content-Security-Policy"] = "frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
+            cab["Content-Security-Policy"] = "connect-src 'self' blob: data:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
         if (len(corpo) >= 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
                 and tipo.startswith(("text/", "application/javascript", "application/json", "image/svg+xml"))):
             corpo = gzip.compress(corpo, compresslevel=6)

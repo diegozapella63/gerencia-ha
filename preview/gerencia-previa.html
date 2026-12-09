@@ -2283,6 +2283,9 @@ p, .lead, .help, .hint, .nota { text-wrap: pretty; }
 .graf svg, .cx-graf svg { content-visibility: auto; contain-intrinsic-size: auto none auto 200px; }
 [data-offscreen="true"], [data-offscreen="true"] * { animation-play-state: paused !important; }
 .card, .panel { view-transition-scope: all; }
+.erro-campo { display: none; align-items: center; gap: 6px; margin-top: 5px; font-size: 13px; color: var(--danger, #e5484d); }
+.erro-campo::before { content: "!"; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--danger, #e5484d); color: #fff; font-weight: 700; font-size: 11px; flex: none; }
+:is(input, select, textarea):user-invalid ~ .erro-campo { display: flex; }
 .sr-main { display: contents; }
 .sr-panel { display: none; }
 @media (max-width: 999px) {
@@ -2971,6 +2974,10 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
     if (h) {
       ta.style.height = `${h}px`;
       ta.__tsSet = h;
+    } else if (typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("field-sizing", "content")) {
+      // Modern Web Guidance — form-fields-automatically-fit-contents: cresce conforme o texto, preservando largura e limite vertical
+      ta.style.fieldSizing = "content";
+      if (!ta.style.maxBlockSize) ta.style.maxBlockSize = "40vh";
     }
     if (ro) ro.observe(ta);
   };
@@ -3460,7 +3467,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.153.4';
+const VERSAO = '1.153.6';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -5948,7 +5955,7 @@ function linhaLanc(l, dentroFatura, op = {}) {
     <span class="lanc-t"><b>${esc(l.descricao)}</b><span>${esc([quando, op.semCat ? '' : nomeCat, conta, ...extras].filter(Boolean).join(' · '))}</span></span>
     <span class="lanc-d"><b class="${rec ? 'ent' : 'sai'}">${rec ? '+' : '−'} ${brl(+l.valor || 0)}</b>${estado}</span>${marca}`;
   if (canSwipe) {
-    return `<div class="lanc${dentroFatura === true ? ' sub' : ''} sr-item" ${acao} data-id="${esc(l.id)}" role="button" tabindex="0"><div class="sr-main">${miolo}</div><div class="sr-panel" role="group" aria-label="Ações rápidas de ${esc(l.descricao)}"><button type="button" class="sr-act" tabindex="-1" data-a="lanc-pagar" data-id="${esc(l.id)}" aria-label="${verbo}: ${esc(l.descricao)}">${ic('check')}${verbo}</button></div></div>`;
+    return `<div class="lanc${dentroFatura === true ? ' sub' : ''} sr-item" ${acao} data-id="${esc(l.id)}" role="button" tabindex="0"><div class="sr-main">${miolo}</div><div class="sr-panel" role="group" aria-label="Ações rápidas de ${esc(l.descricao)}"><button type="button" class="sr-act" tabindex="-1" data-a="lanc-pagar-sr" data-id="${esc(l.id)}" aria-label="${verbo}: ${esc(l.descricao)}">${ic('check')}${verbo}</button></div></div>`;
   }
   return `<div class="lanc${dentroFatura === true ? ' sub' : ''}${baixa && l.pago ? ' feito' : ''}${LS && !pode ? ' fora' : ''}${on ? ' marcado' : ''}" ${acao} data-id="${esc(l.id)}" role="button" tabindex="0">${miolo}
   </div>`;
@@ -12048,6 +12055,7 @@ document.addEventListener('click', ev => {
     case 'lsel-apagar': lselApagar(); break;
     case 'lt-set': if (LT) { LT[el.dataset.k] = v; pintarFolha(); } break;
     case 'lt-ok': lselSalvar(); break;
+    case 'lanc-pagar-sr':
     case 'lanc-pagar': {
       const l = acharLanc(id);
       if (l && ehRec(l) && (temPartes(l) || temDescontos(l))) { abrirLancamento(id); Object.assign(LF, { pago: true, pagoMexido: true, descAberto: true, confirmando: true }); pintarFolha(); }

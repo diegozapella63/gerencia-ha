@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.153.6
+
+- Adiciona sanitizador safeSetHTML (Sanitizer API + política Trusted Types) e trava connect-src 'self' na CSP.
+- Adiciona agendamento por prioridade (scheduler.postTask), scrollend, field-sizing: content em textareas e erros inline.
+- Corrige ação dedicada do swipe de baixa e sincroniza versão em app.js.
+
 ## 1.153.5
 
 - Permite deslizar lançamentos em aberto no celular (CSS Scroll Snap) para dar baixa rapidamente.

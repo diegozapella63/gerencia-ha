@@ -2277,6 +2277,9 @@ p, .lead, .help, .hint, .nota { text-wrap: pretty; }
 .graf svg, .cx-graf svg { content-visibility: auto; contain-intrinsic-size: auto none auto 200px; }
 [data-offscreen="true"], [data-offscreen="true"] * { animation-play-state: paused !important; }
 .card, .panel { view-transition-scope: all; }
+.erro-campo { display: none; align-items: center; gap: 6px; margin-top: 5px; font-size: 13px; color: var(--danger, #e5484d); }
+.erro-campo::before { content: "!"; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--danger, #e5484d); color: #fff; font-weight: 700; font-size: 11px; flex: none; }
+:is(input, select, textarea):user-invalid ~ .erro-campo { display: flex; }
 .sr-main { display: contents; }
 .sr-panel { display: none; }
 @media (max-width: 999px) {
