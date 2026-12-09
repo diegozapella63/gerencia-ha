@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.153.2
+
+- Respostas do servidor mais rápidas e seguras (compressão gzip, cache com ETag/304 e cabeçalhos de segurança).
+- Imagens com dimensões fixas, conferência de origem nas mensagens, transições suaves, validação de formulários e suporte a alto contraste.
+
 ## 1.153.1
 
 - Listas longas de lançamentos mais leves ao rolar, abertura sem clarão no tema escuro e barra de rolagem estável no computador.

@@ -5,6 +5,7 @@ Dados em /data/gerencia.json, versões em /data/versoes, backups em /share/geren
 """
 import base64
 import csv
+import gzip
 import html
 import io
 import json
@@ -19,6 +20,7 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
 from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -45,7 +47,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.153.1"
+VERSAO = "1.153.2"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -4830,12 +4832,20 @@ class Handler(BaseHTTPRequestHandler):
             tipo = "application/json; charset=utf-8"
         elif isinstance(corpo, str):
             corpo = corpo.encode("utf-8")
+        cab = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin",
+               "Permissions-Policy": "geolocation=(), payment=(), usb=(), camera=(self), microphone=(self)",
+               "Cross-Origin-Resource-Policy": "same-origin", **(extra or {})}
+        if tipo.startswith("text/html") and "Content-Security-Policy" not in cab:
+            cab["Content-Security-Policy"] = "frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
+        if (len(corpo) >= 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+                and tipo.startswith(("text/", "application/javascript", "application/json", "image/svg+xml"))):
+            corpo = gzip.compress(corpo, compresslevel=6)
+            cab["Content-Encoding"] = "gzip"
+            cab["Vary"] = "Accept-Encoding"
         self.send_response(status)
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(corpo)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        for k, v in (extra or {}).items():
+        for k, v in cab.items():
             self.send_header(k, v)
         self.end_headers()
         if self.command != "HEAD":
@@ -4985,7 +4995,11 @@ class Handler(BaseHTTPRequestHandler):
         with open(alvo, "rb") as f:
             corpo = f.read()
         tipo = TIPOS_MIME.get(os.path.splitext(alvo)[1], "application/octet-stream")
-        return self.enviar(200, corpo, tipo)
+        etag = f'W/"{len(corpo):x}-{zlib.crc32(corpo):x}"'
+        cache = "public, max-age=604800" if alvo.endswith((".woff", ".woff2")) else "no-cache"
+        if self.headers.get("If-None-Match") == etag:
+            return self.enviar(304, b"", tipo, {"Cache-Control": cache, "ETag": etag})
+        return self.enviar(200, corpo, tipo, {"Cache-Control": cache, "ETag": etag})
 
     # ---- PUT/POST
     def do_PUT(self):

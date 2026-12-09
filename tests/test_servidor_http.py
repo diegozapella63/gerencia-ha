@@ -69,6 +69,18 @@ class TestHTTP(unittest.TestCase):
         self.assertEqual(self.s.get("/..%2fserver.py")[0], 404, "nada fora da pasta www")
         self.assertEqual(self.s.get("/../server.py")[0], 404)
         self.assertEqual(cab.get("X-Content-Type-Options"), "nosniff")
+        self.assertEqual(cab.get("Referrer-Policy"), "same-origin")
+        self.assertEqual(cab.get("Cross-Origin-Resource-Policy"), "same-origin")
+        self.assertIn("frame-ancestors 'self'", cab.get("Content-Security-Policy", ""))
+        self.assertIn("geolocation=()", cab.get("Permissions-Policy", ""))
+        self.assertEqual(cab.get("Cache-Control"), "no-cache")
+        etag = cab.get("ETag")
+        self.assertTrue(etag)
+        self.assertEqual(self.s.get("/", cabecalhos={"If-None-Match": etag})[0], 304)
+        import gzip as _gzip
+        stgz, cabgz, raw = self.s.get("/", cabecalhos={"Accept-Encoding": "gzip"})
+        self.assertEqual((stgz, cabgz.get("Content-Encoding"), cabgz.get("Vary")), (200, "gzip", "Accept-Encoding"))
+        self.assertIn(b"<html", _gzip.decompress(raw).lower())
         self.assertEqual(self.s.pedir("HEAD", "/")[0], 200)
 
     # ---- estado

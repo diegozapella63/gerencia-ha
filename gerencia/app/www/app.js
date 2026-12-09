@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.153.1';
+const VERSAO = '1.153.2';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -3547,7 +3547,7 @@ function botaoObs(f, acao) {
 function fotosFormHTML() {
   const fotos = F.fotos || [];
   return `<div class="campo dobra-c" data-dobra="inv-fotos"><div class="lbl">Imagens guardadas${fotos.length ? `<span class="fl-val">· ${plural(fotos.length, 'imagem', 'imagens')}</span>` : ''}</div><div class="fotos">
-    ${fotos.map(n => `<div class="foto"><img src="${fotoSrc(n)}" alt="Imagem do investimento" loading="lazy" decoding="async" data-a="foto-ver" data-v="${esc(n)}">
+    ${fotos.map(n => `<div class="foto"><img src="${fotoSrc(n)}" alt="Imagem do investimento" width="96" height="96" loading="lazy" decoding="async" data-a="foto-ver" data-v="${esc(n)}">
       <button class="foto-x" data-a="f-foto-rm" data-v="${esc(n)}" aria-label="Remover imagem">${ic('x', 'ic-s')}</button></div>`).join('')}
     <button class="foto add" data-a="f-foto-add">${ic('camera')}<span>Guardar</span></button></div>
     <div class="ajuda">Comprovante, print ou extrato.</div></div>`;
@@ -3893,7 +3893,7 @@ function montarChat() {
       <button class="ch-op" role="menuitem" data-a="ch-camera">${ic('camera')}Tirar foto</button>
       <button class="ch-op" role="menuitem" data-a="ch-galeria">${ic('image')}Escolher fotos</button>
       <button class="ch-op" role="menuitem" data-a="ch-arquivo">${ic('file')}Escolher arquivo</button></div>` : '';
-  const prev = s.anexos.length ? `<div class="ch-prevs">${s.anexos.map((a, i) => `<div class="ch-prev">${a.pdf ? `<span class="ia-pdf">${ic('file')}</span>` : `<img src="${a.dataUrl}" alt="">`}<span>${esc(a.nome)}</span><button class="icbtn" data-a="ch-anexo-rm" data-v="${i}" aria-label="Tirar ${esc(a.nome)}" tabindex="-1">${ic('x')}</button></div>`).join('')}${s.anexos.length < CH_MAX_ARQ && !ocupado ? `<button class="ch-mais" data-a="ch-mais">${ic('plus', 'ic-s')}<span>Adicionar mais</span></button>` : ''}</div>` : '';
+  const prev = s.anexos.length ? `<div class="ch-prevs">${s.anexos.map((a, i) => `<div class="ch-prev">${a.pdf ? `<span class="ia-pdf">${ic('file')}</span>` : `<img src="${a.dataUrl}" alt="" width="36" height="36" decoding="async">`}<span>${esc(a.nome)}</span><button class="icbtn" data-a="ch-anexo-rm" data-v="${i}" aria-label="Tirar ${esc(a.nome)}" tabindex="-1">${ic('x')}</button></div>`).join('')}${s.anexos.length < CH_MAX_ARQ && !ocupado ? `<button class="ch-mais" data-a="ch-mais">${ic('plus', 'ic-s')}<span>Adicionar mais</span></button>` : ''}</div>` : '';
   const pe = `<div class="ch-pe">${aberto ? `<div class="ch-rapidas">${blocoPerguntas()}</div>` : ''}${menu}${prev}${s.erro ? `<div class="msg-erro">${esc(s.erro)}</div>` : ''}<div class="ch-campo">
         ${on ? `<button class="icbtn ch-cancelar" data-a="ch-mic-cancelar" aria-label="Cancelar: não enviar o que falei" title="Cancelar">${ic('x')}<span class="cb-n">Cancelar</span></button>` : ''}
         ${ocupado ? '' : `<button class="icbtn ch-clip${s.menu ? ' on' : ''}" data-a="ch-menu" aria-label="Anexar" title="Anexar" aria-expanded="${s.menu ? 'true' : 'false'}"${s.enviando ? ' disabled' : ''}>${ic('clip')}<span class="cb-n">Anexar</span></button>`}
@@ -4144,7 +4144,7 @@ function montarIA() {
 }
 function prevArquivo(arq, tirar = 'ia-arq-rm') {
   const n = (arq.paginas || []).length;
-  return `<div class="ia-prev">${arq.pdf ? `<span class="ia-pdf">${ic('file')}</span>` : `<img src="${arq.dataUrl}" alt="">`}
+  return `<div class="ia-prev">${arq.pdf ? `<span class="ia-pdf">${ic('file')}</span>` : `<img src="${arq.dataUrl}" alt="" width="44" height="44" decoding="async">`}
     <span><b>${esc(arq.nome)}</b><small>${arq.pdf ? 'PDF' : n > 1 ? `${n} páginas` : 'Imagem'}</small></span><button class="icbtn" data-a="${tirar}" aria-label="Tirar arquivo">${ic('x')}</button></div>`;
 }
 const botaoCam = () => `<button class="btn larga" data-a="ia-cam" style="margin-top:8px">${ic('scan')}Digitalizar com IA</button>`;
@@ -4258,7 +4258,7 @@ function pintarCamera() {
     ${c.status === 'erro' ? `<div class="cam-msg">${ic('camera')}<p>${esc(c.erro)}</p><button class="btn pri" data-a="cam-galeria">${ic('image')}Tirar ou escolher foto</button></div>`
       : `<div class="cam-moldura"><i></i><i></i><i></i><i></i></div>
     <p class="cam-dica">${c.status === 'abrindo' ? 'Abrindo a câmera…' : n ? `${plural(n, 'página', 'páginas')}. ${n < CAM_MAX ? 'Fotografe outra ou toque em Pronto.' : 'Toque em Pronto.'}` : 'Enquadre a fatura, a nota ou a lista e toque no botão'}</p>`}
-    ${c.status === 'erro' ? '' : `<div class="cam-baixo"><div class="cam-fotos">${c.fotos.slice(-3).map(f => `<img src="${f}" alt="">`).join('')}${n > 3 ? `<span>+${n - 3}</span>` : ''}</div>
+    ${c.status === 'erro' ? '' : `<div class="cam-baixo"><div class="cam-fotos">${c.fotos.slice(-3).map(f => `<img src="${f}" alt="" width="44" height="44" decoding="async">`).join('')}${n > 3 ? `<span>+${n - 3}</span>` : ''}</div>
       <button class="cam-disparo" data-a="cam-foto" aria-label="Fotografar"${c.status !== 'ao-vivo' || n >= CAM_MAX ? ' disabled' : ''}><span></span></button>
       <button class="cam-pronto" data-a="cam-pronto"${n ? '' : ' disabled'}>${ic('check', 'ic-s')}Pronto${n ? ` (${n})` : ''}</button></div>`}`;
 }
@@ -9668,7 +9668,7 @@ function janelaOrdem(e) {
 if (JANELA) window.addEventListener('message', janelaOrdem);
 if (window.parent !== window && !DEMO && !JANELA) {
   window.addEventListener('message', e => {
-    if (e.source !== window.parent || !e.data || e.data.type !== 'home-assistant/properties') return;
+    if (e.source !== window.parent || (e.origin && e.origin !== location.origin) || !e.data || e.data.type !== 'home-assistant/properties') return;
     const p = String((e.data.route && e.data.route.path) || '').replace(/\/+$/, '');
     if (p === ROTA_HA_VISTA) return;
     ROTA_HA_VISTA = p;
