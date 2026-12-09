@@ -2332,6 +2332,16 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   @container scroll-state(scrollable: top) { .scroll-shadow-y::before { opacity: 1; } }
   @container scroll-state(scrollable: bottom) { .scroll-shadow-y::after { opacity: 1; } }
 }
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+    @keyframes hdr-scroll { from { box-shadow: none; } to { box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12); } }
+    :is(header, .topbar, #topbar, .top) {
+      animation: hdr-scroll auto linear both;
+      animation-timeline: scroll(block root);
+      animation-range: 0px 96px;
+    }
+  }
+}
 
 </style>
 <main id="app" aria-live="polite"></main>
@@ -3480,7 +3490,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.153.7';
+const VERSAO = '1.153.8';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
