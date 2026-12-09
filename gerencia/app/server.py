@@ -22,6 +22,7 @@ import urllib.request
 import zipfile
 import zlib
 from datetime import date, datetime, timedelta
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -47,7 +48,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.153.11"
+VERSAO = "1.153.12"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -237,13 +238,17 @@ def ler():
             return vazio()
 
 
+_GRAVANDO = threading.Lock()
+
+
 def gravar_arquivo(caminho, conteudo):
-    tmp = caminho + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(conteudo)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, caminho)
+    tmp = f"{caminho}.{os.getpid()}.{threading.get_ident()}.tmp"
+    with _GRAVANDO:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(conteudo)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, caminho)
 
 
 def guardar_versao(motivo="auto", forcar=False):
@@ -4794,8 +4799,12 @@ def pendente_whatsapp(nome, texto, arquivo, resultado):
     return it
 
 
+_gzip = lru_cache(maxsize=64)(lambda corpo: gzip.compress(corpo, compresslevel=6))
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "GerencIA/" + VERSAO
+    timeout = 15
 
     def log_message(self, fmt, *args):
         if DEV:
@@ -4839,7 +4848,7 @@ class Handler(BaseHTTPRequestHandler):
             cab["Content-Security-Policy"] = "connect-src 'self' blob: data:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
         if (len(corpo) >= 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
                 and tipo.startswith(("text/", "application/javascript", "application/json", "image/svg+xml"))):
-            corpo = gzip.compress(corpo, compresslevel=6)
+            corpo = _gzip(corpo) if "ETag" in cab else gzip.compress(corpo, compresslevel=6)
             cab["Content-Encoding"] = "gzip"
             cab["Vary"] = "Accept-Encoding"
         self.send_response(status)
@@ -4855,7 +4864,12 @@ class Handler(BaseHTTPRequestHandler):
         self.enviar(200, corpo, tipo, {"Content-Disposition": f'attachment; filename="{nome}"'})
 
     def corpo(self):
-        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if n < 0:
+            raise ValueError("Pedido inválido.")
         if n > MAX_CORPO:
             raise ValueError("Arquivo grande demais.")
         return self.rfile.read(n) if n else b""
@@ -4998,7 +5012,7 @@ class Handler(BaseHTTPRequestHandler):
         etag = f'W/"{len(corpo):x}-{zlib.crc32(corpo):x}"'
         cache = "public, max-age=604800" if alvo.endswith((".woff", ".woff2")) else "no-cache"
         if self.headers.get("If-None-Match") == etag:
-            return self.enviar(304, b"", tipo, {"Cache-Control": cache, "ETag": etag})
+            return self.enviar(304, b"", tipo, {"Cache-Control": cache, "ETag": etag, "Vary": "Accept-Encoding"})
         return self.enviar(200, corpo, tipo, {"Cache-Control": cache, "ETag": etag})
 
     # ---- PUT/POST
@@ -5727,6 +5741,11 @@ def rotina():
         time.sleep(15 * 60)
 
 
+class _Servidor(ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 128
+
+
 def main():
     os.makedirs(DATA_DIR, exist_ok=True)
     publicar_integracao()
@@ -5738,7 +5757,7 @@ def main():
     threading.Thread(target=reler_emails_com_senha, daemon=True).start()
     if ESCUTA:
         ESCUTA.iniciar()  # faturas por e-mail: só conecta com a opção ligada
-    srv = ThreadingHTTPServer(("0.0.0.0", PORTA), Handler)
+    srv = _Servidor(("0.0.0.0", PORTA), Handler)
     log(f"GerencIA {VERSAO} ouvindo na porta {PORTA} (dados em {DATA_DIR})")
     srv.serve_forever()
 
