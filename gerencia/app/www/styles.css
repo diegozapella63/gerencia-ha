@@ -79,7 +79,7 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html { background: var(--bg); }
+html { background: var(--bg); scrollbar-gutter: stable; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
   font: 400 16px/1.5 var(--font); font-variant-numeric: tabular-nums;
@@ -360,10 +360,10 @@ button.btn.nova { background: var(--nova, #d9480f); border-color: transparent; c
 @media (pointer: coarse) { .busca kbd { display: none; } }
 
 /* ---------- janelas (folha de baixo) */
-.veu { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 40; opacity: 0; transition: opacity .2s; }
+.veu { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 40; opacity: 0; overflow: hidden; overscroll-behavior: contain; transition: opacity .2s; }
 .veu.on { opacity: 1; }
 .folha {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: 94vh; display: flex; flex-direction: column;
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: 94vh; max-height: 94dvh; display: flex; flex-direction: column;
   background: var(--card); border-radius: 24px 24px 0 0; box-shadow: var(--shadow);
   transform: translateY(100%); transition: transform .24s cubic-bezier(.2,.8,.2,1);
   max-width: 640px; margin: 0 auto;
@@ -667,6 +667,7 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .dia-cab span { font: 600 14px var(--font-d); }
 .lanc { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 6px; cursor: pointer; }
 .lanc:active { background: var(--card-2); }
+.lanc:not(.fatura):nth-child(n + 13) { content-visibility: auto; contain-intrinsic-size: auto none auto 66px; }
 .lanc .ini { width: 40px; height: 40px; border-radius: 12px; font-size: 18px; }
 .lanc-t { flex: 1; min-width: 0; }
 .lanc-t b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

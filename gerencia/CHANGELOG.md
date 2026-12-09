@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.153.1
+
+- Listas longas de lançamentos mais leves ao rolar, abertura sem clarão no tema escuro e barra de rolagem estável no computador.
+- Caixas de seleção e janelas mais seguras no teclado do celular e sem rolar o fundo.
+
 ## 1.153.0
 
 - **Caixa**: o mês, o resumo (**Entrou / Saiu / Sobrou**) e o **Saldo em caixa hoje** (com **Ajustar saldo**) ficam logo abaixo do cartão de **Filtros** e **Agrupar por**, acima da lista na largura toda; em telas grandes, quando há espaço, ficam todos juntos em uma linha só.

@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.153.0';
+const VERSAO = '1.153.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -102,7 +102,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
-const clone = o => JSON.parse(JSON.stringify(o));
+const clone = o => structuredClone(o);
 const corOk = c => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : null);
 const store = {
   get(k, d) { try { const v = localStorage.getItem('gerencia.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -305,7 +305,7 @@ function dcPintar(id) {
   if (!box || !DC[id]) return;
   const tinha = box.contains(document.activeElement);
   const lbl = box.querySelector(':scope > .lbl');
-  box.innerHTML = '';
+  box.replaceChildren();
   if (lbl) box.appendChild(lbl);
   box.insertAdjacentHTML('beforeend', dcCorpo(id, inp ? inp.value : ''));
   if (tinha) dcFoco(id);
@@ -1619,7 +1619,7 @@ function desenharEvolucao() {
   if (histC.length) g += `<line class="hoje" x1="${xh}" x2="${xh}" y1="${pt - 8}" y2="${H - pb}"/><text x="${xh}" y="${pt - 11}" text-anchor="middle">hoje</text>`;
   // área do rendimento (entre aplicado e projetado)
   if (!soBens) {
-    const area = linha(proj, p => p.valor) + proj.slice().reverse().map(p => `L${X(p.t).toFixed(1)},${Y(p.aplicado).toFixed(1)}`).join('') + 'Z';
+    const area = linha(proj, p => p.valor) + proj.toReversed().map(p => `L${X(p.t).toFixed(1)},${Y(p.aplicado).toFixed(1)}`).join('') + 'Z';
     g += `<path class="a-proj" d="${area}"/>`;
     g += `<path class="l-apl" d="${linha(proj, p => p.aplicado)}"/>`;
     g += `<path class="l-real" d="${linha(proj, p => p.real)}"/>`;
@@ -2508,7 +2508,7 @@ function linhaFatura(f) {
   const c = contaDe(f.conta);
   const aberta = S.ui.faturaAberta === f.k;
   const atras = !f.pago && f.dc < iso(hoje());
-  const itens = f.itens.slice().sort((a, b) => a.data < b.data ? -1 : 1);
+  const itens = f.itens.toSorted((a, b) => a.data < b.data ? -1 : 1);
   return `<div class="lanc fatura${aberta ? ' aberta' : ''}${f.pago ? ' feito' : ''}" data-a="fatura-abrir" data-v="${esc(f.k)}" role="button" tabindex="0" aria-expanded="${aberta}">
     <span class="ini" style="--c:${corOk(bancoDe(c?.banco)?.cor) || '#B5B9C2'}">${ic('card', 'ic-s')}</span>
     <span class="lanc-t"><b>Fatura ${esc(nomeConta(c))}</b><span>${plural(f.itens.length, 'compra', 'compras')} · vence ${fDataC(pData(f.dc))} · ${aberta ? 'toque para fechar' : 'toque para ver'}</span></span>
@@ -3547,13 +3547,13 @@ function botaoObs(f, acao) {
 function fotosFormHTML() {
   const fotos = F.fotos || [];
   return `<div class="campo dobra-c" data-dobra="inv-fotos"><div class="lbl">Imagens guardadas${fotos.length ? `<span class="fl-val">· ${plural(fotos.length, 'imagem', 'imagens')}</span>` : ''}</div><div class="fotos">
-    ${fotos.map(n => `<div class="foto"><img src="${fotoSrc(n)}" alt="Imagem do investimento" data-a="foto-ver" data-v="${esc(n)}">
+    ${fotos.map(n => `<div class="foto"><img src="${fotoSrc(n)}" alt="Imagem do investimento" loading="lazy" decoding="async" data-a="foto-ver" data-v="${esc(n)}">
       <button class="foto-x" data-a="f-foto-rm" data-v="${esc(n)}" aria-label="Remover imagem">${ic('x', 'ic-s')}</button></div>`).join('')}
     <button class="foto add" data-a="f-foto-add">${ic('camera')}<span>Guardar</span></button></div>
     <div class="ajuda">Comprovante, print ou extrato.</div></div>`;
 }
 function verFoto(n) {
-  abrirFolha(() => ({ titulo: 'Imagem', corpo: `<img class="foto-grande" src="${fotoSrc(n)}" alt="Imagem do investimento">` }), null, true);
+  abrirFolha(() => ({ titulo: 'Imagem', corpo: `<img class="foto-grande" src="${fotoSrc(n)}" alt="Imagem do investimento" decoding="async" fetchpriority="high">` }), null, true);
 }
 function bancoPorNome(nome, d = S.d) {
   const n = semAcento(nome);
@@ -6688,7 +6688,7 @@ const SUG_BEN = ['Sala VIP', 'Créditos de uso', 'Seguro viagem', 'Cashback', 'F
 // Milhas no formulário: os campos do próximo nível e do próximo lote que vence ficam soltos (prox_*, venc_*) enquanto edita
 const SUG_MILHAS = ['AAdvantage', 'ConnectMiles', 'Esfera', 'LATAM Pass', 'Livelo', 'Smiles', 'TAP Miles&Go', 'TudoAzul'];
 function soltarMilhas(f) {
-  const p = f.proximo || {}, lotes = (f.vencem || []).slice().sort((a, c) => String(a.data).localeCompare(String(c.data)));
+  const p = f.proximo || {}, lotes = (f.vencem || []).toSorted((a, c) => String(a.data).localeCompare(String(c.data)));
   return Object.assign(f, { prox_nivel: p.nivel || '', prox_pede: p.pede || '', prox_tem: p.tem || '', prox_unidade: p.unidade === 'trechos' ? 'trechos' : 'milhas',
     venc_qtd: lotes[0] ? lotes[0].qtd : '', venc_data: lotes[0] ? lotes[0].data : '', vencem_mais: lotes.slice(1), saldo_antes: f.saldo });
 }
@@ -6717,7 +6717,7 @@ function corpoMilhas(f, seg, tipo = '') {
     <div class="campo"><div class="lbl">Cartão que acumula</div>${chipsContas(f.origem, 'fben-origem', k => !!k.cartao, true)}</div>
     <div class="campo"><label for="fben-url">Página do programa <span class="opc">(opcional)</span></label><input id="fben-url" class="inp" type="url" inputmode="url" data-fben="url" value="${esc(f.url || '')}" placeholder="https://…" autocomplete="off"></div>
     ${lista('Do seu nível', (f.vantagens || []).map(v => `<li>${esc(v.nome)}</li>`))}
-    ${lista('Para trocar', (f.resgates || []).slice().sort((a, c) => a.milhas - c.milhas).map(r => `<li class="${r.milhas <= m.saldo ? 'da' : ''}"><span>${esc(r.nome)}</span><b>${esc(NF0.format(r.milhas))}</b>
+    ${lista('Para trocar', (f.resgates || []).toSorted((a, c) => a.milhas - c.milhas).map(r => `<li class="${r.milhas <= m.saldo ? 'da' : ''}"><span>${esc(r.nome)}</span><b>${esc(NF0.format(r.milhas))}</b>
       <small>${r.milhas <= m.saldo ? 'já dá' : 'faltam ' + esc(NF0.format(r.milhas - m.saldo))}</small></li>`))}
     ${lista('Como trocar', (f.como || []).map(t => `<li>${esc(t)}</li>`))}
     <div class="campo"><label for="fben-obs">Observação <span style="color:var(--muted);font-weight:400">(opcional)</span></label><textarea id="fben-obs" class="inp grow" rows="1" data-fben="obs" placeholder="Ex.: 2 pontos por dólar no cartão" autocomplete="off">${esc(f.obs || '')}</textarea></div>
@@ -7074,7 +7074,7 @@ function aplicarMilhas(f, r) {
   if (r.proximo && r.proximo.nivel) { f.prox_nivel = r.proximo.nivel; f.prox_pede = Math.round(+r.proximo.pede || 0); f.prox_unidade = r.proximo.unidade === 'trechos' ? 'trechos' : 'milhas'; novo.push('próximo nível'); }
   if (+r.qualificaveis > 0) { f.prox_tem = Math.round(+r.qualificaveis); if (!novo.includes('próximo nível')) novo.push('qualificáveis'); }
   if ((r.vencem || []).length) {
-    const l = r.vencem.slice().sort((a, c) => String(a.data).localeCompare(String(c.data)));
+    const l = r.vencem.toSorted((a, c) => String(a.data).localeCompare(String(c.data)));
     f.venc_qtd = l[0].qtd; f.venc_data = l[0].data; f.vencem_mais = l.slice(1); novo.push('o que vence');
   }
   if ((r.vantagens || []).length) { f.vantagens = r.vantagens; novo.push(plural(r.vantagens.length, 'vantagem', 'vantagens')); }
@@ -7726,11 +7726,11 @@ function fecharFolha(semHistorico, umNivel) {
   }
   const root = $('#folhas');
   const veu = $('.veu', root), fo = $('.folha', root);
-  const cbs = [FOLHA, ...PILHA.slice().reverse()].map(f => f.aoFechar).filter(Boolean);
+  const cbs = [FOLHA, ...PILHA.toReversed()].map(f => f.aoFechar).filter(Boolean);
   FOLHA = null; PILHA = [];
   if (veu) veu.classList.remove('on');
   if (fo) fo.classList.remove('on');
-  setTimeout(() => { if (!FOLHA) root.innerHTML = ''; }, 240);
+  setTimeout(() => { if (!FOLHA) root.replaceChildren(); }, 240);
   if (!semHistorico) voltarHist(nivel());
   cbs.forEach(cb => cb());
   if (JAN.aberta) janelaFechou();  // 1.121.0
