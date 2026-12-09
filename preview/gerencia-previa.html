@@ -2286,30 +2286,7 @@ p, .lead, .help, .hint, .nota { text-wrap: pretty; }
 .erro-campo { display: none; align-items: center; gap: 6px; margin-top: 5px; font-size: 13px; color: var(--danger, #e5484d); }
 .erro-campo::before { content: "!"; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--danger, #e5484d); color: #fff; font-weight: 700; font-size: 11px; flex: none; }
 :is(input, select, textarea):user-invalid ~ .erro-campo { display: flex; }
-.sr-main { display: contents; }
-.sr-panel { display: none; }
-@media (max-width: 999px) {
-  .lanc.sr-item {
-    display: grid; grid-template-columns: 100% max-content; align-items: stretch; gap: 0; padding: 0;
-    overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
-    overscroll-behavior: auto; overscroll-behavior: chain;
-  }
-  .lanc.sr-item::-webkit-scrollbar { display: none; }
-  .lanc.sr-item > .sr-main {
-    display: flex; align-items: center; gap: 12px; min-width: 0; padding: 11px 12px;
-    scroll-snap-align: start; scroll-initial-target: nearest;
-  }
-  .lanc.sr-item > .sr-panel {
-    display: flex; align-items: stretch; padding: 4px 4px 4px 8px; scroll-snap-align: end;
-  }
-  .lanc.sr-item .sr-act {
-    display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; border: 0; border-radius: 10px;
-    background: var(--good, #1e8e3e); color: #fff; font: 600 14px/1 var(--font); white-space: nowrap; flex: none; cursor: pointer;
-  }
-  .lanc.sr-item .sr-act .ic, .lanc.sr-item .sr-act svg { width: 16px; height: 16px; }
-}
 @media (prefers-reduced-motion: no-preference) {
-  .lanc.sr-item { scroll-behavior: smooth; }
   @supports ((animation-timeline: view()) and (animation-range: entry)) {
     @keyframes panel-reveal { from { opacity: 0.45; } to { opacity: 1; } }
     :is(.page, main) > :is(.card, .panel) {
@@ -2318,6 +2295,42 @@ p, .lead, .help, .hint, .nota { text-wrap: pretty; }
       animation-range: entry 0% entry 20%;
     }
   }
+}
+/* Modern Web Guidance: modal scroll-lock, group transitions, contrast-color e scrollability hints */
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
+.vt-item { view-transition-class: vt-item; }
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition { pointer-events: none; }
+  ::view-transition-group(.vt-item) { animation-duration: 0.22s; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @keyframes vt-enter { from { opacity: 0; transform: scale(0.96); } }
+  @keyframes vt-exit { to { opacity: 0; transform: scale(0.96); } }
+  ::view-transition-new(.vt-item):only-child { animation: vt-enter 0.2s ease both; }
+  ::view-transition-old(.vt-item):only-child { animation: vt-exit 0.16s ease both; }
+}
+[data-auto-contrast] { --ac-bg: var(--c, var(--accent, #1e8e3e)); background-color: var(--ac-bg); color: #fff; }
+.ini[style*="--c:"] { --ac-bg: var(--c); }
+@supports (color: color(from red xyz x y z)) and (opacity: sign(1)) {
+  [data-auto-contrast], .ini[style*="--c:"] { --ac-l: calc(sign(0.45 - y)); color: color(from var(--ac-bg) xyz var(--ac-l) var(--ac-l) var(--ac-l)); }
+}
+@supports (color: contrast-color(red)) {
+  [data-auto-contrast], .ini[style*="--c:"] { color: contrast-color(var(--ac-bg)); }
+}
+@property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.scroll-fade-x { overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent); }
+@supports (animation-timeline: scroll()) {
+  @keyframes sf-x { 0% { --fade-start: 0px; --fade-end: 24px; } 10%, 90% { --fade-start: 24px; --fade-end: 24px; } 100% { --fade-start: 24px; --fade-end: 0px; } }
+  .scroll-fade-x { animation: sf-x linear both; animation-timeline: scroll(self inline); }
+}
+.scroll-shadow-y { overflow-y: auto; position: relative; }
+@supports (container-type: scroll-state) {
+  .scroll-shadow-y { container-type: scroll-state; }
+  .scroll-shadow-y::before, .scroll-shadow-y::after { content: ""; display: block; position: sticky; left: 0; right: 0; height: 14px; pointer-events: none; z-index: 2; opacity: 0; transition: opacity 0.2s; }
+  .scroll-shadow-y::before { top: 0; margin-bottom: -14px; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), transparent); }
+  .scroll-shadow-y::after { bottom: 0; margin-top: -14px; background: linear-gradient(to top, rgba(0, 0, 0, 0.14), transparent); }
+  @container scroll-state(scrollable: top) { .scroll-shadow-y::before { opacity: 1; } }
+  @container scroll-state(scrollable: bottom) { .scroll-shadow-y::after { opacity: 1; } }
 }
 
 </style>
@@ -3467,7 +3480,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.153.6';
+const VERSAO = '1.153.7';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -5949,15 +5962,10 @@ function linhaLanc(l, dentroFatura, op = {}) {
     : !baixa ? '' : l.pago ? `<span class="visto on" role="img" aria-label="${feito}" title="${feito}">${ic('check')}</span>`
     : `<button class="visto${atras ? ' atras' : ''}" data-a="lanc-pagar" data-id="${esc(l.id)}" aria-label="${verbo}: ${esc(l.descricao)}" title="${verbo}">${ic('check')}</button>`;
   const acao = !LS ? 'data-a="lanc"' : pode ? `data-a="lsel-marcar" aria-pressed="${on}"` : 'aria-disabled="true"';
-  const canSwipe = !LS && baixa && !l.pago;
-  const miolo = `${selMarca}
+  return `<div class="lanc${dentroFatura === true ? ' sub' : ''}${baixa && l.pago ? ' feito' : ''}${LS && !pode ? ' fora' : ''}${on ? ' marcado' : ''}" ${acao} data-id="${esc(l.id)}" role="button" tabindex="0">${selMarca}
     <span class="ini${apo ? ' apo' : ''}" style="--c:${corCat(l)}">${apo ? ic('wallet') : esc((l.descricao || '?').slice(0, 1).toUpperCase())}</span>
     <span class="lanc-t"><b>${esc(l.descricao)}</b><span>${esc([quando, op.semCat ? '' : nomeCat, conta, ...extras].filter(Boolean).join(' · '))}</span></span>
-    <span class="lanc-d"><b class="${rec ? 'ent' : 'sai'}">${rec ? '+' : '−'} ${brl(+l.valor || 0)}</b>${estado}</span>${marca}`;
-  if (canSwipe) {
-    return `<div class="lanc${dentroFatura === true ? ' sub' : ''} sr-item" ${acao} data-id="${esc(l.id)}" role="button" tabindex="0"><div class="sr-main">${miolo}</div><div class="sr-panel" role="group" aria-label="Ações rápidas de ${esc(l.descricao)}"><button type="button" class="sr-act" tabindex="-1" data-a="lanc-pagar-sr" data-id="${esc(l.id)}" aria-label="${verbo}: ${esc(l.descricao)}">${ic('check')}${verbo}</button></div></div>`;
-  }
-  return `<div class="lanc${dentroFatura === true ? ' sub' : ''}${baixa && l.pago ? ' feito' : ''}${LS && !pode ? ' fora' : ''}${on ? ' marcado' : ''}" ${acao} data-id="${esc(l.id)}" role="button" tabindex="0">${miolo}
+    <span class="lanc-d"><b class="${rec ? 'ent' : 'sai'}">${rec ? '+' : '−'} ${brl(+l.valor || 0)}</b>${estado}</span>${marca}
   </div>`;
 }
 
@@ -12055,7 +12063,6 @@ document.addEventListener('click', ev => {
     case 'lsel-apagar': lselApagar(); break;
     case 'lt-set': if (LT) { LT[el.dataset.k] = v; pintarFolha(); } break;
     case 'lt-ok': lselSalvar(); break;
-    case 'lanc-pagar-sr':
     case 'lanc-pagar': {
       const l = acharLanc(id);
       if (l && ehRec(l) && (temPartes(l) || temDescontos(l))) { abrirLancamento(id); Object.assign(LF, { pago: true, pagoMexido: true, descAberto: true, confirmando: true }); pintarFolha(); }

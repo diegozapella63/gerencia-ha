@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.153.6';
+const VERSAO = '1.153.7';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -2497,15 +2497,10 @@ function linhaLanc(l, dentroFatura, op = {}) {
     : !baixa ? '' : l.pago ? `<span class="visto on" role="img" aria-label="${feito}" title="${feito}">${ic('check')}</span>`
     : `<button class="visto${atras ? ' atras' : ''}" data-a="lanc-pagar" data-id="${esc(l.id)}" aria-label="${verbo}: ${esc(l.descricao)}" title="${verbo}">${ic('check')}</button>`;
   const acao = !LS ? 'data-a="lanc"' : pode ? `data-a="lsel-marcar" aria-pressed="${on}"` : 'aria-disabled="true"';
-  const canSwipe = !LS && baixa && !l.pago;
-  const miolo = `${selMarca}
+  return `<div class="lanc${dentroFatura === true ? ' sub' : ''}${baixa && l.pago ? ' feito' : ''}${LS && !pode ? ' fora' : ''}${on ? ' marcado' : ''}" ${acao} data-id="${esc(l.id)}" role="button" tabindex="0">${selMarca}
     <span class="ini${apo ? ' apo' : ''}" style="--c:${corCat(l)}">${apo ? ic('wallet') : esc((l.descricao || '?').slice(0, 1).toUpperCase())}</span>
     <span class="lanc-t"><b>${esc(l.descricao)}</b><span>${esc([quando, op.semCat ? '' : nomeCat, conta, ...extras].filter(Boolean).join(' · '))}</span></span>
-    <span class="lanc-d"><b class="${rec ? 'ent' : 'sai'}">${rec ? '+' : '−'} ${brl(+l.valor || 0)}</b>${estado}</span>${marca}`;
-  if (canSwipe) {
-    return `<div class="lanc${dentroFatura === true ? ' sub' : ''} sr-item" ${acao} data-id="${esc(l.id)}" role="button" tabindex="0"><div class="sr-main">${miolo}</div><div class="sr-panel" role="group" aria-label="Ações rápidas de ${esc(l.descricao)}"><button type="button" class="sr-act" tabindex="-1" data-a="lanc-pagar-sr" data-id="${esc(l.id)}" aria-label="${verbo}: ${esc(l.descricao)}">${ic('check')}${verbo}</button></div></div>`;
-  }
-  return `<div class="lanc${dentroFatura === true ? ' sub' : ''}${baixa && l.pago ? ' feito' : ''}${LS && !pode ? ' fora' : ''}${on ? ' marcado' : ''}" ${acao} data-id="${esc(l.id)}" role="button" tabindex="0">${miolo}
+    <span class="lanc-d"><b class="${rec ? 'ent' : 'sai'}">${rec ? '+' : '−'} ${brl(+l.valor || 0)}</b>${estado}</span>${marca}
   </div>`;
 }
 
@@ -8603,7 +8598,6 @@ document.addEventListener('click', ev => {
     case 'lsel-apagar': lselApagar(); break;
     case 'lt-set': if (LT) { LT[el.dataset.k] = v; pintarFolha(); } break;
     case 'lt-ok': lselSalvar(); break;
-    case 'lanc-pagar-sr':
     case 'lanc-pagar': {
       const l = acharLanc(id);
       if (l && ehRec(l) && (temPartes(l) || temDescontos(l))) { abrirLancamento(id); Object.assign(LF, { pago: true, pagoMexido: true, descAberto: true, confirmando: true }); pintarFolha(); }
