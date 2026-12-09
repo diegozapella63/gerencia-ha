@@ -297,10 +297,10 @@ svg { display: block; }
   border: 1.5px solid var(--line-2); background: transparent; color: var(--text); text-decoration: none;
 }
 /* PADROES.md (o dono: "os botões de adicionar/salvar devem ficar com outra cor, verde talvez… um verde padrão que não tenha nas cores dos temas"): a ação principal em verde, as escolhas na cor do app */
-.btn.pri { background: var(--acao, #187a34); border-color: transparent; color: #fff; font-weight: 600; }
+.btn.pri { background: var(--acao, #1e8e3e); border-color: transparent; color: #fff; font-weight: 600; }
 /* PADROES.md (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser cor laranja que não temos em
-   nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #c23e0a, fora da paleta */
-button.btn.nova { background: var(--nova, #c23e0a); border-color: transparent; color: #fff; font-weight: 600; }
+   nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #d9480f, fora da paleta */
+button.btn.nova { background: var(--nova, #d9480f); border-color: transparent; color: #fff; font-weight: 600; }
 /* 1.109.2 (PADROES.md, «A cor só no que importa»): um botão cheio na cor do app por cartão; os outros com o contorno na cor
    das linhas e o texto na cor do texto */
 .btn.out { background: transparent; border: 1.5px solid var(--line-2); color: var(--text); }
@@ -3491,7 +3491,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.153.9';
+const VERSAO = '1.153.10';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];

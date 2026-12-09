@@ -1,5 +1,8 @@
 # Mudanças
 
+## 1.153.10
+- Mantém as cores fixas `#1e8e3e` e `#d9480f` do `PADROES.md` nos botões principais para preservar a detecção do atalho `F4` (`teclas.js`).
+
 ## 1.153.9
 - Ajuste de contraste WCAG AA (≥ 4,5:1) nas cores de destaque do tema claro (`--terc`, `--danger`, `--good`) e atributo `lang="pt-BR"` na prévia.
 
