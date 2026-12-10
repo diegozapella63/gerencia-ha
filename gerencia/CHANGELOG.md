@@ -1,5 +1,18 @@
 # Mudanças
 
+## 1.153.14
+
+- **Pagar fatura** acha a fatura certa também com **O mês fecha** ligado, na tela e na Conversa.
+- Marcar uma conta como paga pela Conversa (ou pelo CorrerIA) também dá baixa nas despesas ligadas a ela, como na tela.
+- O gasto médio da Oportunidade de gasto conta os meses do caixa e deixa de fora o mês que ainda não fechou. Com **O mês fecha** ligado, o número pode mudar.
+- Desligar a **Conta de luz** enquanto o app lê o medidor não volta mais ligada.
+- Se o arquivo dos dados não abrir, o app guarda uma cópia dele ao lado e não grava nada por cima. Restaure uma versão anterior ou um backup em **Mais › Configurações › Dados**.
+- Um número inválido enviado por outro app ou num arquivo importado é recusado com um aviso, em vez de travar a tela.
+- O aviso de conta atrasada do Home Assistant conta as mesmas contas dos avisos da tela.
+- Depois de Importar ou Restaurar, os outros apps veem os dados novos na hora.
+- Pagar pela CronologIA uma conta fixa que você apagou deste mês avisa que ela foi apagada.
+- Por dentro: os sensores, a cotação do câmbio e a leitura dos e-mails gravam um de cada vez, sem um passar por cima do outro.
+
 ## 1.153.13
 
 - O botão de voltar ao começo agora se chama **Ir para o começo**. Ficou um pouco maior e sem transparência, como a barra fina do alto. Ele some com uma janela, a Conversa ou uma confirmação aberta. O toque leva ao começo e põe o foco no título da tela.

@@ -3406,7 +3406,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.153.13';
+const VERSAO = '1.153.14';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -6826,9 +6826,16 @@ function mutPagar(d, l, valor, inv0) {
     if (r) r.investimento = inv0.id;
   }
 }
+// a fatura pela chave (conta|vencimento): no mês do caixa do vencimento (com O mês fecha no dia 10, a de 05/12 é de novembro)
+function faturaPorChave(k) {
+  const dc = String(k).split('|')[1] || '';
+  if (!pData(dc)) return null;
+  const ym = compYm(dc.slice(0, 10));
+  return faturasDe(lancamentosEntre(ym, ym)).find(x => x.k === k);
+}
 function pagarFatura(k) {
   const [conta, dc] = k.split('|');
-  const f = faturasDe(lancamentosEntre(ymDe(dc), ymDe(dc))).find(x => x.k === k);
+  const f = faturaPorChave(k);
   if (!f) return;
   confirmar({
     titulo: 'Pagar fatura', botao: 'Paguei a fatura',
@@ -7458,7 +7465,7 @@ function chatDemo(texto, anexos = 0) {
 function pagarDoChat(a) {
   const it = a.lista[0];
   if (it.id.startsWith('f:')) {
-    const k = it.id.slice(2), f = faturasDe(lancamentosEntre(ymDe(k.split('|')[1]), ymDe(k.split('|')[1]))).find(x => x.k === k);
+    const f = faturaPorChave(it.id.slice(2));
     if (!f || f.itens.every(l => l.pago)) { toast('Essa fatura não está mais em aberto.'); return; }
     persistir(d => {
       for (const l of f.itens) {
@@ -9719,16 +9726,17 @@ function gastoCartao(contaId, h = hoje(), meses = 3) {
 /* 1.135.0 (o dono: "pq nao necessariamente gastando em cartão só que da oportunidade, pode ter gastos em débito por exemplo"):
    o gasto médio por mês nos cartões escolhidos da conta. Crédito: as compras no cartão, sem o pagamento da própria fatura (um
    estorno desconta). Débito: as despesas da conta fora do cartão, sem os fixos, os aportes, os ajustes, os descontos e o
-   pagamento da fatura. Só os meses com algum gasto entram na média; sem nenhum, null. (gasto_conta no calc.py) */
+   pagamento da fatura. Só os meses com algum gasto entram na média; sem nenhum, null. Os meses são os do caixa, do começo ao
+   fim (com O mês fecha, o de agora ainda não fechou e fica de fora). (gasto_conta no calc.py) */
 const DEBITO_FORA = l => !!(l.ajuste || ehAporte(l) || l.recorrencia || l.vinculo || l.desconto || l.pagamento_fatura === true || RE_PAG_FATURA.test(semAcento(l.descricao || '')));
 function gastoNaConta(contaId, cartoes, h = hoje(), meses = 3) {
-  const ym = iso(h).slice(0, 7), por = new Map(), cred = cartoes.includes('credito'), deb = cartoes.includes('debito');
+  const ym = compYm(iso(h)), por = new Map(), cred = cartoes.includes('credito'), deb = cartoes.includes('debito');
   for (const l of lancamentosEntre(addYm(ym, -meses), addYm(ym, -1))) {
     if (l.conta !== contaId) continue;
     let s;
     if (l.cartao) { if (!cred || ehPagamentoFatura(l, true)) continue; s = ehRec(l) ? -1 : 1; }
     else { if (!deb || ehRec(l) || DEBITO_FORA(l)) continue; s = 1; }
-    const m = ymDe(l.dc);
+    const m = compYm(l.dc);
     por.set(m, (por.get(m) || 0) + s * (+l.valor || 0));
   }
   return por.size ? r2([...por.values()].reduce((a, b) => a + b, 0) / por.size) : null;
