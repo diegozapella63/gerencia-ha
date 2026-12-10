@@ -465,11 +465,14 @@ class TestImagensBackupsVersoes(unittest.TestCase):
 
     def test_versoes_com_motivo_e_total(self):
         S.salvar(dados(investimentos=[{"id": "x", "valor": 250, "indexador": "parado"}]), versao=False)
-        S.guardar_versao("antes-de-importar", forcar=True)
+        nome = S.guardar_versao("antes-de-importar", forcar=True)
         with open(os.path.join(S.VERSOES, "quebrada.json"), "w") as f:
             f.write("{")
         v = S.listar_versoes()
-        self.assertEqual((v[0]["motivo"], v[0]["investimentos"], v[0]["total"]), ("antes-de-importar", 1, 250))
+        # a pasta é a de todos os testes daqui: desde a 1.153.15 a automática de outro teste, no mesmo segundo, fica
+        # (as automáticas não tiram as de antes nem o contrário) e vem antes no nome; a de antes é achada pelo nome
+        x = next(x for x in v if x["nome"] == nome)
+        self.assertEqual((x["motivo"], x["investimentos"], x["total"]), ("antes-de-importar", 1, 250))
         self.assertNotIn("quebrada.json", [x["nome"] for x in v])
         os.remove(os.path.join(S.VERSOES, "quebrada.json"))
 
