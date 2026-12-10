@@ -104,7 +104,8 @@ class TestServidor(Base):
         self.assertEqual((e["tem"], e["fim"], e["erro"], e["papeis"]), (True, "••••abcd", "", 3))
         self.assertTrue(e["atualizado_em"])
         self.assertNotIn(CHAVE, json.dumps(e), "a chave não volta para a tela")
-        self.assertEqual(stat.S_IMODE(os.stat(S.BRAPI_ARQ).st_mode), 0o600)
+        if os.name != "nt":  # o Windows não guarda o 600
+            self.assertEqual(stat.S_IMODE(os.stat(S.BRAPI_ARQ).st_mode), 0o600)
         d = S.ler()
         hoje = date.today().isoformat()
         self.assertEqual([(i["valor"], i["data_valor"]) for i in d["investimentos"]], [(1050.0, hoje), (250.0, hoje), (10.5, hoje), (500, "2026-01-01")])

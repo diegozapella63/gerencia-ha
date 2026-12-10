@@ -49,7 +49,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.153.16"
+VERSAO = "1.153.17"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -285,8 +285,7 @@ def ler():
             _ARQ_RUIM["erro"] = None
             return casa_nova()
         try:
-            with open(ARQ, encoding="utf-8") as f:
-                bruto = json.load(f)
+            bruto = ler_json(ARQ)
             if not isinstance(bruto, dict):
                 raise ValueError("o arquivo não tem os dados do GerencIA")
         except (OSError, ValueError) as e:
@@ -327,6 +326,32 @@ def _firmar_pasta(pasta):
         os.close(fd)
 
 
+def _trocar(tmp, caminho, vezes=40, espera=0.05):
+    """O os.replace, de novo por até 2 s quando o arquivo está aberto em outro lugar: no Windows, trocar um arquivo que
+    alguém está lendo dá «Acesso negado» (no Linux, a troca nunca espera)."""
+    for i in range(vezes):
+        try:
+            os.replace(tmp, caminho)
+            return
+        except PermissionError:
+            if i == vezes - 1:
+                raise
+            time.sleep(espera)
+
+
+def ler_json(caminho, vezes=40, espera=0.05):
+    """O json de um arquivo, de novo por até 2 s quando ele está sendo trocado: no Windows, abrir o arquivo no instante
+    da troca (o _trocar de outra gravação) dá «Acesso negado», e quem lê acharia que ele sumiu."""
+    for i in range(vezes):
+        try:
+            with open(caminho, encoding="utf-8") as f:
+                return json.load(f)
+        except PermissionError:
+            if i == vezes - 1:
+                raise
+            time.sleep(espera)
+
+
 def gravar_arquivo(caminho, conteudo):
     tmp = f"{caminho}.{os.getpid()}.{threading.get_ident()}.tmp"
     with _trava_do_arquivo(caminho):
@@ -335,7 +360,7 @@ def gravar_arquivo(caminho, conteudo):
                 f.write(conteudo)
                 f.flush()
                 os.fsync(f.fileno())
-            os.replace(tmp, caminho)
+            _trocar(tmp, caminho)
         except BaseException:
             _sem_temporario(tmp)
             raise
@@ -2739,8 +2764,7 @@ class ErroSenhaPdf(ValueError):
 
 def senhas_pdf():
     try:
-        with open(SENHAS_ARQ, encoding="utf-8") as f:
-            lista = json.load(f).get("senhas") or []
+        lista = ler_json(SENHAS_ARQ).get("senhas") or []
     except (OSError, ValueError, AttributeError):
         return []
     return [x for x in lista if isinstance(x, dict) and isinstance(x.get("senha"), str) and x.get("id")]
@@ -5435,8 +5459,7 @@ _contas_imap = {"t": 0.0, "v": None}
 
 def emails_ler():
     try:
-        with open(EMAILS_ARQ, encoding="utf-8") as f:
-            e = json.load(f)
+        e = ler_json(EMAILS_ARQ)
     except (OSError, ValueError):
         e = {}
     if not isinstance(e, dict):

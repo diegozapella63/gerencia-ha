@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.153.17
+
+- Quando outro programa está com o arquivo de dados aberto por um instante (no Windows, o antivírus ou o backup), o app espera e grava ou lê de novo, em vez de dar erro.
+
 ## 1.153.16
 
 - Na janela **Adicionar**, a frase de cada opção quebra a linha em vez de cortar com «…».

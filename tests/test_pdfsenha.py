@@ -166,7 +166,7 @@ class TestAbrir(unittest.TestCase):
         caminho = os.path.join(pasta_temp(), "aberto.pdf")
         with open(caminho, "wb") as f:
             f.write(P.abrir(arq("fatura-aes256.pdf"), ["12345"]))
-        txt = subprocess.run(["pdftotext", caminho, "-"], capture_output=True).stdout.decode()
+        txt = subprocess.run(["pdftotext", "-enc", "UTF-8", caminho, "-"], capture_output=True).stdout.decode("utf-8")
         self.assertIn("Mercado Bom", txt)
         self.assertIn("Vencimento 10/12/2026", txt)
 

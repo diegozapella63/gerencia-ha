@@ -64,7 +64,8 @@ class TestConexao(unittest.TestCase):
     def test_chave_criada_uma_vez_e_so_para_o_dono(self):
         k = self.c.chave()
         self.assertGreaterEqual(len(k), 32)
-        self.assertEqual(stat.S_IMODE(os.stat(self.c.arq_chave).st_mode), 0o600)
+        if os.name != "nt":  # o Windows não guarda o 600
+            self.assertEqual(stat.S_IMODE(os.stat(self.c.arq_chave).st_mode), 0o600)
         self.assertEqual(I.Conexao(self.data, self.share, 1, "", print).chave(), k, "lida do arquivo")
 
     def test_chave_curta_e_trocada(self):
@@ -87,7 +88,8 @@ class TestConexao(unittest.TestCase):
         self.assertEqual((p["app"], p["versao"], p["url"], p["chave"]), ("gerencia", "9.9.9", "http://g:8099", self.c.chave()))
         self.assertIsNone(p["ip_url"])
         self.assertRegex(p["gravado_em"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$", "com o fuso, como nos outros apps")
-        self.assertEqual(stat.S_IMODE(os.stat(self.c.arq_share).st_mode), 0o600)
+        if os.name != "nt":  # o Windows não guarda o 600
+            self.assertEqual(stat.S_IMODE(os.stat(self.c.arq_share).st_mode), 0o600)
         self.c.publicar(ligado=False)
         self.assertFalse(os.path.exists(self.c.arq_share))
         self.c.publicar(ligado=False)  # de novo: nada a apagar

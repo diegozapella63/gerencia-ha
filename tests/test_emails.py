@@ -390,7 +390,8 @@ class TestEmailChegou(ComServidor):
         self.assertEqual(S.email_pdf_arquivo(eid)[1:], ("application/pdf", "fatura-nov.pdf"))
         S.senha_nova("CPF da Ana", "12345")
         S.reler_emails_com_senha()
-        self.assertTrue(esperar(lambda: self.itens()[0]["estado"] == "conferir"))
+        # o AES de 256 bits em Python puro leva uns segundos por abertura (no Windows, perto de 4 s)
+        self.assertTrue(esperar(lambda: self.itens()[0]["estado"] == "conferir", s=60))
         self.assertEqual(len(self.pedidos), 1, "lê da cópia guardada, sem baixar de novo")
 
     def test_senha_guardada_no_ler_com_ia_reabre_as_outras_faturas(self):
@@ -401,7 +402,8 @@ class TestEmailChegou(ComServidor):
         self.assertEqual([x["estado"] for x in self.itens()], ["senha", "senha"])
         S.abrir_pdf(arq("fatura-aes256.pdf"), "12345", guardar=True, nome_arquivo="fatura-nov.pdf")
         self.assertEqual([x["nome"] for x in S.senhas_listar()], ["Da fatura fatura-nov"])
-        self.assertTrue(esperar(lambda: [x["estado"] for x in self.itens()] == ["conferir", "conferir"]), self.itens())
+        # cada fatura abre duas vezes (conferir a senha e ler): no Windows, perto de 4 s cada
+        self.assertTrue(esperar(lambda: [x["estado"] for x in self.itens()] == ["conferir", "conferir"], s=60), self.itens())
 
     def test_reler_so_as_que_alguma_senha_abre(self):
         self.resposta = resposta_fetch_part(arq("fatura-aes256.pdf"))

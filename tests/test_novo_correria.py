@@ -75,7 +75,8 @@ class TestCorreriaJson(unittest.TestCase):
         self.assertEqual(self.publicado()["tela"], TELA_ANA, "sem a barra do fim")
         with open(self.tela_txt, encoding="utf-8") as f:
             self.assertEqual(f.read(), TELA_ANA, "guardado para depois de reiniciar")
-        self.assertEqual(stat.S_IMODE(os.stat(self.tela_txt).st_mode), 0o600)
+        if os.name != "nt":  # o Windows não guarda o 600
+            self.assertEqual(stat.S_IMODE(os.stat(self.tela_txt).st_mode), 0o600)
         p = self.publicado()
         self.assertEqual((p["chave"], p["ferramentas"], len(p["novos"])), (p["chave"], "/api/integracao/ferramentas", len(NOVOS)), "o resto continua")
 

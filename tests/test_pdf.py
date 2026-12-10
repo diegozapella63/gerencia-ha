@@ -73,7 +73,7 @@ class TestEstrutura(unittest.TestCase):
         arq = pasta_temp() + "/t.pdf"
         with open(arq, "wb") as f:
             f.write(self.doc().bytes())
-        r = subprocess.run(["pdftotext", arq, "-"], capture_output=True)
+        r = subprocess.run(["pdftotext", "-enc", "UTF-8", arq, "-"], capture_output=True)
         self.assertIn("Olá, Ana!", r.stdout.decode("utf-8"))
         self.assertIn("Segunda página", r.stdout.decode("utf-8"))
 

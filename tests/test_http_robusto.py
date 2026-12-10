@@ -120,6 +120,47 @@ class TestGravar(unittest.TestCase):
         with open(self.arq, encoding="utf-8") as f:
             self.assertEqual(json.load(f), {"a": 1}, "o de antes fica inteiro")
 
+    def test_arquivo_aberto_em_outro_lugar_espera_e_troca(self):
+        # no Windows, trocar o arquivo que alguém está lendo dá «Acesso negado» por um instante
+        S.gravar_arquivo(self.arq, '{"a": 1}')
+        real = os.replace
+        vezes = []
+
+        def troca(a, b):
+            vezes.append(1)
+            if len(vezes) < 3:
+                raise PermissionError(13, "Acesso negado")
+            return real(a, b)
+        with mock.patch.object(S.os, "replace", side_effect=troca), mock.patch.object(S.time, "sleep") as dormir:
+            S.gravar_arquivo(self.arq, '{"a": 2}')
+        self.assertEqual(len(vezes), 3)
+        self.assertEqual(dormir.call_count, 2)
+        with open(self.arq, encoding="utf-8") as f:
+            self.assertEqual(json.load(f), {"a": 2})
+        # preso de vez: desiste depois das tentativas, sem deixar o temporário
+        with mock.patch.object(S.os, "replace", side_effect=PermissionError(13, "Acesso negado")), \
+                mock.patch.object(S.time, "sleep"):
+            with self.assertRaises(PermissionError):
+                S.gravar_arquivo(self.arq, '{"a": 3}')
+        self.assertEqual(os.listdir(self.pasta), ["x.json"])
+
+    def test_ler_no_instante_da_troca_espera(self):
+        S.gravar_arquivo(self.arq, '{"a": 1}')
+        real = open
+        vezes = []
+
+        def abre(*a, **k):
+            vezes.append(1)
+            if len(vezes) < 3:
+                raise PermissionError(13, "Acesso negado")
+            return real(*a, **k)
+        with mock.patch("builtins.open", side_effect=abre), mock.patch.object(S.time, "sleep") as dormir:
+            self.assertEqual(S.ler_json(self.arq), {"a": 1})
+        self.assertEqual(dormir.call_count, 2)
+        with mock.patch("builtins.open", side_effect=PermissionError(13, "Acesso negado")), mock.patch.object(S.time, "sleep"):
+            with self.assertRaises(PermissionError):
+                S.ler_json(self.arq)
+
     def test_uma_trava_por_arquivo(self):
         a = S._trava_do_arquivo(self.arq)
         self.assertIs(a, S._trava_do_arquivo(os.path.join(self.pasta, ".", "x.json")))
