@@ -148,6 +148,25 @@ class TestIgualAoServidor(Tela):
         self.assertEqual(self.js("T.gastoCartao('k-ana')"), calc.gasto_cartao(d, "k-ana", HOJE))
         self.assertEqual(self.js("T.metasConta()"), calc.metas_conta(d))
 
+    def test_gasto_medio_com_o_mes_fechando_num_dia(self):
+        """O «gaste X por mês» com O mês fecha no dia 10: os 3 meses do caixa antes do de agora, do começo ao fim, iguais na
+        tela e no servidor (o CorrerIA). Em 02/11 o mês do caixa é outubro (11/10 a 10/11); contam julho (11/07 a 10/08),
+        agosto e setembro (11/09 a 10/10)."""
+        deb = lambda dia, v: {"id": f"d-{dia}", "tipo": "despesa", "descricao": "Padaria", "valor": v, "data": dia, "conta": "k-ana", "pago": True}  # noqa: E731
+        cred = lambda dia, v: dict(deb(dia, v), id=f"c-{dia}", cartao=True, descricao="Mercado")  # noqa: E731
+        lanc = [deb("2026-07-05", 50), deb("2026-07-15", 100), deb("2026-08-09", 200), deb("2026-08-20", 300), deb("2026-10-05", 400),
+                deb("2026-10-15", 999), cred("2026-07-01", 700), cred("2026-08-01", 800), cred("2026-09-01", 900), cred("2026-10-01", 9000)]
+        for aj, esperado in (({"mes_fecha": "dia", "mes_dia": 10}, {"debito": 333.33, "credito": 800.0}),
+                             ({"mes_fecha": "dia", "mes_dia": 20}, None), ({}, {"debito": 949.5, "credito": 3566.67})):
+            d = base(bancos=BANCOS, lancamentos=lanc, ajustes=dict(aj, corrigir=True))
+            self.usar(d)
+            for q in (["debito"], ["credito"], ["debito", "credito"]):
+                with self.subTest(aj=aj, q=q):
+                    py = calc.gasto_conta(d, "k-ana", q, HOJE)
+                    self.assertEqual(self.js("T.gastoNaConta('k-ana', a)", q), py)
+                    if esperado and len(q) == 1:
+                        self.assertEqual(py, esperado[q[0]])
+
     def test_oportunidades_equivalente_alvo_e_comparacao(self):
         import oportunidades as O
         aj = {"op_cdi": 110, "op_pre": 13.71, "op_ipca": 7.5}

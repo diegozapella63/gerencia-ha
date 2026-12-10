@@ -65,6 +65,15 @@ class TestHttpRobusto(unittest.TestCase):
         self.assertEqual((st, d), (200, b""), "na página, o HEAD vale")
         self.assertGreater(int(self.cab["Content-Length"]), 0)
 
+    def test_head_num_relatorio_e_405(self):
+        """Os relatórios ficam fora do /api: o HEAD montava o PDF inteiro só para mandar os cabeçalhos."""
+        with mock.patch.object(S, "gerar_relatorio_pdf") as pdf, mock.patch.object(S, "gerar_relatorio_ob_pdf") as pdf_ob,                 mock.patch.object(S, "gerar_relatorio") as pag:
+            for caminho in ("/relatorio.pdf", "/relatorio-oportunidades.pdf", "/relatorio", "/relatorio-oportunidades.html?tema=claro"):
+                with self.subTest(caminho=caminho):
+                    st, d = self.cru("HEAD", caminho)
+                    self.assertEqual((st, self.cab.get("Allow"), d), (405, "GET", b""))
+        self.assertEqual((pdf.call_count, pdf_ob.call_count, pag.call_count), (0, 0, 0), "nada foi montado")
+
     def test_o_byte_nulo_no_caminho_nao_derruba(self):
         r = bruto(self.porta, b"GET /a\x00.js HTTP/1.0\r\nConnection: close\r\n\r\n")
         self.assertTrue(r.startswith(b"HTTP/1.0 404"), r[:60])

@@ -77,7 +77,7 @@ def numero(v, minimo, maximo):
         return None
     try:
         n = float("".join(c for c in str(v) if c.isdigit() or c in ",.-").replace(",", ".")) if isinstance(v, str) else float(v)
-    except ValueError:
+    except (TypeError, ValueError):  # uma lista ou um objeto no lugar do número
         return None
     return n if minimo <= n <= maximo else None
 

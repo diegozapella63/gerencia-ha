@@ -780,6 +780,21 @@ class TestAlterarLancamentos(unittest.TestCase):
         self.assertFalse(plano["pago"])
         self.assertFalse(self.lanc("l-avulsa")["pago"])
 
+    def test_marcar_pago_e_editar_levam_as_vinculadas(self):
+        """«Recebi o salário» pelo CorrerIA (marcar_pago ou editar_lancamento com pago): como o Recebi e o Salvar da tela, o
+        plano vinculado sai junto (o saldo fica com o líquido, e o plano não fica em aberto nem atrasado)."""
+        self.d["recorrencias"].append({"id": "r-plano", "tipo": "despesa", "descricao": "Plano", "valor": 400, "dia": 5, "inicio": "2026-01", "vinculo": "r-sal"})
+        self.d["lancamentos"] = [x for x in self.d["lancamentos"] if x["id"] != "l-sal"]
+        saldo0 = calc.caixa(self.d, HOJE)["saldo"]
+        chamar("marcar_pago", {"id": "v:r-sal:2026-11", "valor": 5000}, self.d)
+        plano = next(x for x in self.d["lancamentos"] if x.get("recorrencia") == "r-plano")
+        self.assertEqual((plano["pago"], plano["competencia"], plano["data"]), (True, "2026-11", "2026-11-05"))
+        self.assertEqual(round(calc.caixa(self.d, HOJE)["saldo"] - saldo0, 2), 4600, "o salário menos o plano")
+        chamar("marcar_pago", {"id": "v:r-sal:2026-11", "pago": False}, self.d)
+        self.assertFalse(plano["pago"], "desfeito: o plano volta junto")
+        chamar("editar_lancamento", {"id": "v:r-sal:2026-11", "pago": True, "data": "2026-11-06"}, self.d)
+        self.assertEqual((plano["pago"], plano["data"]), (True, "2026-11-06"), "no dia em que o salário entrou")
+
     def test_o_que_vale(self):
         for args, erro in (({"ids": ["l-luz"]}, "Diga o que muda"), ({"ids": []}, "ids"), ({"ids": ["l-luz"], "pago": "sim"}, "true ou false"),
                            ({"ids": ["l-luz", "l-sal"], "pago": True}, "um tipo só"), ({"ids": ["k2"], "pago": True}, "Compras no cartão"),

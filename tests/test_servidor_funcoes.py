@@ -84,6 +84,36 @@ class TestDados(unittest.TestCase):
         self.addCleanup(casa_que_ja_usava, S.DATA_DIR)
         self.assertEqual(S.ler(), S.casa_nova())
 
+    def test_arquivo_que_nao_abre_nao_e_apagado(self):
+        """Um erro de leitura (o arquivo cortado, o cartão) dava a casa vazia, e quem gravava depois (a tela, os índices do
+        Banco Central, sem versão) apagava tudo. Agora ninguém grava por cima: uma cópia fica ao lado e o Importar e o
+        Restaurar, que trazem os dados de outro lugar, continuam valendo."""
+        self.addCleanup(casa_que_ja_usava, S.DATA_DIR)
+        ruins = lambda: sorted(f for f in os.listdir(S.DATA_DIR) if f.startswith("gerencia.json.ruim-"))  # noqa: E731
+        for f in ruins():
+            os.remove(os.path.join(S.DATA_DIR, f))
+        for conteudo in ('{"investimentos": [{"id": "i1", "nome": "CDB Az', "[1, 2]"):
+            with self.subTest(conteudo=conteudo):
+                S.gravar_arquivo(S.ARQ, conteudo)
+                with S.TRAVA:
+                    d = S.ler()
+                    self.assertEqual(d, S.vazio())
+                    with self.assertRaisesRegex(S.ErroDados, "nada foi gravado"):
+                        S.salvar(d, versao=False)
+                S.ler()
+                with open(S.ARQ, encoding="utf-8") as f:
+                    self.assertEqual(f.read(), conteudo, "o arquivo fica como estava")
+                with open(os.path.join(S.DATA_DIR, ruins()[-1]), encoding="utf-8") as f:
+                    self.assertEqual(f.read(), conteudo, "a cópia ao lado")
+                for f in ruins():
+                    os.remove(os.path.join(S.DATA_DIR, f))
+        S.ler()
+        self.assertEqual(ruins(), [], "o mesmo arquivo ruim: uma cópia só")
+        r = S.importar(json.dumps(exemplo()).encode(), "dados.json")
+        self.assertEqual(len(r["investimentos"]), 2, "o Importar grava por cima")
+        S.salvar(S.ler(), versao=False)  # abriu de novo: grava como sempre
+        self.assertEqual(len(S.ler()["investimentos"]), 2)
+
     def test_1_109_casa_nova_comeca_no_basico(self):
         """1.109.0 (o PADROES.md: "De início, o básico"): numa casa nova, o CronologIA, os Bens da casa e as Dicas de
         economia começam desligados; uma casa que já usava (sem a chave gravada) fica como estava."""
@@ -205,6 +235,28 @@ class TestArquivos(unittest.TestCase):
         self.assertEqual([i["nome"] for i in r["investimentos"]], ["CDB Azul", "Poupança da Mãe"])
         r = S.importar(json.dumps(d).encode(), "dados.json")
         self.assertEqual(len(r["lancamentos"]), 1)
+
+    def test_importar_e_restaurar_publicam_de_novo(self):
+        """O Importar e o Restaurar gravam de novo o integracao.json (o CronologIA) e o correria.json quando o que vai neles
+        muda, como o Salvar da tela (antes, ficavam velhos até a rotina, até 15 minutos)."""
+        class Resposta:
+            def enviar(self, st, corpo):
+                return st, corpo
+        tem = lambda c: os.path.exists(c.arq_share)  # noqa: E731
+        a = exemplo()
+        a["ajustes"].update(integracao=True, correria=False)
+        S.salvar(a, versao=False)
+        S.publicar_integracao()
+        S.publicar_correria()
+        self.addCleanup(lambda: (S.salvar(S.vazio(), versao=False), S.publicar_integracao(), S.publicar_correria()))
+        self.assertEqual((tem(S.CONEXAO), tem(S.CORRERIA)), (True, False))
+        nome = S.guardar_versao("teste", forcar=True)
+        b = exemplo()
+        b["ajustes"].update(integracao=False, correria=True)
+        S.importar(json.dumps(b).encode(), "dados.json")
+        self.assertEqual((tem(S.CONEXAO), tem(S.CORRERIA)), (False, True), "importou: o CronologIA desligado, o CorrerIA ligado")
+        self.assertEqual(S.Handler.restaurar(Resposta(), nome)[0], 200)
+        self.assertEqual((tem(S.CONEXAO), tem(S.CORRERIA)), (True, False), "restaurou: como era")
 
     def test_importar_ruim(self):
         with self.assertRaises((ValueError, zipfile.BadZipFile)):

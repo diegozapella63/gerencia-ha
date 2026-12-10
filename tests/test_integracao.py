@@ -168,6 +168,9 @@ class TestPagar(unittest.TestCase):
         self.assertEqual((luz["pago"], luz["valor"]), (False, 200.0), "desfazer não muda o valor")
         I.pagar(d, "l-luz", valor=0)
         self.assertEqual(luz["valor"], 200.0, "valor zero é ignorado")
+        for v in (float("inf"), float("nan")):
+            I.pagar(d, "l-luz", valor=v)
+            self.assertEqual(luz["valor"], 200.0, "infinito e NaN também")
 
     def test_pagar_fixo_vira_lancamento(self):
         d = dados()
@@ -216,6 +219,19 @@ class TestPagar(unittest.TestCase):
         with self.assertRaises(LookupError):
             I.pagar(d, None)
 
+    def test_mes_apagado_nao_se_paga(self):
+        """O fixo apagado só deste mês (pulado) não está nas contas: pagar ou desfazer pelo CronologIA é 404, não um «pago»
+        que não muda nada."""
+        d = dados()
+        d["lancamentos"].append({"id": "l-pul", "tipo": "despesa", "descricao": "Internet", "valor": 120, "data": "2026-11-25", "pago": False,
+                                 "recorrencia": "r-net", "competencia": "2026-11", "pulado": True})
+        for pago in (True, False):
+            with self.subTest(pago=pago), self.assertRaisesRegex(LookupError, "apagada deste mês"):
+                I.pagar(d, "v:r-net:2026-11", pago=pago)
+        self.assertFalse(d["lancamentos"][-1]["pago"])
+        with self.assertRaisesRegex(LookupError, "apagada deste mês"):
+            I.pagar(d, "l-pulado")
+
     def test_materializar_copia_o_que_importa(self):
         o = I._materializar({"descricao": "X", "valor": "10", "aporte": {"inv": "i1"}, "descontos": [{"valor": 1}], "data": "2026-11-01"}, pago=True)
         self.assertEqual((o["tipo"], o["valor"], o["pago"], o["aporte"], o["descontos"]), ("despesa", 10.0, True, {"inv": "i1"}, [{"valor": 1}]))
@@ -225,7 +241,9 @@ class TestPagar(unittest.TestCase):
 class TestNova(unittest.TestCase):
     def test_validacao(self):
         for corpo, msg in (({}, "nome da conta"), ({"descricao": "  "}, "nome"), ({"descricao": "X"}, "valor"), ({"descricao": "X", "valor": "abc"}, "valor"),
-                           ({"descricao": "X", "valor": 0}, "valor"), ({"descricao": "X", "valor": 10, "vencimento": "10/11/2026"}, "vencimento inválida")):
+                           ({"descricao": "X", "valor": 0}, "valor"), ({"descricao": "X", "valor": 10, "vencimento": "10/11/2026"}, "vencimento inválida"),
+                           ({"descricao": "X", "valor": "inf"}, "valor"), ({"descricao": "X", "valor": float("nan")}, "valor"),
+                           ({"descricao": "X", "valor": 10 ** 400}, "valor")):
             with self.subTest(corpo=corpo), self.assertRaisesRegex(ValueError, msg):
                 I.nova(dados(), corpo)
 

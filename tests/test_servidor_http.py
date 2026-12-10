@@ -425,6 +425,35 @@ class TestConexaoComOCronologIA(unittest.TestCase):
         self.assertEqual((st, r["erro"]), (400, "Período inválido."))
         self.assertEqual(self.s.get("/api/integracao/contas?de=ontem", cabecalhos=self.auth)[0], 400, "data ruim")
 
+    def test_numero_que_nao_e_finito_e_recusado(self):
+        """«inf», «nan» e 1e999 passavam (nan <= 0 é falso): o arquivo ficava com Infinity ou NaN, o JSON.parse da tela recusava e o
+        app não abria mais. Uma rev ou um valor que não é número davam 500. Agora, 400, e nada muda."""
+        _, _, antes = self.s.get("/api/state")
+        nova = {"descricao": "Conta de luz", "vencimento": "2026-11-20"}
+        for v in ("inf", "nan", "-inf", "1e999", [], {}):
+            with self.subTest(v=v):
+                st, _, r = self.s.post("/api/integracao/nova", dict(nova, valor=v), cabecalhos=self.auth)
+                self.assertEqual((st, r["erro"]), (400, "Coloque o valor."))
+        for v in ("inf", "nan", "1e999", [], {}, True):
+            with self.subTest(pagar=v):
+                st, _, r = self.s.post("/api/integracao/pagar", {"id": "v:r-x:2026-11", "valor": v}, cabecalhos=self.auth)
+                self.assertEqual((st, r["erro"]), (400, "Valor inválido."))
+        for corpo in (b'{"descricao": "Luz", "valor": NaN, "vencimento": "2026-11-20"}', b'{"descricao": "Luz", "valor": Infinity, "vencimento": "2026-11-20"}',
+                      b'{"descricao": "Luz", "valor": 1e999, "vencimento": "2026-11-20"}'):
+            with self.subTest(corpo=corpo):
+                self.assertEqual(self.s.post("/api/integracao/nova", corpo, cabecalhos=self.auth)[0], 400)
+        for rev in (None, [], {}, "abc", "1e999"):
+            with self.subTest(rev=rev):
+                st, _, r = self.s.put("/api/state", dict(antes, rev=rev))
+                self.assertEqual((st, r["erro"]), (400, "rev inválida."))
+        self.assertEqual(self.s.put("/api/state", b'{"rev": NaN}')[0], 400)
+        for v in ([], "nan", "inf"):
+            st, _, r = self.s.put("/api/indices", {"cdi": v})
+            self.assertEqual((st, r["erro"]), (400, "Cdi inválido."))
+        _, _, depois = self.s.get("/api/state")
+        self.assertEqual(depois["rev"], antes["rev"], "nada mudou")
+        self.assertEqual(self.s.get("/api/state")[0], 200, "e o estado abre")
+
     def test_os_avisos_do_inicio_vao_junto(self):
         # 1.61.0: os avisos do Início (aqui, uma foto pelo WhatsApp para conferir) e o endereço do app, para o Agora do CronologIA
         arq = os.path.join(self.s.dirs["data"], "emails.json")

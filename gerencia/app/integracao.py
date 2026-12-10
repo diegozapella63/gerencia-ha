@@ -14,6 +14,7 @@ Rotas:
 """
 import hmac
 import json
+import math
 import os
 import re
 import secrets
@@ -351,7 +352,7 @@ def _marcar(d, l, pago, valor=None):
         if x is None:
             raise LookupError("Conta não encontrada.")
     x["pago"] = bool(pago)
-    if pago and valor is not None and valor > 0:
+    if pago and valor is not None and math.isfinite(valor) and valor > 0:
         x["valor"] = round(float(valor), 2)
     return x
 
@@ -387,6 +388,8 @@ def pagar(d, cid, valor=None, pago=True):
     l = _achar(d, cid)
     if l.get("tipo") == "receita":
         raise ValueError("Isso é um recebimento, não uma conta.")
+    if l.get("pulado"):  # apagado só deste mês: pagar não mudaria nada (e o CronologIA mostraria paga)
+        raise LookupError("Essa conta foi apagada deste mês.")
     _marcar(d, l, pago, valor if pago else None)
 
 
@@ -396,9 +399,9 @@ def nova(d, corpo):
         raise ValueError("Coloque o nome da conta.")
     try:
         valor = round(float(corpo.get("valor")), 2)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError("Coloque o valor.") from None
-    if valor <= 0:
+    if not math.isfinite(valor) or valor <= 0:  # «inf» e «nan» viravam Infinity e NaN no arquivo, e a tela não abria mais
         raise ValueError("Coloque o valor.")
     try:
         venc = date.fromisoformat(str(corpo.get("vencimento")))

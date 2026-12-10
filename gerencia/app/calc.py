@@ -67,10 +67,12 @@ def dias_uteis(d0, d1):
 
 
 def num(v, padrao=0.0):
+    """Um número; o que não é (e NaN ou infinito, que vêm de um texto como «inf»): o padrão."""
     try:
-        return float(v)
-    except (TypeError, ValueError):
+        x = float(v)
+    except (TypeError, ValueError, OverflowError):
         return padrao
+    return x if math.isfinite(x) else padrao
 
 
 def num_br(v, padrao=0.0):
@@ -79,7 +81,7 @@ def num_br(v, padrao=0.0):
     if isinstance(v, bool):
         return padrao
     if isinstance(v, (int, float)):
-        return float(v)
+        return num(v, padrao)
     t = re.sub(r"[^\d,.\-]", "", str(v or ""))
     if not re.search(r"\d", t):
         return padrao
@@ -99,6 +101,8 @@ def num_br(v, padrao=0.0):
     try:
         x = float(t)
     except ValueError:
+        return padrao
+    if not math.isfinite(x):  # 400 dígitos viram infinito
         return padrao
     return -x if neg else x
 
@@ -846,12 +850,15 @@ def _vistos(data, ini, fim):
 
 def caixa(data, hoje=None):
     """Saldo em caixa (pagos até hoje, pela data do caixa) e o movimento do mês atual. Ajustes só entram no saldo. 1.150.0:
-    o mês do caixa (fecha_cfg)."""
+    o mês do caixa (fecha_cfg). O atrasado é o dos avisos da tela (avisosCaixa): as contas não pagas que venceram, dos
+    dois meses do caixa antes deste para cá, sem as despesas vinculadas a um recebimento e sem os descontos na fonte
+    (os dois saem junto com o recebimento)."""
     hoje = hoje or date.today()
     hi = hoje.isoformat()
     cfg = fecha_cfg(data)
     ym = comp_ym(data, hoje, cfg)
     ini, fim = ini_comp(data, ym, cfg), fim_comp(data, ym, cfg)
+    ini_atraso = ini_comp(data, _ym_mais(ym, -2), cfg)
     cartoes = mapa_contas(data)
     r = {"saldo": 0.0, "entrou_mes": 0.0, "saiu_mes": 0.0, "a_receber_mes": 0.0, "a_pagar_mes": 0.0, "atrasado": 0.0}
     for l in data.get("lancamentos", []):
@@ -862,7 +869,7 @@ def caixa(data, hoje=None):
             r["saldo"] += num(l.get("valor")) * (1 if l.get("tipo") == "receita" else -1)
             r["saldo"] -= sum(d["valor"] for d in descontos_de(l))
     # movimento do mês: competências deste mês e dos dois anteriores (o cartão empurra a saída para frente)
-    for l in _vistos(data, ini, fim):
+    for l in _vistos(data, ini_atraso, fim):
         if l.get("ajuste"):
             continue
         dc = data_caixa(l, cartoes, data)
@@ -871,7 +878,7 @@ def caixa(data, hoje=None):
         v = num(l.get("valor"))
         rec = l.get("tipo") == "receita"
         pago = bool(l.get("pago"))
-        if not pago and not rec and dc.isoformat() < hi:
+        if not pago and not rec and not l.get("vinculo") and not l.get("desconto") and ini_atraso <= dc < hoje:
             r["atrasado"] += v
         if not ini <= dc <= fim:
             continue
@@ -1052,29 +1059,30 @@ def gasto_conta(data, conta_id, cartoes, hoje=None, meses=3):
     exemplo"): o gasto médio por mês nos cartões escolhidos da conta (gastoNaConta no app.js), nos `meses` meses antes deste
     pela data do caixa. Crédito: as compras no cartão (pelo vencimento da fatura), sem o pagamento da própria fatura; um
     estorno desconta. Débito: as despesas da conta fora do cartão, sem os fixos, os aportes, os ajustes, os descontos e o
-    pagamento da fatura. Só os meses com algum gasto entram na média; sem nenhum, None."""
+    pagamento da fatura. Só os meses com algum gasto entram na média; sem nenhum, None. Os meses são os do caixa (com O mês
+    fecha no dia 10, «outubro» vai de 11/10 a 10/11), como na tela."""
     hoje = hoje or date.today()
     contas = mapa_contas(data)
     cred, deb = "credito" in cartoes, "debito" in cartoes
-    ym = hoje.isoformat()[:7]
-    alvo = {_ym_mais(ym, -k) for k in range(1, meses + 1)}
+    cfg = fecha_cfg(data)
+    ym = comp_ym(data, hoje, cfg)
+    ini, fim = ini_comp(data, _ym_mais(ym, -meses), cfg), fim_comp(data, _ym_mais(ym, -1), cfg)
     por_mes = {}
-    for k in range(1, meses + 3):  # a compra de um mês cai na fatura até dois meses depois
-        for l in ocorrencias_mes(data, _ym_mais(ym, -k)):
-            if l.get("conta") != conta_id:
+    for l in _vistos(data, ini, fim):  # a compra de um mês cai na fatura até dois meses depois
+        if l.get("conta") != conta_id:
+            continue
+        if l.get("cartao"):
+            if not cred or e_pagamento_fatura(l, True):
                 continue
-            if l.get("cartao"):
-                if not cred or e_pagamento_fatura(l, True):
-                    continue
-                sinal = -1 if l.get("tipo") == "receita" else 1
-            else:
-                if not deb or l.get("tipo") == "receita" or _fora_do_debito(l):
-                    continue
-                sinal = 1
-            dc = data_caixa(l, contas, data)
-            m = dc.isoformat()[:7] if dc else ""
-            if m in alvo:
-                por_mes[m] = por_mes.get(m, 0.0) + sinal * num(l.get("valor"))
+            sinal = -1 if l.get("tipo") == "receita" else 1
+        else:
+            if not deb or l.get("tipo") == "receita" or _fora_do_debito(l):
+                continue
+            sinal = 1
+        dc = data_caixa(l, contas, data)
+        if dc and ini <= dc <= fim:
+            m = comp_ym(data, dc, cfg)
+            por_mes[m] = por_mes.get(m, 0.0) + sinal * num(l.get("valor"))
     return round(sum(por_mes.values()) / len(por_mes), 2) if por_mes else None
 
 

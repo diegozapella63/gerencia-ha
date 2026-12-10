@@ -350,6 +350,28 @@ class TestCaixa(unittest.TestCase):
         self.assertEqual(c["a_receber_mes"], 400)
         self.assertEqual(c["atrasado"], 150 + 90)
 
+    def test_atrasado_como_nos_avisos_da_tela(self):
+        """O atrasado do sensor é o dos avisos da tela (avisosCaixa): sem a despesa vinculada ao salário e sem os descontos
+        na fonte (os dois saem com o recebimento), e só dos dois meses do caixa antes deste para cá."""
+        dados = {
+            "bancos": [{"id": "b", "nome": "Banco", "contas": [{"id": "cc", "cartao": True, "fechamento": 5, "vencimento": 10}]}],
+            "recorrencias": [{"id": "r-sal", "tipo": "receita", "descricao": "Salário", "valor": 5000, "dia": 5, "inicio": "2026-11",
+                              "descontos": [{"id": "d1", "descricao": "INSS", "valor": 500}]},
+                             {"id": "r-plano", "tipo": "despesa", "descricao": "Plano", "valor": 400, "dia": 5, "inicio": "2026-11", "vinculo": "r-sal"}],
+            "lancamentos": [
+                {"tipo": "despesa", "valor": 150, "data": "2026-11-12", "pago": False},
+                {"tipo": "despesa", "valor": 60, "data": "2026-09-03", "pago": False},  # setembro: ainda nos avisos
+                {"tipo": "despesa", "valor": 70, "data": "2026-08-28", "pago": False},  # agosto: fora
+                {"tipo": "despesa", "valor": 30, "data": "2026-08-20", "conta": "cc", "cartao": True, "pago": False},  # a fatura de 10/09
+                {"tipo": "despesa", "valor": 20, "data": "2026-11-02", "pago": False, "vinculo": "r-sal"},
+            ],
+        }
+        self.assertEqual(calc.caixa(dados, hoje=self.HOJE)["atrasado"], 150 + 60 + 30, "o salário de 05/11 não recebido: o plano e o INSS ficam fora")
+        dados["ajustes"] = {"mes_fecha": "dia", "mes_dia": 25}  # os meses do caixa vão do dia 26 ao 25: de 26/08 para cá
+        self.assertEqual(calc.caixa(dados, hoje=self.HOJE)["atrasado"], 150 + 60 + 70 + 30)
+        dados["ajustes"] = {"mes_fecha": "dia", "mes_dia": 10}  # do dia 11 ao 10: de 11/09 para cá
+        self.assertEqual(calc.caixa(dados, hoje=self.HOJE)["atrasado"], 150)
+
     def test_vazio(self):
         self.assertEqual(calc.caixa({}, hoje=self.HOJE), {"saldo": 0, "entrou_mes": 0, "saiu_mes": 0, "a_receber_mes": 0, "a_pagar_mes": 0, "atrasado": 0,
                                                        "mes": "2026-11", "inicio": "2026-11-01", "fim": "2026-11-30"})

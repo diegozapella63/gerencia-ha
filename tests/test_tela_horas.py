@@ -3,7 +3,7 @@ travado) e o O mês fecha (Opções › Fluxo de caixa, com o Caixa e o Fim do m
 segunda; novembro de 2026 tem 21 dias úteis. Dados inventados (Ana, Banco Azul)."""
 import unittest
 
-from tests.tela_base import Tela, base, sync_playwright
+from tests.tela_base import BANCOS, Tela, base, sync_playwright
 
 FIXOS = [{"id": "r-sal", "tipo": "receita", "descricao": "Salário da Ana", "valor": 1000, "dia": 5, "inicio": "2026-01", "categoria": "c-salario"},
          {"id": "r-bonus", "tipo": "receita", "descricao": "Bônus", "valor": 300, "dia": 20, "inicio": "2026-01"},
@@ -197,6 +197,29 @@ class TestOMesFecha(Tela):
         self.clicar('#op-caixa [data-a="comp-modo"][data-v="salario"]')
         self.assertIn("Cadastre o salário como um recebimento fixo", self.pg.inner_text("#op-caixa"))
         self.assertFalse(self.js("T.compOn()"), "sem o recebimento, o mês fecha no último dia")
+
+    def test_pagar_fatura_do_mes_do_caixa(self):
+        """Com o mês fechando no dia 10, a fatura de 05/12 é do caixa de novembro: o Pagar (e o pagar pela conversa) acha
+        a fatura pelo mês do caixa, não pelo do calendário (antes, o Pagar não fazia nada e a conversa dizia que não estava
+        em aberto)."""
+        compra = lambda i, dia, v: {"id": i, "tipo": "despesa", "descricao": "Mercado", "valor": v, "data": dia, "conta": "k-beto",  # noqa: E731
+                                    "cartao": True, "pago": False, "categoria": "c-mercado"}
+        self.abrir(base(bancos=BANCOS, ajustes={"corrigir": True, "mes_fecha": "dia", "mes_dia": 10}, lancamentos=[
+            compra("l-1", "2026-10-26", 120), compra("l-2", "2026-11-20", 80), compra("l-3", "2026-11-26", 50)]))
+        self.assertEqual(self.js("T.compYm('2026-12-05')"), "2026-11")
+        self.js("(T.pagarFatura('k-beto|2026-12-05'), true)")
+        self.esperar()
+        self.assertEqual(self.folha(), "Pagar fatura")
+        self.assertIn("R$ 200,00 em 2 compras", self.folha_texto())
+        self.clicar('.folha-pe [data-a="confirmar"]')
+        self.assertEqual({l["id"]: l["pago"] for l in self.dados()["lancamentos"]}, {"l-1": True, "l-2": True, "l-3": False})
+        self.js("(T.api.chatAcao = async () => ({}), true)")
+        self.js("(T.pagarDoChat({lista: [{id: 'f:k-beto|2027-01-05', valor: 0}], m: {id: 'm1'}, chave: 'pagar'}), true)")
+        self.esperar()
+        self.assertEqual(self.aviso(), "Fatura paga")
+        self.assertTrue(all(l["pago"] for l in self.dados()["lancamentos"]), "a de 05/01 é do caixa de dezembro")
+        self.js("(T.pagarDoChat({lista: [{id: 'f:k-beto', valor: 0}], m: {id: 'm1'}, chave: 'pagar'}), true)")
+        self.assertEqual(self.aviso(), "Essa fatura não está mais em aberto.", "um id sem o vencimento")
 
 
 if __name__ == "__main__":

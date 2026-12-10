@@ -87,7 +87,8 @@ class Modulo(unittest.TestCase):
         self.assertEqual(E.obs(c), "Energia: 120,0 kWh até o dia 16 (R$ 136,80) · projeção do mês: 232,3 kWh (R$ 264,77)")
         self.assertEqual(E.conta(10, 1, 0, datetime(2026, 11, 1, 6, 0))["projetado"], 300.0, "no primeiro dia, a conta é de um dia inteiro")
         self.assertEqual(E.conta(300, 1, 0, datetime(2026, 11, 30, 23, 59))["projetado"], 300.01)
-        self.assertEqual([E.numero(v, 0, 200) for v in ("20%", "0,5", 3, "abc", None, True, 500, "-1")], [20.0, 0.5, 3.0, None, None, None, None, None])
+        self.assertEqual([E.numero(v, 0, 200) for v in ("20%", "0,5", 3, "abc", None, True, 500, "-1", [], {}, float("nan"), float("inf"))],
+                         [20.0, 0.5, 3.0, None, None, None, None, None, None, None, None, None])
         self.assertIsNotNone(E.agora_local().tzinfo)
 
 
@@ -130,6 +131,32 @@ class Servidor(Base):
         x = self.do_mes()
         self.assertEqual((x["valor"], x["obs"].count("Energia:")), (330.97, 1), "o consumo andou: o valor e a linha são trocados")
         self.assertEqual(len([l for l in S.ler()["lancamentos"] if l.get("recorrencia") == "r-net"]), 1)
+
+    def test_desligar_enquanto_le_o_medidor(self):
+        """Uma trava só e ler-mudar-gravar: desligar a Conta de luz (ou outro pedido trocar o preço) enquanto a rotina lê o
+        medidor fica como a pessoa deixou (antes, a rotina gravava por cima o energia.json lido antes e a conta voltava
+        ligada), e a leitura de antes da mudança não muda nada."""
+        def preco_novo():
+            c = S._energia_ler()
+            c["preco"] = 1.5
+            S._energia_gravar(c)
+        self.ligar()
+        valor = self.do_mes()["valor"]
+        for muda, esperado in ((lambda: S.energia_mudar({"ligado": False}), {"ligado": False, "preco": 0.95}),
+                               (preco_novo, {"ligado": True, "preco": 1.5})):
+            with self.subTest(esperado=esperado):
+                self.ligar()
+                antes = S._energia_ler()
+
+                def ler_medidor(sensor, agora, muda=muda):
+                    muda()  # muda enquanto o Home Assistant responde
+                    return 999
+                with mock.patch.object(S, "energia_kwh", ler_medidor):
+                    S.atualizar_energia()
+                c = S._energia_ler()
+                self.assertEqual({k: c.get(k) for k in esperado}, esperado, "fica o que mudou")
+                self.assertEqual((c.get("ultimo"), c.get("em")), (antes.get("ultimo"), antes.get("em")), "a leitura de antes da mudança não vale")
+                self.assertEqual(self.do_mes()["valor"], valor, "o fixo não muda")
 
     def test_pago_nao_muda_e_os_erros(self):
         self.ligar()

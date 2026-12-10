@@ -495,6 +495,26 @@ class TestEmailChegou(ComServidor):
         with self.assertRaisesRegex(ValueError, "Esse e-mail não está mais aqui."):
             S.email_resto("000000000000", [0], [])
 
+    def test_o_resto_le_e_grava_com_a_trava(self):
+        """O email_resto lia a lista fora da trava dos e-mails: outra mudança no meio (outro Lançar, a leitura que termina)
+        se perdia ou voltava. Agora a leitura e a gravação vão juntas, com a trava."""
+        import threading
+        eid = S.email_chegou(evento())
+        r = self.itens()[0]["resultado"]
+        r["lancamentos"] = [{"descricao": "Mercado Bom", "valor": 10}, {"descricao": "Padaria Pão", "valor": 30}]
+        S._email_mudar(eid, resultado=r)
+        ler, presa = S.emails_ler, []
+
+        def ler_vendo():
+            t = threading.Thread(target=lambda: presa.append(not S._trava_emails.acquire(timeout=0) or S._trava_emails.release()))
+            t.start()
+            t.join()
+            return ler()
+        with mock.patch.object(S, "emails_ler", ler_vendo):
+            S.email_resto(eid, [1], [])
+        self.assertTrue(presa and all(presa), "cada leitura com a trava")
+        self.assertEqual([x["descricao"] for x in self.itens()[0]["resultado"]["lancamentos"]], ["Padaria Pão"])
+
     def test_leitura_que_termina_depois_nao_volta_para_conferir(self):
         eid = S.email_chegou(evento())
         S._email_mudar(eid, estado="feito")

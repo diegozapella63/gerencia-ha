@@ -106,6 +106,24 @@ class TestServidor(Base):
         self.assertEqual((l["valor"], l["obs"]), (590.0, "€ 100,00 a R$ 5,9000 (Banco Central, 27/11)"))
         self.assertIn("590,00", t)
 
+    def test_a_cotacao_e_buscada_fora_da_trava(self):
+        """Com o Banco Central fora, a PTAX demora 3 × 15 s: buscada dentro da trava dos dados, a tela esperava junto."""
+        import threading
+        antes = S.ler()
+        self.addCleanup(lambda: S.salvar(antes, versao=False))
+        S.salvar(dados_base(), versao=False)
+        livre = []
+
+        def cambio_falso(buscar=True):
+            t = threading.Thread(target=lambda: livre.append(S.TRAVA.acquire(timeout=0) and (S.TRAVA.release() or True)))
+            t.start()
+            t.join()
+            return {"moedas": MOEDAS, "buscado_em": ""}
+        with mock.patch.object(S, "cambio_estado", cambio_falso):
+            S.usar_ferramenta({"nome": "lancar", "argumentos": {"tipo": "despesa", "descricao": "Hotel", "valor": 10, "moeda": "USD", "data": "2026-11-20"}})
+        self.assertEqual(livre, [True], "outro pedido grava enquanto a cotação chega")
+        self.assertEqual(next(x for x in S.ler()["lancamentos"] if x["descricao"] == "Hotel")["valor"], 54.32)
+
 
 class TestFerramentas(unittest.TestCase):
     def test_cambio_as_cotacoes_e_a_conversao(self):

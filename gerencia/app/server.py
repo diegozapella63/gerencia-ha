@@ -227,16 +227,73 @@ def casa_nova():
     return d
 
 
+def _finito(t):
+    x = float(t)
+    if not math.isfinite(x):  # 1e999 vira infinito
+        raise ValueError("Número fora do esperado.")
+    return x
+
+
+def _sem_infinito(t):
+    raise ValueError(f"Número inválido: {t}.")
+
+
+def json_de_fora(texto):
+    """O JSON que vem de fora (a tela, os outros apps, um arquivo importado), sem NaN nem Infinity: o json do Python aceita,
+    gravaria assim e o JSON.parse da tela recusaria o arquivo todo (o app não abriria mais)."""
+    return json.loads(texto, parse_constant=_sem_infinito, parse_float=_finito)
+
+
+def numero_de_fora(v, campo="valor"):
+    """Um número que veio no pedido (número ou texto); outra coisa, NaN ou infinito: ValueError (400), nunca um 500."""
+    try:
+        x = float(v) if isinstance(v, (int, float, str)) and not isinstance(v, bool) else None
+    except (ValueError, OverflowError):
+        x = None
+    if x is None or not math.isfinite(x):
+        raise ValueError(f"{campo.capitalize()} inválido.")
+    return x
+
+
+class ErroDados(ValueError):
+    """O gerencia.json existe e não abriu: nada é gravado por cima dele."""
+
+
+# a última leitura do gerencia.json: o erro, quando ele existe e não abriu (None: abriu, ou não existe), e o arquivo ruim
+# que já tem a cópia ao lado ((mtime, tamanho))
+_ARQ_RUIM = {"erro": None, "copia": None}
+
+
+def _arquivo_ruim(e):
+    """O gerencia.json existe e não abriu (um erro do cartão, o arquivo cortado): anota, para ninguém gravar a casa vazia
+    por cima dele, e guarda uma cópia ao lado (gerencia.json.ruim-<quando>), uma vez para cada arquivo ruim."""
+    _ARQ_RUIM["erro"] = str(e) or type(e).__name__
+    try:
+        st = os.stat(ARQ)
+        if _ARQ_RUIM["copia"] != (st.st_mtime, st.st_size):
+            destino = f"{ARQ}.ruim-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
+            shutil.copy2(ARQ, destino)
+            _ARQ_RUIM["copia"] = (st.st_mtime, st.st_size)
+            log("Erro lendo dados:", e, "· a cópia ficou em", destino, "· nada é gravado por cima até ele abrir")
+    except OSError as e2:
+        log("Erro lendo dados:", e, "· sem a cópia:", e2)
+
+
 def ler():
     with TRAVA:
         if not os.path.exists(ARQ):
+            _ARQ_RUIM["erro"] = None
             return casa_nova()
         try:
             with open(ARQ, encoding="utf-8") as f:
-                return normalizar(json.load(f))
+                bruto = json.load(f)
+            if not isinstance(bruto, dict):
+                raise ValueError("o arquivo não tem os dados do GerencIA")
         except (OSError, ValueError) as e:
-            log("Erro lendo dados:", e)
+            _arquivo_ruim(e)
             return vazio()
+        _ARQ_RUIM["erro"] = None
+        return normalizar(bruto)
 
 
 _TRAVAS_ARQ = {}
@@ -316,13 +373,19 @@ def registrar_historico(d, hoje=None):
     d["historico"] = hist[-3650:]
 
 
-def salvar(d, versao=True, motivo="auto"):
+def salvar(d, versao=True, motivo="auto", por_cima=False):
+    """Grava os dados. O gerencia.json existe e não abriu na última leitura (ler deu a casa vazia): recusa, para não pôr
+    a casa vazia por cima; por_cima: o Importar e o Restaurar, que trazem os dados de outro lugar (o ruim tem a cópia)."""
     with TRAVA:
+        if _ARQ_RUIM["erro"] and not por_cima and os.path.exists(ARQ):
+            raise ErroDados("Não consegui abrir os dados guardados, e nada foi gravado. Restaure uma versão anterior "
+                            "ou um backup em Mais › Configurações › Dados.")
         os.makedirs(DATA_DIR, exist_ok=True)
         if versao:
             guardar_versao(motivo)
         registrar_historico(d)
         gravar_arquivo(ARQ, json.dumps(d, ensure_ascii=False, indent=1))
+        _ARQ_RUIM["erro"] = None
     publicar_sensores_async(d)
     return d
 
@@ -390,8 +453,10 @@ SENSORES = ("sensor.gerencia_patrimonio", "sensor.gerencia_meu", "sensor.gerenci
             "sensor.gerencia_rendimento_mensal", "sensor.gerencia_saldo_caixa", "sensor.gerencia_entradas_mes",
             "sensor.gerencia_saidas_mes", "sensor.gerencia_ia_hoje", "sensor.gerencia_bens",
             "sensor.gerencia_proxima_conta", "binary_sensor.gerencia_conta_vencida")
-# o último estado visto (desligar apaga os sensores uma vez) e os sensores das faturas já criados (um por cartão)
-_sensores = {"ligado": None, "faturas": set()}
+# o último estado visto (desligar apaga os sensores uma vez), os sensores das faturas já criados (um por cartão) e a vez da
+# última publicação (cada salvar publica numa thread; uma de dados mais velhos que chega depois não publica por cima)
+_sensores = {"ligado": None, "faturas": set(), "vez": 0, "publicada": 0}
+_sensores_trava = threading.Lock()
 
 
 def sensores_ligados(d):
@@ -475,8 +540,19 @@ def publicar_sensores(d):
         publicar_uso_sensor()
 
 
+def _publicar_na_vez(d, vez):
+    with _sensores_trava:  # uma publicação de cada vez: o _sensores (as faturas, o ligado) não se atropela
+        if vez < _sensores["publicada"]:
+            return  # uma gravação mais nova já publicou
+        _sensores["publicada"] = vez
+        publicar_sensores(d)
+
+
 def publicar_sensores_async(d):
-    threading.Thread(target=publicar_sensores, args=(json.loads(json.dumps(d)),), daemon=True).start()
+    with _sensores_trava:
+        _sensores["vez"] += 1
+        vez = _sensores["vez"]
+    threading.Thread(target=_publicar_na_vez, args=(json.loads(json.dumps(d)), vez), daemon=True).start()
 
 
 # ---------------------------------------------------------------- exportar
@@ -1557,7 +1633,7 @@ def importar(corpo, nome):
             alvo = alvo or next((n for n in z.namelist() if n.endswith(".json")), None)
             if not alvo:
                 raise ValueError("O .zip não tem o arquivo gerencia.json.")
-            novo = json.loads(z.read(alvo).decode("utf-8-sig"))
+            novo = json_de_fora(z.read(alvo).decode("utf-8-sig"))
             os.makedirs(FOTOS, exist_ok=True)
             for n in z.namelist():
                 base = os.path.basename(n)
@@ -1565,15 +1641,17 @@ def importar(corpo, nome):
                     with open(os.path.join(FOTOS, base), "wb") as f:
                         f.write(z.read(n))
     else:
-        novo = json.loads(corpo.decode("utf-8-sig"))
+        novo = json_de_fora(corpo.decode("utf-8-sig"))
     if not isinstance(novo, dict) or not isinstance(novo.get("investimentos"), list):
         raise ValueError("Esse arquivo não parece um backup do GerencIA.")
     with TRAVA:
         atual = ler()
+        antes = publicado(atual)
         guardar_versao("antes-de-importar", forcar=True)
         d = normalizar(novo)
         d["rev"] = atual["rev"] + 1
-        salvar(d, versao=False)
+        salvar(d, versao=False, por_cima=True)
+    publicar_se_mudou(antes, d)
     return d
 
 
@@ -2389,7 +2467,10 @@ ENERGIA_ARQ = os.path.join(DATA_DIR, "energia.json")
 ENERGIA_HORAS = 6
 ENERGIA_MOCK = os.environ.get("GERENCIA_ENERGIA_MOCK")  # só para testes: {"medidores": [...], "kwh": 120}
 SENSOR_RE = re.compile(r"^sensor\.[a-z0-9_]{1,80}$")
-_energia_trava = threading.Lock()
+# uma trava só para o energia.json: quem muda lê de novo, muda o seu e grava com ela (a leitura do medidor, que pode
+# demorar, fica fora). Antes eram duas, e desligar a Conta de luz enquanto a rotina lia o medidor voltava ligada.
+_energia_trava = threading.RLock()
+ENERGIA_ESCOLHA = ("ligado", "fixo", "sensor", "preco", "extra")  # o que a pessoa escolhe; a leitura do medidor não mexe
 
 
 def _energia_ler():
@@ -2518,32 +2599,38 @@ def energia_buscar_preco(onde):
     if not p:
         raise ValueError("A IA não achou o preço do kWh com confiança: escreva o da sua conta de luz (o total dividido pelos kWh).")
     fonte = str(dados.get("fonte") or "")[:300]
-    c = _energia_ler()
-    c.update(onde=onde, preco=round(p, 4), tarifa={"distribuidora": str(dados.get("distribuidora") or "")[:60], "bandeira": str(dados.get("bandeira") or "")[:20],
-                                                  "sem_impostos": energia.numero(dados.get("sem_impostos"), 0.05, 10), "como": str(dados.get("como") or "")[:200],
-                                                  "fonte": fonte if fonte.startswith("https://") else "", "em": agora_iso()})
-    _energia_gravar(c)
+    with _energia_trava:
+        c = _energia_ler()
+        c.update(onde=onde, preco=round(p, 4), tarifa={"distribuidora": str(dados.get("distribuidora") or "")[:60], "bandeira": str(dados.get("bandeira") or "")[:20],
+                                                      "sem_impostos": energia.numero(dados.get("sem_impostos"), 0.05, 10), "como": str(dados.get("como") or "")[:200],
+                                                      "fonte": fonte if fonte.startswith("https://") else "", "em": agora_iso()})
+        _energia_gravar(c)
     return atualizar_energia() if c.get("ligado") else energia_estado()
 
 
 def atualizar_energia(agora=None):
-    """Lê o consumo do mês e põe a projeção no fixo do mês (se ainda não foi pago); guarda o atual e o projetado."""
+    """Lê o consumo do mês e põe a projeção no fixo do mês (se ainda não foi pago); guarda o atual e o projetado. A
+    escolha mudou enquanto o medidor era lido (desligou, outro fixo, outro preço): essa leitura não vale, e nada muda."""
+    c = _energia_ler()
+    if c.get("ligado") is not True:
+        return energia_estado()
+    agora = agora or energia.agora_local()
+    ym = f"{agora.year:04d}-{agora.month:02d}"
+    erro, conta, pago = "", None, False
+    try:
+        kwh = energia_kwh(c.get("sensor") or "", agora)
+    except Exception as e:  # noqa: BLE001
+        log("Energia:", e)
+        kwh, erro = None, "Não consegui ler o medidor no Home Assistant agora."
+    if kwh is None:
+        erro = erro or "O medidor ainda não tem consumo guardado neste mês."
+    else:
+        conta = energia.conta(float(kwh), float(c.get("preco") or 0), float(c.get("extra") or 0), agora)
     with _energia_trava:
-        c = _energia_ler()
-        if c.get("ligado") is not True:
-            return energia_estado()
-        agora = agora or energia.agora_local()
-        ym = f"{agora.year:04d}-{agora.month:02d}"
-        erro, conta, pago = "", None, False
-        try:
-            kwh = energia_kwh(c.get("sensor") or "", agora)
-        except Exception as e:  # noqa: BLE001
-            log("Energia:", e)
-            kwh, erro = None, "Não consegui ler o medidor no Home Assistant agora."
-        if kwh is None:
-            erro = erro or "O medidor ainda não tem consumo guardado neste mês."
-        else:
-            conta = energia.conta(float(kwh), float(c.get("preco") or 0), float(c.get("extra") or 0), agora)
+        atual = _energia_ler()
+        if any(atual.get(k) != c.get(k) for k in ENERGIA_ESCOLHA):
+            conta = erro = None
+        if conta:
             with TRAVA:
                 d = ler()
                 r = next((x for x in d.get("recorrencias", []) if x.get("id") == c.get("fixo")), None)
@@ -2563,14 +2650,11 @@ def atualizar_energia(agora=None):
                             x.update(valor=conta["projetado"], obs=novo_obs)
                             d["rev"] = d["rev"] + 1  # a tela aberta vê o valor novo pelo /api/rev
                             salvar(d, versao=False)
-        if conta:
-            c["ultimo"] = dict(conta, mes=ym, pago=pago)
-        c.update(em=agora_iso(), erro=erro)
-        _energia_gravar(c)
-        return energia_estado()
-
-
-_trava_energia = threading.Lock()
+            atual["ultimo"] = dict(conta, mes=ym, pago=pago)
+        if erro is not None:
+            atual.update(em=agora_iso(), erro=erro)
+            _energia_gravar(atual)
+    return energia_estado()
 
 
 def energia_mudar(corpo):
@@ -2580,7 +2664,7 @@ def energia_mudar(corpo):
     if corpo.get("buscar_preco") is True:
         return energia_buscar_preco(corpo.get("onde"))
     d = ler()
-    with _trava_energia:  # dois pedidos seguidos (um campo e o Ligar) não se atropelam
+    with _energia_trava:  # dois pedidos seguidos (um campo e o Ligar) e a leitura do medidor não se atropelam
         c = _energia_ler()
         if "fixo" in corpo:
             if corpo["fixo"] and not any(r.get("id") == corpo["fixo"] and r.get("tipo") != "receita" for r in d.get("recorrencias", [])):
@@ -4409,6 +4493,21 @@ def correria_estado(d):
     return correria_ligada(d), correria_conversa(d), horas_no_novo(d)
 
 
+def publicado(d):
+    """O que vai no integracao.json e no correria.json, para saber, depois de gravar, se eles mudam."""
+    return integracao_ligada(d), depreciacao(d), correria_estado(d)
+
+
+def publicar_se_mudou(antes, d):
+    """Depois de gravar (o Salvar da tela, o Importar, o Restaurar): o integracao.json e o correria.json de novo, se o que
+    vai neles mudou (antes, o Importar e o Restaurar esperavam a rotina, até 15 minutos)."""
+    agora = publicado(d)
+    if agora[:2] != antes[:2]:
+        publicar_integracao(d)
+    if agora[2] != antes[2]:
+        publicar_correria(d)
+
+
 def horas_no_novo(d):
     """1.150.0: com o Salário por hora ligado e pronto, as Horas entram no Adicionar do CorrerIA."""
     return horas.estado(d)["pronto"]
@@ -4617,14 +4716,18 @@ def usar_ferramenta(corpo):
         if mudou:
             log("CorrerIA:", cliente, nome, "→", texto.split("\n")[0][:160])
         return {"texto": texto}
+    args = corpo.get("argumentos")
+    em_moeda = nome == "lancar" and isinstance(args, dict) and cambio.moeda(args.get("moeda")) in cambio.MOEDAS
+    # o que pode demorar (a PTAX com o Banco Central fora: 3 × 15 s; o InventarIA) vem antes da trava: a tela não espera
+    moedas = cambio_estado()["moedas"] if em_moeda else None
+    bens_, extras = None, ""
+    if nome in ("resumo", "investimentos"):  # só leem
+        d0 = ler()
+        bens_, extras = bens_estado(d0), chat_extras(d0) if nome == "resumo" else ""
     with TRAVA:
         d = ler()
         antes = correria_estado(d)
-        args = corpo.get("argumentos")
-        em_moeda = nome == "lancar" and isinstance(args, dict) and cambio.moeda(args.get("moeda")) in cambio.MOEDAS
-        texto, mudou = ferramentas.chamar(nome, args, d, bens=bens_estado(d) if nome in ("resumo", "investimentos") else None,
-                                          extras=chat_extras(d) if nome == "resumo" else "",
-                                          moedas=cambio_estado()["moedas"] if em_moeda else None,
+        texto, mudou = ferramentas.chamar(nome, args, d, bens=bens_, extras=extras, moedas=moedas,
                                           luz=energia_auto() if nome == "editar_lancamento" else "")
         if mudou:
             d["rev"] = d["rev"] + 1
@@ -4931,7 +5034,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def corpo_json(self):
         b = self.corpo()
-        dado = json.loads(b.decode("utf-8")) if b else {}
+        dado = json_de_fora(b.decode("utf-8")) if b else {}
         if not isinstance(dado, dict):  # 1.84.1: uma lista, um número ou null no lugar do objeto era um erro 500 em toda rota
             raise ValueError("O pedido precisa ser um objeto JSON.")
         return dado
@@ -4941,9 +5044,11 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---- GET
     def do_HEAD(self):
-        # HEAD só nos arquivos da tela: numa rota da API, o GET inteiro rodaria à toa (montaria um relatório, um ZIP)
-        if self.caminho().startswith("/api/"):
-            return self.enviar(405, {"erro": "Use GET nesta rota."}, extra={"Allow": "GET, POST"})
+        # HEAD só nos arquivos da tela: numa rota da API ou num relatório (a página e o PDF), o GET inteiro rodaria à toa
+        # (montaria um relatório, um ZIP, um PDF)
+        p = self.caminho()
+        if p.startswith(("/api/", "/relatorio")):
+            return self.enviar(405, {"erro": "Use GET nesta rota."}, extra={"Allow": "GET, POST" if p.startswith("/api/") else "GET"})
         self.do_GET()
 
     def do_GET(self):
@@ -5194,7 +5299,7 @@ class Handler(BaseHTTPRequestHandler):
                 novo = integracao.nova(d, corpo)
             else:
                 v = corpo.get("valor")
-                integracao.pagar(d, corpo.get("id"), float(v) if v not in (None, "") else None, pago=acao == "pagar")
+                integracao.pagar(d, corpo.get("id"), numero_de_fora(v) if v not in (None, "") else None, pago=acao == "pagar")
                 novo = corpo.get("id")
             d["rev"] = d["rev"] + 1
             salvar(d)
@@ -5204,9 +5309,16 @@ class Handler(BaseHTTPRequestHandler):
     def put_state(self, corpo):
         with TRAVA:
             atual = ler()
-            if int(corpo.get("rev", -1)) != atual["rev"]:
+            rev = corpo.get("rev", -1)
+            if isinstance(rev, bool) or not isinstance(rev, (int, float, str)):
+                raise ValueError("rev inválida.")
+            try:
+                rev = int(rev)
+            except (ValueError, OverflowError):
+                raise ValueError("rev inválida.") from None
+            if rev != atual["rev"]:
                 return self.enviar(409, atual)
-            ligada_antes, correria_antes, dep_antes = integracao_ligada(atual), correria_estado(atual), depreciacao(atual)
+            antes = publicado(atual)
             for k in CAMPOS_USUARIO:
                 if k in corpo:
                     atual[k] = corpo[k]
@@ -5224,10 +5336,7 @@ class Handler(BaseHTTPRequestHandler):
                 zerar_extras()
             else:
                 salvar(d)
-        if integracao_ligada(d) != ligada_antes or depreciacao(d) != dep_antes:
-            publicar_integracao(d)
-        if correria_estado(d) != correria_antes:
-            publicar_correria(d)
+        publicar_se_mudou(antes, d)
         return self.enviar(200, d)
 
     def put_indices(self, corpo):
@@ -5237,7 +5346,7 @@ class Handler(BaseHTTPRequestHandler):
             mudou = False
             for k in ("cdi", "selic", "ipca", "tr"):
                 if k in corpo:
-                    v = float(corpo[k])
+                    v = numero_de_fora(corpo[k], k)
                     if not -50 < v < 200:
                         raise ValueError("Valor fora do esperado.")
                     if v != ind.get(k):
@@ -5267,10 +5376,12 @@ class Handler(BaseHTTPRequestHandler):
             antiga = normalizar(json.load(f))
         with TRAVA:
             atual = ler()
+            antes = publicado(atual)
             guardar_versao("antes-de-restaurar", forcar=True)
             antiga["rev"] = atual["rev"] + 1
             antiga["indices"] = atual["indices"]
-            salvar(antiga, versao=False)
+            salvar(antiga, versao=False, por_cima=True)
+        publicar_se_mudou(antes, antiga)
         return self.enviar(200, antiga)
 
 
@@ -5309,7 +5420,7 @@ EMAILS_VISTOS = 600      # os já recebidos, pelo número e pelo conteúdo (o Ho
 EMAIL_ESTADOS = ("lendo", "conferir", "senha", "erro", "fora", "feito", "ignorado")
 RE_EMAIL_ID = re.compile(r"^[0-9a-f]{12}$")
 EMAIL_SIMULADO = {}      # só com a IA simulada (testes e prévia): uid -> bytes do PDF
-_trava_emails = threading.Lock()
+_trava_emails = threading.RLock()  # RLock: o email_resto lê e muda (o _email_mudar) com ela
 _contas_imap = {"t": 0.0, "v": None}
 
 
@@ -5392,19 +5503,20 @@ def email_resto(eid, lancamentos, investimentos, sem_fixo=False):
     """Lançou parte da fatura: ela fica para conferir só com as linhas que sobraram (os números delas na leitura). Sem
     nenhuma, está lançada. sem_fixo: o fixo do remetente já foi lançado, o resto não vai para ele."""
     idx = lambda v: {k for k in v if isinstance(k, int) and not isinstance(k, bool)} if isinstance(v, list) else set()  # noqa: E731
-    it = next((x for x in emails_ler()["itens"] if x["id"] == eid), None)
-    if not it or it.get("estado") != "conferir" or not isinstance(it.get("resultado"), dict):
-        raise ValueError("Esse e-mail não está mais aqui.")
-    r = it["resultado"]
-    li, ii = idx(lancamentos), idx(investimentos)
-    L = [x for k, x in enumerate(r.get("lancamentos") or []) if k in li]
-    I = [x for k, x in enumerate(r.get("investimentos") or []) if k in ii]
-    if not L and not I:
-        return _email_mudar(eid, estado="feito", erro="")
-    novo = dict(r, lancamentos=L, investimentos=I)
-    if sem_fixo:
-        novo["sem_fixo"] = True
-    return _email_mudar(eid, se="conferir", resultado=novo)
+    with _trava_emails:  # lê e grava de uma vez: outra mudança no meio (a leitura que termina, outro Lançar) não se perde
+        it = next((x for x in emails_ler()["itens"] if x["id"] == eid), None)
+        if not it or it.get("estado") != "conferir" or not isinstance(it.get("resultado"), dict):
+            raise ValueError("Esse e-mail não está mais aqui.")
+        r = it["resultado"]
+        li, ii = idx(lancamentos), idx(investimentos)
+        L = [x for k, x in enumerate(r.get("lancamentos") or []) if k in li]
+        I = [x for k, x in enumerate(r.get("investimentos") or []) if k in ii]
+        if not L and not I:
+            return _email_mudar(eid, estado="feito", erro="")
+        novo = dict(r, lancamentos=L, investimentos=I)
+        if sem_fixo:
+            novo["sem_fixo"] = True
+        return _email_mudar(eid, se="conferir", resultado=novo)
 
 
 def _email_mudar(eid, se=None, **campos):

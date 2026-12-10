@@ -1155,6 +1155,7 @@ def _editar(d, a, hoje):
     x.update(novo)
     if x.get("aporte"):
         x["cartao"] = False
+    _baixa_vinculados(d, x)  # como o Salvar da tela: o recebimento fixo leva junto as despesas vinculadas (o plano de saúde)
     return f"Alterado: {_descrever(d, x, contas)}. Antes: {antes}. id: {x['id']}"
 
 
@@ -1279,6 +1280,7 @@ def _marcar_pago(d, a, hoje):
     x = integracao._marcar(d, l, pago, valor if pago else None)
     if x is None:
         return f"Já estava a pagar: {_descrever(d, l)}."
+    _baixa_vinculados(d, x)  # o salário recebido leva junto o plano vinculado (o mutPagar da tela)
     return ("Marcado: " if pago else "Desfeito: ") + _descrever(d, x) + f". id: {x['id']}"
 
 

@@ -78,7 +78,7 @@ class TestSensores(unittest.TestCase):
         # 1.89.0: a publicação em segundo plano de um teste de antes (publicar_sensores_async) podia chegar a este Home
         # Assistant falso e trocar o estado que o teste confere (no GitHub, a próxima conta virou "unknown"): espera
         for t in threading.enumerate():
-            if getattr(t, "_target", None) is S.publicar_sensores:
+            if getattr(t, "_target", None) in (S.publicar_sensores, S._publicar_na_vez):
                 t.join(10)
         self.ha = ServidorFalso({})
         self.ha.rotas = _Tudo200()
@@ -144,6 +144,40 @@ class TestSensores(unittest.TestCase):
         S.publicar_sensores(d)
         self.assertEqual(set(self.enviados("DELETE")), set(S.SENSORES) | {"sensor.gerencia_fatura_banco_azul_beto"})
         self.assertEqual(S._sensores["faturas"], set())
+
+    def test_uma_publicacao_de_cada_vez_e_a_mais_nova_vence(self):
+        """Cada salvar publica numa thread: duas ao mesmo tempo mexiam juntas no _sensores (as faturas, o ligado), e a de
+        dados mais velhos que chegava depois deixava o Home Assistant com eles. Agora uma espera a outra, e a velha que
+        chega depois da nova não publica."""
+        vistos, dentro, junto = [], [0], []
+        segura = threading.Event()
+
+        def publicar(d):
+            dentro[0] += 1
+            junto.append(dentro[0])
+            if d["n"] == 1:
+                segura.wait(5)
+            vistos.append(d["n"])
+            dentro[0] -= 1
+        Trocar(self, publicar_sensores=publicar)
+        antes = dict(S._sensores)
+        S.publicar_sensores_async({"n": 1})
+        S.publicar_sensores_async({"n": 2})
+        time.sleep(0.2)
+        segura.set()
+        for t in threading.enumerate():
+            if getattr(t, "_target", None) is S._publicar_na_vez:
+                t.join(10)
+        self.assertEqual(max(junto), 1, "nunca duas ao mesmo tempo")
+        self.assertEqual(vistos[-1], 2, "a última publicada é a dos dados mais novos")
+        # a velha chegando depois da nova: não publica
+        vistos.clear()
+        vez = S._sensores["vez"]
+        S._publicar_na_vez({"n": 3}, vez)
+        S._publicar_na_vez({"n": 4}, vez - 1)
+        self.assertEqual(vistos, [3])
+        self.assertEqual(S._sensores["publicada"], vez)
+        self.assertGreater(S._sensores["vez"], antes["vez"])
 
     def test_home_assistant_recusando_para_no_primeiro(self):
         self.ha.rotas = _Tudo(500)
