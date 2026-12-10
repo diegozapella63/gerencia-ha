@@ -1769,8 +1769,12 @@ class TestRelatorioNoTema(TelaMais):
         try:
             if ha is not None:  # aberto dentro do Home Assistant, com este modo escuro
                 pg.add_init_script(f"window.parent = {{ document: {{ querySelector: s => s === 'home-assistant' ? {{ hass: {{ themes: {{ darkMode: {str(ha).lower()} }} }} }} : null }} }};")
-            pg.emulate_media(media="print" if impressao else "screen", color_scheme=esquema)
+            midia = {"media": "print" if impressao else "screen", "color_scheme": esquema}
+            pg.emulate_media(**midia)
             pg.goto("file://" + arq)
+            # de novo depois de abrir: o file:// troca o processo da página, e com a medida do app.js (tools/cobertura.py)
+            # a sessão do Profiler volta para a mídia de sempre e o papel (print) se perdia
+            pg.emulate_media(**midia)
             return pg.evaluate("getComputedStyle(document.body).backgroundColor")
         finally:
             pg.close()
