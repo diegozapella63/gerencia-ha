@@ -1,6 +1,7 @@
 """server.py, o resto: índices do Banco Central, sensores no Home Assistant, dicas de economia (assinaturas,
 página oficial, dólar), status da IA, imagens dos investimentos, backups, versões e a rotina (contra serviços de mentira)."""
 import json
+import tempfile
 import threading
 import os
 import time
@@ -465,16 +466,15 @@ class TestImagensBackupsVersoes(unittest.TestCase):
 
     def test_versoes_com_motivo_e_total(self):
         S.salvar(dados(investimentos=[{"id": "x", "valor": 250, "indexador": "parado"}]), versao=False)
-        nome = S.guardar_versao("antes-de-importar", forcar=True)
-        with open(os.path.join(S.VERSOES, "quebrada.json"), "w") as f:
-            f.write("{")
-        v = S.listar_versoes()
-        # a pasta é a de todos os testes daqui: desde a 1.153.15 a automática de outro teste, no mesmo segundo, fica
-        # (as automáticas não tiram as de antes nem o contrário) e vem antes no nome; a de antes é achada pelo nome
-        x = next(x for x in v if x["nome"] == nome)
-        self.assertEqual((x["motivo"], x["investimentos"], x["total"]), ("antes-de-importar", 1, 250))
-        self.assertNotIn("quebrada.json", [x["nome"] for x in v])
-        os.remove(os.path.join(S.VERSOES, "quebrada.json"))
+        # uma pasta só deste teste: a dos outros testes daqui tem versões com outras datas (o relógio de mentira), e desde
+        # a 1.153.15 as automáticas e as de antes contam à parte: a de agora podia vir depois de uma automática ou nem ficar
+        with tempfile.TemporaryDirectory() as pasta, mock.patch.object(S, "VERSOES", pasta):
+            nome = S.guardar_versao("antes-de-importar", forcar=True)
+            with open(os.path.join(pasta, "quebrada.json"), "w") as f:
+                f.write("{")
+            v = S.listar_versoes()
+            self.assertEqual([x["nome"] for x in v], [nome], "a quebrada fica de fora")
+            self.assertEqual((v[0]["motivo"], v[0]["investimentos"], v[0]["total"]), ("antes-de-importar", 1, 250))
 
     def test_relatorio(self):
         d = dados(bancos=[{"id": "b", "nome": "Banco Azul", "cor": "#123456"}], investimentos=[
