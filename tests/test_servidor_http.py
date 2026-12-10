@@ -228,6 +228,27 @@ class TestHTTP(unittest.TestCase):
         self.assertEqual((st, [x["descricao"] for x in volta["lancamentos"]]), (200, ["Padaria"]), "a cópia tem o que existia na hora de apagar")
         self.assertNotIn("zerar", volta)
 
+    def test_comecar_do_zero_grava_por_cima_do_arquivo_que_nao_abre(self):
+        """A revisão completa de 9/12: com o gerencia.json que não abre, as gravações comuns continuam recusadas, mas o
+        Começar do zero grava a casa vazia (o ruim fica na cópia ao lado, gerencia.json.ruim-<quando>)."""
+        self.estado(categorias=[{"id": "c1", "nome": "Antes", "tipo": "despesa"}])
+        pasta = self.s.dirs["data"]
+        arq = os.path.join(pasta, "gerencia.json")
+        with open(arq, "w", encoding="utf-8") as f:
+            f.write('{"lancamentos": [')
+        d = self.s.get("/api/state")[2]
+        st, _, r = self.s.put("/api/state", {**d, "categorias": []})
+        self.assertEqual(st, 400, "uma gravação comum continua recusada")
+        st, _, d2 = self.s.put("/api/state", {**d, "lancamentos": [], "zerar": True})
+        self.assertEqual(st, 200, d2)
+        with open(arq, encoding="utf-8") as f:
+            self.assertIsInstance(json.load(f), dict, "o arquivo abre de novo")
+        ruins = [n for n in os.listdir(pasta) if n.startswith("gerencia.json.ruim-")]
+        self.assertTrue(ruins, "a cópia do que não abria fica ao lado")
+        with open(os.path.join(pasta, ruins[-1]), encoding="utf-8") as f:
+            self.assertEqual(f.read(), '{"lancamentos": [')
+        self.assertEqual(self.estado(categorias=[{"id": "c2", "nome": "Depois", "tipo": "despesa"}])["categorias"][0]["nome"], "Depois")
+
     def test_importar(self):
         dados = {"investimentos": [{"id": "imp", "nome": "Importado", "valor": 10, "indexador": "parado"}]}
         st, _, d = self.s.pedir("POST", "/api/importar", json.dumps(dados).encode(), {"X-Nome-Arquivo": "dados.json"})

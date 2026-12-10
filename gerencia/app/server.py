@@ -49,7 +49,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.153.14"
+VERSAO = "1.153.15"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -343,7 +343,9 @@ def gravar_arquivo(caminho, conteudo):
 
 
 def guardar_versao(motivo="auto", forcar=False):
-    """Copia o arquivo atual para /data/versoes (no máximo a cada 10 min, salvo se forçado)."""
+    """Copia o arquivo atual para /data/versoes (no máximo a cada 10 min, salvo se forçado). Ficam as MAX_VERSOES últimas
+    automáticas e, à parte, as MAX_VERSOES últimas de antes de uma mudança: uma automática nunca tira a de antes (a revisão
+    completa de 9/12)."""
     global _ultima_versao
     if not os.path.exists(ARQ):
         return None
@@ -353,7 +355,8 @@ def guardar_versao(motivo="auto", forcar=False):
     nome = f"gerencia-{datetime.now().strftime('%Y%m%d-%H%M%S')}-{motivo}.json"
     shutil.copy2(ARQ, os.path.join(VERSOES, nome))
     _ultima_versao = time.time()
-    arquivos = sorted(f for f in os.listdir(VERSOES) if f.endswith(".json"))
+    auto = motivo == "auto"
+    arquivos = sorted(f for f in os.listdir(VERSOES) if f.endswith(".json") and f.endswith("-auto.json") == auto)
     for velho in arquivos[:-MAX_VERSOES]:
         try:
             os.remove(os.path.join(VERSOES, velho))
@@ -5332,7 +5335,9 @@ class Handler(BaseHTTPRequestHandler):
                 # 1.82.1, Começar do zero: a cópia de antes fica em Versões anteriores na hora (antes, só se a última
                 # tivesse mais de 10 minutos: o que mudou nesse meio tempo se perdia)
                 guardar_versao("antes-de-apagar", forcar=True)
-                salvar(d, versao=False)
+                # a revisão completa de 9/12: com o gerencia.json que não abre, o Começar do zero grava assim mesmo
+                # (o ruim já tem a cópia ao lado, gerencia.json.ruim-<quando>, do _arquivo_ruim)
+                salvar(d, versao=False, por_cima=True)
                 zerar_extras()
             else:
                 salvar(d)

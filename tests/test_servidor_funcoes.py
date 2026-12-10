@@ -5,7 +5,8 @@ import json
 import os
 import unittest
 import zipfile
-from datetime import date
+from datetime import date, datetime
+from unittest import mock
 
 from tests.base import casa_que_ja_usava, importar_servidor
 
@@ -73,7 +74,18 @@ class TestDados(unittest.TestCase):
         self.assertIsNone(S.guardar_versao("teste"), "no máximo uma a cada 10 minutos")
         for k in range(4):
             S.guardar_versao(f"v{k}", forcar=True)
-        self.assertLessEqual(len(os.listdir(S.VERSOES)), S.MAX_VERSOES, "guarda só as 3 últimas")
+        self.assertLessEqual(len(os.listdir(S.VERSOES)), 2 * S.MAX_VERSOES, "guarda só as 3 últimas de cada jeito")
+        # a revisão completa de 9/12: as automáticas e as de antes contam à parte
+        for f in os.listdir(S.VERSOES):
+            os.remove(os.path.join(S.VERSOES, f))
+        quando = iter(datetime(2030, 1, 1, 12, 0, s) for s in range(20))
+        with mock.patch.object(S, "datetime", wraps=S.datetime) as dt:
+            dt.now.side_effect = lambda *a: next(quando)
+            for motivo in ["antes-de-importar"] * 4 + ["auto"] * 5:
+                S.guardar_versao(motivo, forcar=True)
+        self.assertEqual(sorted(os.listdir(S.VERSOES)), [f"gerencia-20300101-1200{s:02d}-{m}.json" for s, m in
+                                                         ((1, "antes-de-importar"), (2, "antes-de-importar"), (3, "antes-de-importar"),
+                                                          (6, "auto"), (7, "auto"), (8, "auto"))])
         vs = S.listar_versoes()
         self.assertTrue(vs and all("nome" in v for v in vs))
 

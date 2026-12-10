@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.153.15
+
+- As cópias automáticas das Versões anteriores não apagam mais a cópia de antes de importar, restaurar ou começar do zero: ficam as 3 automáticas e as 3 de antes mais recentes.
+- Se o arquivo dos dados não abrir, o **Apagar tudo** do Começar do zero funciona: o app guarda uma cópia do arquivo antigo ao lado e começa a casa vazia.
+
 ## 1.153.14
 
 - **Pagar fatura** acha a fatura certa também com **O mês fecha** ligado, na tela e na Conversa.
