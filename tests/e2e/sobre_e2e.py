@@ -61,7 +61,7 @@ with sync_playwright() as p:
         a, f = pg.locator('.sb-oque').evaluate("x => [x.getBoundingClientRect().height, parseFloat(getComputedStyle(x).fontSize)]")
         sim(a < f * 2, f'{nome}: desenvolvimento de softwares numa linha só', (a, f))
         # a captura sem o aviso de Carregar exemplo e sem o mouse em cima de uma linha
-        pg.wait_for_function("!document.getElementById('toast') || !document.getElementById('toast').classList.contains('on')", timeout=8000)
+        pg.wait_for_function("() => !document.getElementById('toast') || !document.getElementById('toast').classList.contains('on')", timeout=8000)
         pg.mouse.move(0, 0); pg.wait_for_timeout(500)
         pg.screenshot(path=f'{SP}/shots/sobre-{tema}-{w}.png')
         gh.scroll_into_view_if_needed(); pg.wait_for_timeout(300)

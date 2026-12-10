@@ -50,7 +50,7 @@ with sync_playwright() as p:
     pg.click('#app .menu-row[data-v="relatorio"]')
     pg.locator('#rel-corpo .cab h1').wait_for()
     pg.click('#app .rel-abas [data-v="ob"]')  # 1.145.0: uma aba do Relatório
-    pg.wait_for_function("document.getElementById('rel-corpo').shadowRoot.querySelector('.cab h1') && document.getElementById('rel-corpo').shadowRoot.querySelector('.cab h1').textContent.includes('oportunidades')")
+    pg.wait_for_function("() => document.getElementById('rel-corpo').shadowRoot.querySelector('.cab h1') && document.getElementById('rel-corpo').shadowRoot.querySelector('.cab h1').textContent.includes('oportunidades')")
     pg.wait_for_timeout(300)
     igual(pg.url, url0, 'uma tela do app: a página é a mesma')
     igual(pg.inner_text('#app .cab-linha h1').strip(), 'Relatório', 'o título da tela')
@@ -102,7 +102,7 @@ with sync_playwright() as p:
     pg3.click('#lado .side-link[data-v="relatorio"]')
     pg3.locator('#rel-corpo .cab h1').wait_for()
     pg3.click('#app .rel-abas [data-v="ob"]')
-    pg3.wait_for_function("(document.getElementById('rel-corpo')?.shadowRoot?.querySelector('.cab h1')?.textContent || '').includes('oportunidades')")
+    pg3.wait_for_function("() => (document.getElementById('rel-corpo')?.shadowRoot?.querySelector('.cab h1')?.textContent || '').includes('oportunidades')")
     igual(pg3.inner_text('#lado .side-link[aria-current="page"]').strip(), 'Relatório', 'computador: o Relatório marcado na barra lateral')
     igual(pg3.locator('#app .uplink').is_visible(), False, 'computador: sem o ‹ Mais')
     pg3.click('#lado .side-link[data-v="mais"]'); pg3.wait_for_timeout(400)

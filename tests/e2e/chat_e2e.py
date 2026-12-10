@@ -18,7 +18,7 @@ with sync_playwright() as p:
     titulo = lambda: pg.inner_text('.folha-cab h2') if pg.locator('.folha-cab h2').count() else '(nenhuma)'
     def enviar(t):
         pg.fill('#ch-txt', t); pg.press('#ch-txt', 'Enter')
-        pg.wait_for_function("!document.querySelector('.ch-pensando')", timeout=10000); pg.wait_for_timeout(200)
+        pg.wait_for_function("() => !document.querySelector('.ch-pensando')", timeout=10000); pg.wait_for_timeout(200)
 
     pg.goto(B); pg.wait_for_timeout(800)
     pg.click('[data-a="carregar-exemplo"]'); pg.wait_for_timeout(1500)
