@@ -47,7 +47,7 @@ class Foco(unittest.TestCase):
 
     def test_o_contorno_so_com_o_teclado(self):
         css = ler("styles.css")
-        self.assertIn(":focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }", css)
+        self.assertIn(":focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }", css)
         self.assertIn('html:not([data-foco="teclado"]) :focus-visible,\nhtml:not([data-foco="teclado"]) :has(> input:focus-visible) { outline: none !important; }', css.replace("\r\n", "\n"))
         self.assertRegex(css, r"\.menu-row:focus-visible, \.side-link:focus-visible, \.side-item:focus-visible, \.op:focus-visible[^{]*\{ outline-offset: -2px; \}")
         self.assertIn('html[data-foco="teclado"] .ss-opt:focus-visible{background:var(--ss-soft2)}', ler("selectsheet.js"))
@@ -68,7 +68,7 @@ class Laranja(unittest.TestCase):
         """«Nova e Adicionar em laranja»: no computador, o fundo transparente dos botões do alto deixava o Adicionar branco no
         branco (o `.top-acts .btn:not(.pri)` passava por cima do `button.btn.nova`)."""
         css = ler("styles.css")
-        self.assertIn("button.btn.nova { background: var(--nova, #d9480f);", css)
+        self.assertIn("button.btn.nova { background: var(--nova, #c83c0a);", css)
         self.assertIn(".top-acts .btn:not(.pri):not(.nova) { background: transparent; }", css)
         self.assertNotIn(".top-acts .btn:not(.pri) {", css)
 

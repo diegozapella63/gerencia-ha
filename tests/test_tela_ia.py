@@ -1331,7 +1331,7 @@ class TestCardsDaIAEmMais(TelaIA):
         ias = "[{ id: 'ai_task.google_ai_task', nome: 'Google AI Task', imagens: true }, { id: 'ai_task.claude_ai_task', nome: 'Claude AI Task', imagens: true }, { id: 'ai_task.casa', nome: 'IA da casa', imagens: true }]"
         self.js(f"(T.S.ia = {{ pronta: true, selecionada: '', entidades: {ias} }}, T.render(), true)")
         self.assertEqual(self.texto("#uso-ia .painel-lead"), "As chamadas do app para a IA. Os tokens são estimados.", "o mesmo texto dos outros apps")
-        self.assertEqual(self.textos("#uso-ia .uso-nota"), ["Gemini: consumo e cota no Google AI Studio, em Dashboard › Usage; o saldo dos créditos, em Billing.",
+        self.assertEqual(self.textos("#uso-ia .uso-nota"), ["Gemini: consumo e cota no Google AI Studio, em Dashboard › Usage (o site é em inglês); o saldo dos créditos, em Billing.",
                                                            "Claude: consumo e custo no Claude Console; o saldo dos créditos, em Billing."])
         self.assertEqual(self.js("[...document.querySelectorAll('#uso-ia .uso-nota a')].map(a => [a.textContent, a.href, a.target])"),
                          [["Google AI Studio", "https://aistudio.google.com/", "_blank"], ["Claude Console", "https://platform.claude.com/usage", "_blank"],

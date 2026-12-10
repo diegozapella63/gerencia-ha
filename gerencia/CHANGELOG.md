@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.153.16
+
+- Na janela **Adicionar**, a frase de cada opção quebra a linha em vez de cortar com «…».
+- O rodapé do cartão do saldo tem a altura dos outros botões.
+- Os botões verdes (como o **Criar backup**) e os laranja (como o **Adicionar**) ficaram um pouco mais escuros: o texto branco lê melhor.
+- O contorno que mostra onde está o teclado (Tab) aparece bem em qualquer fundo, e os textos pequenos em cinza e a versão no pé das Configurações ficaram mais escuros.
+- No computador, o título de cada tela ficou menor.
+- Integrações: o Google AI Studio avisa que o site é em inglês.
+
 ## 1.153.15
 
 - As cópias automáticas das Versões anteriores não apagam mais a cópia de antes de importar, restaurar ou começar do zero: ficam as 3 automáticas e as 3 de antes mais recentes.

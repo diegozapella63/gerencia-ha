@@ -50,7 +50,7 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --bg: var(--ha-bg-light, #fafafa); --card: var(--ha-card-light, #ffffff);
-  --text: #121820; --text-2: #3d4754; --muted: #667180;
+  --text: #121820; --text-2: #3d4754; --muted: #5f6977;
   --terc: #8a4c00; --danger: #b03023; --good: #0c7a53; --apo: #2a78d6;
   --placar-bg: #e6eaf0; --placar-borda: #cdd4de; --placar-ink: #121820; --placar-muted: #5c6673;
   --placar-tile-a: #ffffff; --placar-tile-b: #f1f4f8; --placar-fresta: #c2cad5;
@@ -65,7 +65,7 @@
   :root:not([data-theme="dark"]) {
     color-scheme: light;
     --bg: var(--ha-bg-light, #fafafa); --card: var(--ha-card-light, #ffffff);
-    --text: #121820; --text-2: #3d4754; --muted: #667180;
+    --text: #121820; --text-2: #3d4754; --muted: #5f6977;
     --terc: #8a4c00; --danger: #b03023; --good: #0c7a53; --apo: #2a78d6;
     --placar-bg: #e6eaf0; --placar-borda: #cdd4de; --placar-ink: #121820; --placar-muted: #5c6673;
     --placar-tile-a: #ffffff; --placar-tile-b: #f1f4f8; --placar-fresta: #c2cad5;
@@ -89,7 +89,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; }
 a { color: var(--accent-text); }
 svg { display: block; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .ic { width: 22px; height: 22px; flex: none; }
 .ic-s { width: 18px; height: 18px; flex: none; }
 
@@ -235,6 +235,8 @@ svg { display: block; }
 .op-t { flex: 1; min-width: 0; }
 .op-t b { display: block; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .op-t span { display: block; color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a auditoria UX de 9/12: na janela Adicionar, a frase de cada opção quebra a linha (cortava com «…» no celular) */
+.escolhas > .op .op-t span { white-space: normal; }
 .op-n { text-align: right; font: 600 19px/1.1 var(--font-d); white-space: nowrap; }
 .op-n small { display: block; font: 400 13px/1.3 var(--font); color: var(--muted); }
 .op-n.terc { color: var(--terc); }
@@ -290,10 +292,10 @@ svg { display: block; }
   border: 1.5px solid var(--line-2); background: transparent; color: var(--text); text-decoration: none;
 }
 /* PADROES.md (o dono: "os botões de adicionar/salvar devem ficar com outra cor, verde talvez… um verde padrão que não tenha nas cores dos temas"): a ação principal em verde, as escolhas na cor do app */
-.btn.pri { background: var(--acao, #1e8e3e); border-color: transparent; color: #fff; font-weight: 600; }
+.btn.pri { background: var(--acao, #1a7f37); border-color: transparent; color: #fff; font-weight: 600; }
 /* PADROES.md (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser cor laranja que não temos em
-   nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #d9480f, fora da paleta */
-button.btn.nova { background: var(--nova, #d9480f); border-color: transparent; color: #fff; font-weight: 600; }
+   nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #c83c0a, fora da paleta */
+button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; color: #fff; font-weight: 600; }
 /* 1.109.2 (PADROES.md, «A cor só no que importa»): um botão cheio na cor do app por cartão; os outros com o contorno na cor
    das linhas e o texto na cor do texto */
 .btn.out { background: transparent; border: 1.5px solid var(--line-2); color: var(--text); }
@@ -532,7 +534,7 @@ details summary { cursor: pointer; font-weight: 600; }
 .venc-bar i { display: block; width: 100%; max-width: 44px; border-radius: 5px 5px 0 0; background: var(--accent); transition: background .15s; }
 .venc-bar small { font: 600 12px/1 var(--font); color: var(--text-2); white-space: nowrap; }
 .venc-chart.sel .venc-bar[aria-pressed="false"] i { background: color-mix(in srgb, var(--muted) 45%, transparent); }
-.venc-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.venc-bar:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; border-radius: 4px; }
 .venc-eixo { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding-top: 6px; font-size: 12.5px; color: var(--muted); text-align: center; white-space: nowrap; }
 .venc-eixo .hoje { color: var(--text); font-weight: 700; }
 /* muitas colunas: mais juntas e nomes menores (o ajustarTextos diminui mais, se não couber) */
@@ -655,7 +657,7 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .cx-card.fechada { padding-bottom: 18px; } /* 1.130.2: fechado, o mesmo respiro embaixo do título que em cima */
 .cx-card .rot { padding: 0 18px; margin-bottom: 10px; }
 .cx-card .cx-resumo { border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); border-radius: 0; margin: 0; background: none; }
-.cx-card-pe { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 12px 18px; color: var(--muted); font-size: 14px; text-align: left; }
+.cx-card-pe { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 50px; padding: 12px 18px; color: var(--muted); font-size: 14px; text-align: left; }
 .cx-card-pe b { color: var(--text); font: 600 16px var(--font-d); }
 .cx-saldo { display: flex; align-items: center; gap: 12px; margin: 0 2px 16px; }
 .cx-saldo > div { flex: 1; min-width: 0; }
@@ -1059,7 +1061,7 @@ details summary { list-style-position: inside; }
 .tsw span { font-size: 13px; line-height: 1.2; color: var(--muted); white-space: nowrap; }
 .tsw.on .sw-ring, .tsw.on .sw-gap, .tsw.on .sw-check { visibility: visible; }
 .tsw.on span { color: var(--text); font-weight: 600; }
-.tsw:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.tsw:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 0; }
 
 /* backups na pasta share */
 /* Exportar (como no InventarIA, no ResolvIA e no CronologIA): uma linha por arquivo, com borda entre elas */
@@ -1090,7 +1092,7 @@ details summary { list-style-position: inside; }
 .uso-bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; padding: 0 4px; border-radius: 4px; -webkit-tap-highlight-color: transparent; }
 .uso-bar i { display: block; width: 100%; max-width: 24px; min-height: 2px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--muted) 45%, transparent); transition: background .15s; }
 .uso-bar[aria-pressed="true"] i { background: var(--accent); }
-.uso-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.uso-bar:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .uso-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding-top: 5px; font-size: 12.5px; color: var(--muted); text-align: center; }
 .uso-cap { margin: 0; padding: 8px 0 10px; min-height: 1.5em; font-size: 14px; color: var(--muted); }
 .uso-cap b { color: var(--text); font-weight: 600; }
@@ -1276,7 +1278,7 @@ button.side-brand.marca { display: block; width: 100%; }
   .cab > .uplink + .cab-linha { grid-row: 3; }
   .cab:has(> .uplink) > .top-acts { grid-row: 1 / span 3; }
   .cab-topo > .mic-top, .cab-linha > .icbtn { display: none; }
-  .cab h1 { margin-top: 8px; font-size: 46px; }
+  .cab h1 { margin-top: 8px; }
   .top-acts { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; min-width: 0; container-type: inline-size; }
   .top-acts .btn { min-height: 40px; padding: 0 16px; border-radius: 10px; }
   .top-acts .btn:not(.pri):not(.nova) { background: transparent; }
@@ -1488,7 +1490,7 @@ input[readonly] { opacity: .8; }
 .ch-ed-seta { flex: none; width: 20px; height: 20px; display: grid; place-items: center; transform: rotate(90deg); transition: transform .15s; }
 .ch-ed-dobra .ch-ed-seta .ic-s { color: var(--muted); }
 .ch-ed-dobra[aria-expanded="false"] .ch-ed-seta { transform: none; }
-.ch-ed-dobra:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 12px; }
+.ch-ed-dobra:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; border-radius: 12px; }
 .ch-ed-lin .icbtn { width: 40px; height: 40px; color: var(--muted); flex: none; }
 /* 1.79.0: os modelos de Editar perguntas: um toque põe na lista */
 .ch-ed-mais { margin-top: 6px; }
@@ -1855,7 +1857,7 @@ input[readonly] { opacity: .8; }
 .card.dobra.fechada > :not(.mais-head):not(.rot) { display: none !important; }
 .card.dobra.fechada > .mais-head, .card.dobra.fechada > .rot { margin-bottom: 0; }
 .card.flush.dobra.fechada { padding-bottom: 18px; }
-.card.dobra > .mais-head:focus-visible, .card.dobra > .rot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+.card.dobra > .mais-head:focus-visible, .card.dobra > .rot:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; border-radius: 10px; }
 /* 1.74.0: um campo também fecha pelo título (.dobra-c); fechado, o escolhido ou o escrito ao lado do título, numa linha */
 .dobra-c > .lbl { position: relative; padding-right: 28px; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
 .dobra-c > .lbl::after {
@@ -1873,7 +1875,7 @@ input[readonly] { opacity: .8; }
 .dobra-c > .lbl > .fl-val { display: none; }
 .dobra-c.shut > .lbl > .fl-val { display: inline; margin-left: 6px; color: var(--muted); font-weight: 400; }
 .dobra-c.shut > .lbl > .fl-val.cor-val { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px; background: var(--c); }
-.dobra-c > .lbl:focus-visible, .dobra-c > .ben-grupo-cab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+.dobra-c > .lbl:focus-visible, .dobra-c > .ben-grupo-cab:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; border-radius: 10px; }
 /* 1.74.3: cada grupo dos Benefícios (as milhas, cada conta ou fixo) fecha pelo cabeçalho; fechado, quantos ao lado */
 .dobra-c > .ben-grupo-cab { cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
 .dobra-c > .ben-grupo-cab::after {
@@ -1990,7 +1992,7 @@ input[readonly] { opacity: .8; }
 .top-lbl { display: none; }
 /* 1.111.0: no computador, o foco do teclado aparece nas escolhas e nos botões das janelas; a janela com o foco, sem contorno */
 .folha:focus { outline: none; }
-.folha button:focus-visible, .folha [role="radio"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.folha button:focus-visible, .folha [role="radio"]:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 
 
 /* PADROES.md (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO"): o Abrir tudo e o

@@ -77,7 +77,9 @@ class TestHTTP(unittest.TestCase):
         self.assertEqual(cab.get("Cache-Control"), "no-cache")
         etag = cab.get("ETag")
         self.assertTrue(etag)
-        self.assertEqual(self.s.get("/", cabecalhos={"If-None-Match": etag})[0], 304)
+        st304, cab304, _ = self.s.get("/", cabecalhos={"If-None-Match": etag})
+        # o 304 leva a mesma CSP: o navegador troca a guardada pela do 304, e sem os hashes os scripts da página não rodavam
+        self.assertEqual((st304, cab304.get("Content-Security-Policy")), (304, cab.get("Content-Security-Policy")))
         import gzip as _gzip
         stgz, cabgz, raw = self.s.get("/", cabecalhos={"Accept-Encoding": "gzip"})
         self.assertEqual((stgz, cabgz.get("Content-Encoding"), cabgz.get("Vary")), (200, "gzip", "Accept-Encoding"))
