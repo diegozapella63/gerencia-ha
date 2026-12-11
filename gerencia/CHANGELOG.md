@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.154.0
+
+- No computador: o **F1** põe o cursor no **Procurar**, o **F3** abre a Conversa, o **Ctrl+>** abre tudo, o **Ctrl+<** fecha tudo e o **F6** faz o que o botão diz. O clique numa aba já põe o cursor no **Procurar** dela.
+
 ## 1.153.17
 
 - Quando outro programa está com o arquivo de dados aberto por um instante (no Windows, o antivírus ou o backup), o app espera e grava ou lê de novo, em vez de dar erro.
