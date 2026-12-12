@@ -49,7 +49,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.154.0"
+VERSAO = "1.155.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -909,9 +909,21 @@ CSS_RELATORIO = """.cab{display:flex;gap:14px;align-items:center;background:var(
 .cab h1{font:700 30px/1.05 "Barlow Condensed",Barlow,sans-serif;margin:4px 0;letter-spacing:-.01em}
 .cab p{margin:0;color:var(--mut);font-size:13.5px}
 .resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:18px;margin-bottom:0}
-.resumo div{background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:10px 12px}
-.resumo b{display:block;font:700 26px/1.1 "Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
-.resumo span{color:var(--mut);font-size:13px}
+.resumo div{display:grid;grid-template-columns:30px minmax(0,1fr);gap:6px 10px;align-items:center;background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:10px 12px}
+.resumo div > b{grid-column:1/-1;display:block;font:700 26px/1.1 "Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
+.resumo .rt{min-width:0;font-size:14px;font-weight:600;line-height:1.2;color:var(--fg);overflow-wrap:anywhere}
+.resumo div.com-anel{grid-template-columns:30px minmax(0,1fr) auto}
+.resumo .com-anel .rt{grid-column:2/-1}
+.resumo .com-anel > b{grid-column:1/3}
+.resumo .com-anel > .anel{grid-column:3;grid-row:2}
+.anel{position:relative;width:44px;height:44px;flex:none;display:inline-grid;place-items:center}
+.anel svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.anel circle{fill:none;stroke-width:3.6}
+.anel .a-bg{stroke:var(--linha)}
+.anel .a-fg{stroke:var(--a);stroke-linecap:round}
+.anel.ok .a-fg{stroke:#1a7f37}
+.anel b{font:700 13px/1 "Barlow Condensed",Barlow,sans-serif;color:var(--fg);font-variant-numeric:tabular-nums;white-space:nowrap}
+.anel.longo b{font-size:10px}
 .vazio,.aviso{color:var(--mut)}
 .vazio{margin:20px 0}
 .aviso{margin:10px 0 0;font-size:13px}
@@ -977,7 +989,7 @@ def gerar_relatorio(d, tema=None, quem="todos", inventario=None, detalhar=False,
     # trocar o filtro não empilha páginas: o Voltar (e o do celular) volta direto ao app
     filtro = "".join(f'<a href="relatorio?quem={k}{q_det}{q_tema}" onclick="location.replace(this.href);return false"'
                      f'{" class=on aria-current=page" if k == r["quem"] else ""}>{n}</a>' for k, n in QUEM.items())
-    resumo = "".join(f"<div><span>{n}</span><b>{calc.fmt_brl(v)}</b></div>" for n, v in r["resumo"])
+    resumo = "".join(quadro_resumo(n, calc.fmt_brl(v)) for n, v in r["resumo"])
     notas = "".join(f"<p>{e(n)}</p>" for n in notas_relatorio(r))
     rotulo_det = "Detalhar bens e imóveis" if r["tem_imoveis"] else "Detalhar bens"
     detalhe = (f'<a class="det" role="switch" aria-checked="{"true" if r["detalhar"] else "false"}" href="relatorio?quem={r["quem"]}'
@@ -1460,6 +1472,36 @@ ICONES_REL.update({
     "calendar": '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
     "wallet": '<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1V7Z"/><path d="M4 7V6a2 2 0 0 1 2-2h10"/>',
 })
+ICONES_REL.update({
+    "target": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    "bulb": '<path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2Z"/>',
+})
+# 1.155.0 (o dono: "faltou uns icones nesses cards de resumo, de todos os apps"; "o mesmo vale para resumos dos
+# relatórios, para todos os apps"): cada número do resumo com o seu ícone, o nome em cima e o número embaixo; o que
+# conta quantos de um total («2 de 5»), com o anel dos Remédios de hoje da CronologIA (o PADROES.md, «Quantos de quantos»)
+IC_RESUMO = {"Patrimônio": "wallet", "Investido": "trend", "Bens": "sofa", "De terceiros": "user", "Benefícios": "gift",
+             "Saldo para usar": "wallet", "Milhas": "plane", "Metas que já dão": "target", "Investimentos no alvo": "trend",
+             "Promoções": "percent", "Sobra com as dicas": "bulb"}
+DE_TOTAL_RE = re.compile(r"^(\d+) de (\d+)$")
+
+
+def anel_rel(feitos, total):
+    """O anel de quantos de quantos: «feitos/total» no meio, verde com todos."""
+    c, v, rot = 2 * math.pi * 15, min(1, feitos / total) if total else 1, f"{feitos}/{total}"
+    fg = f'<circle class="a-fg" cx="18" cy="18" r="15" stroke-dasharray="{v * c:.2f} {c:.2f}"/>' if v > 0 else ""
+    return (f'<span class="anel{" ok" if v >= 1 else ""}{" longo" if len(rot) > 5 else ""}" role="img" aria-label="{feitos} de {total}">'
+            f'<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="a-bg" cx="18" cy="18" r="15"/>{fg}</svg><b>{rot}</b></span>')
+
+
+def quadro_resumo(nome, valor):
+    """Um número do resumo do relatório (a página e a tela do app): o ícone e o nome em cima, o número embaixo."""
+    e, m = html.escape, DE_TOTAL_RE.match(str(valor))
+    topo = f'<span class="hic">{svg_rel(IC_RESUMO.get(nome, "trend"))}</span><span class="rt">{e(nome)}</span>'
+    if m:
+        return f'<div class="com-anel">{topo}<b>{m[1]}</b>{anel_rel(int(m[1]), int(m[2]))}</div>'
+    return f"<div>{topo}<b>{e(str(valor))}</b></div>"
+
+
 # o que só este relatório tem: a barra embaixo do nome, a etiqueta do que passa e, no celular, a 3ª coluna embaixo do nome
 CSS_OB = """.obar{display:block;height:6px;max-width:240px;margin-top:7px;border-radius:3px;background:var(--linha2);overflow:hidden}
 .obar i{display:block;height:100%;border-radius:3px;background:var(--a)}
@@ -1503,7 +1545,7 @@ def gerar_relatorio_ob(d, tema=None, mostrar="tudo", parte=False, insumos=None):
     r = dados_relatorio_ob(d, mostrar, insumos=insumos)
     e = html.escape
     q_tema = f"&tema={tema}" if tema else ""
-    resumo = "".join(f"<div><span>{e(n)}</span><b>{e(v)}</b></div>" for n, v in r["resumo"])
+    resumo = "".join(quadro_resumo(n, v) for n, v in r["resumo"])
     cabecalho = (f'<header class="cab">{ICONE_SVG}<div><div class="app"><span class="wm">Gerenc<b>IA</b></span> · finanças</div>'
                  f'<h1>Relatório de oportunidades e benefícios</h1><p>{SUB_OB[r["mostrar"]]}{e(r["contagem"]) + " · " if r["contagem"] else ""}{r["gerado"]}</p></div></header>')
     claro = "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--seg:#e9edf1"

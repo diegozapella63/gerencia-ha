@@ -173,3 +173,44 @@ class TestPaginaEPdf(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestResumoComIcones1155(unittest.TestCase):
+    """1.155.0 (o dono: "faltou uns icones nesses cards de resumo, de todos os apps"; "o mesmo vale para resumos dos
+    relatórios, para todos os apps"; o PADROES.md, «Os números do resumo» e «Quantos de quantos»): cada número do resumo
+    com o ícone e o nome em cima e o número embaixo; o que conta quantos de um total, com o anel."""
+    QUADRO = r'<div(?: class="com-anel")?><span class="hic"><svg class="i"[^>]*>.*?</svg></span><span class="rt">([^<]+)</span><b>([^<]+)</b>'
+
+    def test_oportunidades_e_beneficios(self):
+        d, ins = casa()
+        r = S.dados_relatorio_ob(d, insumos=ins)
+        h = S.gerar_relatorio_ob(d, "claro", "tudo", parte=True, insumos=ins).decode()
+        achados = re.findall(self.QUADRO, h)
+        self.assertEqual([n for n, _ in achados], [n for n, _ in r["resumo"]], "um quadro com ícone para cada número")
+        self.assertEqual(dict(achados)["Metas que já dão"], "0", "o número, e o «de 4» no anel")
+        self.assertIn('<span class="anel" role="img" aria-label="0 de 4">', h)
+        self.assertIn("<b>0/4</b></span></div>", h)
+        self.assertEqual(h.count('class="com-anel"'), 1, "o anel só no que conta quantos de quantos")
+
+    def test_patrimonio(self):
+        h = S.gerar_relatorio(S.vazio(), "claro").decode()
+        self.assertEqual([n for n, _ in re.findall(self.QUADRO, h)], ["Patrimônio", "De terceiros"])
+        self.assertIn(S.svg_rel("wallet"), h, "o Patrimônio com a carteira")
+        self.assertNotIn('class="anel', h)
+
+    def test_o_quadro(self):
+        todos = S.quadro_resumo("Metas que já dão", "4 de 4")
+        self.assertIn('<span class="anel ok" role="img" aria-label="4 de 4">', todos, "verde com todas")
+        self.assertNotIn("stroke-dasharray", S.quadro_resumo("Metas que já dão", "0 de 3"), "sem nenhuma, só o fundo")
+        self.assertIn('class="anel longo"', S.quadro_resumo("Metas que já dão", "12 de 100"), "a letra menor com mais de 5 letras")
+        self.assertIn('class="anel ok"', S.quadro_resumo("X", "0 de 0"), "sem nenhuma, nada falta")
+        estranho = S.quadro_resumo("<b>", "<script>")
+        self.assertIn('<span class="rt">&lt;b&gt;</span><b>&lt;script&gt;</b>', estranho)
+        self.assertIn(S.svg_rel("trend"), estranho, "um nome sem ícone próprio fica com o de sempre")
+
+    def test_o_visual(self):
+        css = S.CSS_RELATORIO
+        self.assertIn(".resumo div{display:grid;grid-template-columns:30px minmax(0,1fr);", css)
+        self.assertIn(".resumo div > b{grid-column:1/-1;", css, "o número na largura toda, embaixo")
+        self.assertIn(".resumo .com-anel > .anel{grid-column:3;grid-row:2}", css, "o anel ao lado do número")
+        self.assertIn(".anel{position:relative;width:44px;height:44px;", css)

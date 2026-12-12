@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.155.0
+
+- **Relatórios**: cada número do resumo tem o seu ícone, com o nome em cima e o número embaixo. Nas **Metas que já dão**, um anel mostra quantas já dão de quantas («1/4»), como os **Remédios de hoje** da CronologIA.
+- No computador, as janelas de adicionar e de editar ficam bem mais largas (até 1280 px): os campos e os botões têm mais espaço. As confirmações e a Conversa ficam como estavam.
+- No computador, os botões de escolha (as pessoas, os tipos, os períodos) ficam numa linha só quando todos cabem inteiros; senão, ficam como antes.
+
 ## 1.154.0
 
 - No computador: o **F1** põe o cursor no **Procurar**, o **F3** abre a Conversa, o **Ctrl+>** abre tudo, o **Ctrl+<** fecha tudo e o **F6** faz o que o botão diz. O clique numa aba já põe o cursor no **Procurar** dela.

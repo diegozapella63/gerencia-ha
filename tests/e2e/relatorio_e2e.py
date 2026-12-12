@@ -65,7 +65,11 @@ with sync_playwright() as p:
     igual([c[0] for c in fl], ['Todos', 'Meus', 'De terceiros'], 'o filtro')
     igual(len({c[1] for c in fl}), 1, 'os três do mesmo tamanho')
     igual(pg.inner_text('.rel-quem button[aria-pressed="true"]'), 'Todos', 'começa em Todos')
-    igual(pg.locator('#rel-corpo .resumo span').all_inner_texts(), ['Patrimônio', 'Investido', 'Bens', 'De terceiros'], 'o resumo, como no Início')
+    igual(pg.locator('#rel-corpo .resumo .rt').all_inner_texts(), ['Patrimônio', 'Investido', 'Bens', 'De terceiros'], 'o resumo, como no Início')
+    # 1.155.0 (o dono: "o mesmo vale para resumos dos relatórios, para todos os apps"): cada número com o ícone e o nome em cima
+    igual(pg.locator('#rel-corpo .resumo > div > .hic svg').count(), 4, 'um ícone em cada número')
+    q = pg.evaluate("(() => { const d = document.querySelector('#rel-corpo').shadowRoot.querySelector('.resumo > div'), r = (s) => d.querySelector(s).getBoundingClientRect(); return [r('.hic').top < r('b').top, Math.abs(r('.hic').top - r('.rt').top) < 12]; })()")
+    igual(q, [True, True], 'o ícone e o nome em cima, o número embaixo')
     titulos = [h.split('\n')[0].strip() for h in pg.locator('#rel-corpo h2 > span').all_inner_texts()]
     sim(titulos[0] == 'Seu dinheiro' and titulos[1] in ('Bens', 'Bens e imóveis'), 'o seu dinheiro e os bens primeiro', titulos)
     secao = lambda: pg.locator('#rel-corpo section', has=pg.locator('h2 span', has_text='Bens')).inner_text()
@@ -90,12 +94,12 @@ with sync_playwright() as p:
     igual(pg.evaluate('history.length'), n0, 'trocar o filtro não empilha páginas')
     igual(pg.inner_text('.rel-quem button[aria-pressed="true"]'), 'Meus', 'Meus marcado')
     tem(pg.inner_text('#rel-corpo .cab p'), 'Só os seus · ', 'o cabeçalho diz o filtro')
-    igual(pg.locator('#rel-corpo .resumo span').all_inner_texts(), ['Patrimônio', 'Investido', 'Bens'], 'Meus: sem o de terceiros')
+    igual(pg.locator('#rel-corpo .resumo .rt').all_inner_texts(), ['Patrimônio', 'Investido', 'Bens'], 'Meus: sem o de terceiros')
     sem(pg.inner_text('#rel-corpo main'), terc[0]['nome'], 'nada de terceiros')
     # De terceiros
     pg.click('.rel-quem button:has-text("De terceiros")'); pg.wait_for_timeout(1000)
     igual(pg.inner_text('.rel-quem button[aria-pressed="true"]'), 'De terceiros', 'De terceiros marcado')
-    igual(pg.locator('#rel-corpo .resumo span').all_inner_texts(), ['De terceiros'], 'De terceiros: só o de terceiros')
+    igual(pg.locator('#rel-corpo .resumo .rt').all_inner_texts(), ['De terceiros'], 'De terceiros: só o de terceiros')
     sem(pg.inner_text('#rel-corpo main'), 'Seu dinheiro', 'sem a sua seção')
     sem(pg.inner_text('#rel-corpo main'), 'Televisão', 'sem os bens da casa (são seus)')
     pg.screenshot(path=f'{SP}/shots/relatorio-terceiros.png', full_page=True)

@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.154.0';
+const VERSAO = '1.155.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -7604,6 +7604,10 @@ function pintarFolha(scrollPara) {
   if (veu) veu.classList.toggle('chat-veu', FOLHA.montar === montarChat);
   el.innerHTML = `<div class="folha-cab"><h2><span class="folha-ic" aria-hidden="true">${ic(f.icone || iconeFolha(f.titulo))}</span><span class="folha-tt">${f.titulo}</span></h2>${f.cab || ''}<button class="icbtn" data-a="fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>
     <div class="folha-corpo">${f.corpo}</div>${f.pe ? `<div class="folha-pe">${f.pe}</div>` : ''}`;
+  // 1.155.0 (o dono: "em telas maiores essas telas de adicionar de todos os apps poderiam ter largura pelo menos o dobro
+  // maior, até para ter mais espaço para os botões"): a janela com campos (adicionar, editar) fica larga no computador; as
+  // confirmações, as listas (Backups, Versões) e a Conversa, como estão
+  el.classList.toggle('larga', FOLHA.montar !== montarChat && !!el.querySelector('.folha-corpo .campo'));
   iconesCampos(el);
   aplicarCampos(el);
   if (f.depois) f.depois(el);
