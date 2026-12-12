@@ -670,6 +670,17 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .cx-card .cx-resumo { border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); border-radius: 0; margin: 0; background: none; }
 .cx-card-pe { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 50px; padding: 12px 18px; color: var(--muted); font-size: 14px; text-align: left; }
 .cx-card-pe b { color: var(--text); font: 600 16px var(--font-d); }
+/* 1.157.0 (o dono: "espaçamento desnecessário ali no gasto previsto e saldo hoje"): a previsão colada no Saldo hoje, sem os
+   50 px dela (só o Saldo hoje é botão); a partir de 1000 px, as duas na mesma linha, a previsão à esquerda e o saldo à direita,
+   e, sem lugar para as duas, uma embaixo da outra */
+.cx-card-pes { display: flex; flex-direction: column; }
+.cx-card-pes > .cx-prev { min-height: 0; padding-bottom: 0; }
+@media (min-width: 1000px) {
+  .cx-card-pes { flex-flow: row wrap; align-items: center; column-gap: 18px; }
+  .cx-card-pes > .cx-prev { flex: 0 1 auto; width: auto; padding: 12px 0 12px 18px; }
+  .cx-card-pes > .cx-saldo-pe { flex: 1 1 auto; width: auto; justify-content: flex-end; }
+  .cx-card-pes > .cx-prev + .cx-saldo-pe { padding-left: 0; }
+}
 .cx-saldo { display: flex; align-items: center; gap: 12px; margin: 0 2px 16px; }
 .cx-saldo > div { flex: 1; min-width: 0; }
 .cx-saldo span { display: block; color: var(--muted); font-size: 14px; }
@@ -1246,10 +1257,6 @@ button.side-brand.marca { display: block; width: 100%; }
 .side-link[aria-current="page"], .side-item[aria-current="page"] { background: var(--card); box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
 .side-link[aria-current="page"] .ic { color: var(--accent-text); }
 .side-link kbd { margin-left: auto; font: 500 12px/1 var(--font); color: var(--muted); border: 1px solid var(--line-2); border-radius: 5px; padding: 3px 6px; }
-.side-badge {
-  margin-left: auto; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 11px; background: var(--danger); color: #fff;
-  font: 600 13px/20px var(--font-d); text-align: center; font-variant-numeric: tabular-nums;
-}
 .side-h { display: flex; align-items: baseline; justify-content: space-between; padding: 22px 10px 8px; }
 .side-h span { font: 600 17px/1.2 var(--font-d); color: var(--text); }
 .side-h small { font-size: 13px; color: var(--muted); }
@@ -1599,9 +1606,6 @@ input[readonly] { opacity: .8; }
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 20px no-repeat;
 }
 .op-grupo.fechado .op-grupo-h::after { transform: rotate(-90deg); }
-.op-dobrar { margin-top: 8px; }
-.op-dobrar + .op-grupo { margin-top: 4px; }
-.ben-dobrar + .ben-grupo { margin-top: 4px; }
 .op-alvo-x { flex: none; width: 32px; height: 32px; display: grid; place-items: center; margin-right: -6px; color: var(--muted); }
 .op-alvo { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }  /* na linha de baixo também à direita, embaixo do Simular com */
 .op-alvo-t { color: var(--muted); font-size: 14px; }
@@ -2032,6 +2036,12 @@ input[readonly] { opacity: .8; }
 .folha-corpo > .dobrar-linha.dt-janela:first-child::before { background: transparent; }
 /* o Abrir tudo e o Fechar tudo no cabeçalho da janela, antes do X, sem a linha fina (o dono, com as duas linhas no alto: "gostei da ideia 1, pode seguir"); no celular, só o ícone */
 .folha-cab > .dobrar-tudo.dt-cab { flex: none; margin-left: auto; }
+/* 1.157.0 (o dono: "o abrir tudo daqui também deve ficar no titulo na direita… padrão que vale para todos os apps que já tem o
+   abrir tudo dentro de um card"): o Abrir tudo do que está dentro de um cartão, no título dele, antes da seta; com o cartão
+   fechado, some; numa tela estreita, só o ícone */
+.rot > .dobrar-tudo.dt-rot, .mais-head > .dobrar-tudo.dt-rot { flex: none; min-height: 36px; }
+.card.fechada > .rot > .dobrar-tudo.dt-rot, .card.fechada > .mais-head > .dobrar-tudo.dt-rot { display: none; }
+@media (max-width: 600px) { .dobrar-tudo.dt-rot .dt-l { display: none; } }
 @media (max-width: 420px) { .folha-cab > .dobrar-tudo.dt-cab .dt-l { display: none; } }
 .dobrar-tudo { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--accent-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .dobrar-tudo[hidden] { display: none; }
@@ -2220,10 +2230,6 @@ header.cab::after {
 .hr-2 .campo { min-width: 0; margin: 0; }
 .hr-2 .pref input { min-width: 0; width: 100%; }
 /* 1.151.0: os dois salários que vêm das horas, em Integrações, com o ✓ do Recebi */
-.hr-sals { margin: 16px 0 0; }
-.hr-sals .hr-sal-k { margin: 10px 0 4px; font-size: 13px; color: var(--muted); }
-.hr-sals .lanc { margin-bottom: 0; }
-.hr-sals > .nota { margin-top: 10px; }
 
 /* Padrões web modernos: a cor dos controles, os títulos sem quebra torta, o aviso que entra suave, os esqueletos e o alto contraste */
 html { accent-color: var(--accent, #62B5FF); }

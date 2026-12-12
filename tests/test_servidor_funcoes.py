@@ -40,6 +40,10 @@ class TestDados(unittest.TestCase):
         self.assertTrue(S.normalizar({"ajustes": {"sensores": True, "sensores_v": 2}})["ajustes"]["sensores"])
         self.assertEqual(S.normalizar({"rev": "abc"})["rev"], 0)
         self.assertNotIn("outro", d)
+        # 1.157.0: o Salário fixo volta, com o nome de sempre
+        cats = S.normalizar({"categorias": [{"id": "c-salario", "nome": "Ordenado", "tipo": "receita"}, {"id": "c-x", "nome": "Mercado"}]})["categorias"]
+        self.assertEqual([(c["id"], c["nome"]) for c in cats], [("c-salario", "Salário"), ("c-x", "Mercado")])
+        self.assertIn("c-salario", [c["id"] for c in S.normalizar({"categorias": []})["categorias"]])
 
     def test_cor_do_dia_ligada_por_padrao(self):
         self.assertIs(S.vazio()["ajustes"]["cor_dia"], True)

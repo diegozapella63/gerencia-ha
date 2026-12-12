@@ -2206,7 +2206,7 @@ def _cor(v):
 
 
 def _editar_categoria(d, a, hoje):
-    """1.96.0: o nome, a cor ou apagar uma categoria (Mais › Fixos e categorias › Categorias): apagada, os lançamentos e os fixos dela ficam sem."""
+    """1.96.0: o nome, a cor ou apagar uma categoria (Mais › Categorias): apagada, os lançamentos e os fixos dela ficam sem."""
     cats = d.setdefault("categorias", [])
     v, n = str(a.get("categoria") or "").strip(), _norm(a.get("categoria"))
     tipo = a.get("tipo") if a.get("tipo") in ("despesa", "receita") else None
@@ -2216,6 +2216,8 @@ def _editar_categoria(d, a, hoje):
     if len(achadas) > 1:
         raise ErroFerramenta(f"Há duas categorias {achadas[0].get('nome')}: diga o tipo (despesa ou receita).")
     c = achadas[0]
+    if c.get("id") == calc.SALARIO and (a.get("apagar") is True or (a.get("nome") is not None and _texto(a.get("nome"), 40) != "Salário")):
+        raise ErroFerramenta("O Salário é uma categoria fixa: dá para mudar só a cor.")
     if a.get("apagar") is True:
         usam = 0
         for l in d.get("lancamentos", []) + d.get("recorrencias", []):

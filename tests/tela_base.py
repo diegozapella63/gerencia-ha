@@ -158,7 +158,7 @@ _ABRIR = """async (a) => {
   // o que um teste deixou agendado (as dicas 1,2 s depois de salvar, as conferências) redesenhava a tela no meio do próximo
   for (const t of [T.dicasAgenda, T.dicasTimer, T.oportTimer, T.promosTimer, T.S.emailsTimer, T.enT]) clearTimeout(t);
   for (const p of [T.dicasPedido, T.oportPedido, T.promosPedido, T.S.emailsPedido, T.enPedido]) { try { await p; } catch (e) { /* ok */ } }  // e o que já estava a caminho
-  try { for (const k of ['tema', 'agrupar', 'agrupar-fechado', 'cx-grupos']) localStorage.removeItem('gerencia.' + k); } catch (e) { /* o que é de cada aparelho (o tema, o Agrupar por): um teste não passa o seu para o próximo */ }
+  try { for (const k of ['tema', 'agrupar', 'agrupar-fechado', 'cx-grupos', 'inv-grupos']) localStorage.removeItem('gerencia.' + k); } catch (e) { /* o que é de cada aparelho (o tema, o Agrupar por): um teste não passa o seu para o próximo */ }
   let rev = 0;
   try { await T.api.save({ rev: -1 }); } catch (e) { rev = e.d.rev; }
   const d = a.d;
@@ -250,7 +250,10 @@ class Tela(unittest.TestCase):
         self.esperar()
 
     def abrir_descontos(self):
-        """Abre o Descontos na fonte do recebimento (1.148.0: um campo que fecha pelo título; vazio, começa fechado)."""
+        """Abre o Descontos na fonte do recebimento (1.148.0: um campo que fecha pelo título; vazio, começa fechado; 1.157.0:
+        só na categoria Salário, que este passo escolhe quando o campo ainda não está lá)."""
+        if not self.conta('#folhas .desc-sec'):
+            self.clicar('#folhas [data-a="lf-set"][data-k="categoria"][data-v="c-salario"]')
         if self.conta('#folhas .desc-sec.shut'):
             self.clicar('#folhas .desc-sec.shut > .lbl')
 

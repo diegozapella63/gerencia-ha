@@ -89,9 +89,10 @@ with sync_playwright() as p:
     pg.click('[data-a="b-salvar"]'); pg.wait_for_timeout(600)
     d7=estado(pg); igual([(c['pessoa'], c['cartao'], c['fechamento'], c['vencimento']) for c in d7['bancos'][0]['contas']][-1], ('Ana', True, 7, 15), 'conta nova com cartão')
     # 8) categoria nova e fixo encerrado
-    ir_mais(pg, 'caixa')
-    pg.click('[data-a="categoria-nova"][data-v="despesa"]'); pg.wait_for_timeout(200)
+    ir_mais(pg, 'categorias')  # 1.157.0: a tela delas, e o + cria uma
+    pg.click('#nav [data-a="novo"]'); pg.wait_for_timeout(200)
     pg.fill('#cat-nome', 'Viagens'); pg.click('[data-a="cat-salvar"]'); pg.wait_for_timeout(500)
+    ir_mais(pg, 'caixa')
     pg.click('[data-a="fixo"][data-id="r-musica"]'); pg.wait_for_timeout(300)
     pg.click('[data-a="lf-excluir"]'); pg.wait_for_timeout(200)
     pg.click('[data-a="escolha"][data-v="1"]'); pg.wait_for_timeout(600)

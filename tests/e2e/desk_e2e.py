@@ -30,7 +30,7 @@ with sync_playwright() as p:
     lado = pg.inner_text('#lado')
     for t in ('Agora', 'Caixa', 'Investimentos', 'Mais', 'Bancos', 'De terceiros'):
         tem(lado, t, f'barra lateral: {t}')
-    igual(pg.inner_text('#lado .side-badge'), '1', 'barra lateral: Caixa com o número de contas atrasadas (o IPTU)')
+    igual(pg.locator('#lado .side-badge').count(), 0, 'barra lateral: o Caixa sem o número das atrasadas (1.157.0)')
     bancos = pg.locator('#lado [data-a="lado-banco"]')
     igual(sorted(bancos.nth(i).get_attribute('data-v') for i in range(bancos.count())), sorted(x['id'] for x in st['bancos']), 'barra lateral: os bancos')
     vs = [mil(t) for t in bancos.all_inner_texts()]
@@ -90,7 +90,7 @@ with sync_playwright() as p:
     sim(re.search(r'\d', pg.inner_text('#lado .sl-num >> nth=0')), 'mostrar de novo: os números voltam')
     # Exportar em linhas
     pg.click('#lado [data-v="mais"]'); pg.wait_for_timeout(300)
-    igual(pg.locator('#app .menu-row b').all_inner_texts(), ['Bancos', 'Fixos e categorias', 'Invest', 'Benefícios', 'Relatório', 'Configurações', 'Sobre'], 'Mais: o menu, com Configurações e Sobre por último')
+    igual(pg.locator('#app .menu-row b').all_inner_texts(), ['Bancos', 'Fixos', 'Categorias', 'Invest', 'Benefícios', 'Relatório', 'Configurações', 'Sobre'], 'Mais: o menu, com Configurações e Sobre por último')
     igual(pg.inner_text('#lado [aria-current="page"]').strip(), 'Mais', 'Mais marcado na barra lateral')
     pg.screenshot(path=f'{SP}/shots/desk-menu.png')
     ir_mais(pg, 'config', 'dados', 800)

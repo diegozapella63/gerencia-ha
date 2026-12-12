@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.156.0';
+const VERSAO = '1.157.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -370,6 +370,15 @@ const salvarUI = () => {
   store.set('ui', { tab, filtro, gAnos, gAgrup, gVenc, cxModo, cxFiltro, cxPeriodo, cxAtras, cxFrente, maisTela, maisAba });
 };
 
+// 1.157.0 (o dono: "ela deve ser fixa (ou seja, não posso eliminar ou alterar o nome da salário)"): o Salário sempre existe,
+// com esse nome (o calc.salario_fixo do servidor); só a cor muda, e os Descontos na fonte são só dele
+const SALARIO = 'c-salario';
+function salarioFixo(cats) {
+  const s = cats.find(c => c && c.id === SALARIO);
+  if (s) Object.assign(s, { nome: 'Salário', tipo: 'receita' });
+  else { const k = cats.findIndex(c => c && c.tipo === 'receita'); cats.splice(k < 0 ? cats.length : k, 0, clone(CATEGORIAS_PADRAO.find(c => c.id === SALARIO))); }
+  return cats;
+}
 function normalizar(d) {
   d = d || {};
   const lista = v => Array.isArray(v) ? v : [];
@@ -380,7 +389,7 @@ function normalizar(d) {
     })),
     lancamentos: lista(d.lancamentos),
     recorrencias: lista(d.recorrencias),
-    categorias: Array.isArray(d.categorias) ? d.categorias : clone(CATEGORIAS_PADRAO),
+    categorias: salarioFixo(Array.isArray(d.categorias) ? d.categorias : clone(CATEGORIAS_PADRAO)),
     investimentos: Array.isArray(d.investimentos) ? d.investimentos : [],
     beneficios: lista(d.beneficios),
     metas: lista(d.metas),
@@ -1094,7 +1103,7 @@ const iconeApp = () => `<svg class="app-ic" viewBox="0 0 32 32" aria-hidden="tru
 // status: [classe, texto] da linha embaixo do título (sem ele, a dos índices; false, sem a linha);
 // volta: numa tela de Mais, o caminho de volta para o menu no alto ("‹ Mais"), como no InventarIA
 // 1.71.0 (padrão da família): o título de cada tela com o ícone (o da aba de baixo ou o da linha do Mais), como as seções
-const ICONE_TELA = { Agora: 'clock', Caixa: 'fluxo', Investimentos: 'trend', Mais: 'dots', Bancos: 'bank', 'Fixos e categorias': 'repeat', Invest: 'trend', 'Benefícios': 'gift', 'Configurações': 'sliders', Sobre: 'info', 'Relatório': 'file' };
+const ICONE_TELA = { Agora: 'clock', Caixa: 'fluxo', Investimentos: 'trend', Mais: 'dots', Bancos: 'bank', Fixos: 'repeat', Categorias: 'layers', Invest: 'trend', 'Benefícios': 'gift', 'Configurações': 'sliders', Sobre: 'info', 'Relatório': 'file' };
 function cabecalho(titulo, acoes = '', status = null, volta = false) {
   const [cls, txt] = status || syncInfo();
   return `<header class="cab"><div class="cab-topo"><p class="eyebrow"><button type="button" class="brand marca" data-a="tab" data-v="inicio" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${iconeApp()}Gerenc<span>IA</span></button>${S.usuario ? `<span class="eb-sep"> · </span>Olá, ${esc(S.usuario.split(' ')[0])}` : ''}</p>${botaoChat()}${botaoFalar()}</div>
@@ -1312,8 +1321,10 @@ function cardCaixaInicio() {
   const ym = compHoje();
   pedirPrevisao();
   const faixa = compOn() ? `<small class="comp-faixa">${faixaComp(ym)}</small>` : '';
-  return `<div class="card cx-card"><div class="rot">${rotIc('fluxo')}<span class="rot-t">Caixa de ${MESES_LONGOS[+ym.slice(5) - 1]}${faixa}</span></div>${resumoCaixaHTML(ym)}${linhaPrevisao()}
-    <button class="cx-card-pe" data-a="tab" data-v="caixa"><span>Saldo hoje <b>${brl(saldoCaixa(), 0)}</b> · ${compOn() ? 'em ' + diaMes(fimComp(ym)) : 'fim do mês'} <b>${brl(saldoPrevisto(ym), 0)}</b></span>${ic('chev', 'chev')}</button></div>`;
+  // 1.157.0 (o dono, com o print do Caixa de dezembro: "espaçamento desnecessário ali no gasto previsto e saldo hoje, inclusive em
+  // telas grandes ele cabe um do lado do outro, um na esquerda e outro na direita"): as duas linhas no .cx-card-pes
+  return `<div class="card cx-card"><div class="rot">${rotIc('fluxo')}<span class="rot-t">Caixa de ${MESES_LONGOS[+ym.slice(5) - 1]}${faixa}</span></div>${resumoCaixaHTML(ym)}
+    <div class="cx-card-pes">${linhaPrevisao()}<button class="cx-card-pe cx-saldo-pe" data-a="tab" data-v="caixa"><span>Saldo hoje <b>${brl(saldoCaixa(), 0)}</b> · ${compOn() ? 'em ' + diaMes(fimComp(ym)) : 'fim do mês'} <b>${brl(saldoPrevisto(ym), 0)}</b></span>${ic('chev', 'chev')}</button></div></div>`;
 }
 function avisosCaixa(h) {
   const av = avisosEmail();
@@ -1323,7 +1334,6 @@ function avisosCaixa(h) {
   const nomes = l => l.cartao && contaDe(l.conta)?.cartao ? 'Fatura ' + nomeConta(contaDe(l.conta)) : l.descricao;
   const agrupar = lista => { const m = new Map(); for (const l of lista) { const k = nomes(l); m.set(k, (m.get(k) || 0) + (+l.valor || 0)); } return m; };
   const atras = agrupar(pend.filter(l => l.dc < hj));
-  S.nAtrasadas = atras.size;
   if (atras.size) {
     const soma = [...atras.values()].reduce((a, b) => a + b, 0);
     av.push(`<button class="op" data-a="cx-ir" data-v="pendentes"><div class="op-ic alerta">${ic('alert')}</div>
@@ -1375,6 +1385,43 @@ function listaFiltrada() {
   return l.map(i => ({ i, v: valorHoje(i) })).sort((a, b) => b.v - a.v);
 }
 
+// 1.157.0 (o dono, com o print da Carteira: "criar recurso para poder agrupar por Banco, por quem é e por vencimento (este mês,
+// venceu, mês que vem etc...)"): o Agrupar por da Carteira, no cartão do Filtros; cada grupo fecha (gerencia.inv-grupos)
+const INV_AGRUPAR = [['banco', 'Banco', 'bank'], ['quem', 'Quem é', 'users'], ['vencimento', 'Vencimento', 'calendar'], ['nenhum', 'Nenhum', 'list']];
+const invAgrupar = () => { const v = store.get('agrupar', {}).invest; return INV_AGRUPAR.some(o => o[0] === v) ? v : 'banco'; };
+const VENC_GRUPOS = [['venceu', 'Venceu', 'alert', 'var(--danger)'], ['mes', 'Este mês', 'calendar', 'var(--terc)'], ['prox', 'Mês que vem', 'calendar', 'var(--accent)'],
+  ['ano', 'Nos próximos 12 meses', 'calendar', 'var(--accent)'], ['depois', 'Mais tarde', 'calendar', '#B5B9C2'], ['sem', 'Sem vencimento', 'clock', '#B5B9C2']];
+function grupoVencimento(i) {
+  const v = pData(i.vencimento);
+  if (!v) return 'sem';
+  const h = hoje();
+  if (v < h) return 'venceu';
+  const ym = iso(v).slice(0, 7), y0 = ymHoje();
+  return ym === y0 ? 'mes' : ym === addYm(y0, 1) ? 'prox' : ym <= addYm(y0, 12) ? 'ano' : 'depois';
+}
+function gruposCarteira(l, como, bens) {
+  const fechados = new Set(store.get('inv-grupos', []));
+  const chave = x => como === 'banco' ? x.i.banco || '' : como === 'quem' ? dono(x.i) : grupoVencimento(x.i);
+  const info = k => {
+    if (como === 'banco') { const b = bancoDe(k); return b ? [b.nome, 'bank', corOk(b.cor) || '#B5B9C2'] : ['Sem banco', 'wallet', '#B5B9C2']; }
+    if (como === 'quem') return k === 'Meu' ? ['Meus', 'user', 'var(--accent)'] : [k, 'users', 'var(--terc)'];
+    const g = VENC_GRUPOS.find(x => x[0] === k); return [g[1], g[2], g[3]];
+  };
+  const m = new Map();
+  for (const x of l) { const k = chave(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); }
+  const ordem = como === 'vencimento' ? VENC_GRUPOS.map(g => g[0]).filter(k => m.has(k))
+    : [...m.keys()].sort((a, b) => (como === 'quem' ? (b === 'Meu') - (a === 'Meu') : (a === '') - (b === '')) || info(a)[0].localeCompare(info(b)[0], 'pt-BR'));
+  const grupo = (id, nome, icone, cor, n, soma, corpo) => {
+    const off = fechados.has(id);
+    return `<section class="cx-grupo inv-grupo${off ? ' fechado' : ''}"><button class="cx-grupo-h" tabindex="-1" data-a="inv-grupo" data-v="${esc(id)}" aria-expanded="${!off}">
+      <span class="ini" style="--c:${cor}">${ic(icone)}</span><span class="cx-grupo-t"><b>${esc(nome)}</b><span>${plural(n, 'investimento', 'investimentos')}</span></span>
+      <span class="cx-grupo-v">${brl(soma, 0)}</span></button>${off ? '' : `<div class="inv-lista">${corpo}</div>`}</section>`;
+  };
+  return ordem.map(k => { const xs = m.get(k), [nome, icone, cor] = info(k);
+    return grupo(como + ':' + (k || '-'), nome, icone, cor, xs.length, xs.reduce((s, x) => s + x.v, 0), xs.map(x => cardInv(x.i, x.v)).join('')); }).join('')
+    + (bens ? grupo(como + ':_bens', 'Bens da casa', 'sofa', '#B5B9C2', 1, S.bens.hoje || 0, cardBensInventaria()) : '');
+}
+
 function telaInvest() {
   const u = S.ui, d = S.d;
   if (!d.investimentos.length) {
@@ -1412,7 +1459,7 @@ function telaInvest() {
     u.banco ? (u.banco === '-' ? 'Sem banco' : (bancoDe(u.banco) || {}).nome || '') : 'Todos os bancos', u.gSemBens ? 'Sem bens' : '', u.gIR ? 'Sem o IR' : ''].filter(Boolean).join(' · ');
   // 1.115.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos apps"): o
   // Filtros num cartão (.card.alto-lista), como no Caixa
-  html += `<div class="card alto-lista">${filtrosHtml('invest', filVal, fil)}</div>`;
+  html += `<div class="card alto-lista">${filtrosHtml('invest', filVal, fil)}${agruparHtml('invest', INV_AGRUPAR, invAgrupar(), k => `data-a="inv-agrupar" data-v="${k}"`)}</div>`;
   if (u.filtro === 'terc' && nTerc && iaOn()) html += `<button class="btn out larga ia-saldos-btn" data-a="ia-saldos" data-v="${esc(u.pessoa || '')}">${ic('ia', 'ic-s')}Atualizar saldos${u.pessoa ? ' de ' + esc(u.pessoa) : ''} com IA</button>`;
   const l = listaFiltrada();
   const soma = l.reduce((s, x) => s + x.v, 0);
@@ -1420,9 +1467,12 @@ function telaInvest() {
   // os bens do InventarIA aparecem como um cartão só de leitura (o valor muda lá), nos seus e em Todos
   const q = semAcento(u.busca || '');
   const bensCard = bensOn() && !u.gSemBens && u.filtro !== 'terc' && !u.banco && !u.pessoa && (!q || ['bens da casa', 'inventaria'].some(t => t.includes(q)));
-  html += `<section class="card inv-sec" id="inv-carteira"><div class="rot">${rotIc('wallet')}<span class="rot-t">Carteira</span><b>${brl(soma + (bensCard ? S.bens.hoje || 0 : 0), 0)}</b></div>
+  const como = invAgrupar(), agrupa = como !== 'nenhum' && (l.length || bensCard);
+  // o Abrir tudo dos grupos, no título da Carteira, à direita (o PADROES.md: quando ele fecha só o que está dentro de um cartão)
+  html += `<section class="card inv-sec" id="inv-carteira"><div class="rot">${rotIc('wallet')}<span class="rot-t">Carteira</span><b>${brl(soma + (bensCard ? S.bens.hoje || 0 : 0), 0)}</b>${agrupa ? '<button type="button" class="dobrar-tudo dt-rot" data-cabecas="#inv-carteira .inv-grupo > .cx-grupo-h" data-escopo="#inv-carteira" hidden></button>' : ''}</div>
     <div class="resumo-lista"><span>${plural(l.length, 'investimento', 'investimentos')} · rende ≈ ${brl(mes, 0)}/mês</span><b>${brl(soma, 0)}</b></div>
-    ${l.length || bensCard ? `<div class="inv-lista">${l.map(x => cardInv(x.i, x.v)).join('')}${bensCard ? cardBensInventaria() : ''}</div>` : '<div class="vazio">Nenhum investimento com esse filtro.</div>'}</section>`;
+    ${!l.length && !bensCard ? '<div class="vazio">Nenhum investimento com esse filtro.</div>' : agrupa ? gruposCarteira(l, como, bensCard)
+    : `<div class="inv-lista">${l.map(x => cardInv(x.i, x.v)).join('')}${bensCard ? cardBensInventaria() : ''}</div>`}</section>`;
   const g = listaGraf();
   const sec = (id, icone, titulo, corpo) => `<section class="card inv-sec" id="inv-${id}"><div class="rot">${rotIc(icone)}<span class="rot-t">${titulo}</span></div>${corpo}</section>`;
   const aporte = sec('aporte', 'repeat', 'Aporte por mês', aporteInfo(escopoFiltro() === 'terc' ? 0 : aporteMensal()));
@@ -3008,37 +3058,22 @@ function montarVerHoras() {
 // 1.151.0 (o dono: "Onde é que está a parte da configuração onde eu… digo a qual contas a receber ele está vinculado?… Eu
 // preciso dizer que eu já recebi, que não. No caso da conta de luz… Eu quero também fazer a conta atrelada"; "É um processo
 // bem parecido com a parte do da conta de luz"): Configurações › Integrações › Salário por hora, logo depois da Conta de
-// luz e do mesmo jeito: a chave, o fixo (o salário), o valor da hora e a estimativa; embaixo, o que já deu e a previsão, e os
-// dois salários que vêm das horas, com o ✓ do Recebi (o mesmo do Caixa)
-function salarioDoMes(r, ym) {
-  if (!ativaEm(r, ym)) return null;
-  const x = S.d.lancamentos.find(l => l.recorrencia === r.id && l.competencia === ym);
-  if (x) return x.pulado ? null : Object.assign({ dc: dataCaixa(x) }, x);
-  return ocorrencia(r, ym);
-}
+// luz e do mesmo jeito: a chave, o fixo (o salário), o valor da hora e a estimativa
 function cardSalarioHora() {
   const c = horasCfg(), recs = recebimentosFixos();
   let corpo = linhaChave('hora_on', c.ligado, 'Atualizar o fixo pelas horas', 'O salário de cada mês fica com o valor das horas até ser recebido.');
   if (c.ligado) {
-    const v = c.fixo, e = estadoHoras();
+    const v = c.fixo;
     const fixo = recs.length ? `<div class="campo">${tituloLinha('repeat', 'Fixo (o salário)')}<select class="inp" id="hr-fixo" data-hora="fixo" aria-label="Fixo do salário" style="margin-top:8px">
         <option value=""${recs.some(r => r.id === v) ? '' : ' selected'}>Escolha</option>${recs.map(r => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.descricao || 'Recebimento')} · todo dia ${+r.dia || 1}</option>`).join('')}</select></div>`
       : `<p class="nota">Cadastre o salário como um recebimento fixo, em Caixa › Fixos, para escolher aqui.</p>`;
     corpo += subOpcoes(`${fixo}<div class="hr-2"><div class="campo">${tituloLinha('wallet', 'Valor da hora')}<div class="pref" style="margin-top:8px"><span>R$</span><input id="hr-valor" data-hora="valor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${c.valor ? NF2.format(c.valor) : ''}" aria-label="Valor da hora"></div></div>
         <div class="campo">${tituloLinha('calendar', 'Estimativa')}<div class="pref" style="margin-top:8px"><input id="hr-mes" data-hora="mes" inputmode="decimal" autocomplete="off" placeholder="${HORAS_EST}" value="${fmtH(c.estimativa)}" aria-label="Estimativa de horas do mês"><span>h</span></div></div></div>`);
-    if (e.pronto) {
-      const r = fixoHoras(S.d, c), nm = nomeMesH(e.mes);
-      const sals = [[e.mes, e.anterior.mes], [e.para, e.mes]].map(([ym, mh]) => [salarioDoMes(r, ym), mh]).filter(([l]) => l);
-      corpo += `<div class="en-conta" id="hr-conta"><div><span>Horas de ${nm}</span><b id="hr-atual">${brl(e.atual)}</b><small>${fmtH(e.horas)} h lançadas</small></div>
-          <div><span>${e.fonte === 'media' ? 'Previsão do mês' : 'Pela estimativa'}</span><b id="hr-proj">${brl(e.projetado)}</b><small>${fmtH(e.previsao)} h</small></div></div>
-        <p class="comp-ex">${ic('info', 'ic-s')}<span>As horas de um mês viram o salário do mês seguinte: as de ${nm} entram em <b>${diaMes(e.entra)}</b>. Antes de lançar, vale a estimativa: ${brl(round2(c.estimativa * c.valor), 0)}.</span></p>
-        ${sals.length ? `<div class="campo hr-sals" id="hr-sals">${tituloLinha('check', 'Recebido?')}
-          ${sals.map(([l, mh]) => `<p class="hr-sal-k">Horas de ${nomeMesH(mh)}</p>${linhaLanc(l, false, { data: true })}`).join('')}
-          ${sals.some(([l]) => !l.pago) ? `<p class="nota">Quando o salário entrar, toque no ✓. Recebido, o valor não muda mais.</p>` : ''}</div>` : ''}`;
-    }
+    // 1.157.0 (o dono, com o print das horas e do Recebido? nas Configurações: "nao faz sentido aparecer isso na config, config
+    // serve somente para configurar mesmo"): as horas do mês, a previsão e o Recebido? ficam no Agora e no Caixa
   }
   return `<section class="card" id="salario-hora">${maisCab('clock', 'Salário por hora')}
-    ${maisLead('As horas que você lança viram o valor de um recebimento fixo: o que já deu e a previsão do mês.')}
+    ${maisLead('As horas que você lança viram o valor de um recebimento fixo.')}
     ${corpo}</section>`;
 }
 function salvarCampoHora(el) {
@@ -3501,14 +3536,17 @@ function abrirCategoria(id, tipo) {
   FC.erro = '';
   abrirFolha(() => {
     const n = FC.id ? S.d.lancamentos.filter(l => l.categoria === FC.id).length + S.d.recorrencias.filter(r => r.categoria === FC.id).length : 0;
+    const fixa = FC.id === SALARIO;
     return {
       titulo: FC.id ? 'Editar categoria' : 'Nova categoria',
       // 1.142.0 (o dono: "nome acima, tipo embaixo")
-      corpo: `<div class="campo"><label for="cat-nome">Nome</label><textarea id="cat-nome" rows="1" class="inp grow${FC.erro ? ' erro' : ''}" data-fc="nome" aria-required="true" placeholder="${FC.tipo === 'despesa' ? 'Ex.: Farmácia, Viagens' : 'Ex.: Aluguel recebido'}" autocomplete="off">${esc(FC.nome)}</textarea>${FC.erro ? `<div class="msg-erro">${FC.erro}</div>` : ''}</div>
+      corpo: `${fixa ? `<div class="campo"><label for="cat-nome">Nome</label><div class="pref travado"><input id="cat-nome" readonly aria-readonly="true" value="Salário">${ic('lock', 'ic-s')}</div>
+          <div class="ajuda">${ic('info', 'ic-s')}Categoria fixa: os Descontos na fonte valem só nela. Muda só a cor.</div></div>`
+        : `<div class="campo"><label for="cat-nome">Nome</label><textarea id="cat-nome" rows="1" class="inp grow${FC.erro ? ' erro' : ''}" data-fc="nome" aria-required="true" placeholder="${FC.tipo === 'despesa' ? 'Ex.: Farmácia, Viagens' : 'Ex.: Aluguel recebido'}" autocomplete="off">${esc(FC.nome)}</textarea>${FC.erro ? `<div class="msg-erro">${FC.erro}</div>` : ''}</div>`}
         ${FC.id ? '' : `<div class="campo"><div class="lbl">Tipo</div><div class="seg" style="margin:0"><button class="${FC.tipo === 'despesa' ? 'on' : ''}" data-a="cat-tipo" data-v="despesa">${ic('minus')}Gasto</button><button class="${FC.tipo === 'receita' ? 'on' : ''}" data-a="cat-tipo" data-v="receita">${ic('plus')}Recebimento</button></div></div>`}
         <div class="campo dobra-c" data-dobra="cat-cor"><div class="lbl">Cor<span class="fl-val cor-val" style="--c:${FC.cor}" aria-hidden="true"></span></div><div class="cores p">${PALETA.map(cr => `<button class="cor${corNaPaleta(FC.cor) === cr ? ' on' : ''}" style="--c:${cr}" data-a="cat-cor" data-v="${cr}" aria-label="Cor ${nomeCor(cr)}">${corNaPaleta(FC.cor) === cr ? ic('check', 'ic-s') : ''}</button>`).join('')}</div></div>
         ${n ? `<p style="color:var(--muted);margin:0">${plural(n, 'lançamento usa', 'lançamentos usam')} esta categoria.</p>` : ''}`,
-      pe: `${FC.id ? lixeiraPe('cat-excluir') : ''}<button class="btn pri" data-a="cat-salvar">${FC.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
+      pe: `${FC.id && !fixa ? lixeiraPe('cat-excluir') : ''}<button class="btn pri" data-a="cat-salvar">${FC.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
     };
   });
 }
@@ -4406,7 +4444,8 @@ function prepararRevisaoCaixa() {
     it.noCartao = it.tipo === 'despesa' && !!contaDe(it.conta)?.cartao && (ci ? it.cartao === true : s.cartao && it.cartao !== false);
     if (!it.categoria || it.categoria === 'c-outros-receb' || it.categoria === 'c-outros-gastos') it.categoria = categoriaAprendida(it.tipo, it.descricao) || it.categoria;  // 1.98.0
     if (!it.categoria) it.categoria = it.tipo === 'receita' ? 'c-outros-receb' : 'c-outros-gastos';
-    if (!S.d.categorias.some(c => c.id === it.categoria)) it.categoria = S.d.categorias.find(c => c.tipo === it.tipo)?.id || '';
+    // 1.157.0: o Salário (fixo, sempre lá) não é a sobra de um recebimento que a IA não soube dizer
+    if (!S.d.categorias.some(c => c.id === it.categoria)) it.categoria = S.d.categorias.find(c => c.tipo === it.tipo && c.id !== SALARIO)?.id || '';
     const dup = S.d.lancamentos.some(l => l.tipo === it.tipo && Math.abs((+l.valor || 0) - it.valor) < 0.01 &&
       Math.abs(diasEntre(pData(l.data) || hoje(), pData(it.data) || hoje())) <= 2 && semAcento(l.descricao).slice(0, 4) === semAcento(it.descricao).slice(0, 4));
     it.dup = dup;
@@ -4944,6 +4983,8 @@ function descValTxt(f) {
 }
 function secaoDescontos(f) {
   if (f.tipo !== 'receita' || f.repete === 'parcelado' || f.ajuste) return '';
+  // 1.157.0 (o dono: "descontos na fonte deve valer somente para categoria Salário"): os de antes, em outra, continuam à vista
+  if (f.categoria !== SALARIO && !f.descontos.length) return '';
   const lig = ligadosDoForm(f), vazio = !f.descontos.length && !lig.length;
   const l = lfComo(f);
   let h = `<div class="campo dobra-c desc-sec" data-dobra="lf-descontos"${vazio ? ' data-fechado' : ''}>
@@ -5077,12 +5118,15 @@ function blocoDescontos(l, ligados = []) {
 function cardCategorias() {
   const grupo = tipo => S.d.categorias.filter(c => c.tipo === tipo).map(c =>
     `<button class="chip" data-a="categoria" data-id="${esc(c.id)}" style="--c:${corOk(c.cor) || '#B5B9C2'}"><span class="bol"></span>${esc(c.nome)}</button>`).join('');
-  return `<section class="card" id="categorias">${maisCab('layers', 'Categorias')}
-    ${maisLead('Toque numa categoria para mudar o nome ou a cor.')}
-    <h3>Gastos</h3><div class="chips">${grupo('despesa')}</div>
-    <h3>Recebimentos</h3><div class="chips" style="margin:0">${grupo('receita')}</div>
-    ${'' /* 1.110.0 (o PADROES.md, «Nova coisa no fim da lista»): a Nova categoria no fim, como a Nova lista do ResolvIA */}
-    <button class="btn nova larga" data-a="categoria-nova" data-v="despesa" style="margin-top:14px">${ic('plus')}Nova categoria</button></section>`;
+  // 1.157.0 (o dono: "CATEGORIAS DEVE estar em aba exclusiva, o nova categoria pode sumir pq o botão adicionar lá em cima já
+  // deve fazer isto"): a tela Categorias, os gastos e os recebimentos em cartões separados (como os Fixos); a Nova categoria
+  // só sem nenhuma (o PADROES.md, «Nova coisa no fim da lista»)
+  const card = (id, tipo, ic_, titulo, lead) => {
+    const n = S.d.categorias.filter(c => c.tipo === tipo).length;
+    return `<section class="card" id="${id}">${maisCab(ic_, titulo, n ? String(n) : '')}${lead ? maisLead(lead) : ''}
+      ${n ? `<div class="chips" style="margin:0">${grupo(tipo)}</div>` : `<button class="btn nova larga" data-a="categoria-nova" data-v="${tipo}">${ic('plus')}Nova categoria</button>`}</section>`;
+  };
+  return card('categorias', 'despesa', 'trendDown', 'Gastos', 'Toque numa categoria para mudar o nome ou a cor.') + card('categorias-rec', 'receita', 'trend', 'Recebimentos', '');
 }
 // só os que ainda vão acontecer (um fixo parado some da lista; o que ele já lançou continua no caixa)
 function fixosAtivos() {
@@ -5105,12 +5149,16 @@ function cardFixos() {
   const mensais = ativos.filter(r => r.freq !== 'anual'), anuais = ativos.filter(r => r.freq === 'anual');
   const rec = mensais.filter(r => r.tipo === 'receita'), des = mensais.filter(r => r.tipo !== 'receita');
   const soma = l => l.reduce((s, r) => s + valorFixo(r), 0);
-  return `<section class="card" id="fixos">${maisCab('repeat', 'Fixos', brl(soma(rec) - soma(des), 0) + ' por mês')}
-    ${maisLead('Entram sozinhos nos próximos meses. Toque para mudar ou parar.')}
-    ${rec.length ? `<h3>Recebimentos · ${brl(soma(rec), 0)}</h3>${rec.map(linha).join('')}` : ''}
-    ${des.length ? `<h3 style="margin-top:14px">Gastos · ${brl(soma(des), 0)}</h3>${des.map(linha).join('')}` : ''}
-    ${anuais.length ? `<h3 style="margin-top:14px">Uma vez por ano</h3>${anuais.map(linha).join('')}` : ''}
-    ${recolhido('fixos-encerrados', 'Encerrados', encerrados.length, encerrados.map(linha).join(''))}</section>`;
+  // 1.157.0 (o dono, com o print dos Fixos: "separar recebimentos e gastos em cards diferentes"): um cartão para cada; os de
+  // uma vez por ano no cartão deles, e os encerrados no fim do último, recolhidos
+  const cartoes = [];
+  if (rec.length) cartoes.push(['fixos-rec', 'trend', 'Recebimentos', brl(soma(rec), 0) + ' por mês', rec]);
+  if (des.length) cartoes.push(['fixos', 'trendDown', 'Gastos', brl(soma(des), 0) + ' por mês', des]);
+  if (anuais.length) cartoes.push(['fixos-ano', 'calendar', 'Uma vez por ano', '', anuais]);
+  if (!cartoes.length) cartoes.push(['fixos', 'repeat', 'Fixos', '', []]);
+  return cartoes.map(([id, i, t, meta, l], k) => `<section class="card" id="${id}">${maisCab(i, t, meta)}
+    ${k === 0 ? maisLead('Entram sozinhos nos próximos meses. Toque para mudar ou parar.') : ''}${l.map(linha).join('')}
+    ${k === cartoes.length - 1 ? recolhido('fixos-encerrados', 'Encerrados', encerrados.length, encerrados.map(linha).join('')) : ''}</section>`).join('');
 }
 function cardIA() {
   const on = iaOn();
@@ -5820,7 +5868,7 @@ function salvarBanco() {
 // Mais abre um menu: cada função tem a sua linha e a sua tela (Bancos, Caixa, Invest), o Relatório de patrimônio abre
 // direto, depois Configurações, com as abas Integrações, Dados, Aparência e Opções, e Sobre por último.
 // A tela aberta fica em S.ui.maisTela ('' é o menu); a aba de Configurações, em S.ui.maisAba.
-const MAIS_TELAS = { bancos: 'Bancos', caixa: 'Fixos e categorias', invest: 'Invest', beneficios: 'Benefícios', relatorio: 'Relatório', config: 'Configurações', sobre: 'Sobre' };
+const MAIS_TELAS = { bancos: 'Bancos', caixa: 'Fixos', categorias: 'Categorias', invest: 'Invest', beneficios: 'Benefícios', relatorio: 'Relatório', config: 'Configurações', sobre: 'Sobre' };
 const CONFIG_ABAS = [
   ['integracoes', 'Integrações', 'blocks'], ['dados', 'Dados', 'archive'], ['aparencia', 'Aparência', 'palette'], ['opcoes', 'Opções', 'toggle-right'],
 ];
@@ -5830,7 +5878,10 @@ const iaOn = () => S.d.ajustes.ia !== false;
 // cabeçalho de seção: o ícone num quadradinho no tom da cor do app e o título grande
 // the header of a card: an icon tile (like the CronologIA and the ResolvIA), the title and, on the right, a number
 const rotIc = (icone, tom = '') => `<span class="rot-ic ${tom}" aria-hidden="true">${ic(icone)}</span>`;
-const maisCab = (icone, titulo, aside = '') => `<div class="mais-head"><span class="mais-ic" aria-hidden="true">${ic(icone)}</span><h2>${titulo}</h2>${aside ? `<b class="mais-aside">${aside}</b>` : ''}</div>`;
+const maisCab = (icone, titulo, aside = '', extra = '') => `<div class="mais-head"><span class="mais-ic" aria-hidden="true">${ic(icone)}</span><h2>${titulo}</h2>${aside ? `<b class="mais-aside">${aside}</b>` : ''}${extra}</div>`;
+// 1.157.0 (o dono: "o abrir tudo daqui também deve ficar no titulo na direita… padrão que vale para todos os apps que já tem o
+// abrir tudo dentro de um card"): o Abrir tudo do que está dentro de um cartão vai no título dele, à direita, antes da seta
+const dobrarRot = (cabecas, escopo) => `<button type="button" class="dobrar-tudo dt-rot" data-cabecas="${cabecas}" data-escopo="${escopo}" data-min="1" hidden></button>`;
 const maisLead = t => `<p class="painel-lead">${t}</p>`;
 const chave = (k, on, rotulo, acao = 'ajuste') => `<button class="sw${on ? ' on' : ''}" data-a="${acao}" data-k="${k}" role="switch" aria-checked="${on}" aria-label="${esc(rotulo)}"></button>`;
 const DESLIGADAS_PADRAO = new Set(['dicas_aviso', 'email', 'email_aviso', 'correria', 'op_aviso', 'hora_on']);
@@ -5905,8 +5956,11 @@ function telaMais() {
     corpo = `<div class="mais-painel">${maisBancos()}</div>`;
   } else if (tela === 'caixa') {
     const n = fixosAtivos().length;
-    status = ['', `${n ? plural(n, 'fixo', 'fixos') : 'Nenhum fixo ainda'} · ${plural(d.categorias.length, 'categoria', 'categorias')}`];
+    status = ['', n ? plural(n, 'fixo', 'fixos') : 'Nenhum fixo ainda'];
     corpo = `<div class="mais-painel">${maisCaixa()}</div>`;
+  } else if (tela === 'categorias') {  // 1.157.0 (o dono: "CATEGORIAS DEVE estar em aba exclusiva")
+    status = ['', plural(d.categorias.length, 'categoria', 'categorias')];
+    corpo = `<div class="mais-painel">${cardCategorias()}</div>`;
   } else if (tela === 'invest') {
     status = syncInfo();
     corpo = `<div class="mais-painel">${maisInvest()}</div>`;
@@ -5940,7 +5994,7 @@ function telaMais() {
     '<button type="button" class="dobrar-tudo" data-cabecas=".card > .mais-head" data-escopo=".mais-painel" hidden></button>') + corpo;
   return `${cabecalho(MAIS_TELAS[tela], '', status, true)}${corpo}`;
 }
-const BUSCA_MAIS = { bancos: 'Procurar nos bancos', caixa: 'Procurar nos fixos e categorias', invest: 'Procurar nos índices, oportunidades e dicas', beneficios: 'Procurar nos benefícios' };
+const BUSCA_MAIS = { bancos: 'Procurar nos bancos', caixa: 'Procurar nos fixos', categorias: 'Procurar nas categorias', invest: 'Procurar nos índices, oportunidades e dicas', beneficios: 'Procurar nos benefícios' };
 // o que a busca de uma tela do Mais esconde: a linha que não casa; o grupo e o cartão sem nenhuma (o título do cartão casando,
 // o cartão fica inteiro)
 const LINHAS_BUSCA = '.banco-row, .ben-row, .idx-row, .ass-row, .op, .bens-tx, .chip[data-a="categoria"], .chip[data-a="banco-sug"], .linha-sw';
@@ -5963,7 +6017,9 @@ function menuMais() {
   const linhas = [
     ['bancos', 'bank', 'Bancos', 'Quem tem conta e os cartões.'],
     // 1.145.0 (o dono, com o Caixa da barra lateral e o do Mais: "o caixa está duplicado ali"): os ajustes do Caixa têm o nome deles
-    ['caixa', 'repeat', 'Fixos e categorias', 'Os gastos e recebimentos de todo mês e as categorias.'],
+    // 1.157.0 (o dono, com o print de Fixos e categorias: "aqui vai virar só fixos"; "CATEGORIAS DEVE estar em aba exclusiva")
+    ['caixa', 'repeat', 'Fixos', 'Os gastos e recebimentos de todo mês.'],
+    ['categorias', 'layers', 'Categorias', 'O nome e a cor de cada categoria.'],
     ['invest', 'trend', 'Invest', 'Índices de mercado, oportunidades e dicas de economia.'],
     ['beneficios', 'gift', 'Benefícios', 'Salas VIP, créditos e vantagens dos seus planos e cartões.'],
     ['relatorio', 'file', 'Relatório', 'Patrimônio, benefícios e oportunidades, em PDF.'],
@@ -6028,9 +6084,8 @@ function maisBancos() {
 
 /* --------- Caixa: fixos, categorias e dicas */
 function maisCaixa() {
-  const fixos = cardFixos();
-  return (fixos || `<section class="card" id="fixos">${maisCab('repeat', 'Fixos')}${maisLead('Ao lançar, escolha Repetir: Todo mês ou Todo ano.')}
-    <button class="btn out" data-a="lanc-novo" data-v="despesa">${ic('plus')}Lançar um fixo</button></section>`) + cardCategorias();
+  return cardFixos() || `<section class="card" id="fixos">${maisCab('repeat', 'Fixos')}${maisLead('Ao lançar, escolha Repetir: Todo mês ou Todo ano.')}
+    <button class="btn nova larga" data-a="fixo-novo">${ic('plus')}Novo fixo</button></section>`;
 }
 
 /* --------- Invest: índices de mercado */
@@ -6195,13 +6250,12 @@ function cardOportunidades() {
   const O = S.oport;
   if (O === undefined) carregarOport();
   const ops = O ? [...(O.titulos || []), ...(iaOn() ? O.ofertas || [] : [])] : [];
-  let h = `<section class="card" id="oportunidades">${maisCab('target', 'Oportunidades')}
+  let h = `<section class="card" id="oportunidades">${maisCab('target', 'Oportunidades', '', dobrarRot('.op-grupo .op-grupo-h', '#oportunidades'))}
     ${maisLead(`Taxas de hoje do ${site('https://www.tesourodireto.com.br/', 'Tesouro Direto')}${iaOn() ? ' e dos seus bancos' : ''}, perto do seu alvo e dos seus investimentos. Sem alvo, vale o que render mais que os seus.`)}
     <label class="op-sim"><span>Simular com</span><span class="pref mini larga"><span>R$</span><input data-op-simular inputmode="decimal" value="${NF0.format(+S.d.ajustes.op_simular || 10000)}" aria-label="Valor da simulação, em reais"></span></label>`;
   let escondidas = 0;
-  // os grupos fecham pelo título, e o Abrir tudo e o Fechar tudo no fim da linha fina, à direita (o aparelho lembra)
+  // os grupos fecham pelo título, e o Abrir tudo e o Fechar tudo no título do cartão (o aparelho lembra)
   const fechados = new Set(store.get('op-grupos', []));
-  h += '<div class="dobrar-linha op-dobrar"><button type="button" class="dobrar-tudo" data-cabecas=".op-grupo .op-grupo-h" data-escopo="#oportunidades" data-min="1" hidden></button></div>';
   for (const [g, nome] of GRUPOS_OP) {
     const lista = ops.map(x => [x, equivalente(x)]).filter(([, e]) => e && e.grupo === g).sort((a, b) => b[1].valor - a[1].valor || a[0].nome.localeCompare(b[0].nome)).map(([x]) => x);
     const off = fechados.has(g), mostrar = off ? [] : OP_TODAS ? lista : lista.slice(0, 3);
@@ -6445,10 +6499,9 @@ function maisBeneficios() {
   // os vencidos e os de um fixo que acabou ou de uma conta que saiu: no fim, recolhidos (as milhas ficam sempre em cima)
   const encerrado = b => !ehMilhas(b) && (cicloBeneficio(b).vencido || (!!b.origem && !origemBeneficio(b).ativa));
   const M = S.d.beneficios.filter(ehMilhas), L = S.d.beneficios.filter(b => !ehMilhas(b) && !encerrado(b)), fora = S.d.beneficios.filter(encerrado);
-  let h = `<section class="card" id="beneficios">${maisCab('gift', 'Benefícios')}${maisLead('O que você ganha por pagar um plano ou ter um cartão: salas VIP, créditos, vantagens e milhas. Toque em Usei para descontar.')}`;
+  let h = `<section class="card" id="beneficios">${maisCab('gift', 'Benefícios', '', L.length || M.length ? dobrarRot('#beneficios > .ben-grupo > .ben-grupo-cab', '#beneficios') : '')}${maisLead('O que você ganha por pagar um plano ou ter um cartão: salas VIP, créditos, vantagens e milhas. Toque em Usei para descontar.')}`;
   if (!L.length && !M.length) h += `<p class="vazio">${fora.length ? 'Nenhum benefício valendo.' : 'Nenhum benefício ainda.'}</p>`;
-  // 1.143.1 (o dono: "opção de abrir e fechar tudo aqui"): os grupos de dentro do cartão, como nas Oportunidades (op-dobrar)
-  else h += '<div class="dobrar-linha op-dobrar ben-dobrar"><button type="button" class="dobrar-tudo" data-cabecas="#beneficios > .ben-grupo > .ben-grupo-cab" data-escopo="#beneficios" data-min="1" hidden></button></div>';
+  // 1.143.1 (o dono: "opção de abrir e fechar tudo aqui"): os grupos de dentro do cartão, com o Abrir tudo no título (1.157.0)
   // 1.74.3: cada grupo (as milhas, cada conta ou fixo) fecha num toque no cabeçalho; fechado, quantos ao lado
   if (M.length) h += `<div class="ben-grupo dobra-c" data-dobra="ben-g:milhas"><div class="ben-grupo-cab">${ic('plane', 'ic-s')}<b>Milhas</b><span class="fl-val">${M.length}</span></div>${caixaBen(M.map(linhaMilhas).join(''))}</div>`;
   // por origem (o fixo, a conta), com o aviso quando o fixo acabou ou a conta saiu
@@ -6682,7 +6735,7 @@ function fixosBen(atual) {
 }
 function selectFixos(atual, acao, nome) {
   const o = fixosBen(atual);
-  if (!o.length) return '<p class="ajuda" style="margin:0">Sem fixos de gasto. Cadastre em Mais › Fixos e categorias.</p>';
+  if (!o.length) return '<p class="ajuda" style="margin:0">Sem fixos de gasto. Cadastre em Mais › Fixos.</p>';
   return `<select class="inp" id="${acao}" data-origem-sel="${acao}" aria-label="${esc(nome)}"><option value="">Escolha</option>${o.map(([v, t]) => `<option value="${esc(v)}"${v === atual ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
 }
 // De onde vem: primeiro Nenhum, Conta ou Fixo, e embaixo a escolha (o modo fica na janela enquanto nada foi escolhido)
@@ -8221,7 +8274,7 @@ const ABAS = [
 ];
 function rotuloNovo(n) {
   const t = S.ui.tab === 'mais' && S.ui.maisTela;
-  return t === 'bancos' ? 'Novo banco' : t === 'beneficios' ? 'Novo benefício' : t === 'caixa' ? 'Novo fixo' : n;
+  return t === 'bancos' ? 'Novo banco' : t === 'beneficios' ? 'Novo benefício' : t === 'caixa' ? 'Novo fixo' : t === 'categorias' ? 'Nova categoria' : n;
 }
 function pintarNav() {
   $('#nav .in').innerHTML = ABAS.map(([k, n, i]) => k === 'add'
@@ -8247,10 +8300,10 @@ function pintarLado() {
   // 1.113.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
   const noRel = tab === 'mais' && maisTela() === 'relatorio';
   const link = (k, n, i, extra = '') => `<button class="side-link" data-a="tab" data-v="${k}" data-caminho="/${k === 'inicio' ? 'agora' : k}"${tab === k && !(k === 'investimentos' && itemAberto) && !(k === 'mais' && noRel) ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${extra}</button>`;
-  const nAtr = temCaixa() ? memo('nAtr', () => { avisosCaixa(hoje()); return S.nAtrasadas || 0; }) : 0;
   let h = `<button type="button" class="side-brand marca" data-a="tab" data-v="inicio" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${iconeApp()}Gerenc<span>IA</span></button><nav class="side-nav" aria-label="Seções">
     ${link('inicio', 'Agora', 'clock')}
-    ${/* 1.127.1 (o dono: "eliminar o Buscar do gerencia… pq ele nada mais abre do que os investimentos"): sem o Buscar; a tecla / continua */ ''}    ${link('caixa', 'Caixa', 'fluxo', nAtr ? `<span class="side-badge" title="${plural(nAtr, 'conta atrasada', 'contas atrasadas')}">${nAtr}</span>` : '')}
+    ${/* 1.127.1 (o dono: "eliminar o Buscar do gerencia… pq ele nada mais abre do que os investimentos"): sem o Buscar; a tecla / continua */ ''}
+    ${/* 1.157.0 (o dono, com o print do Caixa na barra lateral: "tira esse cara em vermelho ali"): sem o número das atrasadas */ ''}    ${link('caixa', 'Caixa', 'fluxo')}
     ${link('investimentos', 'Investimentos', 'wallet')}
     ${/* 1.120.0 (o PADROES.md, «Tela grande»: o Relatório na barra lateral; o Mais não repete) */ ''}<button class="side-link" data-a="mais-tela" data-v="relatorio" data-caminho="/relatorio"${noRel ? ' aria-current="page"' : ''}>${ic('file')}<span>Relatório</span></button>
     ${/* 1.145.0: o Relatório de oportunidades e benefícios é uma aba do Relatório (sem a linha Oportunidades) */ ''}
@@ -8557,7 +8610,7 @@ function marcarTela() {
   } catch (e) { /* ok */ }
 }
 // um atalho para um quadro de Mais (Índices, Dicas...) abre a tela (e a aba de Configurações) onde ele está
-const MAIS_ANCORA = { indices: ['invest'], oportunidades: ['invest'], 'op-oport': ['config', 'opcoes'], 'perda-bens': ['config', 'opcoes'], dicas: ['invest'], fixos: ['caixa'], ia: ['config', 'integracoes'], bens: ['config', 'integracoes'] };
+const MAIS_ANCORA = { indices: ['invest'], oportunidades: ['invest'], 'op-oport': ['config', 'opcoes'], 'perda-bens': ['config', 'opcoes'], dicas: ['invest'], fixos: ['caixa'], categorias: ['categorias'], ia: ['config', 'integracoes'], bens: ['config', 'integracoes'] };
 function irPara(tab, ancora, tela = '') {
   if (tela === 'relob') { S.ui.relAba = 'ob'; tela = 'relatorio'; }  // 1.145.0: a aba Benefícios e oportunidades do Relatório
   const de = S.ui.tab, antes = maisTela();
@@ -8597,7 +8650,9 @@ document.addEventListener('click', ev => {
     case 'dc': case 'dc-cal': case 'dc-mes': case 'dc-meses': case 'dc-ir': dcAcao(a, id, v || ''); break;
     case 'novo':
       // 1.108.0 (PADROES.md: "o Adicionar do meio sabe onde está"): em Mais › Bancos, um banco; em Mais › Benefícios, um benefício
+      // 1.157.0 (o dono: "o nova categoria pode sumir pq o botão adicionar lá em cima já deve fazer isto"): em Categorias, uma
       if (S.ui.tab === 'mais' && S.ui.maisTela === 'bancos') abrirBanco(null);
+      else if (S.ui.tab === 'mais' && S.ui.maisTela === 'categorias') abrirCategoria(null, 'despesa');
       else if (S.ui.tab === 'mais' && S.ui.maisTela === 'beneficios') abrirBeneficio(null);
       else if (S.ui.tab === 'mais' && S.ui.maisTela === 'caixa') abrirLancamento(null, { tipo: 'despesa', repete: 'mensal' });
       // 1.115.0 (o dono: "se eu clico em adicionar dentro da lista de compras ele deve já sugerir por padrão… vale para todos
@@ -8655,6 +8710,8 @@ document.addEventListener('click', ev => {
     }
     case 'cx-filtro': S.ui.cxFiltro = v; salvarUI(); render(); break;
     case 'cx-agrupar': store.set('agrupar', { ...store.get('agrupar', {}), caixa: v }); render(); break;
+    case 'inv-agrupar': store.set('agrupar', { ...store.get('agrupar', {}), invest: v }); render(); break;
+    case 'inv-grupo': { const f = new Set(store.get('inv-grupos', [])); f.has(v) ? f.delete(v) : f.add(v); store.set('inv-grupos', [...f]); render(); break; }
     case 'agrupar-dobra': { const f = store.get('agrupar-fechado', {}); f[v] = !f[v]; store.set('agrupar-fechado', f); render(); break; }
     case 'filtros-dobra': { const f = store.get('filtros-fechado', {}); f[v] = !f[v]; store.set('filtros-fechado', f); render(); break; }
     case 'cx-grupo': { const f = new Set(store.get('cx-grupos', [])); f.has(v) ? f.delete(v) : f.add(v); store.set('cx-grupos', [...f]); render(); break; }
@@ -8711,7 +8768,7 @@ document.addEventListener('click', ev => {
     case 'cat-tipo': FC.tipo = v; pintarFolha(); break;
     case 'cat-cor': FC.cor = v; pintarFolha(); break;
     case 'cat-salvar': {
-      const nome = (FC.nome || '').trim();
+      const nome = FC.id === SALARIO ? 'Salário' : (FC.nome || '').trim();
       if (!nome) { FC.erro = 'Dê um nome.'; pintarFolha(); break; }
       const c = { id: FC.id || 'c-' + uid(), nome, tipo: FC.tipo, cor: FC.cor };
       persistir(d => { const k = d.categorias.findIndex(x => x.id === c.id); if (k >= 0) d.categorias[k] = c; else d.categorias.push(c); }, FC.id ? 'Categoria salva' : 'Categoria criada')
@@ -8720,6 +8777,7 @@ document.addEventListener('click', ev => {
     }
     case 'cat-excluir': {
       const alvo = FC.id;
+      if (alvo === SALARIO) break;  // 1.157.0: o Salário é fixo
       confirmar({ titulo: 'Apagar categoria?', texto: 'Os lançamentos dela ficam sem categoria.', botao: 'Apagar', perigo: true,
         acao: () => persistir(d => { d.categorias = d.categorias.filter(c => c.id !== alvo); for (const l of [...d.lancamentos, ...d.recorrencias]) if (l.categoria === alvo) l.categoria = ''; }, 'Categoria apagada', true) });
       break;

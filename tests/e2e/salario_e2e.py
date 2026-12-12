@@ -65,6 +65,7 @@ with sync_playwright() as p:
     pg.click('[data-a="lf-tipo"][data-v="receita"]'); pg.wait_for_timeout(300)
     pg.fill('#lf-desc','Cooperativa')
     pg.click('[data-a="lf-set"][data-k="repete"][data-v="mensal"]'); pg.wait_for_timeout(200)
+    pg.click('.folha [data-a="lf-set"][data-k="categoria"][data-v="c-salario"]'); pg.wait_for_timeout(300)  # 1.157.0: os descontos só no Salário
     if pg.locator('.desc-sec.shut').count(): pg.click('.desc-sec.shut > .lbl'); pg.wait_for_timeout(300)  # 1.148.0: vazio, começa fechado
     with pg.expect_file_chooser() as fc: pg.click('[data-a="lf-ler-recibo"]')
     fc.value.set_files(f'{SP}/recibo-teste.pdf'); pg.wait_for_timeout(2500)

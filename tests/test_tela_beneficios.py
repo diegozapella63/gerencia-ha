@@ -79,14 +79,15 @@ class TestLista(TelaBen):
         sem nenhum benefício, não aparece. E o texto de cima na largura do cartão (o dono: "pq esse corte inútil do texto")."""
         self.addCleanup(lambda: self.js("(localStorage.removeItem('gerencia.campos'), T.CAMPOS_F = null, true)"))
         self.abrir_ben([VIP, CREDITO, SEGURO])
-        b = "#beneficios > .dobrar-linha .dobrar-tudo"
+        # 1.157.0: no título do cartão, à direita (numa tela estreita, só o ícone: o nome no aria-label)
+        b = "#beneficios > .mais-head > .dobrar-tudo.dt-rot"
         self.pg.wait_for_selector(b + ":not([hidden])")
-        self.assertEqual(self.texto(b).strip(), "Fechar tudo")
+        self.assertEqual(self.pg.get_attribute(b, "aria-label"), "Fechar tudo")
         self.assertEqual(self.js("getComputedStyle(document.querySelector('#beneficios .painel-lead')).maxWidth"), "none")
         self.clicar(b)
         self.assertEqual(self.conta("#beneficios > .ben-grupo.shut"), 2)
         self.assertEqual(self.conta("#beneficios .ben-row:visible"), 0)
-        self.pg.wait_for_function("document.querySelector('#beneficios > .dobrar-linha .dobrar-tudo').textContent.includes('Abrir tudo')")
+        self.pg.wait_for_function("document.querySelector('#beneficios .dt-rot').getAttribute('aria-label') === 'Abrir tudo'")
         self.clicar(b)
         self.assertEqual(self.conta("#beneficios > .ben-grupo.shut"), 0)
         self.assertEqual(self.conta("#beneficios .ben-row:visible"), 3)

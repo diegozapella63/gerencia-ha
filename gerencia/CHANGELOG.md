@@ -1,5 +1,16 @@
 # Mudanças
 
+## 1.157.0
+
+- **Mais › Fixos**: a tela fica só com os fixos. Os recebimentos e os gastos ficam em cartões separados, cada um com o total por mês, e os de uma vez por ano no cartão deles.
+- **Mais › Categorias**: as categorias ganharam uma tela só delas, com os gastos e os recebimentos em cartões separados. O **+** de baixo (ou o Adicionar do alto) cria uma nova.
+- **Salário**: a categoria Salário é fixa. Não sai nem muda de nome, só de cor. Os **Descontos na fonte** aparecem só num recebimento desta categoria. Um recebimento lido pela IA sem categoria não cai no Salário.
+- **Carteira**: o **Agrupar por** separa os investimentos por **Banco**, por **Quem é** ou por **Vencimento** (Venceu, Este mês, Mês que vem e os outros), com quantos e a soma de cada grupo. Cada grupo fecha num toque.
+- **Abrir tudo**: aparece sempre que há algo que fecha, mesmo um só, como o cartão de **Mais › Bancos**. Nas Oportunidades, nos Benefícios e na Carteira, ele fica no título do cartão, à direita.
+- **Agora**: no cartão do Caixa, o **Gasto previsto** e o **Saldo hoje** ficam juntos, sem o espaço sobrando; no computador, um ao lado do outro.
+- **Barra lateral**: saiu o número vermelho do Caixa.
+- **Salário por hora**: o cartão das Integrações fica só com as configurações. O salário recebido se marca no Caixa, como qualquer recebimento.
+
 ## 1.156.0
 
 - **Agora**: o resumo do alto fica num cartão **Resumo**, que fecha e abre. No computador, as Horas e o Fim do mês ficam lado a lado, e os Avisos vêm por último, em duas colunas.

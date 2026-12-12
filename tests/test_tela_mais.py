@@ -203,6 +203,20 @@ class TestInicio(TelaMais):
         self.js("(T.S.previsao = a, T.render())", {"mes": "2026-11", "previsto": 900, "media": 1000})
         self.assertEqual(self.texto("#cx-previsao"), "Gasto previsto no mês R$ 900 · 10% abaixo da média")
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
+        # 1.157.0 (o dono: "espaçamento desnecessário ali no gasto previsto e saldo hoje… em telas grandes ele cabe um do lado do
+        # outro"): no celular, a previsão colada no Saldo hoje; no computador, na mesma linha, o saldo à direita
+        caixas = '[...document.querySelectorAll(".cx-card-pes > *")].map(e => { const r = e.getBoundingClientRect(); return [r.top, r.bottom, r.left, r.right]; })'
+        (p, s) = self.pg.evaluate(caixas)
+        self.assertLess(p[1] - p[0], 40, "a previsão sem os 50 px")
+        self.assertAlmostEqual(s[0], p[1], delta=1)
+        self.pg.set_viewport_size({"width": 1280, "height": 900})
+        self.addCleanup(lambda: self.pg.set_viewport_size({"width": 390, "height": 844}))
+        self.pg.wait_for_timeout(150)
+        (p, s) = self.pg.evaluate(caixas)
+        self.assertAlmostEqual((p[0] + p[1]) / 2, (s[0] + s[1]) / 2, delta=1, msg="na mesma linha")
+        self.assertLess(p[3], s[3])
+        fim = self.pg.evaluate('(() => { const b = document.querySelector(".cx-saldo-pe"), r = b.getBoundingClientRect(), t = b.querySelector("span").getBoundingClientRect(); return [r.right - t.right, t.left - r.left]; })()')
+        self.assertLess(fim[0], fim[1], "o Saldo hoje à direita")
 
     def test_rende_por_mes_e_em_1_ano_abrem_a_evolucao(self):
         inv = {"id": "i1", "nome": "CDB Azul", "banco": BANCOS[0]["id"], "tipo": "cdb", "valor": 10000, "data_valor": "2026-11-02", "indexador": "cdi_pct", "taxa": 100, "liquidez": "diaria"}
@@ -442,6 +456,20 @@ class TestMaisBancos(TelaMais):
         # 1.141.1 (o dono: "só deixa o nome do banco e pronto, menos é mais"): as pessoas, os cartões e os investimentos ficam no Editar banco
         self.assertEqual(self.linha(".banco-row", "Banco Azul"), "B Banco Azul")
         self.assertEqual(self.linha(".banco-row", "Banco Verde"), "B Banco Verde")
+
+    def test_1_157_abrir_tudo_com_um_cartao_so(self):
+        """1.157.0 (o dono, com o print de Mais › Bancos: "cade o abrir tudo fechar tudo aqui?"; "se tem expandir, o abrir
+        tudo e fechar DEVE APARECER SEMPRE"): a tela tem um cartão só, e o botão aparece ao lado do Procurar."""
+        self.abrir_bancos()
+        self.assertEqual(self.conta(".mais-painel > .card.dobra"), 1)
+        sel = '.busca-linha > .dobrar-tudo[data-cabecas=".card > .mais-head"]'
+        self.assertTrue(self.visivel(sel), "com um cartão que fecha, o Abrir tudo à vista")
+        self.assertEqual(self.pg.locator(sel).inner_text().strip(), "Fechar tudo")
+        self.clicar(sel)
+        self.pg.wait_for_function("() => document.querySelector('#bancos.fechada, #bancos > .mais-head[aria-expanded=\"false\"]')")
+        self.assertEqual(self.pg.locator(sel).inner_text().strip(), "Abrir tudo")
+        self.clicar(sel)  # aberto de novo (o aparelho lembra, e os outros testes usam o cartão)
+        self.assertEqual(self.pg.locator(sel).inner_text().strip(), "Fechar tudo")
 
     def aba(self, v, i=0):
         """Editar banco (1.68.0): as abas de cada pessoa (Conta, Cartões, Global)."""
@@ -865,11 +893,21 @@ class TestMaisCaixa(TelaMais):
     def abrir_caixa(self, d):
         self.abrir(d, ui={"tab": "mais", "maisTela": "caixa"})
 
+    def abrir_cats(self, d):
+        self.abrir(d, ui={"tab": "mais", "maisTela": "categorias"})
+
     def test_nova_categoria_de_gasto_com_cor(self):
-        self.abrir_caixa(base())
-        self.clicar('[data-a="categoria-nova"][data-v="despesa"]')
+        # 1.157.0 (o dono: "CATEGORIAS DEVE estar em aba exclusiva, o nova categoria pode sumir pq o botão adicionar lá em cima
+        # já deve fazer isto"): a tela Categorias, sem a Nova categoria no fim; o + de baixo cria uma
+        self.abrir_cats(base())
+        self.assertEqual(self.texto("#app .cab h1"), "Categorias")
+        self.assertEqual(self.conta('[data-a="categoria-nova"]'), 0)
+        self.assertEqual(self.js("[...document.querySelectorAll('#app .mais-painel > section.card')].map(c => [c.id, c.querySelector('.mais-head h2').textContent])"),
+                         [["categorias", "Gastos"], ["categorias-rec", "Recebimentos"]], "os gastos e os recebimentos em cartões separados")
+        self.assertEqual(self.pg.get_attribute("#nav .add", "aria-label"), "Nova categoria")
+        self.clicar("#nav .add")
         self.assertEqual(self.folha(), "Nova categoria")
-        self.assertEqual(self.texto('.folha [data-a="cat-tipo"].on'), "Gasto", "1.110.0: a Nova categoria, no fim do cartão, começa em Gasto")
+        self.assertEqual(self.texto('.folha [data-a="cat-tipo"].on'), "Gasto", "a Nova categoria começa em Gasto")
         # 1.142.0 (o dono: "nome acima, tipo embaixo")
         self.assertEqual(self.js("[...document.querySelectorAll('#folhas .folha-corpo > .campo')].map(c => c.querySelector('#cat-nome') ? 'nome' : c.querySelector('[data-a=\"cat-tipo\"]') ? 'tipo' : c.matches('[data-dobra=\"cat-cor\"]') ? 'cor' : '?')"),
                          ["nome", "tipo", "cor"])
@@ -882,10 +920,38 @@ class TestMaisCaixa(TelaMais):
         self.assertEqual(self.esperar_aviso("Categoria"), "Categoria criada")
         self.assertEqual(self.pg.locator('#categorias [data-a="categoria"]', has_text="Viagens").count(), 1)
 
+    def test_1_157_sem_nenhuma_a_nova_categoria_no_cartao(self):
+        # o PADROES.md, «Nova coisa no fim da lista»: sem nenhuma do tipo, a Nova categoria no cartão dele, no tipo dele
+        # (os Recebimentos nunca ficam vazios: o Salário é fixo)
+        self.abrir_cats(base(categorias=[{"id": "c-x", "nome": "Freela", "tipo": "receita", "cor": "#3CCBDA"}]))
+        self.assertEqual(self.conta('#categorias-rec [data-a="categoria-nova"]'), 0)
+        self.clicar('#categorias [data-a="categoria-nova"][data-v="despesa"]')
+        self.assertEqual(self.texto('.folha [data-a="cat-tipo"].on'), "Gasto")
+
+    def test_1_157_o_salario_e_fixo(self):
+        # 1.157.0 (o dono: "ele deve ser fixa (ou seja, não posso eliminar ou alterar o nome da salário)"): o Salário volta
+        # quando falta, com o nome de sempre; na janela, o nome travado e sem o Apagar; só a cor muda
+        cats = [{"id": "c-salario", "nome": "Ordenado", "tipo": "despesa", "cor": "#3CCBDA"}, {"id": "c-x", "nome": "Mercado", "tipo": "despesa", "cor": "#F2C14E"}]
+        self.abrir_cats(base(categorias=cats))
+        sal = next(c for c in self.js("T.S.d.categorias") if c["id"] == "c-salario")
+        self.assertEqual((sal["nome"], sal["tipo"]), ("Salário", "receita"))
+        self.clicar('[data-a="categoria"][data-id="c-salario"]')
+        self.assertEqual(self.folha(), "Editar categoria")
+        self.assertTrue(self.js("document.querySelector('#cat-nome').readOnly"))
+        self.assertEqual(self.conta('.folha [data-a="cat-excluir"]'), 0, "sem o Apagar")
+        self.assertIn("Categoria fixa", self.folha_texto())
+        self.clicar('.folha [data-a="cat-cor"][data-v="#F2C14E"]')
+        self.clicar('[data-a="cat-salvar"]')
+        c = next(x for x in self.dados()["categorias"] if x["id"] == "c-salario")
+        self.assertEqual((c["nome"], c["cor"]), ("Salário", "#F2C14E"))
+        # sem o Salário nos dados: volta, antes do primeiro recebimento
+        self.abrir_cats(base(categorias=[{"id": "c-x", "nome": "Mercado", "tipo": "despesa", "cor": "#F2C14E"}, {"id": "c-r", "nome": "Freela", "tipo": "receita", "cor": "#62B5FF"}]))
+        self.assertEqual([c["id"] for c in self.js("T.S.d.categorias")], ["c-x", "c-salario", "c-r"])
+
     def test_categoria_sem_nome_nao_salva(self):
-        self.abrir_caixa(base())
+        self.abrir_cats(base())
         n = len(self.dados()["categorias"])
-        self.clicar('[data-a="categoria-nova"]')
+        self.clicar("#nav .add")
         self.clicar('.folha [data-a="cat-tipo"][data-v="receita"]')
         self.clicar('[data-a="cat-salvar"]')
         self.assertEqual(self.texto(".folha .msg-erro"), "Dê um nome.")
@@ -894,7 +960,7 @@ class TestMaisCaixa(TelaMais):
     def test_editar_categoria_mostra_quantos_usam_e_troca_nome_e_cor(self):
         lanc = [{"id": "m1", "tipo": "despesa", "descricao": "Feira", "valor": 80, "data": "2026-11-01", "pago": True, "categoria": "c-mercado"}]
         rec = [{"id": "r-m", "tipo": "despesa", "descricao": "Cesta", "valor": 200, "dia": 3, "inicio": "2026-01", "categoria": "c-mercado"}]
-        self.abrir_caixa(base(lancamentos=lanc, recorrencias=rec))
+        self.abrir_cats(base(lancamentos=lanc, recorrencias=rec))
         self.clicar('[data-a="categoria"][data-id="c-mercado"]')
         self.assertEqual(self.folha(), "Editar categoria")
         self.assertIn("2 lançamentos usam esta categoria.", self.folha_texto())
@@ -909,7 +975,7 @@ class TestMaisCaixa(TelaMais):
         lanc = [{"id": "m1", "tipo": "despesa", "descricao": "Feira", "valor": 80, "data": "2026-11-01", "pago": True, "categoria": "c-mercado"},
                 {"id": "o1", "tipo": "despesa", "descricao": "Cinema", "valor": 40, "data": "2026-11-01", "pago": True, "categoria": "c-lazer"}]
         rec = [{"id": "r-m", "tipo": "despesa", "descricao": "Cesta", "valor": 200, "dia": 3, "inicio": "2026-01", "categoria": "c-mercado"}]
-        self.abrir_caixa(base(lancamentos=lanc, recorrencias=rec))
+        self.abrir_cats(base(lancamentos=lanc, recorrencias=rec))
         self.clicar('[data-a="categoria"][data-id="c-mercado"]')
         self.clicar('.folha [data-a="cat-excluir"]')
         self.assertEqual(self.folha(), "Apagar categoria?")
@@ -932,17 +998,22 @@ class TestMaisCaixa(TelaMais):
 
     def test_fixos_separados_com_o_total_por_mes_e_sem_os_parados(self):
         self.abrir_caixa(base(bancos=BANCOS, recorrencias=FIXOS))
-        self.assertEqual(self.js("document.querySelector('#fixos .mais-aside').textContent"), "R$ 3.700 por mês", "5.000 menos 1.300 de gastos mensais")
-        self.assertEqual(self.js("[...document.querySelectorAll('#fixos h3')].map(h => h.textContent)"), ["Recebimentos · R$ 5.000", "Gastos · R$ 1.300", "Uma vez por ano"])
+        # 1.157.0 (o dono: "aqui vai virar só fixos, separar recebimentos e gastos em cards diferentes"): um cartão para cada,
+        # com o total por mês no título; os de uma vez por ano no cartão deles, com os encerrados no fim
+        self.assertEqual(self.texto("#app .cab h1"), "Fixos")
+        self.assertEqual(self.conta("#app #categorias"), 0, "as categorias têm a tela delas")
+        self.assertEqual(self.js("[...document.querySelectorAll('#app .mais-painel > section.card')].map(c => [c.id, c.querySelector('.mais-head h2').textContent, (c.querySelector('.mais-aside') || {}).textContent || ''])"),
+                         [["fixos-rec", "Recebimentos", "R$ 5.000 por mês"], ["fixos", "Gastos", "R$ 1.300 por mês"], ["fixos-ano", "Uma vez por ano", ""]])
+        self.assertEqual(self.conta("#app .mais-painel .painel-lead"), 1, "a frase de cima só no primeiro")
         self.assertIn("Todo dia 15 · Banco Azul · Ana · cartão", self.linha("#fixos .banco-row", "Internet"))
-        self.assertIn("Todo ano, 1 de fevereiro", self.linha("#fixos .banco-row", "IPTU"))
-        self.assertIsNone(self.linha("#fixos .banco-row", "Academia"), "parou em outubro: sai da lista")
+        self.assertIn("Todo ano, 1 de fevereiro", self.linha("#fixos-ano .banco-row", "IPTU"))
+        self.assertIsNone(self.linha("#app .banco-row", "Academia"), "parou em outubro: sai da lista")
         # (pedido do dono: o encerrado fica no fim, recolhido, e abre num toque)
-        self.assertEqual(self.texto('#fixos [data-a="recolher"]'), "Encerrados (1)")
-        self.clicar('#fixos [data-a="recolher"]')
-        self.assertIn("até out/26", self.linha('#fixos [data-rec="fixos-encerrados"] .banco-row', "Academia"))
-        self.clicar('#fixos [data-a="recolher"]')
-        self.assertEqual(self.conta('#fixos [data-rec="fixos-encerrados"] .banco-row'), 0, "fecha de novo")
+        self.assertEqual(self.texto('#fixos-ano [data-a="recolher"]'), "Encerrados (1)")
+        self.clicar('#fixos-ano [data-a="recolher"]')
+        self.assertIn("até out/26", self.linha('#fixos-ano [data-rec="fixos-encerrados"] .banco-row', "Academia"))
+        self.clicar('#fixos-ano [data-a="recolher"]')
+        self.assertEqual(self.conta('#fixos-ano [data-rec="fixos-encerrados"] .banco-row'), 0, "fecha de novo")
 
     def test_1_142_o_fixo_da_conta_de_luz_pela_projecao(self):
         """1.142.0 (o dono: "integrei com a conta de luz, mas mostra zero aqui, no caixa mostra a conta de luz"): o fixo de
@@ -955,12 +1026,11 @@ class TestMaisCaixa(TelaMais):
         self.abrir_caixa(base(lancamentos=lanc, recorrencias=rec))
         self.assertIn("R$ 188", self.linha("#fixos .banco-row", "Luz"))
         self.assertIn("projeção", self.linha("#fixos .banco-row", "Luz"))
-        self.assertEqual(self.js("[...document.querySelectorAll('#fixos h3')].map(h => h.textContent)"), ["Gastos · R$ 188"])
-        self.assertEqual(self.js("document.querySelector('#fixos .mais-aside').textContent").replace("\u2212", "-"), "R$ -188 por mês")
+        self.assertEqual(self.js("document.querySelector('#fixos .mais-aside').textContent"), "R$ 188 por mês")
         # sem o lançamento do mês com a energia: o valor padrão, e o que arredonda para zero sai sem o sinal
         self.abrir_caixa(base(recorrencias=rec))
         self.assertIn("padrão", self.linha("#fixos .banco-row", "Luz"))
-        self.assertEqual(self.js("document.querySelector('#fixos .mais-aside').textContent"), "R$ 0 por mês")
+        self.assertEqual(self.js("document.querySelector('#fixos .mais-aside').textContent"), "R$ 0 por mês", "sem o «R$ -0»")
 
     def test_1_143_1_o_valor_da_luz_travado(self):
         """1.143.1 (o dono: "se a despesa é de luz e tá configurado para sincronizar automaticamente, aqui deve bloquear o
@@ -1253,7 +1323,9 @@ class TestIntegracoes(TelaMais):
         self.clicar('.folha .campo:has(#sn-senha) > label')
         self.assertEqual(self.conta('.folha .campo:has(#sn-senha).shut'), 1)
         self.assertEqual(self.texto('.folha .campo:has(#sn-senha) > label .fl-val'), "· ••••", "a senha nunca aparece")
-        self.assertEqual(self.js("[...document.querySelectorAll('.folha .dobrar-tudo')].filter(b => b.offsetParent).length"), 0, "um campo só: sem o Fechar tudo")
+        # 1.157.0 (o dono: "se tem expandir, o abrir tudo e fechar DEVE APARECER SEMPRE"): com um campo só, o botão aparece
+        self.assertEqual(self.js("[...document.querySelectorAll('.folha .dobrar-tudo')].filter(b => b.offsetParent).map(b => b.getAttribute('aria-label') || b.textContent.trim())"),
+                         ["Abrir tudo"], "um campo só, fechado: o Abrir tudo")
         self.clicar('.folha .campo:has(#sn-senha) > label')  # aberto de novo (o aparelho lembra, e os outros testes escrevem nele)
         self.assertEqual(self.conta('.folha .campo:has(#sn-senha).shut'), 0)
 
@@ -2052,19 +2124,20 @@ class TestAtalhosParaMais(TelaMais):
 
     def test_ancora_desconhecida_abre_o_menu(self):
         self.assertEqual(self.atalho("outra"), ["", "aparencia"])
-        self.assertEqual(self.conta("#app .menu-row"), 7)
+        self.assertEqual(self.conta("#app .menu-row"), 8, "1.157.0: com as Categorias")
 
 
 class TestMenuMais(TelaMais):
     """Mais é um menu (como no InventarIA): uma linha por função, cada uma com a sua tela, e Configurações e Sobre por último.
     Numa tela, "‹ Mais" no alto, o Voltar do celular e arrastar para a direita voltam ao menu; Mais fica marcado embaixo."""
 
-    LINHAS = [("Bancos", "Quem tem conta e os cartões."), ("Fixos e categorias", "Os gastos e recebimentos de todo mês e as categorias."),
+    LINHAS = [("Bancos", "Quem tem conta e os cartões."), ("Fixos", "Os gastos e recebimentos de todo mês."),
+              ("Categorias", "O nome e a cor de cada categoria."),
               ("Invest", "Índices de mercado, oportunidades e dicas de economia."), ("Benefícios", "Salas VIP, créditos e vantagens dos seus planos e cartões."),
               ("Relatório", "Patrimônio, benefícios e oportunidades, em PDF."),
               ("Configurações", "Integrações, dados, aparência e opções."), ("Sobre", "CorrerIA Code, os apps e o GitHub.")]
     # tela: (título, os quadros que ela tem)
-    TELAS = {"bancos": ("Bancos", ["bancos"]), "caixa": ("Fixos e categorias", ["fixos", "categorias"]),
+    TELAS = {"bancos": ("Bancos", ["bancos"]), "caixa": ("Fixos", ["fixos"]), "categorias": ("Categorias", ["categorias", "categorias-rec"]),
              "invest": ("Invest", ["indices", "oportunidades", "dicas"]), "beneficios": ("Benefícios", ["beneficios", "metas"]), "config": ("Configurações", ["outros-apps", "bens", "correria", "ia", "memoria-ia", "falar", "uso-ia", "email", "senhas-pdf", "energia", "salario-hora", "cotacoes", "sensores"]),
              "sobre": ("Sobre", ["por-que", "os-apps"])}
 
@@ -2081,8 +2154,8 @@ class TestMenuMais(TelaMais):
         linhas = self.js("[...document.querySelectorAll('#app .menu-row')].map(r => [r.querySelector('b').textContent, r.querySelector('.mb > span').textContent])")
         self.assertEqual([tuple(x) for x in linhas], self.LINHAS)
         self.assertEqual(self.js("[...document.querySelectorAll('#app .menu-row')].map(r => r.dataset.v || r.dataset.a)"),
-                         ["bancos", "caixa", "invest", "beneficios", "relatorio", "config", "sobre"])
-        self.assertEqual(self.conta("#app .menu-row .mais-ic svg"), 7, "cada linha com o ícone no quadradinho")
+                         ["bancos", "caixa", "categorias", "invest", "beneficios", "relatorio", "config", "sobre"])
+        self.assertEqual(self.conta("#app .menu-row .mais-ic svg"), 8, "cada linha com o ícone no quadradinho")
         # 1.105.1 (o PADROES.md, o Mais): um cartão, com a linha fina entre as linhas e nenhuma no fim
         caixa = self.js("(() => { const u = getComputedStyle(document.querySelector('#app .menu-list')); const rs = [...document.querySelectorAll('#app .menu-row')].map(r => getComputedStyle(r)); return [u.borderTopWidth, parseFloat(u.borderRadius) > 0, rs[0].borderTopWidth, rs[1].borderTopWidth, rs[rs.length - 1].borderBottomWidth]; })()")
         self.assertEqual(caixa, ["1px", True, "0px", "1px", "0px"])
@@ -2573,9 +2646,11 @@ class TestComputador(TelaMais):
         self.assertLess(up["y"] + up["height"], h1["y"] + 8, "‹ Mais em cima do título")
         self.assertLess(abs(up["x"] - h1["x"]), 12, "alinhado com o título")
 
-    def test_caixa_na_barra_lateral_mostra_quantas_contas_atrasaram(self):
+    def test_caixa_na_barra_lateral_sem_o_numero(self):
+        # 1.157.0 (o dono: "tira esse cara em vermelho ali"): o Caixa da barra lateral sem o número das contas atrasadas
         self.abrir(base(bancos=BANCOS, lancamentos=LANC))
-        self.assertEqual(self.texto('#lado [data-v="caixa"] .side-badge'), "1")
+        self.assertEqual(self.texto('#lado [data-v="caixa"]'), "Caixa")
+        self.assertEqual(self.conta('#lado .side-badge'), 0)
         self.assertEqual(self.conta('#lado [data-a="buscar"]'), 0, "sem investimentos, sem o Buscar")
 
     def test_bancos_e_pessoas_na_barra_lateral_abrem_a_carteira_filtrada(self):

@@ -926,6 +926,12 @@ class TestSalario(Caixa):
         # padrao de retrair"
         self.caixa()
         self.nova("receita")
+        # 1.157.0 (o dono: "descontos na fonte deve valer somente para categoria Salário"): sem o Salário, sem o campo
+        self.assertEqual(self.conta('.folha .desc-sec'), 0, "sem categoria")
+        self.clicar('.folha [data-a="lf-set"][data-k="categoria"][data-v="c-freelance"]')
+        self.assertEqual(self.conta('.folha .desc-sec'), 0, "noutra categoria")
+        self.clicar('.folha [data-a="lf-set"][data-k="categoria"][data-v="c-salario"]')
+        self.assertEqual(self.conta('.folha .desc-sec'), 1, "no Salário")
         ordem = self.js("[...document.querySelectorAll('.folha-corpo > *')].map(e => e.id || e.querySelector('#lf-valor, #lf-desc')?.id || (e.matches('.desc-sec') ? 'desc' : '')).filter(Boolean)")
         self.assertLess(ordem.index("lf-desc"), ordem.index("desc"), "o Descontos na fonte logo depois da Descrição")
         self.assertEqual(ordem.index("desc") - ordem.index("lf-desc"), 1)

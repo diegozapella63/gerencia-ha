@@ -35,9 +35,9 @@ with sync_playwright() as p:
     pg.screenshot(path=f'{SP}/shots/c3-fluxo.png', full_page=True)
     pg.click('[data-a="cx-modo"][data-v="categorias"]'); pg.wait_for_timeout(500)
     total = valores(pg.inner_text('.stat-duo > div:nth-child(1) b'))[0]
-    vls = pg.locator('.comps .vl').all_inner_texts()
+    vls = pg.locator('#cx-por-categoria .comps .vl').all_inner_texts()  # 1.156.0: os recebimentos no cartão deles
     sim(abs(sum(valores(v)[0] for v in vls) - total) <= len(vls), 'Categorias: as categorias somam os gastos do mês', (total, vls))
-    pcts = [float(v.split('%')[0].replace(',', '.')) for v in pg.locator('.comps .vl small').all_inner_texts()]
+    pcts = [float(v.split('%')[0].replace(',', '.')) for v in pg.locator('#cx-por-categoria .comps .vl small').all_inner_texts()]
     sim(abs(sum(pcts) - 100) <= 0.1 * len(pcts), 'Categorias: as porcentagens somam 100%', pcts)
     pg.screenshot(path=f'{SP}/shots/c4-cat.png', full_page=True)
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(400)

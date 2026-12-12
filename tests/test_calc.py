@@ -542,6 +542,24 @@ class TestOportunidadesDosBeneficios(unittest.TestCase):
         self.assertEqual(calc.investido_na_conta(self.BANCOS[0]["contas"][1], "b-azul", d, self.HOJE), 7000, "os do terceiro com o nome da conta")
 
 
+class TestSalarioFixo1157(unittest.TestCase):
+    """1.157.0 (o dono: "ele deve ser fixa (ou seja, não posso eliminar ou alterar o nome da salário)"): o Salário volta e fica
+    com o nome e o tipo de sempre."""
+
+    def test_volta_antes_do_primeiro_recebimento(self):
+        cats = [{"id": "c-x", "nome": "Mercado", "tipo": "despesa"}, {"id": "c-r", "nome": "Freela", "tipo": "receita"}]
+        self.assertIs(calc.salario_fixo(cats), cats)
+        self.assertEqual([c["id"] for c in cats], ["c-x", "c-salario", "c-r"])
+        self.assertEqual((cats[1]["nome"], cats[1]["tipo"]), ("Salário", "receita"))
+        so_gastos = [{"id": "c-x", "nome": "Mercado", "tipo": "despesa"}]
+        self.assertEqual([c["id"] for c in calc.salario_fixo(so_gastos)], ["c-x", "c-salario"], "sem recebimento, no fim")
+
+    def test_o_nome_e_o_tipo_de_sempre(self):
+        cats = [{"id": "c-salario", "nome": "Ordenado", "tipo": "despesa", "cor": "#3CCBDA"}]
+        calc.salario_fixo(cats)
+        self.assertEqual(cats, [{"id": "c-salario", "nome": "Salário", "tipo": "receita", "cor": "#3CCBDA"}], "a cor fica")
+
+
 class TestFimDeSemana1152(unittest.TestCase):
     """1.152.0 (o dono, com o print do Todo dia 10: "precisamos de opção para indicar que se a data cai em final de semana
     ele deve jogar para a próxima segunda"): o fds do fixo. 10/01/2027 é um domingo; 31/01/2026 e 28/02/2026, sábados;

@@ -49,7 +49,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.156.0"
+VERSAO = "1.157.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -157,6 +157,7 @@ def normalizar(d):
         # antes os sensores vinham ligados sem ninguém escolher: agora ficam desligados até ligar
         if "sensores_v" not in d["ajustes"]:
             base["ajustes"]["sensores"] = False
+    calc.salario_fixo(base["categorias"])  # 1.157.0: o Salário fixo
     # só um "desligado" de verdade desliga a Cor do dia
     base["ajustes"]["cor_dia"] = base["ajustes"].get("cor_dia") is not False
     cor = str(base["ajustes"].get("cor") or "").upper()

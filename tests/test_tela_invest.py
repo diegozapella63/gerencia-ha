@@ -95,6 +95,10 @@ class _TelaInvest(Tela):
             u["filtro"] = self.ESCOPO[u.pop("escopo")]
         self.abrir(d if d is not None else base(bancos=BANCOS, investimentos=INVS), ui=u, bens=bens)
 
+    def sem_grupos(self):
+        """A Carteira sem os grupos (1.157.0: de início, por banco): a ordem de antes, do maior para o menor valor."""
+        self.clicar('#app [data-a="inv-agrupar"][data-v="nenhum"]')
+
     def nomes(self):
         """Os nomes dos cartões da Carteira, na ordem da tela (sem o cartão dos bens da casa)."""
         return self.textos('#app .inv:not(.inv-ro) .inv-nome')
@@ -184,6 +188,7 @@ class TestCarteira(_TelaInvest):
 
     def test_filtros_todos_meus_e_terceiros(self):
         self.invest()
+        self.sem_grupos()
         self.assertEqual(self.tc('#app [data-a="filtro"]'), ["Todos 6", "Meus 4", "Terceiros 2"])
         self.assertEqual(self.nomes(), ["CDB Azul 2028", "LCI Verde", "Tesouro Selic", "Poupança do Beto", "Caixinha da Carla", "Dinheiro em casa"],
                          "do maior para o menor valor")
@@ -202,6 +207,7 @@ class TestCarteira(_TelaInvest):
 
     def test_filtro_por_pessoa(self):
         self.invest()
+        self.sem_grupos()
         self.clicar('#app [data-a="filtro"][data-v="terc"]')
         self.assertEqual(self.textos('#app [data-a="pessoa-f"]'), ["Todas as pessoas", "Beto", "Carla"])
         self.clicar('#app [data-a="pessoa-f"][data-v="Carla"]')
@@ -217,6 +223,7 @@ class TestCarteira(_TelaInvest):
 
     def test_filtro_por_banco(self):
         self.invest()
+        self.sem_grupos()
         self.assertEqual(self.textos('#app [data-a="banco-f"]'), ["Todos os bancos", "Banco Azul", "Banco Verde", "Sem banco"])
         self.clicar('#app [data-a="banco-f"][data-v="b-verde"]')
         self.assertEqual(self.nomes(), ["LCI Verde", "Poupança do Beto"])
@@ -271,6 +278,61 @@ class TestCarteira(_TelaInvest):
 
 
 # ---------------------------------------------------------------------------------------------------------------
+class TestCarteiraAgrupar1157(_TelaInvest):
+    """1.157.0 (o dono, com o print da Carteira: "criar recurso para poder agrupar por Banco, por quem é e por vencimento (este
+    mês, venceu, mês que vem etc...)"): o Agrupar por no cartão do Filtros; cada grupo um cartão que fecha, com a soma; o
+    Abrir tudo no título da Carteira."""
+
+    def grupos(self):
+        return [tuple(x) for x in self.js("[...document.querySelectorAll('#inv-carteira .inv-grupo > .cx-grupo-h')].map(h => "
+                                          "[h.querySelector('.cx-grupo-t b').textContent, h.querySelector('.cx-grupo-t span').textContent])")]
+
+    def do_grupo(self, nome, sel):
+        return self.js("(([n, s]) => [...[...document.querySelectorAll('#inv-carteira .inv-grupo')].find(g => g.querySelector('.cx-grupo-t b').textContent === n)"
+                       ".querySelectorAll(s)].map(e => e.textContent.trim()))(a)", [nome, sel])
+
+    def test_por_banco_quem_e_nenhum(self):
+        self.invest(ui={"sec": "carteira"})
+        self.assertEqual(self.tc('#app .card.alto-lista [data-a="inv-agrupar"]'), ["Banco", "Quem é", "Vencimento", "Nenhum"])
+        self.assertEqual(self.tc('#app [data-a="inv-agrupar"].on'), ["Banco"], "de início, por banco")
+        self.assertEqual(self.grupos(), [("Banco Azul", "3 investimentos"), ("Banco Verde", "2 investimentos"), ("Sem banco", "1 investimento")])
+        self.assertEqual(self.do_grupo("Banco Azul", ".cx-grupo-v"), ["R$ 12.800"], "a soma do grupo")
+        self.assertEqual(self.nomes(), ["CDB Azul 2028", "Tesouro Selic", "Caixinha da Carla", "LCI Verde", "Poupança do Beto", "Dinheiro em casa"])
+        self.clicar('#app [data-a="inv-agrupar"][data-v="quem"]')
+        self.assertEqual(self.grupos(), [("Meus", "4 investimentos"), ("Beto", "1 investimento"), ("Carla", "1 investimento")])
+        self.assertEqual(self.js("JSON.parse(localStorage.getItem('gerencia.agrupar')).invest"), "quem", "o aparelho lembra")
+        self.clicar('#app [data-a="inv-agrupar"][data-v="nenhum"]')
+        self.assertEqual(self.conta("#inv-carteira .inv-grupo"), 0)
+        self.assertEqual(self.conta("#inv-carteira .dobrar-tudo"), 0, "sem grupos, sem o Abrir tudo")
+        self.assertEqual(self.nomes(), ["CDB Azul 2028", "LCI Verde", "Tesouro Selic", "Poupança do Beto", "Caixinha da Carla", "Dinheiro em casa"])
+
+    def test_por_vencimento(self):
+        invs = INVS + [inv("v1", "CDB Vencido", 100, "pre", 10, vencimento="2026-10-01"), inv("v2", "LCA Novembro", 200, "pre", 10, vencimento="2026-11-20"),
+                       inv("v3", "CDB Dezembro", 300, "pre", 10, vencimento="2026-12-10")]
+        self.invest(base(bancos=BANCOS, investimentos=invs), ui={"sec": "carteira"})
+        self.clicar('#app [data-a="inv-agrupar"][data-v="vencimento"]')
+        self.assertEqual([g[0] for g in self.grupos()], ["Venceu", "Este mês", "Mês que vem", "Nos próximos 12 meses", "Mais tarde", "Sem vencimento"])
+        self.assertEqual(self.do_grupo("Nos próximos 12 meses", ".inv-nome"), ["LCI Verde"])
+        self.assertEqual(self.do_grupo("Venceu", ".inv-nome"), ["CDB Vencido"])
+        self.assertEqual(self.do_grupo("Mês que vem", ".inv-nome"), ["CDB Dezembro"])
+
+    def test_os_grupos_fecham_e_o_abrir_tudo_no_titulo(self):
+        self.invest(ui={"sec": "carteira"})
+        b = "#inv-carteira > .rot > .dobrar-tudo.dt-rot"
+        self.pg.wait_for_selector(b + ":not([hidden])")
+        self.assertEqual(self.pg.get_attribute(b, "aria-label"), "Fechar tudo")
+        self.clicar('#inv-carteira [data-a="inv-grupo"][data-v="banco:b-verde"]')
+        self.assertEqual(self.tc("#inv-carteira .inv-grupo.fechado .cx-grupo-t b"), ["Banco Verde"])
+        self.assertEqual(len(self.nomes()), 4, "fechado, sem os cartões")
+        self.clicar(b)
+        self.pg.wait_for_function("document.querySelectorAll('#inv-carteira .inv-grupo:not(.fechado)').length === 0")
+        self.assertFalse(self.js("document.getElementById('inv-carteira').classList.contains('fechada')"), "o toque no botão não fecha a Carteira")
+        self.assertEqual(self.pg.get_attribute(b, "aria-label"), "Abrir tudo")
+        self.clicar(b)
+        self.pg.wait_for_function("document.querySelectorAll('#inv-carteira .inv-grupo.fechado').length === 0")
+        self.assertEqual(len(self.nomes()), 6)
+
+
 class TestBusca(_TelaInvest):
     def test_busca_por_nome_banco_pessoa_tipo_e_observacao(self):
         self.invest()

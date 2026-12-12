@@ -1201,6 +1201,16 @@ class TestNovas196(unittest.TestCase):
         self.assertEqual(next(x for x in self.d["lancamentos"] if x["id"] == "l-luz")["categoria"], "")
         self.assertTrue(next(f for f in F.lista() if f["nome"] == "editar_categoria")["apaga"])
 
+    def test_1_157_o_salario_e_fixo(self):
+        # 1.157.0 (o dono: "não posso eliminar ou alterar o nome da salário"): só a cor muda
+        self.d["categorias"] = [c for c in self.d["categorias"] if c["id"] != "c-sal"]  # o Salário de antes, repetido no exemplo
+        for args in ({"categoria": "c-salario", "nome": "Ordenado"}, {"categoria": "Salário", "tipo": "receita", "apagar": True}):
+            with self.assertRaisesRegex(F.ErroFerramenta, "categoria fixa: dá para mudar só a cor"):
+                chamar("editar_categoria", args, self.d)
+        self.assertEqual(chamar("editar_categoria", {"categoria": "c-salario", "nome": "Salário", "cor": "Verde"}, self.d)[1], True)
+        c = next(x for x in self.d["categorias"] if x["id"] == "c-salario")
+        self.assertEqual((c["nome"], c["cor"]), ("Salário", "#8BD45F"))
+
     def test_editar_banco(self):
         t = chamar("editar_banco", {"banco": "banco azul", "nome": "Banco Anil", "cor": "Rosa", "obs": "o de sempre", "fecha_dia": 8, "vence_dia": 15, "limite": 3000}, self.d)[0]
         self.assertEqual(t, "Banco Anil: nome Banco Anil, cor Rosa, observação, fecha dia 8, vence dia 15, limite R$ 3.000,00.")

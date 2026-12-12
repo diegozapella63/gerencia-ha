@@ -461,6 +461,23 @@ def categorias_padrao():
     return [{"id": i, "nome": n, "tipo": t, "cor": c} for i, n, t, c in CATEGORIAS_PADRAO]
 
 
+# 1.157.0 (o dono: "descontos na fonte deve valer somente para categoria Salário, ele deve ser fixa (ou seja, não posso
+# eliminar ou alterar o nome da salário)"): a categoria Salário sempre existe, com esse nome; só a cor muda
+SALARIO = "c-salario"
+
+
+def salario_fixo(cats):
+    """Põe o Salário de volta (antes do primeiro recebimento) ou o nome e o tipo dele; mexe na lista e a devolve."""
+    sal = next((c for c in cats if isinstance(c, dict) and c.get("id") == SALARIO), None)
+    if sal is None:
+        padrao = next(c for c in categorias_padrao() if c["id"] == SALARIO)
+        k = next((n for n, c in enumerate(cats) if isinstance(c, dict) and c.get("tipo") == "receita"), len(cats))
+        cats.insert(k, padrao)
+    else:
+        sal.update(nome="Salário", tipo="receita")
+    return cats
+
+
 def _data_mes(a, m, dia):
     """Data do dia `dia` no mês (a, m), com m podendo passar de 12; dia limitado ao fim do mês."""
     a += (m - 1) // 12

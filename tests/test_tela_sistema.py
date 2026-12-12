@@ -1758,9 +1758,9 @@ class TestFormularios(TelaSistema):
         self.clicar('#app [data-a="aporte-ajustar"]')
         self.assertIsNone(self.folha())
         self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.maisTela]"), ["mais", "caixa"], "abre Mais › Caixa, nos fixos")
-        fixos = self.texto("#fixos")
-        self.assertIn("Aporte mensal", fixos)
-        self.assertIn("Aporte do décimo terceiro", fixos)
+        self.assertIn("Aporte mensal", self.texto("#fixos"))
+        # 1.157.0: o de uma vez por ano fica no cartão dele
+        self.assertIn("Aporte do décimo terceiro", self.texto("#fixos-ano"))
 
     def test_trocar_o_modo_do_desconto_converte_o_valor(self):
         # obs.: nenhum botão da tela chama lf-desc-modo hoje (os impostos são sempre em %); a função segue no app
@@ -1955,8 +1955,8 @@ class TestCasosDeCanto(TelaSistema):
         self.voltar()
         self.ir_mais("caixa")
         self.assertIn("Ao lançar, escolha Repetir: Todo mês ou Todo ano.", self.texto("#fixos"), "sem fixos, o card explica")
-        self.clicar('#fixos [data-a="lanc-novo"]')
-        self.assertEqual((self.folha(), self.js("T.LF.tipo")), ("Nova despesa", "despesa"))
+        self.clicar('#fixos [data-a="fixo-novo"]')  # 1.157.0: o Novo fixo, em laranja
+        self.assertEqual((self.js("T.LF.tipo"), self.js("T.LF.repete")), ("despesa", "mensal"))
 
     def test_tirar_uma_pessoa_do_banco(self):
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "bancos"})

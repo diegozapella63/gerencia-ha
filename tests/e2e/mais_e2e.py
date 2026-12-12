@@ -9,10 +9,11 @@ SP=sys.argv[1]; erros=[]
 B='http://localhost:8099/'
 def st(): return json.loads(urllib.request.urlopen(B+'api/state').read())
 def get(p): return json.loads(urllib.request.urlopen(B+p).read())
-LINHAS = ['Bancos', 'Fixos e categorias', 'Invest', 'Benefícios', 'Relatório', 'Configurações', 'Sobre']
+LINHAS = ['Bancos', 'Fixos', 'Categorias', 'Invest', 'Benefícios', 'Relatório', 'Configurações', 'Sobre']
 TELAS = {  # tela: (título, as seções)
     'bancos': ('Bancos', ['Bancos']),  # 1.71: o cartão com o cabeçalho
-    'caixa': ('Fixos e categorias', ['Fixos', 'Categorias']),
+    'caixa': ('Fixos', ['Recebimentos', 'Gastos', 'Uma vez por ano']),  # 1.157.0: só os fixos, um cartão para cada
+    'categorias': ('Categorias', ['Gastos', 'Recebimentos']),  # 1.157.0: a tela delas
     'invest': ('Invest', ['Índices de mercado', 'Oportunidades', 'Dicas de economia']),  # 1.140.0: as Dicas no Invest
     'beneficios': ('Benefícios', ['Benefícios', 'Assinaturas em promoção', 'Para ganhar mais']),  # 1.54: as oportunidades embaixo; 1.70: os benefícios com o cabeçalho; 1.127: cada grupo um cartão
 }
@@ -91,7 +92,7 @@ with sync_playwright() as p:
     # 320 px: nada passa da largura
     pg.set_viewport_size({'width':320,'height':700}); pg.wait_for_timeout(300)
     larg = {'menu': pg.evaluate('document.documentElement.scrollWidth')}
-    for tela in ['bancos', 'caixa', 'invest', 'config', 'sobre']:
+    for tela in ['bancos', 'caixa', 'categorias', 'invest', 'config', 'sobre']:
         pg.click(f'#app .menu-row[data-v="{tela}"]'); pg.wait_for_timeout(500)
         larg[tela] = pg.evaluate('document.documentElement.scrollWidth')
         pg.click('#app .uplink'); pg.wait_for_timeout(400)

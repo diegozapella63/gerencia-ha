@@ -2552,7 +2552,7 @@ class TestUltimosCasos(Casos):
         self.js("""T.iaResultado({ lancamentos: [{ tipo: 'receita', descricao: 'Pix da Ana', valor: 50, data: '2026-11-02' },
             { tipo: 'despesa', descricao: 'Nuvem Sol', valor: 30, data: '2026-11-05' }, { tipo: 'despesa', descricao: 'Pão', valor: 7, data: '' }] })""")
         it = self.js("T.IAS.itens.map(i => [i.categoria, !!i.dup])")
-        self.assertEqual(it[0][0], "", "nenhuma categoria de recebimento: sem categoria")
+        self.assertEqual(it[0][0], "", "só o Salário, fixo (1.157.0): o Pix não vira salário, fica sem categoria")
         self.assertFalse(it[1][1], "o fixo do mês pago sem valor: não parece lançado")
         self.assertTrue(it[2][1], "sem data dos dois lados: hoje, parece repetido")
         self.js("(T.IAS = null, true)")

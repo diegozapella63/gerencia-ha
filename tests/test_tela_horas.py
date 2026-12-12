@@ -40,7 +40,6 @@ class TestSalarioPorHora(Tela):
         self.pg.dispatch_event("#hr-mes", "change")
         self.esperar()
         self.assertEqual(self.js("[T.S.d.ajustes.hora_valor, T.S.d.ajustes.hora_mes]"), [52.5, 180])
-        self.assertIn("as de novembro entram em 5/12", self.pg.inner_text("#salario-hora .comp-ex"))
         self.assertEqual(self.js("T.S.d.recorrencias.find(r => r.id === 'r-sal').valor"), 9450, "o valor padrão: a estimativa vezes a hora")
         self.pg.fill("#hr-valor", "-3")
         self.pg.dispatch_event("#hr-valor", "change")
@@ -56,28 +55,18 @@ class TestSalarioPorHora(Tela):
         self.assertEqual(self.js("T.S.d.ajustes.hora_fixo"), "r-bonus")
         self.pg.select_option("#hr-fixo", "")
         self.esperar()
-        self.assertEqual(self.pg.locator("#salario-hora .comp-ex").count(), 0, "sem fixo, sem a conta")
-        self.assertEqual(self.pg.locator("#hr-sals").count(), 0)
 
-    def test_recebido_pelas_integracoes(self):
-        # 1.151.0 (o dono: "Eu preciso dizer que eu já recebi, que não"): os dois salários das horas, com o ✓ do Caixa
+    def test_1_157_so_o_que_se_configura(self):
+        # o dono, com o print das horas e do Recebido? nas Configurações: "nao faz sentido aparecer isso na config, config serve
+        # somente para configurar mesmo"
         self.abrir(ligado())
         self.ir_mais("config", "integracoes")
-        conta = self.pg.inner_text("#hr-conta")
-        self.assertIn("Horas de novembro", conta)
-        self.assertIn("R$ 10.000,00", conta, "pela estimativa: 200 h × R$ 50")
-        self.assertEqual([t.strip() for t in self.pg.locator("#hr-sals .hr-sal-k").all_inner_texts()], ["Horas de outubro", "Horas de novembro"])
-        self.assertEqual(self.pg.locator("#hr-sals .lanc").count(), 2)
-        self.assertIn("A receber", self.pg.inner_text("#hr-sals"))
-        self.assertIn("toque no ✓", self.pg.inner_text("#hr-sals"))
-        self.clicar('#hr-sals [data-a="lanc-pagar"][data-id="v:r-sal:2026-12"]')
-        self.clicar('[data-a="pg-ok"]')
-        dez = self.salario("2026-12")
-        self.assertTrue(dez["pago"], "recebido pelo ✓")
-        self.assertEqual(self.pg.locator('#hr-sals .lanc.feito').count(), 1)
-        self.assertEqual(self.pg.locator('#hr-sals [data-a="lanc-pagar"]').count(), 1, "o outro ainda a receber")
-        self.clicar('#hr-sals .lanc[data-a="lanc"]:not(.feito)')
-        self.assertEqual(self.pg.locator("#lf-valor[readonly]").count(), 1, "o de novembro abre travado")
+        cartao = self.pg.inner_text("#salario-hora")
+        for fora in ("#hr-conta", "#hr-sals", "#salario-hora .comp-ex", "#salario-hora .lanc"):
+            self.assertEqual(self.pg.locator(fora).count(), 0, fora)
+        self.assertNotIn("Recebido?", cartao)
+        for campo in ("#hr-fixo", "#hr-valor", "#hr-mes"):
+            self.assertEqual(self.pg.locator(campo).count(), 1, campo)
 
     def test_1_152_horas_acima_do_fim_do_mes(self):
         # o dono, com o print do Agora: "Horas de dezembro deixa acima do fim de dezembro"; 1.156.0, no computador: "horas de
