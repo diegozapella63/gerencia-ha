@@ -262,7 +262,7 @@ class TestToquesDiretos(Casos):
             self.tocar(a, v="0")  # sem a janela de cada um: nada
         self.assertIsNone(self.folha())
         self.tocar("cx-sel", v="2026-11")
-        self.assertEqual(self.js("T.S.ui.cxSel"), "2026-11")
+        self.assertEqual(self.js("T.S.ui.cxSel"), "despesa:2026-11", "1.156.0: o tipo do cartão na frente (gastos ou recebimentos)")
         self.tocar("cx-sel", v="2026-11")
         self.assertIsNone(self.js("T.S.ui.cxSel"), "o mesmo de novo: fecha")
         self.tocar("cx-ir")

@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.156.0
+
+- **Agora**: o resumo do alto fica num cartão **Resumo**, que fecha e abre. No computador, as Horas e o Fim do mês ficam lado a lado, e os Avisos vêm por último, em duas colunas.
+- **Carteira**: o **Aplicar mais** e o **Transferir** ficam no próprio cartão de cada investimento.
+- **Categorias**: os Gastos e os Recebimentos aparecem juntos, cada um no seu cartão, sem a escolha entre os dois.
+- **Caixa**: o **Agrupar por** tem o **Nenhum**, por último, e agrupado por Data cada dia é um grupo que fecha, com o **Abrir tudo** e o **Fechar tudo**.
+- **Fluxo**: os períodos ficam dentro dos **Filtros**, como nas outras telas.
+- **Ler com IA**: saiu o texto de ajuda embaixo do campo.
+- **Janelas**: o **Abrir tudo** e o **Fechar tudo** ficam no cabeçalho, ao lado do X, sem a linha fina que vinha logo embaixo. No celular, só o ícone.
+
 ## 1.155.1
 
 - No computador, o Tab para uma vez só em cada campo de escolhas (também nas cores) e vai para o que vem depois; as setas andam entre as opções. O Tab também não para mais no ‹ Voltar de uma janela nem no **Ver mais**.

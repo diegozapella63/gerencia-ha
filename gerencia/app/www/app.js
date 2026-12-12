@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.155.1';
+const VERSAO = '1.156.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -355,7 +355,7 @@ const S = {
   ui: Object.assign({
     tab: 'inicio', filtro: 'todos', pessoa: null, banco: null, busca: '', buscaAberta: false, cxBusca: '',
     gAnos: 5, gIR: false, gSemBens: false, gAgrup: 'banco', gSel: null, gVenc: '', gVencSel: null,
-    cxModo: 'lista', cxMes: null, cxFiltro: 'tudo', cxPeriodo: 'meio', cxAtras: 24, cxFrente: 0, cxCatTipo: 'despesa', cxSel: null, faturaAberta: null,
+    cxModo: 'lista', cxMes: null, cxFiltro: 'tudo', cxPeriodo: 'meio', cxAtras: 24, cxFrente: 0, cxSel: null, faturaAberta: null,
     maisTela: '', maisAba: 'integracoes',
   }, uiGuardada(), { gIR: false, gSemBens: false }), // Descontar IR e Ocultar bens começam desligados toda vez
   ia: null,
@@ -366,8 +366,8 @@ const S = {
 if (JANELA) Object.assign(S.ui, { tab: 'inicio', maisTela: '' });
 const salvarUI = () => {
   if (JANELA) return;
-  const { tab, filtro, gAnos, gAgrup, gVenc, cxModo, cxFiltro, cxPeriodo, cxAtras, cxFrente, cxCatTipo, maisTela, maisAba } = S.ui;
-  store.set('ui', { tab, filtro, gAnos, gAgrup, gVenc, cxModo, cxFiltro, cxPeriodo, cxAtras, cxFrente, cxCatTipo, maisTela, maisAba });
+  const { tab, filtro, gAnos, gAgrup, gVenc, cxModo, cxFiltro, cxPeriodo, cxAtras, cxFrente, maisTela, maisAba } = S.ui;
+  store.set('ui', { tab, filtro, gAnos, gAgrup, gVenc, cxModo, cxFiltro, cxPeriodo, cxAtras, cxFrente, maisTela, maisAba });
 };
 
 function normalizar(d) {
@@ -1221,7 +1221,9 @@ function telaInicio() {
     <div class="hl-v">${apM ? `Com aporte de ${brl(apM, 0)} por mês` : 'Sem novos aportes'}</div></div><div class="hl-n">${brl(pr[12].valor, 0)}<small>+${brl(ganho, 0)}</small></div></button>`);
   // 1.148.0 (o dono, com o print do Agora: "Caixa de dezembro deve aparecer acima dos avisos"): no celular, o Caixa do mês
   // (e as Dicas) logo antes dos Avisos, depois dos destaques; no computador, a grade põe cada um no seu lugar (ini-g)
-  html += `<div class="hl">${rows.join('')}</div><div class="ini-ga">${temCaixa() ? cardCaixaInicio() + cardDicas() : ''}</div><div class="ini-gb">`;
+  // 1.156.0 (o dono, com o print dos destaques do Agora: "deve estar dentro de um card retraivel de resumo"): o cartão
+  // Resumo, que fecha pelo título como os outros (o aplicarDobras, pelo id)
+  html += `<section class="card flush hl-card" id="ini-resumo"><div class="rot">${rotIc('table')}<span class="rot-t">Resumo</span></div><div class="hl">${rows.join('')}</div></section><div class="ini-ga">${temCaixa() ? cardCaixaInicio() + cardDicas() : ''}</div><div class="ini-gb">`;
 
   // o dinheiro de terceiros fica no Invest (filtro Terceiros), fora do Início (desde a 1.47.0)
 
@@ -1250,7 +1252,7 @@ function telaInicio() {
   const avI = avisoIndices(d.indices, h);
   if (avI) av.push(avI);
   av.push(...avisosBeneficios(h));  // 1.63.0: também com investimentos (as milhas que vencem, o benefício para usar)
-  if (av.length) html += `<div class="card flush"><div class="rot">${rotIc('alert', 'aviso')}<span class="rot-t">Avisos</span></div>${av.join('')}</div>`;
+  if (av.length) html += `<div class="card flush avisos"><div class="rot">${rotIc('alert', 'aviso')}<span class="rot-t">Avisos</span></div>${av.join('')}</div>`;
   return html + '</div></div>';
 }
 
@@ -1339,7 +1341,7 @@ function avisosCaixa(h) {
 }
 function avisosInicio(h) {
   const av = avisosCaixa(h).concat(avisosBeneficios(h));
-  return av.length ? `<div class="card flush"><div class="rot">${rotIc('alert', 'aviso')}<span class="rot-t">Avisos</span></div>${av.join('')}</div>` : '';
+  return av.length ? `<div class="card flush avisos"><div class="rot">${rotIc('alert', 'aviso')}<span class="rot-t">Avisos</span></div>${av.join('')}</div>` : '';
 }
 
 function avisoExemplo() {
@@ -1468,13 +1470,17 @@ function cardInv(i, v) {
   else liq = `<span class="tag">${ic('calendar')}${venc ? 'Vence ' + fData(venc) : 'No vencimento'}</span>`;
   const r = taxaAnual(i);
   const velho = dv && diasEntre(dv, h) > 60 && i.indexador !== 'parado';
-  return `<button class="inv" data-a="inv" data-id="${i.id}" style="--c:${corOk(b?.cor) || 'var(--line-2)'}">
+  // 1.156.0 (o dono, com o print de um investimento da Carteira: "botão de aplicar mais ou transferir deve estar aqui no
+  // proprio card"): os dois embaixo do cartão, os mesmos do Editar investimento (o Transferir só com outro investimento)
+  const acoes = `<div class="inv-acoes inv-acoes-c"><button class="btn out" data-a="inv-aplicar" data-v="${esc(i.id)}">${ic('plus', 'ic-s')}Aplicar mais</button>
+    ${S.d.investimentos.length > 1 ? `<button class="btn out" data-a="inv-transferir" data-v="${esc(i.id)}">${ic('swap', 'ic-s')}Transferir</button>` : ''}</div>`;
+  return `<div class="inv-c" style="--c:${corOk(b?.cor) || 'var(--line-2)'}"><button class="inv" data-a="inv" data-id="${i.id}">
     <div class="inv-top"><div class="inv-nome">${esc(i.nome)}</div><div class="inv-valor">${brl(v)}</div></div>
     <div class="inv-meta"><i></i>${i.tipo === 'dinheiro' && !b ? 'Em espécie' : i.tipo === 'bens' ? `Bens · ${i.partes && i.partes.length > 1 ? plural(i.partes.length, 'categoria', 'categorias') : esc(nomeCatBem(i.partes && i.partes.length ? i.partes[0].categoria : i.categoria_bem))}` : `${esc(bancoDoInvest(i) || 'Sem banco')} · ${esc(tipoDe(i.tipo).nome)}`}</div>
     <div class="tags"><span class="tag taxa">${esc(rotuloTaxa(i))}</span>${tagDono(i)}${liq}</div>
     <div class="inv-pe"><span>${r > 0 ? `≈ ${brl(rendeMes(v, r))} por mês` : r < 0 ? `perde ≈ ${brl(perdeMesInv(i, v))} por mês` : 'Não rende'}</span>
       <span${velho ? ' style="color:var(--danger)"' : ''}>${dv ? 'valor de ' + fDataC(dv) + (dv.getFullYear() !== h.getFullYear() ? '/' + String(dv.getFullYear()).slice(2) : '') : ''}</span></div>
-  </button>`;
+  </button>${acoes}</div>`;
 }
 
 /* ------------------------------------------------------------------ Invest: gráficos */
@@ -2280,7 +2286,7 @@ function caixaLista() {
       : faturas.map(f => ({ dc: f.dc, html: linhaFatura(f), net: -f.total, ord: 2, f }))),
   ].sort((a, b) => a.dc < b.dc ? -1 : a.dc > b.dc ? 1 : a.ord - b.ord);
   // o Procurar no alto da lista, com o Abrir tudo e o Fechar tudo ao lado (o PADROES.md, «Abrir tudo e Fechar tudo»)
-  const dobrar = como !== 'data' ? '<button type="button" class="dobrar-tudo" data-cabecas=".cx-grupo > .cx-grupo-h" data-escopo="#app" data-min="1" hidden></button>' : '';
+  const dobrar = como !== 'nenhum' ? '<button type="button" class="dobrar-tudo" data-cabecas=".cx-grupo > .cx-grupo-h" data-escopo="#app" data-min="1" hidden></button>' : '';
   const busca = `<div class="busca-linha cx-busca-linha"><div class="busca cx-busca">${ic('search', 'ic-s')}<input id="cx-q" type="search" data-ui="cx-busca" value="${esc(u.cxBusca || '')}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="Procurar nos lançamentos">
     ${u.cxBusca ? `<button class="icbtn mini" data-a="cx-busca-limpar" aria-label="Limpar a busca">${ic('x', 'ic-s')}</button>` : ''}</div>${dobrar}</div>`;
   if (!entradas.length) {
@@ -2289,18 +2295,8 @@ function caixaLista() {
       <button class="btn" data-a="lanc-novo" data-v="despesa">${ic('plus')}Lançar</button>`}</div></div></div>`;
   }
   let html = `${busca}<div class="card alto-lista">${filHtml}${cxAgruparHtml()}</div>${lado}` + sel.cab;
-  if (como !== 'data') return html + gruposCaixa(entradas, como, hj) + sel.pe + '</div></div>';
-  let dia = null;
-  for (const e of entradas) {
-    if (e.dc !== dia) {
-      dia = e.dc;
-      const d = pData(dia);
-      const net = entradas.filter(x => x.dc === dia).reduce((s, x) => s + x.net, 0);
-      html += `<div class="dia-cab"><b>${dia === hj ? 'Hoje' : DIAS_SEMANA[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}</b><span class="${net >= 0 ? 'ent' : 'sai'}">${net >= 0 ? '+' : '−'} ${brl(Math.abs(net), 0)}</span></div>`;
-    }
-    html += e.html;
-  }
-  return html + sel.pe + '</div></div>';
+  if (como === 'nenhum') return html + entradas.map(e => e.html).join('') + sel.pe + '</div></div>';
+  return html + gruposCaixa(entradas, como, hj) + sel.pe + '</div></div>';
 }
 
 /* --------- Agrupar por (1.92.0; o dono: "do mesmo jeito que criamos esse agrupar por… a gente precisa adicionar ele em
@@ -2308,7 +2304,9 @@ function caixaLista() {
    pequeno que fecha o bloco (fechado, o escolhido ao lado), as escolhas numa barra só, do mesmo tamanho; cada grupo com o
    ícone, o nome, quantos e a soma, que fecha pelo título. O aparelho lembra (gerencia.agrupar, gerencia.agrupar-fechado e
    gerencia.cx-grupos). */
-const CX_AGRUPAR = [['data', 'Data', 'calendar'], ['categoria', 'Categoria', 'layers'], ['conta', 'Conta', 'bank'], ['situacao', 'Situação', 'clock']];
+// 1.156.0 (o dono, com o print do Agrupar por do Caixa: "ter a opção nenhum no Caixa"): o Nenhum por último (o PADROES.md), a lista
+// sem os dias em cima, cada linha com a data
+const CX_AGRUPAR = [['data', 'Data', 'calendar'], ['categoria', 'Categoria', 'layers'], ['conta', 'Conta', 'bank'], ['situacao', 'Situação', 'clock'], ['nenhum', 'Nenhum', 'x']];
 const cxAgrupar = () => { const v = store.get('agrupar', {}).caixa; return CX_AGRUPAR.some(o => o[0] === v) ? v : 'data'; };
 function agruparHtml(chave, opcoes, atual, attrs) {
   if (opcoes.length < 2) return '';  // o PADROES.md: só com duas escolhas ou mais (com uma só, os grupos dela ficam)
@@ -2333,8 +2331,12 @@ function gruposCaixa(entradas, como, hj) {
     categoria: e => e.l.ajuste ? '_ajuste' : catDe(e.l.categoria) ? e.l.categoria : '',
     conta: e => ((e.f ? e.f.conta : e.l.conta) && contaDe(e.f ? e.f.conta : e.l.conta) ? (e.f ? e.f.conta : e.l.conta) : ''),
     situacao: e => (e.f ? e.f.pago : e.l.pago) ? 'pago' : e.dc < hj ? 'atras' : 'pend',
+    data: e => e.dc,
   }[como];
   const info = k => {
+    // 1.156.0 (o dono, com o print do Agrupar por em Data: "quando é por data não aparece o abrir tudo/fechar tudo"): cada
+    // dia é um grupo que fecha, como os outros, na ordem dos dias
+    if (como === 'data') { const d = pData(k); return [`${k === hj ? 'Hoje' : DIAS_SEMANA[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}`, 'calendar', k === hj ? 'var(--accent)' : '#B5B9C2']; }
     if (como === 'categoria') return k === '_ajuste' ? ['Ajuste de saldo', 'sliders', '#B5B9C2'] : k ? [catDe(k).nome, 'layers', corCat({ categoria: k })] : ['Sem categoria', 'layers', '#B5B9C2'];
     if (como === 'conta') { const c = contaDe(k); return c ? [nomeConta(c), c.cartao ? 'card' : 'bank', corOk(bancoDe(c.banco)?.cor) || '#B5B9C2'] : ['Sem conta', 'wallet', '#B5B9C2']; }
     return { atras: ['Atrasados', 'alert', 'var(--danger)'], pend: ['A pagar e receber', 'clock', 'var(--terc)'], pago: ['Pagos e recebidos', 'check', 'var(--good)'] }[k];
@@ -2342,11 +2344,11 @@ function gruposCaixa(entradas, como, hj) {
   const m = new Map();
   for (const e of entradas) { const k = chave(e); if (!m.has(k)) m.set(k, []); m.get(k).push(e); }
   const soma = es => es.reduce((s2, e) => s2 + e.net, 0);
-  const ordem = como === 'situacao' ? ['atras', 'pend', 'pago'].filter(k => m.has(k))
+  const ordem = como === 'data' ? [...m.keys()] : como === 'situacao' ? ['atras', 'pend', 'pago'].filter(k => m.has(k))
     : [...m.keys()].sort((a, b) => (a === '') - (b === '') || (como === 'categoria' ? Math.abs(soma(m.get(b))) - Math.abs(soma(m.get(a))) : info(a)[0].localeCompare(info(b)[0], 'pt-BR')));
   return ordem.map(k => {
     const es = m.get(k), [nome, icone, cor] = info(k), net = soma(es), id = como + ':' + (k || '-'), off = fechados.has(id);
-    return `<section class="cx-grupo${off ? ' fechado' : ''}"><button class="cx-grupo-h" tabindex="-1" data-a="cx-grupo" data-v="${esc(id)}" aria-expanded="${!off}">
+    return `<section class="cx-grupo${como === 'data' ? ' dia' : ''}${off ? ' fechado' : ''}"><button class="cx-grupo-h" tabindex="-1" data-a="cx-grupo" data-v="${esc(id)}" aria-expanded="${!off}">
       <span class="ini" style="--c:${cor}">${ic(icone)}</span><span class="cx-grupo-t"><b>${esc(nome)}</b><span>${plural(es.length, 'lançamento', 'lançamentos')}</span></span>
       <span class="cx-grupo-v ${net >= 0 ? 'ent' : 'sai'}">${net >= 0 ? '+' : '−'} ${brl(Math.abs(net), 0)}</span></button>${off ? '' : es.map(e => e.html).join('')}</section>`;
   }).join('');
@@ -2586,8 +2588,12 @@ function caixaFluxo() {
   const passado = ini < 0 ? [] : serie.filter((m, k) => !m.prev && k >= ini), futuro = serie.filter(m => m.prev);
   const soma = (l, k) => l.reduce((s, m) => s + m[k], 0);
   const outroOn = u.cxPeriodo === 'outro';
-  let html = `<div class="chips c4">${[['passado', '12 atrás'], ['meio', '6 + 6'], ['futuro', '12 à frente'], ['outro', outroOn ? rotPeriodo(...mesesFluxo()) : 'Outro']].map(([k, n]) =>
+  const per = [['passado', '12 atrás'], ['meio', '6 + 6'], ['futuro', '12 à frente'], ['outro', outroOn ? rotPeriodo(...mesesFluxo()) : 'Outro']];
+  const chipsPer = `<div class="chips c4">${per.map(([k, n]) =>
     `<button class="chip${u.cxPeriodo === k ? ' on' : ''}" data-a="cx-periodo" data-v="${k}"${k === 'outro' ? ' aria-label="Outro período"' : ''}>${ic(k === 'outro' ? 'sliders' : 'calendar', 'ic-s')}${n}</button>`).join('')}</div>`;
+  // 1.156.0 (o dono, com o print dos períodos do Fluxo: "isso deve estar dentro de 'filtros' no mesmo padrão dos outros lugares"):
+  // os períodos no Filtros (o filtrosHtml, no cartão do alto, como o do Lançamentos); fechado, o período escolhido
+  let html = `<div class="card alto-lista per-card">${filtrosHtml('fluxo', (per.find(p => p[0] === u.cxPeriodo) || per[1])[1], chipsPer)}</div>`;
   // 1.147.0 (o dono: "Opção de abrir e fechar tudo"): cada gráfico numa seção que fecha (como no Investimentos)
   html += '<div class="dobrar-linha cx-dobrar"><button type="button" class="dobrar-tudo" data-cabecas=".card.cx-sec > .rot" data-escopo="#app" hidden></button></div>';
   html += cxSec('fluxo-mensal', 'chart', 'Fluxo de caixa mensal', `<div class="graf-card">
@@ -2731,11 +2737,17 @@ function desenharSaldo() {
 }
 
 /* --------- categorias */
+// 1.156.0 (o dono, com o print do Categorias: "gastos e recebimento deixa visivel sempre, tira essa opção e deixa em cards"):
+// os Gastos e os Recebimentos por categoria, cada um no seu cartão, os dois sempre à vista (saiu a escolha do tipo), com o
+// Abrir tudo e o Fechar tudo dos dois
 function caixaCategorias() {
-  const u = S.ui, ym = mesCaixa(), tipo = u.cxCatTipo;
-  let html = navMes(ym);
-  html += `<div class="seg"><button class="${tipo === 'despesa' ? 'on' : ''}" data-a="cx-cat-tipo" data-v="despesa">${ic('minus')}Gastos</button>
-    <button class="${tipo === 'receita' ? 'on' : ''}" data-a="cx-cat-tipo" data-v="receita">${ic('plus')}Recebimentos</button></div>`;
+  const ym = mesCaixa();
+  return navMes(ym) + '<div class="dobrar-linha cx-dobrar"><button type="button" class="dobrar-tudo" data-cabecas=".card.cx-sec > .rot" data-escopo="#app" hidden></button></div>'
+    + cxCategoriasTipo(ym, 'despesa') + cxCategoriasTipo(ym, 'receita');
+}
+function cxCategoriasTipo(ym, tipo) {
+  const u = S.ui, gasto = tipo === 'despesa';
+  const id = gasto ? 'por-categoria' : 'por-recebimento', titulo = gasto ? 'Gastos por categoria' : 'Recebimentos por categoria';
   const agrupar = lista => {
     const m = new Map();
     for (const l of lista) {
@@ -2751,29 +2763,28 @@ function caixaCategorias() {
   const ant = [1, 2, 3].map(k => agrupar(lancamentosCompetencia(addYm(ym, -k))));
   let gs = [...atual.values()].sort((a, b) => b.v - a.v);
   const total = gs.reduce((s, g) => s + g.v, 0);
-  if (!gs.length) return html + `<div class="vazio">Nenhum ${tipo === 'despesa' ? 'gasto' : 'recebimento'} em ${nomeMes(ym).split(' ')[0]}.</div>`;
+  if (!gs.length) return cxSec(id, 'chart-column', titulo, `<div class="vazio">Nenhum ${gasto ? 'gasto' : 'recebimento'} em ${nomeMes(ym).split(' ')[0]}.</div>`);
   if (gs.length > 8) {
     const resto = gs.slice(7);
     gs = gs.slice(0, 7).concat([{ k: '_outras', v: resto.reduce((s, g) => s + g.v, 0), n: resto.reduce((s, g) => s + g.n, 0), outras: resto.length }]);
   }
-  const sel = gs.find(g => g.k === u.cxSel);
+  const chave = g => `${tipo}:${g.k}`, sel = gs.find(g => chave(g) === u.cxSel);
   const nome = g => g.k === '_outras' ? `Outras (${g.outras})` : g.k === '-' ? 'Sem categoria' : (catDe(g.k)?.nome || 'Sem categoria');
   const cor = g => g.k === '_outras' || g.k === '-' ? 'var(--c0)' : (corOk(catDe(g.k)?.cor) || 'var(--c0)');
-  html += cxSec('por-categoria', 'chart-column', tipo === 'despesa' ? 'Gastos por categoria' : 'Recebimentos por categoria', `<div class="graf-card">
-    <div class="stat-duo" style="margin:0 0 10px"><div><span>${tipo === 'despesa' ? 'Gastos' : 'Recebimentos'} em ${MESES_LONGOS[+ym.slice(5) - 1]}</span><b>${brl(total, 0)}</b></div>
+  return cxSec(id, 'chart-column', titulo, `<div class="graf-card">
+    <div class="stat-duo" style="margin:0 0 10px"><div><span>${gasto ? 'Gastos' : 'Recebimentos'} em ${MESES_LONGOS[+ym.slice(5) - 1]}</span><b>${brl(total, 0)}</b></div>
       <div><span>Média dos 3 meses antes</span><b>${brl(ant.reduce((s, m) => s + [...m.values()].reduce((a, g) => a + g.v, 0), 0) / 3, 0)}</b></div></div>
     <div class="pilha-cap">${sel ? `<b>${esc(nome(sel))}</b> · ${brl(sel.v, 0)} · ${pct1(sel.v / total * 100)}%` : 'Toque numa parte para ver o valor'}</div>
-    <div class="pilha" role="img" aria-label="Divisão por categoria">${gs.map(g => `<i data-a="cx-sel" data-v="${esc(g.k)}" style="--c:${cor(g)};flex:${g.v / total} 1 0"></i>`).join('')}</div>
+    <div class="pilha" role="img" aria-label="Divisão por categoria">${gs.map(g => `<i data-a="cx-sel" data-t="${tipo}" data-v="${esc(g.k)}" style="--c:${cor(g)};flex:${g.v / total} 1 0"></i>`).join('')}</div>
     <div class="comps">${gs.map(g => {
       const media = g.k === '_outras' ? null : ant.reduce((s, m) => s + (m.get(g.k)?.v || 0), 0) / 3;
       const dif = media ? (g.v - media) / media * 100 : null;
-      return `<div class="comp${u.cxSel === g.k ? ' on' : ''}" data-a="cx-sel" data-v="${esc(g.k)}" style="--c:${cor(g)}">
+      return `<div class="comp${u.cxSel === chave(g) ? ' on' : ''}" data-a="cx-sel" data-t="${tipo}" data-v="${esc(g.k)}" style="--c:${cor(g)}">
         <span class="sq"></span><div class="nm"><b>${esc(nome(g))}</b><span class="sub">${plural(g.n, 'lançamento', 'lançamentos')}${media ? ` · média ${brl(media, 0)}` : ''}</span></div>
         <div class="vl">${brl(g.v, 0)}<small>${pct1(g.v / total * 100)}%${dif != null && Math.abs(dif) >= 10 ? ` · ${dif > 0 ? '▲' : '▼'} ${pct(Math.round(Math.abs(dif)))}%` : ''}</small></div>
         <div class="barra"><i style="width:${(g.v / gs[0].v * 100).toFixed(1)}%"></i></div></div>`;
     }).join('')}</div></div>
-    <p class="nota">Pela data da compra.</p>`);
-  return html;
+    ${gasto ? '<p class="nota">Pela data da compra.</p>' : ''}`);
 }
 
 /* ------------------------------------------------------------------ Caixa: formulários */
@@ -4143,8 +4154,7 @@ function montarIA() {
         ${!arq && vozPronta() ? `<button class="btn larga" data-a="ia-falar" style="margin-top:8px">${ic('mic')}Falar</button>` : ''}`)}
       <div class="campo"><label for="ia-txt">Ou cole o texto</label>
         <textarea id="ia-txt" class="inp" data-ias="texto" rows="6" placeholder="${inv ? 'Ex.: “Apliquei 2 mil num CDB do Inter a 110% do CDI, vence em março de 2028”, e-mail da corretora, nota de aplicação ou extrato'
-          : 'Ex.: mensagens do WhatsApp (“gastei 45 no mercado”, “recebi 300 do João”, “boleto do IPVA vence dia 10”, “apliquei 2 mil no CDB do Inter”), fatura, extrato ou e-mail do banco'}">${esc(s.texto)}</textarea>
-        <div class="ajuda">${inv ? 'Dá para colar um print aqui.' : 'Dá para colar um print aqui. A IA separa sozinha o que é cada coisa.'}</div></div>
+          : 'Ex.: mensagens do WhatsApp (“gastei 45 no mercado”, “recebi 300 do João”, “boleto do IPVA vence dia 10”, “apliquei 2 mil no CDB do Inter”), fatura, extrato ou e-mail do banco'}">${esc(s.texto)}</textarea></div>
       ${s.erro ? `<div class="msg-erro">${esc(s.erro)}</div>` : ''}${campoSenhaPdf()}`,
     pe: `<button class="btn pri" data-a="ia-ler"${!arq && !s.texto.trim() ? ' disabled' : ''}>${ic('ia', 'ic-s')}Ler com IA</button>`,
   };
@@ -8660,8 +8670,8 @@ document.addEventListener('click', ev => {
       confirmar({ titulo: 'Restaurar backup?', texto: `Os dados de agora são trocados pelos do backup <b>${esc(v)}</b>. Antes, o app guarda uma cópia do que existe hoje em Versões anteriores.`, botao: 'Restaurar',
         acao: () => api.restaurarBackup(v).then(d => { S.d = normalizar(d); if (FOLHA) fecharFolha(); render(); toast('Backup restaurado'); }).catch(e => toast('Não consegui restaurar. ' + e.message)) });
       break;
-    case 'cx-cat-tipo': S.ui.cxCatTipo = v; S.ui.cxSel = null; salvarUI(); render(); break;
-    case 'cx-sel': S.ui.cxSel = S.ui.cxSel === v ? null : v; render(); break;
+    // 1.156.0: os Gastos e os Recebimentos por categoria juntos na tela; a parte tocada guarda de qual dos dois é (data-t)
+    case 'cx-sel': { const k = `${el.dataset.t || 'despesa'}:${v}`; S.ui.cxSel = S.ui.cxSel === k ? null : k; render(); break; }
     case 'cx-ir': S.ui.cxModo = 'lista'; S.ui.cxMes = null; S.ui.cxFiltro = v || 'tudo'; irPara('caixa'); break;
     case 'inv-modo': S.invFoco = v; if (S.ui.tab !== 'investimentos') irPara('investimentos'); else render(); break;
     case 'escolha': { const o = FOLHA && FOLHA.opcoes && FOLHA.opcoes[+v]; fecharFolha(); if (o) o.acao(); break; }
@@ -8670,7 +8680,7 @@ document.addEventListener('click', ev => {
     case 'aporte-ajustar': { const fx = aportesFixos(); if (fx.length === 1) abrirLancamento(`v:${fx[0].id}:${proximaYm(fx[0])}`); else irPara('mais', 'fixos', 'caixa'); break; }
     case 'aporte-novo': novoAporte(); break;
     case 'dica-fora': persistir(d => { d.ajustes.dicas_fora = [...new Set([...(d.ajustes.dicas_fora || []), v])].slice(-200); }, 'Dica dispensada'); break;
-    case 'dica-cat': S.ui.cxModo = 'categorias'; S.ui.cxCatTipo = 'despesa'; S.ui.cxMes = v; salvarUI(); irPara('caixa'); break;
+    case 'dica-cat': S.ui.cxModo = 'categorias'; S.ui.cxMes = v; salvarUI(); irPara('caixa'); break;
     case 'dicas-conferir': if (S.dicas) S.dicas.conferindo = true; render(); carregarDicas(true); break;
     case 'op-conferir': if (S.oport) S.oport.conferindo = true; render(); carregarOport(true); break;
     case 'op-todas': OP_TODAS = !OP_TODAS; render(); break;
@@ -9703,7 +9713,7 @@ iniciar();
 // 1.111.0: o Tab preso na janela de cima e as setas nas escolhas, no computador (o teclas.js, o mesmo em todos os apps)
 // 1.112.0: o Abrir tudo e o Fechar tudo; 1.114.0, nas janelas também, numa linha no alto (o dono: "faltou o abrir tudo e
 // fechar tudo dentro das telas de cadastro")
-if (window.dobrarTudo) window.dobrarTudo.observar(document, { janelas: [{ janela: '.folha-corpo', cabeca: '', cabecas: '.dobra-c > [aria-expanded]' }] });
+if (window.dobrarTudo) window.dobrarTudo.observar(document, { janelas: [{ janela: '.folha-corpo', topo: '.folha-cab', cabecas: '.dobra-c > [aria-expanded]' }] });  // o botão no .folha-cab, antes do X
 // 1.114.0 (o dono: "nas telas de configurações o abrir tudo e fechar vale para todas as abas"): por um instante, as
 // Configurações desenham os cartões de todas as abas, e o Abrir tudo e o Fechar tudo tocam em todos
 document.addEventListener('dobrartudo-todas', (e) => { S.cfgTodas = !!e.detail.liga; render(); });

@@ -289,6 +289,9 @@ class TestJanelaLerComIA(TelaIA):
         self.assertEqual(self.folha(), "Ler com IA")
         self.assertEqual([_limpo(b) for b in self.textos("#folhas .ia-arq .btn")], ["Fatura, print, foto ou PDF", "Digitalizar com IA", "Falar"])
         self.assertEqual(self.conta("#folhas #ia-txt"), 1, "campo para colar o texto")
+        # 1.156.0 (o dono, com o texto embaixo do campo: "tirar esse comentário no ler com ia do gerencia")
+        self.assertEqual(self.conta("#folhas .campo:has(> #ia-txt) .ajuda"), 0, "sem o texto de ajuda embaixo do campo")
+        self.assertNotIn("Dá para colar um print aqui", self.texto("#folhas"))
         self.assertTrue(self.desligado('#folhas [data-a="ia-ler"]'), "sem texto nem arquivo, Ler com IA fica desligado")
 
     def test_mensagem_colada_vai_para_a_ia_sem_anexo(self):

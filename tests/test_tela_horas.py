@@ -80,21 +80,27 @@ class TestSalarioPorHora(Tela):
         self.assertEqual(self.pg.locator("#lf-valor[readonly]").count(), 1, "o de novembro abre travado")
 
     def test_1_152_horas_acima_do_fim_do_mes(self):
-        # o dono, com o print do Agora: "Horas de dezembro deixa acima do fim de dezembro"
+        # o dono, com o print do Agora: "Horas de dezembro deixa acima do fim de dezembro"; 1.156.0, no computador: "horas de
+        # dezembro e fim de dezembro deve ficar um do lado do outro em telas grandes"
         acima = """(() => { const h = document.querySelector('#horas'), f = document.querySelector('#fim-mes');
+          const a = h.getBoundingClientRect(), b = f.getBoundingClientRect();
           return [h.parentElement.className, f.parentElement.className, !!(h.compareDocumentPosition(f) & 4),
-                  Math.round(f.getBoundingClientRect().top - h.getBoundingClientRect().bottom)]; })()"""
+                  Math.round(b.top - a.bottom), Math.round(b.top - a.top), Math.round(b.left - a.right), Math.round(b.height - a.height)]; })()"""
         for w in (390, 1440):
             with self.subTest(largura=w):
                 self.pg.set_viewport_size({"width": w, "height": 900})
                 self.abrir(ligado(), ui={"tab": "inicio"})
-                pais, pai_f, antes, vao = self.js(acima)
+                pais, pai_f, antes, vao, topo, lado, altura = self.js(acima)
                 self.assertEqual((pais, pai_f), ("ini-gf", "ini-gf"), "os dois juntos")
                 self.assertTrue(antes, "as Horas antes do Fim do mês")
-                self.assertTrue(0 <= vao <= 24, f"logo embaixo ({vao} px)")
                 if w > 1000:
                     self.assertEqual(self.js("getComputedStyle(document.querySelector('.ini-gf')).gridArea.split(' / ')[0]"), "f",
                                      "no computador, na área do Fim do mês, embaixo do placar")
+                    self.assertEqual(topo, 0, "lado a lado, na mesma altura")
+                    self.assertTrue(20 <= lado <= 60, f"as Horas à esquerda, o Fim do mês à direita ({lado} px entre eles)")
+                    self.assertEqual(altura, 0, "os dois com a altura do maior")
+                else:
+                    self.assertTrue(0 <= vao <= 24, f"no celular, logo embaixo ({vao} px)")
         self.pg.set_viewport_size({"width": 390, "height": 844})
 
     def test_cartao_lancar_ver_e_apagar(self):

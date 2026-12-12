@@ -326,6 +326,47 @@ class TestInicio(TelaMais):
               return Math.round(a.firstElementChild.getBoundingClientRect().top - f.bottom); })()""")
             self.assertLessEqual(vao, 20, f"o cartão seguinte logo embaixo do Fim do mês ({'só caixa' if not invs else 'com o placar'})")
 
+    def test_1_156_avisos_por_ultimo_em_duas_colunas(self):
+        # o dono, com o print do Agora no computador: "avisos deixa em 2 colunas"; "e avisos deixa por ultimo"
+        invs = [dict(INV_CDB, vencimento="2026-10-01", data_valor="2026-08-01"), dict(INV_CDB, id="i-cdb2", nome="CDB Verde", vencimento="2026-11-03")]
+        self.pg.set_viewport_size({"width": 1440, "height": 900})
+        self.addCleanup(lambda: self.pg.set_viewport_size({"width": 390, "height": 844}))
+        self.abrir(base(bancos=BANCOS, investimentos=invs, lancamentos=LANC))
+        r = self.js("""(() => { const g = document.querySelector('#app .ini-g'), av = document.querySelector('#app .ini-gb > .card.avisos');
+          const ops = [...av.querySelectorAll(':scope > .op')].map(o => { const b = o.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), getComputedStyle(o).borderRightWidth]; });
+          const fundo = Math.max(...[...g.querySelectorAll('.placar, .hl, .ini-gf > *, .ini-ga > *')].map(c => c.getBoundingClientRect().bottom));
+          return {abaixo: av.getBoundingClientRect().top >= fundo, larg: Math.round(g.getBoundingClientRect().width - av.getBoundingClientRect().width), ops}; })()""")
+        self.assertTrue(r["abaixo"], "os Avisos depois de todos os outros cartões")
+        self.assertLessEqual(r["larg"], 1, "na largura toda")
+        ops = r["ops"]
+        self.assertGreaterEqual(len(ops), 3)
+        self.assertEqual(ops[0][1], ops[1][1], "os dois primeiros na mesma linha")
+        self.assertGreater(ops[1][0], ops[0][0], "um ao lado do outro")
+        self.assertGreater(ops[2][1], ops[0][1], "o terceiro na linha de baixo")
+        self.assertEqual(ops[0][2], "1px", "a linha fina em pé entre as colunas")
+        self.assertEqual(ops[1][2], "0px")
+        if len(ops) % 2:
+            self.assertEqual(ops[-1][2], "0px", "o último sozinho na coluna da esquerda, sem a linha")
+        # no celular, uma coluna só
+        self.pg.set_viewport_size({"width": 390, "height": 844})
+        lefts = self.js("[...document.querySelectorAll('#app .card.avisos > .op')].map(o => Math.round(o.getBoundingClientRect().left))")
+        self.assertEqual(len(set(lefts)), 1, "no celular, um embaixo do outro")
+
+    def test_1_156_resumo_num_cartao_que_fecha(self):
+        # o dono, com o print dos destaques do Agora: "deve estar dentro de um card retraivel de resumo"
+        self.abrir(base(bancos=BANCOS, investimentos=INVS))
+        self.assertEqual(self.texto("#ini-resumo > .rot"), "Resumo")
+        self.assertTrue(self.js("document.querySelector('#ini-resumo').matches('section.card')"), "um cartão, com a borda dos outros")
+        self.assertGreater(self.conta("#ini-resumo .hl-row"), 3, "os destaques dentro dele")
+        self.assertEqual(self.conta("#app .hl-row"), self.conta("#ini-resumo .hl-row"), "nenhum destaque solto")
+        self.clicar("#ini-resumo > .rot")
+        self.assertTrue(self.js("document.querySelector('#ini-resumo').classList.contains('fechada')"))
+        self.assertFalse(self.pg.locator("#ini-resumo .hl-row").first.is_visible(), "fechado, só o título")
+        self.assertIn("ini-resumo", self.js("localStorage.getItem('gerencia.fechadas') || ''"), "o aparelho lembra")
+        # o Fechar tudo do Agora também fecha e abre o Resumo
+        self.clicar("#ini-resumo > .rot")
+        self.assertTrue(self.pg.locator("#ini-resumo .hl-row").first.is_visible())
+
     def test_1_148_o_caixa_logo_antes_dos_avisos(self):
         # o dono, com o print do Agora: "Caixa de dezembro deve aparecer acima dos avisos"
         self.abrir(base(bancos=BANCOS, investimentos=INVS, lancamentos=LANC))
@@ -1701,7 +1742,7 @@ class TestDicas(TelaMais):
     def test_ver_categorias_e_agora_nao_da_dica_de_categoria(self):
         self.abrir_dicas(base(lancamentos=RESTAURANTES), assinaturas=False)
         self.clicar('.card.dicas [data-a="dica-cat"]')
-        self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.cxModo, T.S.ui.cxCatTipo, T.S.ui.cxMes]"), ["caixa", "categorias", "despesa", "2026-10"])
+        self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.cxModo, T.S.ui.cxMes]"), ["caixa", "categorias", "2026-10"])
         self.assertIn("Gastos em outubro", self.tela(), "o Caixa por categoria de outubro")
         self.ir("inicio")
         self.clicar('.card.dicas [data-a="dica-fora"]')

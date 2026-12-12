@@ -189,6 +189,10 @@ svg { display: block; }
 .hl-n { font: 600 25px/1.1 var(--font-d); white-space: nowrap; text-align: right; max-width: 58%; }
 .hl-n small { display: block; font: 400 13px/1.3 var(--font); color: var(--muted); margin-top: 2px; }
 .hl-n.alerta { color: var(--danger); }
+/* 1.156.0: o Resumo do Agora num cartão que fecha */
+.hl-card > .hl { border-top: 0; margin: 6px 0 0; }
+.hl-card .hl-row { padding-left: 18px; padding-right: 18px; }
+.hl-card .hl-row:last-child { border-bottom: 0; }
 
 /* ---------- seções */
 .card {
@@ -352,6 +356,13 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
 .tag.terc { background: color-mix(in srgb, var(--terc) 18%, transparent); color: var(--terc); }
 .tag.alerta { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
 .inv-pe { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 13px; margin-top: 10px; }
+/* 1.156.0: o cartão com o Aplicar mais e o Transferir embaixo (o .inv-c é o cartão; o .inv, a parte que abre o Editar) */
+.inv-c { position: relative; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: 18px; margin-bottom: 12px; }
+.inv-c::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--c, var(--line-2)); z-index: 1; }
+.inv-c > .inv { border: 0; border-radius: 0; margin: 0; background: none; }
+.inv-c > .inv::before { display: none; }
+.inv-c > .inv:active { background: var(--card-2); }
+.inv-acoes-c { padding: 0 16px 14px 20px; }
 .vazio { text-align: center; color: var(--muted); padding: 36px 12px; }
 .busca { display: flex; align-items: center; gap: 10px; background: var(--card-2); border-radius: 14px; padding: 0 14px; margin-bottom: 14px; }
 .busca input { flex: 1; min-width: 0; border: 0; background: none; padding: 13px 0; outline: none; font-size: 16px; color: var(--text); }
@@ -664,9 +675,6 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .cx-saldo span { display: block; color: var(--muted); font-size: 14px; }
 .cx-saldo b { display: block; font: 700 30px/1.05 var(--font-d); }
 .cx-saldo small { color: var(--muted); font-size: 13px; }
-.dia-cab { display: flex; justify-content: space-between; align-items: baseline; margin: 16px 2px 6px; font-size: 13px; color: var(--muted); }
-.dia-cab b { font: 600 13px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
-.dia-cab span { font: 600 14px var(--font-d); }
 .lanc { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 6px; cursor: pointer; }
 .lanc:active { background: var(--card-2); }
 .lanc:not(.fatura):nth-child(n + 13) { content-visibility: auto; contain-intrinsic-size: auto none auto 66px; }
@@ -1304,15 +1312,27 @@ button.side-brand.marca { display: block; width: 100%; }
   .stat-duo { margin: 0 0 16px; }
 
   /* Início: o placar com os números ao lado e, abaixo, dois grupos lado a lado */
-  .ini-g { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "p h" "f b" "a b"; grid-template-rows: auto auto 1fr; gap: 0 40px; align-items: start; }
-  .ini-g.so-caixa { grid-template-areas: "p b" "f b" "a b"; }
-  .ini-gf { display: block; grid-area: f; min-width: 0; } /* 1.149.0: o Fim do mês embaixo do placar (1.152.0: as Horas em cima dele); 1.149.1: a última linha (1fr) fica com a
-     sobra dos avisos compridos, e não a do Fim do mês, que deixava um vão embaixo dele */
+  /* 1.156.0 (o dono, com o print do Agora: "avisos deixa em 2 colunas"; "e avisos deixa por ultimo, horas de dezembro e fim
+     de dezembro deve ficar um do lado do outro em telas grandes"): o placar e os destaques; embaixo, as Horas e o Fim do
+     mês lado a lado; o Caixa do mês e as Dicas lado a lado; por último, os Avisos na largura toda, em duas colunas, com a
+     linha fina em pé entre elas. Um cartão sozinho na linha usa a largura toda; os dois de uma linha ficam com a altura do
+     maior, e um fechado fica só com o título. As colunas são as do placar e dos destaques (subgrid). */
+  .ini-g { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "p h" "f f" "a a" "b b"; gap: 0 40px; align-items: start; }
+  .ini-g.so-caixa { grid-template-areas: "p a" "f f" "b b"; }
+  .ini-gf, .ini-ga { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-columns: subgrid; column-gap: inherit; align-items: stretch; min-width: 0; }
+  .ini-gf { grid-area: f; }
+  .ini-ga { grid-area: a; }
+  .ini-g.so-caixa > .ini-ga { grid-template-columns: minmax(0, 1fr); align-self: center; } /* ao lado do placar, numa coluna só */
+  .ini-gf > :only-child, .ini-ga > :only-child { grid-column: 1 / -1; }
+  .ini-gf > .card.fechada, .ini-ga > .card.fechada { align-self: start; }
   .ini-g > .placar { grid-area: p; align-self: center; margin: 0 0 40px; }
-  .ini-g > .hl { grid-area: h; align-self: center; margin: 0 0 40px; }
-  .ini-ga { display: block; grid-area: a; min-width: 0; }
+  .ini-g > .hl-card { grid-area: h; align-self: center; margin: 0 0 40px; }
   .ini-gb { display: block; grid-area: b; min-width: 0; }
+  .ini-gb > .card.avisos:not(.fechada):has(> .op ~ .op) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ini-gb > .card.avisos > .rot { grid-column: 1 / -1; }
+  .ini-gb > .card.avisos:has(> .op ~ .op) > .op:nth-child(even):not(:last-child) { border-right: 1px solid var(--line); }
   .hl-row { padding: 10px 6px; }
+  .hl-card .hl-row { padding: 10px 18px; }
   .hl-n { font-size: 21px; }
 
   /* 1.153.0 (o dono: "deve ficar logo abaixo dos filtros e agrupar por, se sobrar espaço por abrir em tela grande, deixa
@@ -1321,7 +1341,6 @@ button.side-brand.marca { display: block; width: 100%; }
   .cx-duas { display: block; }
   .cx-lista { display: block; min-width: 0; }
   .cx-lista > .chips:first-child { margin-bottom: 4px; }
-  .dia-cab { margin: 22px 0 0; padding: 0 8px 8px; border-bottom: 1px solid var(--line); }
   .lanc { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; margin: 0; padding: 11px 8px; }
   .lanc.fatura, .lanc.fatura.aberta { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; margin: 0; }
   .fatura-itens { border: 0; border-left: 3px solid var(--line-2); border-radius: 0; margin: 0 0 0 26px; padding: 0 0 0 10px; }
@@ -1333,6 +1352,8 @@ button.side-brand.marca { display: block; width: 100%; }
   .inv-filtros > * { margin: 0; }
   .inv-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .inv-lista .inv { margin: 0; }
+  .inv-lista .inv-c { margin: 0; display: flex; flex-direction: column; }
+  .inv-lista .inv-c > .inv { flex: 1; }
 
   /* as janelas viram uma janela no meio da tela */
   .folha {
@@ -2009,6 +2030,9 @@ input[readonly] { opacity: .8; }
 /* 1.146.0 (o dono, com o print do Novo investimento: "E essas linhas duplicadas no topo da tela?"): logo embaixo do
    título, a linha do título já separa; a do Abrir tudo some e o botão fica à direita */
 .folha-corpo > .dobrar-linha.dt-janela:first-child::before { background: transparent; }
+/* o Abrir tudo e o Fechar tudo no cabeçalho da janela, antes do X, sem a linha fina (o dono, com as duas linhas no alto: "gostei da ideia 1, pode seguir"); no celular, só o ícone */
+.folha-cab > .dobrar-tudo.dt-cab { flex: none; margin-left: auto; }
+@media (max-width: 420px) { .folha-cab > .dobrar-tudo.dt-cab .dt-l { display: none; } }
 .dobrar-tudo { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--accent-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .dobrar-tudo[hidden] { display: none; }
 /* PADROES.md (o dono: "Deixa o abrir e o fechar ao lado da busca"): o Abrir tudo e o Fechar tudo na linha da busca, à direita */
@@ -2155,7 +2179,6 @@ header.cab::after {
 .rel-tools { gap: 18px; }
 .rel-corpo { margin-top: 18px; }
 .sb-pagina > .sobre-topo:first-child { margin-top: 0; }
-.lsum + .dia-cab { margin-top: 8px; }
 
 /* 1.130.3: o ‹ Mais de uma tela que fica na barra lateral (o Relatório) só no celular */
 @media (min-width: 1000px) { .uplink.na-lateral { display: none; } }

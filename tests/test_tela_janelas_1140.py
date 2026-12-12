@@ -68,6 +68,29 @@ class TestJanelas1140(TelaMais):
                 self.assertLessEqual(set(o["lapis"]), SO_SE_ESCREVE, f"{nome}: o lápis numa escolha")
                 self.fechar_janela()
 
+    def test_1_156_abrir_tudo_no_cabecalho_da_janela(self):
+        # o dono, com as duas linhas no alto de uma janela (a do cabeçalho e a fina do Abrir tudo): "gostei da ideia 1, pode
+        # seguir"; "isso que mandei das linhas no topo vale para todos os apps"
+        self.abrir(base(bancos=BANCOS), ui={"tab": "mais"})
+        self.abrir_janela("T.abrirLancamento(null, {tipo: 'despesa'})")
+        r = self.js("""(() => { const cab = document.querySelector('#folhas .folha-cab'), b = cab.querySelector(':scope > .dobrar-tudo.dt-cab');
+          const x = cab.querySelector('[data-a="fechar"]'), h = cab.querySelector('h2');
+          return {tem: !!b, antes: !!b && b.nextElementSibling === x, rotulo: b && b.getAttribute('aria-label'),
+            linha: document.querySelectorAll('#folhas .dobrar-linha.dt-janela').length,
+            mesma: !!b && Math.abs(b.getBoundingClientRect().top + b.offsetHeight / 2 - (x.getBoundingClientRect().top + x.offsetHeight / 2)) < 4,
+            depois: !!b && b.getBoundingClientRect().left >= h.getBoundingClientRect().right}; })()""")
+        self.assertTrue(r["tem"], "o botão no cabeçalho da janela")
+        self.assertTrue(r["antes"], "logo antes do X")
+        self.assertIn(r["rotulo"], ("Fechar tudo", "Abrir tudo"))
+        self.assertEqual(r["linha"], 0, "sem a linha fina embaixo do cabeçalho")
+        self.assertTrue(r["mesma"], "na mesma linha do X")
+        self.assertTrue(r["depois"], "à direita do título")
+        self.clicar('#folhas .folha-cab > .dobrar-tudo')
+        self.assertEqual(self.js("[...document.querySelectorAll('#folhas .dobra-c')].filter(c => !c.classList.contains('shut')).length"), 0,
+                         "o Fechar tudo fecha os campos")
+        self.clicar('#folhas .folha-cab > .dobrar-tudo')  # aberto de novo: o aparelho lembra, e os outros testes esperam os campos abertos
+        self.fechar_janela()
+
     def test_nova_categoria_com_o_tipo_e_o_abrir_tudo(self):
         self.abrir(base(), ui={"tab": "mais"})
         o = self.abrir_janela("T.abrirCategoria(null)")

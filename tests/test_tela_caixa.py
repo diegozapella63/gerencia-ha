@@ -109,10 +109,10 @@ class Caixa(Tela):
 
     def ids(self):
         """Os lançamentos soltos na lista do caixa, na ordem da tela (sem os de dentro das faturas e dos recebimentos)."""
-        return self.js("[...document.querySelectorAll('.cx-lista > .lanc[data-a=\"lanc\"]')].map(e => e.dataset.id)")
+        return self.js("[...document.querySelectorAll('.cx-lista .lanc[data-a=\"lanc\"]')].map(e => e.dataset.id)")
 
     def faturas(self):
-        return self.textos('.cx-lista > .lanc.fatura')
+        return self.textos('.cx-lista .lanc.fatura')
 
     def mes(self, n):
         """Anda n meses na lista (negativo: para trás)."""
@@ -498,7 +498,7 @@ class TestParcelas(Caixa):
         self.assertEqual(len({l["grupo"] for l in ls}), 1, "as três são da mesma compra")
         self.assertEqual(self.aviso(), "3 parcelas lançadas")
         self.mes(1)
-        self.assertIn("parcela 2/3", self.texto('.cx-lista > .lanc[data-a="lanc"]'), "dezembro mostra a parcela 2/3")
+        self.assertIn("parcela 2/3", self.texto('.cx-lista .lanc[data-a="lanc"]'), "dezembro mostra a parcela 2/3")
 
     def test_parcelas_fora_de_2_a_120_dao_erro(self):
         self.caixa()
@@ -722,7 +722,7 @@ class TestFixos(Caixa):
         self.salvar("todos")
         self.assertEqual(self.dados()["recorrencias"][0]["dia"], 20)
         self.mes(1)
-        self.assertEqual(self.pg.locator('.dia-cab b').all_text_contents(), ["dom, 20 de dez"], "dezembro no dia 20")
+        self.assertEqual(self.pg.locator('.cx-grupo.dia .cx-grupo-t b').all_text_contents(), ["dom, 20 de dez"], "dezembro no dia 20")
 
     # (era bug até a 1.24.0: o fixo do dia 31 virava do dia 30 ao salvar num mês de 30 dias)
     def test_mudar_so_o_valor_de_um_fixo_do_dia_31_num_mes_de_30_dias_mantem_o_dia(self):
@@ -981,7 +981,7 @@ class TestSalario(Caixa):
         self.caixa(lancamentos=[SALARIO])
         self.assertEqual(self.resumo()[0], ["R$ 5.000", "R$ 550", "R$ 4.450"], "entrou o bruto, saiu o imposto")
         self.assertIn("R$ 4.450,00", self.texto('.cx-saldo'), "no saldo de hoje, o líquido")
-        self.assertEqual(self.pg.locator('.dia-cab span').all_text_contents(), ["+ R$ 4.450"], "no mesmo dia do salário")
+        self.assertEqual(self.pg.locator('.cx-grupo.dia .cx-grupo-v').all_text_contents(), ["+ R$ 4.450"], "no mesmo dia do salário")
 
     def test_despesa_descontada_do_salario_tem_baixa_com_ele(self):
         self.caixa(recorrencias=[SAL_FIXO])
@@ -1143,8 +1143,7 @@ class TestAjusteSaldo(Caixa):
         self.assertIn("Ajuste de saldo", self.texto(f'.lanc[data-id="{aj["id"]}"]'))
         self.assertEqual(self.conta(f'.lanc[data-id="{aj["id"]}"] .visto'), 0, "sem círculo nem visto")
         self.clicar('[data-a="cx-modo"][data-v="categorias"]')
-        self.clicar('[data-a="cx-cat-tipo"][data-v="receita"]')
-        self.assertEqual(self.textos('.comp .nm b'), ["Salário"], "o ajuste não entra nas categorias")
+        self.assertEqual(self.textos('#cx-por-recebimento .comp .nm b'), ["Salário"], "o ajuste não entra nas categorias")
 
     # (era bug até a 1.24.0: o saldo negativo aparecia sem o sinal)
     def test_ajuste_com_saldo_negativo_mostra_o_sinal(self):
@@ -1189,7 +1188,7 @@ class TestFaturas(Caixa):
         self.assertIn("− R$ 300,00", fat[1])
         self.assertIn("Aberta", fat[1])
         self.assertEqual(self.ids(), [], "as compras ficam dentro das faturas")
-        self.assertEqual(self.pg.locator('.dia-cab b').all_text_contents(), ["qui, 5 de nov", "qui, 12 de nov"], "no dia do vencimento")
+        self.assertEqual(self.pg.locator('.cx-grupo.dia .cx-grupo-t b').all_text_contents(), ["qui, 5 de nov", "qui, 12 de nov"], "no dia do vencimento")
 
     def test_abrir_fatura_mostra_as_compras(self):
         self.caixa(lancamentos=[FARM, POSTO])
@@ -1283,8 +1282,8 @@ class TestListaCaixa(Caixa):
 
     def test_lista_agrupa_por_dia_com_a_soma_do_dia(self):
         self.caixa(lancamentos=LISTA)
-        self.assertEqual(self.pg.locator('.dia-cab b').all_text_contents(), ["dom, 1 de nov", "Hoje, 2 de nov", "sex, 20 de nov", "sáb, 28 de nov"])
-        self.assertEqual(self.pg.locator('.dia-cab span').all_text_contents(), ["+ R$ 3.800", "− R$ 300", "− R$ 100", "+ R$ 400"])
+        self.assertEqual(self.pg.locator('.cx-grupo.dia .cx-grupo-t b').all_text_contents(), ["dom, 1 de nov", "Hoje, 2 de nov", "sex, 20 de nov", "sáb, 28 de nov"])
+        self.assertEqual(self.pg.locator('.cx-grupo.dia .cx-grupo-v').all_text_contents(), ["+ R$ 3.800", "− R$ 300", "− R$ 100", "+ R$ 400"])
 
     def test_saldo_de_hoje_do_fim_do_mes_e_dos_outros_meses(self):
         self.caixa(lancamentos=LISTA)
@@ -1308,18 +1307,30 @@ CATS = [
 
 
 class TestCategorias(Caixa):
-    def comps(self):
-        """Cada categoria na tela: nome, valor do mês e a porcentagem (com a variação, se houver)."""
-        return self.js("[...document.querySelectorAll('.comp')].map(c => [c.querySelector('.nm b').textContent, "
-                       "c.querySelector('.vl').firstChild.textContent, c.querySelector('.vl small').textContent])")
+    def comps(self, card="#cx-por-categoria"):
+        """Cada categoria de um cartão: nome, valor do mês e a porcentagem (com a variação, se houver)."""
+        return self.js("[...document.querySelectorAll(a + ' .comp')].map(c => [c.querySelector('.nm b').textContent, "
+                       "c.querySelector('.vl').firstChild.textContent, c.querySelector('.vl small').textContent])", card)
 
     def test_gastos_e_recebimentos_por_categoria(self):
+        # 1.156.0 (o dono: "gastos e recebimento deixa visivel sempre, tira essa opção e deixa em cards"): os dois cartões
         self.caixa(ui={"cxModo": "categorias"}, lancamentos=CATS)
+        self.assertEqual(self.conta('[data-a="cx-cat-tipo"]'), 0, "sem a escolha Gastos ou Recebimentos")
+        self.assertEqual(self.js("[...document.querySelectorAll('#app section.card.cx-sec')].map(s => [s.id, s.querySelector('.rot-t').textContent])"),
+                         [["cx-por-categoria", "Gastos por categoria"], ["cx-por-recebimento", "Recebimentos por categoria"]])
         self.assertEqual(self.comps(), [["Moradia", "R$ 1.200", "75,0%"], ["Mercado", "R$ 300", "18,8%"], ["Transporte", "R$ 100", "6,3%"]])
-        self.assertIn("2 lançamentos", self.textos('.comp .sub')[1])
-        self.assertEqual(self.pg.locator('#app .stat-duo b').first.text_content(), "R$ 1.600", "gastos em novembro")
-        self.clicar('[data-a="cx-cat-tipo"][data-v="receita"]')
-        self.assertEqual(self.comps(), [["Salário", "R$ 5.000", "90,9%"], ["Freelance", "R$ 500", "9,1%"]])
+        self.assertIn("2 lançamentos", self.textos('#cx-por-categoria .comp .sub')[1])
+        self.assertEqual(self.pg.locator('#cx-por-categoria .stat-duo b').first.text_content(), "R$ 1.600", "gastos em novembro")
+        self.assertEqual(self.comps("#cx-por-recebimento"), [["Salário", "R$ 5.000", "90,9%"], ["Freelance", "R$ 500", "9,1%"]])
+        self.assertEqual(self.pg.locator('#cx-por-recebimento .stat-duo span').first.text_content(), "Recebimentos em novembro")
+        self.assertEqual(self.conta('#cx-por-recebimento .nota'), 0, "o Pela data da compra só nos gastos")
+        # o Abrir tudo e o Fechar tudo dos dois cartões
+        dt = '#app .cx-dobrar > .dobrar-tudo'
+        self.pg.wait_for_function("() => { const b = document.querySelector('#app .cx-dobrar > .dobrar-tudo'); return b && !b.hidden; }")
+        self.clicar(dt)
+        self.assertEqual(self.js("[...document.querySelectorAll('#app section.card.cx-sec')].map(s => s.classList.contains('fechada'))"), [True, True])
+        self.clicar(dt)
+        self.assertEqual(self.js("[...document.querySelectorAll('#app section.card.cx-sec')].map(s => s.classList.contains('fechada'))"), [False, False])
 
     def test_categorias_contam_pela_data_da_compra(self):
         self.caixa(ui={"cxModo": "categorias"}, lancamentos=[CATS[3]])
@@ -1348,8 +1359,7 @@ class TestCategorias(Caixa):
         self.assertEqual(comps[0][2], "18,3% · ▲ 500%", "a moradia de novembro contra a média dos 3 meses (500 / 3)")
         self.clicar('.comp[data-v="_outras"]')
         self.assertEqual(self.texto('.pilha-cap'), "Outras (3) · R$ 550 · 10,1%")
-        self.clicar('[data-a="cx-cat-tipo"][data-v="receita"]')
-        self.assertIn("Nenhum recebimento em novembro.", self.tela())
+        self.assertIn("Nenhum recebimento em novembro.", self.texto('#cx-por-recebimento'), "o cartão dos recebimentos, vazio")
 
     def test_lancamento_sem_categoria_fica_em_sem_categoria(self):
         self.caixa(ui={"cxModo": "categorias"}, lancamentos=[desp("s1", "Sem nada", 50, "2026-11-03", True),
@@ -1362,6 +1372,12 @@ class TestCategorias(Caixa):
         self.clicar('.comp[data-v="c-mercado"]')
         self.assertEqual(self.texto('.pilha-cap'), "Mercado · R$ 300 · 18,8%")
         self.assertEqual(self.conta('.comp.on[data-v="c-mercado"]'), 1)
+        # 1.156.0: cada cartão com a sua parte tocada; tocar num recebimento solta a do gasto
+        self.clicar('#cx-por-recebimento .comp[data-v="c-salario"]')
+        self.assertEqual(self.texto('#cx-por-recebimento .pilha-cap'), "Salário · R$ 5.000 · 90,9%")
+        self.assertEqual(self.texto('#cx-por-categoria .pilha-cap'), "Toque numa parte para ver o valor")
+        self.clicar('#cx-por-recebimento .comp[data-v="c-salario"]')
+        self.assertEqual(self.conta('.comp.on'), 0, "o segundo toque solta")
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1373,6 +1389,19 @@ class TestFluxo(Caixa):
 
     def fluxo(self, lancamentos, prever=True):
         self.caixa(ui={"cxModo": "fluxo"}, ajustes={"corrigir": True, "prever_dia": prever}, lancamentos=lancamentos)
+
+    def test_1_156_periodo_dentro_do_filtros(self):
+        # o dono, com o print dos períodos do Fluxo: "isso deve estar dentro de 'filtros' no mesmo padrão dos outros lugares"
+        self.fluxo([desp("f1", "Feira", 100, "2026-11-01", True)])
+        self.assertEqual(self.textos('#app .card.alto-lista.per-card .filtros-corpo .chips.c4 .chip'), ["12 atrás", "6 + 6", "12 à frente", "Outro"],
+                         "os períodos dentro do Filtros, no cartão do alto")
+        self.assertEqual(self.texto('#filtros-fluxo'), "Filtros")
+        self.clicar('[data-a="cx-periodo"][data-v="futuro"]')
+        self.clicar('#filtros-fluxo')
+        self.assertEqual(self.conta('#app .per-card .chips'), 0, "fechado, sem os botões")
+        self.assertEqual(self.texto('#filtros-fluxo .agrupar-val'), "· 12 à frente", "fechado, o período escolhido ao lado")
+        self.clicar('#filtros-fluxo')
+        self.assertEqual(self.textos('[data-a="cx-periodo"].on'), ["12 à frente"])
 
     def outro(self, atras, frente):
         self.clicar('[data-a="cx-periodo"][data-v="outro"]')
@@ -1691,13 +1720,13 @@ class TestAgruparPor(Caixa):
 
     def test_categoria_conta_situacao_e_o_que_fecha(self):
         self.caixa(lancamentos=[PADARIA, MERC, NET, FREELA, FARM, GAS], recorrencias=[LUZ])
-        self.assertEqual(self.textos('.agrupar-seg button'), ["Data", "Categoria", "Conta", "Situação"])
+        self.assertEqual(self.textos('.agrupar-seg button'), ["Data", "Categoria", "Conta", "Situação", "Nenhum"], "1.156.0: o Nenhum por último")
         self.assertEqual(self.texto('.agrupar-seg .on'), "Data")
-        self.assertGreater(self.conta('.dia-cab'), 0, "Data: os dias, como sempre")
-        self.assertEqual(self.conta('.cx-grupo'), 0)
+        self.assertGreater(self.conta('.cx-grupo.dia'), 0, "Data: os dias, cada um num grupo que fecha (1.156.0)")
+        self.assertEqual(self.conta('.cx-grupo:not(.dia)'), 0)
         # Categoria: as compras do cartão saem da fatura, cada uma na sua categoria; a maior soma primeiro
         self.clicar('[data-a="cx-agrupar"][data-v="categoria"]')
-        self.assertEqual(self.conta('.dia-cab'), 0)
+        self.assertEqual(self.conta('.cx-grupo.dia'), 0)
         nomes = self.textos('.cx-grupo-t b')
         self.assertEqual(nomes[0], self.js("T.catDe('c-salario').nome"), "a maior soma primeiro (o Freela)")
         self.assertIn(self.js("T.catDe('c-saude').nome"), nomes, "a farmácia do cartão na categoria dela")
@@ -1737,10 +1766,16 @@ class TestAgruparPor(Caixa):
         self.clicar('.lanc[data-id="l1"]')
         self.assertEqual(self.texto('.lsum .sel-n'), "1 selecionado")
         self.clicar('[data-a="lsel-fim"]')
+        # 1.156.0 (o dono: "ter a opção nenhum no Caixa"): a lista sem os dias em cima nem os grupos, a data em cada linha
+        self.clicar('[data-a="cx-agrupar"][data-v="nenhum"]')
+        self.assertEqual(self.conta('.cx-grupo'), 0)
+        self.assertIn("20/11", self.texto('.lanc[data-id="l-net"]'), "a data na linha")
+        self.assertEqual(self.conta('#app .cx-busca-linha > .dobrar-tudo'), 0, "sem grupos, sem o Abrir tudo")
+        self.assertEqual(self.conta('.lanc.fatura'), 1, "a fatura, uma linha só")
         # de volta à Data
         self.clicar('[data-a="cx-agrupar"][data-v="data"]')
-        self.assertGreater(self.conta('.dia-cab'), 0)
-        self.assertEqual(self.conta('.cx-grupo'), 0)
+        self.assertGreater(self.conta('.cx-grupo.dia'), 0)
+        self.assertEqual(self.conta('.cx-grupo:not(.dia)'), 0)
 
     def test_ajuste_sem_categoria_e_categoria_apagada(self):
         """Por Categoria: o ajuste de saldo num grupo dele, o que não tem categoria (ou tem uma que foi apagada) em Sem
@@ -1822,8 +1857,17 @@ class TestCaixaAbasEBusca(Caixa):
         self.assertEqual(self.conta('.cx-grupo:not(.fechado)'), 0, "fecha todos os grupos")
         self.clicar('#app .cx-busca-linha > .dobrar-tudo')
         self.assertEqual(self.conta('.cx-grupo.fechado'), 0)
+        # 1.156.0 (o dono, com o print do Agrupar por em Data: "quando é por data não aparece o abrir tudo/fechar tudo"): os
+        # dias são grupos que fecham, com o Abrir tudo e o Fechar tudo ao lado do Procurar
         self.clicar('[data-a="cx-agrupar"][data-v="data"]')
-        self.assertEqual(self.conta('#app .cx-busca-linha > .dobrar-tudo'), 0, "na Data, sem grupos")
+        self.pg.wait_for_function("() => { const b = document.querySelector('#app .cx-busca-linha > .dobrar-tudo'); return b && !b.hidden; }")
+        dias = self.textos('.cx-grupo.dia .cx-grupo-t b')
+        self.assertEqual(dias, sorted(dias, key=lambda t: int(t.split(", ")[1].split(" ")[0])), "na ordem dos dias")
+        self.clicar('#app .cx-busca-linha > .dobrar-tudo')
+        self.assertEqual(self.conta('.cx-grupo.dia:not(.fechado)'), 0, "o Fechar tudo fecha os dias")
+        self.assertEqual(self.conta('.lanc'), 0, "fechados, sem as linhas")
+        self.clicar('#app .cx-busca-linha > .dobrar-tudo')
+        self.assertEqual(self.conta('.cx-grupo.dia.fechado'), 0)
         # o Esc limpa
         self.preencher('#cx-q', 'padaria')
         self.pg.locator('#cx-q').press("Escape")
@@ -1879,4 +1923,4 @@ class TestCaixaAbasEBusca(Caixa):
         self.assertEqual(self.js("document.getElementById('cx-tabela-mes').classList.contains('fechada')"), True)
         self.assertNotIn("+cx-tabela-mes", self.js(guardadas))
         self.clicar('[data-a="cx-modo"][data-v="categorias"]')
-        self.assertEqual(self.textos('#app .cx-sec > .rot .rot-t'), ["Gastos por categoria"])
+        self.assertEqual(self.textos('#app .cx-sec > .rot .rot-t'), ["Gastos por categoria", "Recebimentos por categoria"])

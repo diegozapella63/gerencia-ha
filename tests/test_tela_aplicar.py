@@ -142,6 +142,36 @@ class TestAplicar(_Tela):
                          "a conta sem cartão (o aporte sai da conta, não do cartão)")
         self.assertEqual(self.texto('.folha-pe [data-a="ap-ok"]'), "Aplicar")
 
+    def fechar(self):
+        for _ in range(5):
+            if not self.js("!!T.FOLHA"):
+                return
+            self.js("(T.fecharFolha(true), true)")
+            self.pg.wait_for_timeout(80)
+
+    def test_1_156_aplicar_e_transferir_no_cartao(self):
+        # o dono, com o print de um investimento da Carteira: "botão de aplicar mais ou transferir deve estar aqui no proprio card"
+        self.abrir(base(bancos=BANCOS, investimentos=[CDB, TES]), ui={"tab": "investimentos"})
+        card = '#app .inv-c:has(> .inv[data-id="i-cdb"])'
+        self.assertEqual([t.strip() for t in self.textos(f'{card} .inv-acoes-c .btn')], ["Aplicar mais", "Transferir"])
+        larg = self.js(f"[...document.querySelectorAll({card + ' .inv-acoes-c .btn'!r})].map(b => Math.round(b.getBoundingClientRect().width))")
+        self.assertEqual(len(set(larg)), 1, f"os dois do mesmo tamanho {larg}")
+        caixa = self.js(f"(() => {{ const c = document.querySelector({card!r}).getBoundingClientRect(), b = document.querySelector({card + ' .inv-acoes-c'!r}).getBoundingClientRect(); return [c.left, c.right, c.bottom, b.left, b.right, b.bottom]; }})()")
+        self.assertTrue(caixa[0] < caixa[3] and caixa[4] < caixa[1] and caixa[5] <= caixa[2] + 0.5, f"dentro do cartão {caixa}")
+        self.clicar(f'{card} [data-a="inv-aplicar"]')
+        self.assertEqual(self.folha(), "Aplicar em CDB Azul", "direto no Aplicar, sem o Editar")
+        self.fechar()
+        self.clicar(f'{card} [data-a="inv-transferir"]')
+        self.assertEqual(self.folha(), "Transferir de CDB Azul")
+        self.fechar()
+        # o resto do cartão continua abrindo o Editar
+        self.clicar('#app .inv[data-id="i-cdb"]')
+        self.assertEqual(self.folha(), "Editar investimento")
+        self.js("(T.fecharFolha(true), true)")
+        # com um investimento só, não há para onde transferir
+        self.abrir(base(bancos=BANCOS, investimentos=[CDB]), ui={"tab": "investimentos"})
+        self.assertEqual([t.strip() for t in self.textos('#app .inv-acoes-c .btn')], ["Aplicar mais"])
+
     def test_conta_de_onde_saiu_a_ultima_despesa_vem_marcada(self):
         bancos = BANCOS + [{"id": "b-lar", "nome": "Banco Laranja", "cor": "#FFA23A", "contas": [{"id": "k-carla", "pessoa": "Carla", "cartao": False}]}]
         marcada = lambda: [t.strip() for t in self.textos('.folha [data-a="ap-conta"].on')]  # noqa: E731
