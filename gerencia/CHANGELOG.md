@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.155.1
+
+- No computador, o Tab para uma vez só em cada campo de escolhas (também nas cores) e vai para o que vem depois; as setas andam entre as opções. O Tab também não para mais no ‹ Voltar de uma janela nem no **Ver mais**.
+
 ## 1.155.0
 
 - **Relatórios**: cada número do resumo tem o seu ícone, com o nome em cima e o número embaixo. Nas **Metas que já dão**, um anel mostra quantas já dão de quantas («1/4»), como os **Remédios de hoje** da CronologIA.
