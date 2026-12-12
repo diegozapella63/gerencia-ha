@@ -80,7 +80,7 @@ Quando o valor real de um mês for diferente (um salário maior, uma conta de lu
 
 ### Salário bruto, impostos e descontos
 
-Cadastre o salário pelo **valor bruto** (o que você tem a receber), de preferência como fixo (Repetir: Todo mês), na categoria **Salário**, e abra o campo **Descontos na fonte**, logo embaixo da Descrição. Ele aparece só na categoria Salário, que é fixa: não sai nem muda de nome, só de cor. Ele fecha pelo título, como os outros campos; fechado, mostra os descontos e o total.
+Cadastre o salário pelo **valor bruto** (o que você tem a receber), de preferência como fixo (Repetir: Todo mês), na categoria **Salário**, e abra o campo **Descontos na fonte**, logo embaixo da Categoria. Ele aparece só na categoria Salário, que é fixa: não sai nem muda de nome, só de cor. Ele fecha pelo título, como os outros campos; fechado, mostra os descontos e o total.
 
 - **Impostos na fonte**: cada imposto é uma porcentagem do bruto (INSS, imposto de renda, taxa administrativa…). Quando o salário entra, o imposto sai do caixa no mesmo dia, já pago, na categoria Impostos e taxas. Se o bruto mudar num mês, os impostos acompanham.
 - **Plano de saúde e outros descontos**: cadastre como uma despesa normal (pode ser fixa) e, em **Como é pago**, escolha **Descontado de: Salário**. A baixa dela depende do salário: quando ele for confirmado, a despesa fica paga no mesmo dia e na mesma conta. Se o valor mudar num mês (uma coparticipação, por exemplo), edite só aquele mês.

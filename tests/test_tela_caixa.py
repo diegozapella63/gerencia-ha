@@ -921,7 +921,7 @@ class TestSalario(Caixa):
         self.assertEqual(self.texto('#lf-desc-res').split("\n"),
                          ["Bruto", "R$ 5.000,00", "Descontos", "− R$ 550,00", "Líquido", "R$ 4.450,00", "cai na conta"])
 
-    def test_1_148_descontos_embaixo_da_descricao_e_fecham(self):
+    def test_1_158_1_descontos_embaixo_da_categoria_e_fecham(self):
         # o dono, com o print do Novo recebimento: "A parte de desconto da fonte deve ficar abaixo da descrição e no mesmo
         # padrao de retrair"
         self.caixa()
@@ -932,9 +932,10 @@ class TestSalario(Caixa):
         self.assertEqual(self.conta('.folha .desc-sec'), 0, "noutra categoria")
         self.clicar('.folha [data-a="lf-set"][data-k="categoria"][data-v="c-salario"]')
         self.assertEqual(self.conta('.folha .desc-sec'), 1, "no Salário")
-        ordem = self.js("[...document.querySelectorAll('.folha-corpo > *')].map(e => e.id || e.querySelector('#lf-valor, #lf-desc')?.id || (e.matches('.desc-sec') ? 'desc' : '')).filter(Boolean)")
-        self.assertLess(ordem.index("lf-desc"), ordem.index("desc"), "o Descontos na fonte logo depois da Descrição")
-        self.assertEqual(ordem.index("desc") - ordem.index("lf-desc"), 1)
+        ordem = self.js("[...document.querySelectorAll('.folha-corpo > *')].map(e => e.querySelector('#lf-valor, #lf-desc')?.id || (e.querySelector('[data-k=\"categoria\"]') ? 'cat' : '') || (e.matches('.desc-sec') ? 'desc' : '')).filter(Boolean)")
+        # 1.158.1 (o dono: "deve aparecer abaixo da categoria e nao acima"): logo depois da Categoria
+        self.assertLess(ordem.index("lf-desc"), ordem.index("cat"), ordem)
+        self.assertEqual(ordem.index("desc") - ordem.index("cat"), 1, ordem)
         self.assertEqual(self.conta('.folha .desc-sec.shut'), 1, "vazio, começa fechado")
         self.assertEqual(self.conta('.folha [data-a="lf-desc-add"]:visible'), 0)
         self.assertEqual(self.js("getComputedStyle(document.querySelector('#lf-desc-val')).display"), "inline", "fechado, diz o que tem")

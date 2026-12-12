@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.158.1
+
+- **Novo recebimento**: os **Descontos na fonte** ficam logo embaixo da **Categoria**, que é onde se escolhe o Salário.
+
 ## 1.158.0
 
 - **Benefícios**: o cartão novo **Identificar benefícios dos cartões** mostra cada conta dos seus bancos (as com cartão primeiro) e quantos benefícios ela já tem. O **Identificar** pede à IA o que aquela conta ou cartão dá (salas VIP, seguros, milhas) e abre a conferência, como em Editar banco. Tocar no nome abre os benefícios dela. Só aparece com a IA ligada.
