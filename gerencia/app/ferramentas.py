@@ -200,6 +200,13 @@ FERRAMENTAS = [
                   "das assinaturas), oportunidades (as taxas e as ofertas de investimento), promocoes (as assinaturas em promoção), cotacoes "
                   "(os papéis da bolsa) ou faturas (procurar faturas no e-mail). O resultado aparece depois, na ferramenta de leitura de cada um.",
      "entrada": _obj({"o_que": {"type": "string", "enum": ["dicas", "oportunidades", "promocoes", "cotacoes", "faturas"]}}, ["o_que"])},
+    # 1.161.0: o Procurar de todos de Mais › Benefícios (Benefícios de Cartões e Benefícios Gerais)
+    {"nome": "procurar_beneficios", "titulo": "Procurar os benefícios de todos", "grava": True,
+     "descricao": "Manda a IA daqui procurar, em segundo plano, os benefícios de vários de uma vez, como o Identificar de cada um: "
+                  "grupo cartoes (as contas com cartão de crédito) ou gerais (os fixos e as contas sem cartão). quais: os nomes "
+                  "(«Banco · Pessoa» ou o nome do fixo); sem quais, os que ainda não têm benefício. Nada é cadastrado: o que a IA "
+                  "achar fica em Mais › Benefícios para a pessoa conferir.",
+     "entrada": _obj({"grupo": {"type": "string", "enum": ["cartoes", "gerais"]}, "quais": {"type": "array", "items": {"type": "string"}}}, ["grupo"])},
     {"nome": "fazer_backup", "titulo": "Fazer backup", "grava": True,
      "descricao": "Salva um backup dos dados do GerencIA na pasta share do Home Assistant (o Backup de Mais › Configurações › Dados). "
                   "Restaurar, importar e começar do zero, só pela tela.",
@@ -2781,7 +2788,7 @@ def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None, lu
         return _gastos_mes(d, a, hoje), False
     if nome == "horas":
         return _horas(d, a, hoje), False
-    if nome.endswith("_email") or nome in ("agora", "oportunidades", "dicas", "assinaturas","cambio", "conta_de_luz", "ler_arquivo", "identificar_beneficios", "conferir_agora", "fazer_backup", "dispensar_dica"):  # ficam com o server.py (as faturas do e-mail, as páginas lidas)
+    if nome.endswith("_email") or nome in ("agora", "oportunidades", "dicas", "assinaturas","cambio", "conta_de_luz", "ler_arquivo", "identificar_beneficios", "procurar_beneficios", "conferir_agora", "fazer_backup", "dispensar_dica"):  # ficam com o server.py (as faturas do e-mail, as páginas lidas)
         raise LookupError(f"{nome}: só pelo servidor.")
     if nome == "regra_remetente" and a.get("acao") is None and not a.get("de"):
         return _regra_remetente(d, a, hoje), False  # só lista as regras

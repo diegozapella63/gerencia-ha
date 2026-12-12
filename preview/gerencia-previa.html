@@ -1656,7 +1656,7 @@ input[readonly] { opacity: .8; }
 .ben-grupo-cab { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; color: var(--text-2); }
 /* 1.138.0: as linhas de cada grupo no quadro recuado, com a linha fina entre uma e outra */
 .ben-sub { padding-bottom: 0; }
-#beneficios > .ben-grupo + .btn { margin-top: 16px; }
+#beneficios > .ben-grupo + .btn, #ben-cartoes > .ben-grupo + .btn { margin-top: 16px; }
 .sub-box.ben-box { padding: 0 12px; }
 .ben-box .ben-t b { white-space: normal; overflow-wrap: anywhere; }  /* no quadro recuado, o nome quebra a linha em vez do «…» */
 /* 1.142.0: no celular estreito (320 px), o nome na linha toda e o valor e o Usei embaixo, à direita (o nome quebrava letra por letra) */
@@ -1698,6 +1698,23 @@ input[readonly] { opacity: .8; }
 .meta-row .ben-v small { white-space: normal; }
 .meta-ja { display: inline-flex; align-items: center; gap: 4px; color: var(--good); }
 .bler-sec { margin: 14px 0 2px; }
+/* 1.161.0: os Benefícios de Cartões (o Identificar embaixo dos de cada cartão) e o Procurar de todos (os dois cartões) */
+.ben-nada { margin: 0; padding: 11px 0; color: var(--muted); font-size: 14px; }
+.ben-id-pe { display: flex; justify-content: flex-end; padding: 4px 0 11px; }
+.ben-box > .ben-row:has(+ .ben-id-pe) { border-bottom: 0; }  /* a linha fina só entre os benefícios */
+.ben-lote { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.ben-lote > .lbl, .ben-achados-l { display: flex; align-items: center; gap: 8px; }
+.ben-lote > .ajuda { margin: 7px 0 10px; }
+.ben-lote-job { margin-top: 14px; }
+.ben-lote-job p { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-2); font-size: 14px; }
+.ben-lote-job .ben-barra { margin: 8px 0 12px; }
+.ben-lote-job > .btn { width: 100%; }
+.ben-achados-l { margin: 18px 0 7px; }
+.esc-atalhos { margin: 12px 0 6px; }
+@media (min-width: 1000px) {
+  .ben-lote-job > .btn { width: 280px; margin-left: auto; display: flex; }
+  .ben-lote > .btns-2 { grid-template-columns: repeat(2, 280px); justify-content: end; }  /* os botões do cartão: 280 px, à direita */
+}
 /* Ler benefícios com IA: a lista para conferir (marcar e desmarcar) */
 .bler-lista { display: flex; flex-direction: column; }
 .bler-it { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 2px; border-bottom: 1px solid var(--line); text-align: left; color: var(--text); }
@@ -3557,7 +3574,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.160.1';
+const VERSAO = '1.161.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -4130,6 +4147,11 @@ const apiServidor = {
   iaLer: corpo => fetch('api/ia/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk).finally(() => { S.usoEm = 0; }),
   beneficiosExplicar: corpo => fetch('api/beneficios/explicar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk).finally(() => { S.usoEm = 0; }),
   beneficiosLer: corpo => fetch('api/beneficios/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk).finally(() => { S.usoEm = 0; }),
+  // 1.161.0: o Procurar de todos (Benefícios de Cartões e Benefícios Gerais) e o que ele achou para conferir
+  beneficiosLote: () => fetch('api/beneficios/lote', { cache: 'no-store' }).then(jsonOk),
+  beneficiosLoteComecar: corpo => fetch('api/beneficios/lote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk),
+  beneficiosLoteParar: () => fetch('api/beneficios/lote/parar', { method: 'POST' }).then(jsonOk),
+  beneficiosAchadoTirar: origem => fetch('api/beneficios/achados/tirar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ origem }) }).then(jsonOk),
   milhasLer: corpo => fetch('api/milhas/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk).finally(() => { S.usoEm = 0; }),
   dicas: () => fetch('api/dicas', { cache: 'no-store' }).then(jsonOk),
   bens: () => fetch('api/bens', { cache: 'no-store' }).then(jsonOk),
@@ -4279,6 +4301,30 @@ function apiDemo() {
       }
       return Object.assign({ beneficios: itens, oportunidades: metas, recusados: 0, origem: c.origem || '' }, prox ? { proximo: prox } : {}, memoria ? { memoria: true } : {});
     },
+    // 1.161.0: o Procurar de todos na prévia: a IA simulada (o beneficiosLer daqui), um por vez, em segundo plano
+    async beneficiosLote() { await espera(100); return clone(this._lb || { lote: null, achados: {} }); },
+    async beneficiosLoteComecar(c) {
+      await espera(100);
+      const lb = this._lb = this._lb || { lote: null, achados: {} }, todas = origensLote(c.grupo), tem = new Set(S.d.beneficios.map(b => b.origem));
+      const lista = c.origens ? todas.filter(([o]) => c.origens.includes(o)) : todas.filter(([o]) => !tem.has(o) && !lb.achados[o]);
+      if (!lista.length) throw new Error(c.origens ? 'Escolha pelo menos um.' : c.grupo === 'cartoes' ? 'Todos os cartões já têm benefícios.' : 'Todos já têm benefícios.');
+      if (!(lb.lote && lb.lote.andando)) {
+        const l = lb.lote = { grupo: c.grupo, total: lista.length, feitos: 0, achou: 0, sem: 0, falhou: 0, atual: '', andando: true, erro: '' };
+        (async () => {
+          for (const [o, nome] of lista) {
+            if (l.parar) break;
+            l.atual = nome;
+            try { lb.achados[o] = Object.assign(await this.beneficiosLer({ origem: o }), { nome, em: new Date().toISOString() }); l.achou++; } catch { l.sem++; }
+            l.feitos++;
+          }
+          delete l.parar;
+          Object.assign(l, { andando: false, atual: '', fim: new Date().toISOString() });
+        })();
+      }
+      return clone(lb);
+    },
+    async beneficiosLoteParar() { const lb = this._lb || { lote: null, achados: {} }; if (lb.lote && lb.lote.andando) lb.lote.parar = true; return clone(lb); },
+    async beneficiosAchadoTirar(o) { const lb = this._lb = this._lb || { lote: null, achados: {} }; delete lb.achados[o]; return clone(lb); },
     // o que é um benefício, na prévia: a IA simulada (beneficios.explicado_simulado), sem site
     async beneficiosExplicar(c) { await espera(400); return { descricao: `${String(c.nome || '').trim()}: benefício de exemplo, explicado pela IA simulada.` }; },
     // milhas lidas pela IA na prévia: a IA simulada (igual à do servidor, milhas.simulados); a imagem vira um exemplo inventado
@@ -6184,9 +6230,10 @@ function caixaFluxo() {
   const [perNome, chipsPer] = periodosFluxo();
   // 1.156.0 (o dono, com o print dos períodos do Fluxo: "isso deve estar dentro de 'filtros' no mesmo padrão dos outros lugares"):
   // os períodos no Filtros (o filtrosHtml, no cartão do alto, como o do Lançamentos); fechado, o período escolhido
-  let html = `<div class="card alto-lista per-card">${filtrosHtml('fluxo', perNome, chipsPer)}</div>`;
-  // 1.147.0 (o dono: "Opção de abrir e fechar tudo"): cada gráfico numa seção que fecha (como no Investimentos)
-  html += '<div class="dobrar-linha cx-dobrar"><button type="button" class="dobrar-tudo" data-cabecas=".card.cx-sec > .rot" data-escopo="#app" hidden></button></div>';
+  // 1.147.0 (o dono: "Opção de abrir e fechar tudo"): cada gráfico numa seção que fecha (como no Investimentos); 1.161.0: a
+  // linha do Abrir tudo antes do Filtros, como nos Gráficos
+  let html = '<div class="dobrar-linha cx-dobrar"><button type="button" class="dobrar-tudo" data-cabecas=".card.cx-sec > .rot" data-escopo="#app" hidden></button></div>';
+  html += `<div class="card alto-lista per-card">${filtrosHtml('fluxo', perNome, chipsPer)}</div>`;
   html += cxSec('fluxo-mensal', 'chart', 'Fluxo de caixa mensal', corpoFluxo(serie, true));
   html += cxSec('saldo-caixa', 'wallet', 'Saldo em caixa', corpoSaldo(serie), 'bom');
   html += cxSec('tabela-mes', 'table', 'Tabela por mês', `<div class="tabela-rola"><table class="tabela"><thead><tr><th>Mês</th><th class="n">Entrou</th><th class="n">Saiu</th><th class="n">Sobrou</th><th class="n">Saldo</th></tr></thead><tbody>
@@ -6366,8 +6413,10 @@ function telaGraficos() {
   const quem = QUEM_G.find(q => q[0] === u.filtro) || QUEM_G[0];
   const fil = (temCaixa() ? `<div class="sub-lbl">Período do caixa</div>${chipsPer}` : '')
     + (temInv ? `<div class="sub-lbl">De quem, no patrimônio</div><div class="seg">${QUEM_G.map(([k, n, i]) => `<button class="${quem[0] === k ? 'on' : ''}" data-a="filtro" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div>` : '');
-  html += `<div class="card alto-lista g-filtros">${filtrosHtml('graficos', [temCaixa() ? perNome : '', temInv ? quem[1] : ''].filter(Boolean).join(' · '), fil)}</div>`;
+  // 1.161.0 (o dono, com o print dos Gráficos: "abrir e fechar tudo acima dos filtros, que é o padrão dos outros apps"): a
+  // linha fina do Abrir tudo antes do cartão do Filtros
   html += '<div class="dobrar-linha g-dobrar"><button type="button" class="dobrar-tudo" data-cabecas="#app .card.g-sec > .rot" data-escopo="#app" hidden></button></div>';
+  html += `<div class="card alto-lista g-filtros">${filtrosHtml('graficos', [temCaixa() ? perNome : '', temInv ? quem[1] : ''].filter(Boolean).join(' · '), fil)}</div>`;
   return semBancoNemPessoa(() => {
     const g = temInv ? listaGraf() : [], bens = temInv && comBensG() ? S.bens.hoje || 0 : 0;
     const pat = g.reduce((s, i) => s + valorHoje(i), 0) + bens;
@@ -10160,46 +10209,140 @@ function linhaMilhas(b) {
 // grupo no quadro recuado (o «Itens dentro de um campo» do PADROES.md)
 const caixaBen = linhas => `<div class="sub-op ben-sub"><div class="sub-box ben-box">${linhas}</div></div>`;
 function maisBeneficios() {
+  pedirLoteBen();
   // os vencidos e os de um fixo que acabou ou de uma conta que saiu: no fim, recolhidos (as milhas ficam sempre em cima)
   const encerrado = b => !ehMilhas(b) && (cicloBeneficio(b).vencido || (!!b.origem && !origemBeneficio(b).ativa));
-  const M = S.d.beneficios.filter(ehMilhas), L = S.d.beneficios.filter(b => !ehMilhas(b) && !encerrado(b)), fora = S.d.beneficios.filter(encerrado);
-  let h = `<section class="card" id="beneficios">${maisCab('gift', 'Benefícios', '', L.length || M.length ? dobrarRot('#beneficios > .ben-grupo > .ben-grupo-cab', '#beneficios') : '')}${maisLead('O que você ganha por pagar um plano ou ter um cartão: salas VIP, créditos, vantagens e milhas. Toque em Usei para descontar.')}`;
+  // 1.161.0: os de uma conta com cartão de crédito ficam no Benefícios de Cartões
+  const geral = b => !ehDeCartao(b);
+  const M = S.d.beneficios.filter(ehMilhas), L = S.d.beneficios.filter(b => !ehMilhas(b) && !encerrado(b) && geral(b)), fora = S.d.beneficios.filter(b => encerrado(b) && geral(b));
+  let h = `<section class="card" id="beneficios">${maisCab('gift', 'Benefícios Gerais', '', L.length || M.length ? dobrarRot('#beneficios > .ben-grupo > .ben-grupo-cab', '#beneficios') : '')}${maisLead('O que você ganha por pagar um plano ou ter uma conta: créditos, vantagens e milhas. Toque em Usei para descontar.')}`;
   if (!L.length && !M.length) h += `<p class="vazio">${fora.length ? 'Nenhum benefício valendo.' : 'Nenhum benefício ainda.'}</p>`;
   // 1.143.1 (o dono: "opção de abrir e fechar tudo aqui"): os grupos de dentro do cartão, com o Abrir tudo no título (1.157.0)
   // 1.74.3: cada grupo (as milhas, cada conta ou fixo) fecha num toque no cabeçalho; fechado, quantos ao lado
   if (M.length) h += `<div class="ben-grupo dobra-c" data-dobra="ben-g:milhas"><div class="ben-grupo-cab">${ic('plane', 'ic-s')}<b>Milhas</b><span class="fl-val">${M.length}</span></div>${caixaBen(M.map(linhaMilhas).join(''))}</div>`;
-  // por origem (o fixo, a conta), com o aviso quando o fixo acabou ou a conta saiu
-  const porOrigem = lista => {
-    const grupos = new Map();
-    for (const b of lista) { const k = b.origem || ''; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(b); }
-    return [...grupos.values()].map(g => {
-      const o = origemBeneficio(g[0]);
-      return `<div class="ben-grupo dobra-c" data-dobra="ben-g:${esc(g[0].origem || '')}"><div class="ben-grupo-cab">${ic(o.tipo === 'fixo' ? 'repeat' : o.tipo === 'conta' ? 'card' : 'gift', 'ic-s')}<b>${esc(o.nome || 'Sem origem')}</b>
-        ${!o.ativa ? `<em class="ben-acabou">${o.tipo === 'fixo' ? 'o fixo acabou' : 'a conta saiu'}</em>` : ''}<span class="fl-val">${g.length}</span></div>${caixaBen(g.map(linhaBeneficio).join(''))}</div>`;
-    }).join('');
-  };
-  h += porOrigem(L);
+  h += porOrigemBen(L);
   // 1.139.0 (o dono: "também adicionar botão de novo benefício ali"): o Novo benefício sempre (a 1.111.1 deixava só sem nenhum)
   // 1.142.0 (o dono: "fazer igual resolvia, o adicionar já mostra lá no topo as opções com IA"): o Ler com IA saiu daqui e
   // foi para o alto do Novo benefício (os quadrinhos do tilesIA)
-  return h + `<button class="btn nova larga" data-a="ben-novo">${ic('plus')}Novo benefício</button>`
-    + recolhido('ben-encerrados', 'Encerrados', fora.length, porOrigem(fora)) + '</section>' + cardIdentificarBen() + cardMetas();
+  return h + `<button class="btn nova larga" data-a="ben-novo">${ic('plus')}Novo benefício</button>${blocoLote('gerais')}`
+    + recolhido('ben-encerrados', 'Encerrados', fora.length, porOrigemBen(fora)) + '</section>' + cardCartoesBen(encerrado) + cardMetas();
 }
-// 1.158.0 (o dono: "no gerencia, criar, igual já temos no inventaria o Pesquisas com IA, que nesse momento deve
-// identificar os benefícios dos cartões (igual o Editar BANCO)"; "já tem aba de beneficios, jogar lá dentro o Identificar
-// Beneficios dos cartões"): uma linha por conta, os cartões primeiro, com quantos benefícios ela já tem e o Identificar
-// (o mesmo do Editar banco); o toque no nome abre os dela. Só com a IA ligada.
-function cardIdentificarBen() {
-  if (!iaOn()) return '';
-  const cs = contas().slice().sort((a, b) => (b.cartao ? 1 : 0) - (a.cartao ? 1 : 0));
-  if (!cs.length) return '';
-  const linhas = cs.map(c => {
-    const o = 'conta:' + c.id, n = (S.d.beneficios || []).filter(b => b.origem === o).length;
-    const sub = [c.cartao ? 'Com cartão' : 'Sem cartão', n ? (n === 1 ? '1 benefício' : n + ' benefícios') : 'Nenhum benefício ainda'].join(' · ');
-    return `<div class="ben-row ben-id-row"><button class="ben-t" data-a="${n ? 'ben-ver' : 'ben-identificar'}" data-v="${esc(o)}"><b>${esc(origemBeneficio({ origem: o }).nome)}</b><span>${esc(sub)}</span></button>
-      <button class="btn peq out ben-id" data-a="ben-identificar" data-v="${esc(o)}">${ic('ia', 'ic-s')}Identificar</button></div>`;
+// os benefícios por origem (o fixo, a conta), com o aviso quando o fixo acabou ou a conta saiu
+function porOrigemBen(lista) {
+  const grupos = new Map();
+  for (const b of lista) { const k = b.origem || ''; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(b); }
+  return [...grupos.values()].map(g => {
+    const o = origemBeneficio(g[0]);
+    return `<div class="ben-grupo dobra-c" data-dobra="ben-g:${esc(g[0].origem || '')}"><div class="ben-grupo-cab">${ic(o.tipo === 'fixo' ? 'repeat' : o.tipo === 'conta' ? 'card' : 'gift', 'ic-s')}<b>${esc(o.nome || 'Sem origem')}</b>
+      ${!o.ativa ? `<em class="ben-acabou">${o.tipo === 'fixo' ? 'o fixo acabou' : 'a conta saiu'}</em>` : ''}<span class="fl-val">${g.length}</span></div>${caixaBen(g.map(linhaBeneficio).join(''))}</div>`;
   }).join('');
-  return `<section class="card" id="ben-identificar">${maisCab('ia', 'Identificar benefícios dos cartões')}${maisLead('A IA lê o que cada cartão ou conta dá, como salas VIP, seguros e milhas, e põe em Benefícios.')}${caixaBen(linhas)}</section>`;
+}
+/* 1.161.0 (o dono: "identificar beneficios deve se chamar Beneficios de Cartões e serve somente para cartões, os beneficios
+   de cima devem descontinuar os cartões, chamar de Benefícios Gerais"; "e dai nos beneficios cartões a opção Novo Beneficio
+   também"; "e também uma opção nos beneficios cartões para procurar de todos, igual já temos no pesquisa das ias"; "e no
+   beneficio geral também uma opção com IA para pesquisar os benefícios gerais"): um grupo por cartão de crédito, com os
+   benefícios dele e o Identificar (o mesmo do Editar banco, só com a IA); o Novo benefício já com a conta do cartão; o
+   Procurar de todos (blocoLote); os encerrados no fim. A 1.158.0 punha aqui todas as contas, com e sem cartão. */
+const contasCartaoBen = () => contas().filter(c => c.cartao);
+const ehDeCartao = b => { const o = String(b.origem || ''); return o.startsWith('conta:') && !!(contaDe(o.slice(6)) || {}).cartao; };
+function cardCartoesBen(encerrado) {
+  const cs = contasCartaoBen(), L = S.d.beneficios.filter(b => !ehMilhas(b) && ehDeCartao(b));
+  if (!cs.length) return '';
+  const vale = L.filter(b => !encerrado(b)), fora = L.filter(encerrado);
+  const grupos = cs.map(c => {
+    const o = 'conta:' + c.id, l = vale.filter(b => b.origem === o);
+    const id = iaOn() ? `<div class="ben-id-pe"><button class="btn peq out ben-id" data-a="ben-identificar" data-v="${esc(o)}">${ic('ia', 'ic-s')}Identificar</button></div>` : '';
+    return `<div class="ben-grupo dobra-c" data-dobra="ben-g:${esc(o)}"><div class="ben-grupo-cab">${ic('card', 'ic-s')}<b>${esc(origemBeneficio({ origem: o }).nome)}</b><span class="fl-val">${l.length}</span></div>${caixaBen((l.length ? l.map(linhaBeneficio).join('') : '<p class="ben-nada">Nenhum benefício ainda.</p>') + id)}</div>`;
+  }).join('');
+  return `<section class="card" id="ben-cartoes">${maisCab('card', 'Benefícios de Cartões', '', dobrarRot('#ben-cartoes > .ben-grupo > .ben-grupo-cab', '#ben-cartoes'))}${maisLead('O que cada cartão de crédito dá: salas VIP, seguros, milhas e créditos. Toque em Usei para descontar.')}
+    ${grupos}<button class="btn nova larga" data-a="ben-novo-cartao">${ic('plus')}Novo benefício</button>${blocoLote('cartoes')}${recolhido('ben-cartoes-encerrados', 'Encerrados', fora.length, porOrigemBen(fora))}</section>`;
+}
+// as origens de cada grupo do Procurar de todos, como o origens_lote do servidor: cartoes, as contas com cartão; gerais, as
+// contas sem cartão e os fixos de gasto
+function origensLote(grupo) {
+  const cs = contas().filter(c => !!c.cartao === (grupo === 'cartoes')).map(c => ['conta:' + c.id, nomeOrigem('conta:' + c.id)]);
+  return grupo === 'cartoes' ? cs : cs.concat(fixosBen(''));
+}
+// o Procurar de todos: o estado vem do servidor (o lote de agora e o que ele achou para conferir); enquanto anda, de 1,5 em 1,5 s
+let LOTE_T = 0;
+function pedirLoteBen(forcar) {
+  if (!iaOn() || (S.loteBen && !forcar)) return;
+  S.loteBen = S.loteBen || { lote: null, achados: {} };
+  api.beneficiosLote().then(loteChegou).catch(() => {});
+}
+function loteChegou(r) {
+  const andava = !!(S.loteBen && S.loteBen.lote && S.loteBen.lote.andando);
+  S.loteBen = r && typeof r === 'object' ? r : { lote: null, achados: {} };
+  const l = S.loteBen.lote;
+  clearTimeout(LOTE_T);
+  if (l && l.andando) LOTE_T = setTimeout(() => api.beneficiosLote().then(loteChegou).catch(() => {}), 1500);
+  else if (andava && l) toast(l.erro || (l.achou ? (l.achou === 1 ? 'Pronto: 1 para conferir' : `Pronto: ${l.achou} para conferir`) : 'A IA não achou benefícios.'));
+  if (S.ui.tab === 'mais' && S.ui.maisTela === 'beneficios' && !FOLHA) render();
+}
+function loteComecar(corpo) {
+  api.beneficiosLoteComecar(corpo).then(loteChegou).catch(e => toast(e.message));
+}
+// o bloco do Procurar de todos: Os que faltam, Escolher quais, o andamento com o Parar e o que a IA achou para conferir
+function blocoLote(grupo) {
+  if (!iaOn() || !origensLote(grupo).length) return '';
+  const l = (S.loteBen || {}).lote, anda = !!(l && l.andando), aqui = anda && l.grupo === grupo;
+  const cartao = grupo === 'cartoes';
+  const job = aqui ? `<div class="ben-lote-job" aria-live="polite"><p><span class="giro mini"></span><span>${esc(l.atual ? `Procurando ${l.atual}…` : 'Começando…')} ${l.feitos} de ${l.total}</span></p>
+      <span class="ben-barra" role="progressbar" aria-label="Andamento" aria-valuemin="0" aria-valuemax="${l.total}" aria-valuenow="${l.feitos}"><i style="width:${(l.total ? l.feitos / l.total * 100 : 0).toFixed(1)}%"></i></span>
+      <button class="btn out" data-a="lote-parar">${ic('x')}Parar</button></div>` : '';
+  return `<div class="ben-lote" data-grupo="${grupo}"><div class="lbl">${ic('ia', 'ic-s')}${cartao ? 'Procurar de todos' : 'Pesquisar com IA'}</div>
+    <p class="ajuda">${cartao ? 'A IA procura o que cada cartão dá, um por um.' : 'A IA procura o que cada fixo e cada conta sem cartão dá, um por um.'} O que ela achar fica aqui para conferir.</p>
+    <div class="btns-2"><button class="btn out" data-a="lote-faltam" data-v="${grupo}"${anda ? ' disabled' : ''}>${ic('ia')}Os que faltam</button><button class="btn out" data-a="lote-escolher" data-v="${grupo}"${anda ? ' disabled' : ''}>${ic('check')}Escolher quais</button></div>
+    ${job}${achadosHtml(grupo)}</div>`;
+}
+// o que o Procurar de todos achou e ainda não foi conferido: o toque no nome abre a conferência (a mesma do Identificar)
+function achadosHtml(grupo) {
+  const a = (S.loteBen || {}).achados || {}, ok = new Set(origensLote(grupo).map(([o]) => o)), ks = Object.keys(a).filter(o => ok.has(o));
+  if (!ks.length) return '';
+  const linhas = ks.map(o => {
+    const r = a[o], nb = (r.beneficios || []).length, nm = (r.oportunidades || []).length;
+    const sub = [nb ? plural(nb, 'benefício', 'benefícios') : '', nm ? plural(nm, 'oportunidade', 'oportunidades') : '', r.proximo ? 'o próximo nível' : ''].filter(Boolean).join(' e ');
+    return `<div class="ben-row achado-row"><button class="ben-t" data-a="achado-ver" data-v="${esc(o)}"><b>${esc(nomeOrigem(o) || r.nome || 'Sem nome')}</b><span>${esc('Achou ' + (sub || 'nada'))}</span></button>
+      <button class="btn peq out" data-a="achado-tirar" data-v="${esc(o)}">${ic('x', 'ic-s')}Descartar</button></div>`;
+  }).join('');
+  return `<div class="lbl ben-achados-l">${ic('check', 'ic-s')}Para conferir (${ks.length})</div>${caixaBen(linhas)}`;
+}
+function conferirAchado(o) {
+  const r = ((S.loteBen || {}).achados || {})[o];
+  if (!r) return;
+  abrirLerBeneficios(o, false, '', true);
+  BLER.achado = o;
+  blerResposta(BLER, r);
+  pintarFolha();
+}
+function tirarAchado(o) {
+  api.beneficiosAchadoTirar(o).then(r => { loteChegou(r); toast('Descartado'); }).catch(e => toast(e.message));
+}
+// Escolher quais: as contas (ou os fixos) do grupo, cada uma com quantos benefícios já tem; o Procurar, o Todos e Os que faltam
+let ESC = null;
+function escolherLote(grupo) {
+  ESC = { grupo, sel: new Set(), q: '' };
+  abrirFolha(() => {
+    const todas = origensLote(ESC.grupo), q = semAcento(ESC.q.trim()), vis = todas.filter(([, n]) => !q || semAcento(n).includes(q)), n = ESC.sel.size;
+    const it = ([o, nome]) => {
+      const on = ESC.sel.has(o), k = S.d.beneficios.filter(b => b.origem === o).length;
+      return `<button type="button" class="bler-it${on ? ' on' : ''}" role="checkbox" aria-checked="${on}" data-a="esc-marca" data-v="${esc(o)}" data-nome="${esc(semAcento(nome))}"${vis.some(x => x[0] === o) ? '' : ' hidden'}><span class="bler-ck" aria-hidden="true">${on ? ic('check', 'ic-s') : ''}</span><span class="bler-t"><b>${esc(nome)}</b><span>${k ? plural(k, 'benefício', 'benefícios') : 'Nenhum benefício ainda'}</span></span></button>`;
+    };
+    return {
+      titulo: 'Escolher quais', icone: 'check', lista: true,
+      corpo: `<div class="busca busca-rapida">${ic('search', 'ic-s')}<input type="search" id="esc-q" data-esc="q" value="${esc(ESC.q)}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="${ESC.grupo === 'cartoes' ? 'Procurar nos cartões' : 'Procurar nas contas e nos fixos'}"></div>
+        <div class="btns-2 esc-atalhos"><button class="btn out" data-a="esc-todos">${ic('check')}Todos</button><button class="btn out" data-a="esc-faltam">${ic('ia')}Os que faltam</button></div>
+        <div class="bler-lista" data-resultados>${todas.map(it).join('')}</div><p class="vazio esc-nada"${vis.length ? ' hidden' : ''}>Nada encontrado.</p>`,
+      pe: `<button class="btn pri" data-a="esc-ok"${n ? '' : ' disabled'}>${ic('ia')}Procurar${n ? ' ' + n : ''}</button>`,
+    };
+  }, () => { ESC = null; });
+}
+function escAtalho(qual) {
+  const todas = origensLote(ESC.grupo), tem = new Set(S.d.beneficios.map(b => b.origem)), ach = (S.loteBen || {}).achados || {};
+  const l = qual === 'todos' ? todas.map(([o]) => o) : todas.filter(([o]) => !tem.has(o) && !ach[o]).map(([o]) => o);
+  const ja = l.length && l.every(o => ESC.sel.has(o)) && ESC.sel.size === l.length;
+  ESC.sel = new Set(ja ? [] : l);  // o mesmo atalho de novo desmarca
+  pintarFolha();
 }
 // Oportunidades: as cadastradas (ou achadas pela IA na leitura) e o próximo nível de cada conta; as que faltam, da mais
 // perto para a mais longe; depois as sem como saber e as que já dão
@@ -10475,9 +10618,10 @@ function corpoMilhas(f, seg, tipo = '') {
     ${resg.length ? `<div class="campo"><div class="lbl">Resgates depois do saldo</div>${resg.map(u => `<div class="ben-uso"><span>${fData(pData(u.data))}</span><b>${esc(NF0.format(+u.qtd || 0))}</b><button class="icbtn" data-a="fben-uso-rm" data-v="${esc(u.id)}" aria-label="Tirar este resgate">${ic('x', 'ic-s')}</button></div>`).join('')}</div>` : ''}`;
 }
 // sobre: aberto por cima de outra janela (a lista dos benefícios de uma conta, em Editar banco), volta para ela
-function abrirBeneficio(id, sobre = false) {
+function abrirBeneficio(id, sobre = false, ini = null) {
   const b = id && S.d.beneficios.find(x => x.id === id);
-  FBEN = b ? clone(b) : { id: null, nome: '', origem: '', tipo: 'contagem', total: '', moeda: 'BRL', renova: 'ano', desde: iso(hoje()), validade: '', obs: '', usos: [] };
+  // 1.161.0: o Novo benefício dos Benefícios de Cartões já vem com Conta em De onde vem (e o cartão, quando há um só)
+  FBEN = b ? clone(b) : Object.assign({ id: null, nome: '', origem: '', tipo: 'contagem', total: '', moeda: 'BRL', renova: 'ano', desde: iso(hoje()), validade: '', obs: '', usos: [] }, ini || {});
   FBEN.era = b ? b.tipo : '';  // 1.139.0: o tipo de antes (um programa de milhas já salvo não troca de tipo)
   if (ehMilhas(FBEN)) soltarMilhas(FBEN);
   FBEN.erro = '';
@@ -10765,6 +10909,15 @@ async function blerLer() {
       toast(novo.length ? `Lido${de}: ${novo.join(', ')}. Confira e salve.` : 'Nada novo nessa leitura.');
       return;
     }
+    blerResposta(s, r);
+  } catch (e) {
+    if (BLER !== s) return;
+    s.etapa = 'entrada'; s.erro = e.message;
+  }
+  pintarFolha();
+}
+// o que a IA leu vai para a conferência (também o que o Procurar de todos achou, 1.161.0)
+function blerResposta(s, r) {
     s.memoria = !!r.memoria;
     // o próximo nível da conta e quanto pede (vai para Editar banco); já igual, vem desmarcado
     const kc = String(s.origem).startsWith('conta:') && contas().find(k => k.id === String(s.origem).slice(6));
@@ -10786,11 +10939,6 @@ async function blerLer() {
       return Object.assign({}, x, { ja, on: troca || !ja });
     });
     s.etapa = 'revisao';
-  } catch (e) {
-    if (BLER !== s) return;
-    s.etapa = 'entrada'; s.erro = e.message;
-  }
-  pintarFolha();
 }
 // 1.143.0: no Editar benefício, o lido do mesmo nome (ou um nome dentro do outro); senão o primeiro
 function lidoDoBen(itens, nome) {
@@ -10890,6 +11038,7 @@ function salvarLerBeneficios() {
   }, ok).then(r => {
     if (!r) return;
     if (prox && FB && FB.contas) nivelNa(FB.contas.find(c => c.id === prox.id));  // Editar banco, aberto embaixo, já com ele
+    if (s.achado) api.beneficiosAchadoTirar(s.achado).then(loteChegou).catch(() => {});  // 1.161.0: conferido, sai da lista
     fecharFolha(false, !s.form);  // 1.142.0: lido pelos quadrinhos do Novo benefício (ou da Nova oportunidade): fecha os dois
   });
 }
@@ -12776,6 +12925,15 @@ document.addEventListener('click', ev => {
     case 'b-salvar': salvarBanco(); break;
     case 'bc-aba': if (FB && FB.contas[+el.dataset.i]) { FB.contas[+el.dataset.i]._aba = v; pintarFolha(); } break;
     case 'ben-novo': abrirBeneficio(null); break;
+    case 'ben-novo-cartao': { const cs = contasCartaoBen(); abrirBeneficio(null, false, { origemModo: 'conta', origem: cs.length === 1 ? 'conta:' + cs[0].id : '' }); break; }
+    case 'lote-faltam': loteComecar({ grupo: v }); break;
+    case 'lote-escolher': escolherLote(v); break;
+    case 'lote-parar': api.beneficiosLoteParar().then(loteChegou).catch(e => toast(e.message)); break;
+    case 'achado-ver': conferirAchado(v); break;
+    case 'achado-tirar': tirarAchado(v); break;
+    case 'esc-marca': if (ESC) { if (ESC.sel.has(v)) ESC.sel.delete(v); else ESC.sel.add(v); pintarFolha(); } break;
+    case 'esc-todos': case 'esc-faltam': if (ESC) escAtalho(a === 'esc-todos' ? 'todos' : 'faltam'); break;
+    case 'esc-ok': if (ESC && ESC.sel.size) { const c = { grupo: ESC.grupo, origens: [...ESC.sel] }; fecharFolha(); loteComecar(c); } break;
     case 'ben-editar': abrirBeneficio(id, !!el.closest('#folhas')); break;
     case 'ben-usar': usarBeneficio(id); break;
     case 'ben-identificar': abrirLerBeneficios(v, true, '', true); break;
@@ -12900,6 +13058,13 @@ document.addEventListener('input', ev => {
   if (el.dataset.frem && FREM) {
     FREM[el.dataset.frem] = el.value; FREM.erro = '';
     if (el.dataset.frem === 'fixo') pintarFolha();
+    return;
+  }
+  if (el.dataset.esc && ESC) {  // 1.161.0: o Procurar do Escolher quais esconde o que não casa, sem desenhar a janela de novo
+    ESC.q = el.value;
+    const q = semAcento(ESC.q.trim()), its = [...document.querySelectorAll('#folhas [data-a="esc-marca"]')];
+    for (const b of its) b.hidden = !!q && !b.dataset.nome.includes(q);
+    const nada = document.querySelector('#folhas .esc-nada'); if (nada) nada.hidden = its.some(b => !b.hidden);
     return;
   }
   if (el.dataset.bler && BLER) {

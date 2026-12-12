@@ -1919,6 +1919,9 @@ class TestCaixaAbasEBusca(Caixa):
         self.assertEqual(self.js("document.getElementById('cx-tabela-mes').classList.contains('fechada')"), True, "a tabela começa fechada")
         dt = '#app .cx-dobrar > .dobrar-tudo'
         self.pg.wait_for_function(f"() => {{ const b = document.querySelector({dt!r}); return b && !b.hidden; }}")
+        # 1.161.0: a linha do Abrir tudo antes do Filtros (o padrão dos outros apps)
+        self.assertTrue(self.js("document.querySelector('#app .cx-dobrar').compareDocumentPosition(document.querySelector('#app .per-card')) & Node.DOCUMENT_POSITION_FOLLOWING"),
+                        "o Abrir tudo acima do Filtros")
         self.clicar(dt)
         self.assertEqual(self.conta('#app .cx-sec:not(.fechada)'), 0, "Fechar tudo")
         self.clicar(dt)

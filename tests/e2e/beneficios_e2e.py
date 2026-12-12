@@ -91,8 +91,8 @@ with sync_playwright() as p:
     igual([(x["nome"], x["origem"], x["tipo"], x.get("total"), x.get("moeda"), x["renova"]) for x in bs],
           [("Sala VIP", "conta:k-ana", "contagem", 6, None, "ano"), ("Créditos de uso", "conta:k-ana", "saldo", 100, "USD", "mes"),
            ("Seguro viagem", "conta:k-ana", "vantagem", None, None, "nunca")], "os três cadastrados no servidor, ligados ao cartão")
-    igual(pg.locator("#beneficios .ben-row").count(), 3, "a lista com os três")
-    pg.locator("#beneficios").screenshot(path=f"{SP}/shots/ben-lista-escuro.png")
+    igual(pg.locator(".mais-painel .ben-grupo .ben-row").count(), 3, "a lista com os três (1.161.0: os do cartão, no Benefícios de Cartões)")
+    pg.locator(".mais-painel").screenshot(path=f"{SP}/shots/ben-lista-escuro.png")
     mt = estado(pg)["metas"]
     igual([(x["tipo"], x["origem"], x["valor"], x["ganha"]) for x in mt], [("investido", "conta:k-ana", 50000, "Sem anuidade")], "a oportunidade, no servidor")
     igual(pg.evaluate("[...document.querySelectorAll('#metas .ben-row')].map(r => r.innerText.replace(/\\s+/g, ' ').trim())"),

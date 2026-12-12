@@ -92,6 +92,9 @@ class TestGraficos(_Graficos):
         dt = "#app .g-dobrar > .dobrar-tudo"
         self.pg.wait_for_function("() => { const b = document.querySelector('#app .g-dobrar > .dobrar-tudo'); return b && !b.hidden; }")
         self.assertEqual(self.texto(dt), "Fechar tudo")
+        # 1.161.0 (o dono: "abrir e fechar tudo acima dos filtros, que é o padrão dos outros apps"): a linha antes do Filtros
+        self.assertTrue(self.js("document.querySelector('#app .g-dobrar').compareDocumentPosition(document.querySelector('#app .g-filtros')) & Node.DOCUMENT_POSITION_FOLLOWING"),
+                        "o Abrir tudo acima do Filtros")
         self.clicar(dt)
         self.assertEqual(self.js("[...document.querySelectorAll('#app .card.g-sec')].map(c => c.classList.contains('fechada'))"), [True] * len(IDS))
         self.clicar(dt)

@@ -49,7 +49,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.160.1"
+VERSAO = "1.161.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -3296,6 +3296,134 @@ def beneficios_explicar(corpo):
     return r
 
 
+# ---------- 1.161.0: procurar de todos (Benefícios de Cartões e Benefícios Gerais) ----------
+# O dono: "e também uma opção nos beneficios cartões para procurar de todos, igual já temos no pesquisa das ias"; "e no
+# beneficio geral também uma opção com IA para pesquisar os benefícios gerais". Um lote por vez, em segundo plano: o
+# beneficios_ler({"origem"}) de cada conta ou fixo, o mesmo do Identificar (o que a IA sabe dele). O que ela acha fica para
+# conferir em ACHADOS_ARQ (fora do gerencia.json, das exportações e dos backups) até a pessoa cadastrar ou descartar.
+ACHADOS_ARQ = os.path.join(DATA_DIR, "beneficios_achados.json")
+LOTE_BEN_GRUPOS = ("cartoes", "gerais")
+LOTE_BEN_SEGUIDAS = 3  # três falhas da IA seguidas param o lote (a IA fora do ar)
+RE_ORIGEM_BEN = re.compile(r"^(conta|fixo):\S{1,60}$")
+_trava_lote_ben = threading.Lock()
+_trava_achados = threading.Lock()
+LOTE_BEN = {}  # o lote de agora, ou o último: grupo, total, feitos, achou, sem, falhou, atual, andando, erro, fim
+
+
+def contas_com_cartao(d):
+    """As origens (conta:<id>) das contas com cartão de crédito."""
+    return {"conta:" + str(c["id"]) for bc in d.get("bancos") or [] if isinstance(bc, dict)
+            for c in bc.get("contas") or [] if isinstance(c, dict) and c.get("id") and c.get("cartao")}
+
+
+def origens_lote(d, grupo):
+    """As origens de um grupo, [(código, nome)]: cartoes, as contas com cartão; gerais, as contas sem cartão e os fixos."""
+    com = contas_com_cartao(d)
+    return [(c, n) for c, n in beneficios.origens(d) if (c in com) == (grupo == "cartoes")]
+
+
+def achados_ler():
+    try:
+        a = ler_json(ACHADOS_ARQ)
+    except (OSError, ValueError):
+        a = {}
+    return {k: v for k, v in a.items() if RE_ORIGEM_BEN.match(str(k)) and isinstance(v, dict)} if isinstance(a, dict) else {}
+
+
+def _achados_mudar(f):
+    with _trava_achados:
+        a = achados_ler()
+        f(a)
+        gravar_arquivo(ACHADOS_ARQ, json.dumps(a, ensure_ascii=False, indent=1))
+
+
+def lote_ben_estado():
+    with _trava_lote_ben:
+        lote = {k: v for k, v in LOTE_BEN.items() if k != "parar"} or None
+    return {"lote": lote, "achados": achados_ler()}
+
+
+def lote_ben_comecar(corpo):
+    """{grupo: cartoes|gerais, origens?: [conta:… | fixo:…]}: sem origens, os que ainda não têm benefício nem achado."""
+    d = ler()
+    if not ia_ligada(d):
+        raise ValueError("Ligue o Usar IA em Mais › Configurações › Integrações.")
+    grupo = corpo.get("grupo")
+    if grupo not in LOTE_BEN_GRUPOS:
+        raise ValueError("O grupo é cartoes ou gerais.")
+    todas = origens_lote(d, grupo)
+    if not todas:
+        raise ValueError("Nenhuma conta com cartão." if grupo == "cartoes" else "Nenhum fixo nem conta sem cartão.")
+    pedidas = corpo.get("origens")
+    if pedidas is None:
+        tem = {str(b.get("origem")) for b in d.get("beneficios") or [] if isinstance(b, dict) and b.get("origem")}
+        achados = achados_ler()
+        lista = [(c, n) for c, n in todas if c not in tem and c not in achados]
+        if not lista:
+            raise ValueError("Todos os cartões já têm benefícios." if grupo == "cartoes" else "Todos já têm benefícios.")
+    else:
+        if not isinstance(pedidas, list) or not all(isinstance(x, str) for x in pedidas):
+            raise ValueError("Mande as contas e os fixos numa lista.")
+        quer = set(pedidas)
+        lista = [(c, n) for c, n in todas if c in quer]
+        if not lista:
+            raise ValueError("Escolha pelo menos um.")
+    with _trava_lote_ben:  # um lote por vez: um segundo toque acompanha o que já anda
+        if not LOTE_BEN.get("andando"):
+            LOTE_BEN.clear()
+            LOTE_BEN.update(grupo=grupo, total=len(lista), feitos=0, achou=0, sem=0, falhou=0, atual="", andando=True,
+                            erro="", parar=False)
+            threading.Thread(target=_lote_ben_rodar, args=(lista,), daemon=True).start()
+    return lote_ben_estado()
+
+
+def lote_ben_parar():
+    with _trava_lote_ben:
+        if LOTE_BEN.get("andando"):
+            LOTE_BEN["parar"] = True
+    return lote_ben_estado()
+
+
+def _lote_ben_rodar(lista):
+    seguidas, erro, ultimo = 0, "", ""
+    for cod, nome in lista:
+        with _trava_lote_ben:
+            if LOTE_BEN.get("parar"):
+                break
+            LOTE_BEN["atual"] = nome
+        if not ia_ligada():
+            erro = "A IA foi desligada."
+            break
+        try:
+            r = beneficios_ler({"origem": cod})
+            r.update(nome=nome, em=agora_iso())
+            _achados_mudar(lambda a, cod=cod, r=r: a.__setitem__(cod, r))
+            conta = "achou"
+        except ValueError as e:  # a IA não sabe os benefícios dele: segue para o próximo
+            conta, ultimo = ("sem" if str(e).startswith("A IA não sabe") else "falhou"), str(e)
+        except Exception as e:  # noqa: BLE001
+            log("Erro no lote de benefícios", cod, e)
+            conta, ultimo = "falhou", "A IA não respondeu."
+        seguidas = seguidas + 1 if conta == "falhou" else 0
+        with _trava_lote_ben:
+            LOTE_BEN[conta] += 1
+            LOTE_BEN["feitos"] += 1
+        if seguidas >= LOTE_BEN_SEGUIDAS:
+            erro = ultimo
+            break
+    with _trava_lote_ben:
+        LOTE_BEN.update(andando=False, atual="", fim=agora_iso(), erro=erro)
+
+
+def achado_tirar(corpo):
+    """Cadastrou ou descartou o que o lote achou de uma conta ou fixo: sai da lista para conferir."""
+    o = str(corpo.get("origem") or "")
+    if not RE_ORIGEM_BEN.match(o):
+        raise ValueError("Diga a conta ou o fixo (origem).")
+    _achados_mudar(lambda a: a.pop(o, None))
+    return lote_ben_estado()
+
+
 def milhas_ler(corpo):
     """Milhas (1.63.0): um print ou uma foto da conta do programa (saldo, nível, qualificáveis, o que vence), um texto ou a
     página oficial (benefícios do nível, o próximo nível, como trocar, a tabela de resgate). Da página e do texto, só fica
@@ -4836,6 +4964,32 @@ def usar_ferramenta(corpo):
         CORRERIA_USO["ultimo"] = {"app": cliente, "em": agora_iso(), "nome": nome}
         log("CorrerIA:", cliente, nome, a.get("o_que"))
         return {"texto": texto}
+    if nome == "procurar_beneficios":  # 1.161.0: o Procurar de todos de Mais › Benefícios, em segundo plano
+        a = corpo.get("argumentos") if isinstance(corpo.get("argumentos"), dict) else {}
+        d = ler()
+        if not ia_ligada(d):
+            raise ValueError("A IA está desligada no GerencIA. Para usar, ligue em Mais › Configurações › Integrações.")
+        grupo = a.get("grupo")
+        if grupo not in LOTE_BEN_GRUPOS:
+            raise ValueError("grupo: cartoes ou gerais.")
+        pedido = {"grupo": grupo}
+        if a.get("quais"):
+            todas = origens_lote(d, grupo)
+            quais = a["quais"] if isinstance(a["quais"], list) else [a["quais"]]
+            pedido["origens"] = []
+            for q in quais:
+                n = ferramentas._norm(q)
+                achou = [c for c, x in todas if n and ferramentas._norm(x) == n] or [c for c, x in todas if n and n in ferramentas._norm(x)]
+                if len(achou) != 1:
+                    raise ValueError(("Não achei" if not achou else "Mais de um com") + f" «{q}». Os que valem: " + (", ".join(x for _, x in todas) or "nenhum") + ".")
+                pedido["origens"].append(achou[0])
+        with _trava_lote_ben:
+            ja = bool(LOTE_BEN.get("andando"))
+        lote = lote_ben_comecar(pedido)["lote"]
+        CORRERIA_USO["ultimo"] = {"app": cliente, "em": agora_iso(), "nome": nome}
+        if ja:
+            return {"texto": f"Já tem uma procura andando: {lote['feitos']} de {lote['total']}. O que a IA achar fica em Mais › Benefícios para conferir."}
+        return {"texto": f"Procurando os benefícios de {lote['total']} em segundo plano. O que a IA achar fica em Mais › Benefícios para conferir e cadastrar."}
     if nome == "fazer_backup":
         r = fazer_backup()
         CORRERIA_USO["ultimo"] = {"app": cliente, "em": agora_iso(), "nome": nome}
@@ -5245,6 +5399,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.enviar(404, {"erro": "imagem não encontrada"})
                 with open(arq, "rb") as f:
                     return self.enviar(200, f.read(), "image/jpeg")
+            if p == "/api/beneficios/lote":  # 1.161.0: o Procurar de todos andando e o que ele achou para conferir
+                return self.enviar(200, lote_ben_estado())
             if p == "/api/ia/status":
                 return self.enviar(200, ia_status(ler()))
             if p == "/api/ia/uso":
@@ -5367,6 +5523,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.enviar(200, beneficios_ler(self.corpo_json()))
             if p == "/api/beneficios/explicar":
                 return self.enviar(200, beneficios_explicar(self.corpo_json()))
+            if p == "/api/beneficios/lote":  # 1.161.0: procurar de todos
+                return self.enviar(200, lote_ben_comecar(self.corpo_json()))
+            if p == "/api/beneficios/lote/parar":
+                return self.enviar(200, lote_ben_parar())
+            if p == "/api/beneficios/achados/tirar":
+                return self.enviar(200, achado_tirar(self.corpo_json()))
             if p == "/api/milhas/ler":
                 return self.enviar(200, milhas_ler(self.corpo_json()))
             if p == "/api/bens/atualizar":
@@ -5628,6 +5790,8 @@ def zerar_extras():
     conversa com a IA e as faturas do e-mail guardadas para conferir (com os PDFs); os já recebidos ficam anotados, para o
     mesmo e-mail não voltar."""
     CHAT.limpar()
+    with _trava_achados:  # 1.161.0: o que o Procurar de todos achou para conferir
+        _sem_temporario(ACHADOS_ARQ)
     with _trava_emails:
         e = emails_ler()
         for x in e["itens"]:

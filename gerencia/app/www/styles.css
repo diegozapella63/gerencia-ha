@@ -1649,7 +1649,7 @@ input[readonly] { opacity: .8; }
 .ben-grupo-cab { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; color: var(--text-2); }
 /* 1.138.0: as linhas de cada grupo no quadro recuado, com a linha fina entre uma e outra */
 .ben-sub { padding-bottom: 0; }
-#beneficios > .ben-grupo + .btn { margin-top: 16px; }
+#beneficios > .ben-grupo + .btn, #ben-cartoes > .ben-grupo + .btn { margin-top: 16px; }
 .sub-box.ben-box { padding: 0 12px; }
 .ben-box .ben-t b { white-space: normal; overflow-wrap: anywhere; }  /* no quadro recuado, o nome quebra a linha em vez do «…» */
 /* 1.142.0: no celular estreito (320 px), o nome na linha toda e o valor e o Usei embaixo, à direita (o nome quebrava letra por letra) */
@@ -1691,6 +1691,23 @@ input[readonly] { opacity: .8; }
 .meta-row .ben-v small { white-space: normal; }
 .meta-ja { display: inline-flex; align-items: center; gap: 4px; color: var(--good); }
 .bler-sec { margin: 14px 0 2px; }
+/* 1.161.0: os Benefícios de Cartões (o Identificar embaixo dos de cada cartão) e o Procurar de todos (os dois cartões) */
+.ben-nada { margin: 0; padding: 11px 0; color: var(--muted); font-size: 14px; }
+.ben-id-pe { display: flex; justify-content: flex-end; padding: 4px 0 11px; }
+.ben-box > .ben-row:has(+ .ben-id-pe) { border-bottom: 0; }  /* a linha fina só entre os benefícios */
+.ben-lote { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.ben-lote > .lbl, .ben-achados-l { display: flex; align-items: center; gap: 8px; }
+.ben-lote > .ajuda { margin: 7px 0 10px; }
+.ben-lote-job { margin-top: 14px; }
+.ben-lote-job p { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-2); font-size: 14px; }
+.ben-lote-job .ben-barra { margin: 8px 0 12px; }
+.ben-lote-job > .btn { width: 100%; }
+.ben-achados-l { margin: 18px 0 7px; }
+.esc-atalhos { margin: 12px 0 6px; }
+@media (min-width: 1000px) {
+  .ben-lote-job > .btn { width: 280px; margin-left: auto; display: flex; }
+  .ben-lote > .btns-2 { grid-template-columns: repeat(2, 280px); justify-content: end; }  /* os botões do cartão: 280 px, à direita */
+}
 /* Ler benefícios com IA: a lista para conferir (marcar e desmarcar) */
 .bler-lista { display: flex; flex-direction: column; }
 .bler-it { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 2px; border-bottom: 1px solid var(--line); text-align: left; color: var(--text); }

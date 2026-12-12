@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.161.0
+
+- **Benefícios**: os de um cartão de crédito ficam num cartão próprio, **Benefícios de Cartões**, um grupo por cartão, com o **Identificar** embaixo de cada um e o **Novo benefício**, que já vem com a conta. O cartão de cima se chama **Benefícios Gerais** e fica com os fixos, as contas sem cartão e as milhas.
+- **Procurar de todos**, nos Benefícios de Cartões, e **Pesquisar com IA**, nos Benefícios Gerais: a IA procura os benefícios de vários de uma vez, um por um, com a barra do andamento e o **Parar**. **Os que faltam** procura só os que ainda não têm benefício; **Escolher quais** deixa escolher, com o **Procurar**. O que ela achar fica em **Para conferir**: um toque abre a conferência, e só entra o que você cadastrar.
+- **Gráficos** e **Caixa › Fluxo**: o **Abrir tudo** fica acima do **Filtros**, como nos outros apps.
+
 ## 1.160.1
 
 - **Configurações** no computador: os cartões ficam em linhas de dois. Os dois de cada linha têm a altura do maior e terminam juntos, sem cartões desencontrados.

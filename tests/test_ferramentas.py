@@ -41,7 +41,7 @@ class TestLista(unittest.TestCase):
     def test_formato_do_contrato(self):
         fs = F.lista()
         nomes = [f["nome"] for f in fs]
-        self.assertEqual(nomes, ["resumo", "agora", "lancamentos", "comparar_meses", "fora_do_padrao", "previsao_mes", "conta_de_luz", "cambio", "projecao", "contas_a_pagar", "investimentos", "cadastros", "faturas_do_email", "beneficios", "metas", "gastos_mes", "assinaturas", "oportunidades", "dicas", "ler_arquivo", "identificar_beneficios", "horas", "conferir_agora", "fazer_backup", "lancar",
+        self.assertEqual(nomes, ["resumo", "agora", "lancamentos", "comparar_meses", "fora_do_padrao", "previsao_mes", "conta_de_luz", "cambio", "projecao", "contas_a_pagar", "investimentos", "cadastros", "faturas_do_email", "beneficios", "metas", "gastos_mes", "assinaturas", "oportunidades", "dicas", "ler_arquivo", "identificar_beneficios", "horas", "conferir_agora", "procurar_beneficios", "fazer_backup", "lancar",
                                  "editar_lancamento", "alterar_lancamentos", "apagar_lancamento", "marcar_pago", "atualizar_investimento",
                                  "transferir_investimento", "apagar_investimento", "novo_investimento",
                                  "ajustar_saldo", "lancar_fatura_do_email", "ignorar_fatura_do_email", "editar_fixo", "encerrar_fixo",
@@ -606,7 +606,7 @@ class TestNovas1104(unittest.TestCase):
         self.erro("regra_remetente", {"de": "loja.com", "acao": "nunca"}, "Já há 50")
 
     def test_as_do_servidor_nao_sao_daqui(self):
-        for nome in ("conferir_agora", "fazer_backup", "dispensar_dica"):
+        for nome in ("conferir_agora", "procurar_beneficios", "fazer_backup", "dispensar_dica"):
             with self.assertRaises(LookupError):
                 chamar(nome, {}, self.d)
 
