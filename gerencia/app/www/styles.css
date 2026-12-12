@@ -2305,10 +2305,17 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .g-mosaico.mos-on > * { margin-top: 0; margin-bottom: var(--mos-vao, 0px); grid-row-end: span var(--mos, 1); }
   .g-mosaico.mos-on.medindo > * { align-self: start; }
   .g-mosaico.mos-um > * { grid-column: 1 / -1; }
+  /* 1.160.1 (o dono: "deixar os cards sempre alinhados igual fizemos no ronda… eles sempre 'encerram' junto"): as
+     Configurações em linhas de dois, como as Rondas do CorrerIA: os dois de uma linha com a altura do maior; um fechado
+     fica só com o título; um sozinho (a busca) na largura toda */
+  .g-pares { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
+  .g-pares > * { margin: 0; }
+  .g-pares > .card.fechada { align-self: start; }
+  .g-pares.mos-um > * { grid-column: 1 / -1; }
   /* 1.160.0: no cartão de meia largura, os dois botões do Backup dividem a linha (até 280 px cada) e o botão de uma linha de
      opção (o Baixar CSV) que desce para a linha de baixo fica à direita */
-  .g-mosaico .btns-2.bk-acoes { grid-template-columns: repeat(2, minmax(0, 280px)); }
-  .g-mosaico .opts > li > .btn { margin-left: auto; }
+  .g-pares .btns-2.bk-acoes { grid-template-columns: repeat(2, minmax(0, 280px)); }
+  .g-pares .opts > li > .btn { margin-left: auto; }
   /* o mosaico mede logo depois de mudar a grade: sem transição (a medida pegaria as margens de antes) */
   .g-mosaico, .g-mosaico > * { transition: none !important; }
 }

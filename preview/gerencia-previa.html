@@ -2312,10 +2312,17 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .g-mosaico.mos-on > * { margin-top: 0; margin-bottom: var(--mos-vao, 0px); grid-row-end: span var(--mos, 1); }
   .g-mosaico.mos-on.medindo > * { align-self: start; }
   .g-mosaico.mos-um > * { grid-column: 1 / -1; }
+  /* 1.160.1 (o dono: "deixar os cards sempre alinhados igual fizemos no ronda… eles sempre 'encerram' junto"): as
+     Configurações em linhas de dois, como as Rondas do CorrerIA: os dois de uma linha com a altura do maior; um fechado
+     fica só com o título; um sozinho (a busca) na largura toda */
+  .g-pares { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
+  .g-pares > * { margin: 0; }
+  .g-pares > .card.fechada { align-self: start; }
+  .g-pares.mos-um > * { grid-column: 1 / -1; }
   /* 1.160.0: no cartão de meia largura, os dois botões do Backup dividem a linha (até 280 px cada) e o botão de uma linha de
      opção (o Baixar CSV) que desce para a linha de baixo fica à direita */
-  .g-mosaico .btns-2.bk-acoes { grid-template-columns: repeat(2, minmax(0, 280px)); }
-  .g-mosaico .opts > li > .btn { margin-left: auto; }
+  .g-pares .btns-2.bk-acoes { grid-template-columns: repeat(2, minmax(0, 280px)); }
+  .g-pares .opts > li > .btn { margin-left: auto; }
   /* o mosaico mede logo depois de mudar a grade: sem transição (a medida pegaria as margens de antes) */
   .g-mosaico, .g-mosaico > * { transition: none !important; }
 }
@@ -3550,7 +3557,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.160.0';
+const VERSAO = '1.160.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -6391,10 +6398,13 @@ function telaGraficos() {
 // no computador, os cartões em duas colunas, em mosaico (o mosaico() do InventarIA): cada um na coluna mais curta, sem buraco
 // embaixo de um baixo; no fim, o último de cada coluna estica até o mais comprido. As linhas da grade têm 2 px e cada cartão
 // ocupa as linhas da altura dele. 1.160.0 (o dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na
-// config."): também as Configurações (cada aba e os cartões de todas na busca)
+// config."): as Configurações (cada aba e os cartões de todas na busca) em duas colunas; 1.160.1 (o dono: "deixar os cards
+// sempre alinhados igual fizemos no ronda… eles sempre 'encerram' junto"): sem o mosaico, na .g-pares, em linhas de dois (o
+// CSS: os dois de uma linha com a altura do maior); aqui só o .mos-um, o cartão que a busca deixou sozinho na largura toda
 const MOSAICO_LINHA = 2;
 function mosaicoG() {
   document.querySelectorAll('#app .g-mosaico').forEach(mosaicoGrade);
+  document.querySelectorAll('#app .g-pares').forEach(g => g.classList.toggle('mos-um', [...g.children].filter(c => !c.hidden).length < 2));
 }
 function mosaicoGrade(g) {
   const cards = [...g.children].filter(c => !c.hidden);
@@ -9584,7 +9594,7 @@ function aplicarBuscas() {
     const nada = document.querySelector(`#app [data-busca-nada="${k}"]`);
     if (nada) nada.hidden = !q || algum;
   }
-  if (maisTela() === 'config') mosaicoG();  // os cartões que a busca deixou, de novo em mosaico
+  if (maisTela() === 'config') mosaicoG();  // o cartão que a busca deixou sozinho, na largura toda
 }
 document.addEventListener('input', ev => {
   const inp = ev.target.closest && ev.target.closest('#app input[data-busca]');
@@ -9636,10 +9646,10 @@ function telaMais() {
     // dobrartudo.js (o mesmo em todos os apps), à direita, na linha da busca (1.113.1)
     const busca = campoBusca('config', 'Procurar', 'Nenhuma configuração com isso.',
       '<button type="button" class="dobrar-tudo" data-cabecas=".card > .mais-head, .card > .rot" data-escopo=".mais-painel" data-todas hidden></button>');
-    if (temBusca('config') || S.cfgTodas) return `${cabecalho(MAIS_TELAS[tela], '', status, true)}${busca}<div class="mais-painel config-tudo g-mosaico">${CONFIG_ABAS.map(([k]) => fns[k]()).join('')}</div>`;
+    if (temBusca('config') || S.cfgTodas) return `${cabecalho(MAIS_TELAS[tela], '', status, true)}${busca}<div class="mais-painel config-tudo g-pares">${CONFIG_ABAS.map(([k]) => fns[k]()).join('')}</div>`;
     const painel = fns[aba]();
     corpo = `${busca}${abasHtml(CONFIG_ABAS, aba, 'mais-aba', 'Seções de Configurações')}
-      <div class="mais-painel abas g-mosaico" role="tabpanel" aria-label="${CONFIG_ABAS.find(([k]) => k === aba)[1]}">${painel}</div>`;
+      <div class="mais-painel abas g-pares" role="tabpanel" aria-label="${CONFIG_ABAS.find(([k]) => k === aba)[1]}">${painel}</div>`;
   }
   // 1.127.0 (o dono: "na aba invest: opção de procurar e de abrir tudo/fechar tudo, aba caixa a mesma coisa, aba bancos a
   // mesma coisa"; nos Benefícios também): o campo no alto, com o Abrir tudo à direita; procura nas linhas dos cartões

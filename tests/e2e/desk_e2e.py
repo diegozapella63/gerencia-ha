@@ -96,11 +96,15 @@ with sync_playwright() as p:
     ir_mais(pg, 'config', 'dados', 800)
     igual((pg.inner_text('#app .uplink').strip(), pg.inner_text('#app .cab h1'), pg.inner_text('#lado [aria-current="page"]').strip()), ('Mais', 'Configurações', 'Mais'), 'Configurações: ‹ Mais no alto e Mais marcado')
     # 1.160.0 (o dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na config."): os cartões em duas
-    # colunas, em mosaico (o dos Gráficos): o primeiro de cada coluna no alto, e as bordas de baixo alinhadas no fim
-    mos = pg.evaluate("""() => { const cs = [...document.querySelectorAll('#app .mais-painel.abas > section.card')].map(c => c.getBoundingClientRect());
-      const xs = [...new Set(cs.map(r => Math.round(r.left)))], fim = xs.map(x => Math.max(...cs.filter(r => Math.round(r.left) === x).map(r => Math.round(r.bottom))));
-      return [xs.length, Math.round(cs[0].top) === Math.round(cs[1].top), Math.abs(fim[0] - fim[1]) <= 2, document.querySelector('#app .mais-painel.abas').classList.contains('mos-on')]; }""")
-    igual(mos, [2, True, True, True], 'Configurações › Dados: os cartões em duas colunas, em mosaico')
+    # colunas; 1.160.1 (o dono: "deixar os cards sempre alinhados igual fizemos no ronda… eles sempre 'encerram' junto"): em
+    # linhas de dois, os dois de cada linha (abertos) terminando juntos
+    pares = """() => { const cs = [...document.querySelectorAll('#app .mais-painel.abas > section.card')].filter(c => c.getClientRects().length)
+        .map(c => ({r: c.getBoundingClientRect(), f: c.classList.contains('fechada')}));
+      const xs = new Set(cs.map(c => Math.round(c.r.left))).size, ls = {};
+      cs.forEach(c => (ls[Math.round(c.r.top)] = ls[Math.round(c.r.top)] || []).push(c));
+      const ps = Object.values(ls).filter(l => l.length === 2);
+      return [xs, Object.values(ls).every(l => l.length <= 2), ps.filter(l => !l[0].f && !l[1].f).every(l => Math.abs(l[0].r.bottom - l[1].r.bottom) <= 1), ps.length > 0]; }"""
+    igual(pg.evaluate(pares), [2, True, True, True], 'Configurações › Dados: em linhas de dois, cada par terminando junto')
     # no cartão de meia largura, nenhum botão passa da borda dele (o Criar backup, os Baixar)
     fora = """() => [...document.querySelectorAll('#app .mais-painel.abas > section.card')].flatMap(p => { const c = p.getBoundingClientRect();
       return [...p.querySelectorAll('.btn')].filter(b => b.getClientRects().length).map(b => b.getBoundingClientRect())
@@ -108,6 +112,7 @@ with sync_playwright() as p:
     for aba in ('integracoes', 'opcoes', 'dados'):
         ir_mais(pg, 'config', aba, 900)
         igual(pg.evaluate(fora), [], f'Configurações › {aba}: os botões dentro do cartão')
+        igual(pg.evaluate(pares)[1:3], [True, True], f'Configurações › {aba}: cada par terminando junto')
         pg.screenshot(path=f'{SP}/shots/desk-config-{aba}.png', full_page=True)
     linhas = pg.locator('#exportar .opts > li')
     igual([linhas.nth(i).locator('.ot b').inner_text() for i in range(linhas.count())], ['Lançamentos (CSV)', 'Investimentos (CSV)', 'Dados completos (JSON)', 'Tudo (ZIP)'], 'Exportar: uma linha por arquivo (o relatório tem a sua linha no menu)')
