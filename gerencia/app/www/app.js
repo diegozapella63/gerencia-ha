@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.161.0';
+const VERSAO = '1.161.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -6771,7 +6771,7 @@ function escolherLote(grupo) {
     };
     return {
       titulo: 'Escolher quais', icone: 'check', lista: true,
-      corpo: `<div class="busca busca-rapida">${ic('search', 'ic-s')}<input type="search" id="esc-q" data-esc="q" value="${esc(ESC.q)}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="${ESC.grupo === 'cartoes' ? 'Procurar nos cartões' : 'Procurar nas contas e nos fixos'}"></div>
+      corpo: `<div class="busca busca-rapida">${ic('search', 'ic-s')}<input type="search" id="esc-q" data-esc="q" value="${esc(ESC.q)}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="Procurar ${ESC.grupo === 'cartoes' ? 'nos cartões' : 'nas contas e nos fixos'}"></div>
         <div class="btns-2 esc-atalhos"><button class="btn out" data-a="esc-todos">${ic('check')}Todos</button><button class="btn out" data-a="esc-faltam">${ic('ia')}Os que faltam</button></div>
         <div class="bler-lista" data-resultados>${todas.map(it).join('')}</div><p class="vazio esc-nada"${vis.length ? ' hidden' : ''}>Nada encontrado.</p>`,
       pe: `<button class="btn pri" data-a="esc-ok"${n ? '' : ' disabled'}>${ic('ia')}Procurar${n ? ' ' + n : ''}</button>`,

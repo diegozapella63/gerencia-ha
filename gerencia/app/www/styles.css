@@ -1704,6 +1704,8 @@ input[readonly] { opacity: .8; }
 .ben-lote-job > .btn { width: 100%; }
 .ben-achados-l { margin: 18px 0 7px; }
 .esc-atalhos { margin: 12px 0 6px; }
+.ben-lote > .btns-2 .btn, .esc-atalhos .btn { white-space: nowrap; }  /* 1.161.1: numa linha só (em 320 px, 52 px de altura) */
+@media (max-width: 359px) { .ben-lote > .btns-2 .btn svg, .esc-atalhos .btn svg { display: none; } }
 @media (min-width: 1000px) {
   .ben-lote-job > .btn { width: 280px; margin-left: auto; display: flex; }
   .ben-lote > .btns-2 { grid-template-columns: repeat(2, 280px); justify-content: end; }  /* os botões do cartão: 280 px, à direita */

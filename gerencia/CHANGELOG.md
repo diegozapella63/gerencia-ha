@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.161.1
+
+- **Benefícios**: no celular estreito, o **Os que faltam** e o **Escolher quais** ficam numa linha só, com a altura dos outros botões.
+
 ## 1.161.0
 
 - **Benefícios**: os de um cartão de crédito ficam num cartão próprio, **Benefícios de Cartões**, um grupo por cartão, com o **Identificar** embaixo de cada um e o **Novo benefício**, que já vem com a conta. O cartão de cima se chama **Benefícios Gerais** e fica com os fixos, as contas sem cartão e as milhas.
