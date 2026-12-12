@@ -31,7 +31,7 @@ class TestSegIguais(Tela):
         for aba in ("integracoes", "dados", "aparencia", "opcoes"):
             self.abrir(d, ui={"tab": "mais", "maisTela": "config", "maisAba": aba})
             self.conferir(f"Configurações › {aba}")
-        for tela in ("bancos", "invest", "caixa", "beneficios", "relatorio"):
+        for tela in ("bancos", "invest", "caixa", "beneficios", "graficos", "relatorio"):
             self.abrir(d, ui={"tab": "mais", "maisTela": tela})
             self.conferir(f"Mais › {tela}")
         for tab in ("inicio", "caixa", "investimentos"):

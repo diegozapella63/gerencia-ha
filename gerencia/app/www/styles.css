@@ -2284,3 +2284,26 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 @supports (color: contrast-color(red)) {
   .ini[style*="--c:"] { color: contrast-color(var(--ac-bg)); }
 }
+
+/* 1.159.0 (o dono: "no gerencia sentid falta de uma aba gráficos, deve ter também"): a tela Gráficos do Mais. O Resumo com
+   um cartão por número (o PADROES.md, «Os números do resumo»: o ícone num quadrado de 30 px e o nome em cima, o número
+   embaixo e a linha pequena em cinza) e, no computador, os gráficos em mosaico (o mosaicoG do app.js) */
+.card.g-sec { margin-bottom: 18px; }
+.g-filtros .sub-lbl:first-child { margin-top: 4px; }
+.g-filtros .seg { margin: 0; }
+.g-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
+.g-num { min-width: 0; display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 6px 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card-2); }
+.g-num-ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.g-num-ic .ic { width: 18px; height: 18px; }
+.g-num-n { min-width: 0; font: 600 14px/1.2 var(--font); color: var(--text); }
+.g-num > b { grid-column: 1 / -1; min-width: 0; font: 700 24px/1.1 var(--font-d); overflow-wrap: anywhere; }
+.g-num > small { grid-column: 1 / -1; min-width: 0; font-size: 12.5px; line-height: 1.3; color: var(--muted); }
+@media (min-width: 1000px) {
+  .g-nums { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .g-mosaico { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; align-items: start; --mos-vao: 18px; }
+  .g-mosaico.mos-on { grid-auto-rows: 2px; row-gap: 0; align-items: stretch; margin-bottom: calc(-1 * var(--mos-vao, 0px)); }
+  .g-mosaico.mos-on > * { margin-top: 0; margin-bottom: var(--mos-vao, 0px); grid-row-end: span var(--mos, 1); }
+  .g-mosaico.mos-on.medindo > * { align-self: start; }
+  /* o mosaico mede logo depois de mudar a grade: sem transição (a medida pegaria as margens de antes) */
+  .g-mosaico, .g-mosaico > * { transition: none !important; }
+}

@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.158.1';
+const VERSAO = '1.159.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -1103,7 +1103,7 @@ const iconeApp = () => `<svg class="app-ic" viewBox="0 0 32 32" aria-hidden="tru
 // status: [classe, texto] da linha embaixo do título (sem ele, a dos índices; false, sem a linha);
 // volta: numa tela de Mais, o caminho de volta para o menu no alto ("‹ Mais"), como no InventarIA
 // 1.71.0 (padrão da família): o título de cada tela com o ícone (o da aba de baixo ou o da linha do Mais), como as seções
-const ICONE_TELA = { Agora: 'clock', Caixa: 'fluxo', Investimentos: 'trend', Mais: 'dots', Bancos: 'bank', Fixos: 'repeat', Categorias: 'layers', Invest: 'trend', 'Benefícios': 'gift', 'Configurações': 'sliders', Sobre: 'info', 'Relatório': 'file' };
+const ICONE_TELA = { Agora: 'clock', Caixa: 'fluxo', Investimentos: 'trend', Mais: 'dots', Bancos: 'bank', Fixos: 'repeat', Categorias: 'layers', Invest: 'trend', 'Benefícios': 'gift', 'Configurações': 'sliders', Sobre: 'info', 'Relatório': 'file', 'Gráficos': 'chart-column' };
 function cabecalho(titulo, acoes = '', status = null, volta = false) {
   const [cls, txt] = status || syncInfo();
   return `<header class="cab"><div class="cab-topo"><p class="eyebrow"><button type="button" class="brand marca" data-a="tab" data-v="inicio" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${iconeApp()}Gerenc<span>IA</span></button>${S.usuario ? `<span class="eb-sep"> · </span>Olá, ${esc(S.usuario.split(' ')[0])}` : ''}</p>${botaoChat()}${botaoFalar()}</div>
@@ -2629,46 +2629,60 @@ function serieFluxo() {
     return { ym, ent, sai, apo, est, net: ent - sai - apo - est, prev: ym > atual, atual: ym === atual, saldo };
   });
 }
+// os períodos do fluxo (o Caixa › Fluxo e os Gráficos): [o nome do escolhido, os botões]
+function periodosFluxo() {
+  const u = S.ui, outroOn = u.cxPeriodo === 'outro';
+  const per = [['passado', '12 atrás'], ['meio', '6 + 6'], ['futuro', '12 à frente'], ['outro', outroOn ? rotPeriodo(...mesesFluxo()) : 'Outro']];
+  return [(per.find(p => p[0] === u.cxPeriodo) || per[1])[1], `<div class="chips c4">${per.map(([k, n]) =>
+    `<button class="chip${u.cxPeriodo === k ? ' on' : ''}" data-a="cx-periodo" data-v="${k}"${k === 'outro' ? ' aria-label="Outro período"' : ''}>${ic(k === 'outro' ? 'sliders' : 'calendar', 'ic-s')}${n}</button>`).join('')}</div>`];
+}
 function caixaFluxo() {
-  const u = S.ui;
   const serie = serieFluxo();
   CACHE.fluxo = serie;
-  // a média do que sobrou começa no primeiro mês com algum lançamento (num período longo, os meses antes do app não puxam a média para baixo)
-  const ini = serie.findIndex(m => !m.prev && (m.ent || m.sai || m.apo));
-  const passado = ini < 0 ? [] : serie.filter((m, k) => !m.prev && k >= ini), futuro = serie.filter(m => m.prev);
-  const soma = (l, k) => l.reduce((s, m) => s + m[k], 0);
-  const outroOn = u.cxPeriodo === 'outro';
-  const per = [['passado', '12 atrás'], ['meio', '6 + 6'], ['futuro', '12 à frente'], ['outro', outroOn ? rotPeriodo(...mesesFluxo()) : 'Outro']];
-  const chipsPer = `<div class="chips c4">${per.map(([k, n]) =>
-    `<button class="chip${u.cxPeriodo === k ? ' on' : ''}" data-a="cx-periodo" data-v="${k}"${k === 'outro' ? ' aria-label="Outro período"' : ''}>${ic(k === 'outro' ? 'sliders' : 'calendar', 'ic-s')}${n}</button>`).join('')}</div>`;
+  const [perNome, chipsPer] = periodosFluxo();
   // 1.156.0 (o dono, com o print dos períodos do Fluxo: "isso deve estar dentro de 'filtros' no mesmo padrão dos outros lugares"):
   // os períodos no Filtros (o filtrosHtml, no cartão do alto, como o do Lançamentos); fechado, o período escolhido
-  let html = `<div class="card alto-lista per-card">${filtrosHtml('fluxo', (per.find(p => p[0] === u.cxPeriodo) || per[1])[1], chipsPer)}</div>`;
+  let html = `<div class="card alto-lista per-card">${filtrosHtml('fluxo', perNome, chipsPer)}</div>`;
   // 1.147.0 (o dono: "Opção de abrir e fechar tudo"): cada gráfico numa seção que fecha (como no Investimentos)
   html += '<div class="dobrar-linha cx-dobrar"><button type="button" class="dobrar-tudo" data-cabecas=".card.cx-sec > .rot" data-escopo="#app" hidden></button></div>';
-  html += cxSec('fluxo-mensal', 'chart', 'Fluxo de caixa mensal', `<div class="graf-card">
+  html += cxSec('fluxo-mensal', 'chart', 'Fluxo de caixa mensal', corpoFluxo(serie, true));
+  html += cxSec('saldo-caixa', 'wallet', 'Saldo em caixa', corpoSaldo(serie), 'bom');
+  html += cxSec('tabela-mes', 'table', 'Tabela por mês', `<div class="tabela-rola"><table class="tabela"><thead><tr><th>Mês</th><th class="n">Entrou</th><th class="n">Saiu</th><th class="n">Sobrou</th><th class="n">Saldo</th></tr></thead><tbody>
+  ${serie.map(m => `<tr><td>${nomeMes(m.ym, true)}${m.prev ? ' *' : ''}</td><td class="n">${brl(m.ent, 0)}</td><td class="n">${brl(m.sai, 0)}</td><td class="n">${brl(m.net, 0)}</td><td class="n">${brl(m.saldo, 0)}</td></tr>`).join('')}
+  </tbody></table></div><p class="nota">* previsto</p>`, '', true);
+  return html;
+}
+// a média do que sobrou começa no primeiro mês com algum lançamento (num período longo, os meses antes do app não puxam a média para baixo)
+function passadoFluxo(serie) {
+  const ini = serie.findIndex(m => !m.prev && (m.ent || m.sai || m.apo));
+  return ini < 0 ? [] : serie.filter((m, k) => !m.prev && k >= ini);
+}
+// 1.159.0: o Fluxo de caixa mensal e o Saldo em caixa, os mesmos no Caixa › Fluxo e nos Gráficos (lá, sem a chave do dia a dia)
+function corpoFluxo(serie, comChave) {
+  const passado = passadoFluxo(serie), futuro = serie.filter(m => m.prev);
+  const soma = (l, k) => l.reduce((s, m) => s + m[k], 0);
+  return `<div class="graf-card">
     <div class="stat-duo">${passado.length ? `<div><span>Sobrou por mês, em média</span><b>${brlS(soma(passado, 'net') / passado.length, 0)}</b><small>${nomeMes(passado[0].ym, true)} a ${nomeMes(passado[passado.length - 1].ym, true)}</small></div>` : ''}
       ${futuro.length ? `<div><span>Deve sobrar à frente</span><b>${brlS(soma(futuro, 'net'), 0)}</b><small>${S.d.ajustes.prever_dia !== false ? 'fixos, parcelas, faturas e dia a dia' : 'fixos, parcelas e faturas já lançados'}</small></div>` : ''}</div>
     <div class="chart" id="ch-fluxo" role="img" aria-label="Entradas e saídas por mês"></div>
     <div class="leg"><span><i class="sw-q" style="--kc:var(--entra)"></i>Entradas</span><span><i class="sw-q" style="--kc:var(--sai)"></i>Saídas</span>
       ${serie.some(m => m.apo > 0) ? '<span><i class="sw-q" style="--kc:var(--apo)"></i>Aportes</span>' : ''}
       ${S.d.ajustes.prever_dia !== false ? '<span><i class="sw-q est"></i>Dia a dia (média)</span>' : ''}<span><i class="pt-q"></i>Sobrou</span><span><i class="sw-q prev"></i>Previsto</span></div>
-    <div class="sep" style="margin:14px 6px"></div>
+    ${comChave ? `<div class="sep" style="margin:14px 6px"></div>
     <div class="linha-sw" style="margin:0 6px"><div>${tituloLinha('fluxo', 'Prever o dia a dia')}<span>Média dos gastos que não são fixos nem parcelas: ${brl(mediaVariaveis(), 0)} por mês.</span></div>
-      ${chave('prever_dia', S.d.ajustes.prever_dia !== false, 'Prever o dia a dia')}</div></div>
-    <p class="nota">Compras no cartão entram no mês em que a fatura vence.</p>`);
-  html += cxSec('saldo-caixa', 'wallet', 'Saldo em caixa', `<div class="graf-card">
+      ${chave('prever_dia', S.d.ajustes.prever_dia !== false, 'Prever o dia a dia')}</div>` : ''}</div>
+    <p class="nota">Compras no cartão entram no mês em que a fatura vence.</p>`;
+}
+function corpoSaldo(serie) {
+  return `<div class="graf-card">
     <div class="stat-duo"><div><span>Hoje</span><b>${brl(saldoCaixa(), 0)}</b></div>
       <div><span>Em ${nomeMes(serie[serie.length - 1].ym, true)}</span><b>${brl(serie[serie.length - 1].saldo, 0)}</b></div></div>
     <div class="chart" id="ch-saldo" role="img" aria-label="Saldo em caixa no fim de cada mês"></div>
-    <div class="leg"><span><i class="k" style="--kc:var(--accent)"></i>Fechado</span><span><i class="k tr" style="--kc:var(--accent)"></i>Previsto</span></div></div>`, 'bom');
-  html += cxSec('tabela-mes', 'table', 'Tabela por mês', `<div class="tabela-rola"><table class="tabela"><thead><tr><th>Mês</th><th class="n">Entrou</th><th class="n">Saiu</th><th class="n">Sobrou</th><th class="n">Saldo</th></tr></thead><tbody>
-  ${serie.map(m => `<tr><td>${nomeMes(m.ym, true)}${m.prev ? ' *' : ''}</td><td class="n">${brl(m.ent, 0)}</td><td class="n">${brl(m.sai, 0)}</td><td class="n">${brl(m.net, 0)}</td><td class="n">${brl(m.saldo, 0)}</td></tr>`).join('')}
-  </tbody></table></div><p class="nota">* previsto</p>`, '', true);
-  return html;
+    <div class="leg"><span><i class="k" style="--kc:var(--accent)"></i>Fechado</span><span><i class="k tr" style="--kc:var(--accent)"></i>Previsto</span></div></div>`;
 }
-// 1.147.0: uma seção do Caixa (um cartão que fecha pelo título; o aparelho lembra), com o gráfico dentro
-const cxSec = (id, icone, titulo, corpo, tom = '', fechado = false) => `<section class="card cx-sec" id="cx-${id}"${fechado ? ' data-fechado' : ''}><div class="rot">${rotIc(icone, tom)}<span class="rot-t">${titulo}</span></div>${corpo}</section>`;
+// 1.147.0: uma seção do Caixa (um cartão que fecha pelo título; o aparelho lembra), com o gráfico dentro; 1.159.0: nos Gráficos,
+// o id começa por g- (o aparelho lembra as fechadas de cada tela) e a classe g-sec
+const cxSec = (id, icone, titulo, corpo, tom = '', fechado = false, pre = 'cx-') => `<section class="card cx-sec${pre === 'g-' ? ' g-sec' : ''}" id="${pre}${id}"${fechado ? ' data-fechado' : ''}><div class="rot">${rotIc(icone, tom)}<span class="rot-t">${titulo}</span></div>${corpo}</section>`;
 
 function desenharFluxo() {
   const el = $('#ch-fluxo');
@@ -2786,6 +2800,87 @@ function desenharSaldo() {
   el.onpointerleave = () => { tip.style.display = 'none'; cr.style.display = 'none'; };
 }
 
+/* --------- 1.159.0 (o dono: "no gerencia sentid falta de uma aba gráficos, deve ter também"; "acima do 'Relatório'"): a tela
+   Gráficos do Mais (no computador, na barra lateral, acima do Relatório). O Filtros (o período do fluxo e o De quem do
+   patrimônio, os mesmos do Caixa › Fluxo e do Investimentos), o Resumo com os números (o PADROES.md, «Os números do resumo»)
+   e os gráficos do Caixa e do Investimentos, cada um num cartão que fecha; no computador, em mosaico (mosaicoG). Trocar o filtro
+   desenha a tela de uma vez, sem esperar nada do servidor: nada pisca (o PADROES.md, «Trocar o filtro não pisca»). */
+const QUEM_G = [['todos', 'Todos', 'layers'], ['meus', 'Meus', 'user'], ['terc', 'Terceiros', 'users']];
+// o banco e a pessoa do Filtros do Investimentos não valem aqui (esta tela não os mostra)
+function semBancoNemPessoa(fn) {
+  const { banco, pessoa } = S.ui;
+  S.ui.banco = null; S.ui.pessoa = null;
+  try { return fn(); } finally { S.ui.banco = banco; S.ui.pessoa = pessoa; }
+}
+const numG = (icone, nome, valor, sub = '', tom = '') => `<div class="g-num${tom ? ' ' + tom : ''}"><span class="g-num-ic" aria-hidden="true">${ic(icone)}</span><span class="g-num-n">${nome}</span><b>${valor}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+function telaGraficos() {
+  const u = S.ui, d = S.d, temInv = d.investimentos.length > 0 || bensOn();
+  const olho = `<button class="icbtn" data-a="olho" aria-label="${S.oculto ? 'Mostrar' : 'Esconder'} valores">${ic(S.oculto ? 'eyeOff' : 'eye')}</button>`;
+  let html = cabecalho(MAIS_TELAS.graficos, olho, false, 'lateral');
+  if (!temCaixa() && !d.investimentos.length) return html + '<div class="vazio">Os gráficos aparecem com o primeiro lançamento no Caixa ou o primeiro investimento.</div>';
+  const serie = serieFluxo();
+  CACHE.fluxo = serie;
+  const [perNome, chipsPer] = periodosFluxo();
+  const quem = QUEM_G.find(q => q[0] === u.filtro) || QUEM_G[0];
+  const fil = (temCaixa() ? `<div class="sub-lbl">Período do caixa</div>${chipsPer}` : '')
+    + (temInv ? `<div class="sub-lbl">De quem, no patrimônio</div><div class="seg">${QUEM_G.map(([k, n, i]) => `<button class="${quem[0] === k ? 'on' : ''}" data-a="filtro" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div>` : '');
+  html += `<div class="card alto-lista g-filtros">${filtrosHtml('graficos', [temCaixa() ? perNome : '', temInv ? quem[1] : ''].filter(Boolean).join(' · '), fil)}</div>`;
+  html += '<div class="dobrar-linha g-dobrar"><button type="button" class="dobrar-tudo" data-cabecas="#app .card.g-sec > .rot" data-escopo="#app" hidden></button></div>';
+  return semBancoNemPessoa(() => {
+    const g = temInv ? listaGraf() : [], bens = temInv && comBensG() ? S.bens.hoje || 0 : 0;
+    const pat = g.reduce((s, i) => s + valorHoje(i), 0) + bens;
+    const ym = compHoje(), r = resumoMes(ym), passado = passadoFluxo(serie);
+    // o Resumo: um cartão por número, com o ícone e o nome em cima e o número embaixo
+    let nums = '';
+    if (temCaixa()) {
+      nums += numG('wallet', 'Saldo em caixa', brl(saldoCaixa(), 0), `No fim de ${MESES_LONGOS[+ym.slice(5) - 1]}: ${brl(saldoPrevisto(ym), 0)}`);
+      nums += numG('minus', `Gastos em ${MESES_LONGOS[+ym.slice(5) - 1]}`, brl(r.saiu, 0), r.aSair ? `+ ${brl(r.aSair, 0)} a pagar` : '');
+      if (passado.length) nums += numG('fluxo', 'Sobrou por mês', brlS(passado.reduce((s, m) => s + m.net, 0) / passado.length, 0), `Média de ${nomeMes(passado[0].ym, true)} a ${nomeMes(passado[passado.length - 1].ym, true)}`);
+    }
+    if (temInv) nums += numG('trend', quem[0] === 'terc' ? 'De terceiros' : 'Patrimônio', brl(pat, 0), `${plural(g.length, 'investimento', 'investimentos')}${bens ? ' e os bens da casa' : ''}`);
+    let h = cxSec('resumo', 'layers', 'Resumo', `<div class="g-nums">${nums}</div>`, '', false, 'g-');
+    let cards = '';
+    if (temCaixa()) {
+      cards += cxSec('fluxo', 'chart', 'Fluxo de caixa mensal', corpoFluxo(serie, false), '', false, 'g-');
+      cards += cxSec('saldo', 'wallet', 'Saldo em caixa', corpoSaldo(serie), 'bom', false, 'g-');
+      cards += cxCategoriasTipo(ym, 'despesa', 'g-');
+    }
+    if (temInv) {
+      const sec = (id, icone, titulo, corpo) => `<section class="card inv-sec g-sec" id="g-${id}"><div class="rot">${rotIc(icone)}<span class="rot-t">${titulo}</span></div>${corpo}</section>`;
+      if (!g.length && !comBensG()) cards += sec('evolucao', 'trend', 'Evolução do patrimônio', '<div class="vazio">Nada nesse filtro.</div>');
+      else cards += sec('evolucao', 'trend', 'Evolução do patrimônio', grafEvolucao(g)) + sec('divisao', 'chart-column', 'Divisão do patrimônio', grafComposicao(g));
+    }
+    return html + h + `<div class="g-mosaico">${cards}</div>`;
+  });
+}
+// no computador, os cartões em duas colunas, em mosaico (o mosaico() do InventarIA): cada um na coluna mais curta, sem buraco
+// embaixo de um baixo; no fim, o último de cada coluna estica até o mais comprido. As linhas da grade têm 2 px e cada cartão
+// ocupa as linhas da altura dele
+const MOSAICO_LINHA = 2;
+function mosaicoG() {
+  const g = $('#app .g-mosaico');
+  if (!g) return;
+  const cards = [...g.children];
+  cards.forEach(c => c.style.removeProperty('--mos'));
+  g.classList.remove('mos-on');
+  if (getComputedStyle(g).gridTemplateColumns.split(' ').length < 2) return;
+  g.classList.add('mos-on', 'medindo');  // as alturas sem esticar
+  const vao = parseFloat(getComputedStyle(g).getPropertyValue('--mos-vao')) || 0;
+  const span = cards.map(c => Math.max(1, Math.ceil((c.getBoundingClientRect().height + vao) / MOSAICO_LINHA)));
+  g.classList.remove('medindo');
+  cards.forEach((c, i) => c.style.setProperty('--mos', span[i]));
+  const ult = new Map();  // o último de cada coluna
+  cards.forEach((c, i) => {
+    const r = c.getBoundingClientRect(), x = Math.round(r.left);
+    if (!ult.has(x) || r.bottom > ult.get(x).b) ult.set(x, { i, b: r.bottom });
+  });
+  const max = Math.max(...[...ult.values()].map(u => u.b));
+  ult.forEach(({ i, b }) => {
+    const n = Math.round((max - b) / MOSAICO_LINHA);
+    if (n > 0 && !cards[i].classList.contains('fechada')) cards[i].style.setProperty('--mos', span[i] + n);
+  });
+}
+
 /* --------- categorias */
 // 1.156.0 (o dono, com o print do Categorias: "gastos e recebimento deixa visivel sempre, tira essa opção e deixa em cards"):
 // os Gastos e os Recebimentos por categoria, cada um no seu cartão, os dois sempre à vista (saiu a escolha do tipo), com o
@@ -2795,7 +2890,7 @@ function caixaCategorias() {
   return navMes(ym) + '<div class="dobrar-linha cx-dobrar"><button type="button" class="dobrar-tudo" data-cabecas=".card.cx-sec > .rot" data-escopo="#app" hidden></button></div>'
     + cxCategoriasTipo(ym, 'despesa') + cxCategoriasTipo(ym, 'receita');
 }
-function cxCategoriasTipo(ym, tipo) {
+function cxCategoriasTipo(ym, tipo, pre = 'cx-') {
   const u = S.ui, gasto = tipo === 'despesa';
   const id = gasto ? 'por-categoria' : 'por-recebimento', titulo = gasto ? 'Gastos por categoria' : 'Recebimentos por categoria';
   const agrupar = lista => {
@@ -2813,7 +2908,7 @@ function cxCategoriasTipo(ym, tipo) {
   const ant = [1, 2, 3].map(k => agrupar(lancamentosCompetencia(addYm(ym, -k))));
   let gs = [...atual.values()].sort((a, b) => b.v - a.v);
   const total = gs.reduce((s, g) => s + g.v, 0);
-  if (!gs.length) return cxSec(id, 'chart-column', titulo, `<div class="vazio">Nenhum ${gasto ? 'gasto' : 'recebimento'} em ${nomeMes(ym).split(' ')[0]}.</div>`);
+  if (!gs.length) return cxSec(id, 'chart-column', titulo, `<div class="vazio">Nenhum ${gasto ? 'gasto' : 'recebimento'} em ${nomeMes(ym).split(' ')[0]}.</div>`, '', false, pre);
   if (gs.length > 8) {
     const resto = gs.slice(7);
     gs = gs.slice(0, 7).concat([{ k: '_outras', v: resto.reduce((s, g) => s + g.v, 0), n: resto.reduce((s, g) => s + g.n, 0), outras: resto.length }]);
@@ -2834,7 +2929,7 @@ function cxCategoriasTipo(ym, tipo) {
         <div class="vl">${brl(g.v, 0)}<small>${pct1(g.v / total * 100)}%${dif != null && Math.abs(dif) >= 10 ? ` · ${dif > 0 ? '▲' : '▼'} ${pct(Math.round(Math.abs(dif)))}%` : ''}</small></div>
         <div class="barra"><i style="width:${(g.v / gs[0].v * 100).toFixed(1)}%"></i></div></div>`;
     }).join('')}</div></div>
-    ${gasto ? '<p class="nota">Pela data da compra.</p>' : ''}`);
+    ${gasto ? '<p class="nota">Pela data da compra.</p>' : ''}`, '', false, pre);
 }
 
 /* ------------------------------------------------------------------ Caixa: formulários */
@@ -5885,7 +5980,7 @@ function salvarBanco() {
 // Mais abre um menu: cada função tem a sua linha e a sua tela (Bancos, Caixa, Invest), o Relatório de patrimônio abre
 // direto, depois Configurações, com as abas Integrações, Dados, Aparência e Opções, e Sobre por último.
 // A tela aberta fica em S.ui.maisTela ('' é o menu); a aba de Configurações, em S.ui.maisAba.
-const MAIS_TELAS = { bancos: 'Bancos', caixa: 'Fixos', categorias: 'Categorias', invest: 'Invest', beneficios: 'Benefícios', relatorio: 'Relatório', config: 'Configurações', sobre: 'Sobre' };
+const MAIS_TELAS = { bancos: 'Bancos', caixa: 'Fixos', categorias: 'Categorias', invest: 'Invest', beneficios: 'Benefícios', graficos: 'Gráficos', relatorio: 'Relatório', config: 'Configurações', sobre: 'Sobre' };
 const CONFIG_ABAS = [
   ['integracoes', 'Integrações', 'blocks'], ['dados', 'Dados', 'archive'], ['aparencia', 'Aparência', 'palette'], ['opcoes', 'Opções', 'toggle-right'],
 ];
@@ -5985,6 +6080,8 @@ function telaMais() {
     const n = d.beneficios.length;
     status = ['', n ? plural(n, 'benefício', 'benefícios') : 'Nenhum benefício ainda'];
     corpo = `<div class="mais-painel">${maisBeneficios()}</div>`;
+  } else if (tela === 'graficos') {  // 1.159.0
+    return telaGraficos();
   } else if (tela === 'relatorio') { // 1.120.0: o relatório é uma tela do app; 1.130.3: com o título, como as outras, e o
     // ‹ Mais só no celular (no computador ele vem da barra lateral, não do Mais)
     // 1.145.0 (o dono: "deixa o relatório como está, e a parte do relatório de beneficios deve ficar dentro do relatório…
@@ -6039,12 +6136,13 @@ function menuMais() {
     ['categorias', 'layers', 'Categorias', 'O nome e a cor de cada categoria.'],
     ['invest', 'trend', 'Invest', 'Índices de mercado, oportunidades e dicas de economia.'],
     ['beneficios', 'gift', 'Benefícios', 'Salas VIP, créditos e vantagens dos seus planos e cartões.'],
+    ['graficos', 'chart-column', 'Gráficos', 'Fluxo de caixa, gastos e patrimônio.'],
     ['relatorio', 'file', 'Relatório', 'Patrimônio, benefícios e oportunidades, em PDF.'],
     ['config', 'sliders', 'Configurações', 'Integrações, dados, aparência e opções.'],
     ['sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.'],
   ];
   return `${cabecalho('Mais', '', false)}
-    <nav aria-label="Mais"><ul class="menu-list">${linhas.map(([k, i, t, s]) => `<li${k === 'relatorio' ? ' class="na-lateral"' : ''}><button class="menu-row" data-a="mais-tela" data-v="${k}">
+    <nav aria-label="Mais"><ul class="menu-list">${linhas.map(([k, i, t, s]) => `<li${k === 'relatorio' || k === 'graficos' ? ' class="na-lateral"' : ''}><button class="menu-row" data-a="mais-tela" data-v="${k}">
       <span class="mais-ic" aria-hidden="true">${ic(i)}</span><span class="mb"><b>${t}</b><span>${s}</span></span>${ic('chev', 'chev')}</button></li>`).join('')}</ul></nav>
     ${maisPe()}`;
 }
@@ -8331,14 +8429,15 @@ function pintarLado() {
   const naCarteira = tab === 'investimentos';
   const itemAberto = naCarteira && ((u.banco && u.filtro === 'todos') || (u.filtro === 'terc' && u.pessoa && !u.banco));
   // 1.113.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
-  const noRel = tab === 'mais' && maisTela() === 'relatorio';
+  const noRel = tab === 'mais' && (maisTela() === 'relatorio' || maisTela() === 'graficos');
   const link = (k, n, i, extra = '') => `<button class="side-link" data-a="tab" data-v="${k}" data-caminho="/${k === 'inicio' ? 'agora' : k}"${tab === k && !(k === 'investimentos' && itemAberto) && !(k === 'mais' && noRel) ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${extra}</button>`;
   let h = `<button type="button" class="side-brand marca" data-a="tab" data-v="inicio" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${iconeApp()}Gerenc<span>IA</span></button><nav class="side-nav" aria-label="Seções">
     ${link('inicio', 'Agora', 'clock')}
     ${/* 1.127.1 (o dono: "eliminar o Buscar do gerencia… pq ele nada mais abre do que os investimentos"): sem o Buscar; a tecla / continua */ ''}
     ${/* 1.157.0 (o dono, com o print do Caixa na barra lateral: "tira esse cara em vermelho ali"): sem o número das atrasadas */ ''}    ${link('caixa', 'Caixa', 'fluxo')}
     ${link('investimentos', 'Investimentos', 'wallet')}
-    ${/* 1.120.0 (o PADROES.md, «Tela grande»: o Relatório na barra lateral; o Mais não repete) */ ''}<button class="side-link" data-a="mais-tela" data-v="relatorio" data-caminho="/relatorio"${noRel ? ' aria-current="page"' : ''}>${ic('file')}<span>Relatório</span></button>
+    ${/* 1.120.0 (o PADROES.md, «Tela grande»: o Relatório na barra lateral; o Mais não repete) */ ''}<button class="side-link" data-a="mais-tela" data-v="graficos" data-caminho="/graficos"${maisTela() === 'graficos' ? ' aria-current="page"' : ''}>${ic('chart-column')}<span>Gráficos</span></button>
+    <button class="side-link" data-a="mais-tela" data-v="relatorio" data-caminho="/relatorio"${maisTela() === 'relatorio' ? ' aria-current="page"' : ''}>${ic('file')}<span>Relatório</span></button>
     ${/* 1.145.0: o Relatório de oportunidades e benefícios é uma aba do Relatório (sem a linha Oportunidades) */ ''}
     ${link('mais', 'Mais', 'dots')}</nav>`;
   const pb = new Map();
@@ -8392,6 +8491,11 @@ function ajustarTextos() {
 function desenharGraficos() {
   if (S.ui.tab === 'investimentos' && $('#ch-evo')) desenharEvolucao();
   if (S.ui.tab === 'caixa' && S.ui.cxModo === 'fluxo') { desenharFluxo(); desenharSaldo(); }
+  if (maisTela() === 'graficos') {  // 1.159.0: os gráficos e, depois deles (a altura de cada cartão), o mosaico
+    desenharFluxo(); desenharSaldo();
+    if ($('#ch-evo')) desenharEvolucao();
+    mosaicoG();
+  }
 }
 try { document.fonts.ready.then(() => { ajustarTextos(); desenharGraficos(); }); } catch (e) { /* ok */ }
 
@@ -9042,7 +9146,8 @@ document.addEventListener('click', ev => {
       api.atualizarIndices().then(d => { S.d = normalizar(d); render(); toast(S.d.indices.erro ? 'Banco Central não respondeu. Mantive os valores.' : 'Índices atualizados'); })
         .catch(e => { toast('Não consegui atualizar. ' + e.message); render(); });
       break;
-    case 'relatorio': irPara('mais', null, 'relatorio'); break;  // 1.120.0: a tela do relatório
+    case 'relatorio': irPara('mais', null, 'relatorio'); break;
+    case 'graficos': irPara('mais', null, 'graficos'); break;  // 1.159.0  // 1.120.0: a tela do relatório
     case 'rel-quem': REL.quem = v; render(); break;
     case 'rel-det': REL.detalhar = !REL.detalhar; render(); break;
     case 'relob-mostrar': REL_OB.mostrar = v; render(); break;  // 1.143.0
@@ -9706,6 +9811,7 @@ function irRotaHA() {
   else if (r === '/promocoes') { if (FOLHA) fecharFolha(); irPara('mais', 'metas', 'beneficios'); }  // 1.64.0: o aviso no celular
   // 1.113.0: as telas da barra lateral (a aba nova do botão do meio do mouse)
   else if (['/caixa', '/investimentos', '/mais'].includes(r)) { if (FOLHA) fecharFolha(); irPara(r.slice(1)); }
+  else if (r === '/graficos') { if (FOLHA) fecharFolha(); irPara('mais', null, 'graficos'); }  // 1.159.0
   else if (r === '/relatorio') { if (FOLHA) fecharFolha(); S.ui.relAba = 'patrimonio'; irPara('mais', null, 'relatorio'); }  // 1.120.0
   else if (r === '/relatorio-oportunidades') { if (FOLHA) fecharFolha(); irPara('mais', null, 'relob'); }  // 1.143.0; 1.145.0: a aba
   else if (r === '/buscar') { if (FOLHA) fecharFolha(); irBuscar(); }

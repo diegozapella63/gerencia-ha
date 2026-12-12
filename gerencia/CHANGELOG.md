@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.159.0
+
+- **Gráficos**: uma tela nova no Mais, logo acima do Relatório (no computador, na barra lateral, também acima dele). Em cima ficam o **Filtros**, com o período do caixa e o De quem do patrimônio, e o **Resumo**, com o saldo em caixa, os gastos do mês, o que sobrou por mês e o patrimônio, cada número no seu cartão. Embaixo vêm o Fluxo de caixa mensal, o Saldo em caixa, os Gastos por categoria, a Evolução e a Divisão do patrimônio, cada um num cartão que fecha. No computador, os gráficos ficam em duas colunas.
+- Trocar o filtro muda os gráficos na hora, sem a tela piscar.
+
 ## 1.158.1
 
 - **Novo recebimento**: os **Descontos na fonte** ficam logo embaixo da **Categoria**, que é onde se escolhe o Salário.

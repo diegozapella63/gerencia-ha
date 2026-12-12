@@ -2149,7 +2149,7 @@ class TestAtalhosParaMais(TelaMais):
 
     def test_ancora_desconhecida_abre_o_menu(self):
         self.assertEqual(self.atalho("outra"), ["", "aparencia"])
-        self.assertEqual(self.conta("#app .menu-row"), 8, "1.157.0: com as Categorias")
+        self.assertEqual(self.conta("#app .menu-row"), 9, "1.157.0: com as Categorias; 1.159.0: com os Gráficos")
 
 
 class TestMenuMais(TelaMais):
@@ -2159,7 +2159,7 @@ class TestMenuMais(TelaMais):
     LINHAS = [("Bancos", "Quem tem conta e os cartões."), ("Fixos", "Os gastos e recebimentos de todo mês."),
               ("Categorias", "O nome e a cor de cada categoria."),
               ("Invest", "Índices de mercado, oportunidades e dicas de economia."), ("Benefícios", "Salas VIP, créditos e vantagens dos seus planos e cartões."),
-              ("Relatório", "Patrimônio, benefícios e oportunidades, em PDF."),
+              ("Gráficos", "Fluxo de caixa, gastos e patrimônio."), ("Relatório", "Patrimônio, benefícios e oportunidades, em PDF."),
               ("Configurações", "Integrações, dados, aparência e opções."), ("Sobre", "CorrerIA Code, os apps e o GitHub.")]
     # tela: (título, os quadros que ela tem)
     TELAS = {"bancos": ("Bancos", ["bancos"]), "caixa": ("Fixos", ["fixos"]), "categorias": ("Categorias", ["categorias", "categorias-rec"]),
@@ -2179,8 +2179,8 @@ class TestMenuMais(TelaMais):
         linhas = self.js("[...document.querySelectorAll('#app .menu-row')].map(r => [r.querySelector('b').textContent, r.querySelector('.mb > span').textContent])")
         self.assertEqual([tuple(x) for x in linhas], self.LINHAS)
         self.assertEqual(self.js("[...document.querySelectorAll('#app .menu-row')].map(r => r.dataset.v || r.dataset.a)"),
-                         ["bancos", "caixa", "categorias", "invest", "beneficios", "relatorio", "config", "sobre"])
-        self.assertEqual(self.conta("#app .menu-row .mais-ic svg"), 8, "cada linha com o ícone no quadradinho")
+                         ["bancos", "caixa", "categorias", "invest", "beneficios", "graficos", "relatorio", "config", "sobre"])
+        self.assertEqual(self.conta("#app .menu-row .mais-ic svg"), 9, "cada linha com o ícone no quadradinho")
         # 1.105.1 (o PADROES.md, o Mais): um cartão, com a linha fina entre as linhas e nenhuma no fim
         caixa = self.js("(() => { const u = getComputedStyle(document.querySelector('#app .menu-list')); const rs = [...document.querySelectorAll('#app .menu-row')].map(r => getComputedStyle(r)); return [u.borderTopWidth, parseFloat(u.borderRadius) > 0, rs[0].borderTopWidth, rs[1].borderTopWidth, rs[rs.length - 1].borderBottomWidth]; })()")
         self.assertEqual(caixa, ["1px", True, "0px", "1px", "0px"])
@@ -2660,8 +2660,8 @@ class TestComputador(TelaMais):
         self.assertFalse(self.visivel("#nav"))
         self.assertEqual([t.strip() for t in self.textos(".top-acts .btn, .top-acts .ia-top")], ["Ler com IA", "Adicionar"], "as ações no alto à direita")
         nomes = self.js("[...document.querySelectorAll('#lado .side-nav .side-link span:first-of-type')].map(s => s.textContent)")
-        self.assertEqual(nomes, ["Agora", "Caixa", "Investimentos", "Relatório", "Mais"],
-                         "1.120.0: o Relatório também na barra; 1.127.1: sem o Buscar; 1.145.0: o de oportunidades e benefícios é uma aba do Relatório")
+        self.assertEqual(nomes, ["Agora", "Caixa", "Investimentos", "Gráficos", "Relatório", "Mais"],
+                         "1.120.0: o Relatório também na barra; 1.127.1: sem o Buscar; 1.145.0: o de oportunidades e benefícios é uma aba do Relatório; 1.159.0: os Gráficos acima dele")
         self.clicar('#lado [data-a="tab"][data-v="mais"]')
         self.assertEqual(self.js("[...document.querySelectorAll('#lado [aria-current=\"page\"]')].map(e => e.textContent.trim())"), ["Mais"], "a seção aberta marcada")
         self.clicar('#app .menu-row[data-v="config"]')
