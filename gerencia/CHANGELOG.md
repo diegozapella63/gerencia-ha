@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.160.0
+
+- **Configurações em duas colunas** no computador: os cartões de cada aba ficam lado a lado, como nos Gráficos. Cada um entra na coluna mais curta, e no fim as duas colunas terminam juntas. Procurando, um cartão sozinho usa a largura toda. No celular, nada muda.
+
 ## 1.159.0
 
 - **Gráficos**: uma tela nova no Mais, logo acima do Relatório (no computador, na barra lateral, também acima dele). Em cima ficam o **Filtros**, com o período do caixa e o De quem do patrimônio, e o **Resumo**, com o saldo em caixa, os gastos do mês, o que sobrou por mês e o patrimônio, cada número no seu cartão. Embaixo vêm o Fluxo de caixa mensal, o Saldo em caixa, os Gastos por categoria, a Evolução e a Divisão do patrimônio, cada um num cartão que fecha. No computador, os gráficos ficam em duas colunas.

@@ -95,6 +95,20 @@ with sync_playwright() as p:
     pg.screenshot(path=f'{SP}/shots/desk-menu.png')
     ir_mais(pg, 'config', 'dados', 800)
     igual((pg.inner_text('#app .uplink').strip(), pg.inner_text('#app .cab h1'), pg.inner_text('#lado [aria-current="page"]').strip()), ('Mais', 'Configurações', 'Mais'), 'Configurações: ‹ Mais no alto e Mais marcado')
+    # 1.160.0 (o dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na config."): os cartões em duas
+    # colunas, em mosaico (o dos Gráficos): o primeiro de cada coluna no alto, e as bordas de baixo alinhadas no fim
+    mos = pg.evaluate("""() => { const cs = [...document.querySelectorAll('#app .mais-painel.abas > section.card')].map(c => c.getBoundingClientRect());
+      const xs = [...new Set(cs.map(r => Math.round(r.left)))], fim = xs.map(x => Math.max(...cs.filter(r => Math.round(r.left) === x).map(r => Math.round(r.bottom))));
+      return [xs.length, Math.round(cs[0].top) === Math.round(cs[1].top), Math.abs(fim[0] - fim[1]) <= 2, document.querySelector('#app .mais-painel.abas').classList.contains('mos-on')]; }""")
+    igual(mos, [2, True, True, True], 'Configurações › Dados: os cartões em duas colunas, em mosaico')
+    # no cartão de meia largura, nenhum botão passa da borda dele (o Criar backup, os Baixar)
+    fora = """() => [...document.querySelectorAll('#app .mais-painel.abas > section.card')].flatMap(p => { const c = p.getBoundingClientRect();
+      return [...p.querySelectorAll('.btn')].filter(b => b.getClientRects().length).map(b => b.getBoundingClientRect())
+        .filter(r => r.left < c.left - 1 || r.right > c.right + 1).map(() => p.id || p.className); })"""
+    for aba in ('integracoes', 'opcoes', 'dados'):
+        ir_mais(pg, 'config', aba, 900)
+        igual(pg.evaluate(fora), [], f'Configurações › {aba}: os botões dentro do cartão')
+        pg.screenshot(path=f'{SP}/shots/desk-config-{aba}.png', full_page=True)
     linhas = pg.locator('#exportar .opts > li')
     igual([linhas.nth(i).locator('.ot b').inner_text() for i in range(linhas.count())], ['Lançamentos (CSV)', 'Investimentos (CSV)', 'Dados completos (JSON)', 'Tudo (ZIP)'], 'Exportar: uma linha por arquivo (o relatório tem a sua linha no menu)')
     igual([linhas.nth(i).locator('.btn').inner_text().strip() for i in range(linhas.count())], ['Baixar CSV', 'Baixar CSV', 'Baixar JSON', 'Baixar ZIP'], 'Exportar: o botão de cada um')

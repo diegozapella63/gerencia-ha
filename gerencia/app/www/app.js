@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.159.0';
+const VERSAO = '1.160.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -2855,15 +2855,18 @@ function telaGraficos() {
 }
 // no computador, os cartões em duas colunas, em mosaico (o mosaico() do InventarIA): cada um na coluna mais curta, sem buraco
 // embaixo de um baixo; no fim, o último de cada coluna estica até o mais comprido. As linhas da grade têm 2 px e cada cartão
-// ocupa as linhas da altura dele
+// ocupa as linhas da altura dele. 1.160.0 (o dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na
+// config."): também as Configurações (cada aba e os cartões de todas na busca)
 const MOSAICO_LINHA = 2;
 function mosaicoG() {
-  const g = $('#app .g-mosaico');
-  if (!g) return;
-  const cards = [...g.children];
-  cards.forEach(c => c.style.removeProperty('--mos'));
+  document.querySelectorAll('#app .g-mosaico').forEach(mosaicoGrade);
+}
+function mosaicoGrade(g) {
+  const cards = [...g.children].filter(c => !c.hidden);
+  [...g.children].forEach(c => c.style.removeProperty('--mos'));
   g.classList.remove('mos-on');
-  if (getComputedStyle(g).gridTemplateColumns.split(' ').length < 2) return;
+  g.classList.toggle('mos-um', cards.length < 2);  // um cartão só usa a largura toda
+  if (cards.length < 2 || getComputedStyle(g).gridTemplateColumns.split(' ').length < 2) return;
   g.classList.add('mos-on', 'medindo');  // as alturas sem esticar
   const vao = parseFloat(getComputedStyle(g).getPropertyValue('--mos-vao')) || 0;
   const span = cards.map(c => Math.max(1, Math.ceil((c.getBoundingClientRect().height + vao) / MOSAICO_LINHA)));
@@ -6046,6 +6049,7 @@ function aplicarBuscas() {
     const nada = document.querySelector(`#app [data-busca-nada="${k}"]`);
     if (nada) nada.hidden = !q || algum;
   }
+  if (maisTela() === 'config') mosaicoG();  // os cartões que a busca deixou, de novo em mosaico
 }
 document.addEventListener('input', ev => {
   const inp = ev.target.closest && ev.target.closest('#app input[data-busca]');
@@ -6097,10 +6101,10 @@ function telaMais() {
     // dobrartudo.js (o mesmo em todos os apps), à direita, na linha da busca (1.113.1)
     const busca = campoBusca('config', 'Procurar', 'Nenhuma configuração com isso.',
       '<button type="button" class="dobrar-tudo" data-cabecas=".card > .mais-head, .card > .rot" data-escopo=".mais-painel" data-todas hidden></button>');
-    if (temBusca('config') || S.cfgTodas) return `${cabecalho(MAIS_TELAS[tela], '', status, true)}${busca}<div class="mais-painel config-tudo">${CONFIG_ABAS.map(([k]) => fns[k]()).join('')}</div>`;
+    if (temBusca('config') || S.cfgTodas) return `${cabecalho(MAIS_TELAS[tela], '', status, true)}${busca}<div class="mais-painel config-tudo g-mosaico">${CONFIG_ABAS.map(([k]) => fns[k]()).join('')}</div>`;
     const painel = fns[aba]();
     corpo = `${busca}${abasHtml(CONFIG_ABAS, aba, 'mais-aba', 'Seções de Configurações')}
-      <div class="mais-painel abas" role="tabpanel" aria-label="${CONFIG_ABAS.find(([k]) => k === aba)[1]}">${painel}</div>`;
+      <div class="mais-painel abas g-mosaico" role="tabpanel" aria-label="${CONFIG_ABAS.find(([k]) => k === aba)[1]}">${painel}</div>`;
   }
   // 1.127.0 (o dono: "na aba invest: opção de procurar e de abrir tudo/fechar tudo, aba caixa a mesma coisa, aba bancos a
   // mesma coisa"; nos Benefícios também): o campo no alto, com o Abrir tudo à direita; procura nas linhas dos cartões
@@ -8496,6 +8500,7 @@ function desenharGraficos() {
     if ($('#ch-evo')) desenharEvolucao();
     mosaicoG();
   }
+  if (maisTela() === 'config') mosaicoG();  // 1.160.0: as Configurações em duas colunas
 }
 try { document.fonts.ready.then(() => { ajustarTextos(); desenharGraficos(); }); } catch (e) { /* ok */ }
 
