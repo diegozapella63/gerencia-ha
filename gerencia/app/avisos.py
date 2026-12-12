@@ -104,6 +104,16 @@ def texto_promocoes(linhas):
             "message": "\n".join(corpo)}
 
 
+def texto_kwh(antes, agora, distribuidora=""):
+    """1.158.0: o aviso do preço do kWh que mudou: "⚡ Preço da luz subiu" e o de antes e o de agora."""
+    def r(v):
+        inteiro, fim = f"{v:.4f}".split(".")
+        return f"R$ {inteiro},{fim.rstrip('0').ljust(2, '0')}"
+    quem = f" ({distribuidora})" if distribuidora else ""
+    return {"title": "⚡ Preço da luz subiu" if agora > antes else "⚡ Preço da luz baixou",
+            "message": f"O kWh foi de {r(antes)} para {r(agora)}{quem}. A conta de luz já usa o novo."}
+
+
 APP_AVISO, ICONE_AVISO = "GerencIA", "mdi:wallet-outline"
 
 

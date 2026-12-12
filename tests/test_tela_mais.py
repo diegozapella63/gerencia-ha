@@ -1211,6 +1211,31 @@ class TestIntegracoes(TelaMais):
         self.clicar('#folhas [data-a="senha-salvar"]')
         self.janela_fechada()
 
+    def test_1_158_o_preco_a_cada_e_quem_recebe(self):
+        """1.158.0 (o dono: "poder configurar a cada quanto tempo vai buscar o preço atualizado e também poder definir quem
+        vai ser notificado caso haja alteração de valores"): com a IA, o Buscar o preço a cada (de início, Nunca) e, com
+        ele, o Avisar no celular com o Quem recebe e o Testar."""
+        self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"})
+        self.pg.wait_for_selector("#energia .en-cada")
+        self.carregou()
+        self.assertEqual(self.textos('#energia [data-a="en-cada"]'), ["Nunca", "7 dias", "15 dias", "30 dias"])
+        self.assertEqual(self.textos('#energia [data-a="en-cada"].on'), ["Nunca"])
+        self.assertEqual(self.conta('#energia [data-k="en_aviso"]'), 0, "sem o A cada, sem o aviso")
+        self.clicar('#energia [data-a="en-cada"][data-v="15"]')
+        self.pg.wait_for_selector('#energia [data-k="en_aviso"]')
+        self.assertEqual(self.dados()["ajustes"]["en_cada"], 15)
+        self.assertEqual(self.pg.locator('#energia [data-k="en_aviso"]').get_attribute("aria-checked"), "false", "o aviso começa desligado")
+        self.clicar('#energia [data-k="en_aviso"]')
+        self.pg.wait_for_selector('#energia .sub-op .sub-op .quem-p, #energia .sub-op .sub-op .nota')
+        self.assertTrue(self.dados()["ajustes"]["en_aviso"])
+        self.assertEqual(self.conta('#energia [data-a="aviso-testar"][data-v="energia"]'), 1, "o Testar manda o aviso da luz")
+        self.clicar('#energia [data-a="en-cada"][data-v="0"]')
+        self.pg.wait_for_function("!document.querySelector('#energia [data-k=\"en_aviso\"]')")
+        self.assertEqual(self.dados()["ajustes"]["en_cada"], 0)
+        self.abrir(base(bancos=BANCOS, ajustes={"ia": False}), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"})
+        self.pg.wait_for_selector("#energia #en-preco")
+        self.assertEqual(self.conta("#energia .en-cada"), 0, "sem a IA, a busca não existe")
+
     def test_1_101_conta_de_luz_pelo_consumo(self):
         """1.101.0: o cartão Conta de luz: o fixo, o medidor, o preço do kWh (pela IA ou escrito) e o percentual a mais; ligado,
         mostra os dois, o que já deu até hoje e a projeção do mês."""
@@ -2138,7 +2163,7 @@ class TestMenuMais(TelaMais):
               ("Configurações", "Integrações, dados, aparência e opções."), ("Sobre", "CorrerIA Code, os apps e o GitHub.")]
     # tela: (título, os quadros que ela tem)
     TELAS = {"bancos": ("Bancos", ["bancos"]), "caixa": ("Fixos", ["fixos"]), "categorias": ("Categorias", ["categorias", "categorias-rec"]),
-             "invest": ("Invest", ["indices", "oportunidades", "dicas"]), "beneficios": ("Benefícios", ["beneficios", "metas"]), "config": ("Configurações", ["outros-apps", "bens", "correria", "ia", "memoria-ia", "falar", "uso-ia", "email", "senhas-pdf", "energia", "salario-hora", "cotacoes", "sensores"]),
+             "invest": ("Invest", ["indices", "oportunidades", "dicas"]), "beneficios": ("Benefícios", ["beneficios", "ben-identificar", "metas"]), "config": ("Configurações", ["outros-apps", "bens", "correria", "ia", "memoria-ia", "falar", "uso-ia", "email", "senhas-pdf", "energia", "salario-hora", "cotacoes", "sensores"]),
              "sobre": ("Sobre", ["por-que", "os-apps"])}
 
     def no_menu(self):

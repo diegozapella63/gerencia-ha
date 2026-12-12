@@ -6,7 +6,7 @@ O Home Assistant é de mentira; o medidor, o consumo e o preço são inventados.
 import json
 import os
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest import mock
 
 from tests.base import WSFalso, importar_servidor
@@ -235,6 +235,60 @@ class Servidor(Base):
             self.ligar()
             e = S.energia_mudar({"buscar_preco": True, "onde": "Cidade Exemplo"})
         self.assertEqual((e["preco"], e["ultimo"]["atual"]), (0.98, 141.12), "ligado: a conta já sai com o preço novo")
+
+    def test_1_158_o_preco_sozinho_e_o_aviso(self):
+        """1.158.0 (o dono: "poder configurar a cada quanto tempo vai buscar o preço atualizado e também poder definir quem
+        vai ser notificado caso haja alteração de valores")."""
+        def ajustes(**aj):
+            d = S.ler()
+            d["ajustes"].update(aj)
+            S.salvar(d, versao=False)
+            return S.ler()["ajustes"]
+        self.assertEqual(ajustes(ia=True, en_cada=7, en_aviso=True, en_para=["person.ana", "person.ana", "luz", 3])["en_para"], ["person.ana"])
+        for ruim in (9, True, "7"):
+            self.assertEqual(ajustes(en_cada=ruim)["en_cada"], 0, "só Nunca, 7, 15 ou 30")
+        self.assertEqual(ajustes(en_cada=30, en_aviso="sim")["en_aviso"], False)
+        ajustes(en_cada=7, en_aviso=True)
+        self.assertFalse(S.energia_preco_na_hora(), "sem a cidade, não busca")
+        with mock.patch.object(S, "IA_MOCK", True):
+            self.ligar(onde="Cidade Exemplo, EX")  # 0,95; a IA simulada acha 0,98
+        self.assertTrue(S.energia_preco_na_hora(), "nunca buscou")
+        enviados = []
+        pessoas = [{"id": "person.ana", "celulares": ["mobile_app_ana"]}, {"id": "person.beto", "celulares": ["mobile_app_beto"]}]
+        enviar = lambda alvos, texto, tag, **k: enviados.append((alvos, texto, tag, k)) or len(alvos)  # noqa: E731
+        with mock.patch.object(S.AVISOS, "pessoas", return_value=pessoas), mock.patch.object(S.AVISOS, "enviar", side_effect=enviar), \
+                mock.patch.object(S, "IA_MOCK", True):
+            self.assertEqual(S.energia_preco_auto(), 1)
+            self.assertEqual(enviados[0][0], ["mobile_app_ana"], "só quem foi escolhido")
+            self.assertEqual(enviados[0][1]["message"], "O kWh foi de R$ 0,95 para R$ 0,98 (Distribuidora Exemplo). A conta de luz já usa o novo.")
+            self.assertEqual((enviados[0][2], enviados[0][3]), ("gerencia-kwh", {"grupo": "gerencia-kwh", "canal": "Conta de luz"}))
+            u = S._energia_ler()["ultimo"]
+            self.assertEqual((S._energia_ler()["preco"], u["atual"], self.do_mes()["valor"]), (0.98, 141.12, u["projetado"]), "a conta já usa o novo")
+            self.assertFalse(S.energia_preco_na_hora(), "acabou de buscar")
+            self.assertTrue(S.energia_preco_na_hora(datetime.now() + timedelta(days=7, minutes=1)), "7 dias depois")
+            self.assertEqual(S.energia_preco_auto(), 0, "o mesmo preço: nada de aviso")
+            S.energia_mudar({"preco": "0,5"})
+            ajustes(en_aviso=False)
+            self.assertEqual(S.energia_preco_auto(), 0, "sem o Avisar, só troca o preço")
+            self.assertEqual((S._energia_ler()["preco"], len(enviados)), (0.98, 1))
+            ajustes(en_aviso=True, en_para=[])
+            S.energia_mudar({"preco": "0,5"})
+            self.assertEqual(S.energia_preco_auto(), 0, "sem ninguém escolhido")
+        with mock.patch.object(S, "IA_MOCK", False), mock.patch.object(S, "ia_chamar", side_effect=S.ErroHA("fora do ar")):
+            c = S._energia_ler()
+            c.update(preco_auto_em="2026-01-01T00:00:00", tarifa=None)
+            S._energia_gravar(c)
+            self.assertTrue(S.energia_preco_na_hora())
+            self.assertEqual(S.energia_preco_auto(), 0, "a IA fora do ar: fica o preço de antes")
+            self.assertFalse(S.energia_preco_na_hora(), "e não tenta de novo a cada minuto")
+        c = S._energia_ler()
+        c["preco_auto_em"] = "estragado"
+        S._energia_gravar(c)
+        self.assertTrue(S.energia_preco_na_hora(), "uma data que não abre conta como nunca")
+        ajustes(en_cada=0)
+        self.assertFalse(S.energia_preco_na_hora(), "Nunca")
+        ajustes(en_cada=15, ia=False)
+        self.assertFalse(S.energia_preco_na_hora(), "sem a IA")
 
     def test_1_102_1_o_preco_do_kwh_vai_para_o_correria(self):
         """1.102.1: o preço do kWh é escrito só aqui; com a opção CorrerIA ligada, vai no correria.json, e o CorrerIA usa."""

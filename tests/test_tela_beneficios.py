@@ -312,6 +312,31 @@ class TestLerComIA(TelaBen):
         self.esperar()
         self.assertEqual(self.conta('.folha [data-a="ben-identificar"]'), 0, "sem a IA, não aparece")
 
+    def test_1_158_identificar_beneficios_dos_cartoes(self):
+        """1.158.0 (o dono: "já tem aba de beneficios, jogar lá dentro o Identificar Beneficios dos cartões"): em Mais ›
+        Benefícios, o cartão com cada conta (as com cartão primeiro) e o Identificar, a mesma leitura do Editar banco; o
+        nome abre os benefícios dela, ou o Identificar sem nenhum. Sem a IA, não aparece."""
+        self.abrir_ben([VIP], bancos=[BANCOS[1], BANCOS[0]])
+        self.assertEqual(self.textos("#ben-identificar .ben-t b"), ["Banco Azul · Ana", "Banco Azul · Beto", "Banco Verde · Ana"], "as com cartão primeiro")
+        self.assertEqual(self.textos("#ben-identificar .ben-t > span"),
+                         ["Com cartão · 1 benefício", "Com cartão · Nenhum benefício ainda", "Sem cartão · Nenhum benefício ainda"])
+        self.assertEqual(self.texto("#ben-identificar h2"), "Identificar benefícios dos cartões")
+        self.assertEqual(self.js("[...document.querySelectorAll('#app .mais-painel > section.card')].map(s => s.id)"), ["beneficios", "ben-identificar", "metas"])
+        self.clicar('#ben-identificar .ben-id[data-v="conta:k-beto"]')
+        self.assertEqual(self.folha(), "Ler benefícios com IA")
+        self.assertEqual(self.texto('.folha [data-a="bler-origem"].on'), "Banco Azul · Beto", "já com a conta do Beto")
+        self.js("(T.fecharFolha(true), true)")
+        self.clicar('#ben-identificar .ben-t[data-v="conta:k-ana"]')
+        self.assertEqual(self.folha(), "Benefícios de Banco Azul · Ana")
+        self.js("(T.fecharFolha(true), true)")
+        self.clicar('#ben-identificar .ben-t[data-v="conta:k-verde"]')
+        self.assertEqual(self.folha(), "Ler benefícios com IA", "sem nenhum, o nome também identifica")
+        self.js("(T.fecharFolha(true), true)")
+        self.abrir_ben([VIP], ajustes={"ia": False})
+        self.assertEqual(self.conta("#ben-identificar"), 0, "sem a IA, não aparece")
+        self.abrir_ben(bancos=[])
+        self.assertEqual(self.conta("#ben-identificar"), 0, "sem conta, também não")
+
     def test_so_o_banco_e_o_nivel(self):
         """1.74.0: a conta já diz o banco e o nível: o Ler com IA vale sem print, texto nem página (a IA usa o que sabe deles,
         e a tela pede para conferir); com Nenhum em De onde vêm, não."""

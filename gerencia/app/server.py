@@ -49,7 +49,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.157.0"
+VERSAO = "1.158.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -99,7 +99,10 @@ AJUSTES_PADRAO = {"tema": "auto", "cor": "#62B5FF", "cor_dia": True, "corrigir":
                   # 1.150.0: O mês fecha (Mais › Configurações › Opções › Fluxo de caixa): no último dia, num dia fixo ou no
                   # dia em que o salário entra (calc.fecha_cfg); e o Salário por hora (horas.py)
                   "mes_fecha": "ultimo", "mes_dia": calc.FECHA_DIA_PADRAO, "mes_fixo": "",
-                  "hora_on": False, "hora_fixo": "", "hora_valor": 0, "hora_mes": horas.ESTIMATIVA_PADRAO}
+                  "hora_on": False, "hora_fixo": "", "hora_valor": 0, "hora_mes": horas.ESTIMATIVA_PADRAO,
+                  # 1.158.0: a Conta de luz busca o preço do kWh sozinha a cada en_cada dias (0: nunca) e avisa quem está em
+                  # en_para quando ele muda
+                  "en_cada": 0, "en_aviso": False, "en_para": []}
 # 1.109.0 (o PADROES.md: "De início, o básico"): numa casa nova (sem o arquivo de dados ainda), o CronologIA, os Bens da
 # casa e as Dicas de economia começam desligados e se ligam nas Configurações; uma casa que já usava fica como estava
 DESLIGADOS_NA_NOVA = {"integracao": False, "bens": False, "dicas": False}
@@ -107,6 +110,7 @@ DESLIGADOS_NA_NOVA = {"integracao": False, "bens": False, "dicas": False}
 OP_FAIXA = {"op_cdi": (50.0, 300.0), "op_pre": (1.0, 60.0), "op_ipca": (0.0, 30.0)}
 # Conferir sozinho: de quanto em quanto tempo os preços das assinaturas são conferidos de novo na página oficial
 DICAS_FREQ = {"semana": 7, "quinzena": 15, "mes": 30}
+EN_CADA = (0, 7, 15, 30)  # 1.158.0: de quantos em quantos dias a IA busca o preço do kWh sozinha (0: nunca)
 HORA_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 LISTAS = ("bancos", "investimentos", "historico", "lancamentos", "recorrencias", "categorias", "beneficios", "metas", "horas")
 
@@ -207,6 +211,11 @@ def normalizar(d):
     aj["op_simular"] = round(float(sim), 2) if isinstance(sim, (int, float)) and not isinstance(sim, bool) and 100 <= sim <= 1e8 else 10000
     para = aj.get("op_para") if isinstance(aj.get("op_para"), list) else []
     aj["op_para"] = list(dict.fromkeys(p for p in para if isinstance(p, str) and avisos.PESSOA_RE.match(p)))[:20]
+    # 1.158.0: o preço do kWh sozinho e o aviso dele
+    aj["en_cada"] = aj.get("en_cada") if aj.get("en_cada") in EN_CADA and not isinstance(aj.get("en_cada"), bool) else 0
+    aj["en_aviso"] = aj.get("en_aviso") is True
+    para = aj.get("en_para") if isinstance(aj.get("en_para"), list) else []
+    aj["en_para"] = list(dict.fromkeys(p for p in para if isinstance(p, str) and avisos.PESSOA_RE.match(p)))[:20]
     # 1.150.0: O mês fecha e o Salário por hora
     aj["mes_fecha"] = aj.get("mes_fecha") if aj.get("mes_fecha") in calc.FECHA_MODOS else "ultimo"
     md = aj.get("mes_dia")
@@ -2777,6 +2786,50 @@ def energia_na_hora(agora=None):
         return True
 
 
+def energia_preco_na_hora(agora=None):
+    """1.158.0 (o dono: "poder configurar a cada quanto tempo vai buscar o preço atualizado e também poder definir quem vai
+    ser notificado caso haja alteração de valores"): com a IA ligada, a cidade escrita e o A cada escolhido, a última
+    busca (a do botão ou a sozinha, certa ou não) passou de en_cada dias."""
+    d = ler()
+    cada = d["ajustes"].get("en_cada") or 0
+    if not cada or not ia_ligada(d):
+        return False
+    c = _energia_ler()
+    if len(str(c.get("onde") or "")) < 3:
+        return False
+    quando = []
+    for v in (c.get("preco_auto_em"), (c.get("tarifa") or {}).get("em")):
+        try:
+            quando.append(datetime.fromisoformat(str(v)))
+        except ValueError:
+            pass
+    return not quando or (agora or datetime.now()) - max(quando) >= timedelta(days=cada)
+
+
+def energia_preco_auto():
+    """A busca sozinha do preço do kWh (o mesmo Buscar o preço com IA da tela). Mudou (em centavos): o aviso vai para
+    quem foi escolhido, com o de antes e o de agora. A hora da tentativa fica guardada antes, para um erro não repetir a
+    busca a cada minuto. Devolve quantos celulares receberam o aviso."""
+    with _energia_trava:
+        c = _energia_ler()
+        antes = float(c.get("preco") or 0)
+        c["preco_auto_em"] = agora_iso()
+        _energia_gravar(c)
+    try:
+        energia_buscar_preco(c.get("onde"))
+    except Exception as e:  # noqa: BLE001
+        log("Energia, o preço sozinho:", e)
+        return 0
+    c = _energia_ler()
+    agora = float(c.get("preco") or 0)
+    aj = ler()["ajustes"]
+    if not antes or round(agora, 2) == round(antes, 2) or aj.get("en_aviso") is not True:
+        return 0
+    alvos = _celulares_de(aj.get("en_para"))
+    return AVISOS.enviar(alvos, avisos.texto_kwh(antes, agora, (c.get("tarifa") or {}).get("distribuidora")), "gerencia-kwh",
+                         grupo="gerencia-kwh", canal="Conta de luz") if alvos else 0
+
+
 def horas_na_hora(hoje=None):
     """1.150.0: põe as horas no salário (horas.aplicar) e grava, se mudou: a previsão muda com o dia útil que passa e, na
     virada do mês, as horas do mês passado vão para o salário deste. True se gravou."""
@@ -3705,6 +3758,14 @@ def testar_aviso(user_id, tipo="dicas"):
         raise ValueError("Você não é uma pessoa da casa no Home Assistant.")
     if not eu["celulares"]:
         raise ValueError("Sem celular ligado a você no Home Assistant.")
+    if tipo == "energia":  # 1.158.0: o do preço do kWh, com o preço de agora
+        c = _energia_ler()
+        p = float(c.get("preco") or 0.95)
+        texto = avisos.texto_kwh(p, round(p * 1.05, 4), (c.get("tarifa") or {}).get("distribuidora"))
+        texto["message"] = "Exemplo: " + texto["message"]
+        if not AVISOS.enviar(eu["celulares"], texto, "gerencia-kwh-teste", grupo="gerencia-kwh", canal="Conta de luz"):
+            raise ValueError("O Home Assistant não entregou o aviso.")
+        return {"enviados": len(eu["celulares"])}
     if tipo == "email":
         it = next((x for x in reversed(emails_ler()["itens"]) if x.get("estado") == "conferir"), None)
         texto = (avisos.texto_faturas([{"de": emails.nome_remetente(it.get("de")), "resumo": _resumo_fatura(it)}]) if it else
@@ -4726,6 +4787,24 @@ def usar_ferramenta(corpo):
             raise ValueError("Esse PDF tem senha, e nenhuma das senhas cadastradas abre. Cadastre a senha no GerencIA (Mais › Configurações › "
                              "Integrações › Senhas dos PDFs).") from None
         return {"texto": ferramentas.texto_arquivo_lido(o_que, r)}
+    if nome == "identificar_beneficios":  # 1.158.0: o Identificar benefícios dos cartões, pela conta (sem gravar)
+        a = corpo.get("argumentos") if isinstance(corpo.get("argumentos"), dict) else {}
+        d = ler()
+        if not ia_ligada(d):
+            raise ValueError("A IA está desligada no GerencIA. Para usar, ligue em Mais › Configurações › Integrações.")
+        cs = [(c, n) for c, n in beneficios.origens(d) if c.startswith("conta:")]
+        quer = ferramentas._norm(a.get("conta"))
+        achadas = [x for x in cs if quer and ferramentas._norm(x[1]) == quer] or [x for x in cs if quer and quer in ferramentas._norm(x[1])]
+        if len(achadas) != 1:
+            erro = "Diga a conta" if not quer else f"Conta não encontrada: {a.get('conta')}" if not achadas else f"Mais de uma conta com «{a.get('conta')}»"
+            raise ValueError(erro + ". As contas: " + (", ".join(n for _, n in cs) or "nenhuma") + ".")
+        origem, de = achadas[0]
+        CORRERIA_USO["ultimo"] = {"app": cliente, "em": agora_iso(), "nome": nome}
+        r = beneficios_ler({"origem": origem})
+        for b in r.get("beneficios") or []:
+            b.setdefault("origem", origem)
+            b.setdefault("de", de)
+        return {"texto": ferramentas.texto_arquivo_lido("beneficios", r).replace("Benefícios lidos do arquivo", f"Benefícios de {de}, pelo que a IA sabe (confira)", 1)}
     if nome == "dispensar_dica":  # 1.105.0: o Dispensar de cada dica e o Trazer de volta da tela
         a = corpo.get("argumentos") if isinstance(corpo.get("argumentos"), dict) else {}
         with TRAVA:
@@ -5319,7 +5398,8 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/senhas/apagar":
                 return self.enviar(200, {"senhas": senha_apagar(str(self.corpo_json().get("id") or ""))})
             if p == "/api/avisos/testar":
-                tipo = "email" if self.corpo_json().get("tipo") == "email" else "dicas"
+                tipo = self.corpo_json().get("tipo")
+                tipo = tipo if tipo in ("email", "energia") else "dicas"
                 return self.enviar(200, testar_aviso(self.headers.get("X-Remote-User-Id"), tipo))
             if p == "/api/oportunidades/conferir":
                 forcar = self.corpo_json().get("forcar") is not False
@@ -5965,6 +6045,8 @@ def rotina():
                 d = atualizar_indices()
             if energia_na_hora():  # 1.101.0: a conta de luz pelo consumo
                 energia_sem_erro()
+            if energia_preco_na_hora():  # 1.158.0: o preço do kWh, de tempos em tempos
+                energia_preco_auto()
             if horas_na_hora():  # 1.150.0: o salário por hora acompanha o dia útil que passa e o mês que vira
                 d = ler()
             if cotacoes_na_hora():  # 1.99.0: as cotações da B3

@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.158.0
+
+- **Benefícios**: o cartão novo **Identificar benefícios dos cartões** mostra cada conta dos seus bancos (as com cartão primeiro) e quantos benefícios ela já tem. O **Identificar** pede à IA o que aquela conta ou cartão dá (salas VIP, seguros, milhas) e abre a conferência, como em Editar banco. Tocar no nome abre os benefícios dela. Só aparece com a IA ligada.
+- **Conta de luz**: com a IA ligada, **Buscar o preço a cada** busca o preço do kWh sozinho a cada 7, 15 ou 30 dias (de início, **Nunca**). Com ele, **Avisar no celular** avisa quem você escolher quando o preço muda, com o de antes e o de agora.
+- **CorrerIA**: a ferramenta nova **identificar_beneficios** diz o que uma conta ou cartão dá, pelo que a IA sabe, sem cadastrar nada.
+
 ## 1.157.0
 
 - **Mais › Fixos**: a tela fica só com os fixos. Os recebimentos e os gastos ficam em cartões separados, cada um com o total por mês, e os de uma vez por ano no cartão deles.

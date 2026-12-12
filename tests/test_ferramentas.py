@@ -41,7 +41,7 @@ class TestLista(unittest.TestCase):
     def test_formato_do_contrato(self):
         fs = F.lista()
         nomes = [f["nome"] for f in fs]
-        self.assertEqual(nomes, ["resumo", "agora", "lancamentos", "comparar_meses", "fora_do_padrao", "previsao_mes", "conta_de_luz", "cambio", "projecao", "contas_a_pagar", "investimentos", "cadastros", "faturas_do_email", "beneficios", "metas", "gastos_mes", "assinaturas", "oportunidades", "dicas", "ler_arquivo", "horas", "conferir_agora", "fazer_backup", "lancar",
+        self.assertEqual(nomes, ["resumo", "agora", "lancamentos", "comparar_meses", "fora_do_padrao", "previsao_mes", "conta_de_luz", "cambio", "projecao", "contas_a_pagar", "investimentos", "cadastros", "faturas_do_email", "beneficios", "metas", "gastos_mes", "assinaturas", "oportunidades", "dicas", "ler_arquivo", "identificar_beneficios", "horas", "conferir_agora", "fazer_backup", "lancar",
                                  "editar_lancamento", "alterar_lancamentos", "apagar_lancamento", "marcar_pago", "atualizar_investimento",
                                  "transferir_investimento", "apagar_investimento", "novo_investimento",
                                  "ajustar_saldo", "lancar_fatura_do_email", "ignorar_fatura_do_email", "editar_fixo", "encerrar_fixo",
@@ -55,7 +55,7 @@ class TestLista(unittest.TestCase):
             self.assertIsInstance(f["apaga"], bool)
         self.assertEqual([f["nome"] for f in fs if f["apaga"]], ["apagar_lancamento", "transferir_investimento", "apagar_investimento", "encerrar_fixo", "editar_beneficio",
                                                                  "editar_meta", "editar_categoria", "regra_remetente", "apagar_horas"])
-        self.assertEqual([f["nome"] for f in fs if not f["grava"]], nomes[:21])
+        self.assertEqual([f["nome"] for f in fs if not f["grava"]], nomes[:22])
         json.dumps(fs)  # vai como JSON
 
     def test_desconhecida(self):
@@ -742,7 +742,7 @@ class TestNovas190(unittest.TestCase):
         self.assertIn("Nenhum investimento passa do que a casa quer agora.", t)
         self.assertIn("pedem o Usar IA ligado", t)
         self.assertTrue(t.endswith("O Tesouro Direto ainda não foi lido."))
-        self.assertEqual([f["nome"] for f in F.lista() if not f["grava"]][-7:], ["metas", "gastos_mes", "assinaturas", "oportunidades", "dicas", "ler_arquivo", "horas"])
+        self.assertEqual([f["nome"] for f in F.lista() if not f["grava"]][-7:], ["gastos_mes", "assinaturas", "oportunidades", "dicas", "ler_arquivo", "identificar_beneficios", "horas"])
 
 
 class TestAlterarLancamentos(unittest.TestCase):

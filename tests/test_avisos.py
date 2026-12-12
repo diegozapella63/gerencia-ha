@@ -97,6 +97,12 @@ class TestCelulares(unittest.TestCase):
         with mock.patch.dict(os.environ, sem, clear=True), mock.patch.object(A.socket, "gethostname", return_value="c9d0e1f2-gerencia"):
             self.assertEqual(A.endereco_app(), "/app/c9d0e1f2_gerencia")
 
+    def test_1_158_texto_do_preco_da_luz(self):
+        self.assertEqual(A.texto_kwh(0.95, 0.9812, "Luz Exemplo"), {"title": "⚡ Preço da luz subiu",
+                         "message": "O kWh foi de R$ 0,95 para R$ 0,9812 (Luz Exemplo). A conta de luz já usa o novo."})
+        self.assertEqual(A.texto_kwh(1.0, 0.8)["title"], "⚡ Preço da luz baixou")
+        self.assertIn("de R$ 1,00 para R$ 0,80.", A.texto_kwh(1.0, 0.8)["message"])
+
     def test_texto_do_aviso(self):
         um = A.texto_dicas([{"nome": "Spotify", "real": 31.4}])
         self.assertEqual(um, {"title": "💡 Dica de economia", "message": "• Spotify: R$ 31 por ano no plano anual"})
@@ -381,6 +387,16 @@ class TestQuemRecebeETestar(unittest.TestCase):
         with mock.patch.object(S, "emails_ler", return_value={"itens": [fat], "vistos": []}):
             S.testar_aviso("u-ana", "email")
         self.assertIn("1 lançamento", self.enviados[-1][1]["message"], "com a última fatura para conferir")
+
+    def test_1_158_testar_o_aviso_do_preco_da_luz(self):
+        with mock.patch.object(S, "_energia_ler", return_value={"preco": 0.9, "tarifa": {"distribuidora": "Luz Exemplo"}}):
+            self.assertEqual(S.testar_aviso("u-ana", "energia"), {"enviados": 2})
+        env = self.enviados[-1][1]
+        self.assertEqual((env["data"]["tag"], env["data"]["group"], env["title"]), ("gerencia-kwh-teste", "gerencia-kwh", "GerencIA · ⚡ Preço da luz subiu"))
+        self.assertEqual(env["message"], "Exemplo: O kWh foi de R$ 0,90 para R$ 0,945 (Luz Exemplo). A conta de luz já usa o novo.")
+        Trocar(self, AVISOS=A.Avisos(ha_falso(falha={"mobile_app_pixel_8", "mobile_app_relogio_da_ana"}), ws_falso, lambda *a: None))
+        with mock.patch.object(S, "_energia_ler", return_value={}), self.assertRaisesRegex(ValueError, "não entregou"):
+            S.testar_aviso("u-ana", "energia")
 
     def test_testar_sem_ser_pessoa_ou_sem_celular(self):
         with self.assertRaisesRegex(ValueError, "não é uma pessoa da casa"):

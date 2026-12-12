@@ -3522,7 +3522,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.157.0';
+const VERSAO = '1.158.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -3602,7 +3602,7 @@ function taxaBem(k) {
 const INDICES_PADRAO = { cdi: 13.65, selic: 13.75, ipca: 4.58, tr: 0.17, auto: true, fonte: 'padrao', atualizado_em: null, datas: {}, erro: null };
 const AJUSTES_PADRAO = { tema: 'auto', cor: '#62B5FF', cor_dia: true, corrigir: true, sensores: false, sensores_v: 2, ia_entidade: '', ia_fotos: '', ia_pesquisa: '', voz_motor: '', bens: true, bens_taxas: {}, dicas_fora: [], integracao: true, ia: true, dicas: true, prever_dia: true,
   op_cdi: null, op_pre: null, op_ipca: null, op_aviso: false, op_para: [], op_hora: '10:00', op_dias: 1, op_simular: 10000,
-  mes_fecha: 'ultimo', mes_dia: 10, mes_fixo: '', hora_on: false, hora_fixo: '', hora_valor: 0, hora_mes: 160 };
+  mes_fecha: 'ultimo', mes_dia: 10, mes_fixo: '', hora_on: false, hora_fixo: '', hora_valor: 0, hora_mes: 160, en_cada: 0, en_aviso: false, en_para: [] };
 
 /* ------------------------------------------------------------------ util */
 const $ = (s, el = document) => el.querySelector(s);
@@ -9010,7 +9010,8 @@ function cardEnergia() {
           <div class="campo">${tituloLinha('percent', 'A mais (%)')}<input class="inp" id="en-extra" data-en="extra" inputmode="decimal" autocomplete="off" placeholder="Ex.: 20" value="${esc(R.extra != null ? R.extra : E.extra ? String(E.extra).replace('.', ',') : '')}" aria-label="Percentual a mais" style="margin-top:8px"></div></div>
         ${iaOn() ? `<div class="campo">${tituloLinha('home', 'Cidade ou distribuidora')}<input class="inp" id="en-onde" autocomplete="off" placeholder="Ex.: Joinville, SC" value="${esc(R.onde != null ? R.onde : E.onde || '')}" aria-label="Cidade ou distribuidora" style="margin-top:8px"></div>
           <button class="btn out" data-a="en-buscar"${S.enBuscando ? ' disabled' : ''}>${ic('ia')}${S.enBuscando ? 'Buscando…' : 'Buscar o preço com IA'}</button>
-          ${T ? `<p class="nota" id="en-tarifa">${esc([T.distribuidora, T.bandeira ? 'bandeira ' + T.bandeira : '', T.como].filter(Boolean).join(' · '))}${T.fonte ? ' · ' + site(T.fonte, 'fonte') : ''}. Confira com a sua conta.</p>` : ''}`
+          ${T ? `<p class="nota" id="en-tarifa">${esc([T.distribuidora, T.bandeira ? 'bandeira ' + T.bandeira : '', T.como].filter(Boolean).join(' · '))}${T.fonte ? ' · ' + site(T.fonte, 'fonte') : ''}. Confira com a sua conta.</p>` : ''}
+          ${opcoesPrecoLuz()}`
         : `<p class="nota">Da conta de luz: o total dividido pelos kWh.</p>`}`)}
       ${u ? `<div class="en-conta" id="en-conta"><div><span>Até hoje (dia ${u.dia})</span><b id="en-atual">${brl(u.atual)}</b><small>${k(u.kwh)} kWh</small></div>
         <div><span>Projeção do mês</span><b id="en-proj">${brl(u.projetado)}</b><small>${k(u.kwh_projetado)} kWh</small></div></div>${u.pago ? `<p class="nota">O fixo deste mês já está pago: o valor dele não muda.</p>` : ''}` : ''}
@@ -9020,6 +9021,20 @@ function cardEnergia() {
   return `<section class="card" id="energia">${maisCab('zap', 'Conta de luz')}
     ${maisLead('O consumo do mês de um medidor do Home Assistant vira o valor da conta de luz: o que já deu e a projeção.')}
     ${corpo}</section>`;
+}
+// 1.158.0 (o dono: "poder configurar a cada quanto tempo vai buscar o preço atualizado e também poder definir quem vai ser
+// notificado caso haja alteração de valores"): o A cada da busca sozinha (en_cada; o servidor busca na rotina) e, com
+// ele, o Avisar no celular de quem recebe quando o preço do kWh muda (en_aviso, en_para)
+const EN_CADA = [[0, 'Nunca'], [7, '7 dias'], [15, '15 dias'], [30, '30 dias']];
+function opcoesPrecoLuz() {
+  const a = S.d.ajustes, cada = EN_CADA.some(([n]) => n === a.en_cada) ? a.en_cada : 0;
+  let h = `<div class="campo en-cada">${tituloLinha('refresh', 'Buscar o preço a cada')}<div class="seg mini" role="radiogroup" aria-label="Buscar o preço a cada" style="margin-top:8px">${EN_CADA.map(([n, t]) =>
+    `<button class="${n === cada ? 'on' : ''}" role="radio" aria-checked="${n === cada}" data-a="en-cada" data-v="${n}">${ic(n ? 'calendar' : 'x', 'ic-s')}${t}</button>`).join('')}</div></div>`;
+  if (cada) {
+    h += linhaChave('en_aviso', a.en_aviso === true, 'Avisar no celular', 'Avisa quando o preço do kWh muda.');
+    if (a.en_aviso === true) h += subOpcoes(quemRecebe('en_para', true, 'energia'));
+  }
+  return h;
 }
 function carregarEnergia() {
   if (S.energiaPedido) return;
@@ -9391,9 +9406,9 @@ const maisCab = (icone, titulo, aside = '', extra = '') => `<div class="mais-hea
 const dobrarRot = (cabecas, escopo) => `<button type="button" class="dobrar-tudo dt-rot" data-cabecas="${cabecas}" data-escopo="${escopo}" data-min="1" hidden></button>`;
 const maisLead = t => `<p class="painel-lead">${t}</p>`;
 const chave = (k, on, rotulo, acao = 'ajuste') => `<button class="sw${on ? ' on' : ''}" data-a="${acao}" data-k="${k}" role="switch" aria-checked="${on}" aria-label="${esc(rotulo)}"></button>`;
-const DESLIGADAS_PADRAO = new Set(['dicas_aviso', 'email', 'email_aviso', 'correria', 'op_aviso', 'hora_on']);
+const DESLIGADAS_PADRAO = new Set(['dicas_aviso', 'email', 'email_aviso', 'correria', 'op_aviso', 'hora_on', 'en_aviso']);
 // 1.71.0 (padrão da família): toda linha com título tem um ícone pequeno antes dele
-const ICONE_LINHA = { 'ias-guardar': 'lock', ia: 'ia', email: 'mail', op_aviso: 'send', sensores: 'chart-column', cor_dia: 'calendar', dicas: 'percent',
+const ICONE_LINHA = { 'ias-guardar': 'lock', ia: 'ia', email: 'mail', op_aviso: 'send', en_aviso: 'send', sensores: 'chart-column', cor_dia: 'calendar', dicas: 'percent',
   prever_dia: 'fluxo', corrigir: 'refresh', dicas_auto: 'clock', dicas_aviso: 'send', email_aviso: 'send', bens: 'sofa', correria: 'zap', integracao: 'calendar-days', hora_on: 'clock' };
 const tituloLinha = (icone, titulo) => `<b>${ic(icone, 'ic-s')}${titulo}</b>`;
 const linhaChave = (k, on, titulo, texto, acao) => `<div class="linha-sw"><div>${tituloLinha(ICONE_LINHA[k] || 'toggle-right', titulo)}<span>${texto}</span></div>${chave(k, on, titulo, acao)}</div>`;
@@ -10026,7 +10041,23 @@ function maisBeneficios() {
   // 1.142.0 (o dono: "fazer igual resolvia, o adicionar já mostra lá no topo as opções com IA"): o Ler com IA saiu daqui e
   // foi para o alto do Novo benefício (os quadrinhos do tilesIA)
   return h + `<button class="btn nova larga" data-a="ben-novo">${ic('plus')}Novo benefício</button>`
-    + recolhido('ben-encerrados', 'Encerrados', fora.length, porOrigem(fora)) + '</section>' + cardMetas();
+    + recolhido('ben-encerrados', 'Encerrados', fora.length, porOrigem(fora)) + '</section>' + cardIdentificarBen() + cardMetas();
+}
+// 1.158.0 (o dono: "no gerencia, criar, igual já temos no inventaria o Pesquisas com IA, que nesse momento deve
+// identificar os benefícios dos cartões (igual o Editar BANCO)"; "já tem aba de beneficios, jogar lá dentro o Identificar
+// Beneficios dos cartões"): uma linha por conta, os cartões primeiro, com quantos benefícios ela já tem e o Identificar
+// (o mesmo do Editar banco); o toque no nome abre os dela. Só com a IA ligada.
+function cardIdentificarBen() {
+  if (!iaOn()) return '';
+  const cs = contas().slice().sort((a, b) => (b.cartao ? 1 : 0) - (a.cartao ? 1 : 0));
+  if (!cs.length) return '';
+  const linhas = cs.map(c => {
+    const o = 'conta:' + c.id, n = (S.d.beneficios || []).filter(b => b.origem === o).length;
+    const sub = [c.cartao ? 'Com cartão' : 'Sem cartão', n ? (n === 1 ? '1 benefício' : n + ' benefícios') : 'Nenhum benefício ainda'].join(' · ');
+    return `<div class="ben-row ben-id-row"><button class="ben-t" data-a="${n ? 'ben-ver' : 'ben-identificar'}" data-v="${esc(o)}"><b>${esc(origemBeneficio({ origem: o }).nome)}</b><span>${esc(sub)}</span></button>
+      <button class="btn peq out ben-id" data-a="ben-identificar" data-v="${esc(o)}">${ic('ia', 'ic-s')}Identificar</button></div>`;
+  }).join('');
+  return `<section class="card" id="ben-identificar">${maisCab('ia', 'Identificar benefícios dos cartões')}${maisLead('A IA lê o que cada cartão ou conta dá, como salas VIP, seguros e milhas, e põe em Benefícios.')}${caixaBen(linhas)}</section>`;
 }
 // Oportunidades: as cadastradas (ou achadas pela IA na leitura) e o próximo nível de cada conta; as que faltam, da mais
 // perto para a mais longe; depois as sem como saber e as que já dão
@@ -12254,7 +12285,8 @@ document.addEventListener('click', ev => {
     case 'op-testar': api.oportTestar().then(r => toast(r.passam ? 'Aviso enviado para o seu celular.' : 'Aviso enviado para o seu celular (nada no alvo agora).'), e => toast(e.message)); break;
     case 'dicas-voltar': persistir(d => { d.ajustes.dicas_fora = []; }, 'Dicas de volta'); break;
     case 'dicas-freq': persistir(d => { d.ajustes.dicas_freq = v; }); break;
-    case 'aviso-pessoa': { const k = ['email_para', 'op_para'].includes(el.dataset.k) ? el.dataset.k : 'dicas_para'; persistir(d => { const p = new Set(d.ajustes[k] || []); if (p.has(v)) p.delete(v); else p.add(v); d.ajustes[k] = [...p]; }); break; }
+    case 'en-cada': persistir(d => { d.ajustes.en_cada = Number(v) || 0; }); break;
+    case 'aviso-pessoa': { const k = ['email_para', 'op_para', 'en_para'].includes(el.dataset.k) ? el.dataset.k : 'dicas_para'; persistir(d => { const p = new Set(d.ajustes[k] || []); if (p.has(v)) p.delete(v); else p.add(v); d.ajustes[k] = [...p]; }); break; }
     case 'email-abrir': abrirEmail(v); break;
     case 'email-ignorar': { const id = IAS && IAS.email; fecharFolha(); if (id) emailAcao('ignorar', id, 'Fatura ignorada'); break; }
     case 'email-ler': emailAcao('ler', v, 'Lendo com IA'); break;
@@ -12488,7 +12520,7 @@ document.addEventListener('click', ev => {
         if (k === 'dicas') carregarDicas();
         if (k === 'email' || k === 'correria') { S.emails = undefined; carregarEmails(k === 'email'); }
         // ligou o aviso sem ninguém escolhido: começa com quem está usando o app
-        const para = { dicas_aviso: 'dicas_para', email_aviso: 'email_para', op_aviso: 'op_para' }[k];
+        const para = { dicas_aviso: 'dicas_para', email_aviso: 'email_para', op_aviso: 'op_para', en_aviso: 'en_para' }[k];
         if (para && nv && !(S.d.ajustes[para] || []).length) carregarPessoasAviso().then(r => {
           const eu = r && r.pessoas && r.pessoas.find(p => p.eu);
           if (eu && !(S.d.ajustes[para] || []).length) persistir(d => { d.ajustes[para] = [eu.id]; });

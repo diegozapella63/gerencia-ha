@@ -184,6 +184,12 @@ FERRAMENTAS = [
                   "um crédito, um vale, um cupom ou os benefícios de um cartão ou plano. Depois, proponha a mudança com gerencia_lancar, "
                   "gerencia_novo_beneficio ou a que couber.",
      "entrada": _obj({"o_que": {"type": "string", "enum": ["lancamentos", "beneficios"]}})},
+    # 1.158.0: o Identificar benefícios dos cartões de Mais › Benefícios (o mesmo do Editar banco)
+    {"nome": "identificar_beneficios", "titulo": "Identificar os benefícios de um cartão", "grava": False,
+     "descricao": "A IA daqui pesquisa o que um cartão ou uma conta dá (salas VIP, seguros, milhas), pelo banco e pelo nível que "
+                  "estão no GerencIA, sem gravar nada. conta: o nome do banco, ou «Banco · Pessoa». Depois, proponha "
+                  "gerencia_novo_beneficio para cada um, com a origem.",
+     "entrada": _obj({"conta": {"type": "string"}}, ["conta"])},
     # 1.150.0: o Salário por hora (as que gravam ficam com as outras dele, mais abaixo)
     {"nome": "horas", "titulo": "Horas trabalhadas", "grava": False,
      "descricao": "O Salário por hora: as horas lançadas no mês (com o id de cada linha), a média por dia útil, a previsão do mês "
@@ -2775,7 +2781,7 @@ def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None, lu
         return _gastos_mes(d, a, hoje), False
     if nome == "horas":
         return _horas(d, a, hoje), False
-    if nome.endswith("_email") or nome in ("agora", "oportunidades", "dicas", "assinaturas","cambio", "conta_de_luz", "ler_arquivo", "conferir_agora", "fazer_backup", "dispensar_dica"):  # ficam com o server.py (as faturas do e-mail, as páginas lidas)
+    if nome.endswith("_email") or nome in ("agora", "oportunidades", "dicas", "assinaturas","cambio", "conta_de_luz", "ler_arquivo", "identificar_beneficios", "conferir_agora", "fazer_backup", "dispensar_dica"):  # ficam com o server.py (as faturas do e-mail, as páginas lidas)
         raise LookupError(f"{nome}: só pelo servidor.")
     if nome == "regra_remetente" and a.get("acao") is None and not a.get("de"):
         return _regra_remetente(d, a, hoje), False  # só lista as regras
