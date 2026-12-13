@@ -1,0 +1,149 @@
+"""1.165.1 (o dono, com os prints do computador: Mais › Bancos «em telas grandes deixar em duas colunas»; os Fixos «mesma
+coisa aqui»; «a aba de beneficios também»): com 1000 px ou mais, os cartões do Bancos, dos Fixos e dos Benefícios em linhas
+de dois (os dois de uma linha com a altura do maior, um fechado só com o título, o sozinho na largura toda); no sozinho, as
+linhas e os grupos em duas colunas, com a linha fina em pé entre elas. No celular, nada muda. Dados inventados (Ana, Beto,
+Banco Azul, Banco Coral, Plano Sol)."""
+import unittest
+
+from tests.tela_base import base, BANCOS, sync_playwright
+from tests.test_tela_mais import TelaMais
+
+MAIS = lambda tela: {"tab": "mais", "maisTela": tela}  # noqa: E731
+BANCOS5 = BANCOS + [{"id": "b-sol", "nome": "Banco Sol", "cor": "#F5B041", "contas": []},
+                    {"id": "b-coral", "nome": "Banco Coral", "cor": "#FF7F6E", "contas": []},
+                    {"id": "b-lua", "nome": "Banco Lua", "cor": "#B39DDB", "contas": []}]
+
+
+def fixo(i, tipo, nome, valor, dia, **mais):
+    return dict({"id": i, "tipo": tipo, "descricao": nome, "valor": valor, "dia": dia, "inicio": "2026-01"}, **mais)
+
+
+RECEBIMENTOS = [fixo("r-sal", "receita", "Salário da Ana", 5000, 5), fixo("r-sala", "receita", "Aluguel da sala", 800, 10)]
+GASTOS = [fixo("r-luz", "despesa", "Luz", 200, 3), fixo("r-net", "despesa", "Internet Lua", 120, 15), fixo("r-sol", "despesa", "Plano Sol", 90, 20)]
+ANUAIS = [fixo("r-ipva", "despesa", "Imposto do carro azul", 1200, 10, freq="anual", inicio="2026-03"),
+          fixo("r-seg", "despesa", "Seguro da casa", 600, 12, freq="anual", inicio="2026-06")]
+
+
+def ben(i, nome, origem):
+    return {"id": i, "nome": nome, "origem": origem, "tipo": "vantagem", "renova": "nunca", "desde": "2026-01-01"}
+
+
+BENEFICIOS = [ben("bn-vip", "Sala VIP", "conta:k-ana"), ben("bn-cred", "Créditos de uso", "fixo:r-sol"),
+              ben("bn-cash", "Cashback Sol", "fixo:r-sol"), ben("bn-verde", "Cashback Verde", "conta:k-verde")]
+
+CAIXAS = """(sel) => [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length).map(e => {
+  const r = e.getBoundingClientRect();
+  return { id: e.id, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height),
+           linha: getComputedStyle(e).boxShadow !== 'none' };
+})"""
+
+
+@unittest.skipUnless(sync_playwright, "precisa do playwright")
+class TestDuasColunas(TelaMais):
+    LARGURA, ALTURA = 1200, 900
+
+    def caixas(self, sel):
+        return self.pg.evaluate(CAIXAS, sel)
+
+    def painel(self):
+        return self.caixas("#app .mais-painel")[0]
+
+    def no_celular(self):
+        self.pg.set_viewport_size({"width": 390, "height": 844})
+        self.addCleanup(lambda: self.pg.set_viewport_size({"width": self.LARGURA, "height": self.ALTURA}))
+        self.esperar()
+
+    def lado_a_lado(self, a, b):
+        """Os dois cartões numa linha: começam e terminam juntos, cada um com metade da largura."""
+        ca, cb = self.caixas(a)[0], self.caixas(b)[0]
+        p = self.painel()
+        self.assertEqual((ca["y"], ca["h"]), (cb["y"], cb["h"]), f"{a} e {b} começam e terminam juntos")
+        self.assertLess(ca["x"] + ca["w"], cb["x"] + 1, f"{a} à esquerda de {b}")
+        self.assertLess(ca["w"], p["w"] / 2 + 1)
+        return ca, cb
+
+    def largura_toda(self, sel):
+        c, p = self.caixas(sel)[0], self.painel()
+        self.assertEqual((c["x"], c["w"]), (p["x"], p["w"]), f"{sel} sozinho, na largura toda")
+        return c
+
+    def colunas(self, sel):
+        """As posições (x) de cada linha, na ordem."""
+        return [c["x"] for c in self.caixas(sel)]
+
+    def test_bancos_em_duas_colunas(self):
+        self.abrir(base(bancos=BANCOS5), ui=MAIS("bancos"))
+        self.largura_toda("#bancos")
+        xs = self.colunas("#bancos > .banco-row")
+        e, d = min(xs), max(xs)
+        self.assertGreater(d, e)
+        self.assertEqual(xs, [e, d, e, d, e], "um ao lado do outro, na ordem de sempre")
+        self.assertEqual([c["linha"] for c in self.caixas("#bancos > .banco-row")], [True, False, True, False, False],
+                         "a linha fina em pé à direita da coluna da esquerda; o último, sozinho na linha, sem ela")
+        # a busca que deixa um só: uma coluna, sem a linha em pé
+        self.preencher('#app input[data-busca="mais-bancos"]', "coral")
+        self.assertEqual([(c["x"], c["linha"]) for c in self.caixas("#bancos > .banco-row")], [(e, False)])
+        self.preencher('#app input[data-busca="mais-bancos"]', "banco")
+        self.assertEqual(self.colunas("#bancos > .banco-row"), [e, d, e, d, e])
+        self.preencher('#app input[data-busca="mais-bancos"]', "")
+        self.no_celular()
+        self.assertEqual(len(set(self.colunas("#bancos > .banco-row"))), 1, "no celular, uma coluna")
+        self.assertFalse(any(c["linha"] for c in self.caixas("#bancos > .banco-row")))
+
+    def test_fixos_recebimentos_e_gastos_lado_a_lado(self):
+        self.abrir(base(bancos=BANCOS, recorrencias=RECEBIMENTOS + GASTOS + ANUAIS), ui=MAIS("caixa"))
+        self.lado_a_lado("#fixos-rec", "#fixos")
+        self.assertEqual(len(set(self.colunas("#fixos-rec > .banco-row"))), 1, "no de meia largura, as linhas numa coluna")
+        self.assertEqual(len(set(self.colunas("#fixos > .banco-row"))), 1)
+        ano = self.largura_toda("#fixos-ano")
+        self.assertGreater(ano["y"], self.caixas("#fixos")[0]["y"], "o Uma vez por ano embaixo, sozinho na linha")
+        xs = self.colunas("#fixos-ano > .banco-row")
+        self.assertEqual(len(set(xs)), 2, "no sozinho, as linhas em duas colunas")
+        # fechado: só o título, e o do lado continua do tamanho dele
+        alto = self.caixas("#fixos")[0]["h"]
+        self.clicar("#fixos-rec > .mais-head")
+        self.assertTrue(self.js("document.getElementById('fixos-rec').classList.contains('fechada')"))
+        self.assertLess(self.caixas("#fixos-rec")[0]["h"], alto / 2)
+        self.assertEqual(self.caixas("#fixos")[0]["h"], alto)
+        self.clicar("#fixos-rec > .mais-head")
+        self.no_celular()
+        cs = [self.caixas(s)[0] for s in ("#fixos-rec", "#fixos", "#fixos-ano")]
+        self.assertEqual(len({(c["x"], c["w"]) for c in cs}), 1, "no celular, um embaixo do outro")
+        self.assertEqual(len(set(self.colunas("#fixos-ano > .banco-row"))), 1)
+
+    def test_fixos_so_gastos(self):
+        self.abrir(base(bancos=BANCOS, recorrencias=GASTOS), ui=MAIS("caixa"))
+        self.largura_toda("#fixos")
+        xs = self.colunas("#fixos > .banco-row")
+        self.assertEqual(xs, [min(xs), max(xs), min(xs)], "sozinho: as linhas em duas colunas")
+
+    def test_beneficios_em_pares(self):
+        self.abrir(base(bancos=BANCOS, recorrencias=[GASTOS[2]], beneficios=BENEFICIOS), ui=MAIS("beneficios"))
+        ids = [c["id"] for c in self.caixas("#app .mais-painel > section.card")]
+        self.assertEqual(ids[:2], ["beneficios", "ben-cartoes"])
+        self.lado_a_lado("#beneficios", "#ben-cartoes")
+        self.assertEqual(len(set(self.colunas("#beneficios > .ben-grupo"))), 1, "no de meia largura, os grupos numa coluna")
+        fora = self.js("""[...document.querySelectorAll('#app .mais-painel .btn')].filter(e => e.getClientRects().length).filter(e => {
+            const r = e.getBoundingClientRect(), c = e.closest('.card').getBoundingClientRect(); return r.left < c.left || r.right > c.right; })
+            .map(e => e.textContent.trim())""")
+        self.assertEqual(fora, [], "os botões (o Os que faltam e o Escolher quais) cabem no cartão de meia largura")
+        if len(ids) % 2:
+            self.largura_toda("#" + ids[-1])
+        # a busca que deixa só os Benefícios Gerais: na largura toda, os grupos em duas colunas com a linha fina entre elas
+        self.preencher('#app input[data-busca="mais-beneficios"]', "cashback")
+        self.assertEqual([c["id"] for c in self.caixas("#app .mais-painel > section.card")], ["beneficios"])
+        self.largura_toda("#beneficios")
+        gs = self.caixas("#beneficios > .ben-grupo")
+        self.assertEqual(len(gs), 2)
+        self.assertLess(gs[0]["x"], gs[1]["x"])
+        self.assertEqual(gs[0]["y"], gs[1]["y"])
+        self.assertEqual([g["linha"] for g in gs], [True, False])
+        self.preencher('#app input[data-busca="mais-beneficios"]', "")
+        self.no_celular()
+        cs = [self.caixas("#" + i)[0] for i in ids]
+        self.assertEqual(len({(c["x"], c["w"]) for c in cs}), 1, "no celular, um embaixo do outro")
+        self.assertEqual(len(set(self.colunas("#beneficios > .ben-grupo"))), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

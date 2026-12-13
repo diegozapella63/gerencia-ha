@@ -52,7 +52,7 @@ Na primeira vez, a Agora mostra **Vamos começar**: cadastrar o salário e os ga
 
 ### No computador
 
-Com a tela larga (1000 pixels ou mais, como no ResolvIA, no CronologIA e no InventarIA), as Configurações ficam em duas colunas, e as abas de baixo viram uma **barra lateral**: Agora, **Buscar** (ou a tecla /, que abre a Carteira com o cursor na busca), Caixa (com o número de contas atrasadas), Investimentos e Mais, e embaixo os **bancos** e as **pessoas** com dinheiro aqui, cada um abrindo a Carteira já filtrada. No alto à direita ficam **Conversar com a IA**, **Falar**, esconder valores, **Ler com IA** e **Adicionar**. As seções ficam direto na página, com título grande; na Agora, os destaques ficam ao lado do placar; no Caixa, o mês fica à direita da lista; na Carteira, os investimentos ficam em duas colunas. As janelas abrem no meio da tela. Em monitores grandes (Full HD, 2K, 4K) o app fica mais largo, com a Carteira em três colunas, e tudo cresce na mesma proporção, para aproveitar a tela. No celular e no tablet nada muda.
+Com a tela larga (1000 pixels ou mais, como no ResolvIA, no CronologIA e no InventarIA), as Configurações ficam em duas colunas (e também os cartões do **Bancos**, dos **Fixos** e dos **Benefícios**, lado a lado; o que sobra sozinho na linha usa a largura toda, com a lista dele em duas colunas), e as abas de baixo viram uma **barra lateral**: Agora, **Buscar** (ou a tecla /, que abre a Carteira com o cursor na busca), Caixa (com o número de contas atrasadas), Investimentos e Mais, e embaixo os **bancos** e as **pessoas** com dinheiro aqui, cada um abrindo a Carteira já filtrada. No alto à direita ficam **Conversar com a IA**, **Falar**, esconder valores, **Ler com IA** e **Adicionar**. As seções ficam direto na página, com título grande; na Agora, os destaques ficam ao lado do placar; no Caixa, o mês fica à direita da lista; na Carteira, os investimentos ficam em duas colunas. As janelas abrem no meio da tela. Em monitores grandes (Full HD, 2K, 4K) o app fica mais largo, com a Carteira em três colunas, e tudo cresce na mesma proporção, para aproveitar a tela. No celular e no tablet nada muda.
 
 ## Caixa
 
@@ -271,7 +271,7 @@ Investimentos podem guardar imagens (comprovante, print do banco, extrato): no f
 
 **Ouro**: escolha o tipo Ouro. Ele vem com Estimado de 10% a.a.; troque pela valorização que você espera. Com Descontar IR, 15% sobre o ganho. Atualize o valor com a cotação de vez em quando (ou pelo Atualizar saldos).
 
-O valor de hoje é estimado a partir do último valor informado, contando dias úteis (base 252). Atualize o valor de vez em quando com o saldo do banco; o app avisa quando passa de 2 meses.
+O valor de hoje é estimado a partir do último valor informado, contando dias úteis (base 252, sem os fins de semana e os feriados nacionais). Atualize o valor de vez em quando com o saldo do banco; o app avisa quando passa de 2 meses.
 
 Os índices (CDI, Selic, IPCA 12 meses e TR) vêm do Banco Central a cada 12 horas e ficam em **Mais › Invest › Índices de mercado**, onde também dá para digitar à mão. Eles só aparecem nos Avisos da Agora se o Banco Central passar mais de 3 dias sem responder (**Índices sem atualizar**).
 
@@ -457,7 +457,7 @@ O cartão fica só com essas configurações. Para dizer que o salário entrou, 
 
 As horas de um mês viram o salário do mês seguinte: as de novembro entram no salário que cai em dezembro. No **Agora**, o cartão **Horas** (logo antes do Fim do mês) mostra a previsão do mês, quanto ela dá no salário e quando ele entra. **Lançar horas** pede as horas do dia (8, 7,5 ou 7:30), o dia (até hoje) e uma observação; embaixo, já mostra como o mês fica com elas. **Ver horas** lista as linhas de cada mês, com o total e a média; um toque numa linha muda ou apaga.
 
-A previsão usa a média por dia útil: as horas lançadas divididas pelos dias úteis que já passaram (de segunda a sexta; hoje só conta se já tem horas), vezes os dias úteis do mês. Lançou 75 horas em 10 dias úteis num mês de 22? São 7,5 h por dia e 165 h no mês. Antes da primeira hora do mês, vale a estimativa.
+A previsão usa a média por dia útil: as horas lançadas divididas pelos dias úteis que já passaram (de segunda a sexta, sem os feriados nacionais; hoje só conta se já tem horas), vezes os dias úteis do mês. Lançou 75 horas em 10 dias úteis num mês de 22? São 7,5 h por dia e 165 h no mês. Antes da primeira hora do mês, vale a estimativa.
 
 O salário do mês seguinte fica com a previsão e muda sozinho a cada lançamento; o deste mês fica com as horas do mês passado. Como na conta de luz, o valor fica travado (com o cadeado) enquanto o salário não for recebido: para pôr o valor que entrou, marque como **Recebido**. O valor padrão do fixo vira a estimativa vezes o valor da hora.
 

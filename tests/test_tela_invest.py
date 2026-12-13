@@ -1273,10 +1273,11 @@ class TestEditar(_TelaInvest):
         self.assertEqual((self.salvo()["valor"], self.salvo()["data_valor"]), (12345.67, HOJE_ISO))
 
     def test_usar_o_valor_corrigido(self):
-        """10.000 a 12% desde 03/08/2026 (segunda): 65 dias úteis até 02/11/2026 (13 semanas)."""
+        """10.000 a 12% desde 03/08/2026 (segunda): 62 dias úteis até 02/11/2026 (13 semanas, 65 de segunda a sexta, menos
+        07/09, 12/10 e Finados, que desde a 1.165.0 não são dias úteis)."""
         self.invest(base(bancos=BANCOS, investimentos=[dict(PRE, data_valor="2026-08-03")]))
         self.editar("pre")
-        hoje = 10000 * 1.12 ** (65 / 252)
+        hoje = 10000 * 1.12 ** (62 / 252)
         self.assertEqual(" ".join(self.texto("#aj-valor").split()), f"Hoje: ≈ {brl(hoje)}, corrigido desde 03/08/2026. Usar este valor")
         # 1.146.0 (o dono: "O hoje e o usar este valor deixa dentro do retraivel do valor atual"): fecham com o Valor atual
         campo = '.folha .campo:has(> label[for="f-valor"])'

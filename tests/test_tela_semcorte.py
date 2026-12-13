@@ -44,11 +44,13 @@ class TestSemCorte(Tela):
           d.innerHTML = ['Lançamentos', 'Recebimentos'].map(n => `<button style="white-space:nowrap;overflow:hidden"><svg class="ic-s" viewBox="0 0 24 24"></svg>${n}</button>`).join('');
           document.querySelector('#app').prepend(d); }""")
         self.addCleanup(lambda: self.pg.evaluate("() => { const d = document.getElementById('sc-teste'); if (d) d.remove(); }"))
-        self.pg.evaluate(GRANDE)
+        # 1.165.1: a letra grande, o corte de antes e a conferida numa chamada só. O semcorte.js observa a página e conserta no
+        # quadro seguinte: na máquina carregada (a suíte inteira com outra junto), um quadro passava entre duas chamadas, o
+        # corte já tinha sido consertado e o «antes» vinha vazio (o teste falhava às vezes e passava sozinho)
+        antes, ajudados = self.pg.evaluate(f"() => {{ ({GRANDE})(); return [({CORTADOS})(), window.semCorte.conferir(document)]; }}")
         self.addCleanup(lambda: self.pg.evaluate(NORMAL))
-        antes = self.pg.evaluate(CORTADOS)
         self.assertIn("Recebimentos", " ".join(antes), "a letra grande cortava o nome")
-        self.assertGreater(self.pg.evaluate("() => window.semCorte.conferir(document)"), 0)
+        self.assertGreater(ajudados, 0)
         self.assertEqual(self.pg.evaluate(CORTADOS), [], "nenhum botão corta")
         fileira = self.pg.evaluate(AJUDADOS, "#sc-teste > button")
         # 1.163.0: primeiro a linha de baixo e a letra menor (uma palavra sozinha só cabe assim), até 80%; o ícone sai só
@@ -66,16 +68,18 @@ class TestSemCorte(Tela):
         baixo com o ícone, na altura de antes, e nada mais; numa fileira estreita demais, a letra desce até 80% e só então
         o ícone sai."""
         self.abrir(base(bancos=BANCOS))
-        def fileira(id_, largura, nomes):
-            self.pg.evaluate("""([id, w, nomes]) => { const d = document.createElement('div'); d.className = 'seg'; d.id = id; d.style.cssText = `width:${w}px;flex-wrap:nowrap`;
-              d.innerHTML = nomes.map(n => `<button style="white-space:nowrap;overflow:hidden"><svg class="ic-s" viewBox="0 0 24 24"></svg>${n}</button>`).join('');
-              document.querySelector('#app').prepend(d); }""", [id_, largura, nomes])
+        def fileira(id_, largura, nomes, medir):
+            """Põe a fileira e mede o de antes na mesma chamada. 1.165.1: o semcorte.js observa a página e conserta no quadro
+            seguinte; com a máquina carregada, um quadro passava entre duas chamadas e o «antes» já vinha consertado."""
+            pos = f"""([id, w, nomes]) => {{ const d = document.createElement('div'); d.className = 'seg'; d.id = id; d.style.cssText = `width:${{w}}px;flex-wrap:nowrap`;
+              d.innerHTML = nomes.map(n => `<button style="white-space:nowrap;overflow:hidden"><svg class="ic-s" viewBox="0 0 24 24"></svg>${{n}}</button>`).join('');
+              document.querySelector('#app').prepend(d); return ({medir})(); }}"""
             self.addCleanup(lambda: self.pg.evaluate("id => { const d = document.getElementById(id); if (d) d.remove(); }", id_))
-        fileira("sc-duas", 280, ["Adicionar e abrir outro", "Adicionar"])
-        alturas = [h for _, h, _ in self.pg.evaluate(ICONES, "#sc-duas > button")]
-        fileira("sc-estreita", 150, ["Recebimentos", "Lançamentos"])
-        letra = float(self.js("getComputedStyle(document.querySelector('#sc-estreita > button')).fontSize")[:-2])
-        self.assertGreater(self.pg.evaluate("() => window.semCorte.conferir(document)"), 0)
+            return self.pg.evaluate(pos, [id_, largura, nomes])
+        alturas = [h for _, h, _ in fileira("sc-duas", 280, ["Adicionar e abrir outro", "Adicionar"], f"() => ({ICONES})('#sc-duas > button')")]
+        letra, ajudados = fileira("sc-estreita", 150, ["Recebimentos", "Lançamentos"],
+                                  "() => [parseFloat(getComputedStyle(document.querySelector('#sc-estreita > button')).fontSize), window.semCorte.conferir(document)]")
+        self.assertGreater(ajudados, 0)
         self.assertEqual(self.pg.evaluate(CORTADOS), [], "nenhum botão corta")
         self.assertEqual([f[1:] for f in self.pg.evaluate(AJUDADOS, "#sc-duas > button")], [["sc-quebra", ""]] * 2,
                          "só a linha de baixo, com a letra de sempre")

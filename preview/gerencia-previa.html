@@ -2047,6 +2047,9 @@ input[readonly] { opacity: .8; }
 .filtros-corpo > .chips, .filtros-corpo > .inv-filtros { margin: 0; }
 /* 1.110.0 (o PADROES.md, «Busca rápida»): o campo no alto das Configurações e da Memória da IA */
 .busca-rapida .icbtn.mini[hidden], .busca-nada[hidden], .mais-painel > section.card[hidden], .mem-lista > .senha-l[hidden] { display: none !important; }
+/* 1.165.1: as linhas e os grupos que a busca de uma tela do Mais esconde (o LINHAS_BUSCA e os grupos do buscaNasLinhas); o
+   display: flex de cada uma passava por cima do hidden, e a linha que não casava continuava na tela */
+.mais-painel :is(.banco-row, .ben-row, .idx-row, .ass-row, .op, .bens-tx, .chip, .linha-sw, .ben-grupo, .op-grupo, .chips, .recolhido)[hidden] { display: none !important; }
 .mem-salvar + .busca-rapida { margin: 14px 0 0; }
 .busca-nada { margin: 0 0 14px; }
 /* 1.110.0: «Salvar as mudanças?», por cima da janela */
@@ -2363,6 +2366,31 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .g-pares .opts > li > .btn { margin-left: auto; }
   /* o mosaico mede logo depois de mudar a grade: sem transição (a medida pegaria as margens de antes) */
   .g-mosaico, .g-mosaico > * { transition: none !important; }
+}
+/* 1.165.1 (o dono, com os prints do computador: Mais › Bancos «em telas grandes deixar em duas colunas»; os Fixos «mesma
+   coisa aqui»; «a aba de beneficios também»): no Bancos, nos Fixos e nos Benefícios, os cartões em linhas de dois, como as
+   Configurações: os dois de uma linha com a altura do maior, um fechado só com o título; o que fica sozinho na linha (o
+   último de um número ímpar, ou o que a busca deixou) usa a largura toda. No sozinho, as linhas (os bancos, os fixos) e os
+   grupos dos Benefícios vão em duas colunas, com a linha fina em pé entre elas; no de meia largura, numa coluna só. No
+   celular, nada muda. Só CSS: a busca esconde com o hidden, e o «of :not([hidden])» conta só o que aparece. */
+@media (min-width: 1000px) {
+  .mais-painel.g-duas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; align-content: start; }
+  .g-duas > .card { margin: 0; min-width: 0; }
+  .g-duas .ben-lote > .btns-2 { grid-template-columns: repeat(2, minmax(0, 280px)); }  /* no de meia largura, dividem a linha */
+  .g-duas > .card.fechada { align-self: start; }
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])) { grid-column: 1 / -1; }
+  /* o sozinho com duas linhas ou mais (ou dois grupos): a lista em duas colunas */
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(.fechada):has(> .banco-row:not([hidden]) ~ .banco-row:not([hidden]), > .ben-grupo:not([hidden]) ~ .ben-grupo:not([hidden])) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0; align-content: start; }
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(.fechada):has(> .banco-row:not([hidden]) ~ .banco-row:not([hidden]), > .ben-grupo:not([hidden]) ~ .ben-grupo:not([hidden])) > :not(.banco-row, .ben-grupo) { grid-column: 1 / -1; }
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(.fechada):has(> .banco-row:not([hidden]) ~ .banco-row:not([hidden]), > .ben-grupo:not([hidden]) ~ .ben-grupo:not([hidden])) > .ben-grupo { margin-top: 0; padding-top: 14px; min-width: 0; }
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(.fechada):has(> .banco-row:not([hidden]) ~ .banco-row:not([hidden]), > .ben-grupo:not([hidden]) ~ .ben-grupo:not([hidden])) > .banco-row:nth-child(odd of .banco-row:not([hidden])),
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(.fechada):has(> .banco-row:not([hidden]) ~ .banco-row:not([hidden]), > .ben-grupo:not([hidden]) ~ .ben-grupo:not([hidden])) > .ben-grupo:nth-child(odd of .ben-grupo:not([hidden])) { padding-right: 16px; box-shadow: inset -1px 0 var(--line); }
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(.fechada):has(> .banco-row:not([hidden]) ~ .banco-row:not([hidden]), > .ben-grupo:not([hidden]) ~ .ben-grupo:not([hidden])) > .banco-row:nth-child(even of .banco-row:not([hidden])),
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(.fechada):has(> .banco-row:not([hidden]) ~ .banco-row:not([hidden]), > .ben-grupo:not([hidden]) ~ .ben-grupo:not([hidden])) > .ben-grupo:nth-child(even of .ben-grupo:not([hidden])) { padding-left: 16px; }
+  /* a última linha de cada coluna sem o traço embaixo; a que sobra sozinha na esquerda, sem a linha em pé */
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(.fechada):has(> .banco-row:not([hidden]) ~ .banco-row:not([hidden]), > .ben-grupo:not([hidden]) ~ .ben-grupo:not([hidden])) > .banco-row:nth-child(odd of .banco-row:not([hidden])):nth-last-child(2 of .banco-row:not([hidden])) { border-bottom: 0; }
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(.fechada):has(> .banco-row:not([hidden]) ~ .banco-row:not([hidden]), > .ben-grupo:not([hidden]) ~ .ben-grupo:not([hidden])) > .banco-row:nth-child(odd of .banco-row:not([hidden])):nth-last-child(1 of .banco-row:not([hidden])),
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(.fechada):has(> .banco-row:not([hidden]) ~ .banco-row:not([hidden]), > .ben-grupo:not([hidden]) ~ .ben-grupo:not([hidden])) > .ben-grupo:nth-child(odd of .ben-grupo:not([hidden])):nth-last-child(1 of .ben-grupo:not([hidden])) { box-shadow: none; }
 }
 
 </style>
@@ -3612,7 +3640,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.165.0';
+const VERSAO = '1.165.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -3729,12 +3757,15 @@ const fDataC = d => d ? `${String(d.getDate()).padStart(2, '0')}/${String(d.getM
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const fMesAno = d => `${MESES[d.getMonth()]}/${String(d.getFullYear()).slice(2)}`;
 
+// de segunda a sexta, sem os feriados nacionais (1.165.0, os do feriado()); a mesma conta do calc.dias_uteis
 function diasUteis(d0, d1) {
   if (!d0 || !d1 || d1 <= d0) return 0;
   const total = diasEntre(d0, d1);
   let n = Math.floor(total / 7) * 5;
   const wd = (d0.getDay() + 6) % 7; // segunda = 0
   for (let i = 1; i <= total % 7; i++) if ((wd + i) % 7 < 5) n++;
+  for (let a = d0.getFullYear(); a <= d1.getFullYear(); a++)
+    for (const s of Object.keys(feriadosDoAno(a))) { const f = pData(s); if (f && f > d0 && f <= d1 && f.getDay() > 0 && f.getDay() < 6) n--; }
   return n;
 }
 
@@ -6667,7 +6698,7 @@ function abrirEscolhaNovo() {
 // poder associar a qual fixo se refere a este processo, a estimativa de horas padrão do mês, exemplo 200 horas"; "a projeção
 // financeira deve levar em médias as horas em dias úteis"): as mesmas contas do horas.py (estado, aplicar), que o servidor
 // também faz ao gravar. As horas de um mês viram o salário do mês seguinte (as de dezembro, o que entra em 10/1); no mês de
-// agora, a previsão é a média por dia útil já passado vezes os dias úteis do mês (sábado e domingo fora); sem horas, a
+// agora, a previsão é a média por dia útil já passado vezes os dias úteis do mês (sábado, domingo e feriados fora); sem horas, a
 // estimativa. O salário fica com o valor das horas enquanto não é recebido (horaTravada, como a conta de luz).
 const HORAS_EST = 160, HORAS_MAX = 744, HORAS_OBS_RE = /(?:^| · )?Horas: .*$/;
 function horasDe(v) {
@@ -6692,7 +6723,7 @@ function horasCfg(d = S.d) {
 }
 const listaHoras = (d = S.d) => (d.horas || []).filter(x => x && typeof x === 'object');
 function horasDoMes(ym, d = S.d) { let s = 0; for (const x of listaHoras(d)) if (String(x.data || '').slice(0, 7) === ym) s += +x.horas || 0; return round2(s); }
-function uteisAte(a, m, ate) { let n = 0; for (let dia = 1; dia <= ate; dia++) { const w = new Date(a, m - 1, dia).getDay(); if (w > 0 && w < 6) n++; } return n; }
+function uteisAte(a, m, ate) { let n = 0; for (let dia = 1; dia <= ate; dia++) if (diaUtil(iso(new Date(a, m - 1, dia)))) n++; return n; }
 function fixoHoras(d, c) { return d.recorrencias.find(r => r.id === c.fixo && r.tipo === 'receita') || null; }
 function entraHoras(d, r, ym) {
   const x = d.lancamentos.find(l => l.recorrencia === r.id && l.competencia === ym && !l.pulado);
@@ -6702,7 +6733,7 @@ function estadoHoras(d = S.d, h = hoje()) {
   const c = horasCfg(d), r = fixoHoras(d, c), ym = iso(h).slice(0, 7), a = h.getFullYear(), m = h.getMonth() + 1;
   const total = uteisAte(a, m, new Date(a, m, 0).getDate()), feitas = horasDoMes(ym, d);
   const hojeTem = listaHoras(d).some(x => String(x.data || '') === iso(h));
-  const passados = uteisAte(a, m, h.getDate() - 1) + (h.getDay() > 0 && h.getDay() < 6 && hojeTem ? 1 : 0);
+  const passados = uteisAte(a, m, h.getDate() - 1) + (diaUtil(iso(h)) && hojeTem ? 1 : 0);
   let media = 0, previsao, fonte = 'estimativa';
   if (feitas > 0 && passados > 0) { media = round2(feitas / passados); previsao = round2(Math.max(feitas, feitas / passados * total)); fonte = 'media'; }
   else previsao = round2(Math.max(feitas, c.estimativa));
@@ -9843,11 +9874,13 @@ function telaMais() {
   if (tela === 'bancos') {
     const cs = d.bancos.flatMap(b => b.contas || []);
     status = ['', d.bancos.length ? `${plural(d.bancos.length, 'banco', 'bancos')} · ${plural(cs.length, 'conta', 'contas')} · ${plural(cs.filter(c => c.cartao).length, 'cartão', 'cartões')}` : 'Nenhum banco ainda'];
-    corpo = `<div class="mais-painel">${maisBancos()}</div>`;
+    // 1.165.1 (o dono, com o print do computador: «em telas grandes deixar em duas colunas»): o .g-duas do CSS, também nos
+    // Fixos («mesma coisa aqui») e nos Benefícios («a aba de beneficios também»)
+    corpo = `<div class="mais-painel g-duas">${maisBancos()}</div>`;
   } else if (tela === 'caixa') {
     const n = fixosAtivos().length;
     status = ['', n ? plural(n, 'fixo', 'fixos') : 'Nenhum fixo ainda'];
-    corpo = `<div class="mais-painel">${maisCaixa()}</div>`;
+    corpo = `<div class="mais-painel g-duas">${maisCaixa()}</div>`;
   } else if (tela === 'categorias') {  // 1.157.0 (o dono: "CATEGORIAS DEVE estar em aba exclusiva")
     status = ['', plural(d.categorias.length, 'categoria', 'categorias')];
     corpo = `<div class="mais-painel">${cardCategorias()}</div>`;
@@ -9857,7 +9890,7 @@ function telaMais() {
   } else if (tela === 'beneficios') {
     const n = d.beneficios.length;
     status = ['', n ? plural(n, 'benefício', 'benefícios') : 'Nenhum benefício ainda'];
-    corpo = `<div class="mais-painel">${maisBeneficios()}</div>`;
+    corpo = `<div class="mais-painel g-duas">${maisBeneficios()}</div>`;
   } else if (tela === 'graficos') {  // 1.159.0
     return telaGraficos();
   } else if (tela === 'relatorio') { // 1.120.0: o relatório é uma tela do app; 1.130.3: com o título, como as outras, e o

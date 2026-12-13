@@ -7,7 +7,7 @@ média por dia e qual a previsão com base em dias úteis (tirando sábado e dom
 
 As horas lançadas (d["horas"]: {id, data, horas, obs}) de um mês viram o salário do mês seguinte (o dono: as horas de
 novembro, o salário de dezembro). No mês de agora, a previsão é a média por dia útil já passado vezes os dias úteis do mês
-(sábado e domingo fora; feriado conta como dia útil); sem horas ainda, a estimativa do mês. O salário do mês seguinte fica
+(sábado, domingo e, desde a 1.165.0, os feriados nacionais fora: calc.dia_util); sem horas ainda, a estimativa do mês. O salário do mês seguinte fica
 com a previsão e o deste mês, com as horas do mês passado, enquanto não forem recebidos; o valor padrão do fixo fica com a
 estimativa (os meses mais à frente). A mesma conta do app.js (estadoHoras, aplicarHoras): os dois escrevem a mesma coisa."""
 
@@ -106,8 +106,8 @@ def do_mes(d, ym):
 
 
 def uteis(a, m, ate):
-    """Os dias úteis (segunda a sexta) do dia 1 ao dia `ate` do mês."""
-    return sum(1 for dia in range(1, ate + 1) if date(a, m, dia).weekday() < 5)
+    """Os dias úteis (segunda a sexta, sem os feriados nacionais) do dia 1 ao dia `ate` do mês."""
+    return sum(1 for dia in range(1, ate + 1) if calc.dia_util(date(a, m, dia)))
 
 
 def mes_de(d, hoje):
@@ -118,7 +118,7 @@ def mes_de(d, hoje):
     total = uteis(a, m, calendar.monthrange(a, m)[1])
     feitas = do_mes(d, ym)
     hoje_tem = any(str(x.get("data") or "") == hoje.isoformat() for x in lances(d))
-    passados = uteis(a, m, hoje.day - 1) + (1 if hoje.weekday() < 5 and hoje_tem else 0)
+    passados = uteis(a, m, hoje.day - 1) + (1 if calc.dia_util(hoje) and hoje_tem else 0)
     if feitas > 0 and passados > 0:
         media, previsao, fonte = calc._r2(feitas / passados), calc._r2(max(feitas, feitas / passados * total)), "media"
     else:

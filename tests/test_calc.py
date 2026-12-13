@@ -22,7 +22,7 @@ class TestDatas(unittest.TestCase):
         self.assertEqual(calc.dias_uteis(seg, seg), 0)
         self.assertEqual(calc.dias_uteis(date(2026, 11, 9), seg), 0, "para trás")
         self.assertEqual(calc.dias_uteis(None, seg), 0)
-        self.assertEqual(calc.dias_uteis(date(2025, 1, 6), date(2025, 12, 24)), 252)
+        self.assertEqual(calc.dias_uteis(date(2025, 1, 6), date(2026, 1, 6)), 252, "um ano, sem os fins de semana e os feriados")
 
     def test_data_mes(self):
         self.assertEqual(calc._data_mes(2026, 13, 5), date(2027, 1, 5), "mês 13 é janeiro do ano seguinte")
@@ -115,7 +115,7 @@ class TestTaxas(unittest.TestCase):
 
 
 class TestValorHoje(unittest.TestCase):
-    D0, HOJE = "2025-01-06", date(2025, 12, 24)  # 252 dias úteis
+    D0, HOJE = "2025-01-06", date(2026, 1, 6)  # 252 dias úteis (sem os feriados nacionais, desde a 1.165.0)
 
     def test_um_ano_de_dias_uteis_rende_a_taxa(self):
         inv = {"valor": 1000, "indexador": "pre", "taxa": 10, "data_valor": self.D0}
@@ -149,7 +149,7 @@ class TestValorHoje(unittest.TestCase):
 
 class TestValorEm(unittest.TestCase):
     """O valor daqui a uns anos (Relatório de patrimônio: em 1 e em 5 anos), como a projeção do app."""
-    D0, HOJE = "2025-01-06", date(2025, 12, 24)  # 252 dias úteis
+    D0, HOJE = "2025-01-06", date(2026, 1, 6)  # 252 dias úteis (sem os feriados nacionais, desde a 1.165.0)
 
     def test_cresce_a_taxa_a_partir_de_hoje(self):
         inv = {"valor": 1000, "indexador": "pre", "taxa": 10, "data_valor": self.D0}
@@ -661,6 +661,18 @@ class TestFeriados1165(unittest.TestCase):
         self.assertFalse(calc.dia_util(date(2026, 4, 21)))
         self.assertFalse(calc.dia_util(date(2026, 4, 25)), "sábado")
         self.assertTrue(calc.dia_util(date(2026, 4, 22)))
+
+    def test_os_dias_uteis_sem_os_feriados(self):
+        """1.165.0 (o Salário por hora e o rendimento dos investimentos, base 252): o feriado nacional em dia de semana não é
+        dia útil; o do fim de semana não sai duas vezes."""
+        self.assertEqual(calc.dias_uteis(date(2025, 1, 6), date(2025, 12, 24)), 245, "252 de segunda a sexta, menos 7 feriados")
+        self.assertEqual(calc.dias_uteis(date(2026, 12, 24), date(2026, 12, 28)), 1, "o Natal (sexta): só a segunda")
+        self.assertEqual(calc.dias_uteis(date(2026, 11, 13), date(2026, 11, 16)), 1, "15/11 é domingo: só a segunda")
+        self.assertEqual(calc.dias_uteis(date(2026, 11, 2), date(2026, 11, 3)), 1, "o dia de partida (Finados) não entra")
+        self.assertEqual(calc.dias_uteis(date(2026, 12, 31), date(2027, 1, 4)), 1, "na virada do ano: 1º de janeiro de 2027 é sexta")
+        self.assertEqual(calc.dias_uteis(date(2026, 4, 20), date(2026, 4, 21)), 0, "só Tiradentes")
+        calc.FERIADOS = {2026: {"2026-12-24": "Feriado inventado"}}
+        self.assertEqual(calc.dias_uteis(date(2026, 12, 23), date(2026, 12, 28)), 2, "os da BrasilAPI: o 24 sai, o 25 fica")
 
     def test_os_da_brasilapi_valem_no_lugar_da_conta(self):
         calc.FERIADOS = {2026: {"2026-03-19": "Feriado inventado"}}

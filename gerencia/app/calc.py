@@ -53,7 +53,8 @@ def parse_data(s):
 
 
 def dias_uteis(d0, d1):
-    """Dias úteis (seg-sex) depois de d0 até d1, inclusive. Feriados não entram."""
+    """Dias úteis depois de d0 até d1, inclusive: de segunda a sexta, sem os feriados nacionais (1.165.0, os mesmos do
+    feriado(); o diasUteis do app.js faz a mesma conta)."""
     if d0 is None or d1 is None or d1 <= d0:
         return 0
     total = (d1 - d0).days
@@ -63,6 +64,11 @@ def dias_uteis(d0, d1):
     for i in range(1, resto + 1):
         if (wd + i) % 7 < 5:
             n += 1
+    for a in range(d0.year, d1.year + 1):
+        for s in feriados_do_ano(a):
+            f = parse_data(s)
+            if f and d0 < f <= d1 and f.weekday() < 5:
+                n -= 1
     return n
 
 

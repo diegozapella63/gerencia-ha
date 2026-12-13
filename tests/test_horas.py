@@ -15,7 +15,7 @@ import chat  # noqa: E402
 import ferramentas as F  # noqa: E402
 import horas  # noqa: E402
 
-HOJE = date(2026, 12, 7)  # uma segunda; dezembro de 2026 tem 23 dias úteis
+HOJE = date(2026, 12, 7)  # uma segunda; dezembro de 2026 tem 22 dias úteis (23 de segunda a sexta, menos o Natal)
 
 
 def ids():
@@ -85,7 +85,7 @@ class TestAjustesELances(unittest.TestCase):
 class TestMes(unittest.TestCase):
     def test_sem_horas_a_estimativa(self):
         e = horas.estado(casa(), HOJE)
-        self.assertEqual((e["fonte"], e["previsao"], e["projetado"], e["uteis_mes"], e["pronto"]), ("estimativa", 200, 10000, 23, True))
+        self.assertEqual((e["fonte"], e["previsao"], e["projetado"], e["uteis_mes"], e["pronto"]), ("estimativa", 200, 10000, 22, True))
         self.assertEqual((e["para"], e["entra"], e["fixo_nome"]), ("2027-01", "2027-01-05", "Salário da Ana"))
 
     def test_a_media_dos_dias_uteis(self):
@@ -93,17 +93,17 @@ class TestMes(unittest.TestCase):
         d = casa()
         d["horas"] = [lance("2026-12-01", 8), lance("2026-12-02", 7.5), lance("2026-12-03", 8.5), lance("2026-12-04", 6)]
         e = horas.estado(d, HOJE)
-        self.assertEqual((e["horas"], e["uteis"], e["media"], e["previsao"], e["projetado"]), (30, 4, 7.5, 172.5, 8625))
+        self.assertEqual((e["horas"], e["uteis"], e["media"], e["previsao"], e["projetado"]), (30, 4, 7.5, 165, 8250))
         d["horas"].append(lance("2026-12-07", 9))
         e = horas.estado(d, HOJE)
         self.assertEqual((e["horas"], e["uteis"], e["media"]), (39, 5, 7.8), "hoje conta quando já tem horas")
-        self.assertEqual(horas.obs_previsao(e), "Horas: dezembro, 39 h em 5 dias úteis (7,8 h por dia) · previsão de 179,4 h em 23 dias úteis")
+        self.assertEqual(horas.obs_previsao(e), "Horas: dezembro, 39 h em 5 dias úteis (7,8 h por dia) · previsão de 171,6 h em 22 dias úteis")
 
     def test_um_dia_util_e_o_fim_de_semana(self):
         d = casa()
         d["horas"] = [lance("2026-12-01", 8)]
         e = horas.estado(d, date(2026, 12, 1))
-        self.assertEqual((e["uteis"], e["media"], e["previsao"]), (1, 8, 184))
+        self.assertEqual((e["uteis"], e["media"], e["previsao"]), (1, 8, 176))
         self.assertIn("1 dia útil (8 h por dia)", horas.obs_previsao(e))
         # novembro de 2026 começa num domingo: horas no dia 1 não têm dia útil para a média, e a previsão fica na estimativa
         d["horas"] = [lance("2026-11-01", 12)]
@@ -113,6 +113,22 @@ class TestMes(unittest.TestCase):
         self.assertEqual(horas.obs_previsao(horas.estado(casa(), HOJE)), "Horas: dezembro, previsão de 200 h pela estimativa")
         d["horas"] = [lance("2026-11-01", 250)]
         self.assertEqual(horas.estado(d, date(2026, 11, 1))["previsao"], 250, "nunca menos do que já foi lançado")
+
+    def test_o_feriado_nao_e_dia_util(self):
+        """1.165.0: os feriados nacionais saem dos dias úteis, como o sábado e o domingo (02/11/2026 é Finados, uma segunda;
+        20/11, a Consciência negra, uma sexta): novembro de 2026 tem 19."""
+        d = casa()
+        d["horas"] = [lance("2026-11-02", 4)]
+        e = horas.estado(d, date(2026, 11, 2))
+        self.assertEqual((e["uteis"], e["uteis_mes"], e["fonte"], e["previsao"]), (0, 19, "estimativa", 200), "horas no feriado: sem dia útil")
+        d["horas"].append(lance("2026-11-03", 8))
+        e = horas.estado(d, date(2026, 11, 3))
+        self.assertEqual((e["horas"], e["uteis"], e["media"], e["previsao"]), (12, 1, 12, 228), "as do feriado entram na média do dia útil")
+        self.assertEqual(horas.uteis(2026, 11, 30), 19)
+        self.assertEqual(horas.uteis(2026, 12, 31), 22)
+        calc.FERIADOS = {2026: {"2026-11-03": "Feriado inventado"}}
+        self.addCleanup(setattr, calc, "FERIADOS", {})
+        self.assertEqual(horas.estado(d, date(2026, 11, 3))["uteis"], 1, "os da BrasilAPI no lugar da conta: 02/11 conta e 03/11 não")
 
     def test_nao_pronto(self):
         for aj in ({"hora_on": False}, {"hora_fixo": "r-luz"}, {"hora_fixo": "nada"}, {"hora_valor": 0}):
@@ -333,7 +349,7 @@ class TestFerramentas(unittest.TestCase):
                                  "tom": "hoje", "tipo": "horas", "novo": "horas"})
         d["horas"] = [lance("2026-12-07", 8)]
         linha = linha_de(d)
-        self.assertEqual(linha["detalhe"], "8 h lançadas · previsão de 36,8 h · R$ 1.840,00")
+        self.assertEqual(linha["detalhe"], "8 h lançadas · previsão de 35,2 h · R$ 1.760,00")
         self.assertNotIn("tom", linha)
         self.assertNotIn("tom", linha_de(casa(), date(2026, 12, 6)), "domingo: sem o hoje sem horas")
         self.assertNotIn("horas", [x["tipo"] for x in json.loads(F.texto_agora(casa(hora_on=False), HOJE))["linhas"]])

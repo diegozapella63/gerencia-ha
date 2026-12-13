@@ -1,6 +1,7 @@
 """1.150.0, a tela: o Salário por hora (Configurações › Integrações desde a 1.151.0, o cartão Horas do Agora, o Lançar horas, o Ver horas e o salário
 travado) e o O mês fecha (Opções › Fluxo de caixa, com o Caixa e o Fim do mês). O relógio da tela fica em 02/11/2026, uma
-segunda; novembro de 2026 tem 21 dias úteis. Dados inventados (Ana, Banco Azul)."""
+segunda; no Salário por hora, em 03/11/2026 (02/11 é Finados e, desde a 1.165.0, feriado não é dia útil): novembro de 2026
+tem 19 dias úteis (21 de segunda a sexta, menos Finados e a Consciência negra). Dados inventados (Ana, Banco Azul)."""
 import unittest
 
 from tests.tela_base import BANCOS, Tela, base, sync_playwright
@@ -18,6 +19,11 @@ def ligado(**aj):
 
 @unittest.skipUnless(sync_playwright, "precisa do playwright")
 class TestSalarioPorHora(Tela):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.pg.clock.set_fixed_time("2026-11-03T10:00:00-03:00")  # uma terça: o dia 2 é Finados
+
     def salario(self, ym):
         return self.js("T.S.d.lancamentos.find(l => l.recorrencia === 'r-sal' && l.competencia === a) || null", ym)
 
@@ -110,10 +116,10 @@ class TestSalarioPorHora(Tela):
         self.assertIn("1 dia útil, 7,5 h por dia", self.pg.inner_text("#hf-prev"))
         self.digitar("#hf-obs", "Projeto azul")
         self.clicar('[data-a="horas-salvar"]:not([data-mais])')
-        self.assertEqual(self.js("T.S.d.horas.map(x => [x.data, x.horas, x.obs])"), [["2026-11-02", 7.5, "Projeto azul"]])
+        self.assertEqual(self.js("T.S.d.horas.map(x => [x.data, x.horas, x.obs])"), [["2026-11-03", 7.5, "Projeto azul"]])
         dez = self.salario("2026-12")
-        self.assertEqual((dez["valor"], dez["pago"]), (7875, False), "7,5 h × 21 dias úteis × R$ 50")
-        self.assertIn("Horas: novembro, 7,5 h em 1 dia útil (7,5 h por dia) · previsão de 157,5 h em 21 dias úteis", dez["obs"])
+        self.assertEqual((dez["valor"], dez["pago"]), (7125, False), "7,5 h × 19 dias úteis × R$ 50")
+        self.assertIn("Horas: novembro, 7,5 h em 1 dia útil (7,5 h por dia) · previsão de 142,5 h em 19 dias úteis", dez["obs"])
         self.assertIn("previsão do mês", self.pg.inner_text("#horas").lower())
         self.clicar('#horas [data-a="horas-ver"]')
         self.assertIn("Projeto azul", self.pg.inner_text(".hv-lista"))
@@ -130,7 +136,7 @@ class TestSalarioPorHora(Tela):
         self.assertEqual(self.pg.inner_text(".folha-cab"), "Editar horas")
         self.digitar("#hf-horas", "8")
         self.clicar('[data-a="horas-salvar"]:not([data-mais])')
-        self.assertEqual(self.js("T.S.d.horas.find(x => x.data === '2026-11-02').horas"), 8)
+        self.assertEqual(self.js("T.S.d.horas.find(x => x.data === '2026-11-03').horas"), 8)
         self.clicar('.hv-lista [data-a="horas-editar"]')
         self.clicar('.folha-pe [data-a="horas-apagar"]')
         self.assertEqual(self.js("T.S.d.horas.map(x => x.data)"), ["2026-10-31"])

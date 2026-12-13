@@ -2040,6 +2040,9 @@ input[readonly] { opacity: .8; }
 .filtros-corpo > .chips, .filtros-corpo > .inv-filtros { margin: 0; }
 /* 1.110.0 (o PADROES.md, «Busca rápida»): o campo no alto das Configurações e da Memória da IA */
 .busca-rapida .icbtn.mini[hidden], .busca-nada[hidden], .mais-painel > section.card[hidden], .mem-lista > .senha-l[hidden] { display: none !important; }
+/* 1.165.1: as linhas e os grupos que a busca de uma tela do Mais esconde (o LINHAS_BUSCA e os grupos do buscaNasLinhas); o
+   display: flex de cada uma passava por cima do hidden, e a linha que não casava continuava na tela */
+.mais-painel :is(.banco-row, .ben-row, .idx-row, .ass-row, .op, .bens-tx, .chip, .linha-sw, .ben-grupo, .op-grupo, .chips, .recolhido)[hidden] { display: none !important; }
 .mem-salvar + .busca-rapida { margin: 14px 0 0; }
 .busca-nada { margin: 0 0 14px; }
 /* 1.110.0: «Salvar as mudanças?», por cima da janela */
@@ -2356,4 +2359,29 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .g-pares .opts > li > .btn { margin-left: auto; }
   /* o mosaico mede logo depois de mudar a grade: sem transição (a medida pegaria as margens de antes) */
   .g-mosaico, .g-mosaico > * { transition: none !important; }
+}
+/* 1.165.1 (o dono, com os prints do computador: Mais › Bancos «em telas grandes deixar em duas colunas»; os Fixos «mesma
+   coisa aqui»; «a aba de beneficios também»): no Bancos, nos Fixos e nos Benefícios, os cartões em linhas de dois, como as
+   Configurações: os dois de uma linha com a altura do maior, um fechado só com o título; o que fica sozinho na linha (o
+   último de um número ímpar, ou o que a busca deixou) usa a largura toda. No sozinho, as linhas (os bancos, os fixos) e os
+   grupos dos Benefícios vão em duas colunas, com a linha fina em pé entre elas; no de meia largura, numa coluna só. No
+   celular, nada muda. Só CSS: a busca esconde com o hidden, e o «of :not([hidden])» conta só o que aparece. */
+@media (min-width: 1000px) {
+  .mais-painel.g-duas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; align-content: start; }
+  .g-duas > .card { margin: 0; min-width: 0; }
+  .g-duas .ben-lote > .btns-2 { grid-template-columns: repeat(2, minmax(0, 280px)); }  /* no de meia largura, dividem a linha */
+  .g-duas > .card.fechada { align-self: start; }
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])) { grid-column: 1 / -1; }
+  /* o sozinho com duas linhas ou mais (ou dois grupos): a lista em duas colunas */
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(.fechada):has(> .banco-row:not([hidden]) ~ .banco-row:not([hidden]), > .ben-grupo:not([hidden]) ~ .ben-grupo:not([hidden])) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0; align-content: start; }
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(.fechada):has(> .banco-row:not([hidden]) ~ .banco-row:not([hidden]), > .ben-grupo:not([hidden]) ~ .ben-grupo:not([hidden])) > :not(.banco-row, .ben-grupo) { grid-column: 1 / -1; }
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(.fechada):has(> .banco-row:not([hidden]) ~ .banco-row:not([hidden]), > .ben-grupo:not([hidden]) ~ .ben-grupo:not([hidden])) > .ben-grupo { margin-top: 0; padding-top: 14px; min-width: 0; }
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(.fechada):has(> .banco-row:not([hidden]) ~ .banco-row:not([hidden]), > .ben-grupo:not([hidden]) ~ .ben-grupo:not([hidden])) > .banco-row:nth-child(odd of .banco-row:not([hidden])),
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(.fechada):has(> .banco-row:not([hidden]) ~ .banco-row:not([hidden]), > .ben-grupo:not([hidden]) ~ .ben-grupo:not([hidden])) > .ben-grupo:nth-child(odd of .ben-grupo:not([hidden])) { padding-right: 16px; box-shadow: inset -1px 0 var(--line); }
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(.fechada):has(> .banco-row:not([hidden]) ~ .banco-row:not([hidden]), > .ben-grupo:not([hidden]) ~ .ben-grupo:not([hidden])) > .banco-row:nth-child(even of .banco-row:not([hidden])),
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(.fechada):has(> .banco-row:not([hidden]) ~ .banco-row:not([hidden]), > .ben-grupo:not([hidden]) ~ .ben-grupo:not([hidden])) > .ben-grupo:nth-child(even of .ben-grupo:not([hidden])) { padding-left: 16px; }
+  /* a última linha de cada coluna sem o traço embaixo; a que sobra sozinha na esquerda, sem a linha em pé */
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(.fechada):has(> .banco-row:not([hidden]) ~ .banco-row:not([hidden]), > .ben-grupo:not([hidden]) ~ .ben-grupo:not([hidden])) > .banco-row:nth-child(odd of .banco-row:not([hidden])):nth-last-child(2 of .banco-row:not([hidden])) { border-bottom: 0; }
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(.fechada):has(> .banco-row:not([hidden]) ~ .banco-row:not([hidden]), > .ben-grupo:not([hidden]) ~ .ben-grupo:not([hidden])) > .banco-row:nth-child(odd of .banco-row:not([hidden])):nth-last-child(1 of .banco-row:not([hidden])),
+  .g-duas > .card:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])):not(.fechada):has(> .banco-row:not([hidden]) ~ .banco-row:not([hidden]), > .ben-grupo:not([hidden]) ~ .ben-grupo:not([hidden])) > .ben-grupo:nth-child(odd of .ben-grupo:not([hidden])):nth-last-child(1 of .ben-grupo:not([hidden])) { box-shadow: none; }
 }

@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.165.1
+
+- **Salário por hora**: os feriados nacionais não contam como dia útil. A média por dia e a previsão do mês usam só os dias úteis de verdade: dezembro de 2026 tem 22, sem o Natal. Horas lançadas num feriado entram nas horas do mês, como as do fim de semana.
+- **Investimentos**: o valor de hoje, corrigido pela taxa (base 252), também conta os dias úteis sem os feriados.
+- **No computador**: **Mais › Bancos**, **Fixos** e **Benefícios** em duas colunas. Os cartões ficam lado a lado, os dois de uma linha com a mesma altura (os **Recebimentos** ao lado dos **Gastos**); um fechado fica só com o título. O que sobra sozinho na linha usa a largura toda, e a lista dele (os bancos, os fixos, os grupos de benefícios) vai em duas colunas, com uma linha fina entre elas. No celular, nada muda.
+- A busca do **Bancos**, dos **Fixos** e dos **Benefícios** esconde as linhas que não têm o que você escreveu (antes, só os cartões sem nada sumiam).
+
 ## 1.165.0
 
 - **Feriados**: a conta fixa que cai num feriado nacional segue a mesma regra do fim de semana. **Se cair no fim de semana ou feriado** tem **No mesmo dia**, **No dia útil seguinte** e **No dia útil anterior**: a conta do dia 21 de abril (Tiradentes) vai para o dia 22, ou para o dia 20.

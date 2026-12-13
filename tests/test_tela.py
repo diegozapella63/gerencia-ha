@@ -12,6 +12,7 @@ from datetime import date
 from tests.base import INDICES
 from tests.tela_base import Tela, base, BANCOS, HOJE
 import calc
+import horas
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -46,10 +47,39 @@ class TestIgualAoServidor(Tela):
 
     def test_dias_uteis(self):
         pares = [("2026-11-02", "2026-11-06"), ("2026-11-06", "2026-11-09"), ("2026-11-07", "2026-11-08"), ("2025-01-06", "2025-12-24"),
-                 ("2024-02-28", "2024-03-04"), ("2026-11-02", "2026-11-02"), ("2026-11-09", "2026-11-02"), ("2020-01-01", "2026-11-02")]
+                 ("2024-02-28", "2024-03-04"), ("2026-11-02", "2026-11-02"), ("2026-11-09", "2026-11-02"), ("2020-01-01", "2026-11-02"),
+                 ("2025-01-06", "2026-01-06"), ("2026-12-24", "2026-12-28"), ("2026-12-31", "2027-01-04"), ("2026-11-13", "2026-11-16"),
+                 ("2026-02-13", "2026-02-18"), ("2029-12-31", "2031-01-02")]
         for a, b in pares:
             with self.subTest(a=a, b=b):
                 self.assertEqual(self.js("T.diasUteis(T.pData(a[0]), T.pData(a[1]))", [a, b]), calc.dias_uteis(calc.parse_data(a), calc.parse_data(b)))
+
+    def test_dias_uteis_com_os_da_brasilapi(self):
+        """1.165.0: o ano que veio da BrasilAPI vale inteiro nos dois lados (o 24/12 inventado sai, o Natal fica)."""
+        f = {"2026-12-24": "Feriado inventado"}
+        self.js("T.definirFeriados({'2026': a})", f)
+        self.addCleanup(self.js, "T.definirFeriados(null)")
+        calc.FERIADOS = {2026: f}
+        self.addCleanup(setattr, calc, "FERIADOS", {})
+        for a, b, n in (("2026-12-23", "2026-12-28", 2), ("2026-11-01", "2026-11-30", 21), ("2026-12-30", "2027-01-04", 2)):
+            with self.subTest(a=a, b=b):
+                self.assertEqual(calc.dias_uteis(calc.parse_data(a), calc.parse_data(b)), n)
+                self.assertEqual(self.js("T.diasUteis(T.pData(a[0]), T.pData(a[1]))", [a, b]), n)
+
+    def test_horas_do_mes(self):
+        """1.165.0: os dias úteis do Salário por hora sem os feriados (02/11/2026 é Finados, 20/11 a Consciência negra e 25/12
+        o Natal), a mesma conta do horas.mes_de."""
+        lances = [("2026-11-02", 4), ("2026-11-03", 8), ("2026-11-20", 6), ("2026-12-24", 7), ("2026-12-25", 3), ("2026-12-28", 8)]
+        d = base(ajustes={"corrigir": True, "hora_on": True, "hora_valor": 50, "hora_mes": 200},
+                 horas=[{"id": f"h{i}", "data": s, "horas": h} for i, (s, h) in enumerate(lances)])
+        self.usar(d)
+        chaves = ("mes", "horas", "uteis", "uteis_mes", "media", "previsao", "fonte")
+        for dia in ("2026-11-02", "2026-11-03", "2026-11-20", "2026-11-23", "2026-12-25", "2026-12-28"):
+            with self.subTest(dia=dia):
+                js = self.js("(e => Object.fromEntries(a[1].map(k => [k, e[k]])))(T.estadoHoras(T.S.d, T.pData(a[0])))", [dia, chaves])
+                py = horas.mes_de(d, calc.parse_data(dia))
+                self.assertEqual(js, {k: py[k] for k in chaves})
+        self.assertEqual(self.js("[T.estadoHoras(T.S.d, T.pData('2026-11-02')).uteis, T.estadoHoras(T.S.d, T.pData('2026-11-02')).uteis_mes]"), [0, 19])
 
     def test_valor_de_hoje(self):
         for corrigir in (True, False):
