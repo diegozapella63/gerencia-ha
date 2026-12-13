@@ -49,7 +49,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.161.1"
+VERSAO = "1.162.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -1187,8 +1187,10 @@ def gerar_relatorio_pdf(d, quem="todos", inventario=None, detalhar=False, usuari
             if colunas:
                 cabeca_tabela(colunas)
 
-    def titulo_secao(t, valor=None):
-        doc.texto(M, y[0], t, 12.5, True, TXT)
+    def titulo_secao(t, valor=None, ic="trend"):
+        # 1.162.0: o ícone da seção, como na tela (o icone_secao), num quadrado na cor do app
+        doc.icone_quadro(M, y[0] - 13, 18, ICONES_REL.get(ic, ICONES_REL["trend"]), COR, tom(0.14))
+        doc.texto(M + 25, y[0], t, 12.5, True, TXT)
         if valor is not None:
             doc.texto(DIR, y[0], calc.fmt_brl(valor), 12.5, True, TXT, "direita")
         y[0] += 6
@@ -1204,19 +1206,21 @@ def gerar_relatorio_pdf(d, quem="todos", inventario=None, detalhar=False, usuari
     for k, (n, v) in enumerate(r["resumo"]):
         x = M + k * (larg + 10)
         if k == 0:  # o primeiro (o patrimônio) em destaque, na cor do app
-            doc.retangulo(x, y[0], larg, 50, borda=tom(0.45), fundo=tom(0.12), raio=8)
+            doc.retangulo(x, y[0], larg, 62, borda=tom(0.45), fundo=tom(0.12), raio=8)
         else:
-            doc.retangulo(x, y[0], larg, 50, borda=LIN, raio=8)
-        doc.texto(x + 12, y[0] + 18, n, 8.5, False, MUT)
-        doc.texto(x + 12, y[0] + 38, pdf.cortar(calc.fmt_brl(v), larg - 24, 15, True), 15, True, TXT)
-    y[0] += 76
+            doc.retangulo(x, y[0], larg, 62, borda=LIN, raio=8)
+        # 1.162.0: o ícone da tela (o IC_RESUMO) num quadrado na cor do app, o nome ao lado
+        doc.icone_quadro(x + 12, y[0] + 9, 17, ICONES_REL[IC_RESUMO.get(n, "trend")], COR, tom(0.24 if k == 0 else 0.14))
+        doc.texto(x + 35, y[0] + 21, pdf.cortar(n, larg - 47, 8.5), 8.5, False, MUT)
+        doc.texto(x + 12, y[0] + 49, pdf.cortar(calc.fmt_brl(v), larg - 24, 15, True), 15, True, TXT)
+    y[0] += 88
     if r["aviso"]:
         doc.texto(M, y[0] - 8, r["aviso"], 9, False, MUT)
         y[0] += 14
 
     for s in r["secoes"]:
         cabe(80)
-        titulo_secao(s["titulo"])
+        titulo_secao(s["titulo"], ic=icone_secao(s["titulo"]))
         cabeca_tabela(s["colunas"])
         for k, l in enumerate(s["linhas"]):
             cabe(26 + (24 if k == len(s["linhas"]) - 1 else 0), s["titulo"], s["colunas"])  # o último vai junto com o total
@@ -1240,7 +1244,7 @@ def gerar_relatorio_pdf(d, quem="todos", inventario=None, detalhar=False, usuari
 
     if r["bancos"]:
         cabe(80)
-        titulo_secao("Por banco", r["total"])
+        titulo_secao("Por banco", r["total"], "bank")
         BX, BW = M + 180, W - 180 - 170  # a barra da parte de cada banco
         for n, v, p in r["bancos"]:
             cabe(24, "Por banco")
@@ -1647,17 +1651,20 @@ def gerar_relatorio_ob_pdf(d, mostrar="tudo", insumos=None):
         for k, (n, v) in enumerate(linha):
             x = M + k * (larg + 10)
             if i == 0 and k == 0:
-                doc.retangulo(x, y[0], larg, 50, borda=tom(0.45), fundo=tom(0.12), raio=8)
+                doc.retangulo(x, y[0], larg, 62, borda=tom(0.45), fundo=tom(0.12), raio=8)
             else:
-                doc.retangulo(x, y[0], larg, 50, borda=LIN, raio=8)
-            doc.texto(x + 12, y[0] + 18, pdf.cortar(n, larg - 24, 8.5), 8.5, False, MUT)
-            doc.texto(x + 12, y[0] + 38, pdf.cortar(v, larg - 24, 15, True), 15, True, TXT)
-        y[0] += 62
+                doc.retangulo(x, y[0], larg, 62, borda=LIN, raio=8)
+            # 1.162.0: o ícone da tela (o IC_RESUMO) num quadrado na cor do app, o nome ao lado
+            doc.icone_quadro(x + 12, y[0] + 9, 17, ICONES_REL[IC_RESUMO.get(n, "trend")], COR, tom(0.24 if i == 0 and k == 0 else 0.14))
+            doc.texto(x + 35, y[0] + 21, pdf.cortar(n, larg - 47, 8.5), 8.5, False, MUT)
+            doc.texto(x + 12, y[0] + 49, pdf.cortar(v, larg - 24, 15, True), 15, True, TXT)
+        y[0] += 74
     y[0] += 14
 
     for s in r["secoes"]:
         cabe(80)
-        doc.texto(M, y[0], s["titulo"], 12.5, True, TXT)
+        doc.icone_quadro(M, y[0] - 13, 18, ICONES_REL.get(s["ic"], ICONES_REL["trend"]), COR, tom(0.14))  # 1.162.0: o da tela
+        doc.texto(M + 25, y[0], s["titulo"], 12.5, True, TXT)
         doc.texto(DIR, y[0], s["total"], 12.5, True, TXT, "direita")
         y[0] += 6
         doc.linha(M, y[0], DIR, y[0], COR, 1.6)

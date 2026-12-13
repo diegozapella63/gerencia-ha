@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.162.0
+
+- **Ícones nos PDFs dos relatórios**, como na tela: no de patrimônio e no de benefícios e oportunidades, cada número do resumo e cada seção têm o ícone num quadrado na cor do app.
+
 ## 1.161.1
 
 - **Benefícios**: no celular estreito, o **Os que faltam** e o **Escolher quais** ficam numa linha só, com a altura dos outros botões.
