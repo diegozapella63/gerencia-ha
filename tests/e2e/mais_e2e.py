@@ -21,7 +21,7 @@ ABAS = {
     'Integrações': ['Contas no CronologIA', 'Bens no InventarIA', 'CorrerIA', 'IA', 'Memória da IA', 'Falar', 'Uso da IA', 'Faturas por e-mail', 'Senhas dos PDFs', 'Conta de luz', 'Salário por hora', 'Cotações da B3', 'Sensores no Home Assistant'],
     'Dados': ['Exportar', 'Backup na pasta share', 'Importar', 'Versões anteriores', 'Onde ficam os dados', 'Começar do zero'],
     'Aparência': ['Tema', 'Cor do app'],
-    'Opções': ['Agora', 'Dicas de economia', 'Fluxo de caixa', 'Investimentos', 'Oportunidades'],
+    'Opções': ['Agora', 'Dicas de economia', 'Fluxo de caixa', 'Investimentos', 'Oportunidades', 'Benefícios'],  # 1.164.0: o Procurar sozinho
 }
 def cheia(pg, nome):
     h=pg.evaluate('document.documentElement.scrollHeight')

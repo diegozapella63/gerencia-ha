@@ -1491,7 +1491,8 @@ class TestOpcoes(TelaSistema):
         self.abrir(self.casa(), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})
         self.assertEqual(self.textos("#app .mais-painel .linha-sw b"), ["Dicas de economia", "Conferir sozinho", "Avisar no celular",
                                                                       "Prever o dia a dia", "O mês fecha", "Corrigir valores pelo rendimento",
-                                                                      "Atualizar sozinho", "Avisar no celular"])  # 1.150.0: O mês fecha; 1.151.0: o Salário por hora em Integrações
+                                                                      "Atualizar sozinho", "Avisar no celular", "Procurar sozinho"])
+        # 1.150.0: O mês fecha; 1.151.0: o Salário por hora em Integrações; 1.164.0: o Procurar sozinho dos benefícios (com a IA)
         self.assertEqual(self.textos_opcoes(), [
             "Na Agora, planos anuais mais baratos e categorias acima da média.",
             "Uma assinatura nova é conferida logo, sem esperar o Conferir agora.",
@@ -1500,9 +1501,15 @@ class TestOpcoes(TelaSistema):
             "O Caixa, o Fluxo e o Fim do mês contam o mês até esse dia.",
             "Estima o valor de hoje desde o último informado. Renda variável não muda.",
             "Busca os índices (CDI, Selic, IPCA e TR) no Banco Central a cada 12 horas.",  # 1.127.1: nas Opções
-            "As oportunidades que passam, no horário."])
+            "As oportunidades que passam, no horário.",
+            "Procura de tempos em tempos e avisa no celular do que for novo."])  # 1.164.0: desligado de início
         self.assertEqual(self.js("[...document.querySelectorAll('#app .mais-painel .sw')].map(b => b.getAttribute('aria-checked'))"),
-                         ["true", "true", "false", "true", "true", "false", "false"])
+                         ["true", "true", "false", "true", "true", "false", "false", "false"])
+        # 1.164.0: ligado, diz a cada quantos dias procura e mostra o Horário, o A cada e Quem recebe
+        self.chave("ben_auto")
+        self.assertIs(self.dados()["ajustes"]["ben_auto"], True)
+        self.pg.wait_for_selector("#op-ben [data-ben-hora]")
+        self.assertEqual(_limpo(self.texto("#op-ben .linha-sw span")), "A cada 30 dias, no horário, e avisa quem recebe do que for novo.")
 
     def test_com_a_ia_desligada_as_dicas_explicam_que_planos_anuais_precisam_dela(self):
         self.abrir(self.casa(ia=False), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})
