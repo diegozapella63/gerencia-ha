@@ -201,6 +201,26 @@ class TestAltoMesmaAltura(_TelaInvest):
         self.assertEqual(len(set(larg)), 1, larg)
 
 
+class TestPares1163(_TelaInvest):
+    """1.163.1 (o dono, com as Opções no computador: "no gerencia os cards estão com espaçamentos ridículos")."""
+    LARGURA = 1600
+    ALTURA = 900
+
+    def test_cartoes_fechados_sem_vao_a_mais(self):
+        self.abrir(base(bancos=BANCOS, investimentos=INVS))
+        self.clicar('#lado .side-link[data-v="mais"]')
+        self.clicar('#app [data-a="mais-tela"][data-v="config"]')
+        self.clicar('#app .mais-abas [data-v="opcoes"]')
+        self.clicar('#app .busca-linha .dobrar-tudo')  # Fechar tudo
+        vaos = self.js("""(() => { const c = [...document.querySelectorAll('#app .mais-painel.g-pares > section.card')].filter(x => x.offsetParent);
+          const r = c.map(x => x.getBoundingClientRect()); const v = [];
+          for (let i = 2; i < r.length; i += 2) v.push(Math.round(r[i].top - r[i - 2].bottom));
+          return [c.every(x => x.classList.contains('fechada')), v]; })()""")
+        self.assertTrue(vaos[0], "todos fechados")
+        self.assertGreaterEqual(len(vaos[1]), 1)
+        self.assertEqual(set(vaos[1]), {18}, "18 px entre as linhas, como entre os outros blocos")
+
+
 class TestOlhoEIR(_TelaInvest):
     """1.127.1 (o dono: "esse olho ali coloca na cor do tema e coloca o label"; o Descontar imposto de renda: "colocar na parte dos filtros")."""
     LARGURA = 1400

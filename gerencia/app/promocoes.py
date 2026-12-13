@@ -183,19 +183,26 @@ def trechos(texto):
     return assinaturas.trechos_preco(texto, limite=12000, margem=200, padrao=_PRECO_BR)
 
 
+# a regra da leitura: mudou, toda página é lida de novo uma vez (1.163.1: o preço de vários meses; uma página que
+# tinha ficado em «Sem como conferir» seria pulada pela mesma marca)
+LEITURA = "1.163.1"
+
+
 def assinatura_trechos(t):
-    return hashlib.sha1(assinaturas.para_comparar(t).encode()).hexdigest()[:16]
+    return hashlib.sha1((LEITURA + "\n" + assinaturas.para_comparar(t)).encode()).hexdigest()[:16]
 
 
 PROMPT = """Você lê a página oficial de {nome} ({url}). Abaixo estão os trechos da página com preços em reais.
 Responda só com JSON válido, sem texto antes ou depois:
-{{"planos": [{{"plano": "nome do plano", "mensal": 29.9, "trecho": "..."}}],
+{{"planos": [{{"plano": "nome do plano", "mensal": 29.9, "total": 0, "meses": 1, "trecho": "..."}}],
  "promocoes": [{{"plano": "nome do plano", "preco": 9.9, "total": 0, "meses": 3, "depois": 29.9, "ate": "AAAA-MM-DD",
    "quem": "para quem vale, curto", "trecho": "..."}}]}}
 Regras:
-- planos: o preço de sempre de cada plano pago mês a mês (o número escrito; não calcule).
+- planos: o preço de sempre de cada plano (o número escrito; não calcule): "mensal" é o preço por mês; o plano que a
+  página só vende por vários meses (R$ 90,00 / 3 meses, R$ 200,00 / ano) vem com "mensal": 0, o preço em "total" e os
+  meses em "meses" (o anual, 12). Cada período é um plano.
 - promocoes: só preços promocionais por tempo limitado: os primeiros meses mais baratos, um desconto até uma data, Black
-  Friday. O plano anual ou semestral de sempre não é promoção, nem teste grátis.
+  Friday. O plano anual ou semestral de sempre fica em planos, nem teste grátis é promoção.
 - preco: o preço por mês na promoção, como está escrito; se a página só escrever o total, deixe 0 e ponha o total em "total".
 - meses: por quantos meses vale o preço (0 se não disser); depois: o preço depois da promoção, se escrito (senão 0);
   ate: até quando dá para assinar, se escrito (senão ""); quem: novos assinantes, quem volta... se escrito (senão "").
@@ -317,8 +324,9 @@ def conferir_de_fora(lido, paginas, serv):
         if fonte_oficial(serv, final):
             return {k: v for k, v in x.items() if k not in ("onde", "fonte")}
         return x
-    planos = [y for y in (vale(x, x["mensal"]) for x in lido["planos"]) if y]
-    promos = [y for y in (vale(x, x["preco"]) for x in lido["promocoes"]) if y]
+    # 1.163.1: o plano de vários meses é conferido pelo total escrito (R$ 200,00 / ano), não pelo preço por mês
+    planos = [y for y in (vale(x, x.get("total") or x["mensal"]) for x in lido["planos"]) if y]
+    promos = [y for y in (vale(x, x.get("total") if x.get("periodo") else x["preco"]) for x in lido["promocoes"]) if y]
     return {"planos": planos, "promocoes": promos}, fora
 
 
@@ -408,6 +416,13 @@ def _data_escrita(d, perto):
 
 
 _RS_VALOR = re.compile(r"R\$\s?(\d[\d.,]*\d|\d)")
+# 1.163.1 (o dono, com a página de uma assinatura de jogos com o plano de 3 meses e o anual «economize 44%» e o app
+# dizendo «Sem como conferir»: "Não faz sentido dizer que não tem como conferir, pois eu digitando na IA ele me trouxe
+# que os 200 reais por ano está 44% off"): o preço de vários meses (R$ 200,00 / ano, R$ 90,00 por 3 meses) e o desconto
+# que a página escreve junto (economize 44%, -44%, 44% off)
+_PERIODO = re.compile(r"^\s*(?:/|por|a cada|no|ao|cada)?\s*(?:(\d{1,2})\s*mes(?:es)?\b|(ano|anual)|(semestre|semestral)|"
+                      r"(trimestre|trimestral)|(mes|mensal)\b)")
+_PCT = re.compile(r"(?:econom\w*|desconto|poupe|salve|ganhe)\D{0,25}?(\d{1,2}) ?%|(?:^|[\s(])-\s?(\d{1,2}) ?%|(\d{1,2}) ?% ?(?:off|de desconto|a menos|mais barato)")
 
 
 
@@ -434,6 +449,40 @@ def _trecho_preco(valor, texto):
     return achados[0] if achados else ""
 
 
+def periodos(texto):
+    """Os preços em reais da página escritos com o período logo depois: [(valor, meses, linha)]."""
+    out = []
+    for ln in str(texto or "").splitlines():
+        for m in _RS_VALOR.finditer(ln):
+            p = _PERIODO.match(assinaturas.normal(ln[m.end():m.end() + 30]))
+            if not p:
+                continue
+            meses = int(p.group(1)) if p.group(1) else 12 if p.group(2) else 6 if p.group(3) else 3 if p.group(4) else 1
+            nums = sorted(assinaturas.numeros(m.group(1)))
+            if nums and 1 <= meses <= 36:
+                out.append((nums[-1], meses, _linha(ln, 200)))
+    return out
+
+
+def _pct_perto(linha, texto):
+    """O desconto escrito na linha do preço ou na de cima (economize 44%): o número, ou 0."""
+    m = _PCT.search(calc._sem_acento(_perto(assinaturas.para_comparar(linha), texto)).lower())
+    return int(next(g for g in m.groups() if g)) if m else 0
+
+
+def _plano_periodo(mensal, total, meses, pers):
+    """O plano de vários meses que a página confirma: o total escrito com o período (os meses da IA, se ela disse), ou o
+    preço por mês que a IA calculou vezes os meses de um preço da página. Devolve (total, meses, linha) ou None."""
+    for v, m, ln in pers:
+        if m < 2:
+            continue
+        if total > 0 and abs(v - total) < 0.006 and (not meses or meses == m):
+            return v, m, ln
+        if total <= 0 and mensal > 0 and abs(v - mensal * m) <= 0.01 * m:
+            return v, m, ln
+    return None
+
+
 def limpar(parsed, texto, hoje=None, antes=None):
     """Fica só com o que a página confirma. antes: {plano normalizado: preço de sempre} de uma leitura anterior (a
     página da promoção às vezes não mostra o preço de sempre). Devolve ({planos, promocoes}, recusados)."""
@@ -441,19 +490,26 @@ def limpar(parsed, texto, hoje=None, antes=None):
     p = parsed if isinstance(parsed, dict) else {}
     cmp = assinaturas.para_comparar(texto)
     recusados = 0
-    planos = []
+    planos, pers = [], periodos(texto)
     for x in (p.get("planos") if isinstance(p.get("planos"), list) else [])[:16]:
         if not isinstance(x, dict):
             continue
         v = round(calc.num_br(x.get("mensal")), 2)
-        if v <= 0:
+        total, meses = round(calc.num_br(x.get("total")), 2), int(calc.num_br(x.get("meses")))
+        if v <= 0 and total <= 0:
             continue
-        if not assinaturas.confere(str(x.get("trecho") or ""), v, cmp) and not _trecho_preco(v, texto):
-            recusados += 1
-            continue
+        extra = {}
+        if v <= 0 or meses >= 2 or (not assinaturas.confere(str(x.get("trecho") or ""), v, cmp) and not _trecho_preco(v, texto)):
+            achou = _plano_periodo(v, total, meses, pers)
+            if not achou:
+                recusados += 1
+                continue
+            total, meses, ln = achou
+            v = round(total / meses, 2)
+            extra = {"total": total, "meses": meses, "pct": _pct_perto(ln, texto), "trecho": ln[:160]}
         nome = _linha(x.get("plano"), 50) or "Plano"
         if all(assinaturas.normal(nome) != assinaturas.normal(y["plano"]) for y in planos):
-            planos.append({"plano": nome, "mensal": v})
+            planos.append({"plano": nome, "mensal": v, **extra})
     ref = dict(antes or {})
     ref.update({assinaturas.normal(y["plano"]): y["mensal"] for y in planos})
     promos, vistos = [], set()
@@ -501,6 +557,19 @@ def limpar(parsed, texto, hoje=None, antes=None):
         vistos.add(chave)
         promos.append({"plano": plano, "preco": preco, "meses": meses, "normal": round(normal, 2), "ate": ate.isoformat() if ate else "",
                        "quem": quem, "trecho": trecho[:160], **({"total": por_total} if por_total else {})})
+    # 1.163.1: o plano de vários meses com o desconto escrito na página (economize 44%) também entra, com o preço por
+    # mês, o total e o desconto; o de sempre dele é o do plano mais curto. Sem o desconto escrito, fica só nos planos.
+    curto = min(planos, key=lambda y: y.get("meses") or 1, default=None)
+    for y in planos:
+        if not y.get("pct") or (y.get("meses") or 1) < 2 or y is curto:
+            continue
+        normal = curto["mensal"]
+        chave = (assinaturas.normal(y["plano"]), y["mensal"], y["meses"])
+        if y["mensal"] > normal * BARATA or chave in vistos:
+            continue
+        vistos.add(chave)
+        promos.append({"plano": y["plano"], "preco": y["mensal"], "meses": y["meses"], "normal": normal, "ate": "", "quem": "",
+                       "trecho": y["trecho"], "total": y["total"], "pct": y["pct"], "periodo": True})
     return {"planos": planos, "promocoes": sorted(promos, key=lambda y: y["preco"])}, recusados
 
 
@@ -515,7 +584,11 @@ def valendo(lida, hoje=None):
 
 
 def linha(nome, x):
-    """ "HBO Max: R$ 9,90 por mês por 3 meses (depois R$ 29,90)"."""
+    """ "HBO Max: R$ 9,90 por mês por 3 meses (depois R$ 29,90)"; o plano de vários meses com o desconto: "Nuvem Jogos:
+    R$ 11,67 por mês no plano de 12 meses (R$ 140,00), 30% a menos"."""
+    if x.get("periodo"):
+        t = f"{nome}: {calc.fmt_brl(x['preco'])} por mês no plano de {x['meses']} meses ({calc.fmt_brl(x.get('total') or 0)})"
+        return t + (f", {x['pct']}% a menos" if x.get("pct") else "") + (f", em {x['onde']}" if x.get("onde") else "")
     t = f"{nome}: {calc.fmt_brl(x['preco'])} por mês"
     if x.get("meses"):
         t += f" por {x['meses']} {'mês' if x['meses'] == 1 else 'meses'}"

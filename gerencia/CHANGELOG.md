@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.163.1
+
+- **Assinaturas em promoção**: a página que vende só por vários meses (R$ 90,00 a cada 3 meses, R$ 200,00 por ano) é conferida. Antes, o app não achava o preço por mês escrito e a assinatura ficava em **Sem como conferir**.
+- O plano anual com o desconto escrito na página («economize 44%») entra nas promoções: o preço por mês, o total do plano e quanto sai a menos que o plano mais curto. Sem o desconto escrito, o anual fica só como plano.
+- Toda página é lida de novo na próxima conferência, com a regra nova.
+- **Configurações › Opções** no computador: os cartões fechados ficam um embaixo do outro, sem o vão enorme entre as linhas.
+- **Fixos**: saiu a frase de cima do primeiro cartão.
+
 ## 1.163.0
 
 - **Adicionar e abrir outro** em toda janela que cria: Nova categoria, Novo banco, Nova oportunidade, Novo benefício (também as milhas), Lançar horas e Nova senha (dos PDFs), além do lançamento e do investimento. Ele grava e deixa a janela aberta, limpa, com o que costuma se repetir: o tipo da categoria, as pessoas do banco, o tipo e a conta da oportunidade e do benefício, o dia das horas.

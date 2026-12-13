@@ -177,6 +177,67 @@ class TestLimpar(unittest.TestCase):
                                            "trecho": TEXTO.splitlines()[4][:160]}])
 
 
+# 1.163.1: uma assinatura de jogos inventada, vendida só por vários meses, com o anual «economize» escrito
+TEXTO_PERIODO = """Nuvem Jogos
+R$ 60,00 / 3 meses
+Ou assine anualmente e economize 30%
+R$ 140,00 / ano
+Jogue os títulos da coleção."""
+
+
+class TestPeriodo1163(unittest.TestCase):
+    """1.163.1 (o dono, com a página de uma assinatura de jogos e o app dizendo «Sem como conferir»: "Não faz sentido dizer
+    que não tem como conferir, pois eu digitando na IA ele me trouxe que os 200 reais por ano está 44% off")."""
+
+    def test_os_precos_com_o_periodo(self):
+        self.assertEqual(P.periodos(TEXTO_PERIODO), [(60.0, 3, "R$ 60,00 / 3 meses"), (140.0, 12, "R$ 140,00 / ano")])
+        self.assertEqual(P.periodos("R$ 99,90 por 6 meses\nR$ 19,90/mês\nR$ 50,00 no semestre\nR$ 5,00 hoje"),
+                         [(99.9, 6, "R$ 99,90 por 6 meses"), (19.9, 1, "R$ 19,90/mês"), (50.0, 6, "R$ 50,00 no semestre")])
+
+    def test_o_preco_por_mes_que_a_ia_calculou(self):
+        lido, rec = P.limpar({"planos": [{"plano": "Nuvem Jogos", "mensal": 20, "trecho": "R$ 20,00 por mês"}]}, TEXTO_PERIODO, HOJE)
+        self.assertEqual(rec, 0, "o preço de 3 meses está na página")
+        self.assertEqual(lido["planos"], [{"plano": "Nuvem Jogos", "mensal": 20.0, "total": 60.0, "meses": 3, "pct": 0, "trecho": "R$ 60,00 / 3 meses"}])
+        self.assertEqual(lido["promocoes"], [])
+
+    def test_o_anual_com_o_desconto_escrito(self):
+        ia = {"planos": [{"plano": "Nuvem Jogos", "mensal": 0, "total": 60, "meses": 3, "trecho": "x"},
+                         {"plano": "Nuvem Jogos anual", "mensal": 0, "total": 140, "meses": 12, "trecho": "x"}]}
+        lido, rec = P.limpar(ia, TEXTO_PERIODO, HOJE)
+        self.assertEqual(rec, 0)
+        self.assertEqual([(x["plano"], x["mensal"], x["pct"]) for x in lido["planos"]], [("Nuvem Jogos", 20.0, 0), ("Nuvem Jogos anual", 11.67, 30)])
+        self.assertEqual(lido["promocoes"], [{"plano": "Nuvem Jogos anual", "preco": 11.67, "meses": 12, "normal": 20.0, "ate": "", "quem": "",
+                                              "trecho": "R$ 140,00 / ano", "total": 140.0, "pct": 30, "periodo": True}])
+        self.assertEqual(P.linha("Nuvem Jogos", lido["promocoes"][0]),
+                         "Nuvem Jogos: R$ 11,67 por mês no plano de 12 meses (R$ 140,00), 30% a menos")
+        self.assertEqual(P.linha("Nuvem Jogos", dict(lido["promocoes"][0], pct=0, onde="Loja Exemplo")),
+                         "Nuvem Jogos: R$ 11,67 por mês no plano de 12 meses (R$ 140,00), em Loja Exemplo")
+
+    def test_sem_o_desconto_escrito_fica_so_nos_planos(self):
+        texto = TEXTO_PERIODO.replace("Ou assine anualmente e economize 30%", "Ou assine anualmente")
+        ia = {"planos": [{"plano": "Mensal", "mensal": 20, "trecho": "x"}, {"plano": "Anual", "mensal": 11.67, "total": 140, "meses": 12, "trecho": "x"}]}
+        lido, _ = P.limpar(ia, texto, HOJE)
+        self.assertEqual([x["plano"] for x in lido["planos"]], ["Mensal", "Anual"])
+        self.assertEqual(lido["promocoes"], [], "o anual de sempre não é promoção")
+        lido, _ = P.limpar(ia, texto.replace("R$ 140,00", "R$ 230,00"), HOJE)
+        self.assertEqual([x["plano"] for x in lido["planos"]], ["Mensal"], "o total que não está na página sai")
+
+    def test_o_que_nao_confere(self):
+        ia = {"planos": [{"plano": "A", "mensal": 0, "total": 75, "meses": 3, "trecho": "x"},   # outro total
+                         {"plano": "B", "mensal": 0, "total": 60, "meses": 6, "trecho": "x"},   # outros meses
+                         {"plano": "C", "mensal": 25, "trecho": "x"}]}                          # nenhum preço da página é 25 vezes os meses
+        lido, rec = P.limpar(ia, TEXTO_PERIODO, HOJE)
+        self.assertEqual((lido["planos"], rec), ([], 3))
+        mais_caro = TEXTO_PERIODO.replace("R$ 140,00", "R$ 230,00")
+        lido, _ = P.limpar({"planos": [{"plano": "M", "mensal": 0, "total": 60, "meses": 3}, {"plano": "Anual", "mensal": 0, "total": 230, "meses": 12}]}, mais_caro, HOJE)
+        self.assertEqual(lido["promocoes"], [], "o anual que não sai mais barato por mês")
+
+    def test_a_pagina_e_lida_de_novo_com_a_regra_nova(self):
+        import hashlib
+        self.assertNotEqual(P.assinatura_trechos("a"), hashlib.sha1(b"a").hexdigest()[:16])
+        self.assertIn(P.LEITURA, ("1.163.1",))
+
+
 class AvisosFalso:
     def __init__(self):
         self.enviados = []

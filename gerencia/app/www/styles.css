@@ -2336,7 +2336,9 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   /* 1.160.1 (o dono: "deixar os cards sempre alinhados igual fizemos no ronda… eles sempre 'encerram' junto"): as
      Configurações em linhas de dois, como as Rondas do CorrerIA: os dois de uma linha com a altura do maior; um fechado
      fica só com o título; um sozinho (a busca) na largura toda */
-  .g-pares { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
+  /* 1.163.1 (o dono, com as Opções no computador, os cartões fechados com um vão enorme entre as linhas: "no gerencia os
+     cards estão com espaçamentos ridículos"): a aba tem a altura mínima da tela, e a grade esticava as linhas até ela */
+  .g-pares { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; align-content: start; }
   .g-pares > * { margin: 0; }
   .g-pares > .card.fechada { align-self: start; }
   .g-pares.mos-um > * { grid-column: 1 / -1; }

@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.163.0';
+const VERSAO = '1.163.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -5318,7 +5318,7 @@ function cardFixos() {
   if (anuais.length) cartoes.push(['fixos-ano', 'calendar', 'Uma vez por ano', '', anuais]);
   if (!cartoes.length) cartoes.push(['fixos', 'repeat', 'Fixos', '', []]);
   return cartoes.map(([id, i, t, meta, l], k) => `<section class="card" id="${id}">${maisCab(i, t, meta)}
-    ${k === 0 ? maisLead('Entram sozinhos nos próximos meses. Toque para mudar ou parar.') : ''}${l.map(linha).join('')}
+    ${l.map(linha).join('')}
     ${k === cartoes.length - 1 ? recolhido('fixos-encerrados', 'Encerrados', encerrados.length, encerrados.map(linha).join('')) : ''}</section>`).join('');
 }
 function cardIA() {
@@ -6879,7 +6879,9 @@ function carregarPromos(forcar) {
 const promoNova = (x, h = hoje()) => !!x.visto && diasEntre(pData(x.visto), h) < 7;
 const mesesTxt = m => m ? `por ${m} ${m === 1 ? 'mês' : 'meses'}` : '';
 function linhaPromo(x) {
-  const sub = [x.plano, mesesTxt(x.meses), x.quem, x.ate ? 'até ' + fDataC(pData(x.ate)) : '', x.paga ? `você paga ${brl(x.paga)}` : '',
+  // 1.163.1: o plano de vários meses com o desconto escrito na página («no plano de 12 meses · R$ 200,00 · 44% a menos»)
+  const per = x.periodo ? [`no plano de ${x.meses} meses`, x.total ? brl(x.total) : '', x.pct ? `${x.pct}% a menos` : ''] : [mesesTxt(x.meses)];
+  const sub = [x.plano, ...per, x.quem, x.ate ? 'até ' + fDataC(pData(x.ate)) : '', x.paga ? `você paga ${brl(x.paga)}` : '',
     x.onde ? 'em ' + x.onde : x.busca ? 'pela busca da IA' : ''].filter(Boolean).join(' · ');  // 1.70.0: não conferida na página (o site só mostra no navegador); 1.136.0: a de um parceiro diz onde
   return `<div class="ben-row promo-row"><a class="ben-t" href="${esc(x.url)}" target="_blank" rel="noopener"><b>${esc(x.nome)}${promoNova(x) ? '<i class="promo-nova">nova</i>' : ''}</b><span>${esc(sub)}</span></a>
     <div class="ben-v"><b>${esc(brl(x.preco))}</b><small>${x.normal ? 'de ' + esc(brl(x.normal)) : 'por mês'}</small></div></div>`;
