@@ -17,11 +17,11 @@ with sync_playwright() as p:
     n0 = len(invs)
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(500)
     pg.locator('.inv').first.click(); pg.wait_for_timeout(600)
-    igual(pg.locator('.inv-acoes .btn').all_inner_texts(), ['Aplicar mais', 'Transferir'], 'botões lado a lado')
-    larg = [round(pg.locator('.inv-acoes .btn').nth(i).bounding_box()['width']) for i in range(pg.locator('.inv-acoes .btn').count())]
+    igual(pg.locator('.folha .inv-acoes .btn').all_inner_texts(), ['Aplicar mais', 'Transferir'], 'botões lado a lado')
+    larg = [round(pg.locator('.folha .inv-acoes .btn').nth(i).bounding_box()['width']) for i in range(pg.locator('.folha .inv-acoes .btn').count())]
     igual(len(set(larg)), 1, f'do mesmo tamanho {larg}')
     pg.locator('.inv-aplicar').screenshot(path=f'{SP}/shots/inv-acoes.png')
-    pg.click('[data-a="inv-transferir"]'); pg.wait_for_timeout(500)
+    pg.click('.folha [data-a="inv-transferir"]'); pg.wait_for_timeout(500)
     tit = pg.inner_text('.folha-cab h2'); tem(tit, 'Transferir de ', 'janela Transferir')
     igual(pg.locator('[data-a="tr-para"]').count(), n0 - 1, 'destinos: todos os outros')
     de_nome = tit.replace('Transferir de ', '')
@@ -45,7 +45,7 @@ with sync_playwright() as p:
     igual(pg.locator('.folha').count(), 0, 'a janela fecha')
     # tudo e tirar da carteira
     pg.locator(f'.inv').first.click(); pg.wait_for_timeout(500)
-    pg.click('[data-a="inv-transferir"]'); pg.wait_for_timeout(400)
+    pg.click('.folha [data-a="inv-transferir"]'); pg.wait_for_timeout(400)
     pg.click('[data-a="tr-tudo"]'); pg.wait_for_timeout(300)
     sim(valores('R$ ' + pg.input_value('#tr-v'))[0] > 0, 'Tudo preenche o valor de hoje')
     igual(pg.locator('[data-a="tr-apagar"]').all_inner_texts(), ['Manter na carteira', 'Tirar da carteira'], 'tudo: pergunta se tira da carteira')
@@ -55,7 +55,7 @@ with sync_playwright() as p:
     igual(len(get('api/state')['investimentos']), n0 - 1, 'zerado e tirado da carteira')
     # mais que o valor
     pg.locator('.inv').first.click(); pg.wait_for_timeout(500)
-    pg.click('[data-a="inv-transferir"]'); pg.wait_for_timeout(400)
+    pg.click('.folha [data-a="inv-transferir"]'); pg.wait_for_timeout(400)
     pg.type('#tr-v', '999999999'); pg.locator('[data-a="tr-para"]').nth(0).click(); pg.click('[data-a="tr-ok"]'); pg.wait_for_timeout(300)
     tem(' '.join(pg.locator('.msg-erro').all_inner_texts()), 'Passa do valor de hoje', 'mais do que tem: recusa')
     print('ERROS', erros); b.close()

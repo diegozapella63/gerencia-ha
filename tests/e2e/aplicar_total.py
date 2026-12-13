@@ -17,13 +17,13 @@ with sync_playwright() as p:
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(500)
     pg.locator('.inv').first.click(); pg.wait_for_timeout(500)
     igual(pg.locator('[data-a="f-foto-ia"]').count(), 0, 'sem imagem, sem o botão de ler')
-    iid = pg.get_attribute('[data-a="inv-aplicar"]', 'data-v')
-    pg.click('[data-a="inv-aplicar"]'); pg.wait_for_timeout(500)
+    iid = pg.get_attribute('.folha [data-a="inv-aplicar"]', 'data-v')
+    pg.click('.folha [data-a="inv-aplicar"]'); pg.wait_for_timeout(500)
     pg.click('[data-a="ap-modo"][data-v="total"]'); pg.wait_for_timeout(300)
     igual(pg.inner_text('label[for="ap-v"]'), 'Quanto tem agora, no total', 'pelo total: o rótulo muda')
     tem(pg.inner_text('#ap-ajuda'), 'Hoje: R$', 'mostra o valor de hoje')
     hoje = valores(pg.inner_text('#ap-ajuda'))[0]
-    pg.type('#ap-v', '1000000'); pg.wait_for_timeout(200)
+    pg.type('#ap-v', str(int(hoje * 50))); pg.wait_for_timeout(200)  # a metade de hoje (em centavos): um total menor
     tem(pg.inner_text('#ap-ajuda'), 'É menos que', 'total menor: avisa')
     igual(pg.inner_text('[data-a="ap-ok"]'), 'Aplicar', 'sem aporte, sem valor no botão')
     pg.click('[data-a="ap-ok"]'); pg.wait_for_timeout(300)

@@ -69,8 +69,8 @@ with sync_playwright() as p:
     tem(el.inner_text(), 'Última verificação: hoje às', 'Mais › Invest: a data da última verificação')
     el.screenshot(path=f'{SP}/shots/e4-mais-dicas.png')
     ir_mais(pg, 'caixa', espera=800)  # 1.140.0: as Dicas no Invest, os Fixos no Caixa
-    tem(pg.inner_text('#fixos'), f'Todo ano, 9 de {MESES[prim.month - 1]}', 'Fixos: o Home Assistant Cloud anual')
-    pg.locator('#fixos').screenshot(path=f'{SP}/shots/e5-fixos.png')
+    tem(pg.inner_text('#fixos-ano'), f'Todo ano, 9 de {MESES[prim.month - 1]}', 'Fixos: o Home Assistant Cloud anual')
+    pg.locator('#fixos-ano').screenshot(path=f'{SP}/shots/e5-fixos.png')
     # form com Todo ano
     pg.click('#nav [data-v="caixa"]'); pg.wait_for_timeout(400)
     pg.click('#nav [data-a="novo"]'); pg.wait_for_timeout(400)

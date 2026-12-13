@@ -29,8 +29,8 @@ with sync_playwright() as p:
     igual([(r['descricao'], r.get('freq'), r['inicio'], r['dia'], r['valor']) for r in d['recorrencias']], [('Recebimento', 'anual', d_anual.isoformat()[:7], d_anual.day, 24000)], 'recebimento fixo todo ano criado')
     igual([(l['valor'], l['pago'], l['data']) for l in d['lancamentos']], [(24000, True, d_anual.isoformat())], 'o deste ano lançado e recebido')
     ir_mais(pg, 'caixa')
-    igual(pg.locator('#fixos .banco-row').count(), 1, 'o fixo na lista de Fixos')
-    pg.locator('#fixos .banco-row').first.click(); pg.wait_for_timeout(400)
+    igual(pg.locator('#fixos-ano .banco-row').count(), 1, 'o fixo na lista de Fixos')
+    pg.locator('#fixos-ano .banco-row').first.click(); pg.wait_for_timeout(400)
     pg.click('[data-a="lf-excluir"]'); pg.wait_for_timeout(400)
     prox = d_anual.year + 1  # a próxima ocorrência de um fixo anual que já aconteceu este ano
     igual(pg.locator('[data-a="escolha"]').all_inner_texts(), [f'Só o de {prox}', f'Parar a partir de {MESES[d_anual.month - 1]} de {prox}', 'Apagar o fixo e o que ele já lançou (1)'], 'opções para apagar o fixo anual')
@@ -39,7 +39,7 @@ with sync_playwright() as p:
     d = get('api/state')
     fim = mes(-1, date(prox, d_anual.month, 1))
     igual([r.get('fim') for r in d['recorrencias']], [fim], 'parar: o fixo termina no mês anterior')
-    igual(pg.locator('#fixos .banco-row').count(), 0, 'parado, sai da lista de Fixos')
+    igual(pg.locator('#fixos-ano .banco-row').count(), 0, 'parado, sai da lista de Fixos')
     igual(len(d['lancamentos']), 1, 'o que já foi lançado continua')
     # de novo: criar e apagar tudo
     # 1.108.0: no Caixa, o + é o Novo fixo (uma despesa); a receita, pelo + do Início
@@ -50,8 +50,8 @@ with sync_playwright() as p:
     d = get('api/state'); n0 = len(d['lancamentos'])
     igual(n0, 2, 'o fixo mensal lançou o primeiro mês')
     ir_mais(pg, 'caixa')
-    igual(pg.locator('#fixos .banco-row').count(), 1, 'só o fixo mensal na lista')
-    pg.locator('#fixos .banco-row').first.click(); pg.wait_for_timeout(400)
+    igual(pg.locator('#fixos-rec .banco-row').count(), 1, 'só o fixo mensal na lista')
+    pg.locator('#fixos-rec .banco-row').first.click(); pg.wait_for_timeout(400)
     pg.click('[data-a="lf-excluir"]'); pg.wait_for_timeout(400)
     seguinte = MESES[int(mes(1)[5:]) - 1]  # do Fixos abre o do mês que vem
     igual(pg.locator('[data-a="escolha"]').all_inner_texts(), [f'Só o de {seguinte}', f'Parar a partir de {seguinte}', 'Apagar o fixo e o que ele já lançou (1)'], 'opções para apagar o fixo mensal')
@@ -60,5 +60,5 @@ with sync_playwright() as p:
     igual([(r.get('freq'), r.get('fim')) for r in d['recorrencias']], [('anual', fim)], 'apagar tudo: o fixo mensal sai (o anual parado fica)')
     igual(len(d['lancamentos']), n0 - 1, 'apagar tudo: o lançamento dele também sai')
     igual([l['valor'] for l in d['lancamentos']], [24000], 'fica só o recebimento anual')
-    igual(pg.locator('#fixos .banco-row').count(), 0, 'nenhum fixo na lista')
+    igual(pg.locator('#fixos-rec .banco-row').count(), 0, 'nenhum fixo na lista')
     print('ERROS', erros); b.close()
