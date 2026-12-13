@@ -3576,7 +3576,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.162.0';
+const VERSAO = '1.162.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -4200,7 +4200,7 @@ function apiDemo() {
     },
     async energiaMudar(c) {
       const e = (await this.energia(), this._en), num = v => Number(String(v).replace(/[^0-9,.]/g, '').replace(',', '.')) || 0;
-      if (c.buscar_preco) { if (String(c.onde || '').trim().length < 3) throw new Error('Diga a cidade (ou a distribuidora), como Joinville, SC.'); Object.assign(e, { onde: c.onde.trim(), preco: 0.98, tarifa: { distribuidora: 'Distribuidora Exemplo', bandeira: 'verde', como: '0,76 com os impostos de exemplo', fonte: '' } }); }
+      if (c.buscar_preco) { if (String(c.onde || '').trim().length < 3) throw new Error('Diga a cidade (ou a distribuidora), como Campinas, SP.'); Object.assign(e, { onde: c.onde.trim(), preco: 0.98, tarifa: { distribuidora: 'Distribuidora Exemplo', bandeira: 'verde', como: '0,76 com os impostos de exemplo', fonte: '' } }); }
       for (const k of ['fixo', 'sensor', 'onde']) if (k in c) e[k] = c[k];
       if ('preco' in c) { const p = num(c.preco); if (c.preco !== '' && !(p >= 0.01 && p <= 10)) throw new Error('O preço do kWh fica entre R$ 0,01 e R$ 10,00.'); e.preco = p; }
       if ('extra' in c) { const x = num(c.extra); if (!(x >= 0 && x <= 200)) throw new Error('O percentual a mais vai de 0 a 200.'); e.extra = x; }
@@ -9197,7 +9197,7 @@ function cardEnergia() {
         <div class="campo">${tituloLinha('zap', 'Medidor de energia')}<select class="inp" id="en-sensor" data-en="sensor" aria-label="Medidor de energia" style="margin-top:8px">${op(E.medidores || [], E.sensor, (E.medidores || []).length ? 'Escolha' : 'Nenhum medidor no Home Assistant')}</select></div>
         <div class="en-2"><div class="campo">${tituloLinha('wallet', 'Preço do kWh')}<input class="inp" id="en-preco" data-en="preco" inputmode="decimal" autocomplete="off" placeholder="Ex.: 0,95" value="${esc(R.preco != null ? R.preco : E.preco ? String(E.preco).replace('.', ',') : '')}" aria-label="Preço do kWh" style="margin-top:8px"></div>
           <div class="campo">${tituloLinha('percent', 'A mais (%)')}<input class="inp" id="en-extra" data-en="extra" inputmode="decimal" autocomplete="off" placeholder="Ex.: 20" value="${esc(R.extra != null ? R.extra : E.extra ? String(E.extra).replace('.', ',') : '')}" aria-label="Percentual a mais" style="margin-top:8px"></div></div>
-        ${iaOn() ? `<div class="campo">${tituloLinha('home', 'Cidade ou distribuidora')}<input class="inp" id="en-onde" autocomplete="off" placeholder="Ex.: Joinville, SC" value="${esc(R.onde != null ? R.onde : E.onde || '')}" aria-label="Cidade ou distribuidora" style="margin-top:8px"></div>
+        ${iaOn() ? `<div class="campo">${tituloLinha('home', 'Cidade ou distribuidora')}<input class="inp" id="en-onde" autocomplete="off" placeholder="Ex.: Campinas, SP" value="${esc(R.onde != null ? R.onde : E.onde || '')}" aria-label="Cidade ou distribuidora" style="margin-top:8px"></div>
           <button class="btn out" data-a="en-buscar"${S.enBuscando ? ' disabled' : ''}>${ic('ia')}${S.enBuscando ? 'Buscando…' : 'Buscar o preço com IA'}</button>
           ${T ? `<p class="nota" id="en-tarifa">${esc([T.distribuidora, T.bandeira ? 'bandeira ' + T.bandeira : '', T.como].filter(Boolean).join(' · '))}${T.fonte ? ' · ' + site(T.fonte, 'fonte') : ''}. Confira com a sua conta.</p>` : ''}
           ${opcoesPrecoLuz()}`

@@ -822,9 +822,9 @@ class TestApiDaPrevia(TelaSistema):
 
     def test_conta_de_luz_recusa_como_o_servidor_e_calcula_ligada(self):
         self.abrir(base(bancos=BANCOS, recorrencias=[{"id": "r-luz", "tipo": "despesa", "descricao": "Luz", "valor": 150, "dia": 10, "inicio": "2026-01"}]))
-        self.assertEqual(self.erro_de("T.api.energiaMudar({ buscar_preco: true, onde: 'SC' })"), "Diga a cidade (ou a distribuidora), como Joinville, SC.")
-        e = self.js("T.api.energiaMudar({ buscar_preco: true, onde: 'Joinville, SC' })")
-        self.assertEqual((e["onde"], e["preco"], e["tarifa"]["distribuidora"]), ("Joinville, SC", 0.98, "Distribuidora Exemplo"))
+        self.assertEqual(self.erro_de("T.api.energiaMudar({ buscar_preco: true, onde: 'SC' })"), "Diga a cidade (ou a distribuidora), como Campinas, SP.")
+        e = self.js("T.api.energiaMudar({ buscar_preco: true, onde: 'Campinas, SP' })")
+        self.assertEqual((e["onde"], e["preco"], e["tarifa"]["distribuidora"]), ("Campinas, SP", 0.98, "Distribuidora Exemplo"))
         self.assertEqual(self.erro_de("T.api.energiaMudar({ preco: '25' })"), "O preço do kWh fica entre R$ 0,01 e R$ 10,00.")
         self.assertEqual(self.erro_de("T.api.energiaMudar({ extra: '300' })"), "O percentual a mais vai de 0 a 200.")
         self.assertEqual(self.erro_de("T.api.energiaMudar({ ligado: true })"), "Antes de ligar, escolha o fixo, o medidor e o preço do kWh.")

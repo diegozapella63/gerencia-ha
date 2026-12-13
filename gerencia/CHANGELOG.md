@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.162.1
+
+- O exemplo do campo da cidade na Conta de luz agora é uma cidade qualquer.
+
 ## 1.162.0
 
 - **Ícones nos PDFs dos relatórios**, como na tela: no de patrimônio e no de benefícios e oportunidades, cada número do resumo e cada seção têm o ícone num quadrado na cor do app.

@@ -49,7 +49,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.162.0"
+VERSAO = "1.162.1"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -2667,7 +2667,7 @@ def energia_buscar_preco(onde):
         raise ValueError("A IA está desligada: escreva o preço do kWh da sua conta de luz.")
     onde = " ".join(str(onde or "").split())[:80]
     if len(onde) < 3:
-        raise ValueError("Diga a cidade (ou a distribuidora), como Joinville, SC.")
+        raise ValueError("Diga a cidade (ou a distribuidora), como Campinas, SP.")
     if IA_MOCK:
         registrar_uso("energia", "ai_task.simulada", 400, 200, 0, 0.5, "ok")
         dados = {"preco_kwh": 0.98, "sem_impostos": 0.76, "distribuidora": "Distribuidora Exemplo", "bandeira": "verde",
