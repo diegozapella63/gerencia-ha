@@ -2069,7 +2069,7 @@ class TestOpcoesDicas(TelaMais):
         self.clicar('#op-dicas [data-a="aviso-pessoa"][data-v="person.ana"]')
         self.clicar('#op-dicas [data-a="aviso-pessoa"][data-v="person.beto"]')
         self.assertEqual(self.dados()["ajustes"]["dicas_para"], [])
-        self.assertEqual(self.texto("#op-dicas .nota"), "Escolha quem recebe.")
+        self.assertEqual(self.pg.locator("#op-dicas .nota").count(), 0, "ninguém escolhido: sem a frase óbvia")
 
     def test_testar_no_meu_celular(self):
         self.abrir_opcoes({"dicas_aviso": True, "dicas_para": ["person.ana"]})
