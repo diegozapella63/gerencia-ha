@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.162.2
+
+- O **Ir para o começo** fica bem no fim da tela, ou logo acima da barra de baixo do app. Antes ficava mais alto, com um vão embaixo.
+
 ## 1.162.1
 
 - O exemplo do campo da cidade na Conta de luz agora é uma cidade qualquer.
