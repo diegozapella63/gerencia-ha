@@ -752,6 +752,27 @@ class TestConferirLancamentos(TelaIA):
         self.assertEqual(self.aviso(), "1 lançamento pela IA")
         self.assertEqual((self.folha(), self.js("T.S.ui.tab")), (None, "caixa"), "fecha e mostra o caixa")
 
+    def test_adicionar_e_abrir_outro(self):
+        """1.163.0 (o dono: "Já falei 200x que vale pra tudo"): na conferência do que a IA leu, o Adicionar e abrir outro
+        grava e volta para a leitura, limpa, sem fechar; o Voltar fica só com a seta. Nos saldos, não aparece."""
+        self.abrir(base(bancos=BANCOS))
+        self.ler([FEIRA, PIX])
+        pe = self.js("""[...document.querySelectorAll('#folhas .folha-pe .btn')].map(b => [b.dataset.a, b.textContent.trim(), !!b.querySelector('svg'),
+            Math.round(b.getBoundingClientRect().width)])""")
+        self.assertEqual([p[:3] for p in pe], [["ia-voltar", "", True], ["ia-outro", "Adicionar e abrir outro", True], ["ia-salvar", "Adicionar 2 · R$ 105", True]])
+        self.assertLessEqual(abs(pe[1][3] - pe[2][3]), 1, f"o outro e o Adicionar do mesmo tamanho ({pe})")
+        self.clicar('#folhas [data-a="ia-outro"]')
+        self.pg.wait_for_function("() => document.getElementById('toast').textContent.includes('Adicionado')")
+        self.assertEqual(self.aviso(), "Adicionado. Pode adicionar o próximo.")
+        self.assertEqual(self.js("T.IAS && T.IAS.etapa"), "entrada", "a janela fica, na leitura")
+        self.assertEqual(self.pg.input_value("#ia-txt"), "")
+        self.assertEqual(sorted(self.lancamentos("descricao")), [("Feira do bairro",), ("Pix do Beto",)])
+        self.responder([dict(FEIRA, descricao="Padaria da Carla", valor=12)])
+        self.colar_e_ler("outra mensagem")
+        self.assertEqual(self.folha(), "Conferir lançamentos")
+        self.salvar_ia()
+        self.assertEqual(len(self.dados()["lancamentos"]), 3)
+
     def test_parecido_com_um_ja_lancado_vem_desmarcado(self):
         self.abrir(base(bancos=BANCOS, lancamentos=[{"id": "ja", "tipo": "despesa", "descricao": "FEIRA DO BAIRRO LTDA", "valor": 45,
                                                        "data": "2026-11-02", "categoria": "c-mercado", "pago": True}]))
@@ -837,7 +858,7 @@ class TestConferirLancamentos(TelaIA):
         self.assertIn("on", self.pg.get_attribute('#folhas [data-a="bc-cartao"]', "class"), "compras no cartão: já vem com cartão")
         self.preencher('[data-fbc="fechamento"]', "3")
         self.preencher('[data-fbc="vencimento"]', "10")
-        self.clicar('#folhas [data-a="b-salvar"]')
+        self.clicar('#folhas [data-a="b-salvar"]:not([data-mais])')
         self.esperar()
         self.assertEqual((self.folha(), self.niveis()), ("Conferir lançamentos", 1), "volta para a conferência")
         coral = next(b for b in self.dados()["bancos"] if b["nome"] == "Banco Coral")
@@ -854,7 +875,7 @@ class TestConferirLancamentos(TelaIA):
         self.clicar('#folhas [data-a="iac-banco-novo"]')
         self.clicar('#folhas [data-a="bc-aba"][data-v="cartoes"]')
         self.assertNotIn("on", self.pg.get_attribute('#folhas [data-a="bc-cartao"]', "class"))
-        self.clicar('#folhas [data-a="b-salvar"]')
+        self.clicar('#folhas [data-a="b-salvar"]:not([data-mais])')
         self.esperar()
         k = next(b for b in self.dados()["bancos"] if b["nome"] == "Banco Coral")["contas"][0]["id"]
         self.assertEqual(self.contas_das_linhas(), [k])

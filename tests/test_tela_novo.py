@@ -3,7 +3,8 @@ com o servidor de verdade (salva de verdade). Uma página de mentira no mesmo en
 por ela) põe o quadro e guarda os avisos que chegam dele.
 
 - <tela>/?novo=<tipo>&janela=1: só a janela de cadastro daquele tipo, na página toda; os avisos pronto, salvo (com o nome)
-  e fechou; a ordem {novo: 'fechar'} com e sem mudança; as sub-janelas e a caixa de seleção sem entradas no histórico (o
+  e fechou; o Adicionar e abrir outro (1.163.0: o aviso adicionado de cada um, a janela aberta e o fechou no fim); a ordem
+  {novo: 'fechar'} com e sem mudança; as sub-janelas e a caixa de seleção sem entradas no histórico (o
   history.length da página de cima, que um pushState de dentro do quadro também sobe); um tipo que não há.
 - /app/<slug>/novo/<tipo> (o painel do Home Assistant passa o caminho por home-assistant/properties): o app de sempre com a
   janela já aberta e a entrada no histórico de sempre.
@@ -255,9 +256,45 @@ class TestJanelaDoCorreria(unittest.TestCase):
         self.abrir("?novo=beneficio&janela=1")
         self.fr.locator("#fben-nome").fill("Sala VIP da Ana")
         self.fr.locator("#fben-total").fill("4")
-        self.fr.locator('.folha-pe [data-a="fben-salvar"]').click()
+        self.fr.locator('.folha-pe [data-a="fben-salvar"]:not([data-mais])').click()
         self.esperar_aviso("salvo")
         self.assertEqual(self.avisos()[-1], {"novo": "salvo", "tipo": "beneficio", "nome": "Sala VIP da Ana"})
+
+    def test_1_163_o_adicionar_e_abrir_outro_avisa_cada_um(self):
+        """1.163.0 (o dono, com o print de uma janela aberta pelo Adicionar do CorrerIA: "Tem vários locais que ainda não
+        aparece o Adicionar e abrir outro"): também na janela; cada um avisa adicionado (com o nome), a janela fica aberta e
+        limpa, sem entrada no histórico; fechar depois só deles avisa fechou (a página em volta já soube de cada um)."""
+        h0 = self.historico()
+        self.abrir("?novo=despesa&janela=1")
+        outro = self.fr.locator('.folha-pe .btn.outro[data-a="lf-salvar"]')
+        self.assertEqual(outro.inner_text().strip(), "Adicionar e lançar outro")
+        for valor, nome in (("3250", "Feira da Ana"), ("1200", "Padaria do Beto")):
+            self.fr.locator("#lf-valor").click()
+            self.fr.locator("#lf-valor").press_sequentially(valor)
+            self.fr.locator("#lf-desc").fill(nome)
+            outro.click()
+            self.esperar_aviso("adicionado", 1 if nome == "Feira da Ana" else 2)
+            self.assertEqual(self.avisos()[-1], {"novo": "adicionado", "tipo": "despesa", "nome": nome})
+            self.assertEqual(self.titulo(), "Nova despesa", "a janela continua aberta")
+            self.assertEqual(self.fr.input_value("#lf-desc"), "", "limpa")
+        self.assertEqual(sorted(x["descricao"] for x in self.dados()["lancamentos"]), ["Feira da Ana", "Padaria do Beto"], "gravados no servidor")
+        self.assertEqual(self.historico(), h0, "nenhuma entrada no histórico")
+        self.ordem()
+        self.esperar_aviso("fechou")
+        self.assertEqual([a["novo"] for a in self.avisos()], ["pronto", "adicionado", "adicionado", "fechou"], "sem o salvo: já soube de cada um")
+        self.assertIsNone(self.titulo())
+        # depois de um outro, o Adicionar verde avisa salvo com o nome do último (não o do primeiro)
+        self.abrir("?novo=banco&janela=1")
+        self.fr.locator("#b-nome").fill("Banco Azul")
+        self.fr.locator('.folha-pe .btn.outro[data-a="b-salvar"]').click()
+        self.esperar_aviso("adicionado")
+        self.fr.locator("#b-nome").fill("Banco Verde")
+        self.fr.locator('.folha-pe .btn.pri[data-a="b-salvar"]').click()
+        self.esperar_aviso("salvo")
+        self.assertEqual(self.avisos(), [{"novo": "pronto", "tipo": "banco"}, {"novo": "adicionado", "tipo": "banco", "nome": "Banco Azul"},
+                                         {"novo": "salvo", "tipo": "banco", "nome": "Banco Verde"}])
+        self.assertIsNone(self.titulo(), "o verde fecha")
+        self.assertEqual(sorted(b["nome"] for b in self.dados()["bancos"]), ["Banco Azul", "Banco Verde"])
 
     # ---- /app/<slug>/novo/<tipo>
     def test_caminho_novo_abre_o_app_com_a_janela(self):

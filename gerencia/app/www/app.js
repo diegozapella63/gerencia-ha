@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.162.4';
+const VERSAO = '1.163.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -1430,6 +1430,17 @@ function grupoVencimento(i) {
 }
 function gruposCarteira(l, como, bens) {
   const fechados = new Set(store.get('inv-grupos', []));
+  const grupo = (id, nome, icone, cor, n, soma, corpo) => {
+    const off = fechados.has(id);
+    return `<section class="cx-grupo inv-grupo${off ? ' fechado' : ''}"><button class="cx-grupo-h" tabindex="-1" data-a="inv-grupo" data-v="${esc(id)}" aria-expanded="${!off}">
+      <span class="ini" style="--c:${cor}">${ic(icone)}</span><span class="cx-grupo-t"><b>${esc(nome)}</b><span>${plural(n, 'investimento', 'investimentos')}</span></span>
+      <span class="cx-grupo-v">${brl(soma, 0)}</span></button>${off ? '' : `<div class="inv-lista">${corpo}</div>`}</section>`;
+  };
+  // 1.163.0: no Nenhum, a Carteira toda num grupo só, Investimentos (os bens da casa dentro dele, no fim)
+  if (como === 'nenhum') {
+    return grupo('nenhum:todos', 'Investimentos', 'trend', 'var(--accent)', l.length + (bens ? 1 : 0), l.reduce((s, x) => s + x.v, 0) + (bens ? S.bens.hoje || 0 : 0),
+      l.map(x => cardInv(x.i, x.v)).join('') + (bens ? cardBensInventaria() : ''));
+  }
   const chave = x => como === 'banco' ? x.i.banco || '' : como === 'quem' ? dono(x.i) : grupoVencimento(x.i);
   const info = k => {
     if (como === 'banco') { const b = bancoDe(k); return b ? [b.nome, 'bank', corOk(b.cor) || '#B5B9C2'] : ['Sem banco', 'wallet', '#B5B9C2']; }
@@ -1440,12 +1451,6 @@ function gruposCarteira(l, como, bens) {
   for (const x of l) { const k = chave(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); }
   const ordem = como === 'vencimento' ? VENC_GRUPOS.map(g => g[0]).filter(k => m.has(k))
     : [...m.keys()].sort((a, b) => (como === 'quem' ? (b === 'Meu') - (a === 'Meu') : (a === '') - (b === '')) || info(a)[0].localeCompare(info(b)[0], 'pt-BR'));
-  const grupo = (id, nome, icone, cor, n, soma, corpo) => {
-    const off = fechados.has(id);
-    return `<section class="cx-grupo inv-grupo${off ? ' fechado' : ''}"><button class="cx-grupo-h" tabindex="-1" data-a="inv-grupo" data-v="${esc(id)}" aria-expanded="${!off}">
-      <span class="ini" style="--c:${cor}">${ic(icone)}</span><span class="cx-grupo-t"><b>${esc(nome)}</b><span>${plural(n, 'investimento', 'investimentos')}</span></span>
-      <span class="cx-grupo-v">${brl(soma, 0)}</span></button>${off ? '' : `<div class="inv-lista">${corpo}</div>`}</section>`;
-  };
   return ordem.map(k => { const xs = m.get(k), [nome, icone, cor] = info(k);
     return grupo(como + ':' + (k || '-'), nome, icone, cor, xs.length, xs.reduce((s, x) => s + x.v, 0), xs.map(x => cardInv(x.i, x.v)).join('')); }).join('')
     + (bens ? grupo(como + ':_bens', 'Bens da casa', 'sofa', '#B5B9C2', 1, S.bens.hoje || 0, cardBensInventaria()) : '');
@@ -1496,12 +1501,12 @@ function telaInvest() {
   // os bens do InventarIA aparecem como um cartão só de leitura (o valor muda lá), nos seus e em Todos
   const q = semAcento(u.busca || '');
   const bensCard = bensOn() && !u.gSemBens && u.filtro !== 'terc' && !u.banco && !u.pessoa && (!q || ['bens da casa', 'inventaria'].some(t => t.includes(q)));
-  const como = invAgrupar(), agrupa = como !== 'nenhum' && (l.length || bensCard);
+  // 1.163.0 (o dono: "Abrir e fechar tudo deve sempre aparecer, mesmo quando marcado nenhum"): no Nenhum, um grupo só
+  const como = invAgrupar(), agrupa = !!(l.length || bensCard);
   // o Abrir tudo dos grupos, no título da Carteira, à direita (o PADROES.md: quando ele fecha só o que está dentro de um cartão)
   html += `<section class="card inv-sec" id="inv-carteira"><div class="rot">${rotIc('wallet')}<span class="rot-t">Carteira</span><b>${brl(soma + (bensCard ? S.bens.hoje || 0 : 0), 0)}</b>${agrupa ? '<button type="button" class="dobrar-tudo dt-rot" data-cabecas="#inv-carteira .inv-grupo > .cx-grupo-h" data-escopo="#inv-carteira" hidden></button>' : ''}</div>
     <div class="resumo-lista"><span>${plural(l.length, 'investimento', 'investimentos')} · rende ≈ ${brl(mes, 0)}/mês</span><b>${brl(soma, 0)}</b></div>
-    ${!l.length && !bensCard ? '<div class="vazio">Nenhum investimento com esse filtro.</div>' : agrupa ? gruposCarteira(l, como, bensCard)
-    : `<div class="inv-lista">${l.map(x => cardInv(x.i, x.v)).join('')}${bensCard ? cardBensInventaria() : ''}</div>`}</section>`;
+    ${agrupa ? gruposCarteira(l, como, bensCard) : '<div class="vazio">Nenhum investimento com esse filtro.</div>'}</section>`;
   const g = listaGraf();
   const sec = (id, icone, titulo, corpo) => `<section class="card inv-sec" id="inv-${id}"><div class="rot">${rotIc(icone)}<span class="rot-t">${titulo}</span></div>${corpo}</section>`;
   const aporte = sec('aporte', 'repeat', 'Aporte por mês', aporteInfo(escopoFiltro() === 'terc' ? 0 : aporteMensal()));
@@ -2364,8 +2369,9 @@ function caixaLista() {
     ...(porCat ? faturas.flatMap(f => f.itens.map(l => ({ dc: l.data || l.dc, html: linhaLanc(l, 'cartao', op), net: sinal(l) * (+l.valor || 0), ord: 1, l })))
       : faturas.map(f => ({ dc: f.dc, html: linhaFatura(f), net: -f.total, ord: 2, f }))),
   ].sort((a, b) => a.dc < b.dc ? -1 : a.dc > b.dc ? 1 : a.ord - b.ord);
-  // o Procurar no alto da lista, com o Abrir tudo e o Fechar tudo ao lado (o PADROES.md, «Abrir tudo e Fechar tudo»)
-  const dobrar = como !== 'nenhum' ? '<button type="button" class="dobrar-tudo" data-cabecas=".cx-grupo > .cx-grupo-h" data-escopo="#app" data-min="1" hidden></button>' : '';
+  // o Procurar no alto da lista, com o Abrir tudo e o Fechar tudo ao lado (o PADROES.md, «Abrir tudo e Fechar tudo»);
+  // 1.163.0 (o dono: "Abrir e fechar tudo deve sempre aparecer, mesmo quando marcado nenhum"): também no Nenhum
+  const dobrar = '<button type="button" class="dobrar-tudo" data-cabecas=".cx-grupo > .cx-grupo-h" data-escopo="#app" data-min="1" hidden></button>';
   const busca = `<div class="busca-linha cx-busca-linha"><div class="busca cx-busca">${ic('search', 'ic-s')}<input id="cx-q" type="search" data-ui="cx-busca" value="${esc(u.cxBusca || '')}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="Procurar nos lançamentos">
     ${u.cxBusca ? `<button class="icbtn mini" data-a="cx-busca-limpar" aria-label="Limpar a busca">${ic('x', 'ic-s')}</button>` : ''}</div>${dobrar}</div>`;
   if (!entradas.length) {
@@ -2374,7 +2380,6 @@ function caixaLista() {
       <button class="btn" data-a="lanc-novo" data-v="despesa">${ic('plus')}Lançar</button>`}</div></div></div>`;
   }
   let html = `${busca}<div class="card alto-lista">${filHtml}${cxAgruparHtml()}</div>${lado}` + sel.cab;
-  if (como === 'nenhum') return html + entradas.map(e => e.html).join('') + sel.pe + '</div></div>';
   return html + gruposCaixa(entradas, como, hj) + sel.pe + '</div></div>';
 }
 
@@ -2384,7 +2389,8 @@ function caixaLista() {
    ícone, o nome, quantos e a soma, que fecha pelo título. O aparelho lembra (gerencia.agrupar, gerencia.agrupar-fechado e
    gerencia.cx-grupos). */
 // 1.156.0 (o dono, com o print do Agrupar por do Caixa: "ter a opção nenhum no Caixa"): o Nenhum por último (o PADROES.md), a lista
-// sem os dias em cima, cada linha com a data
+// sem os dias em cima, cada linha com a data. 1.163.0 (o dono: "Abrir e fechar tudo deve sempre aparecer, mesmo quando
+// marcado nenhum"): a lista toda num grupo só, Lançamentos, que fecha como os outros (com o Abrir tudo ao lado do Procurar)
 const CX_AGRUPAR = [['data', 'Data', 'calendar'], ['categoria', 'Categoria', 'layers'], ['conta', 'Conta', 'bank'], ['situacao', 'Situação', 'clock'], ['nenhum', 'Nenhum', 'x']];
 const cxAgrupar = () => { const v = store.get('agrupar', {}).caixa; return CX_AGRUPAR.some(o => o[0] === v) ? v : 'data'; };
 function agruparHtml(chave, opcoes, atual, attrs) {
@@ -2411,6 +2417,7 @@ function gruposCaixa(entradas, como, hj) {
     conta: e => ((e.f ? e.f.conta : e.l.conta) && contaDe(e.f ? e.f.conta : e.l.conta) ? (e.f ? e.f.conta : e.l.conta) : ''),
     situacao: e => (e.f ? e.f.pago : e.l.pago) ? 'pago' : e.dc < hj ? 'atras' : 'pend',
     data: e => e.dc,
+    nenhum: () => 'todos',
   }[como];
   const info = k => {
     // 1.156.0 (o dono, com o print do Agrupar por em Data: "quando é por data não aparece o abrir tudo/fechar tudo"): cada
@@ -2418,6 +2425,7 @@ function gruposCaixa(entradas, como, hj) {
     if (como === 'data') { const d = pData(k); return [`${k === hj ? 'Hoje' : DIAS_SEMANA[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}`, 'calendar', k === hj ? 'var(--accent)' : '#B5B9C2']; }
     if (como === 'categoria') return k === '_ajuste' ? ['Ajuste de saldo', 'sliders', '#B5B9C2'] : k ? [catDe(k).nome, 'layers', corCat({ categoria: k })] : ['Sem categoria', 'layers', '#B5B9C2'];
     if (como === 'conta') { const c = contaDe(k); return c ? [nomeConta(c), c.cartao ? 'card' : 'bank', corOk(bancoDe(c.banco)?.cor) || '#B5B9C2'] : ['Sem conta', 'wallet', '#B5B9C2']; }
+    if (como === 'nenhum') return ['Lançamentos', 'list-checks', 'var(--accent)'];
     return { atras: ['Atrasados', 'alert', 'var(--danger)'], pend: ['A pagar e receber', 'clock', 'var(--terc)'], pago: ['Pagos e recebidos', 'check', 'var(--good)'] }[k];
   };
   const m = new Map();
@@ -3144,10 +3152,10 @@ function montarHoras() {
     <div class="campo"><label for="hf-obs">${ic('edit', 'ic-s')}Observação</label><textarea id="hf-obs" class="inp grow" rows="1" data-hf="obs" maxlength="200" placeholder="Ex.: projeto, cliente">${esc(f.obs)}</textarea></div>
     <p class="comp-ex hr-prev" id="hf-prev"${p ? '' : ' hidden'}>${ic('clock', 'ic-s')}<span>${p}</span></p>`;
   return { titulo: f.id ? 'Editar horas' : 'Lançar horas', icone: 'clock', corpo,
-    pe: `${f.id ? lixeiraPe('horas-apagar') : ''}<button class="btn pri larga" data-a="horas-salvar">${ic(f.id ? 'check' : 'plus')}${f.id ? 'Salvar' : 'Adicionar'}</button>` };
+    pe: `${f.id ? lixeiraPe('horas-apagar') : botaoOutro('horas-salvar')}<button class="btn pri larga" data-a="horas-salvar">${ic(f.id ? 'check' : 'plus')}${f.id ? 'Salvar' : 'Adicionar'}</button>` };
 }
-function salvarHoras() {
-  const f = HF, n = horasDe(f.horas);
+function salvarHoras(eOutro) {
+  const f = HF, n = horasDe(f.horas), outro = !f.id && !!eOutro;
   if (n == null) { f.erro = 'Coloque as horas, como 8, 7,5 ou 7:30.'; pintarFolha(); return; }
   if (!pData(f.data) || f.data > iso(hoje())) { f.erro = 'Escolha um dia até hoje.'; pintarFolha(); return; }
   const obs = String(f.obs || '').replace(/\s+/g, ' ').trim().slice(0, 200), id = f.id;
@@ -3155,7 +3163,12 @@ function salvarHoras() {
     d.horas = listaHoras(d);
     const o = Object.assign({ id: id || uid(), data: f.data, horas: n }, obs ? { obs } : {}), i = id ? d.horas.findIndex(y => y.id === id) : -1;
     if (i >= 0) d.horas[i] = o; else d.horas.push(o);
-  }, id ? 'Horas salvas' : `${fmtH(n)} h lançadas`, true).then(ok => { if (ok) fecharFolha(false, true); });
+  }, id ? 'Horas salvas' : outro ? ADICIONADO : `${fmtH(n)} h lançadas`, true).then(ok => {
+    if (!ok) return;
+    if (!outro) { fecharFolha(false, true); return; }
+    HF = { id: null, horas: '', data: f.data, obs: f.obs, erro: '' };  // 1.163.0: as próximas no mesmo dia e com a mesma observação
+    depoisDoOutro('#hf-horas');
+  });
 }
 function apagarHoras() {
   const id = HF && HF.id;
@@ -3409,8 +3422,8 @@ function montarFormLanc() {
   const lix = f.id ? lixeiraPe('lf-excluir') : '';
   let pe;
   // 1.131.2 (o dono: "os botões verdes de gravar, devem mostrar Adicionar, se de fato estou adicionando, se não deve mostrar
-  // SALVAR"): o novo (também o duplicado) com o Adicionar
-  if (!f.id) pe = `<button class="btn" data-a="lf-salvar" data-mais="1">${ic('plus')}Adicionar e lançar outro</button><button class="btn pri" data-a="lf-salvar">${ic('plus')}Adicionar</button>`;
+  // SALVAR"): o novo e o duplicado com o Adicionar; 1.163.0: o Adicionar e lançar outro só no novo (no duplicado, não)
+  if (!f.id) pe = `${f.duplicando ? '' : botaoOutro('lf-salvar', 'Adicionar e lançar outro')}<button class="btn pri" data-a="lf-salvar">${ic('plus')}Adicionar</button>`;
   else if (f.recorrencia) pe = anualR ? `${lix}<button class="btn" data-a="lf-salvar" data-v="este">${ic('calendar')}Só este ano</button><button class="btn pri" data-a="lf-salvar" data-v="todos">${ic('calendar')}Todos os anos</button>`
     : `${lix}<button class="btn" data-a="lf-salvar" data-v="este">${ic('calendar-days')}Só este mês</button><button class="btn pri" data-a="lf-salvar" data-v="todos">${ic('calendar')}Todos os meses</button>`;
   else pe = `${lix}<button class="btn" data-a="lf-duplicar">${ic('copy', 'ic-s')}Duplicar</button><button class="btn pri" data-a="lf-salvar">${ic('check')}Salvar</button>`;
@@ -3525,8 +3538,7 @@ function salvarLanc(alcance, eOutro) {
     if (!ok) return;
     if (eOutro) {
       LF = Object.assign({}, LF, { id: null, valor: 0, descricao: '', obs: '', obsAberta: false, repete: 'nao', erros: {}, pagoMexido: false, catsNovas: [], partes: [], descontos: [], descAberto: false, recibo: null, ligadosNovos: [], recorrencia: null, virtual: false });
-      pintarFolha();
-      const v = $('#lf-valor'); if (v) v.focus();
+      depoisDoOutro('#lf-valor');
     } else fecharFolha();
   });
 }
@@ -3664,10 +3676,14 @@ function confirmarAjuste() {
 
 /* --------- categoria */
 let FC = null;
+// uma categoria nova: a próxima cor que nenhuma usa
+function categoriaNova(tipo) {
+  const usadas = S.d.categorias.map(x => x.cor);
+  return { id: null, nome: '', tipo: tipo || 'despesa', cor: CORES_BANCO.find(x => !usadas.includes(x)) || CORES_BANCO[0] };
+}
 function abrirCategoria(id, tipo) {
   const c = id && S.d.categorias.find(x => x.id === id);
-  const usadas = S.d.categorias.map(x => x.cor);
-  FC = c ? clone(c) : { id: null, nome: '', tipo: tipo || 'despesa', cor: CORES_BANCO.find(x => !usadas.includes(x)) || CORES_BANCO[0] };
+  FC = c ? clone(c) : categoriaNova(tipo);
   FC.erro = '';
   abrirFolha(() => {
     const n = FC.id ? S.d.lancamentos.filter(l => l.categoria === FC.id).length + S.d.recorrencias.filter(r => r.categoria === FC.id).length : 0;
@@ -3681,7 +3697,7 @@ function abrirCategoria(id, tipo) {
         ${FC.id ? '' : `<div class="campo"><div class="lbl">Tipo</div><div class="seg" style="margin:0"><button class="${FC.tipo === 'despesa' ? 'on' : ''}" data-a="cat-tipo" data-v="despesa">${ic('minus')}Gasto</button><button class="${FC.tipo === 'receita' ? 'on' : ''}" data-a="cat-tipo" data-v="receita">${ic('plus')}Recebimento</button></div></div>`}
         <div class="campo dobra-c" data-dobra="cat-cor"><div class="lbl">Cor<span class="fl-val cor-val" style="--c:${FC.cor}" aria-hidden="true"></span></div><div class="cores p">${PALETA.map(cr => `<button class="cor${corNaPaleta(FC.cor) === cr ? ' on' : ''}" style="--c:${cr}" data-a="cat-cor" data-v="${cr}" aria-label="Cor ${nomeCor(cr)}">${corNaPaleta(FC.cor) === cr ? ic('check', 'ic-s') : ''}</button>`).join('')}</div></div>
         ${n ? `<p style="color:var(--muted);margin:0">${plural(n, 'lançamento usa', 'lançamentos usam')} esta categoria.</p>` : ''}`,
-      pe: `${FC.id && !fixa ? lixeiraPe('cat-excluir') : ''}<button class="btn pri" data-a="cat-salvar">${FC.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
+      pe: `${FC.id && !fixa ? lixeiraPe('cat-excluir') : ''}${FC.id ? '' : botaoOutro('cat-salvar')}<button class="btn pri" data-a="cat-salvar">${FC.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
     };
   });
 }
@@ -4612,7 +4628,12 @@ function revisaoIA() {
   const n = ml.length + mi.length;
   const rot = s.saldos ? `Atualizar ${n}` : nl && !ni ? `Adicionar ${n} · ${total < 0 ? '−' : ''}${brl(Math.abs(total), 0)}` : `Adicionar ${n}`;  // 1.131.2
   return { titulo: s.saldos ? 'Conferir os saldos' : nl && ni ? 'Conferir o que a IA leu' : nl ? 'Conferir lançamentos' : 'Conferir investimentos', corpo,
-    pe: `${s.email ? `<button class="btn" data-a="email-ignorar">${ic('x')}Ignorar</button>` : `<button class="btn" data-a="ia-voltar">${ic('back')}Voltar</button>`}<button class="btn pri" data-a="ia-salvar"${n ? '' : ' disabled'}>${ic(s.saldos ? 'check' : 'plus')}${rot}</button>` };
+    // 1.163.0 (o dono: "Já falei 200x que vale pra tudo"): o Adicionar e abrir outro também no que a IA leu (grava e volta
+    // para a leitura, limpa); não nos saldos (atualiza), na fatura do e-mail (tem o Ignorar) nem no que veio da Conversa.
+    // Com ele, o Voltar fica só com a seta, para os dois do mesmo tamanho caberem
+    pe: s.email ? `<button class="btn" data-a="email-ignorar">${ic('x')}Ignorar</button><button class="btn pri" data-a="ia-salvar"${n ? '' : ' disabled'}>${ic(s.saldos ? 'check' : 'plus')}${rot}</button>`
+      : s.saldos || s.chat ? `<button class="btn" data-a="ia-voltar">${ic('back')}Voltar</button><button class="btn pri" data-a="ia-salvar"${n ? '' : ' disabled'}>${ic(s.saldos ? 'check' : 'plus')}${rot}</button>`
+      : `<button class="btn so-ic" data-a="ia-voltar" aria-label="Voltar" title="Voltar">${ic('back')}</button>${botaoOutro('ia-outro').replace('data-mais="1"', `data-mais="1"${n ? '' : ' disabled'}`)}<button class="btn pri" data-a="ia-salvar"${n ? '' : ' disabled'}>${ic('plus')}${rot}</button>` };
 }
 // o lançamento fica pago ou pendente: Automática segue o que a IA viu (conta a pagar, a receber) e, sem isso, a data
 function iaPago(it, data) {
@@ -4680,8 +4701,8 @@ function revisaoCaixa() {
     })()}`;
 }
 // salva o que estiver marcado nos dois grupos de uma vez
-async function salvarIA() {
-  const s = IAS;
+async function salvarIA(eOutro) {
+  const s = IAS, outro = !!eOutro && !s.saldos && !s.email && !s.chat;
   const ml = s.itens.filter(i => i.marcado), mi = s.invs.filter(i => i.marcado);
   if (!ml.length && !mi.length) return;
   // a imagem lida fica guardada com os investimentos salvos
@@ -4693,8 +4714,13 @@ async function salvarIA() {
   persistir(d => {
     if (ml.length) aplicarIACaixa(d, ml);
     if (mi.length) aplicarIAInvest(d, mi);
-  }, msg).then(ok => {
+  }, outro ? ADICIONADO : msg).then(ok => {
     if (!ok) return;
+    if (outro && IAS === s) {
+      // a leitura de novo, limpa, com o que se repete (a conta, o cartão, a situação, as parcelas e de quem é)
+      IAS = Object.assign({}, s, { etapa: 'entrada', rec: 'off', arquivo: null, texto: '', itens: [], invs: [], erro: '', ouvido: '' });
+      return depoisDoOutro('#ia-txt');
+    }
     // 1.69.0: a fatura do e-mail fica para conferir até lançar todas as linhas, só com as que ficaram (sem as que parecem
     // já lançadas e os pagamentos da fatura); o Ignorar encerra o resto
     if (s.email) {
@@ -5725,15 +5751,20 @@ function abrirSenhaNova() {
     corpo: `<div class="campo"><label for="sn-nome">Nome</label><input id="sn-nome" class="inp" data-fs="nome" value="${esc(FS.nome)}" placeholder="Ex.: CPF da Ana" autocomplete="off"></div>
       <div class="campo"><label for="sn-senha">Senha</label><input id="sn-senha" class="inp${FS.erro ? ' erro' : ''}" data-fs="senha" aria-required="true" value="${esc(FS.senha)}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Ex.: os 5 primeiros dígitos do CPF"></div>
       ${FS.erro ? `<div class="msg-erro">${esc(FS.erro)}</div>` : ''}`,
-    pe: `<button class="btn pri" data-a="senha-salvar">${ic('plus')}Adicionar</button>`,
+    pe: `${botaoOutro('senha-salvar')}<button class="btn pri" data-a="senha-salvar">${ic('plus')}Adicionar</button>`,
   }), () => { FS = null; });
   setTimeout(() => { const i = $('#sn-nome'); if (i) i.focus(); }, 60);
 }
-function salvarSenhaNova() {
+// 1.163.0: o Adicionar e abrir outro (outro) guarda e deixa a janela aberta, limpa
+function salvarSenhaNova(outro) {
   if (!FS) return;
   if (!FS.senha.trim()) { FS.erro = 'Digite a senha.'; pintarFolha(); return; }
-  api.senhaNova(FS.nome.trim(), FS.senha.trim()).then(r => { S.senhas = r.senhas; fecharFolha(); render(); toast('Senha guardada'); },
-    e => { if (FS) { FS.erro = e.message; pintarFolha(); } });
+  api.senhaNova(FS.nome.trim(), FS.senha.trim()).then(r => {
+    S.senhas = r.senhas;
+    if (!outro) { fecharFolha(); render(); toast('Senha guardada'); return; }
+    FS = { nome: '', senha: '', erro: '' };
+    render(); toast(ADICIONADO); depoisDoOutro('#sn-nome');
+  }, e => { if (FS) { FS.erro = e.message; pintarFolha(); } });
 }
 
 // sem o cartão de crédito: Débito ou Pix; numa conta sem cartão de débito (Mais › Bancos), só Pix
@@ -5879,12 +5910,18 @@ function campoNivel(c, i, k, rotulo) {
 const quebraEnd = t => esc(t).replace(/([@.])/g, '$1<wbr>');
 let FB = null;
 // sobre: aberto por cima de outra janela (o + Banco do Conferir lançamentos), volta para ela ao salvar ou cancelar
-function abrirBanco(id, nome, sobre) {
-  const b = id && S.d.bancos.find(x => x.id === id);
+// um banco novo: a próxima cor livre e, em Quem tem conta, as pessoas (de início, quem usa o app; no Adicionar e abrir
+// outro, as do banco de antes)
+function bancoNovo(nome, pessoas) {
   const usadas = S.d.bancos.map(x => x.cor);
   const eu = S.usuario ? S.usuario.split(' ')[0] : (pessoasContas()[0] || '');
-  FB = b ? clone(b) : { id: null, nome: nome || '', cor: CORES_BANCO.find(c => !usadas.includes(c)) || CORES_BANCO[0], obs: '', contas: [] };
-  if (!FB.contas || !FB.contas.length) FB.contas = [{ id: 'k-' + uid(), pessoa: eu, cartao: false, fechamento: '', vencimento: '' }];
+  return { id: null, nome: nome || '', cor: CORES_BANCO.find(c => !usadas.includes(c)) || CORES_BANCO[0], obs: '',
+    contas: (pessoas && pessoas.length ? pessoas : [eu]).map(p => ({ id: 'k-' + uid(), pessoa: p, cartao: false, fechamento: '', vencimento: '' })) };
+}
+function abrirBanco(id, nome, sobre) {
+  const b = id && S.d.bancos.find(x => x.id === id);
+  FB = b ? clone(b) : bancoNovo(nome);
+  if (!FB.contas || !FB.contas.length) FB.contas = bancoNovo().contas;
   FB.erro = ''; FB.erroOf = '';
   abrirFolha(() => {
     const n = FB.id ? S.d.investimentos.filter(i => i.banco === FB.id).length : 0;
@@ -5928,7 +5965,7 @@ function abrirBanco(id, nome, sobre) {
             placeholder="${paginaPronta(FB.nome) ? 'Automática: ' + esc(dominioUrl(paginaPronta(FB.nome))) : 'https://…'}">
           ${FB.erroOf ? `<div class="msg-erro">${FB.erroOf}</div>` : '<p class="ajuda">As taxas desta página entram nas Oportunidades.</p>'}</div>` : ''}
         ${n ? `<p style="color:var(--muted);margin:0">${plural(n, 'investimento usa', 'investimentos usam')} este banco.</p>` : ''}`,
-      pe: `${FB.id ? lixeiraPe('b-excluir') : ''}<button class="btn pri" data-a="b-salvar">${FB.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
+      pe: `${FB.id ? lixeiraPe('b-excluir') : ''}${FB.id || sobre ? '' : botaoOutro('b-salvar')}<button class="btn pri" data-a="b-salvar">${FB.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
     };
   }, null, sobre);
 }
@@ -5967,7 +6004,7 @@ function textoMeta(c, bancoId) {
   const tem = investidoNaConta(c, bancoId), falta = pede - tem;
   return `Você tem ${brl(tem, 0)} aqui; o ${esc(c.meta_nivel)} pede ${brl(pede, 0)}. ${falta > 0 ? `Faltam ${brl(falta, 0)}.` : 'Já dá.'}`;
 }
-function salvarBanco() {
+function salvarBanco(eOutro) {
   const nome = (FB.nome || '').trim();
   if (!nome) { FB.erro = 'Dê um nome ao banco.'; pintarFolha(); return; }
   if (S.d.bancos.some(b => b.id !== FB.id && b.nome.toLowerCase() === nome.toLowerCase())) { FB.erro = 'Já existe um banco com esse nome.'; pintarFolha(); return; }
@@ -6006,10 +6043,14 @@ function salvarBanco() {
     }) };
   if (ofertas) b.ofertas = ofertas;
   const naRevisao = !FB.id && PILHA.length && PILHA[PILHA.length - 1].montar === montarIA && IAS;
-  persistir(d => { const k = d.bancos.findIndex(x => x.id === b.id); if (k >= 0) d.bancos[k] = b; else d.bancos.push(b); }, FB.id ? 'Banco salvo' : 'Banco cadastrado')
+  const outro = !FB.id && !naRevisao && !!eOutro;
+  persistir(d => { const k = d.bancos.findIndex(x => x.id === b.id); if (k >= 0) d.bancos[k] = b; else d.bancos.push(b); }, FB.id ? 'Banco salvo' : outro ? ADICIONADO : 'Banco cadastrado')
     .then(ok => {
       if (!ok) return;
-      if (naRevisao) { usarBancoNaRevisao(b); fecharFolha(false, true); } else fecharFolha();
+      if (outro) {  // 1.163.0: o próximo com as mesmas pessoas
+        FB = Object.assign(bancoNovo('', b.contas.map(c => c.pessoa).filter(Boolean)), { erro: '', erroOf: '' });
+        depoisDoOutro('#b-nome');
+      } else if (naRevisao) { usarBancoNaRevisao(b); fecharFolha(false, true); } else fecharFolha();
       if (S.oport !== undefined) carregarOport();  // um banco novo ou outra página: as ofertas dele
     });
 }
@@ -6899,9 +6940,10 @@ function textoProgMeta(f) {
   if (f.tipo === 'plano') return `Você paga ${brl(p.tem)} por mês. ${p.ja ? 'Já paga isso.' : `São ${brl(p.falta)} a mais.`}`;
   return `${f.tipo === 'gasto' ? 'Sua média ' + noCartoes(f.cartoes) : 'Você tem aqui'}: ${brl(p.tem, 0)}${f.tipo === 'gasto' ? ' por mês' : ''}. ${p.ja ? 'Já dá.' : `Faltam ${brl(p.falta, 0)}.`}`;
 }
+const metaNova = () => ({ id: null, tipo: 'investido', origem: '', valor: '', periodo: 'mes', ganha: '', plano: '' });
 function abrirMeta(id) {
   const m = id && S.d.metas.find(x => x.id === id);
-  FMETA = m ? clone(m) : { id: null, tipo: 'investido', origem: '', valor: '', periodo: 'mes', ganha: '', plano: '' };
+  FMETA = m ? clone(m) : metaNova();
   // 1.137.0: a nova começa no Nenhum; uma de gasto de antes, sem a lista, no crédito
   if (!Array.isArray(FMETA.cartoes)) FMETA.cartoes = m ? listaCartoes(m) : [];
   FMETA.erro = '';
@@ -6921,7 +6963,7 @@ function abrirMeta(id) {
           <div class="pref${f.erro === 'valor' ? ' erro' : ''}"><span>R$</span><input id="fmeta-valor" inputmode="decimal" data-fmeta="valor" aria-required="true" value="${esc(typeof f.valor === 'number' ? NF2.format(f.valor).replace(/,00$/, '') : String(f.valor ?? ''))}" placeholder="${f.tipo === 'investido' ? '50.000' : f.tipo === 'gasto' ? '3.000' : '120'}"></div>
           ${f.tipo === 'investido' ? '<div></div>' : seg('periodo', [['mes', 'Por mês'], ['ano', 'Por ano']])}</div>
           <div class="ajuda" id="fmeta-st" aria-live="polite">${esc(textoProgMeta(f))}</div></div>`,
-      pe: `${f.id ? lixeiraPe('fmeta-excluir') : ''}<button class="btn pri" data-a="fmeta-salvar">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
+      pe: `${f.id ? lixeiraPe('fmeta-excluir') : botaoOutro('fmeta-salvar')}<button class="btn pri" data-a="fmeta-salvar">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
     };
   });
 }
@@ -6939,7 +6981,7 @@ function chipsCartoes(f, c, acao = 'fmeta-cartao') {
   const bt = (v, nome, on, icone) => `<button type="button" class="chip${on ? ' on' : ''}" role="checkbox" aria-checked="${on}" data-a="${acao}" data-v="${v}">${ic(icone, 'ic-s')}${esc(nome)}</button>`;
   return `<div class="chips" role="group" style="margin:0">${bt('nenhum', 'Nenhum', !q.length, 'x')}${tem.map(x => bt(x, x === 'debito' ? 'Débito' : 'Crédito' + (c.cartao_nivel ? ' ' + c.cartao_nivel : ''), q.includes(x), 'card')).join('')}</div>`;
 }
-function salvarMeta() {
+function salvarMeta(eOutro) {
   const f = FMETA, ganha = String(f.ganha || '').trim().slice(0, 60), valor = Math.round((numDinheiro(f.valor) || 0) * 100) / 100;
   if (!ganha) { f.erro = 'ganha'; pintarFolha(); toast('Diga o que ganha.'); return; }
   if (!(valor > 0)) { f.erro = 'valor'; pintarFolha(); toast('Diga o valor.'); return; }
@@ -6950,8 +6992,15 @@ function salvarMeta() {
   if (f.tipo !== 'investido') m.periodo = f.periodo === 'ano' ? 'ano' : 'mes';
   if (f.tipo === 'plano' && String(f.plano || '').trim()) m.plano = String(f.plano).trim().slice(0, 40);
   if (f.trecho) m.trecho = f.trecho;
-  persistir(d => { const k = d.metas.findIndex(x => x.id === m.id); if (k >= 0) d.metas[k] = m; else d.metas.push(m); }, f.id ? 'Oportunidade salva' : 'Oportunidade cadastrada')
-    .then(ok => { if (ok) fecharFolha(false, true); });
+  const outro = !f.id && !!eOutro;
+  persistir(d => { const k = d.metas.findIndex(x => x.id === m.id); if (k >= 0) d.metas[k] = m; else d.metas.push(m); }, f.id ? 'Oportunidade salva' : outro ? ADICIONADO : 'Oportunidade cadastrada')
+    .then(ok => {
+      if (!ok) return;
+      if (!outro) { fecharFolha(false, true); return; }
+      // 1.163.0: a próxima com o mesmo Como, a mesma conta (ou assinatura), os cartões e o período
+      FMETA = Object.assign(metaNova(), { tipo: f.tipo, origem: f.origem, periodo: f.periodo, cartoes: (f.cartoes || []).slice(), erro: '' });
+      depoisDoOutro('#fmeta-ganha');
+    });
 }
 // os avisos do Início: o que sobrou para usar e vence em até 30 dias, e o que vai parar porque o pagamento acabou
 function avisosBeneficios(h) {
@@ -7017,6 +7066,26 @@ const formOrigem = q => q === 'fben' ? FBEN : q === 'bler' ? BLER : q === 'fmeta
 // 1.135.0 (o dono: "o botão de excluir do editar oportunidade está fora do padrão"): o Apagar de uma janela fica no pé, só a
 // lixeira, à esquerda do Salvar (o nome no aria-label e no title), como nos outros apps
 const lixeiraPe = acao => `<button class="btn perigo so-ic" data-a="${acao}" aria-label="Apagar" title="Apagar">${ic('trash')}</button>`;
+// 1.163.0 (o dono: "Tem vários locais que ainda não aparece o Adicionar e abrir outro"; o PADROES.md, «Adicionar e abrir
+// outro»): no pé de toda janela que cria (o lançamento, o investimento, a categoria, o banco, a oportunidade, o benefício e
+// as horas), com contorno, à esquerda do Adicionar verde e do mesmo tamanho. Não aparece ao editar, no Duplicar nem no
+// banco que se cadastra por cima do Conferir lançamentos (volta para ele). Também na janela do CorrerIA (depoisDoOutro)
+const ADICIONADO = 'Adicionado. Pode adicionar o próximo.';
+const botaoOutro = (acao, nome = 'Adicionar e abrir outro') => `<button class="btn outro" data-a="${acao}" data-mais="1">${ic('plus')}${nome}</button>`;
+// depois do Adicionar e abrir outro, a janela já com o próximo (limpa, com o que se repete): desenhada de novo, sem entrada
+// nova no histórico, com o cursor no primeiro campo. Na janela do CorrerIA (JANELA), a página em volta fica sabendo de cada
+// um (adicionado, com o nome) e a janela continua aberta; fechar depois só deles avisa fechou (o salvo é do Adicionar verde)
+function depoisDoOutro(foco) {
+  if (JAN.aberta) {
+    const nome = nomeDoNovo();
+    avisarFora(Object.assign({ novo: 'adicionado', tipo: JAN.tipo }, nome ? { nome } : {}));
+    JAN.salvou = false;
+    JAN.ids = idsDasListas();
+  }
+  pintarFolha();
+  const el = foco && $(foco);
+  if (el) el.focus();
+}
 // o formulário: nome, de onde vem, tipo, quanto, renova, desde, vale até e os usos do período
 let FBEN = null;
 const SUG_BEN = ['Sala VIP', 'Créditos de uso', 'Seguro viagem', 'Cashback', 'Frete grátis', 'Streaming', 'Milhas'];
@@ -7059,13 +7128,20 @@ function corpoMilhas(f, seg, tipo = '') {
     ${resg.length ? `<div class="campo"><div class="lbl">Resgates depois do saldo</div>${resg.map(u => `<div class="ben-uso"><span>${fData(pData(u.data))}</span><b>${esc(NF0.format(+u.qtd || 0))}</b><button class="icbtn" data-a="fben-uso-rm" data-v="${esc(u.id)}" aria-label="Tirar este resgate">${ic('x', 'ic-s')}</button></div>`).join('')}</div>` : ''}`;
 }
 // sobre: aberto por cima de outra janela (a lista dos benefícios de uma conta, em Editar banco), volta para ela
+// um benefício novo (ini: o que já vem escolhido)
+function beneficioNovo(ini) {
+  const f = Object.assign({ id: null, nome: '', origem: '', tipo: 'contagem', total: '', moeda: 'BRL', renova: 'ano', desde: iso(hoje()), validade: '', obs: '', usos: [] }, ini || {});
+  return Object.assign(ehMilhas(f) ? soltarMilhas(f) : f, { era: '', erro: '' });
+}
 function abrirBeneficio(id, sobre = false, ini = null) {
   const b = id && S.d.beneficios.find(x => x.id === id);
   // 1.161.0: o Novo benefício dos Benefícios de Cartões já vem com Conta em De onde vem (e o cartão, quando há um só)
-  FBEN = b ? clone(b) : Object.assign({ id: null, nome: '', origem: '', tipo: 'contagem', total: '', moeda: 'BRL', renova: 'ano', desde: iso(hoje()), validade: '', obs: '', usos: [] }, ini || {});
-  FBEN.era = b ? b.tipo : '';  // 1.139.0: o tipo de antes (um programa de milhas já salvo não troca de tipo)
-  if (ehMilhas(FBEN)) soltarMilhas(FBEN);
-  FBEN.erro = '';
+  FBEN = b ? clone(b) : beneficioNovo(ini);
+  if (b) {
+    FBEN.era = b.tipo;  // 1.139.0: o tipo de antes (um programa de milhas já salvo não troca de tipo)
+    if (ehMilhas(FBEN)) soltarMilhas(FBEN);
+    FBEN.erro = '';
+  }
   abrirFolha(() => {
     const f = FBEN, conta = f.tipo !== 'vantagem', c = f.id && !ehMilhas(f) ? cicloBeneficio(f) : null;
     const seg = (k, opts) => `<div class="seg mini" role="radiogroup">${opts.map(([v, t]) => `<button type="button" class="${f[k] === v ? 'on' : ''}" role="radio" aria-checked="${f[k] === v}" data-a="fben-seg" data-k="${k}" data-v="${v}">${ic(SEG_IC[v] || 'chev', 'ic-s')}${t}</button>`).join('')}</div>`;
@@ -7082,7 +7158,7 @@ function abrirBeneficio(id, sobre = false, ini = null) {
         // 1.139.0 (o dono: "quando seleciono milha a tela buga e não deixa eu alterar o tipo de volta até fechar e abrir"):
         // o Tipo some só num programa de milhas já salvo; um benefício que virou Milhas na janela pode voltar
         corpo: `${ia}${corpoMilhas(f, seg, f.era === 'milhas' ? '' : tipos)}`,
-        pe: `${f.id ? lixeiraPe('fben-excluir') : ''}<button class="btn pri" data-a="fben-salvar">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>` };
+        pe: `${f.id ? lixeiraPe('fben-excluir') : botaoOutro('fben-salvar')}<button class="btn pri" data-a="fben-salvar">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>` };
     }
     const usos = (f.usos || []).filter(u => { const d = pData(u.data); return c && d && d >= pData(c.inicio) && (!c.fim || d < pData(c.fim)); });
     return {
@@ -7102,7 +7178,7 @@ function abrirBeneficio(id, sobre = false, ini = null) {
         ${campoSobreBen(f)}
         ${f.id && conta ? `<div class="campo ben-usos"><div class="lbl">Usos deste período<span class="fl-val fl-fixo">· ${esc(qtdBen(f, c.usado))} de ${esc(qtdBen(f, +f.total || 0))}</span></div>${usos.length ? caixaBen(usos.map(u => `<div class="ben-uso"><span>${fData(pData(u.data))}</span><b>${esc(qtdBen(f, +u.qtd || 0))}</b><button class="icbtn" data-a="fben-uso-rm" data-v="${esc(u.id)}" tabindex="-1" aria-label="Tirar este uso">${ic('x', 'ic-s')}</button></div>`).join('')) : '<p class="nota" style="margin:0">Nenhum uso ainda.</p>'}</div>` : ''}
         ${botaoExplicar(f)}`,
-      pe: `${f.id ? lixeiraPe('fben-excluir') : ''}<button class="btn pri" data-a="fben-salvar">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
+      pe: `${f.id ? lixeiraPe('fben-excluir') : botaoOutro('fben-salvar')}<button class="btn pri" data-a="fben-salvar">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
     };
   }, null, sobre);
 }
@@ -7171,7 +7247,7 @@ async function explicarBeneficio() {
   }
 }
 // Milhas: o saldo mudou, a data dele vira hoje (os resgates de antes já estão no saldo novo)
-function salvarMilhas() {
+function salvarMilhas(eOutro) {
   const f = FBEN, nome = String(f.nome || '').trim().slice(0, 40), saldo = numInt(f.saldo);
   if (!nome) { f.erro = 'nome'; pintarFolha(); toast('Diga o programa.'); return; }
   const b = { id: f.id || 'bn-' + uid(), tipo: 'milhas', nome, origem: f.origem || '', saldo, saldo_em: saldo !== numInt(f.saldo_antes) || !f.saldo_em ? iso(hoje()) : f.saldo_em, usos: (f.usos || []).slice(-200) };
@@ -7182,11 +7258,23 @@ function salvarMilhas() {
   const lotes = (numInt(f.venc_qtd) > 0 && f.venc_data ? [{ qtd: numInt(f.venc_qtd), data: f.venc_data }] : []).concat(f.vencem_mais || []);
   if (lotes.length) b.vencem = lotes.sort((a, c) => String(a.data).localeCompare(String(c.data))).slice(0, 6);
   for (const k of ['vantagens', 'resgates', 'como']) if ((f[k] || []).length) b[k] = f[k].slice(0, k === 'como' ? 5 : 15);
-  persistir(d => { const k = d.beneficios.findIndex(x => x.id === b.id); if (k >= 0) d.beneficios[k] = b; else d.beneficios.push(b); }, f.id ? 'Benefício salvo' : 'Benefício cadastrado')
-    .then(ok => { if (ok) fecharFolha(false, true); });
+  gravarBeneficio(f, b, eOutro);
 }
-function salvarBeneficio() {
-  if (ehMilhas(FBEN)) { salvarMilhas(); return; }
+// grava o benefício (ou o programa de milhas); no Adicionar e abrir outro (1.163.0), o próximo com o mesmo tipo e o mesmo De
+// onde vem (os cartões, a moeda e o Renova também)
+function gravarBeneficio(f, b, eOutro) {
+  const outro = !f.id && !!eOutro;
+  persistir(d => { const k = d.beneficios.findIndex(x => x.id === b.id); if (k >= 0) d.beneficios[k] = b; else d.beneficios.push(b); }, f.id ? 'Benefício salvo' : outro ? ADICIONADO : 'Benefício cadastrado')
+    .then(ok => {
+      if (!ok) return;
+      if (!outro) { fecharFolha(false, true); return; }
+      FBEN = beneficioNovo(Object.assign({ tipo: f.tipo, origem: f.origem || '' }, f.origemModo != null ? { origemModo: f.origemModo } : {},
+        Array.isArray(f.cartoes) ? { cartoes: f.cartoes.slice() } : {}, ehMilhas(f) ? {} : { moeda: f.moeda, renova: f.renova }));
+      depoisDoOutro('#fben-nome');
+    });
+}
+function salvarBeneficio(eOutro) {
+  if (ehMilhas(FBEN)) { salvarMilhas(eOutro); return; }
   const f = FBEN, nome = String(f.nome || '').trim().slice(0, 60), conta = f.tipo !== 'vantagem', total = Math.round((numDinheiro(f.total) || 0) * 100) / 100;
   if (!nome) { f.erro = 'nome'; pintarFolha(); toast('Dê um nome ao benefício.'); return; }
   if (conta && !(total > 0)) { f.erro = 'total'; pintarFolha(); toast(f.tipo === 'saldo' ? 'Diga o valor.' : 'Diga quantos.'); return; }
@@ -7201,8 +7289,7 @@ function salvarBeneficio() {
   if (site) b.url = site.slice(0, 300);
   const cb = contaBen(f), qc = cb ? cartoesMeta(f, cb) : [];
   if (qc.length) b.cartoes = qc;
-  persistir(d => { const k = d.beneficios.findIndex(x => x.id === b.id); if (k >= 0) d.beneficios[k] = b; else d.beneficios.push(b); }, f.id ? 'Benefício salvo' : 'Benefício cadastrado')
-    .then(ok => { if (ok) fecharFolha(false, true); });
+  gravarBeneficio(f, b, eOutro);
 }
 // Usei: a quantidade desconta 1 na hora; o saldo pergunta quanto
 function usarBeneficio(id) {
@@ -7285,7 +7372,12 @@ function montarLerBeneficios() {
         ${s.proximo ? `${s.itens.length || s.metas.length ? '<div class="lbl bler-sec">Próximo nível da conta</div>' : ''}<div class="bler-lista">${item('bler-prox', 0, s.proximo, 'Nível ' + s.proximo.nivel, 'Pede ' + brlCurto(+s.proximo.valor || 0) + ' investidos')}</div>${s.itens.length ? '<div class="lbl bler-sec">Benefícios</div>' : ''}` : ''}
         ${s.itens.length ? `<div class="bler-lista">${s.itens.map((x, k) => item('bler-marca', k, x, x.nome, subBen(x) + deLido(x))).join('')}</div>` : ''}
         ${s.metas.length ? `${s.itens.length ? '<div class="lbl bler-sec">Oportunidades</div>' : ''}<div class="bler-lista">${s.metas.map((x, k) => item('bler-meta', k, x, x.ganha, subMetaLida(x) + deLido(x))).join('')}</div>` : ''}`,
-      pe: `<button class="btn" data-a="bler-voltar">${ic('back')}Voltar</button><button class="btn pri" data-a="bler-salvar"${n ? '' : ' disabled'}>${ic('plus')}Adicionar${n ? ' ' + n : ''}</button>`,
+      // 1.163.0 (o dono: "Nas oportunidades, benefícios, faltou o adicionar e abrir outro em vários lugares"): o outro também
+      // no que a IA leu, menos no que veio do Novo benefício (fecha os dois) e no achado da busca (um só); com ele, o Voltar
+      // (volta para o que foi lido) fica só com a seta, à esquerda, para os dois do mesmo tamanho caberem
+      pe: s.form || s.achado
+        ? `<button class="btn" data-a="bler-voltar">${ic('back')}Voltar</button><button class="btn pri" data-a="bler-salvar"${n ? '' : ' disabled'}>${ic('plus')}Adicionar${n ? ' ' + n : ''}</button>`
+        : `<button class="btn so-ic" data-a="bler-voltar" aria-label="Voltar" title="Voltar">${ic('back')}</button>${botaoOutro('bler-outro').replace('data-mais="1"', `data-mais="1"${n ? '' : ' disabled'}`)}<button class="btn pri" data-a="bler-salvar"${n ? '' : ' disabled'}>${ic('plus')}Adicionar${n ? ' ' + n : ''}</button>`,
     };
   }
   const aviso = S.ia && S.ia.pronta === false ? `<div class="aviso-fixo alerta">${ic('alert', 'ic-s')}<span>${esc(S.ia.motivo || 'A IA não está pronta.')} Veja em Mais › Configurações › Integrações.</span></div>` : '';
@@ -7439,8 +7531,8 @@ function subMetaLida(x) {
 // 1.77.0: os benefícios e as oportunidades que uma conta ou um fixo já tem (as milhas ficam: são um programa à parte);
 // o Identificar benefícios troca todos pelos que achou agora
 const velhosBen = origem => origem ? (S.d.beneficios || []).filter(b => b.origem === origem && b.tipo !== 'milhas').length + (S.d.metas || []).filter(m => m.origem === origem).length : 0;
-function salvarLerBeneficios() {
-  const s = BLER, hj = iso(hoje()), troca = !!(s.troca && s.origem);
+function salvarLerBeneficios(eOutro) {
+  const s = BLER, hj = iso(hoje()), troca = !!(s.troca && s.origem), outro = !!eOutro && !s.form && !s.achado;
   // um benefício com o mesmo nome continua com os usos e o desde de antes
   const antes = troca ? new Map((S.d.beneficios || []).filter(b => b.origem === s.origem && b.tipo !== 'milhas').map(b => [semAcento(b.nome), b])) : new Map();
   const novos = s.itens.filter(x => x.on).map(x => {
@@ -7476,9 +7568,14 @@ function salvarLerBeneficios() {
     }
     d.beneficios.push(...novos); d.metas.push(...metas);
     if (prox) for (const b of d.bancos) nivelNa((b.contas || []).find(c => c.id === prox.id));
-  }, ok).then(r => {
+  }, outro ? ADICIONADO : ok).then(r => {
     if (!r) return;
     if (prox && FB && FB.contas) nivelNa(FB.contas.find(c => c.id === prox.id));  // Editar banco, aberto embaixo, já com ele
+    if (outro && BLER === s) {
+      // a leitura de novo, limpa, com o mesmo De onde vêm e o mesmo foco (benefícios, oportunidades ou milhas)
+      BLER = { etapa: 'entrada', origem: s.origem, texto: '', arquivo: null, itens: [], metas: [], erro: '', foco: s.foco, troca: false, so: s.so, form: false };
+      return depoisDoOutro('#bler-txt');
+    }
     if (s.achado) api.beneficiosAchadoTirar(s.achado).then(loteChegou).catch(() => {});  // 1.161.0: conferido, sai da lista
     fecharFolha(false, !s.form);  // 1.142.0: lido pelos quadrinhos do Novo benefício (ou da Nova oportunidade): fecha os dois
   });
@@ -8402,7 +8499,7 @@ function montarFormInv() {
       ${f.obsAberta ? `<textarea class="inp" data-f="obs" rows="3" style="margin-top:10px;resize:vertical" placeholder="Algo para lembrar sobre este investimento">${esc(f.obs)}</textarea>` : ''}</div>`;
   const pe = f.id
     ? `${lixeiraPe('f-excluir')}<button class="btn" data-a="f-duplicar">${ic('copy', 'ic-s')}Duplicar</button><button class="btn pri" data-a="f-salvar">${ic('check')}Salvar</button>`
-    : `<button class="btn" data-a="f-salvar" data-mais="1">${ic('plus')}Adicionar e abrir outro</button><button class="btn pri" data-a="f-salvar">${ic('plus')}Adicionar</button>`;
+    : `${f.duplicando ? '' : botaoOutro('f-salvar')}<button class="btn pri" data-a="f-salvar">${ic('plus')}Adicionar</button>`;
   return { titulo, corpo: c, pe, depois: ajudasForm };
 }
 
@@ -8475,12 +8572,11 @@ function salvarInvestimento(eOutro) {
     d.bancos.push(...novosBancos.map(({ id, nome, cor }) => ({ id, nome, cor, obs: '' })));
     const k = d.investimentos.findIndex(i => i.id === inv.id);
     if (k >= 0) d.investimentos[k] = inv; else d.investimentos.push(inv);
-  }, editando ? 'Investimento salvo' : (eOutro ? 'Adicionado. Pode adicionar o próximo.' : 'Investimento cadastrado')).then(ok => {
+  }, editando ? 'Investimento salvo' : (eOutro ? ADICIONADO : 'Investimento cadastrado')).then(ok => {
     if (!ok) return;
     if (eOutro) {
       F = novoForm({ banco: inv.banco, tipo: inv.tipo, titular: inv.titular, terceiro: inv.terceiro, indexador: inv.indexador, taxa: inv.taxa, liquidez: inv.liquidez });
-      pintarFolha();
-      const n = $('#f-nome'); if (n) n.focus();
+      depoisDoOutro('#f-nome');
     } else fecharFolha();
   });
 }
@@ -9045,11 +9141,16 @@ document.addEventListener('click', ev => {
     case 'cat-tipo': FC.tipo = v; pintarFolha(); break;
     case 'cat-cor': FC.cor = v; pintarFolha(); break;
     case 'cat-salvar': {
-      const nome = FC.id === SALARIO ? 'Salário' : (FC.nome || '').trim();
+      const nome = FC.id === SALARIO ? 'Salário' : (FC.nome || '').trim(), outro = !FC.id && !!el.dataset.mais;
       if (!nome) { FC.erro = 'Dê um nome.'; pintarFolha(); break; }
       const c = { id: FC.id || 'c-' + uid(), nome, tipo: FC.tipo, cor: FC.cor };
-      persistir(d => { const k = d.categorias.findIndex(x => x.id === c.id); if (k >= 0) d.categorias[k] = c; else d.categorias.push(c); }, FC.id ? 'Categoria salva' : 'Categoria criada')
-        .then(ok => { if (ok) fecharFolha(); });
+      persistir(d => { const k = d.categorias.findIndex(x => x.id === c.id); if (k >= 0) d.categorias[k] = c; else d.categorias.push(c); }, FC.id ? 'Categoria salva' : outro ? ADICIONADO : 'Categoria criada')
+        .then(ok => {
+          if (!ok) return;
+          if (!outro) { fecharFolha(); return; }
+          FC = Object.assign(categoriaNova(c.tipo), { erro: '' });  // 1.163.0: a próxima do mesmo tipo
+          depoisDoOutro('#cat-nome');
+        });
       break;
     }
     case 'cat-excluir': {
@@ -9095,7 +9196,7 @@ document.addEventListener('click', ev => {
       LF.catsNovas.push(c); LF.categoria = c.id; LF.novaCat = null; pintarFolha(); break;
     }
     case 'lf-salvar': salvarLanc(v, !!el.dataset.mais); break;
-    case 'lf-duplicar': LF = Object.assign({}, LF, { id: null, virtual: false, recorrencia: null, competencia: null, grupo: null, parcela: null, repete: 'nao', pagoMexido: false }); pintarFolha(); break;
+    case 'lf-duplicar': LF = Object.assign({}, LF, { id: null, virtual: false, recorrencia: null, competencia: null, grupo: null, parcela: null, repete: 'nao', pagoMexido: false, duplicando: true }); pintarFolha(); break;
     case 'lf-excluir': excluirLanc(); break;
     // imagens e IA
     case 'falar': if (!vozPronta()) break; abrirIA(S.ui.tab === 'investimentos' ? 'invest' : 'caixa', 'voz'); break;
@@ -9154,7 +9255,7 @@ document.addEventListener('click', ev => {
     case 'ia-arq-rm': IAS.arquivo = null; IAS.pedeSenha = false; IAS.senha = ''; IAS.erro = ''; pintarFolha(); break;
     case 'ias-guardar': IAS.guardarSenha = IAS.guardarSenha === false; pintarFolha(); break;
     case 'senha-nova': abrirSenhaNova(); break;
-    case 'senha-salvar': salvarSenhaNova(); break;
+    case 'senha-salvar': salvarSenhaNova(!!el.dataset.mais); break;
     case 'senha-apagar': api.senhaApagar(v).then(r => { S.senhas = r.senhas; render(); toast('Senha apagada'); }, e => toast(e.message)); break;
     case 'ia-ler': iaLer(); break;
     case 'ia-voltar': IAS.etapa = 'entrada'; pintarFolha(); break;
@@ -9162,6 +9263,7 @@ document.addEventListener('click', ev => {
     case 'ia-todos': for (const it of IAS.itens) it.marcado = v ? it.marcado || (!it.desconsiderado && !it.dup) : false; pintarFolha(); break;
     case 'ia-marca-inv': { const it = IAS.invs[+el.dataset.i]; it.marcado = !it.marcado; pintarFolha(); break; }
     case 'ia-salvar': salvarIA(); break;
+    case 'ia-outro': salvarIA(true); break;
     case 'ia-fixo': abrirFixoIA(+el.dataset.i); break;
     case 'ia-fixo-usar': usarFixoIA(+el.dataset.i, v); break;
     case 'iac-conta': IAS.conta = v; if (!contaDe(v)?.cartao) IAS.cartao = false;
@@ -9271,7 +9373,7 @@ document.addEventListener('click', ev => {
     case 'horas-nova': abrirHoras(null, v || null, !!(FOLHA && FOLHA.montar === montarVerHoras)); break;
     case 'horas-editar': abrirHoras(id, null, !!(FOLHA && FOLHA.montar === montarVerHoras)); break;
     case 'horas-ver': abrirVerHoras(); break;
-    case 'horas-salvar': salvarHoras(); break;
+    case 'horas-salvar': salvarHoras(!!el.dataset.mais); break;
     case 'horas-apagar': apagarHoras(); break;
     case 'hv-mes': if (HV) { const n = addYm(HV.ym, +v || 0); if (n <= ymHoje()) { HV.ym = n; pintarFolha(); } } break;
     case 'bens': abrirFolha(montarBens); break;
@@ -9362,7 +9464,7 @@ document.addEventListener('click', ev => {
 
     // banco
     case 'b-cor': FB.cor = v; pintarFolha(); break;
-    case 'b-salvar': salvarBanco(); break;
+    case 'b-salvar': salvarBanco(!!el.dataset.mais); break;
     case 'bc-aba': if (FB && FB.contas[+el.dataset.i]) { FB.contas[+el.dataset.i]._aba = v; pintarFolha(); } break;
     case 'ben-novo': abrirBeneficio(null); break;
     case 'ben-novo-cartao': { const cs = contasCartaoBen(); abrirBeneficio(null, false, { origemModo: 'conta', origem: cs.length === 1 ? 'conta:' + cs[0].id : '' }); break; }
@@ -9392,7 +9494,7 @@ document.addEventListener('click', ev => {
       FMETA.cartoes = CARTOES_META.filter(x => n.includes(x)); pintarFolha();
     } break;
     case 'origem-modo': { const f = formOrigem(el.dataset.f); if (f) { f.origemModo = v; if (!v || !String(f.origem || '').startsWith(v + ':')) f.origem = ''; pintarFolha(); } break; }
-    case 'fmeta-salvar': salvarMeta(); break;
+    case 'fmeta-salvar': salvarMeta(!!el.dataset.mais); break;
     case 'fmeta-excluir': { const f = FMETA; confirmar({ titulo: 'Apagar oportunidade?', texto: `${esc(f.ganha)} sai da lista.`, botao: 'Apagar', perigo: true,
       acao: () => persistir(d => { d.metas = d.metas.filter(x => x.id !== f.id); }, 'Oportunidade apagada', true) }); break; }
     case 'bler-meta': if (BLER && BLER.metas[+v]) { BLER.metas[+v].on = !BLER.metas[+v].on; pintarFolha(); } break;
@@ -9404,6 +9506,7 @@ document.addEventListener('click', ev => {
     case 'bler-marca': if (BLER && BLER.itens[+v]) { BLER.itens[+v].on = !BLER.itens[+v].on; pintarFolha(); } break;
     case 'bler-voltar': if (BLER) { BLER.etapa = 'entrada'; BLER.erro = ''; pintarFolha(); } break;
     case 'bler-salvar': salvarLerBeneficios(); break;
+    case 'bler-outro': salvarLerBeneficios(true); break;
     case 'fben-origem': if (FBEN) { FBEN.origem = v; FBEN.origemModo = null; pintarFolha(); } break;
     case 'fben-cartao': if (FBEN) {
       const c = contaBen(FBEN), q = cartoesMeta(FBEN, c), n = v === 'nenhum' ? [] : q.includes(v) ? q.filter(x => x !== v) : q.concat(v);
@@ -9412,7 +9515,7 @@ document.addEventListener('click', ev => {
     case 'bler-origem': if (BLER) { BLER.origem = v; BLER.origemModo = null; pintarFolha(); } break;
     case 'fben-seg': if (FBEN) { FBEN[el.dataset.k] = v; FBEN.erro = ''; if (el.dataset.k === 'tipo' && v === 'milhas' && FBEN.prox_unidade == null) soltarMilhas(FBEN); pintarFolha(); } break;
     case 'fmil-lote-rm': if (FBEN) { FBEN.vencem_mais = (FBEN.vencem_mais || []).filter((_, k) => k !== +v); pintarFolha(); } break;
-    case 'fben-salvar': salvarBeneficio(); break;
+    case 'fben-salvar': salvarBeneficio(!!el.dataset.mais); break;
     case 'fben-explicar': explicarBeneficio(); break;
     case 'fben-uso-rm': if (FBEN) { FBEN.usos = (FBEN.usos || []).filter(u => u.id !== v); pintarFolha(); } break;
     case 'fben-usou': if (FBEN && FBEN.lancar) { const q = Math.round((numDinheiro(FBEN.valor) || 0) * 100) / 100; if (!(q > 0)) { toast('Diga quanto usou.'); break; } const f = FBEN.lancar; fecharFolha(false, true); f(q); } break;
@@ -9988,7 +10091,10 @@ function irRotaHA() {
    cadastro, na ordem do NOVOS do server.py (que vai no correria.json): como abre e as listas onde o novo entra (o nome
    dele vai no aviso salvo). Na janela (?novo=<tipo>&janela=1), os avisos vão só para a página em volta, com a origem
    daqui: pronto (a janela desenhada), salvo (fechou depois de salvar, com o nome) e fechou (o X, o Cancelar, o Descartar;
-   um tipo que não há: erro tipo); a ordem dela, {novo: 'fechar'}, é o mesmo que tocar no X. */
+   um tipo que não há: erro tipo); a ordem dela, {novo: 'fechar'}, é o mesmo que tocar no X. 1.163.0 (o dono, com o print
+   de uma janela aberta pelo Adicionar do CorrerIA: "Tem vários locais que ainda não aparece o Adicionar e abrir outro"):
+   o Adicionar e abrir outro também aqui; cada um avisa adicionado (com o nome) e a janela fica aberta, limpa; fechar
+   depois só deles avisa fechou, porque a página em volta já soube de cada um (depoisDoOutro). */
 const NOVOS = {
   despesa: [() => abrirLancamento(null, { tipo: 'despesa' }), ['lancamentos', 'recorrencias']],
   receita: [() => abrirLancamento(null, { tipo: 'receita' }), ['lancamentos', 'recorrencias']],
@@ -10002,6 +10108,8 @@ const NOVOS = {
 };
 const temNovo = t => Object.prototype.hasOwnProperty.call(NOVOS, t) && (t !== 'horas' || estadoHoras().pronto);
 const JAN = { tipo: JANELA ? new URLSearchParams(location.search).get('novo') || '' : '', aberta: false, salvou: false, ids: null };
+// o que cada lista tem agora (o nome do que for criado depois é o do que não estava aqui)
+const idsDasListas = () => Object.fromEntries(LISTAS_DESFAZER.map(k => [k, new Set((S.d[k] || []).map(x => x && x.id))]));
 function avisarFora(msg) {
   if (window.parent === window) return false;
   try { window.parent.postMessage(msg, location.origin); return true; } catch (e) { return false; }
@@ -10009,7 +10117,7 @@ function avisarFora(msg) {
 function abrirJanelaNovo() {
   const t = JAN.tipo;
   if (!temNovo(t)) { avisarFora({ novo: 'fechou', tipo: t, erro: 'tipo' }); return; }
-  JAN.ids = Object.fromEntries(LISTAS_DESFAZER.map(k => [k, new Set((S.d[k] || []).map(x => x && x.id))]));
+  JAN.ids = idsDasListas();
   NOVOS[t][0]();
   JAN.aberta = true;
   requestAnimationFrame(() => avisarFora({ novo: 'pronto', tipo: t }));

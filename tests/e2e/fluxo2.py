@@ -86,12 +86,12 @@ with sync_playwright() as p:
     pg.click('[data-a="bc-cartao"][data-i="2"]'); pg.wait_for_timeout(150)
     pg.fill('[data-fbc="fechamento"][data-i="2"]', '7'); pg.fill('[data-fbc="vencimento"][data-i="2"]', '15')
     pg.screenshot(path=f'{SP}/shots/d6-banco.png')
-    pg.click('[data-a="b-salvar"]'); pg.wait_for_timeout(600)
+    pg.click('[data-a="b-salvar"]:not([data-mais])'); pg.wait_for_timeout(600)
     d7=estado(pg); igual([(c['pessoa'], c['cartao'], c['fechamento'], c['vencimento']) for c in d7['bancos'][0]['contas']][-1], ('Ana', True, 7, 15), 'conta nova com cartão')
     # 8) categoria nova e fixo encerrado
     ir_mais(pg, 'categorias')  # 1.157.0: a tela delas, e o + cria uma
     pg.click('#nav [data-a="novo"]'); pg.wait_for_timeout(200)
-    pg.fill('#cat-nome', 'Viagens'); pg.click('[data-a="cat-salvar"]'); pg.wait_for_timeout(500)
+    pg.fill('#cat-nome', 'Viagens'); pg.click('[data-a="cat-salvar"]:not([data-mais])'); pg.wait_for_timeout(500)
     ir_mais(pg, 'caixa')
     pg.click('[data-a="fixo"][data-id="r-musica"]'); pg.wait_for_timeout(300)
     pg.click('[data-a="lf-excluir"]'); pg.wait_for_timeout(200)

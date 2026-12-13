@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.163.0
+
+- **Adicionar e abrir outro** em toda janela que cria: Nova categoria, Novo banco, Nova oportunidade, Novo benefício (também as milhas), Lançar horas e Nova senha (dos PDFs), além do lançamento e do investimento. Ele grava e deixa a janela aberta, limpa, com o que costuma se repetir: o tipo da categoria, as pessoas do banco, o tipo e a conta da oportunidade e do benefício, o dia das horas.
+- Na janela que o **Adicionar do CorrerIA** abre, o botão também aparece. Cada um que você adiciona já chega ao CorrerIA, e a janela continua aberta.
+- Também no que a IA leu: nos **Benefícios encontrados** (do print, da página ou do texto) e no **Conferir lançamentos** (da foto, do PDF ou do que você falou). Ele grava e volta para a leitura, limpa, na mesma conta; o Voltar fica só com a seta ao lado.
+- No **Lançar horas**, saiu a linha vazia com o relógio embaixo da Observação: ela só aparece com a prévia das horas.
+- No **Duplicar** de um lançamento ou de um investimento, sai o Adicionar e abrir outro: a cópia é uma só.
+- **Os botões ficam com o ícone** também no celular estreito, como o Adicionar e o Adicionar e abrir outro no pé das janelas. Quando o nome não cabe, ele vai para a segunda linha, com o ícone. Se ainda não couber, a letra fica um pouco menor; só no fim o ícone sai. Numa fileira em que um botão quebra a linha, os outros não perdem mais o ícone e a palavra à toa.
+- **Abrir tudo e Fechar tudo** também com o Agrupar por em **Nenhum**, no Caixa e na Carteira: a lista fica num grupo só (Lançamentos ou Investimentos), que fecha e abre como os outros, e o aparelho lembra.
+
 ## 1.162.4
 
 - No **Adicionar e abrir outro** do Novo investimento, o aviso diz «Adicionado. Pode adicionar o próximo.», o mesmo dos outros apps, que ganharam o botão.

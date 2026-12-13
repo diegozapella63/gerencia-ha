@@ -1773,12 +1773,25 @@ class TestAgruparPor(Caixa):
         self.clicar('.lanc[data-id="l1"]')
         self.assertEqual(self.texto('.lsum .sel-n'), "1 selecionado")
         self.clicar('[data-a="lsel-fim"]')
-        # 1.156.0 (o dono: "ter a opção nenhum no Caixa"): a lista sem os dias em cima nem os grupos, a data em cada linha
+        # 1.156.0 (o dono: "ter a opção nenhum no Caixa"): a lista sem os dias em cima, a data em cada linha. 1.163.0 (o dono:
+        # "Abrir e fechar tudo deve sempre aparecer, mesmo quando marcado nenhum"): num grupo só, Lançamentos, que fecha,
+        # com o Abrir tudo ao lado do Procurar
         self.clicar('[data-a="cx-agrupar"][data-v="nenhum"]')
-        self.assertEqual(self.conta('.cx-grupo'), 0)
+        self.assertEqual(self.textos('.cx-grupo-t b'), ["Lançamentos"])
+        n = self.conta('.cx-grupo .lanc')
+        self.assertRegex(self.texto('.cx-grupo-t span'), r"^\d+ lançamentos$", "quantos, como nos outros grupos")
         self.assertIn("20/11", self.texto('.lanc[data-id="l-net"]'), "a data na linha")
-        self.assertEqual(self.conta('#app .cx-busca-linha > .dobrar-tudo'), 0, "sem grupos, sem o Abrir tudo")
         self.assertEqual(self.conta('.lanc.fatura'), 1, "a fatura, uma linha só")
+        b = '#app .cx-busca-linha > .dobrar-tudo'
+        self.pg.wait_for_selector(b + ':not([hidden])')
+        self.assertEqual(self.pg.get_attribute(b, "title"), "Fechar tudo")
+        self.clicar(b)
+        self.pg.wait_for_function("document.querySelectorAll('.cx-grupo.fechado').length === 1")
+        self.assertEqual(self.conta('.lanc'), 0, "fechado, sem as linhas")
+        self.assertEqual(self.js("JSON.parse(localStorage.getItem('gerencia.cx-grupos'))"), ["nenhum:todos"], "o aparelho lembra")
+        self.pg.wait_for_function("document.querySelector('#app .cx-busca-linha > .dobrar-tudo').title === 'Abrir tudo'")
+        self.clicar('.cx-grupo-h[data-v="nenhum:todos"]')
+        self.assertEqual(self.conta('.cx-grupo .lanc'), n, "o título abre de novo")
         # de volta à Data
         self.clicar('[data-a="cx-agrupar"][data-v="data"]')
         self.assertGreater(self.conta('.cx-grupo.dia'), 0)

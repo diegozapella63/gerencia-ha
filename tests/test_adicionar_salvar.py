@@ -19,12 +19,25 @@ class AdicionarOuSalvar(unittest.TestCase):
             self.assertIn(f"data-a=\"{de}\">${{{id_} ? `${{ic('check')}}Salvar` : `${{ic('plus')}}Adicionar`}}</button>", self.js, de)
         self.assertEqual(self.js.count("data-a=\"fben-salvar\">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>"), 2,
                          "as milhas e o benefício")
-        self.assertIn("data-a=\"senha-salvar\">${ic('plus')}Adicionar</button>", self.js, "a Nova senha só cria")
+        self.assertIn("${botaoOutro('senha-salvar')}<button class=\"btn pri\" data-a=\"senha-salvar\">${ic('plus')}Adicionar</button>", self.js, "a Nova senha só cria, com o outro")
 
     def test_o_novo_lancamento_e_o_novo_investimento(self):
-        self.assertIn("${ic('plus')}Adicionar e lançar outro</button><button class=\"btn pri\" data-a=\"lf-salvar\">${ic('plus')}Adicionar</button>", self.js)
-        self.assertIn("${ic('plus')}Adicionar e abrir outro</button><button class=\"btn pri\" data-a=\"f-salvar\">${ic('plus')}Adicionar</button>", self.js)
+        self.assertIn("${f.duplicando ? '' : botaoOutro('lf-salvar', 'Adicionar e lançar outro')}<button class=\"btn pri\" data-a=\"lf-salvar\">${ic('plus')}Adicionar</button>", self.js)
+        self.assertIn("${f.duplicando ? '' : botaoOutro('f-salvar')}<button class=\"btn pri\" data-a=\"f-salvar\">${ic('plus')}Adicionar</button>", self.js)
         self.assertIn("<button class=\"btn pri\" data-a=\"lf-salvar\">${ic('check')}Salvar</button>`;", self.js, "o que já existe: Salvar")
+
+    def test_1_163_o_adicionar_e_abrir_outro_em_toda_janela_que_cria(self):
+        """1.163.0 (o dono: "Tem vários locais que ainda não aparece o Adicionar e abrir outro"): o botão com contorno, com o +,
+        à esquerda do Adicionar verde, em toda janela que cria; não ao editar, no Duplicar nem no banco por cima do Conferir."""
+        self.assertIn("const botaoOutro = (acao, nome = 'Adicionar e abrir outro') => `<button class=\"btn outro\" data-a=\"${acao}\" data-mais=\"1\">${ic('plus')}${nome}</button>`;", self.js)
+        for antes in ("${FC.id ? '' : botaoOutro('cat-salvar')}<button class=\"btn pri\" data-a=\"cat-salvar\">",
+                      "${FB.id || sobre ? '' : botaoOutro('b-salvar')}<button class=\"btn pri\" data-a=\"b-salvar\">",
+                      "${f.id ? lixeiraPe('fmeta-excluir') : botaoOutro('fmeta-salvar')}<button class=\"btn pri\" data-a=\"fmeta-salvar\">",
+                      "${f.id ? lixeiraPe('horas-apagar') : botaoOutro('horas-salvar')}<button class=\"btn pri larga\" data-a=\"horas-salvar\">"):
+            self.assertIn(antes, self.js)
+        self.assertEqual(self.js.count("${f.id ? lixeiraPe('fben-excluir') : botaoOutro('fben-salvar')}<button class=\"btn pri\" data-a=\"fben-salvar\">"), 2,
+                         "as milhas e o benefício")
+        self.assertEqual(self.js.count("const ADICIONADO = 'Adicionado. Pode adicionar o próximo.';"), 1, "o aviso do PADROES.md")
 
     def test_o_que_a_ia_leu(self):
         self.assertIn("`Atualizar ${n}` : nl && !ni ? `Adicionar ${n} · ", self.js)

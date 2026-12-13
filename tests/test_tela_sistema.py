@@ -1964,7 +1964,7 @@ class TestCasosDeCanto(TelaSistema):
         self.assertEqual(self.conta('#folhas [data-a="bc-rm"]'), 2)
         self.clicar('#folhas [data-a="bc-rm"][data-i="1"]')
         self.assertEqual(self.conta('#folhas [data-a="bc-rm"]'), 0, "com uma pessoa só, não dá para tirar")
-        self.clicar('#folhas [data-a="b-salvar"]')
+        self.clicar('#folhas [data-a="b-salvar"]:not([data-mais])')
         self.assertIsNone(self.folha())
         self.assertEqual([c["pessoa"] for c in self.dados()["bancos"][0]["contas"]], ["Ana"], "o Beto saiu do Banco Azul")
 

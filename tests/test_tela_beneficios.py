@@ -142,15 +142,15 @@ class TestCadastro(TelaBen):
         self.assertEqual(self.texto("#beneficios .vazio"), "Nenhum benefício ainda.")
         self.clicar('[data-a="ben-novo"]')
         self.assertEqual(self.folha(), "Novo benefício")
-        self.clicar('#folhas [data-a="fben-salvar"]')
+        self.clicar('#folhas [data-a="fben-salvar"]:not([data-mais])')
         self.assertEqual(self.esperar_aviso("Dê"), "Dê um nome ao benefício.")
         self.preencher("#fben-nome", "Sala VIP")
-        self.clicar('#folhas [data-a="fben-salvar"]')
+        self.clicar('#folhas [data-a="fben-salvar"]:not([data-mais])')
         self.assertEqual(self.esperar_aviso("Diga"), "Diga quantos.")
         self.origem("fben", "conta:k-ana")
         self.preencher("#fben-total", "6")
         self.preencher("#fben-desde", "2026-03-15")
-        self.clicar('#folhas [data-a="fben-salvar"]')
+        self.clicar('#folhas [data-a="fben-salvar"]:not([data-mais])')
         self.esperar()
         b = self.dados()["beneficios"][0]
         self.assertEqual({k: b[k] for k in ("nome", "origem", "tipo", "total", "renova", "desde")},
@@ -166,7 +166,7 @@ class TestCadastro(TelaBen):
         self.clicar('#folhas [data-a="fben-seg"][data-k="moeda"][data-v="USD"]')
         self.clicar('#folhas [data-a="fben-seg"][data-k="renova"][data-v="mes"]')
         self.preencher("#fben-total", "100")
-        self.clicar('#folhas [data-a="fben-salvar"]')
+        self.clicar('#folhas [data-a="fben-salvar"]:not([data-mais])')
         self.esperar()
         b = self.dados()["beneficios"][0]
         self.assertEqual((b["tipo"], b["moeda"], b["total"], b["renova"]), ("saldo", "USD", 100, "mes"))
@@ -174,7 +174,7 @@ class TestCadastro(TelaBen):
         self.preencher("#fben-nome", "Seguro viagem")
         self.clicar('#folhas [data-a="fben-seg"][data-k="tipo"][data-v="vantagem"]')
         self.assertEqual(self.conta("#fben-total"), 0, "vantagem não tem quantidade")
-        self.clicar('#folhas [data-a="fben-salvar"]')
+        self.clicar('#folhas [data-a="fben-salvar"]:not([data-mais])')
         self.esperar()
         self.assertEqual([(x["nome"], x["tipo"], x.get("total")) for x in self.dados()["beneficios"]], [("Créditos de uso", "saldo", 100), ("Seguro viagem", "vantagem", None)])
 
@@ -186,7 +186,7 @@ class TestCadastro(TelaBen):
         self.assertEqual(self.texto("#folhas .ben-usos > .lbl > .fl-val"), "· 1 de 6")
         self.assertEqual(self.conta("#folhas .ben-usos.dobra-c .fl-auto"), 0, "sem o «· Nenhum» do campo vazio")
         self.clicar('#folhas [data-a="fben-uso-rm"][data-v="u1"]')
-        self.clicar('#folhas [data-a="fben-salvar"]')
+        self.clicar('#folhas [data-a="fben-salvar"]:not([data-mais])')
         self.esperar()
         self.assertEqual(self.linhas()[0][2], "restam 6")
         self.assertEqual([u["id"] for u in self.dados()["beneficios"][0]["usos"]], ["u0"], "o uso do período anterior fica")
@@ -290,6 +290,37 @@ class TestLerComIA(TelaBen):
         self.assertEqual({k: v for k, v in b.items() if k != "id"},
                          {"nome": "Créditos de uso", "origem": "conta:k-ana", "tipo": "saldo", "total": 100, "moeda": "USD", "renova": "mes", "desde": "2026-11-02", "usos": []})
         self.assertEqual(self.linhas()[1], ["Créditos de uso", "US$ 100 por mês · renova em 02/12/2026", "restam US$ 100", "de US$ 100"])
+
+    def test_adicionar_e_abrir_outro_no_que_a_ia_leu(self):
+        """1.163.0 (o dono: "Nas oportunidades, benefícios, faltou o adicionar e abrir outro em vários lugares"): em
+        Benefícios encontrados, o Adicionar e abrir outro grava e volta para a leitura, limpa, com o mesmo De onde vêm; o
+        Voltar fica só com a seta. Aberto pelo Novo benefício (que fecha os dois), não aparece."""
+        self.abrir_ben([VIP])
+        self.js("(T.abrirLerBeneficios('conta:k-ana'), true)")
+        self.esperar()
+        self.preencher("#bler-txt", self.TEXTO)
+        self.ler()
+        self.assertEqual(self.folha(), "Benefícios encontrados")
+        pe = self.js("""[...document.querySelectorAll('#folhas .folha-pe .btn')].map(b => [b.dataset.a, b.textContent.trim(), !!b.querySelector('svg'),
+            Math.round(b.getBoundingClientRect().width)])""")
+        self.assertEqual([p[:3] for p in pe], [["bler-voltar", "", True], ["bler-outro", "Adicionar e abrir outro", True], ["bler-salvar", "Adicionar 2", True]])
+        self.assertLessEqual(abs(pe[1][3] - pe[2][3]), 1, f"o outro e o Adicionar do mesmo tamanho ({pe})")
+        self.clicar('#folhas [data-a="bler-outro"]')
+        self.assertEqual(self.esperar_aviso("Adicionado"), "Adicionado. Pode adicionar o próximo.")
+        self.assertEqual(self.folha(), "Ler benefícios com IA")
+        self.assertEqual(self.pg.input_value("#bler-txt"), "")
+        self.assertEqual(self.js("T.BLER.origem"), "conta:k-ana", "o mesmo De onde vêm")
+        self.assertEqual(sorted(b["nome"] for b in self.dados()["beneficios"]), ["Créditos de uso", "Frete grátis", "Sala VIP"])
+        self.pg.keyboard.press("Escape")
+        self.esperar()
+        self.assertIsNone(self.folha())
+        # pelo Novo benefício, o Adicionar fecha os dois: sem o outro
+        self.clicar('[data-a="ben-novo"]')
+        self.clicar('#folhas .imp-tile[data-ini="texto"]')
+        self.preencher("#bler-txt", "Seguro viagem")
+        self.ler()
+        self.assertEqual(self.conta('#folhas .btn.outro'), 0)
+        self.assertEqual(self.texto('#folhas .folha-pe [data-a="bler-voltar"]'), "Voltar")
 
     def test_identificar_beneficios_na_conta_do_banco(self):
         """1.53: em Editar banco, cada conta já salva tem Identificar benefícios: a leitura por IA abre por cima, já com
@@ -469,7 +500,7 @@ class TestLerComIA(TelaBen):
         self.assertEqual(self.pg.get_attribute('.folha a.ben-site', "href"), "https://clube.exemplo.com")
         self.assertEqual(self.texto('.folha a.ben-site'), "Abrir clube.exemplo.com")
         self.preencher('#fben-site', "clube.exemplo.com")
-        self.clicar('[data-a="fben-salvar"]')
+        self.clicar('[data-a="fben-salvar"]:not([data-mais])')
         self.assertEqual(self.esperar_aviso("https"), "Use o endereço do site, começando com https://")
         self.preencher('#fben-site', "")
         self.preencher('#fben-desc', "")
@@ -477,7 +508,7 @@ class TestLerComIA(TelaBen):
         self.pg.wait_for_function("() => !window.GERENCIA_TESTE.FBEN.explicando")
         self.esperar()
         self.assertEqual(self.pg.input_value('#fben-desc'), "Clube Sabor: benefício de exemplo, explicado pela IA simulada.")
-        self.clicar('[data-a="fben-salvar"]')
+        self.clicar('[data-a="fben-salvar"]:not([data-mais])')
         b = self.dados()["beneficios"][0]
         self.assertEqual((b["descricao"], "url" in b), ("Clube Sabor: benefício de exemplo, explicado pela IA simulada.", False))
 
@@ -715,7 +746,7 @@ class TestOportunidades(TelaBen):
         self.assertEqual(self.textos('.folha [data-a="fmeta-cartao"]'), ["Nenhum", "Débito", "Crédito"])
         self.assertEqual(self.textos('.folha [data-a="fmeta-cartao"][aria-checked="true"]'), ["Nenhum"])
         self.clicar('.folha [data-a="fmeta-cartao"][data-v="credito"]')
-        self.clicar('.folha [data-a="fmeta-salvar"]')
+        self.clicar('.folha [data-a="fmeta-salvar"]:not([data-mais])')
         self.esperar_aviso("cadastrada")
         m = self.dados()["metas"][0]
         self.assertEqual([m["tipo"], m["cartoes"]], ["investido", ["credito"]])
@@ -724,7 +755,7 @@ class TestOportunidades(TelaBen):
         self.clicar('#metas [data-a="meta-editar"]')
         self.assertEqual(self.textos('.folha [data-a="fmeta-cartao"][aria-checked="true"]'), ["Crédito"])
         self.clicar('.folha [data-a="fmeta-cartao"][data-v="nenhum"]')
-        self.clicar('.folha [data-a="fmeta-salvar"]')
+        self.clicar('.folha [data-a="fmeta-salvar"]:not([data-mais])')
         self.esperar_aviso("salva")
         self.assertNotIn("cartoes", self.dados()["metas"][0])
         self.assertEqual(self.metas()[-1][1], "Banco Azul · Ana · com R$ 50 mil investidos")
@@ -782,7 +813,7 @@ class TestOportunidades(TelaBen):
         self.preencher("#fmeta-ganha", "Sala VIP")
         self.clicar('.folha .campo:has(#fmeta-valor) > label')
         self.assertEqual(self.conta('.folha .campo:has(#fmeta-valor).shut'), 1)
-        self.clicar('.folha [data-a="fmeta-salvar"]')
+        self.clicar('.folha [data-a="fmeta-salvar"]:not([data-mais])')
         self.esperar_aviso("Diga o valor")
         self.assertEqual(self.conta('.folha .campo:has(#fmeta-valor).shut'), 0, "com o erro, aberto")
         self.assertEqual(self.js("JSON.parse(localStorage.getItem('gerencia.campos') || '[]').filter(k => /Preço|Pede/.test(k))"), ["c:Preço do plano"], "o aparelho lembra; aberto só pelo erro")
@@ -799,18 +830,18 @@ class TestOportunidades(TelaBen):
         self.assertEqual(self.texto(".folha #fmeta-origem-l"), "Qual conta")
         # 1.135.0 (o dono: "deixa a pessoa escrever o que quiser sem sugerir nada")
         self.assertEqual(self.conta('.folha #fmeta-ganha[data-sug], .folha #dl-meta'), 0, "o O que ganha sem sugestões")
-        self.clicar('.folha [data-a="fmeta-salvar"]')
+        self.clicar('.folha [data-a="fmeta-salvar"]:not([data-mais])')
         self.assertEqual(self.esperar_aviso("Diga"), "Diga o que ganha.")
         self.preencher("#fmeta-ganha", "Sala VIP")
         self.clicar('.folha [data-a="fmeta-seg"][data-k="tipo"][data-v="gasto"]')
         self.assertEqual(origens(), ["Banco Azul · Ana", "Banco Azul · Beto", "Banco Verde · Ana"], "gastando: a conta primeiro (também a sem cartão de crédito)")
         self.assertEqual(self.texto(".folha #fmeta-origem-l"), "Qual conta")
         self.assertEqual(self.conta('.folha [data-a="fmeta-cartao"]'), 0, "os cartões vêm depois da conta")
-        self.clicar('.folha [data-a="fmeta-salvar"]')
+        self.clicar('.folha [data-a="fmeta-salvar"]:not([data-mais])')
         self.assertEqual(self.esperar_aviso("Diga o valor"), "Diga o valor.")
         self.preencher("#fmeta-valor", "36.000")
         self.clicar('.folha [data-a="fmeta-seg"][data-k="periodo"][data-v="ano"]')
-        self.clicar('.folha [data-a="fmeta-salvar"]')
+        self.clicar('.folha [data-a="fmeta-salvar"]:not([data-mais])')
         self.assertEqual(self.esperar_aviso("Escolha"), "Escolha a conta.")
         self.clicar('.folha [data-a="fmeta-origem"][data-v="conta:k-ana"]')
         # 1.135.0 (o dono: "pode ter gastos em débito por exemplo"): os cartões da conta, o débito e o crédito; 1.137.0 (o dono:
@@ -842,7 +873,7 @@ class TestOportunidades(TelaBen):
         self.clicar('.folha [data-a="fmeta-cartao"][data-v="nenhum"]')
         self.clicar('.folha [data-a="fmeta-origem"][data-v="conta:k-ana"]')
         self.assertEqual(cart(), ["Nenhum"])
-        self.clicar('.folha [data-a="fmeta-salvar"]')
+        self.clicar('.folha [data-a="fmeta-salvar"]:not([data-mais])')
         self.assertEqual(self.esperar_aviso("cadastrada"), "Oportunidade cadastrada")
         m = self.dados()["metas"][0]
         self.assertEqual({k: v for k, v in m.items() if k != "id"},
@@ -859,7 +890,7 @@ class TestOportunidades(TelaBen):
         self.preencher("#fmeta-valor", "130")
         self.clicar('.folha [data-a="fmeta-seg"][data-k="periodo"][data-v="mes"]')
         self.assertEqual(self.texto("#fmeta-st"), "Você paga R$ 110,00 por mês. São R$ 20,00 a mais.")
-        self.clicar('.folha [data-a="fmeta-salvar"]')
+        self.clicar('.folha [data-a="fmeta-salvar"]:not([data-mais])')
         self.assertEqual(self.esperar_aviso("salva"), "Oportunidade salva")
         self.assertEqual([m["tipo"], m["plano"], m["valor"], "cartoes" in m] if (m := self.dados()["metas"][0]) else None, ["plano", "2 TB", 130, False])
         # 1.135.0 (o dono: "o botão de excluir do editar oportunidade está fora do padrão"): no pé, só a lixeira, antes do Salvar
@@ -956,7 +987,7 @@ class TestMilhas(TelaBen):
         self.assertEqual(self.js("document.getElementById('fmil-st').textContent"), "Faltam 20.000 milhas qualificáveis para o Ouro.")
         trocas = self.js("[...document.querySelectorAll('#folhas .mil-lista li')].filter(l => l.querySelector('b')).map(l => [...l.children].map(c => c.textContent).join(' '))")
         self.assertEqual(trocas[:3], ["Cidade A – Cidade B 7.500 já dá", "Cidade A – Cidade C 12.500 faltam 500", "Cidade A – Cidade D 30.000 faltam 18.000"])
-        self.clicar('#folhas [data-a="fben-salvar"]')
+        self.clicar('#folhas [data-a="fben-salvar"]:not([data-mais])')
         self.esperar()
         b = self.dados()["beneficios"][0]
         self.assertEqual({k: b.get(k) for k in ("tipo", "nome", "pessoa", "saldo", "saldo_em", "nivel", "proximo", "vencem", "url")},
@@ -976,7 +1007,7 @@ class TestMilhas(TelaBen):
         self.assertEqual(self.js("document.getElementById('fmil-st').textContent"), "Faltam 21.800 milhas qualificáveis para o Ouro.")
         self.assertIn("Hoje: 11.300 milhas, com os resgates.", self.folha_texto())
         self.clicar('#folhas [data-a="fmil-lote-rm"]')
-        self.clicar('#folhas [data-a="fben-salvar"]')
+        self.clicar('#folhas [data-a="fben-salvar"]:not([data-mais])')
         self.esperar()
         b = self.dados()["beneficios"][0]
         self.assertEqual((b["vencem"], b["saldo_em"]), ([{"qtd": 2000, "data": "2026-12-31"}], "2026-10-01"), "o saldo não mudou: a data dele fica")
@@ -1237,7 +1268,7 @@ class TestBeneficios1139(TelaBen):
         self.assertEqual(self.conta("#folhas .imp-campo"), 1, "1.143.0: a leitura com IA no alto também ao editar")
         self.assertEqual(self.pg.input_value("#fben-nome"), "Sala VIP")
         self.assertEqual(self.pg.input_value("#fben-total"), "6", "o que estava continua")
-        self.clicar('#folhas [data-a="fben-salvar"]')
+        self.clicar('#folhas [data-a="fben-salvar"]:not([data-mais])')
         self.esperar()
         b = self.dados()["beneficios"][0]
         self.assertEqual((b["tipo"], b["total"]), ("contagem", 6))
@@ -1268,7 +1299,7 @@ class TestBeneficios1139(TelaBen):
         self.assertEqual(self.textos('#folhas [data-a="fben-cartao"].on'), ["Nenhum"], "o Nenhum de início")
         self.clicar('#folhas [data-a="fben-cartao"][data-v="credito"]')
         self.assertEqual(self.textos('#folhas [data-a="fben-cartao"].on'), ["Crédito"])
-        self.clicar('#folhas [data-a="fben-salvar"]')
+        self.clicar('#folhas [data-a="fben-salvar"]:not([data-mais])')
         self.esperar()
         self.assertEqual(self.dados()["beneficios"][0]["cartoes"], ["credito"])
         self.assertIn("Crédito", self.texto('#ben-cartoes .ben-row .ben-t span'), "a linha diz o cartão")
@@ -1305,7 +1336,7 @@ class TestEditarComIA1143(TelaBen):
         self.assertEqual(self.pg.input_value("#fben-total"), "10")
         self.assertEqual(self.pg.input_value("#fben-obs"), "com 1 acompanhante")
         self.assertEqual(len(self.dados()["beneficios"]), 1, "nada salvo antes do Salvar")
-        self.clicar('#folhas [data-a="fben-salvar"]')
+        self.clicar('#folhas [data-a="fben-salvar"]:not([data-mais])')
         self.esperar()
         b = self.dados()["beneficios"]
         self.assertEqual(len(b), 1)
@@ -1321,7 +1352,7 @@ class TestEditarComIA1143(TelaBen):
         self.assertEqual(self.esperar_aviso("Lido"), "Lido de Saldo: valor, desde hoje. Confira e salve.")
         self.assertEqual(self.pg.input_value("#fben-total"), "12,5")
         self.assertEqual(self.pg.input_value("#fben-nome"), "Saldo da loja de teste", "o nome fica")
-        self.clicar('#folhas [data-a="fben-salvar"]')
+        self.clicar('#folhas [data-a="fben-salvar"]:not([data-mais])')
         self.esperar()
         b = self.dados()["beneficios"][0]
         self.assertEqual((b["total"], b["desde"]), (12.5, "2026-11-02"))

@@ -884,7 +884,9 @@ details summary { list-style-position: inside; }
 }
 /* 1.107.0: Criar backup e Ver backups lado a lado, do mesmo tamanho (a linha toda no celular; 250 px cada no computador) */
 .mais-painel .btns-2.bk-acoes .btn { min-height: var(--altura); font-size: 15px; border-radius: var(--r-ctl, 12px); justify-content: center; white-space: nowrap; padding: 8px 10px; }
-@media (max-width: 359px) { .mais-painel .btns-2.bk-acoes .btn svg { display: none; } }
+/* 1.163.0 (o dono: "Botões devem ter ícone"): no celular estreito, o ícone fica e o nome que não cabe vai em duas linhas
+   justas, dentro dos 50 px */
+@media (max-width: 359px) { .mais-painel .btns-2.bk-acoes .btn { white-space: normal; line-height: 1.12; padding-top: 3px; padding-bottom: 3px; text-wrap: balance; } }
 @media (min-width: 600px) { .mais-painel .btns-2.bk-acoes { grid-template-columns: repeat(2, 250px); } }
 /* 1.111.0 (o PADROES.md; o dono: "em nova linha mas à direita, gostei, faz assim"; "segue o padrão do adicionar na memória"):
    no computador, os botões numa linha embaixo do texto, à direita, com 280 px */
@@ -1705,7 +1707,8 @@ input[readonly] { opacity: .8; }
 .ben-achados-l { margin: 18px 0 7px; }
 .esc-atalhos { margin: 12px 0 6px; }
 .ben-lote > .btns-2 .btn, .esc-atalhos .btn { white-space: nowrap; }  /* 1.161.1: numa linha só (em 320 px, 52 px de altura) */
-@media (max-width: 359px) { .ben-lote > .btns-2 .btn svg, .esc-atalhos .btn svg { display: none; } }
+/* 1.163.0 (o dono: "Botões devem ter ícone"): no celular estreito, com o ícone, o nome em duas linhas justas nos 50 px */
+@media (max-width: 359px) { .ben-lote > .btns-2 .btn, .esc-atalhos .btn { white-space: normal; line-height: 1.12; padding-top: 3px; padding-bottom: 3px; text-wrap: balance; } }
 @media (min-width: 1000px) {
   .ben-lote-job > .btn { width: 280px; margin-left: auto; display: flex; }
   .ben-lote > .btns-2 { grid-template-columns: repeat(2, 280px); justify-content: end; }  /* os botões do cartão: 280 px, à direita */
@@ -1876,8 +1879,12 @@ input[readonly] { opacity: .8; }
   .seg:not(.bc-abas):has(> button:nth-child(4)) { gap: 4px; }
   .seg:not(.bc-abas):has(> button:nth-child(4)) > button { padding-left: 2px; padding-right: 2px; }
 }
-/* num celular bem estreito (320 px), os dois botões do pé da janela (Salvar e lançar outro, Salvar) sem o ícone, para o texto caber */
-@media (max-width: 360px) { .folha-pe .btn > .ic { display: none; } }
+/* 1.163.0 (o dono, com o print do Adicionar e abrir outro e do Adicionar sem os ícones: "Cadê os ícones no botão adicionar?
+   Todo. Botões devem ter ícone"): os botões do pé da janela com o ícone também no celular estreito (antes, até 360 px, sem
+   ele); o nome que não cabe vai em duas linhas justas, dentro dos 50 px (onde nem assim cabe, o semcorte.js diminui a letra
+   antes de tirar o ícone). O Adicionar e abrir outro e o Adicionar com o mesmo tamanho (o PADROES.md) */
+.folha-pe .btn { line-height: 1.12; text-wrap: balance; }
+.folha-pe .btn.outro, .folha-pe .btn.outro ~ .btn.pri { flex: 1 1 0; min-width: 0; }
 /* 1.135.0: o Apagar no pé, só a lixeira, à esquerda do Salvar (o ícone fica também no celular estreito) */
 .folha-pe .btn.so-ic { flex: 0 0 58px; padding-left: 0; padding-right: 0; }
 .folha-pe .btn.so-ic > .ic { display: inline-block; margin: 0; }
@@ -2218,6 +2225,8 @@ header.cab::after {
 .comp-seg { margin: 0; }
 .comp-seg button { min-width: 0; }
 .comp-ex { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; font-size: 14px; color: var(--muted); line-height: 1.4; }
+/* 1.163.0 (o dono, com o print do Lançar horas: "Aqui tbm faltou :/"): sem a prévia, a linha some (o display: flex vencia o hidden) */
+.comp-ex[hidden] { display: none; }
 .comp-ex > .ic-s { flex: none; margin-top: 2px; color: var(--accent-text); }
 .comp-ex b { color: var(--text); font-weight: 600; }
 .sub-box > .comp-ex:first-child { margin-top: 0; }

@@ -84,7 +84,7 @@ with sync_playwright() as p:
     # a página do banco: a IA simulada lê, o fundo fica de fora, a LCA vem com o equivalente em CDB
     pg.click('#oportunidades .op-busca [data-a="banco"]')
     pg.fill("#b-ofertas", URL)
-    pg.click('#folhas [data-a="b-salvar"]')
+    pg.click('#folhas [data-a="b-salvar"]:not([data-mais])')
     pg.wait_for_function("() => (document.querySelector('#oportunidades .op-bancos') || {}).textContent === 'Ofertas dos seus bancos: Banco Sol (2 ofertas).'", timeout=30000)
     igual(estado(pg)["bancos"][0].get("ofertas"), URL, "a página gravada no banco")
     pos = linhas(pg, "pos")

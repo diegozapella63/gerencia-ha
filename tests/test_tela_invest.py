@@ -301,10 +301,20 @@ class TestCarteiraAgrupar1157(_TelaInvest):
         self.clicar('#app [data-a="inv-agrupar"][data-v="quem"]')
         self.assertEqual(self.grupos(), [("Meus", "4 investimentos"), ("Beto", "1 investimento"), ("Carla", "1 investimento")])
         self.assertEqual(self.js("JSON.parse(localStorage.getItem('gerencia.agrupar')).invest"), "quem", "o aparelho lembra")
+        # 1.163.0 (o dono: "Abrir e fechar tudo deve sempre aparecer, mesmo quando marcado nenhum"): no Nenhum, a Carteira toda
+        # num grupo só, Investimentos, com quantos e a soma, e o Abrir tudo no título da Carteira
         self.clicar('#app [data-a="inv-agrupar"][data-v="nenhum"]')
-        self.assertEqual(self.conta("#inv-carteira .inv-grupo"), 0)
-        self.assertEqual(self.conta("#inv-carteira .dobrar-tudo"), 0, "sem grupos, sem o Abrir tudo")
+        self.assertEqual(self.grupos(), [("Investimentos", "6 investimentos")])
+        self.assertEqual(self.do_grupo("Investimentos", ".cx-grupo-v"), [self.texto("#inv-carteira > .rot > b")], "a soma é a da Carteira")
         self.assertEqual(self.nomes(), ["CDB Azul 2028", "LCI Verde", "Tesouro Selic", "Poupança do Beto", "Caixinha da Carla", "Dinheiro em casa"])
+        b = "#inv-carteira > .rot > .dobrar-tudo.dt-rot"
+        self.pg.wait_for_selector(b + ":not([hidden])")
+        self.clicar(b)
+        self.pg.wait_for_function("document.querySelectorAll('#inv-carteira .inv-grupo.fechado').length === 1")
+        self.assertEqual(self.nomes(), [], "fechado, sem os cartões")
+        self.assertIn("nenhum:todos", self.js("JSON.parse(localStorage.getItem('gerencia.inv-grupos'))"), "o aparelho lembra")
+        self.clicar('#inv-carteira [data-a="inv-grupo"][data-v="nenhum:todos"]')
+        self.assertEqual(len(self.nomes()), 6)
 
     def test_por_vencimento(self):
         invs = INVS + [inv("v1", "CDB Vencido", 100, "pre", 10, vencimento="2026-10-01"), inv("v2", "LCA Novembro", 200, "pre", 10, vencimento="2026-11-20"),

@@ -1,8 +1,8 @@
 """Tela: o texto de um botão nunca é cortado (o PADROES.md; o dono, com o print do Lançamentos e do Recebimento cortados no
 celular: "os textos nunca devem cortar nos botões, em todos os apps, coloca no padrão"). Com a letra do celular maior (aqui,
-a letra dos botões em 21 px), o semcorte.js (o mesmo arquivo dos outros apps) tira o ícone da fileira, leva o nome para a
-linha de baixo e, se preciso, diminui a letra; com a letra de volta ao normal, os botões voltam ao de sempre. Dados
-inventados (Ana, Beto, Banco Azul)."""
+a letra dos botões em 21 px), o semcorte.js (o mesmo arquivo dos outros apps) leva o nome para a linha de baixo, com o
+ícone, e, se preciso, diminui a letra até 80%; só então a fileira perde o ícone (1.163.0, o dono: "Botões devem ter
+ícone"). Com a letra de volta ao normal, os botões voltam ao de sempre. Dados inventados (Ana, Beto, Banco Azul)."""
 import unittest
 
 from tests.tela_base import Tela, base, BANCOS
@@ -11,11 +11,17 @@ from tests.test_tela_datas import INV
 GRANDE = """() => { const s = document.createElement('style'); s.id = 'letra-grande';
   s.textContent = '.seg > button, .btn, .chip { font-size: 21px !important; }'; document.head.appendChild(s); }"""
 NORMAL = "() => { const s = document.getElementById('letra-grande'); if (s) s.remove(); }"
-# os botões à vista que cortam o texto (o mesmo que o semcorte.js confere) e os que ele ajudou
+# os botões à vista que cortam o texto (o nome passa da borda do botão ou de uma parte dele) e os que o semcorte.js ajudou.
+# 1.163.0: o semCorte.corta também diz sim ao botão que, na linha de baixo, ficou mais alto que antes (para ele seguir aos
+# passos seguintes); no último passo isso fica, e o nome está todo à vista: aqui só conta o corte
 CORTADOS = """() => [...document.querySelectorAll('.seg > button, .btn, .chip')].filter(b => b.offsetParent && b.textContent.trim()
-  && window.semCorte.corta(b)).map(b => b.textContent.replace(/\\s+/g, ' ').trim())"""
+  && (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 2 || [...b.querySelectorAll('*')].some(e => !e.closest('svg')
+  && e.clientWidth && e.scrollWidth > e.clientWidth + 1))).map(b => b.textContent.replace(/\\s+/g, ' ').trim())"""
 AJUDADOS = """(sel) => [...document.querySelectorAll(sel)].filter(b => b.offsetParent).map(b => [b.textContent.replace(/\\s+/g, ' ').trim(),
   ['sc-sem-ic', 'sc-quebra', 'sc-parte'].filter(c => b.classList.contains(c)).join(' '), b.style.fontSize])"""
+# o ícone de cada botão à vista: [nome, altura, o ícone à vista]
+ICONES = """(sel) => [...document.querySelectorAll(sel)].filter(b => b.offsetParent).map(b => { const s = b.querySelector(':scope > svg');
+  return [b.textContent.replace(/\\s+/g, ' ').trim(), b.offsetHeight, !!s && s.getBoundingClientRect().width > 0 && getComputedStyle(s).display !== 'none']; })"""
 QUADROS = "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
 
 
@@ -45,11 +51,56 @@ class TestSemCorte(Tela):
         self.assertGreater(self.pg.evaluate("() => window.semCorte.conferir(document)"), 0)
         self.assertEqual(self.pg.evaluate(CORTADOS), [], "nenhum botão corta")
         fileira = self.pg.evaluate(AJUDADOS, "#sc-teste > button")
-        self.assertTrue(all("sc-sem-ic" in f[1] for f in fileira), f"sem o ícone: {fileira}")
+        # 1.163.0: primeiro a linha de baixo e a letra menor (uma palavra sozinha só cabe assim), até 80%; o ícone sai só
+        # depois disso, e a fileira inteira fica igual
+        self.assertTrue(all("sc-quebra" in f[1] and f[2] and 16.8 <= float(f[2][:-2]) < 21 for f in fileira), f"a letra menor, até 80%: {fileira}")
+        self.assertTrue(all("sc-sem-ic" not in f[1] or f[2] == "16.80px" for f in fileira), f"sem o ícone só com a letra em 80%: {fileira}")
+        self.assertEqual(len({(f[1], f[2]) for f in fileira}), 1, f"a fileira igual: {fileira}")
         # a letra volta ao normal: com a largura de novo, tudo volta ao de sempre
         self.pg.evaluate(NORMAL)
         self.pg.evaluate("() => window.semCorte.conferir(document)")
         self.assertTrue(all(not f[1] and not f[2] for f in self.pg.evaluate(AJUDADOS, ".seg > button")), "os botões de volta ao de sempre")
+
+    def test_1_163_o_icone_sai_por_ultimo(self):
+        """1.163.0: os passos do semcorte.js numa fileira de nomes compridos, com a letra de sempre: o nome vai para a linha de
+        baixo com o ícone, na altura de antes, e nada mais; numa fileira estreita demais, a letra desce até 80% e só então
+        o ícone sai."""
+        self.abrir(base(bancos=BANCOS))
+        def fileira(id_, largura, nomes):
+            self.pg.evaluate("""([id, w, nomes]) => { const d = document.createElement('div'); d.className = 'seg'; d.id = id; d.style.cssText = `width:${w}px;flex-wrap:nowrap`;
+              d.innerHTML = nomes.map(n => `<button style="white-space:nowrap;overflow:hidden"><svg class="ic-s" viewBox="0 0 24 24"></svg>${n}</button>`).join('');
+              document.querySelector('#app').prepend(d); }""", [id_, largura, nomes])
+            self.addCleanup(lambda: self.pg.evaluate("id => { const d = document.getElementById(id); if (d) d.remove(); }", id_))
+        fileira("sc-duas", 280, ["Adicionar e abrir outro", "Adicionar"])
+        alturas = [h for _, h, _ in self.pg.evaluate(ICONES, "#sc-duas > button")]
+        fileira("sc-estreita", 150, ["Recebimentos", "Lançamentos"])
+        letra = float(self.js("getComputedStyle(document.querySelector('#sc-estreita > button')).fontSize")[:-2])
+        self.assertGreater(self.pg.evaluate("() => window.semCorte.conferir(document)"), 0)
+        self.assertEqual(self.pg.evaluate(CORTADOS), [], "nenhum botão corta")
+        self.assertEqual([f[1:] for f in self.pg.evaluate(AJUDADOS, "#sc-duas > button")], [["sc-quebra", ""]] * 2,
+                         "só a linha de baixo, com a letra de sempre")
+        self.assertEqual(self.pg.evaluate(ICONES, "#sc-duas > button"), [["Adicionar e abrir outro", alturas[0], True], ["Adicionar", alturas[1], True]],
+                         "com o ícone e na altura de antes")
+        estreita = self.pg.evaluate(AJUDADOS, "#sc-estreita > button")
+        self.assertTrue(all(f[1].startswith("sc-sem-ic sc-quebra") and float(f[2][:-2]) == round(letra * 0.8, 2) for f in estreita),
+                        f"a letra em 80% e, só então, sem o ícone (e, se nem assim, a palavra quebra): {estreita}")
+
+    def test_1_163_o_pe_da_nova_despesa_com_os_icones(self):
+        """1.163.0 (o dono, com o print do Adicionar e lançar outro e do Adicionar sem os ícones num celular: "Cadê os ícones no
+        botão adicionar? Todo. Botões devem ter ícone"): em 320 e em 390 px, os dois botões do pé com o ícone, do mesmo
+        tamanho, nos 50 px da família, sem cortar e sem a ajuda do semcorte.js (o nome vai em duas linhas justas)."""
+        for w in (320, 390):
+            self.pg.set_viewport_size({"width": w, "height": 700})
+            self.addCleanup(lambda: self.pg.set_viewport_size({"width": self.LARGURA, "height": self.ALTURA}))
+            self.abrir(base(bancos=BANCOS))
+            self.js("(T.abrirLancamento(null, { tipo: 'despesa' }), true)")
+            self.esperar()
+            self.pg.evaluate("() => window.semCorte.conferir(document)")
+            self.assertEqual(self.pg.evaluate(ICONES, "#folhas .folha-pe .btn"), [["Adicionar e lançar outro", 50, True], ["Adicionar", 50, True]], w)
+            self.assertEqual(self.pg.evaluate(AJUDADOS, "#folhas .folha-pe .btn"), [["Adicionar e lançar outro", "", ""], ["Adicionar", "", ""]], w)
+            larguras = self.js("[...document.querySelectorAll('#folhas .folha-pe .btn')].map(b => Math.round(b.getBoundingClientRect().width))")
+            self.assertEqual(larguras[0], larguras[1], f"{w}: os dois do mesmo tamanho")
+            self.assertEqual(self.pg.evaluate(CORTADOS), [], w)
 
     def test_o_tipo_da_nova_despesa(self):
         self.abrir(base(bancos=BANCOS))

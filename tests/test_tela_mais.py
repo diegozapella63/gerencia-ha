@@ -499,7 +499,7 @@ class TestMaisBancos(TelaMais):
         self.assertEqual(self.conta('.folha .conta-ed >> nth=0 >> .bc-abas .bc-ponto'), 2, "e na Global, com um global ligado")
         larg = self.js("[...document.querySelectorAll('.folha .conta-ed')[0].querySelectorAll('.bc-abas button')].map(b => Math.round(b.getBoundingClientRect().width))")
         self.assertEqual(len(set(larg)), 1, f"as abas do mesmo tamanho ({larg})")
-        self.clicar('[data-a="b-salvar"]')
+        self.clicar('[data-a="b-salvar"]:not([data-mais])')
         self.assertNotIn("_aba", self.banco("b-azul")["contas"][0], "a aba não é gravada")
         self.assertEqual(self.banco("b-azul")["contas"][0]["debito_global"], "USD")
 
@@ -525,7 +525,7 @@ class TestMaisBancos(TelaMais):
         self.assertEqual(self.conta('.folha #b-obs:visible'), 0)
         self.js("(T.pintarFolha(), true)")
         self.assertEqual(self.texto('.folha .dobra-c[data-dobra="banco-obs"] .fl-val'), "· Agência 1234", "a primeira linha da observação")
-        self.clicar('[data-a="b-salvar"]')
+        self.clicar('[data-a="b-salvar"]:not([data-mais])')
         self.assertEqual(self.banco("b-verde")["obs"], "Agência 1234\nGerente Carla", "fechada, a observação continua")
         self.assertEqual(sorted(self.js("JSON.parse(localStorage.getItem('gerencia.campos'))")), ["banco-cor", "banco-obs", "bancos-sug"], "o aparelho lembra")
         self.js("(T.CAMPOS_F = null, T.render(), true)")
@@ -578,7 +578,7 @@ class TestMaisBancos(TelaMais):
         self.clicar('.folha [data-a="bc-cartao"][data-i="0"]')
         self.preencher('[data-fbc="fechamento"]', "3")
         self.preencher('[data-fbc="vencimento"]', "10")
-        self.clicar('[data-a="b-salvar"]')
+        self.clicar('[data-a="b-salvar"]:not([data-mais])')
         self.assertIsNone(self.folha(), "salvou e fechou")
         roxo = next(b for b in self.dados()["bancos"] if b["nome"] == "Banco Roxo")
         self.assertEqual([(c["pessoa"], c["cartao"], c["fechamento"], c["vencimento"]) for c in roxo["contas"]], [("Ana", True, 3, 10)])
@@ -598,7 +598,7 @@ class TestMaisBancos(TelaMais):
         self.clicar(deb)
         self.assertNotIn("on", self.pg.get_attribute(deb, "class"))
         self.clicar('.folha [data-a="bc-cartao"][data-i="0"]')
-        self.clicar('[data-a="b-salvar"]')
+        self.clicar('[data-a="b-salvar"]:not([data-mais])')
         roxo = next(b for b in self.dados()["bancos"] if b["nome"] == "Banco Roxo")
         self.assertEqual([(c["debito"], c["cartao"]) for c in roxo["contas"]], [(False, True)])
         self.assertEqual(self.linha(".banco-row", "Banco Roxo"), "B Banco Roxo")
@@ -608,7 +608,7 @@ class TestMaisBancos(TelaMais):
         self.clicar(f'.banco-row[data-id="{roxo["id"]}"]')
         self.aba("cartoes")
         self.clicar(deb)
-        self.clicar('[data-a="b-salvar"]')
+        self.clicar('[data-a="b-salvar"]:not([data-mais])')
         self.assertNotIn("debito", next(b for b in self.dados()["bancos"] if b["nome"] == "Banco Roxo")["contas"][0])
 
     def test_1_62_cartoes_globais(self):
@@ -648,7 +648,7 @@ class TestMaisBancos(TelaMais):
         self.preencher('.folha [data-fbc="debito_global_para"]', "Ana")
         med = self.js("[...document.querySelectorAll('.folha .bc-moeda')[0].querySelectorAll('button')].map(b => [Math.round(b.getBoundingClientRect().width), Math.round(b.getBoundingClientRect().top)])")
         self.assertTrue(len(med) == 3 and len({w for w, _ in med}) == 1 and len({t for _, t in med}) == 1, f"as moedas lado a lado, do mesmo tamanho ({med})")
-        self.clicar('[data-a="b-salvar"]')
+        self.clicar('[data-a="b-salvar"]:not([data-mais])')
         roxo = next(b for b in self.dados()["bancos"] if b["nome"] == "Banco Roxo")["contas"][0]
         self.assertEqual({k: roxo.get(k) for k in ("debito_global", "credito_global", "credito_global_adicional", "credito_global_para", "debito_global_adicional", "debito_global_para")},
                          {"debito_global": "USD", "credito_global": "EUR", "credito_global_adicional": True, "credito_global_para": "Beto",
@@ -657,7 +657,7 @@ class TestMaisBancos(TelaMais):
         self.clicar(f'.banco-row[data-id="{next(b for b in self.dados()["bancos"] if b["nome"] == "Banco Roxo")["id"]}"]')
         self.aba("global")
         self.clicar('.folha [data-a="bc-global"][data-k="credito_global"]')
-        self.clicar('[data-a="b-salvar"]')
+        self.clicar('[data-a="b-salvar"]:not([data-mais])')
         roxo = next(b for b in self.dados()["bancos"] if b["nome"] == "Banco Roxo")["contas"][0]
         self.assertEqual(("credito_global" in roxo, "credito_global_adicional" in roxo, "credito_global_para" in roxo, roxo["debito_global"]), (False, False, False, "USD"))
         self.assertEqual((roxo.get("debito_global_adicional"), roxo.get("debito_global_para")), (True, "Ana"), "o do débito fica")
@@ -683,7 +683,7 @@ class TestMaisBancos(TelaMais):
         self.preencher('[data-fbc="meta_nivel"][data-i="0"]', "Black Plus")
         self.preencher('[data-fbc="meta_valor"][data-i="0"]', "25.000")
         self.assertEqual(self.texto('.folha .nivel-meta[data-meta="0"]'), "Você tem R$ 10.000 aqui; o Black Plus pede R$ 25.000. Faltam R$ 15.000.", "muda enquanto digita")
-        self.clicar('[data-a="b-salvar"]')
+        self.clicar('[data-a="b-salvar"]:not([data-mais])')
         c = self.banco("b-azul")["contas"][0]
         self.assertEqual({k: c.get(k) for k in ("nivel", "cartao_nivel", "meta_nivel", "meta_valor")},
                          {"nivel": "One", "cartao_nivel": "Gold", "meta_nivel": "Black Plus", "meta_valor": 25000})
@@ -724,7 +724,7 @@ class TestMaisBancos(TelaMais):
               Math.round(box.getBoundingClientRect().left - box.closest('.bc-op').getBoundingClientRect().left)]; })()"""),
                          [2, ["none", "solid"], True, 26])
         self.clicar('.folha [data-a="bc-adic-add"][data-i="0"]')  # um vazio: não é gravado
-        self.clicar('[data-a="b-salvar"]')
+        self.clicar('[data-a="b-salvar"]:not([data-mais])')
         c = self.banco("b-azul")["contas"][0]
         self.assertEqual((c["limite"], [(a["pessoa"], a.get("limite")) for a in c["adicionais"]]), (5000, [("Beto", 1500), ("Carla", None)]))
         # sem cartão, o limite e os adicionais não ficam
@@ -732,7 +732,7 @@ class TestMaisBancos(TelaMais):
         self.aba("cartoes")
         self.clicar('.folha [data-a="bc-cartao"][data-i="0"]')
         self.assertEqual(self.conta('.folha [data-fbc="limite"][data-i="0"], .folha [data-a="bc-adic"][data-i="0"]'), 0)
-        self.clicar('[data-a="b-salvar"]')
+        self.clicar('[data-a="b-salvar"]:not([data-mais])')
         c = self.banco("b-azul")["contas"][0]
         self.assertNotIn("limite", c)
         self.assertNotIn("adicionais", c)
@@ -751,14 +751,14 @@ class TestMaisBancos(TelaMais):
         self.clicar('.folha [data-a="bc-adic-mesmo"][data-i="0"][data-j="0"]')
         lim = '.folha [data-fba="limite"][data-i="0"][data-j="0"]'
         self.assertEqual((self.pg.input_value(lim), self.pg.get_attribute(lim, "readonly")), ("8.000", ""), "o do principal, só à mostra")
-        self.clicar('[data-a="b-salvar"]')
+        self.clicar('[data-a="b-salvar"]:not([data-mais])')
         (a,) = self.banco("b-azul")["contas"][0]["adicionais"]
         self.assertEqual((a["pessoa"], a.get("mesmo_limite"), "limite" in a), ("Beto", True, False))
         self.clicar('.banco-row[data-id="b-azul"]')
         self.aba("cartoes")
         self.clicar('.folha [data-a="bc-adic-mesmo"][data-i="0"][data-j="0"]')
         self.preencher(lim, "2.000")
-        self.clicar('[data-a="b-salvar"]')
+        self.clicar('[data-a="b-salvar"]:not([data-mais])')
         (a,) = self.banco("b-azul")["contas"][0]["adicionais"]
         self.assertEqual((a.get("limite"), "mesmo_limite" in a), (2000, False), "desligado, o limite dele de novo")
 
@@ -809,7 +809,7 @@ class TestMaisBancos(TelaMais):
     def test_banco_sem_nome_nao_salva(self):
         self.abrir_bancos()
         self.clicar("#nav .add")  # 1.111.1: com bancos, o + da barra (Novo banco) cria
-        self.clicar('[data-a="b-salvar"]')
+        self.clicar('[data-a="b-salvar"]:not([data-mais])')
         self.assertEqual(self.folha(), "Novo banco", "a janela continua aberta")
         self.assertEqual(self.texto(".folha .msg-erro"), "Dê um nome ao banco.")
         self.assertEqual(len(self.dados()["bancos"]), 2)
@@ -818,7 +818,7 @@ class TestMaisBancos(TelaMais):
         self.abrir_bancos()
         self.clicar("#nav .add")  # 1.111.1: com bancos, o + da barra (Novo banco) cria
         self.preencher("#b-nome", "banco azul")
-        self.clicar('[data-a="b-salvar"]')
+        self.clicar('[data-a="b-salvar"]:not([data-mais])')
         self.assertEqual(self.texto(".folha .msg-erro"), "Já existe um banco com esse nome.", "sem diferença de maiúsculas")
         self.assertEqual(len(self.dados()["bancos"]), 2)
 
@@ -830,7 +830,7 @@ class TestMaisBancos(TelaMais):
         self.digitar('[data-fbc="fechamento"]', "4x5")
         self.assertEqual(self.pg.input_value('[data-fbc="fechamento"]'), "45", "letras não entram")
         self.digitar('[data-fbc="vencimento"]', "12")
-        self.clicar('[data-a="b-salvar"]')
+        self.clicar('[data-a="b-salvar"]:not([data-mais])')
         c = self.banco("b-verde")["contas"][0]
         self.assertEqual((c["cartao"], c["fechamento"], c["vencimento"]), (True, 31, 12), "dia 45 vira o último dia possível (31)")
 
@@ -841,7 +841,7 @@ class TestMaisBancos(TelaMais):
         self.clicar('.folha [data-a="b-cor"][data-v="#FF77A9"]')
         self.clicar('.folha [data-a="bc-add"]')
         self.preencher('[data-fbc="pessoa"][data-i="1"]', "Carla")
-        self.clicar('[data-a="b-salvar"]')
+        self.clicar('[data-a="b-salvar"]:not([data-mais])')
         verde = self.banco("b-verde")
         self.assertEqual((verde["cor"], [c["pessoa"] for c in verde["contas"]]), ("#FF77A9", ["Ana", "Carla"]))
         self.assertEqual(self.esperar_aviso("Banco"), "Banco salvo")
@@ -913,7 +913,7 @@ class TestMaisCaixa(TelaMais):
                          ["nome", "tipo", "cor"])
         self.preencher("#cat-nome", "Viagens")
         self.clicar('.folha [data-a="cat-cor"][data-v="#3CCBDA"]')
-        self.clicar('[data-a="cat-salvar"]')
+        self.clicar('[data-a="cat-salvar"]:not([data-mais])')
         self.assertIsNone(self.folha())
         nova = self.dados()["categorias"][-1]
         self.assertEqual((nova["nome"], nova["tipo"], nova["cor"]), ("Viagens", "despesa", "#3CCBDA"))
@@ -941,7 +941,7 @@ class TestMaisCaixa(TelaMais):
         self.assertEqual(self.conta('.folha [data-a="cat-excluir"]'), 0, "sem o Apagar")
         self.assertIn("Categoria fixa", self.folha_texto())
         self.clicar('.folha [data-a="cat-cor"][data-v="#F2C14E"]')
-        self.clicar('[data-a="cat-salvar"]')
+        self.clicar('[data-a="cat-salvar"]:not([data-mais])')
         c = next(x for x in self.dados()["categorias"] if x["id"] == "c-salario")
         self.assertEqual((c["nome"], c["cor"]), ("Salário", "#F2C14E"))
         # sem o Salário nos dados: volta, antes do primeiro recebimento
@@ -953,7 +953,7 @@ class TestMaisCaixa(TelaMais):
         n = len(self.dados()["categorias"])
         self.clicar("#nav .add")
         self.clicar('.folha [data-a="cat-tipo"][data-v="receita"]')
-        self.clicar('[data-a="cat-salvar"]')
+        self.clicar('[data-a="cat-salvar"]:not([data-mais])')
         self.assertEqual(self.texto(".folha .msg-erro"), "Dê um nome.")
         self.assertEqual(len(self.dados()["categorias"]), n)
 
@@ -966,7 +966,7 @@ class TestMaisCaixa(TelaMais):
         self.assertIn("2 lançamentos usam esta categoria.", self.folha_texto())
         self.preencher("#cat-nome", "Supermercado")
         self.clicar('.folha [data-a="cat-cor"][data-v="#F2C14E"]')
-        self.clicar('[data-a="cat-salvar"]')
+        self.clicar('[data-a="cat-salvar"]:not([data-mais])')
         c = next(x for x in self.dados()["categorias"] if x["id"] == "c-mercado")
         self.assertEqual((c["nome"], c["cor"]), ("Supermercado", "#F2C14E"))
         self.assertEqual(self.esperar_aviso("Categoria"), "Categoria salva")
@@ -1208,7 +1208,7 @@ class TestIntegracoes(TelaMais):
         self.abrir_senha()
         self.preencher("#sn-nome", nome)
         self.preencher("#sn-senha", senha)
-        self.clicar('#folhas [data-a="senha-salvar"]')
+        self.clicar('#folhas [data-a="senha-salvar"]:not([data-mais])')
         self.janela_fechada()
 
     def test_1_158_o_preco_a_cada_e_quem_recebe(self):
@@ -1361,7 +1361,7 @@ class TestIntegracoes(TelaMais):
         self.pg.wait_for_function("document.activeElement && document.activeElement.id === 'sn-nome'")
         self.preencher("#sn-nome", "CPF da Ana")
         self.preencher("#sn-senha", "12345")
-        self.clicar('#folhas [data-a="senha-salvar"]')
+        self.clicar('#folhas [data-a="senha-salvar"]:not([data-mais])')
         self.janela_fechada()
         self.assertEqual(self.esperar_aviso("Senha guardada"), "Senha guardada")
         self.assertEqual(self.senhas(), [["CPF da Ana", "••••45"]])
@@ -1370,11 +1370,31 @@ class TestIntegracoes(TelaMais):
         self.assertEqual(self.senhas(), [["CPF da Ana", "••••45"], ["Beto", "••••"]], "curta: nada à mostra")
         self.assertEqual(self.cortados("#senhas-pdf .senha-l b"), [])
 
+    def test_1_163_adicionar_e_abrir_outro_na_nova_senha(self):
+        """1.163.0 (o PADROES.md, «Adicionar e abrir outro»: vale em toda janela que cria): a Nova senha guarda e fica aberta,
+        limpa, sem entrada nova no histórico; o Adicionar verde depois fecha."""
+        self.abrir_int()
+        self.abrir_senha()
+        self.assertEqual(self.textos('#folhas .folha-pe .btn'), ["Adicionar e abrir outro", "Adicionar"])
+        h = self.js("history.length")
+        self.preencher("#sn-nome", "CPF da Ana")
+        self.preencher("#sn-senha", "12345")
+        self.clicar('#folhas [data-a="senha-salvar"][data-mais]')
+        self.assertEqual(self.esperar_aviso("Adicionado. Pode adicionar o próximo."), "Adicionado. Pode adicionar o próximo.")
+        self.assertEqual((self.folha(), self.pg.input_value("#sn-nome"), self.pg.input_value("#sn-senha"), self.js("history.length")),
+                         ("Nova senha", "", "", h), "a janela fica, limpa, sem entrada a mais")
+        self.assertEqual(self.senhas(), [["CPF da Ana", "••••45"]])
+        self.preencher("#sn-nome", "Beto")
+        self.preencher("#sn-senha", "98765")
+        self.clicar('#folhas [data-a="senha-salvar"]:not([data-mais])')
+        self.janela_fechada()
+        self.assertEqual(self.senhas(), [["CPF da Ana", "••••45"], ["Beto", "••••65"]])
+
     def test_sem_senha_nao_salva_e_o_aviso_sai_ao_digitar(self):
         self.abrir_int()
         self.abrir_senha()
         self.preencher("#sn-nome", "CPF da Ana")
-        self.clicar('#folhas [data-a="senha-salvar"]')
+        self.clicar('#folhas [data-a="senha-salvar"]:not([data-mais])')
         self.assertEqual(self.texto("#folhas .msg-erro"), "Digite a senha.")
         self.assertEqual(self.folha(), "Nova senha", "continua aberta")
         self.assertEqual(self.pg.input_value("#sn-nome"), "CPF da Ana", "o nome não se perde")
@@ -1388,7 +1408,7 @@ class TestIntegracoes(TelaMais):
         self.trocar_api("senhaNova", "async () => { throw new Error('Já são 20 senhas. Apague uma antes.'); }")
         self.abrir_senha()
         self.preencher("#sn-senha", "12345")
-        self.clicar('#folhas [data-a="senha-salvar"]')
+        self.clicar('#folhas [data-a="senha-salvar"]:not([data-mais])')
         self.pg.wait_for_selector("#folhas .msg-erro")
         self.assertEqual(self.texto("#folhas .msg-erro"), "Já são 20 senhas. Apague uma antes.")
 
@@ -2766,7 +2786,7 @@ class TestConflitoAvisosENumeros(TelaMais):
     def cadastrar_banco_roxo(self):
         self.clicar("#nav .add")  # 1.111.1: com bancos, o + da barra (Novo banco) cria
         self.preencher("#b-nome", "Banco Roxo")
-        self.clicar('[data-a="b-salvar"]')
+        self.clicar('[data-a="b-salvar"]:not([data-mais])')
 
     def test_conflito_ao_salvar_avisa_e_recarrega_os_dados(self):
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "bancos"})
@@ -2781,7 +2801,7 @@ class TestConflitoAvisosENumeros(TelaMais):
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "bancos"})
         self.outro_aparelho_salva()
         self.cadastrar_banco_roxo()
-        self.clicar('[data-a="b-salvar"]')
+        self.clicar('[data-a="b-salvar"]:not([data-mais])')
         self.assertIsNone(self.folha())
         self.assertEqual([b["nome"] for b in self.dados()["bancos"]], ["Banco Azul", "Banco Verde", "Banco Lilás", "Banco Roxo"])
 
