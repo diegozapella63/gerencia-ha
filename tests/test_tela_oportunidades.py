@@ -267,6 +267,18 @@ class TestPaginas(TelaOport):
         self.assertEqual(self.js("document.querySelectorAll('#oportunidades .td-st .pt').length"), 0, "no erro, o alerta no lugar da bolinha")
 
 
+    def test_1_164_conferindo_o_banco_da_vez(self):
+        """1.164.0 (o dono: "Pq não mostra igual no pesquisas com ia, qual app está verificando e o que falta para acabar?"):
+        conferindo, o passo da vez (o Tesouro, um banco, a busca), «2 de 3» e a barra, antes do Conferir agora."""
+        self.abrir_invest()
+        self.trocar_api("oportunidades", "async () => Object.assign(window.GERENCIA_TESTE.oportDemo(), { conferindo: true, progresso: { atual: 'Banco Sol', feitos: 1, total: 3 } })")
+        self.js("(T.S.oport = undefined, T.render(), true)")
+        self.pg.wait_for_function("() => !!document.querySelector('#oportunidades .conf-prog')")
+        r = self.js("""(() => { const p = document.querySelector('#oportunidades .conf-prog'); return [p.querySelector('p').textContent, p.querySelector('.prog').getAttribute('aria-valuenow'),
+            p.nextElementSibling && p.nextElementSibling.dataset.a]; })()""")
+        self.assertEqual([" ".join(r[0].split())] + r[1:], ["Conferindo Banco Sol · 2 de 3", "33", "op-conferir"])
+
+
 class TestAvisoNoCelular(TelaOport):
     def test_ligar_comeca_com_quem_esta_usando(self):
         self.abrir(base(bancos=BANCOS), ui=OPCOES)

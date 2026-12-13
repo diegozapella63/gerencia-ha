@@ -207,6 +207,13 @@ FERRAMENTAS = [
                   "(«Banco · Pessoa» ou o nome do fixo); sem quais, os que ainda não têm benefício. Nada é cadastrado: o que a IA "
                   "achar fica em Mais › Benefícios para a pessoa conferir.",
      "entrada": _obj({"grupo": {"type": "string", "enum": ["cartoes", "gerais"]}, "quais": {"type": "array", "items": {"type": "string"}}}, ["grupo"])},
+    # 1.164.0: o Procurar sozinho dos benefícios (Configurações › Opções › Benefícios)
+    {"nome": "beneficios_sozinho", "titulo": "Procurar benefícios sozinho", "grava": True,
+     "descricao": "Liga, desliga ou ajusta o Procurar sozinho dos benefícios: no horário, a cada 7, 15 ou 30 dias, a IA procura o "
+                  "que cada cartão, conta e fixo dá; o que for novo fica em Mais › Benefícios para conferir e vai para o celular "
+                  "de quem recebe (as pessoas são escolhidas na tela). Sem nada, diz como está.",
+     "entrada": _obj({"ligado": {"type": "boolean"}, "a_cada": {"type": "integer", "enum": [7, 15, 30]},
+                      "horario": {"type": "string", "description": "HH:MM, de meia em meia hora (10:00, 10:30)."}})},
     {"nome": "fazer_backup", "titulo": "Fazer backup", "grava": True,
      "descricao": "Salva um backup dos dados do GerencIA na pasta share do Home Assistant (o Backup de Mais › Configurações › Dados). "
                   "Restaurar, importar e começar do zero, só pela tela.",
@@ -1756,6 +1763,32 @@ def _mes_fecha(d, a, hoje):
             f"a {_dm(p['fim'])}.")
 
 
+def _ben_sozinho(d, a, hoje):
+    """1.164.0: a chave, o A cada e o Horário do Procurar sozinho dos benefícios (o opcoesBen da tela)."""
+    aj = d.setdefault("ajustes", {})
+    mud = []
+    if a.get("a_cada") is not None:
+        if isinstance(a["a_cada"], bool) or a["a_cada"] not in (7, 15, 30):
+            raise ErroFerramenta("a_cada: 7, 15 ou 30 dias.")
+        aj["ben_dias"] = int(a["a_cada"])
+        mud.append(f"a cada {aj['ben_dias']} dias")
+    if a.get("horario") is not None:
+        h = str(a["horario"]).strip()
+        if not re.fullmatch(r"([01]\d|2[0-3]):(00|30)", h):
+            raise ErroFerramenta("horario: HH:MM, de meia em meia hora (10:00, 10:30).")
+        aj["ben_hora"] = h
+        mud.append(f"às {h}")
+    if isinstance(a.get("ligado"), bool):
+        aj["ben_auto"] = a["ligado"]
+        mud.append("ligado" if a["ligado"] else "desligado")
+    como = (f"ligado, a cada {aj.get('ben_dias') or 30} dias, às {aj.get('ben_hora') or '10:00'}" if aj.get("ben_auto") is True
+            else "desligado")
+    ia = "" if aj.get("ia") is not False else " A IA está desligada: ligue o Usar IA em Configurações › Integrações."
+    if not mud:
+        return f"O Procurar sozinho dos benefícios está {como}." + ia
+    return f"Procurar sozinho dos benefícios: {', '.join(mud)}. Agora está {como}." + ia
+
+
 def _beneficio(d, v):
     v = str(v or "").strip()
     bs = [b for b in d.get("beneficios", []) if isinstance(b, dict)]
@@ -2805,7 +2838,8 @@ def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None, lu
            "novo_programa_milhas": _novo_programa_milhas,
            "atualizar_milhas": _atualizar_milhas, "nova_categoria": _nova_categoria, "novo_banco": _novo_banco,
            "editar_categoria": _editar_categoria, "editar_banco": _editar_banco,
-           "lancar_horas": _lancar_horas, "apagar_horas": _apagar_horas, "salario_por_hora": _salario_por_hora, "mes_fecha": _mes_fecha}[nome]
+           "lancar_horas": _lancar_horas, "apagar_horas": _apagar_horas, "salario_por_hora": _salario_por_hora, "mes_fecha": _mes_fecha,
+           "beneficios_sozinho": _ben_sozinho}[nome]
     texto = faz(d, a, hoje)
     horas.aplicar(d, hoje, integracao.uid)  # 1.150.0: o salário pelas horas, como a tela (um fixo mudado, um mês recebido)
     return texto, True

@@ -1130,6 +1130,18 @@ class TestPromocoes(TelaBen):
         self.abrir_p(dict(PROMOS, atualizado="2026-10-30T09:00:00-03:00", aparelhos=[]))
         self.assertEqual(" ".join(self.texto("#promocoes .promo-st").split()), "2 assinaturas conferidas em 30/10.", "sem o InventarIA, sem os aparelhos")
 
+    def test_1_164_a_da_vez_e_quantas_faltam(self):
+        """1.164.0 (o dono, com o print do Conferindo as páginas oficiais…: "Pq não mostra igual no pesquisas com ia, qual app
+        está verificando e o que falta para acabar?"): enquanto confere, a assinatura da vez, «3 de 8» e a barra do que já foi;
+        os aparelhos ficam embaixo."""
+        self.abrir_p(dict(PROMOS, conferindo=True, progresso={"atual": "Som Mais", "feitos": 2, "total": 8}))
+        r = self.js("""(() => { const p = document.querySelector('#promocoes .conf-prog'), b = p.querySelector('.prog');
+            return [p.querySelector('p').textContent.replace(/\\s+/g, ' ').trim(), p.querySelector('b').textContent, b.getAttribute('aria-valuenow'), b.querySelector('i').style.width,
+                    [...document.querySelectorAll('#promocoes .promo-st')].map((x) => x.textContent.trim())]; })()""")
+        self.assertEqual(r[:4], ["Conferindo Som Mais · 3 de 8", "Som Mais", "25", "25%"])
+        self.assertEqual(len(r[4]), 1 if PROMOS.get("aparelhos") else 0)
+        self.assertEqual(self.js("""(b => [b.disabled, b.textContent.trim()])(document.querySelector('#promocoes [data-a="promo-conferir"]'))"""), [True, "Conferindo…"])
+
     def test_conferir_agora(self):
         self.abrir_p()
         self.js("(window.__nConf = 0, T.api.promosConferir = async () => { window.__nConf++; return Object.assign({}, T.S.promos, {conferindo: false, promocoes: []}); }, true)")

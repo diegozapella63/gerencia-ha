@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.164.0
+
+- **Procurar sozinho** os benefícios: em **Mais › Configurações › Opções › Benefícios** (com a IA ligada), a chave liga a procura de tempos em tempos, com o **Horário**, o **A cada** (7, 15 ou 30 dias) e **Quem recebe** o aviso no celular do que for novo. Nada é cadastrado sozinho: o que a IA achar e ainda não estiver cadastrado fica em **Para conferir**, e o aviso diz quantos benefícios novos e de onde.
+- Enquanto confere, as **Assinaturas em promoção**, as **Oportunidades** e as **Dicas de economia** dizem qual está sendo conferida e quantas faltam («Conferindo Netflix · 3 de 12»), com a barra do que já foi.
+
 ## 1.163.1
 
 - **Assinaturas em promoção**: a página que vende só por vários meses (R$ 90,00 a cada 3 meses, R$ 200,00 por ano) é conferida. Antes, o app não achava o preço por mês escrito e a assinatura ficava em **Sem como conferir**.

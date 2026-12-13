@@ -958,6 +958,19 @@ class TestPrevia(TelaSistema):
         self.assertEqual(self.js("T.S.dicas.assinaturas.map(a => a.descricao)"), ["Spotify"])
         self.assertEqual(self.limpo('#dicas [data-a="dicas-conferir"]'), "Conferir agora")
 
+    def test_1_164_conferindo_a_assinatura_da_vez(self):
+        """1.164.0: conferindo as dicas, a assinatura da vez, «1 de 2» e a barra, no lugar do «Conferindo agora…»."""
+        spotify = {"id": "r-spot", "tipo": "despesa", "descricao": "Spotify", "valor": 23.9, "dia": 22, "inicio": "2026-01", "conta": "k-ana", "cartao": True,
+                   "categoria": "c-assinaturas"}
+        self.abrir(base(bancos=BANCOS, recorrencias=[spotify]), ui={"tab": "mais", "maisTela": "invest"})
+        self.js("T.carregarDicas()")
+        self.esperar()
+        self.js("(T.S.dicas = Object.assign({}, T.S.dicas, {conferindo: true, progresso: {atual: 'Spotify', feitos: 0, total: 2}}), T.render(), true)")
+        self.pg.wait_for_function("() => !!document.querySelector('#dicas .conf-prog')")
+        self.assertEqual(" ".join(self.texto("#dicas .conf-prog p").split()), "Conferindo Spotify · 1 de 2")
+        self.assertEqual(self.pg.get_attribute("#dicas .conf-prog .prog", "aria-valuenow"), "0")
+        self.assertEqual(self.conta("#dicas .dica-quando"), 0, "no lugar do Conferindo agora…")
+
     def test_verificar_a_ia_na_previa(self):
         self.abrir(base(), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"})
         self.assertEqual(self.textos("#ia .status, #falar .status"), ["Na prévia, a leitura por IA é simulada.", "Pronto para ouvir · Na prévia, a fala é simulada."])

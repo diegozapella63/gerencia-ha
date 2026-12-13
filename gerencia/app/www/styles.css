@@ -1145,6 +1145,14 @@ details summary { list-style-position: inside; }
 
 .dica-quando { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; color: var(--muted); font-size: 14px; }
 .dica-quando .ic-s { width: 16px; height: 16px; }
+/* 1.164.0: o progresso da conferência (a da vez, quantas faltam e a barra), como nas Pesquisas da IA do InventarIA */
+.conf-prog { margin: 14px 0 0; color: var(--muted); font-size: 14px; }
+.conf-prog p { display: flex; align-items: center; gap: 8px; margin: 0; }
+.conf-prog p b { color: var(--ink); font-weight: 600; }
+.conf-prog .giro.mini { margin: 0; flex: none; }
+.conf-prog .prog { height: 6px; margin-top: 8px; border-radius: 99px; background: var(--card-2); overflow: hidden; }
+.conf-prog .prog > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .3s; }
+@media (prefers-reduced-motion: reduce) { .conf-prog .prog > i { transition: none; } }
 /* 1.131.1: a bolinha das taxas do Tesouro Direto, como a dos Índices de mercado (verde com as de hoje) */
 .dica-quando .pt { flex: none; width: 10px; height: 10px; margin: 0 3px; border-radius: 50%; background: var(--terc); }
 .dica-quando.ok .pt { background: var(--good); }

@@ -1236,6 +1236,33 @@ class TestIntegracoes(TelaMais):
         self.pg.wait_for_selector("#energia #en-preco")
         self.assertEqual(self.conta("#energia .en-cada"), 0, "sem a IA, a busca não existe")
 
+    def test_1_164_procurar_os_beneficios_sozinho(self):
+        """1.164.0 (o dono: "Onde configuro a busca automática a cada x tempo e para quem vai os novos benefícios via
+        notificação?"): em Opções › Benefícios, o Procurar sozinho (de início, desligado); ligado, o Horário, o A cada (7, 15
+        ou 30 dias) e Quem recebe, num quadro recuado; sem a IA, o cartão some."""
+        self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})
+        self.pg.wait_for_selector("#op-ben")
+        chave = self.pg.locator('#op-ben [data-k="ben_auto"]')
+        self.assertEqual(chave.get_attribute("aria-checked"), "false", "de início, desligado")
+        self.assertEqual(self.conta("#op-ben [data-ben-hora]"), 0)
+        self.clicar('#op-ben [data-k="ben_auto"]')
+        self.pg.wait_for_selector("#op-ben [data-ben-hora]")
+        self.assertTrue(self.dados()["ajustes"]["ben_auto"])
+        self.assertEqual(self.textos('#op-ben [data-a="ben-dias"]'), ["7 dias", "15 dias", "30 dias"])
+        self.assertEqual(self.textos('#op-ben [data-a="ben-dias"].on'), ["30 dias"])
+        self.clicar('#op-ben [data-a="ben-dias"][data-v="7"]')
+        self.pg.wait_for_function("() => document.querySelector('#op-ben [data-a=\"ben-dias\"][data-v=\"7\"]').classList.contains('on')")
+        self.assertEqual(self.dados()["ajustes"]["ben_dias"], 7)
+        self.pg.select_option("#op-ben [data-ben-hora]", "21:30")
+        self.pg.locator("#op-ben [data-ben-hora]").dispatch_event("change")
+        self.pg.wait_for_function("() => true")
+        self.esperar()
+        self.assertEqual(self.dados()["ajustes"]["ben_hora"], "21:30")
+        self.assertEqual(self.conta('#op-ben [data-a="aviso-testar"][data-v="beneficios"]'), 1, "o Testar manda o aviso dos benefícios")
+        self.abrir(base(bancos=BANCOS, ajustes={"ia": False}), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})
+        self.pg.wait_for_selector("#op-caixa, #op-invest, #perda-bens")
+        self.assertEqual(self.conta("#op-ben"), 0, "sem a IA, o Procurar sozinho não existe")
+
     def test_1_101_conta_de_luz_pelo_consumo(self):
         """1.101.0: o cartão Conta de luz: o fixo, o medidor, o preço do kWh (pela IA ou escrito) e o percentual a mais; ligado,
         mostra os dois, o que já deu até hoje e a projeção do mês."""

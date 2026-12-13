@@ -49,7 +49,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.163.1"
+VERSAO = "1.164.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -102,7 +102,9 @@ AJUSTES_PADRAO = {"tema": "auto", "cor": "#62B5FF", "cor_dia": True, "corrigir":
                   "hora_on": False, "hora_fixo": "", "hora_valor": 0, "hora_mes": horas.ESTIMATIVA_PADRAO,
                   # 1.158.0: a Conta de luz busca o preço do kWh sozinha a cada en_cada dias (0: nunca) e avisa quem está em
                   # en_para quando ele muda
-                  "en_cada": 0, "en_aviso": False, "en_para": []}
+                  "en_cada": 0, "en_aviso": False, "en_para": [],
+                  # 1.164.0: o Procurar sozinho dos benefícios (no ben_hora, a cada ben_dias dias; o aviso para ben_para)
+                  "ben_auto": False, "ben_dias": 30, "ben_hora": "10:00", "ben_para": []}
 # 1.109.0 (o PADROES.md: "De início, o básico"): numa casa nova (sem o arquivo de dados ainda), o CronologIA, os Bens da
 # casa e as Dicas de economia começam desligados e se ligam nas Configurações; uma casa que já usava fica como estava
 DESLIGADOS_NA_NOVA = {"integracao": False, "bens": False, "dicas": False}
@@ -111,6 +113,7 @@ OP_FAIXA = {"op_cdi": (50.0, 300.0), "op_pre": (1.0, 60.0), "op_ipca": (0.0, 30.
 # Conferir sozinho: de quanto em quanto tempo os preços das assinaturas são conferidos de novo na página oficial
 DICAS_FREQ = {"semana": 7, "quinzena": 15, "mes": 30}
 EN_CADA = (0, 7, 15, 30)  # 1.158.0: de quantos em quantos dias a IA busca o preço do kWh sozinha (0: nunca)
+BEN_DIAS = (7, 15, 30)  # 1.164.0: de quantos em quantos dias a IA procura os benefícios sozinha
 HORA_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 LISTAS = ("bancos", "investimentos", "historico", "lancamentos", "recorrencias", "categorias", "beneficios", "metas", "horas")
 
@@ -216,6 +219,13 @@ def normalizar(d):
     aj["en_aviso"] = aj.get("en_aviso") is True
     para = aj.get("en_para") if isinstance(aj.get("en_para"), list) else []
     aj["en_para"] = list(dict.fromkeys(p for p in para if isinstance(p, str) and avisos.PESSOA_RE.match(p)))[:20]
+    # 1.164.0: o Procurar sozinho dos benefícios (Configurações › Opções › Benefícios)
+    aj["ben_auto"] = aj.get("ben_auto") is True
+    bd = aj.get("ben_dias")
+    aj["ben_dias"] = int(bd) if bd in BEN_DIAS and not isinstance(bd, bool) else 30
+    aj["ben_hora"] = aj.get("ben_hora") if HORA_RE.match(str(aj.get("ben_hora") or "")) else AJUSTES_PADRAO["ben_hora"]
+    para = aj.get("ben_para") if isinstance(aj.get("ben_para"), list) else []
+    aj["ben_para"] = list(dict.fromkeys(p for p in para if isinstance(p, str) and avisos.PESSOA_RE.match(p)))[:20]
     # 1.150.0: O mês fecha e o Salário por hora
     aj["mes_fecha"] = aj.get("mes_fecha") if aj.get("mes_fecha") in calc.FECHA_MODOS else "ultimo"
     md = aj.get("mes_dia")
@@ -3391,8 +3401,8 @@ def lote_ben_parar():
     return lote_ben_estado()
 
 
-def _lote_ben_rodar(lista):
-    seguidas, erro, ultimo = 0, "", ""
+def _lote_ben_rodar(lista, auto=False):
+    seguidas, erro, ultimo, novos = 0, "", "", []
     for cod, nome in lista:
         with _trava_lote_ben:
             if LOTE_BEN.get("parar"):
@@ -3404,8 +3414,15 @@ def _lote_ben_rodar(lista):
         try:
             r = beneficios_ler({"origem": cod})
             r.update(nome=nome, em=agora_iso())
-            _achados_mudar(lambda a, cod=cod, r=r: a.__setitem__(cod, r))
-            conta = "achou"
+            if auto and not ben_novos(ler(), cod, r):
+                conta = "iguais"  # 1.164.0: a busca sozinha achou só o que já está cadastrado: nada para conferir
+            else:
+                if auto:
+                    ns = ben_novos(ler(), cod, r, achados_ler().get(cod))
+                    if ns:
+                        novos.append((nome, ns))
+                _achados_mudar(lambda a, cod=cod, r=r: a.__setitem__(cod, r))
+                conta = "achou"
         except ValueError as e:  # a IA não sabe os benefícios dele: segue para o próximo
             conta, ultimo = ("sem" if str(e).startswith("A IA não sabe") else "falhou"), str(e)
         except Exception as e:  # noqa: BLE001
@@ -3413,13 +3430,108 @@ def _lote_ben_rodar(lista):
             conta, ultimo = "falhou", "A IA não respondeu."
         seguidas = seguidas + 1 if conta == "falhou" else 0
         with _trava_lote_ben:
-            LOTE_BEN[conta] += 1
+            LOTE_BEN[conta] = LOTE_BEN.get(conta, 0) + 1
             LOTE_BEN["feitos"] += 1
         if seguidas >= LOTE_BEN_SEGUIDAS:
             erro = ultimo
             break
     with _trava_lote_ben:
         LOTE_BEN.update(andando=False, atual="", fim=agora_iso(), erro=erro)
+    if auto:
+        ben_auto_fim(novos)
+
+
+# ---------- 1.164.0: o Procurar sozinho dos benefícios ----------
+# O dono: "Onde configuro a busca automática a cada x tempo e para quem vai os novos benefícios via notificação?". Com a
+# chave em Configurações › Opções › Benefícios e a IA ligada, no Horário (ben_hora), a cada 7, 15 ou 30 dias (ben_dias,
+# contando da última vez), o Procurar de todos dos dois grupos roda sozinho. Só fica para conferir a conta ou o fixo com
+# algo que ainda não está cadastrado; o que é novo de verdade (nem cadastrado, nem no achado de antes, ainda por conferir)
+# vai para os celulares de Quem recebe (ben_para). O dia da última vez fica em BEN_AUTO_ARQ, marcado antes de começar.
+BEN_AUTO_ARQ = os.path.join(DATA_DIR, "beneficios_auto.json")
+
+
+def ben_auto_ler():
+    try:
+        c = ler_json(BEN_AUTO_ARQ)
+    except (OSError, ValueError):
+        return {}
+    return c if isinstance(c, dict) else {}
+
+
+def _ben_auto_gravar(c):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    gravar_arquivo(BEN_AUTO_ARQ, json.dumps(c, ensure_ascii=False, indent=1))
+
+
+def _nome_ben(t):
+    return calc._sem_acento(str(t or "")).lower().strip()
+
+
+def ben_novos(d, cod, r, antes=None):
+    """Os nomes do que a IA achou numa conta ou num fixo que ainda não está cadastrado nele: os benefícios (o mesmo nome,
+    sem acento nem maiúsculas, como o blerResposta da tela) e as oportunidades (o mesmo tipo e o mesmo valor). Com antes
+    (o achado ainda por conferir), também sem o que já estava nele."""
+    tem = {_nome_ben(b.get("nome")) for b in d.get("beneficios") or [] if isinstance(b, dict) and str(b.get("origem") or "") == cod}
+    metas = {(m.get("tipo"), round(calc.num(m.get("valor")), 2)) for m in d.get("metas") or []
+             if isinstance(m, dict) and str(m.get("origem") or "") == cod}
+    if isinstance(antes, dict):
+        tem |= {_nome_ben(x.get("nome")) for x in antes.get("beneficios") or [] if isinstance(x, dict)}
+        metas |= {(x.get("tipo"), round(calc.num(x.get("valor")), 2)) for x in antes.get("oportunidades") or [] if isinstance(x, dict)}
+    saida = [str(x.get("nome")) for x in r.get("beneficios") or [] if isinstance(x, dict) and x.get("nome") and _nome_ben(x.get("nome")) not in tem]
+    saida += [str(x.get("ganha") or x.get("tipo")) for x in r.get("oportunidades") or []
+              if isinstance(x, dict) and (x.get("tipo"), round(calc.num(x.get("valor")), 2)) not in metas]
+    return list(dict.fromkeys(saida))
+
+
+def linha_ben(nome, novos):
+    """«Cartão Rex · Ana: Sala VIP, Frete grátis e mais 2»."""
+    mais = f" e mais {len(novos) - 3}" if len(novos) > 3 else ""
+    return f"{nome}: {', '.join(novos[:3])}{mais}"
+
+
+def ben_auto_vez(d, agora=None):
+    """Na rotina de minuto em minuto: está na hora do Procurar sozinho? Começa o lote (em segundo plano) e devolve True."""
+    aj = d["ajustes"]
+    agora = agora or datetime.now()
+    if aj.get("ben_auto") is not True or not ia_ligada(d):
+        return False
+    h, m = (int(x) for x in aj["ben_hora"].split(":"))
+    if (agora.hour, agora.minute) < (h, m):
+        return False
+    try:
+        if (agora.date() - date.fromisoformat(str(ben_auto_ler().get("dia")))).days < aj["ben_dias"]:
+            return False
+    except ValueError:
+        pass  # nunca procurou: hoje
+    lista = origens_lote(d, "cartoes") + origens_lote(d, "gerais")
+    if not lista:
+        return False
+    with _trava_lote_ben:
+        if LOTE_BEN.get("andando"):
+            return False  # um lote da tela andando: tenta de novo no minuto seguinte
+        _ben_auto_gravar({"dia": agora.date().isoformat(), "em": agora_iso()})
+        LOTE_BEN.clear()
+        LOTE_BEN.update(grupo="todos", total=len(lista), feitos=0, achou=0, sem=0, falhou=0, iguais=0, atual="", andando=True,
+                        erro="", parar=False, auto=True)
+        threading.Thread(target=_lote_ben_rodar, args=(lista, True), daemon=True).start()
+    return True
+
+
+def ben_auto_fim(novos):
+    """O fim do Procurar sozinho: anota quantos novos e avisa Quem recebe. Devolve quantos celulares receberam."""
+    c = ben_auto_ler()
+    c.update(fim=agora_iso(), novos=sum(len(n) for _, n in novos))
+    _ben_auto_gravar(c)
+    if not novos:
+        return 0
+    try:
+        alvos = _celulares_de(ler()["ajustes"].get("ben_para"))
+    except Exception as e:  # noqa: BLE001
+        log("Benefícios, o aviso:", e)
+        return 0
+    texto = avisos.texto_beneficios([linha_ben(n, ns) for n, ns in novos], c["novos"])
+    return AVISOS.enviar(alvos, texto, "gerencia-beneficios", grupo="gerencia-beneficios", canal="Benefícios",
+                         caminho="/beneficios") if alvos else 0
 
 
 def achado_tirar(corpo):
@@ -3555,6 +3667,7 @@ DICAS_ARQ = os.path.join(DATA_DIR, "dicas.json")
 FONTES_MOCK = os.environ.get("GERENCIA_FONTES_MOCK")  # pasta com <id>.html, só para testes
 DOLAR_FIXO = os.environ.get("GERENCIA_DOLAR")         # só para testes
 _conferindo = threading.Event()
+_dicas_prog = {}  # 1.164.0: a assinatura da vez e quantas faltam, enquanto confere
 _trava_conf = threading.Lock()
 
 DICAS_SIMULADAS = {
@@ -3741,10 +3854,12 @@ def _conferir(forcar, manual=False):
         d = ler()
         cache = dicas_ler()
         fontes = cache.get("fontes") or {}
-        for sid in sorted({s["servico"] for s in assinaturas_do_usuario(d) if not s["freq_anual"]}):
-            if _velha(fontes.get(sid), forcar, dias_dicas(d)):
-                fontes[sid] = conferir_fonte(assinaturas.POR_ID[sid], d)
-                log("Dicas:", sid, fontes[sid]["status"], len(fontes[sid]["planos"]), "planos")
+        velhas = [sid for sid in sorted({s["servico"] for s in assinaturas_do_usuario(d) if not s["freq_anual"]})
+                  if _velha(fontes.get(sid), forcar, dias_dicas(d))]
+        for i, sid in enumerate(velhas):
+            _dicas_prog.update(atual=assinaturas.POR_ID[sid]["curto"], feitos=i, total=len(velhas))
+            fontes[sid] = conferir_fonte(assinaturas.POR_ID[sid], d)
+            log("Dicas:", sid, fontes[sid]["status"], len(fontes[sid]["planos"]), "planos")
         cache["fontes"] = fontes
         if any(p.get("moeda") == "USD" for f in fontes.values() for p in f.get("planos", [])):
             cache["dolar"] = dolar_atual(cache)
@@ -3754,6 +3869,7 @@ def _conferir(forcar, manual=False):
     except Exception as e:  # noqa: BLE001
         log("Dicas:", e)
     finally:
+        _dicas_prog.clear()
         _conferindo.clear()
     try:  # o que apareceu: avisa no celular (no Conferir agora, quem tocou já está vendo: só anota)
         avisar_dicas(ler(), silencioso=manual)
@@ -3817,6 +3933,7 @@ def dicas_estado(d, disparar=True):
             dicas.append({"id": "anual:" + s["chave"], **item})
     dicas.sort(key=lambda x: -x["economia_ano"])
     return {"dicas": dicas, "assinaturas": lista, "conferindo": _conferindo.is_set(),
+            **({"progresso": dict(_dicas_prog)} if _dicas_prog.get("total") else {}),
             "catalogo": [c["curto"] for c in assinaturas.CATALOGO], "dolar": cache.get("dolar") if not DOLAR_FIXO else {"valor": dolar, "data": "teste"},
             "atualizado": cache.get("atualizado"), "auto": auto, "freq": d["ajustes"].get("dicas_freq", "mes")}
 
@@ -3901,6 +4018,16 @@ def testar_aviso(user_id, tipo="dicas"):
         if not AVISOS.enviar(eu["celulares"], texto, "gerencia-kwh-teste", grupo="gerencia-kwh", canal="Conta de luz"):
             raise ValueError("O Home Assistant não entregou o aviso.")
         return {"enviados": len(eu["celulares"])}
+    if tipo == "beneficios":  # 1.164.0: o do Procurar sozinho, com o que está para conferir ou um exemplo
+        ach = [(v.get("nome") or "Sem nome", [str(x.get("nome")) for x in v.get("beneficios") or [] if isinstance(x, dict) and x.get("nome")])
+               for v in achados_ler().values()]
+        ach = [(n, ns) for n, ns in ach if ns]
+        texto = (avisos.texto_beneficios([linha_ben(n, ns) for n, ns in ach], sum(len(ns) for _, ns in ach)) if ach else
+                 {"title": "🎁 Benefícios novos para conferir", "message": "Nada novo para conferir agora. Quando a busca achar, o aviso vem assim."})
+        if not AVISOS.enviar(eu["celulares"], texto, "gerencia-beneficios-teste", grupo="gerencia-beneficios", canal="Benefícios",
+                             caminho="/beneficios"):
+            raise ValueError("O Home Assistant não entregou o aviso.")
+        return {"enviados": len(eu["celulares"])}
     if tipo == "email":
         it = next((x for x in reversed(emails_ler()["itens"]) if x.get("estado") == "conferir"), None)
         texto = (avisos.texto_faturas([{"de": emails.nome_remetente(it.get("de")), "resumo": _resumo_fatura(it)}]) if it else
@@ -3927,6 +4054,7 @@ TESOURO_DADOS_URL = os.environ.get("GERENCIA_TESOURO_DADOS", oportunidades.TRANS
 TESOURO_VALE_S = 3600          # as taxas do Tesouro mudam durante o dia: valem uma hora
 TESOURO_DADOS_ESPERA_S = 12 * 3600  # os dados abertos (o arquivo grande) no máximo duas vezes por dia
 _oport_conferindo = threading.Event()
+_oport_prog = {}  # 1.164.0: o que está sendo conferido (o Tesouro, a página de um banco, a busca) e quantos faltam
 _trava_oport = threading.Lock()
 _trava_oport_arq = threading.Lock()
 
@@ -4107,19 +4235,27 @@ def _conferir_oport(forcar=False, manual=False, avisar=False):
     try:
         d = ler()
         c = oport_ler()
-        if forcar or _idade_s((c.get("tesouro") or {}).get("em")) >= TESOURO_VALE_S and _idade_s((c.get("tesouro") or {}).get("em_erro")) >= 600:
+        tes = forcar or _idade_s((c.get("tesouro") or {}).get("em")) >= TESOURO_VALE_S and _idade_s((c.get("tesouro") or {}).get("em_erro")) >= 600
+        paginas, dos_bancos = dict(c.get("paginas") or {}), oportunidades.paginas_dos_bancos(d)[0]
+        urls = [p["url"] for p in dos_bancos]
+        velhas = [p for p in dos_bancos if ia_ligada(d) and _pagina_velha(paginas.get(p["url"]), forcar)]
+        # 1.164.0: os passos (o Tesouro, cada página, a busca) contam no progresso; a busca entra se pode ser preciso
+        total = (1 if tes else 0) + len(velhas) + (1 if ia_ligada(d) else 0)
+        if tes:
+            _oport_prog.update(atual="Tesouro Direto", feitos=0, total=total)
             c = atualizar_tesouro(c)
-        paginas, urls = dict(c.get("paginas") or {}), urls_oport(d)
-        for url in urls:
-            if ia_ligada(d) and _pagina_velha(paginas.get(url), forcar):
-                paginas[url] = ler_pagina_ofertas(url, d)
-                log("Ofertas:", oportunidades.dominio(url), paginas[url]["status"], len(paginas[url]["ofertas"]))
+        for i, p in enumerate(velhas):
+            url = p["url"]
+            _oport_prog.update(atual=p["banco"], feitos=(1 if tes else 0) + i, total=total)
+            paginas[url] = ler_pagina_ofertas(url, d)
+            log("Ofertas:", oportunidades.dominio(url), paginas[url]["status"], len(paginas[url]["ofertas"]))
         c["paginas"] = {u: p for u, p in paginas.items() if u in urls}
         # 1.141.0: os bancos sem uma página que funcione vão para a busca na internet
         bancos = oportunidades.bancos_para_busca(d, c["paginas"]) if ia_ligada(d) else []
         if not bancos:
             c.pop("busca", None)
         elif _busca_velha(c.get("busca"), bancos, forcar):
+            _oport_prog.update(atual="Busca na internet", feitos=total - 1, total=total)
             c["busca"] = buscar_ofertas(d, bancos, c.get("busca"))
             log("Ofertas na internet:", c["busca"]["status"], len(c["busca"]["ofertas"]))
         c["atualizado"] = agora_iso()
@@ -4132,6 +4268,7 @@ def _conferir_oport(forcar=False, manual=False, avisar=False):
     except Exception as e:  # noqa: BLE001
         log("Oportunidades:", e)
     finally:
+        _oport_prog.clear()
         _oport_conferindo.clear()
     if avisar or manual:  # no Conferir agora, quem tocou já está vendo: só anota
         try:
@@ -4202,7 +4339,8 @@ def oport_estado(d, disparar=True):
                         for p in dos_bancos] if ia else [],
             "sem_pagina": sem_pagina if ia else [],
             "tesouro": {"dia": t.get("dia"), "em": t.get("em"), "erro": t.get("erro"), "fonte": t.get("fonte")},
-            "conferindo": disparou or _oport_conferindo.is_set(), "atualizado": c.get("atualizado")}
+            "conferindo": disparou or _oport_conferindo.is_set(), "atualizado": c.get("atualizado"),
+            **({"progresso": dict(_oport_prog)} if _oport_prog.get("total") else {})}
 
 
 def oport_passam(d, c=None):
@@ -4274,6 +4412,7 @@ def rotina_oport():
             if d["ajustes"]["op_aviso"] and hora_do_aviso_oport(d) and dia_do_aviso_oport(d, oport_ler().get("dia")):
                 iniciar_oport(avisar=True, esperar=True)
             promos_vez(d)  # 1.64.2: as assinaturas em promoção no mesmo horário (e a cada tantos dias)
+            ben_auto_vez(d)  # 1.164.0: o Procurar sozinho dos benefícios
         except Exception as e:  # noqa: BLE001
             log("Oportunidades:", e)
         time.sleep(60)
@@ -4289,6 +4428,9 @@ PROMOS_ARQ = os.path.join(DATA_DIR, "promocoes.json")
 PROMOS_BASE = os.environ.get("GERENCIA_PROMOS_BASE", "")  # só para testes: as páginas viram <base><id>
 PROMOS_NOVA_DIAS = 7
 _promos_conferindo = threading.Event()
+# 1.164.0 (o dono, com o print do Conferindo as páginas oficiais…: "Pq não mostra igual no pesquisas com ia, qual app está
+# verificando e o que falta para acabar?"): a assinatura da vez e quantas faltam, enquanto confere
+_promos_prog = {}
 _trava_promos = threading.Lock()
 _trava_promos_arq = threading.Lock()
 
@@ -4504,12 +4646,16 @@ def _conferir_promos(forcar=False, avisar=False):
             return
         dentro, _ = promocoes.servicos(promos_aparelhos(d)[0])
         lidas = dict(promos_ler().get("servicos") or {})
-        for s in dentro:
-            if _promo_velha(lidas.get(s["id"]), forcar, promos_dias(d)):
-                lidas[s["id"]] = ler_pagina_promo(s, d, lidas.get(s["id"]))
-                log("Promoções:", s["nome"], lidas[s["id"]]["status"], len(lidas[s["id"]]["promocoes"]))
         parc = promos_ler().get("parceiros")
-        if dentro and _parceiros_velha(parc, forcar, promos_dias(d)):
+        velhos = [s for s in dentro if _promo_velha(lidas.get(s["id"]), forcar, promos_dias(d))]
+        com_parc = bool(dentro) and _parceiros_velha(parc, forcar, promos_dias(d))
+        total = len(velhos) + (1 if com_parc else 0)
+        for i, s in enumerate(velhos):
+            _promos_prog.update(atual=s["nome"], feitos=i, total=total)
+            lidas[s["id"]] = ler_pagina_promo(s, d, lidas.get(s["id"]))
+            log("Promoções:", s["nome"], lidas[s["id"]]["status"], len(lidas[s["id"]]["promocoes"]))
+        if com_parc:
+            _promos_prog.update(atual="Promoções de parceiros", feitos=len(velhos), total=total)
             parc = promo_parceiros(dentro, d, lidas, parc)
             log("Promoções de parceiros:", parc["status"], len(parc["promocoes"]))
         hoje = date.today().isoformat()
@@ -4529,6 +4675,7 @@ def _conferir_promos(forcar=False, avisar=False):
     except Exception as e:  # noqa: BLE001
         log("Promoções:", e)
     finally:
+        _promos_prog.clear()
         _promos_conferindo.clear()
     if avisar:
         try:
@@ -4579,7 +4726,8 @@ def promos_estado(d, disparar=True):
     return {"ligado": True, "promocoes": lista, "servicos": servs, "fora": [s["nome"] for s in fora],
             "parceiros": (c.get("parceiros") or {}).get("status") or "pendente",
             "aparelhos": promocoes.nomes_aparelhos(tem) if tem else [], "inventaria": inv,
-            "conferindo": disparou or _promos_conferindo.is_set(), "atualizado": c.get("em")}
+            "conferindo": disparou or _promos_conferindo.is_set(), "atualizado": c.get("em"),
+            **({"progresso": dict(_promos_prog)} if _promos_prog.get("total") else {})}
 
 
 def promos_recentes(d, hoje=None):
@@ -5568,7 +5716,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.enviar(200, {"senhas": senha_apagar(str(self.corpo_json().get("id") or ""))})
             if p == "/api/avisos/testar":
                 tipo = self.corpo_json().get("tipo")
-                tipo = tipo if tipo in ("email", "energia") else "dicas"
+                tipo = tipo if tipo in ("email", "energia", "beneficios") else "dicas"
                 return self.enviar(200, testar_aviso(self.headers.get("X-Remote-User-Id"), tipo))
             if p == "/api/oportunidades/conferir":
                 forcar = self.corpo_json().get("forcar") is not False

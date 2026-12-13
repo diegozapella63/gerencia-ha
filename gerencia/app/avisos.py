@@ -114,6 +114,16 @@ def texto_kwh(antes, agora, distribuidora=""):
             "message": f"O kWh foi de {r(antes)} para {r(agora)}{quem}. A conta de luz já usa o novo."}
 
 
+def texto_beneficios(linhas, n):
+    """1.164.0: o aviso do Procurar sozinho dos benefícios: "🎁 Benefício novo para conferir" e uma linha por conta ou fixo
+    (até 5), já escritas ("Cartão Rex · Ana: Sala VIP, Frete grátis")."""
+    corpo = [f"• {x}" for x in linhas[:5]]
+    if len(linhas) > 5:
+        corpo.append(f"e mais {len(linhas) - 5}")
+    return {"title": "🎁 Benefício novo para conferir" if n == 1 else f"🎁 Benefícios novos para conferir: {n}",
+            "message": "\n".join(corpo)}
+
+
 APP_AVISO, ICONE_AVISO = "GerencIA", "mdi:wallet-outline"
 
 
