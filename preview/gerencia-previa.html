@@ -1764,7 +1764,7 @@ input[readonly] { opacity: .8; }
 .adic-l { display: flex; align-items: center; gap: 6px; }
 .adic-l > .pref { flex: 1; min-width: 0; }
 .chip.add.adic-add { margin-top: 10px; }
-.ajuda.limite-disp:empty, .ajuda.nivel-meta:empty { display: none; }
+.ajuda.limite-disp:empty, .ajuda.nivel-meta:empty, .ajuda.banco-cod:empty { display: none; }
 
 /* ---------- campo de data (o modelo é o Prazo do ResolvIA): atalhos em botões e Outra data, que abre o mês ali embaixo */
 .opc { color: var(--muted); font-weight: 400; }
@@ -3612,7 +3612,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.164.1';
+const VERSAO = '1.165.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -3639,6 +3639,18 @@ const numeroDoDia = (d = new Date()) => Math.floor(Date.UTC(d.getFullYear(), d.g
 const corDoDia = (d = new Date()) => CORES_DIA[((numeroDoDia(d) % CORES_DIA.length) + CORES_DIA.length) % CORES_DIA.length][1];
 const BANCOS_COMUNS = ['Nubank', 'Itaú', 'Bradesco', 'Banco do Brasil', 'Caixa', 'Santander', 'Inter', 'BTG Pactual',
   'XP', 'C6 Bank', 'Sicredi', 'Sicoob', 'Mercado Pago', 'PicPay', 'Rico', 'Banrisul', 'Safra', 'Viacredi'];
+// 1.165.0 (o dono: «a lista oficial dos bancos com o código, para escolher na hora de cadastrar e para reconhecer o banco
+// num extrato ou num PIX»): o código, o ISPB e o nome como a gente fala dos mais comuns (os mesmos do brasilapi.COMUNS);
+// a lista inteira vem do servidor (BrasilAPI) quando o Novo banco abre
+const BANCOS_BR = [['001', '00000000', 'Banco do Brasil'], ['004', '07237373', 'Banco do Nordeste'], ['021', '28127603', 'Banestes'],
+  ['033', '90400888', 'Santander'], ['041', '92702067', 'Banrisul'], ['070', '00000208', 'BRB'], ['077', '00416968', 'Inter'],
+  ['085', '05463212', 'Ailos'], ['102', '02332886', 'XP Investimentos'], ['104', '00360305', 'Caixa'], ['121', '10664513', 'Agibank'],
+  ['133', '10398952', 'Cresol'], ['136', '00315557', 'Unicred'], ['197', '16501555', 'Stone'], ['208', '30306294', 'BTG Pactual'],
+  ['212', '92894922', 'Banco Original'], ['237', '60746948', 'Bradesco'], ['260', '18236120', 'Nubank'], ['290', '08561701', 'PagBank'],
+  ['323', '10573521', 'Mercado Pago'], ['336', '31872495', 'C6 Bank'], ['341', '60701190', 'Itaú'], ['348', '33264668', 'Banco XP'],
+  ['380', '22896431', 'PicPay'], ['403', '37880206', 'Cora'], ['422', '58160789', 'Safra'], ['623', '59285411', 'Banco Pan'],
+  ['655', '59588111', 'Banco BV'], ['748', '01181521', 'Sicredi'], ['756', '02038232', 'Sicoob']]
+  .map(([codigo, ispb, nome]) => ({ codigo, ispb, nome, oficial: '', comum: true }));
 
 // 1.71.0: o ícone de cada escolha em botões (todo botão com texto tem ícone, padrão da família)
 const SEG_IC = { investido: 'wallet', gasto: 'card', plano: 'repeat', mes: 'calendar-days', ano: 'calendar', nunca: 'x', milhas: 'plane', trechos: 'plane',
@@ -4166,6 +4178,7 @@ const apiServidor = {
   state: () => fetch('api/state', { cache: 'no-store' }).then(jsonOk),
   previsao: () => fetch('api/previsao', { cache: 'no-store', priority: 'low' }).then(jsonOk),
   cambio: () => fetch('api/cambio', { cache: 'no-store', priority: 'low' }).then(jsonOk),
+  bancosLista: () => fetch('api/bancos/lista', { priority: 'low' }).then(jsonOk),
   energia: () => fetch('api/energia', { cache: 'no-store', priority: 'low' }).then(jsonOk),
   energiaMudar: c => fetch('api/energia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) }).then(jsonOk),
   cotacoes: () => fetch('api/cotacoes', { cache: 'no-store', priority: 'low' }).then(jsonOk),
@@ -4250,6 +4263,7 @@ function apiDemo() {
       return this.energia();
     },
     // o câmbio: na prévia, cotações de exemplo, sem buscar nada
+    async bancosLista() { return { bancos: BANCOS_BR }; },
     async cambio() { const data = new Date().toISOString().slice(0, 10); return { moedas: { USD: { valor: 5.04, data }, EUR: { valor: 5.52, data }, GBP: { valor: 6.41, data } }, buscado_em: data }; },
     // as cotações da B3: na prévia, a chave fica na memória da página e nada é buscado
     async cotacoes() { const t = this._brapi || ''; return { tem: !!t, fim: t ? '••••' + t.slice(-4) : '', atualizado_em: this._brapiEm || '', erro: '', papeis: (d ? d.investimentos : []).filter(i => i.ticker && +i.qtd > 0).length }; },
@@ -5485,17 +5499,51 @@ function dataNoMes(ym, dia) {
   return `${ym}-${String(Math.min(Math.max(1, +dia || 1), ult)).padStart(2, '0')}`;
 }
 const somaMeses = (data, n) => dataNoMes(addYm(ymDe(data), n), +String(data).slice(8, 10));
+// 1.165.0 (o dono: «a conta que vence num feriado vai para o próximo dia útil, junto com a regra do fim de semana»): os
+// feriados nacionais. O servidor manda os da BrasilAPI (FERIADOS_API, por ano); o ano que não veio é calculado aqui: as
+// datas fixas e, pela Páscoa, o Carnaval, a Sexta-feira Santa e o Corpus Christi. A mesma conta do calc.feriados_calculados.
+const FERIADOS_FIXOS = [['01-01', 'Confraternização mundial'], ['04-21', 'Tiradentes'], ['05-01', 'Dia do trabalho'],
+  ['09-07', 'Independência do Brasil'], ['10-12', 'Nossa Senhora Aparecida'], ['11-02', 'Finados'],
+  ['11-15', 'Proclamação da República'], ['11-20', 'Dia da consciência negra'], ['12-25', 'Natal']];
+const FERIADOS_PASCOA = [[-48, 'Carnaval'], [-47, 'Carnaval'], [-2, 'Sexta-feira Santa'], [0, 'Páscoa'], [60, 'Corpus Christi']];
+let FERIADOS_API = {};
+const FER_CALC = new Map();
+function pascoa(a) {
+  const g = a % 19, b = Math.floor(a / 100), c = a % 100;
+  const h = (19 * g + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7, m = Math.floor((g + 11 * h + 22 * l) / 451);
+  const n = h + l - 7 * m + 114;
+  return iso(new Date(a, Math.floor(n / 31) - 1, (n % 31) + 1));
+}
+function feriadosCalculados(a) {
+  if (!FER_CALC.has(a)) {
+    const p = pascoa(a), out = {};
+    for (const [x, n] of FERIADOS_PASCOA) out[somaDia(p, x)] = n;
+    for (const [md, n] of FERIADOS_FIXOS) if (md !== '11-20' || a >= 2024) out[`${a}-${md}`] = n;  // Tiradentes na Páscoa
+    FER_CALC.set(a, out);
+  }
+  return FER_CALC.get(a);
+}
+const feriadosDoAno = a => FERIADOS_API[a] || feriadosCalculados(a);
+// o nome do feriado nacional no dia (AAAA-MM-DD); '' se não é feriado
+const feriado = s => /^\d{4}-\d{2}-\d{2}/.test(String(s || '')) ? feriadosDoAno(+String(s).slice(0, 4))[String(s).slice(0, 10)] || '' : '';
+const diaUtil = s => { const w = pData(s).getDay(); return w !== 0 && w !== 6 && !feriado(s); };
+// os do servidor: {ano: {AAAA-MM-DD: nome}}; o que não é uma lista de datas fica de fora
+function definirFeriados(f) {
+  FERIADOS_API = {};
+  for (const [a, l] of Object.entries(f && typeof f === 'object' ? f : {}))
+    if (/^\d{4}$/.test(a) && l && typeof l === 'object' && Object.keys(l).length) FERIADOS_API[+a] = l;
+}
 // 1.152.0 (o dono, com o print do Todo dia 10 do salário: "precisamos de opção para indicar que se a data cai em final de
-// semana ele deve jogar para a próxima segunda"): o fds do fixo, «seg» (a segunda depois) ou «sex» (a sexta antes); sem ele,
-// o dia fica onde cai. A mesma conta do calc.data_fixo.
+// semana ele deve jogar para a próxima segunda"): o fds do fixo, «seg» ou «sex»; sem ele, o dia fica onde cai. 1.165.0: o
+// feriado também: «seg» é o dia útil seguinte e «sex», o dia útil anterior. A mesma conta do calc.data_fixo.
 const FDS = ['seg', 'sex'];
-const FDS_TXT = { seg: 'no fim de semana, na segunda depois', sex: 'no fim de semana, na sexta antes' };
+const FDS_TXT = { seg: 'no fim de semana ou feriado, no dia útil seguinte', sex: 'no fim de semana ou feriado, no dia útil anterior' };
 function ajustaFds(data, fds) {
   if (!FDS.includes(fds)) return data;
-  const x = pData(data), w = x.getDay();
-  if (w !== 0 && w !== 6) return data;
-  x.setDate(x.getDate() + (fds === 'seg' ? (w === 6 ? 2 : 1) : (w === 6 ? -1 : -2)));
-  return iso(x);
+  let s = data;
+  while (!diaUtil(s)) s = somaDia(s, fds === 'seg' ? 1 : -1);
+  return s;
 }
 const dataFixo = (r, ym) => ajustaFds(dataNoMes(ym, r.dia), r.fds);
 const fdsTxt = r => FDS.includes(r && r.fds) ? ` (${FDS_TXT[r.fds]})` : '';
@@ -6893,21 +6941,21 @@ function luzTravada(f) {
 // o lançamento deste mês do fixo da luz, com a projeção que o atualizar_energia escreve
 const luzDoMes = rid => S.d.lancamentos.find(l => l.recorrencia === rid && l.competencia === ymHoje() && !l.pulado && /(?:^| · )Energia: /.test(l.obs || ''));
 // 1.152.0: Se cair no fim de semana, no fixo novo (Todo mês, Todo ano) e no que já existe (vale no Todos os meses).
-// O exemplo é a próxima vez que o dia cai num sábado ou domingo, a partir do mês da data.
+// O exemplo é a próxima vez que o dia cai num sábado, domingo ou feriado (1.165.0), a partir do mês da data.
 function campoFds(f, r) {
   const v = FDS.includes(f.fds) ? f.fds : '', anual = r ? r.freq === 'anual' : f.repete === 'anual';
   const dia = r ? +r.dia || 1 : +String(f.data).slice(8, 10) || 1, ym0 = ymDe(f.data);
   const b = (k, icone, txt) => `<button class="${v === k ? 'on' : ''}" data-a="lf-set" data-k="fds" data-v="${k}">${ic(icone, 'ic-s')}${txt}</button>`;
   let ex = '';
   for (let k = 0; v && !ex && k < (anual ? 8 : 12); k++) {
-    const ym = addYm(ym0, anual ? k * 12 : k), d0 = dataNoMes(ym, dia), w = pData(d0).getDay();
-    if (w !== 0 && w !== 6) continue;
+    const ym = addYm(ym0, anual ? k * 12 : k), d0 = dataNoMes(ym, dia), w = pData(d0).getDay(), fer = feriado(d0);
+    if (diaUtil(d0)) continue;
     const d1 = ajustaFds(d0, v), ano = ym.slice(0, 4) !== iso(hoje()).slice(0, 4) ? ` de ${ym.slice(0, 4)}` : '';
-    ex = `Em ${MESES_LONGOS[+ym.slice(5) - 1]}${ano}, o dia ${+d0.slice(8)} cai num ${DIAS_LONGOS[w]}: fica para ${DIAS_LONGOS[pData(d1).getDay()]}, ${+d1.slice(8)}${d1.slice(0, 7) !== d0.slice(0, 7) ? ` de ${MESES_LONGOS[+d1.slice(5, 7) - 1]}` : ''}.`;
+    ex = `Em ${MESES_LONGOS[+ym.slice(5) - 1]}${ano}, o dia ${+d0.slice(8)} ${fer && w !== 0 && w !== 6 ? `é feriado (${fer})` : `cai num ${DIAS_LONGOS[w]}`}: fica para ${DIAS_LONGOS[pData(d1).getDay()]}, ${+d1.slice(8)}${d1.slice(0, 7) !== d0.slice(0, 7) ? ` de ${MESES_LONGOS[+d1.slice(5, 7) - 1]}` : ''}.`;
   }
   const mudou = r && v !== (FDS.includes(r.fds) ? r.fds : '');
-  return `<div class="campo lf-fds"><div class="lbl">Se cair no fim de semana</div><div class="seg mini" style="margin:0">
-    ${b('', 'calendar', 'No mesmo dia')}${b('seg', 'chev', 'Na segunda')}${b('sex', 'back', 'Na sexta')}</div>
+  return `<div class="campo lf-fds"><div class="lbl">Se cair no fim de semana ou feriado</div><div class="seg mini" style="margin:0">
+    ${b('', 'calendar', 'No mesmo dia')}${b('seg', 'chev', 'No dia útil seguinte')}${b('sex', 'back', 'No dia útil anterior')}</div>
     ${ex || mudou ? `<div class="ajuda">${ex}${ex && mudou ? ' ' : ''}${mudou ? `Vale ao salvar em Todos os ${anual ? 'anos' : 'meses'}.` : ''}</div>` : ''}</div>`;
 }
 function montarFormLanc() {
@@ -9526,9 +9574,50 @@ function bancoNovo(nome, pessoas) {
   return { id: null, nome: nome || '', cor: CORES_BANCO.find(c => !usadas.includes(c)) || CORES_BANCO[0], obs: '',
     contas: (pessoas && pessoas.length ? pessoas : [eu]).map(p => ({ id: 'k-' + uid(), pessoa: p, cartao: false, fechamento: '', vencimento: '' })) };
 }
+// 1.165.0: a lista oficial dos bancos (a do servidor, ou a dos comuns até ela chegar), os comuns primeiro
+const bancosBr = () => S.bancosBr || BANCOS_BR;
+const bancoBrPorCodigo = c => bancosBr().find(b => b.codigo === c) || null;
+// pelo nome igual (o amigável ou o oficial); senão o nome de um comum dentro do nome («Inter da Ana»), o mais comprido
+function bancoBrPorNome(nome) {
+  const n = semAcento(nome).replace(/[^a-z0-9]+/g, ' ').trim(), so = t => semAcento(t).replace(/[^a-z0-9]+/g, ' ').trim();
+  if (!n) return null;
+  const igual = bancosBr().find(b => so(b.nome) === n || (b.oficial && so(b.oficial) === n));
+  if (igual) return igual;
+  const dentro = bancosBr().filter(b => b.comum && ` ${n} `.includes(` ${so(b.nome)} `));
+  return dentro.sort((a, b) => b.nome.length - a.nome.length)[0] || null;
+}
+function carregarBancosBr() {
+  if (S.bancosBr || S.bancosBrPedido) return;
+  S.bancosBrPedido = true;
+  api.bancosLista().then(r => {
+    const l = (Array.isArray(r && r.bancos) ? r.bancos : []).filter(b => b && /^\d{3}$/.test(b.codigo) && b.nome);
+    if (!l.length) return;
+    S.bancosBr = [...l.filter(b => b.comum), ...l.filter(b => !b.comum)];
+    const dl = document.getElementById('dl-b');
+    if (dl) dl.innerHTML = opcoesBancosBr();
+  }).catch(() => {}).finally(() => { S.bancosBrPedido = false; });
+}
+// as sugestões do nome: «Inter · 077» (escolher guarda o código) e os comuns que não têm código (Rico, Viacredi)
+function opcoesBancosBr() {
+  const l = bancosBr(), nomes = new Set(l.map(b => semAcento(b.nome)));
+  return [...l.map(b => `${b.nome} · ${b.codigo}`), ...BANCOS_COMUNS.filter(x => !nomes.has(semAcento(x)))].map(x => `<option value="${esc(x)}">`).join('');
+}
+const textoCodigoBanco = f => f.codigo ? `Código ${f.codigo}${(bancoBrPorCodigo(f.codigo) || {}).oficial ? ` · ${bancoBrPorCodigo(f.codigo).oficial}` : ''}` : '';
+// o nome escrito ou escolhido: «Inter · 077» fica só Inter e guarda o código; um nome da lista também guarda
+function bancoNomeDigitado(el) {
+  const m = /^(.+) · (\d{3})$/.exec(el.value.trim()), o = m ? bancoBrPorCodigo(m[2]) : bancoBrPorNome(el.value);
+  if (m) el.value = m[1];
+  FB.nome = el.value;
+  if (o) Object.assign(FB, { codigo: o.codigo, ispb: o.ispb || '' }); else { delete FB.codigo; delete FB.ispb; }
+  const p = $('.folha .banco-cod');
+  if (p) p.textContent = textoCodigoBanco(FB);
+}
 function abrirBanco(id, nome, sobre) {
   const b = id && S.d.bancos.find(x => x.id === id);
   FB = b ? clone(b) : bancoNovo(nome);
+  const o = !b && nome ? bancoBrPorNome(nome) : null;
+  if (o) Object.assign(FB, { codigo: o.codigo, ispb: o.ispb || '' });
+  carregarBancosBr();
   if (!FB.contas || !FB.contas.length) FB.contas = bancoNovo().contas;
   FB.erro = ''; FB.erroOf = '';
   abrirFolha(() => {
@@ -9536,7 +9625,7 @@ function abrirBanco(id, nome, sobre) {
     return {
       titulo: FB.id ? 'Editar banco' : 'Novo banco',
       corpo: `<div class="campo"><label for="b-nome">Nome</label><input id="b-nome" class="inp${FB.erro ? ' erro' : ''}" data-fb="nome" aria-required="true" value="${esc(FB.nome)}" placeholder="Ex.: Nubank, XP, Sicredi" data-sug="dl-b" autocomplete="off">
-          <datalist id="dl-b">${BANCOS_COMUNS.map(x => `<option value="${esc(x)}">`).join('')}</datalist>${FB.erro ? `<div class="msg-erro">${FB.erro}</div>` : ''}</div>
+          <datalist id="dl-b">${opcoesBancosBr()}</datalist>${FB.erro ? `<div class="msg-erro">${FB.erro}</div>` : ''}<p class="ajuda banco-cod">${esc(textoCodigoBanco(FB))}</p></div>
         <div class="campo dobra-c" data-dobra="banco-cor"><div class="lbl">Cor<span class="fl-val cor-val" style="--c:${FB.cor}" aria-hidden="true"></span></div><div class="cores p">${PALETA.map(c => `<button class="cor${corNaPaleta(FB.cor) === c ? ' on' : ''}" style="--c:${c}" data-a="b-cor" data-v="${c}" aria-label="Cor ${nomeCor(c)}">${corNaPaleta(FB.cor) === c ? ic('check', 'ic-s') : ''}</button>`).join('')}</div></div>
         <div class="campo"><div class="lbl">Quem tem conta neste banco</div>
           ${FB.contas.map((c, i) => `<div class="conta-ed">
@@ -9650,6 +9739,7 @@ function salvarBanco(eOutro) {
       return k;
     }) };
   if (ofertas) b.ofertas = ofertas;
+  if (/^\d{3}$/.test(FB.codigo || '')) { b.codigo = FB.codigo; if (/^\d{8}$/.test(FB.ispb || '')) b.ispb = FB.ispb; }  // 1.165.0
   const naRevisao = !FB.id && PILHA.length && PILHA[PILHA.length - 1].montar === montarIA && IAS;
   const outro = !FB.id && !naRevisao && !!eOutro;
   persistir(d => { const k = d.bancos.findIndex(x => x.id === b.id); if (k >= 0) d.bancos[k] = b; else d.bancos.push(b); }, FB.id ? 'Banco salvo' : outro ? ADICIONADO : 'Banco cadastrado')
@@ -13231,6 +13321,7 @@ document.addEventListener('input', ev => {
     ajudasForm();
     return;
   }
+  if (el.dataset.fb === 'nome' && FB) { bancoNomeDigitado(el); return; }
   if (el.dataset.fb && FB) { FB[el.dataset.fb] = el.value; return; }
   if (el.dataset.frem && FREM) {
     FREM[el.dataset.frem] = el.value; FREM.erro = '';
@@ -13670,6 +13761,7 @@ async function iniciar() {
     S.correriaUso = st.correria_uso || null;
     S.atalho = st.atalho || null;
     S.luzFixo = st.energia_auto || '';
+    definirFeriados(st.feriados);  // 1.165.0: os da BrasilAPI
     S.d = normalizar(st);
   } catch (e) {
     $('#app').classList.add('falhou');  // 1.121.0: na janela do CorrerIA também

@@ -52,6 +52,7 @@ gerencia/app/emails.py        faturas por e-mail: escuta o evento imap_content d
 gerencia/app/pdf.py           PDF feito à mão (Helvetica, A4 em pé ou deitada, fotos JPG) para o Baixar PDF dos relatórios;
                               o mesmo do CorrerIA e do InventarIA (o `tools/iguais.py` confere)
 gerencia/app/avisos.py        avisos no celular: as pessoas da casa e os celulares delas (mesma regra do phones.js do ResolvIA), o envio
+gerencia/app/brasilapi.py     1.165.0: feriados nacionais e a lista oficial dos bancos da BrasilAPI, guardados em /data (sem internet, a conta e os comuns)
 gerencia/app/cambio.py        1.100.0: a PTAX do Banco Central (dólar, euro, libra) para lançar em outra moeda (uma estimativa)
 gerencia/app/energia.py       1.101.0: a Conta de luz pelo consumo de um medidor do Home Assistant (o gasto e a projeção do mês)
 gerencia/app/memoria_ia.py    a Memória da IA da casa (share/familia/memoria_ia.json), igual em todos os apps
@@ -138,7 +139,8 @@ O que o dono pediu e ainda vale só aqui (entre parênteses, a versão de origem
 - Com a **Conta de luz** ligada, o valor do fixo da luz é travado em todo mês não pago, na tela (`luzTravada`) e no `editar_lancamento` (`_trava_luz`), e mostra a projeção pelo consumo (1.143.1, 1.144.1, 1.101.0)
 - O preço do kWh se escreve só na **Conta de luz** daqui; o CorrerIA lê do `correria.json` (1.102.1)
 - **Salário por hora** (config em Integrações, não em Opções): ligado, o valor do fixo do salário vem das horas (mês recebido) e da previsão, travado como o da luz; `horas.py` e o app.js fazem a mesma conta (1.150.0, 1.151.0, 1.157.0)
-- O dia de um fixo sempre sai de `calc.data_fixo`/`dataFixo` (fim de semana: mesmo dia, segunda ou sexta, o `fds`), nunca do dia cru; mudar a regra realinha os meses não pagos (1.152.0)
+- O dia de um fixo sempre sai de `calc.data_fixo`/`dataFixo` (fim de semana ou feriado: mesmo dia, dia útil seguinte ou anterior, o `fds`), nunca do dia cru; mudar a regra realinha os meses não pagos (1.152.0, 1.165.0)
+- Feriados e bancos da BrasilAPI (`brasilapi.py`, cache em `/data`); sem internet, a conta do `calc.py`/`app.js` e a lista `COMUNS`/`BANCOS_BR`: o app nunca depende da rede para isso (1.165.0)
 - Caixa, previsão e fim do mês usam a competência configurada (`mes_fecha`, `fim_comp`/`fimComp`), igual no calc.py e no app.js (1.150.0)
 - Casa nova começa no básico: `casa_nova()` com integração, bens e dicas desligados; casa com arquivo antigo fica com os padrões ligados (1.109.0)
 - **Começar do zero** apaga tudo menos as configurações: também as metas, a conversa e as faturas do e-mail com os PDFs (`zerar_extras`; os `vistos` ficam); grava por cima mesmo com o `gerencia.json` que não abre (1.107.0, 1.153.15)

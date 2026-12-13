@@ -43,13 +43,14 @@ import horas  # noqa: E402
 import pdf  # noqa: E402
 import oportunidades  # noqa: E402
 import beneficios  # noqa: E402
+import brasilapi  # noqa: E402
 import milhas  # noqa: E402
 import promocoes  # noqa: E402
 import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.164.1"
+VERSAO = "1.165.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -233,6 +234,7 @@ def normalizar(d):
     aj["mes_fixo"] = aj["mes_fixo"][:40] if isinstance(aj.get("mes_fixo"), str) else ""
     horas.limpar_ajustes(aj)
     base["horas"] = horas.limpar_lances(base["horas"])
+    calc.realinhar_feriados(base, date.today().isoformat()[:7])  # 1.165.0: o fixo que caía num feriado vai para o dia útil
     try:
         base["rev"] = int(base["rev"])
     except (TypeError, ValueError):
@@ -2072,12 +2074,13 @@ IA_REGRAS_CAIXA = """Para cada gasto ou recebimento, devolva:
 - "parcela_atual" e "parcelas_total": números, quando aparecer "parcela 3/10", "PARC 03/10" ou "3 de 10"; senão 0 e 0.
 - "cartao": true se for compra no cartão de crédito (fatura); senão false.
 - "banco": banco ou cartão citado; "" se não aparecer.
+- "banco_codigo": o código do banco da conta (3 dígitos, como 001, 077, 341) ou o ISPB (8 dígitos), se aparecer no extrato, na fatura ou no comprovante (no PIX, o da instituição da pessoa: a de quem pagou, se ela pagou; a de quem recebeu, se ela recebeu); "" se não aparecer.
 - "situacao": "feito" se já foi pago ou recebido; "pendente" se é conta, boleto ou parcela a pagar, ou valor que ainda vai receber; "" se não der para saber.
 - "confianca": "alta", "media" ou "baixa".
 Em fatura, o pagamento da própria fatura ("pagamento recebido", "pagamento online", "pagamento da fatura", "pagto", débito automático) entra como receita com "pagamento_fatura": true (só nele); ignore "saldo anterior", créditos de estorno do próprio cartão e totais. Juros, IOF, anuidade e multa entram como despesa na categoria de impostos e taxas.
 Em conversas (WhatsApp, anotações), cada valor citado como gasto ou ganho vira um item. Não invente números.
 Responda somente com JSON válido, sem markdown e sem texto antes ou depois, neste formato:
-{{"itens":[{{"tipo":"despesa","descricao":"","valor":0,"data":"","categoria":"","parcela_atual":0,"parcelas_total":0,"cartao":false,"banco":"","situacao":"","confianca":"media"}}]}}"""
+{{"itens":[{{"tipo":"despesa","descricao":"","valor":0,"data":"","categoria":"","parcela_atual":0,"parcelas_total":0,"cartao":false,"banco":"","banco_codigo":"","situacao":"","confianca":"media"}}]}}"""
 
 
 # Ler com IA sem escolher antes: a IA separa o que é lançamento (gasto, recebimento, a pagar, a receber) e o que é investimento
@@ -2092,6 +2095,7 @@ IA_REGRAS_AUTO = """Separe tudo em dois grupos. Um mesmo conteúdo pode ter os d
 - "parcela_atual" e "parcelas_total": números, quando aparecer "parcela 3/10", "PARC 03/10" ou "3 de 10"; senão 0 e 0.
 - "cartao": true se for compra no cartão de crédito (fatura); senão false.
 - "banco": banco ou cartão citado; "" se não aparecer.
+- "banco_codigo": o código do banco da conta (3 dígitos, como 001, 077, 341) ou o ISPB (8 dígitos), se aparecer no extrato, na fatura ou no comprovante (no PIX, o da instituição da pessoa: a de quem pagou, se ela pagou; a de quem recebeu, se ela recebeu); "" se não aparecer.
 - "situacao": "feito" se já foi pago ou recebido; "pendente" se é conta, boleto ou parcela a pagar, ou valor que ainda vai receber; "" se não der para saber.
 - "confianca": "alta", "media" ou "baixa".
 Em fatura, o pagamento da própria fatura ("pagamento recebido", "pagamento online", "pagamento da fatura", "pagto", débito automático) entra como receita com "pagamento_fatura": true (só nele); ignore "saldo anterior", créditos de estorno do próprio cartão e totais. Juros, IOF, anuidade e multa entram como despesa na categoria de impostos e taxas. Em conversas, cada valor citado como gasto, conta ou ganho vira um item.
@@ -2116,7 +2120,7 @@ Ignore saldo parado em conta corrente, cartões, limites e empréstimos.
 
 Não invente números: se não der para ler, use 0 ou "".
 Responda somente com JSON válido, sem markdown e sem texto antes ou depois, neste formato:
-{{"lancamentos":[{{"tipo":"despesa","descricao":"","valor":0,"data":"","categoria":"","parcela_atual":0,"parcelas_total":0,"cartao":false,"banco":"","situacao":"","confianca":"media"}}],"investimentos":[{{"nome":"","banco":"","tipo":"cdb","valor":0,"aplicado":0,"data_valor":"","indexador":"cdi_pct","taxa":100,"vencimento":"","liquidez":"vencimento","existente":"","aporte":0,"confianca":"media"}}]}}"""
+{{"lancamentos":[{{"tipo":"despesa","descricao":"","valor":0,"data":"","categoria":"","parcela_atual":0,"parcelas_total":0,"cartao":false,"banco":"","banco_codigo":"","situacao":"","confianca":"media"}}],"investimentos":[{{"nome":"","banco":"","tipo":"cdb","valor":0,"aplicado":0,"data_valor":"","indexador":"cdi_pct","taxa":100,"vencimento":"","liquidez":"vencimento","existente":"","aporte":0,"confianca":"media"}}]}}"""
 
 
 IA_REGRAS_HOLERITE = """Devolva:
@@ -2224,6 +2228,19 @@ def _lista(parsed):
     return parsed if isinstance(parsed, list) else []
 
 
+def banco_visto(it, d):
+    """1.165.0 (o dono: «para reconhecer o banco num extrato ou num PIX»): o banco que a IA viu. Pelo código ou ISPB (o
+    banco_codigo) ou pelo nome oficial (BANCO INTER), o nome do banco cadastrado; sem cadastro, o nome da lista
+    oficial (Inter), para o + Banco sugerir; senão, o nome como a IA escreveu."""
+    nome, cod = str(it.get("banco") or "").strip()[:40], str(it.get("banco_codigo") or "").strip()[:12]
+    b = brasilapi.cadastrado(d.get("bancos"), nome, cod)
+    if b:
+        return str(b.get("nome") or "")[:40]
+    oficial = brasilapi.por_codigo(cod) if cod else None
+    oficial = oficial or brasilapi.por_nome(nome)
+    return oficial["nome"] if oficial and (cod or not nome or brasilapi._norm(nome) == brasilapi._norm(oficial.get("oficial"))) else nome
+
+
 def ia_limpar(parsed, d):
     ids = {i.get("id") for i in d["investimentos"]}
     saida = []
@@ -2234,7 +2251,7 @@ def ia_limpar(parsed, d):
         idx = str(it.get("indexador") or "cdi_pct").lower()
         saida.append({
             "nome": str(it.get("nome") or "").strip()[:80] or "Investimento",
-            "banco": str(it.get("banco") or "").strip()[:40],
+            "banco": banco_visto(it, d),
             "tipo": tipo if tipo in calc.TIPOS else "outro",
             "valor": round(max(0.0, calc.num_br(it.get("valor"))), 2),
             "aplicado": round(max(0.0, calc.num_br(it.get("aplicado"))), 2),
@@ -2276,7 +2293,7 @@ def ia_limpar_caixa(parsed, d):
             "tipo": tipo, "descricao": str(it.get("descricao") or "").strip()[:80] or ("Recebimento" if tipo == "receita" else "Gasto"),
             "valor": valor, "data": _data_ou_vazio(it.get("data")) or date.today().isoformat(), "categoria": cat,
             "parcela_atual": pa if 0 < pa <= pt <= 120 else 0, "parcelas_total": pt if 0 < pa <= pt <= 120 else 0,
-            "cartao": bool(it.get("cartao")), "banco": str(it.get("banco") or "").strip()[:40],
+            "cartao": bool(it.get("cartao")), "banco": banco_visto(it, d),
             "situacao": it.get("situacao") if it.get("situacao") in ("feito", "pendente") else "",
             "confianca": it.get("confianca") if it.get("confianca") in ("alta", "media", "baixa") else "media",
         })
@@ -2433,6 +2450,22 @@ _cotacoes_trava = threading.Lock()
 # 1.100.0 (o dono: "Câmbio do Banco Central (dólar, euro, libra) no GerencIA… Pode fazer"): a PTAX de venda do dia fica em
 # /data/cambio.json; é buscada só quando alguém pede (a tela, uma ferramenta), no máximo uma vez a cada CAMBIO_HORAS
 CAMBIO_ARQ = os.path.join(DATA_DIR, "cambio.json")
+# 1.165.0: os feriados nacionais (por ano) e a lista oficial dos bancos, da BrasilAPI; sem internet, o calc.py e a lista daqui
+FERIADOS_ARQ = os.path.join(DATA_DIR, "feriados.json")
+BANCOS_BR_ARQ = os.path.join(DATA_DIR, "bancos_br.json")
+brasilapi.carregar_feriados(FERIADOS_ARQ)
+brasilapi.carregar_bancos(BANCOS_BR_ARQ)
+
+
+def brasilapi_atualizar():
+    """Na rotina: os feriados do ano (e, em dezembro, os do ano que vem) e, uma vez por mês, os bancos."""
+    try:
+        if brasilapi.atualizar_feriados(FERIADOS_ARQ):
+            log("BrasilAPI: feriados", ", ".join(str(a) for a in calc.FERIADOS))
+        if brasilapi.atualizar_bancos(BANCOS_BR_ARQ):
+            log("BrasilAPI:", len(brasilapi.LISTA), "bancos")
+    except OSError as e:
+        log("BrasilAPI:", e)
 CAMBIO_HORAS = 4
 _cambio_trava = threading.Lock()
 
@@ -5526,6 +5559,7 @@ class Handler(BaseHTTPRequestHandler):
                 d["correria_uso"] = CORRERIA_USO["ultimo"]
                 d["atalho"] = avisos.endereco_app()  # o caminho do app no Home Assistant, para o Atalho no celular
                 d["energia_auto"] = energia_auto()
+                d["feriados"] = brasilapi.feriados_para_tela()  # 1.165.0: os da BrasilAPI; o ano que falta, a tela calcula
                 return self.enviar(200, d)
             if p == "/api/rev":
                 return self.enviar(200, {"rev": ler()["rev"], "integracao_ultimo": CONEXAO.ultimo, "correria_ultimo": CORRERIA.ultimo,
@@ -5566,6 +5600,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.enviar(200, energia_estado())
             if p == "/api/cambio":  # 1.100.0: a PTAX do dia (dólar, euro e libra)
                 return self.enviar(200, cambio_estado())
+            if p == "/api/bancos/lista":  # 1.165.0: a lista oficial dos bancos (BrasilAPI), para o Novo banco
+                return self.enviar(200, {"bancos": [dict({k: b.get(k) or "" for k in ("codigo", "ispb", "nome", "oficial")}, comum=b.get("comum") is True)
+                                                       for b in brasilapi.LISTA]})
             if p == "/api/cotacoes":  # 1.99.0: as cotações da B3 (a chave da brapi, só o fim)
                 return self.enviar(200, cotacoes_estado())
             if p == "/api/previsao":  # 1.98.0: a previsão de gastos do mês (o cartão do Agora)
@@ -6384,6 +6421,7 @@ def rotina():
             dicas_estado(d)  # confere assinaturas novas e, a partir das 8h, os preços mais velhos que a frequência escolhida
             avisar_dicas(d)  # uma dica nova vai para o celular de quem foi escolhido
             publicar_uso_sensor()  # zera na virada do dia e volta depois que o Home Assistant reinicia
+            brasilapi_atualizar()  # 1.165.0: os feriados e os bancos
         except Exception as e:  # noqa: BLE001
             log("Rotina:", e)
         time.sleep(15 * 60)
@@ -6400,6 +6438,7 @@ def main():
     publicar_correria()
     threading.Thread(target=rotina, daemon=True).start()
     threading.Thread(target=rotina_oport, daemon=True).start()  # oportunidades: o aviso no horário escolhido
+    threading.Thread(target=brasilapi_atualizar, daemon=True).start()  # 1.165.0: os feriados e os bancos logo ao abrir
     # as faturas do e-mail que ficaram esperando a senha e que uma senha já cadastrada abre (antes da 1.40.1, guardar a
     # senha no Ler com IA não relia as outras)
     threading.Thread(target=reler_emails_com_senha, daemon=True).start()

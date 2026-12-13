@@ -627,3 +627,75 @@ class TestFimDeSemana1152(unittest.TestCase):
         self.assertEqual({l["id"]: l["data"] for l in d["lancamentos"]},
                          {"a": "2027-01-11", "b": "2027-01-10", "c": "2027-01-15", "d": "2026-01-10", "e": "2027-01-10", "f": "2027-01-10",
                           "g": "2027-02-10"}, "só o não pago, no dia da regra de antes; fevereiro (quarta) fica")
+
+
+class TestFeriados1165(unittest.TestCase):
+    """1.165.0 (o dono: «a conta que vence num feriado vai para o próximo dia útil, junto com a regra do fim de semana»): os
+    feriados nacionais (sem internet, pela conta: as datas fixas e, pela Páscoa, o Carnaval, a Sexta-feira Santa e o Corpus
+    Christi) e o fds do fixo pulando o feriado. 21/04/2026 (Tiradentes) é uma terça; 03/04/2026, a Sexta-feira Santa."""
+
+    def tearDown(self):
+        calc.FERIADOS = {}
+
+    def test_pascoa(self):
+        for a, md in {2000: (4, 23), 2019: (4, 21), 2024: (3, 31), 2026: (4, 5), 2027: (3, 28), 2038: (4, 25), 2285: (3, 22)}.items():
+            self.assertEqual(calc.pascoa(a), date(a, *md), a)
+
+    def test_os_feriados_de_2026_como_os_da_brasilapi(self):
+        f = calc.feriados_calculados(2026)
+        self.assertEqual(f, {"2026-01-01": "Confraternização mundial", "2026-02-16": "Carnaval", "2026-02-17": "Carnaval",
+                             "2026-04-03": "Sexta-feira Santa", "2026-04-05": "Páscoa", "2026-04-21": "Tiradentes",
+                             "2026-05-01": "Dia do trabalho", "2026-06-04": "Corpus Christi", "2026-09-07": "Independência do Brasil",
+                             "2026-10-12": "Nossa Senhora Aparecida", "2026-11-02": "Finados", "2026-11-15": "Proclamação da República",
+                             "2026-11-20": "Dia da consciência negra", "2026-12-25": "Natal"})
+        self.assertEqual(list(f), sorted(f), "em ordem")
+        self.assertNotIn("2023-11-20", calc.feriados_calculados(2023), "a Consciência negra é nacional desde 2024")
+        self.assertEqual(calc.feriados_calculados(2030)["2030-04-21"], "Tiradentes", "Tiradentes no domingo de Páscoa")
+
+    def test_feriado_e_dia_util(self):
+        self.assertEqual(calc.feriado(date(2026, 4, 21)), "Tiradentes")
+        self.assertEqual(calc.feriado("2026-12-25T10:00"), "Natal")
+        self.assertEqual(calc.feriado(date(2026, 4, 22)), "")
+        for ruim in (None, "", "ontem", "2026-4-21"):
+            self.assertEqual(calc.feriado(ruim), "")
+        self.assertFalse(calc.dia_util(date(2026, 4, 21)))
+        self.assertFalse(calc.dia_util(date(2026, 4, 25)), "sábado")
+        self.assertTrue(calc.dia_util(date(2026, 4, 22)))
+
+    def test_os_da_brasilapi_valem_no_lugar_da_conta(self):
+        calc.FERIADOS = {2026: {"2026-03-19": "Feriado inventado"}}
+        self.assertEqual(calc.feriado(date(2026, 3, 19)), "Feriado inventado")
+        self.assertEqual(calc.feriado(date(2026, 4, 21)), "", "o ano que veio da BrasilAPI vale inteiro")
+        self.assertEqual(calc.feriado(date(2027, 4, 21)), "Tiradentes", "o ano que não veio, pela conta")
+        self.assertEqual(calc.feriados_do_ano(2027), calc.feriados_calculados(2027))
+
+    def test_o_fixo_pula_o_feriado(self):
+        self.assertEqual(calc.ajusta_fds(date(2026, 4, 21), "seg"), date(2026, 4, 22), "Tiradentes: a quarta")
+        self.assertEqual(calc.ajusta_fds(date(2026, 4, 21), "sex"), date(2026, 4, 20))
+        self.assertEqual(calc.ajusta_fds(date(2026, 4, 3), "sex"), date(2026, 4, 2), "Sexta-feira Santa: a quinta")
+        self.assertEqual(calc.ajusta_fds(date(2026, 4, 4), "sex"), date(2026, 4, 2), "o sábado depois da Sexta-feira Santa também")
+        self.assertEqual(calc.ajusta_fds(date(2026, 2, 15), "seg"), date(2026, 2, 18), "domingo de Carnaval: a quarta de Cinzas")
+        self.assertEqual(calc.ajusta_fds(date(2027, 1, 1), "seg"), date(2027, 1, 4), "1º de janeiro na sexta: a segunda")
+        self.assertEqual(calc.ajusta_fds(date(2026, 4, 21), ""), date(2026, 4, 21), "No mesmo dia")
+        self.assertEqual(calc.data_fixo_ym({"dia": 21, "fds": "seg"}, "2026-04"), date(2026, 4, 22))
+        self.assertEqual(calc.data_fixo_ym({"dia": 2, "fds": "seg"}, "2026-11"), date(2026, 11, 3), "Finados")
+        self.assertIn("feriado", calc.FDS_TXT["seg"])
+
+    def test_realinhar_feriados(self):
+        d = {"recorrencias": [{"id": "r21", "dia": 21, "fds": "seg"}, {"id": "r-sem", "dia": 21}],
+             "lancamentos": [
+                 {"id": "a", "recorrencia": "r21", "competencia": "2026-04", "data": "2026-04-21"},
+                 {"id": "b", "recorrencia": "r21", "competencia": "2026-04", "data": "2026-04-21", "pago": True},
+                 {"id": "c", "recorrencia": "r21", "competencia": "2026-04", "data": "2026-04-15"},
+                 {"id": "d", "recorrencia": "r21", "competencia": "2026-03", "data": "2026-03-23"},
+                 {"id": "e", "recorrencia": "r-sem", "competencia": "2026-04", "data": "2026-04-21"},
+                 {"id": "f", "recorrencia": "r21", "competencia": "2025-04", "data": "2025-04-21"},
+                 {"id": "g", "recorrencia": "r21", "competencia": "2026-04", "data": "2026-04-21", "pulado": True},
+                 {"id": "h", "recorrencia": "r21", "competencia": "x", "data": "2026-04-21"}]}
+        self.assertEqual(calc.realinhar_feriados(d, "2026-01"), 1)
+        self.assertEqual({l["id"]: l["data"] for l in d["lancamentos"]},
+                         {"a": "2026-04-22", "b": "2026-04-21", "c": "2026-04-15", "d": "2026-03-23", "e": "2026-04-21",
+                          "f": "2025-04-21", "g": "2026-04-21", "h": "2026-04-21"},
+                         "só o não pago no dia da regra só do fim de semana; o antes de desde fica")
+        self.assertEqual(calc.realinhar_feriados(d, "2026-01"), 0, "uma vez só")
+        self.assertEqual(calc.realinhar_feriados({"recorrencias": [], "lancamentos": d["lancamentos"]}, "2026-01"), 0)

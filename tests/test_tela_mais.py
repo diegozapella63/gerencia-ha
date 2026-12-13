@@ -792,10 +792,12 @@ class TestMaisBancos(TelaMais):
         self.pg.click("#b-nome")
         self.pg.keyboard.type("bra")
         self.pg.wait_for_selector(".folha .sug-box .sug-op")
-        self.assertEqual(self.textos(".folha .sug-box .sug-op"), ["Bradesco", "Banco do Brasil"], "o que tem o texto em qualquer parte")
-        self.pg.click(".folha .sug-op >> nth=0")
-        self.assertEqual(self.pg.input_value("#b-nome"), "Bradesco")
+        # 1.165.0: da lista oficial dos bancos, com o código
+        self.assertEqual(self.textos(".folha .sug-box .sug-op"), ["Banco do Brasil · 001", "Bradesco · 237"], "o que tem o texto em qualquer parte")
+        self.pg.click(".folha .sug-op >> nth=1")
+        self.assertEqual(self.pg.input_value("#b-nome"), "Bradesco", "o nome, sem o código")
         self.assertEqual(self.js("T.FB.nome"), "Bradesco", "o campo recebe como se fosse digitado")
+        self.assertEqual(self.js("T.FB.codigo"), "237")
         self.assertEqual(self.conta(".folha .sug-box"), 0, "escolheu, fecha")
         # a pessoa da conta: as sugestões ficam embaixo da linha do nome
         self.pg.fill('[data-fbc="pessoa"][data-i="0"]', "")

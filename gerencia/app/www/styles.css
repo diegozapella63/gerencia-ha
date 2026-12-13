@@ -1757,7 +1757,7 @@ input[readonly] { opacity: .8; }
 .adic-l { display: flex; align-items: center; gap: 6px; }
 .adic-l > .pref { flex: 1; min-width: 0; }
 .chip.add.adic-add { margin-top: 10px; }
-.ajuda.limite-disp:empty, .ajuda.nivel-meta:empty { display: none; }
+.ajuda.limite-disp:empty, .ajuda.nivel-meta:empty, .ajuda.banco-cod:empty { display: none; }
 
 /* ---------- campo de data (o modelo é o Prazo do ResolvIA): atalhos em botões e Outra data, que abre o mês ali embaixo */
 .opc { color: var(--muted); font-weight: 400; }

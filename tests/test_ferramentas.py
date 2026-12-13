@@ -41,7 +41,7 @@ class TestLista(unittest.TestCase):
     def test_formato_do_contrato(self):
         fs = F.lista()
         nomes = [f["nome"] for f in fs]
-        self.assertEqual(nomes, ["resumo", "agora", "lancamentos", "comparar_meses", "fora_do_padrao", "previsao_mes", "conta_de_luz", "cambio", "projecao", "contas_a_pagar", "investimentos", "cadastros", "faturas_do_email", "beneficios", "metas", "gastos_mes", "assinaturas", "oportunidades", "dicas", "ler_arquivo", "identificar_beneficios", "horas", "conferir_agora", "procurar_beneficios", "beneficios_sozinho", "fazer_backup", "lancar",
+        self.assertEqual(nomes, ["resumo", "agora", "lancamentos", "comparar_meses", "fora_do_padrao", "previsao_mes", "conta_de_luz", "cambio", "projecao", "contas_a_pagar", "investimentos", "cadastros", "bancos_do_brasil", "faturas_do_email", "beneficios", "metas", "gastos_mes", "assinaturas", "oportunidades", "dicas", "ler_arquivo", "identificar_beneficios", "horas", "conferir_agora", "procurar_beneficios", "beneficios_sozinho", "fazer_backup", "lancar",
                                  "editar_lancamento", "alterar_lancamentos", "apagar_lancamento", "marcar_pago", "atualizar_investimento",
                                  "transferir_investimento", "apagar_investimento", "novo_investimento",
                                  "ajustar_saldo", "lancar_fatura_do_email", "ignorar_fatura_do_email", "editar_fixo", "encerrar_fixo",
@@ -55,7 +55,7 @@ class TestLista(unittest.TestCase):
             self.assertIsInstance(f["apaga"], bool)
         self.assertEqual([f["nome"] for f in fs if f["apaga"]], ["apagar_lancamento", "transferir_investimento", "apagar_investimento", "encerrar_fixo", "editar_beneficio",
                                                                  "editar_meta", "editar_categoria", "regra_remetente", "apagar_horas"])
-        self.assertEqual([f["nome"] for f in fs if not f["grava"]], nomes[:22])
+        self.assertEqual([f["nome"] for f in fs if not f["grava"]], nomes[:23])
         json.dumps(fs)  # vai como JSON
 
     def test_desconhecida(self):
@@ -1266,18 +1266,18 @@ class TestFimDeSemana1152(unittest.TestCase):
         t, _ = chamar("novo_fixo", {"tipo": "despesa", "descricao": "Aluguel", "valor": 3000, "data": "2026-12-10", "fim_de_semana": "segunda"}, d)
         r = d["recorrencias"][-1]
         self.assertEqual(r["fds"], "seg")
-        self.assertIn("todo dia 10 (no fim de semana, na segunda depois)", t)
+        self.assertIn("todo dia 10 (no fim de semana ou feriado, no dia útil seguinte)", t)
         jan = next(c for c in json_de("contas_a_pagar", {"de": "2027-01-01", "ate": "2027-01-31"}, d)["contas"] if c["id"] == f"v:{r['id']}:2027-01")
         self.assertEqual(jan["vencimento"], "2027-01-11")
         fixo = next(x for x in json_de("cadastros", {}, d)["fixos"] if x["id"] == r["id"])
-        self.assertEqual(fixo["fim_de_semana"], "segunda")
+        self.assertEqual(fixo["fim_de_semana"], "seguinte")
         # um mês já lançado (a pagar) vai junto para a sexta
         d["lancamentos"].append({"id": "m-jan", "tipo": "despesa", "descricao": "Aluguel", "valor": 3000, "data": "2027-01-11", "pago": False,
                                  "recorrencia": r["id"], "competencia": "2027-01"})
-        t, mudou = chamar("editar_fixo", {"id": r["id"], "fim_de_semana": "sexta"}, d)
+        t, mudou = chamar("editar_fixo", {"id": r["id"], "fim_de_semana": "anterior"}, d)
         self.assertTrue(mudou)
         self.assertEqual(r["fds"], "sex")
-        self.assertIn("(no fim de semana, na sexta antes)", t)
+        self.assertIn("(no fim de semana ou feriado, no dia útil anterior)", t)
         self.assertEqual(next(x for x in d["lancamentos"] if x["id"] == "m-jan")["data"], "2027-01-08")
         chamar("editar_fixo", {"id": r["id"], "fim_de_semana": "mantem"}, d)
         self.assertNotIn("fds", r)
@@ -1287,5 +1287,20 @@ class TestFimDeSemana1152(unittest.TestCase):
         self.assertNotIn("fds", d["recorrencias"][-1])
         for nome, a in (("novo_fixo", {"tipo": "despesa", "descricao": "X", "valor": 1, "data": "2026-12-05", "fim_de_semana": "domingo"}),
                         ("editar_fixo", {"id": r["id"], "fim_de_semana": "talvez"})):
-            with self.assertRaisesRegex(F.ErroFerramenta, "mantem, segunda ou sexta"):
+            with self.assertRaisesRegex(F.ErroFerramenta, "mantem, seguinte .* ou anterior"):
                 chamar(nome, a, d)
+
+    def test_o_feriado_1165(self):
+        """1.165.0 (o dono: «a conta que vence num feriado vai para o próximo dia útil, junto com a regra do fim de
+        semana»): 21/04/2027 (Tiradentes) é uma quarta; segunda e sexta, as palavras de antes, ainda valem."""
+        d = dados()
+        chamar("novo_fixo", {"tipo": "despesa", "descricao": "Aluguel", "valor": 3000, "data": "2026-12-21", "fim_de_semana": "seguinte"}, d)
+        r = d["recorrencias"][-1]
+        abr = next(c for c in json_de("contas_a_pagar", {"de": "2027-04-01", "ate": "2027-04-30"}, d)["contas"] if c["id"] == f"v:{r['id']}:2027-04")
+        self.assertEqual(abr["vencimento"], "2027-04-22")
+        chamar("editar_fixo", {"id": r["id"], "fim_de_semana": "sexta"}, d)
+        self.assertEqual(r["fds"], "sex")
+        for f in F.FERRAMENTAS:
+            if f["nome"] in ("novo_fixo", "editar_fixo"):
+                self.assertIn("feriado", f["entrada"]["properties"]["fim_de_semana"]["description"])
+        self.assertIn("feriado", F.POR_NOME["cadastros"]["descricao"])

@@ -11,6 +11,7 @@ from datetime import date, datetime, timedelta
 
 import assinaturas
 import beneficios
+import brasilapi
 import calc
 import cambio
 import chat
@@ -63,6 +64,10 @@ _DESC_BEN = {"type": "string", "description": "O que é, para que serve e como u
                                               "«Saldo da carteira do Google Play para comprar apps, jogos e assinaturas na loja»."}
 _SITE_BEN = {"type": "string", "description": "O site oficial (https://…), se souber; vazio tira."}
 _ID = {"type": "string", "description": "O id do lançamento (de gerencia_lancamentos, gerencia_resumo ou gerencia_contas_a_pagar)."}
+# 1.165.0 (o dono: «a conta que vence num feriado vai para o próximo dia útil, junto com a regra do fim de semana»)
+_FDS = {"type": "string", "enum": ["mantem", "seguinte", "anterior"],
+        "description": "Se o dia cai num sábado, domingo ou feriado nacional: mantem (o dia mesmo, o padrão), seguinte (o dia útil "
+                       "seguinte) ou anterior (o dia útil anterior)."}
 _FIXO = {"type": "string", "description": "O id do fixo (r-...; em gerencia_cadastros) ou o de um mês dele (v:r-...:AAAA-MM)."}
 
 FERRAMENTAS = [
@@ -128,9 +133,17 @@ FERRAMENTAS = [
                   "do patrimônio.",
      "entrada": _obj({})},
     {"nome": "cadastros", "titulo": "Cadastros", "grava": False,
-     "descricao": "Contas de banco (com o cartão de crédito: dia de fechamento e de vencimento), categorias, bancos, fixos, as "
+     "descricao": "Contas de banco (com o cartão de crédito: dia de fechamento e de vencimento), categorias, bancos (com o código "
+                  "oficial), fixos (o fim_de_semana: no sábado, domingo ou feriado nacional, o dia útil seguinte ou o anterior), as "
                   "pessoas dos investimentos de terceiros, os tipos de investimento e os rendimentos aceitos.",
      "entrada": _obj({})},
+    # 1.165.0 (o dono: «a lista oficial dos bancos com o código, para escolher na hora de cadastrar e para reconhecer o banco num
+    # extrato ou num PIX»)
+    {"nome": "bancos_do_brasil", "titulo": "Bancos do Brasil (lista oficial)", "grava": False,
+     "descricao": "Procura na lista oficial dos bancos (a da BrasilAPI) pelo nome, pelo código (260, 001) ou pelo ISPB (8 dígitos): "
+                  "o código, o nome, o nome oficial, o ISPB e se já está cadastrado aqui. Serve para saber de qual banco é um código "
+                  "visto num extrato, boleto ou PIX.",
+     "entrada": _obj({"busca": {"type": "string", "description": "O nome, o código ou o ISPB."}}, ["busca"])},
     # 1.87.0 (o dono: "Tem algum email para revisar hj?" e a IA não achou): as faturas do e-mail que esperam a conferência
     {"nome": "faturas_do_email", "titulo": "Faturas do e-mail para conferir", "grava": False,
      "descricao": "As faturas, contas e recibos que chegaram por e-mail (ou por foto e PDF pelo WhatsApp), foram lidos pela IA do "
@@ -313,8 +326,7 @@ FERRAMENTAS = [
      "descricao": "Muda um fixo de agora em diante (o valor, a descrição, o dia, o fim de semana, a categoria, a conta): os meses que ainda não foram "
                   "lançados seguem o novo; os já lançados ficam como foram. Para mudar só um mês, use gerencia_editar_lancamento.",
      "entrada": _obj({"id": _FIXO, "descricao": {"type": "string"}, "valor": {"type": "number", "exclusiveMinimum": 0},
-                      "dia": {"type": "integer", "minimum": 1, "maximum": 31}, "fim_de_semana": {"type": "string", "enum": ["mantem", "segunda", "sexta"],
-                                        "description": "Se o dia cai num sábado ou domingo: mantem (o dia mesmo, o padrão), segunda (a segunda depois) ou sexta (a sexta antes)."},
+                      "dia": {"type": "integer", "minimum": 1, "maximum": 31}, "fim_de_semana": _FDS,
                       "categoria": {"type": "string"},
                       "conta": {"type": "string", "description": "Id ou nome; vazio tira a conta."}, "cartao": {"type": "boolean"}}, ["id"])},
     {"nome": "encerrar_fixo", "titulo": "Encerrar ou apagar um fixo", "grava": True, "apaga": True,
@@ -399,6 +411,7 @@ FERRAMENTAS = [
                   "limite, os cartões adicionais (a lista inteira de agora; vazia tira todos) e o cartão global de débito ou de "
                   "crédito (a moeda, ou nenhum; e para quem é o adicional dele). Apagar um banco ou uma conta, só pela tela (Mais › Bancos).",
      "entrada": _obj({"banco": {"type": "string", "description": "O id ou o nome do banco."}, "nome": {"type": "string", "description": "O nome novo do banco."},
+                      "codigo": {"type": "string", "description": "O código oficial do banco (260, 001; vazio tira)."},
                       "cor": {"type": "string", "enum": [n for n, _ in calc.CORES_APP]}, "obs": {"type": "string"},
                       "conta": {"type": "string", "description": "O id da conta ou de quem é (só para mudar a conta; com uma conta só, não precisa)."},
                       "pessoa": {"type": "string", "description": "De quem a conta passa a ser."},
@@ -450,6 +463,8 @@ FERRAMENTAS = [
      "descricao": "Cadastra um banco com a conta de uma pessoa, ou acrescenta a conta de outra pessoa num banco que já existe; com o "
                   "cartão de crédito (o dia em que a fatura fecha e o dia em que vence), se houver.",
      "entrada": _obj({"banco": {"type": "string", "description": "O nome do banco."}, "pessoa": {"type": "string", "description": "De quem é a conta."},
+                      "codigo": {"type": "string", "description": "O código oficial do banco (260, 001; veja gerencia_bancos_do_brasil). "
+                                                                  "Sem ele, vem da lista pelo nome, quando acha."},
                       "cartao_de_credito": {"type": "boolean"}, "fecha_dia": {"type": "integer", "minimum": 1, "maximum": 31},
                       "vence_dia": {"type": "integer", "minimum": 1, "maximum": 31}, "limite": {"type": "number", "exclusiveMinimum": 0},
                       "cartao_de_debito": {"type": "boolean", "description": "Padrão: true."}}, ["banco"])},
@@ -460,8 +475,7 @@ FERRAMENTAS = [
                       "valor": {"type": "number", "exclusiveMinimum": 0},
                       "data": {"type": "string", "description": "A primeira vez (AAAA-MM-DD): o dia vale para os próximos meses."},
                       "repete": {"type": "string", "enum": ["mensal", "anual"], "description": "Padrão: mensal."},
-                      "fim_de_semana": {"type": "string", "enum": ["mantem", "segunda", "sexta"],
-                                        "description": "Se o dia cai num sábado ou domingo: mantem (o dia mesmo, o padrão), segunda (a segunda depois) ou sexta (a sexta antes)."},
+                      "fim_de_semana": _FDS,
                       "categoria": {"type": "string"}, "conta": {"type": "string"}, "cartao": {"type": "boolean"}},
                      ["tipo", "descricao", "valor", "data"])},
 ]
@@ -960,7 +974,7 @@ def _cadastros(d):
         it = {"id": r.get("id"), "descricao": r.get("descricao", ""), "tipo": r.get("tipo", "despesa"), "valor": round(calc.num(r.get("valor")), 2),
               "dia": r.get("dia"), "repete": "anual" if r.get("freq") == "anual" else "mensal", "desde": r.get("inicio")}
         if calc.fds_de(r):
-            it["fim_de_semana"] = {"seg": "segunda", "sex": "sexta"}[calc.fds_de(r)]
+            it["fim_de_semana"] = {"seg": "seguinte", "sex": "anterior"}[calc.fds_de(r)]
         if r.get("fim"):
             it["ate"] = r["fim"]
         if r.get("categoria"):
@@ -968,7 +982,7 @@ def _cadastros(d):
         fixos.append(it)
     terceiros = sorted({i.get("terceiro") for i in d.get("investimentos", []) if i.get("titular") == "terceiros" and i.get("terceiro")})
     return _json({"contas": contas, "categorias": [{"id": c.get("id"), "nome": c.get("nome", ""), "tipo": c.get("tipo", "despesa")} for c in d.get("categorias", [])],
-                  "bancos": [{"id": b.get("id"), "nome": b.get("nome", "")} for b in d.get("bancos", [])], "fixos": fixos,
+                  "bancos": [{"id": b.get("id"), "nome": b.get("nome", ""), **({"codigo": b["codigo"]} if b.get("codigo") else {})} for b in d.get("bancos", [])], "fixos": fixos,
                   "pessoas_terceiros": terceiros, "tipos_investimento": {k: v[0] for k, v in TIPOS_INV.items()}, "rendimentos": INDEXADORES})
 
 
@@ -1459,19 +1473,20 @@ def _novo_inv(d, a, hoje):
             + (f" · vence {_dm(venc)}" if venc else "") + (f" · de {dono}" if dono else "") + f". id: {inv['id']}")
 
 
-FDS_ARG = {"mantem": "", "segunda": "seg", "sexta": "sex"}
+FDS_ARG = {"mantem": "", "seguinte": "seg", "anterior": "sex", "segunda": "seg", "sexta": "sex"}  # segunda e sexta: as de antes
 
 
 def _fds(v):
-    """1.152.0: o fim_de_semana das ferramentas virando o fds do fixo («» o dia mesmo, «seg» ou «sex»)."""
+    """1.152.0: o fim_de_semana das ferramentas virando o fds do fixo («» o dia mesmo, «seg» ou «sex»); 1.165.0: o dia útil
+    seguinte ou o anterior (o feriado também)."""
     v = str(v or "").strip().lower()
     if v not in FDS_ARG:
-        raise ErroFerramenta("fim_de_semana: mantem, segunda ou sexta.")
+        raise ErroFerramenta("fim_de_semana: mantem, seguinte (o dia útil seguinte) ou anterior (o dia útil anterior).")
     return FDS_ARG[v]
 
 
 def _quando_fixo(r):
-    """Todo dia 10 (no fim de semana, na segunda depois); todo ano em 10/03."""
+    """Todo dia 10 (no fim de semana ou feriado, no dia útil seguinte); todo ano em 10/03."""
     dia = r.get("dia")
     base = f"todo ano em {int(calc.num(dia, 1)):02d}/{str(r.get('inicio') or '')[5:7]}" if r.get("freq") == "anual" else f"todo dia {dia}"
     f = calc.fds_de(r)
@@ -2438,6 +2453,15 @@ def _editar_banco(d, a, hoje):
             raise ErroFerramenta(f"Já existe o banco {nome}.")
         mudou.append(f"nome {nome}")
         b["nome"] = nome
+    if a.get("codigo") is not None:  # 1.165.0: o código oficial
+        if str(a["codigo"]).strip():
+            oficial = _codigo_banco(a["codigo"])
+            b.update(codigo=oficial["codigo"], ispb=oficial.get("ispb") or "")
+            mudou.append(f"código {oficial['codigo']}")
+        else:
+            b.pop("codigo", None)
+            b.pop("ispb", None)
+            mudou.append("sem código")
     if a.get("cor") is not None:
         b["cor"] = _cor(a["cor"])
         mudou.append("cor " + next(n for n, h in calc.CORES_APP if h == b["cor"]))
@@ -2504,6 +2528,22 @@ def _projecao(d, a, hoje):
     return "\n".join(out)
 
 
+def _codigo_banco(v):
+    """1.165.0: o banco da lista oficial pelo código ou pelo ISPB de um argumento; erro se não há."""
+    b = brasilapi.por_codigo(v)
+    if not b:
+        raise ErroFerramenta(f"Código de banco desconhecido: {v}. Procure em gerencia_bancos_do_brasil.")
+    return b
+
+
+def _bancos_do_brasil(d, a, hoje):
+    """1.165.0: a lista oficial dos bancos, pelo nome, pelo código ou pelo ISPB."""
+    achados = brasilapi.procurar(a.get("busca"))
+    if not achados:
+        return f"Nenhum banco na lista oficial com «{_texto(a.get('busca'), 60)}»."
+    return "\n".join(brasilapi.linha(b, d.get("bancos")) for b in achados)
+
+
 def _novo_banco(d, a, hoje):
     nome = _texto(a.get("banco"), 40)
     if not nome:
@@ -2528,8 +2568,12 @@ def _novo_banco(d, a, hoje):
     else:
         usadas = [str(x.get("cor") or "").upper() for x in bancos]
         cor = min(CORES_BANCO, key=lambda x: (usadas.count(x.upper()), CORES_BANCO.index(x)))
-        bancos.append({"id": "b-" + integracao.uid(), "nome": nome, "cor": cor, "obs": "", "contas": [conta]})
-        txt = f"Banco cadastrado: {nome}"
+        novo = {"id": "b-" + integracao.uid(), "nome": nome, "cor": cor, "obs": "", "contas": [conta]}
+        oficial = _codigo_banco(a.get("codigo")) if a.get("codigo") else brasilapi.por_nome(nome)
+        if oficial:  # 1.165.0: o código oficial, para reconhecer o banco num extrato ou num PIX
+            novo.update(codigo=oficial["codigo"], ispb=oficial.get("ispb") or "")
+        bancos.append(novo)
+        txt = f"Banco cadastrado: {nome}" + (f" (código {oficial['codigo']})" if oficial else "")
     return (txt + (f", de {pessoa}" if pessoa else "") + (f", com cartão de crédito (fecha dia {conta['fechamento']}, vence dia {conta['vencimento']})" if cartao else "")
             + f". id da conta: {conta['id']}")
 
@@ -2813,6 +2857,8 @@ def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None, lu
         return _investimentos(d, hoje, bens), False
     if nome == "cadastros":
         return _cadastros(d), False
+    if nome == "bancos_do_brasil":
+        return _bancos_do_brasil(d, a, hoje), False
     if nome == "beneficios":
         return texto_beneficios(d, hoje), False
     if nome == "metas":

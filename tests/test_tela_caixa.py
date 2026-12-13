@@ -13,6 +13,7 @@ Os testes marcados com @unittest.expectedFailure esperam o certo e falham hoje: 
 import unittest
 
 from tests.tela_base import Tela, base, BANCOS
+import calc  # noqa: E402
 
 
 def desp(id, descricao, valor, data, pago=False, **mais):
@@ -350,12 +351,37 @@ class TestFimDeSemana1152(Caixa):
         self.assertEqual(self.js("T.lancamentosCompetencia('2027-02').filter(o => o.recorrencia === a).map(o => o.data)", r["id"]), ["2027-02-01"])
         self.assertEqual(self.js("T.lancamentosCompetencia('2027-01').filter(o => o.recorrencia === a).length", r["id"]), 0)
 
+    def test_o_feriado_1165(self):
+        """1.165.0 (o dono: «a conta que vence num feriado vai para o próximo dia útil, junto com a regra do fim de
+        semana»): 21/04/2027 (Tiradentes) é uma quarta. A conta dos feriados é a mesma do calc.py."""
+        self.caixa()
+        self.nova()
+        self.data("2027-04-21")
+        self.digitar('#lf-valor', '10000')
+        self.repetir("mensal")
+        self.assertEqual(self.textos('.folha [data-a="lf-set"][data-k="fds"]'), ["No mesmo dia", "No dia útil seguinte", "No dia útil anterior"])
+        self.fds("seg")
+        self.assertIn("Em abril de 2027, o dia 21 é feriado (Tiradentes): fica para quinta, 22.", self.folha_texto())
+        self.fds("sex")
+        self.assertIn("Em abril de 2027, o dia 21 é feriado (Tiradentes): fica para terça, 20.", self.folha_texto())
+        self.assertEqual(self.js("[T.ajustaFds('2026-04-03', 'sex'), T.ajustaFds('2026-02-15', 'seg'), T.ajustaFds('2027-01-01', 'seg')]"),
+                         ["2026-04-02", "2026-02-18", "2027-01-04"], "Sexta-feira Santa, Carnaval, Ano-novo")
+        for a in (2023, 2024, 2026, 2030, 2038):
+            self.assertEqual(self.js("T.feriadosCalculados(a)", a), calc.feriados_calculados(a), a)
+        self.assertEqual(self.js("T.feriado('x')"), "")
+        # os da BrasilAPI (o servidor manda) valem no lugar da conta, ano a ano
+        self.js("T.definirFeriados({'2027': {'2027-03-03': 'Feriado inventado'}, 'abc': {}, '2028': {}})")
+        self.assertEqual(self.js("[T.feriado('2027-03-03'), T.feriado('2027-04-21'), T.feriado('2026-04-21'), Object.keys(T.FERIADOS_API)]"),
+                         ["Feriado inventado", "", "Tiradentes", ["2027"]])
+        self.js("T.definirFeriados(null)")
+        self.assertEqual(self.js("T.feriado('2027-04-21')"), "Tiradentes")
+
     def test_fixo_que_ja_existe(self):
         abr = desp("m-abr", "Luz", 150, "2027-04-10", recorrencia="r-luz", competencia="2027-04")
         self.caixa(recorrencias=[dict(LUZ)], lancamentos=[abr])
         self.js("(T.abrirLancamento('v:r-luz:2027-01'), true)")
         self.assertEqual(self.marcados('[data-a="lf-set"][data-k="fds"]'), ["No mesmo dia"])
-        self.assertEqual(self.pg.locator('.folha .lf-fds .lbl').inner_text(), "Se cair no fim de semana")
+        self.assertEqual(self.pg.locator('.folha .lf-fds .lbl').inner_text(), "Se cair no fim de semana ou feriado")
         self.fds("sex")
         self.assertIn("Em janeiro de 2027, o dia 10 cai num domingo: fica para sexta, 8. Vale ao salvar em Todos os meses.", self.folha_texto())
         self.salvar("todos")
@@ -364,10 +390,10 @@ class TestFimDeSemana1152(Caixa):
         self.assertEqual(self.js("T.ocorrencia(T.S.d.recorrencias[0], '2027-01').data"), "2027-01-08")
         self.js("(T.abrirLancamento('v:r-luz:2027-07'), true)")
         t = self.folha_texto()
-        self.assertIn("todo dia 10 (no fim de semana, na sexta antes)", t)
+        self.assertIn("todo dia 10 (no fim de semana ou feriado, no dia útil anterior)", t)
         self.assertIn("Em julho de 2027, o dia 10 cai num sábado: fica para sexta, 9.", t)
         self.assertEqual(self.pg.input_value('#lf-data'), "2027-07-09")
-        self.assertEqual(self.marcados('[data-a="lf-set"][data-k="fds"]'), ["Na sexta"])
+        self.assertEqual(self.marcados('[data-a="lf-set"][data-k="fds"]'), ["No dia útil anterior"])
         # Só este mês não muda o fixo
         self.fds("seg")
         self.salvar("este")

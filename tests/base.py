@@ -213,6 +213,7 @@ def importar_servidor():
     os.environ.setdefault("GERENCIA_TESOURO_DADOS", "http://127.0.0.1:9/dados.csv")
     os.environ.setdefault("GERENCIA_PROMOS_BASE", "http://127.0.0.1:9/promo/")
     os.environ.setdefault("GERENCIA_PTAX", "http://127.0.0.1:9/ptax")  # 1.100.0: e o câmbio
+    os.environ.setdefault("GERENCIA_BRASILAPI", "http://127.0.0.1:9/brasilapi")  # 1.165.0: e os feriados e os bancos
     os.environ.pop("GERENCIA_ENERGIA_MOCK", None)
     os.environ.setdefault("GERENCIA_BRAPI", "http://127.0.0.1:9/brapi")  # 1.99.0: as cotações da B3 também  # 1.64.0: as páginas das assinaturas também
     for k in ("SUPERVISOR_TOKEN", "HASSIO_TOKEN"):
@@ -249,7 +250,7 @@ class Servidor:
                   # o Tesouro Direto também: os testes que precisam dele passam o endereço de um servidor de mentira
                   "GERENCIA_TESOURO": "http://127.0.0.1:9/tesouro.csv", "GERENCIA_TESOURO_DADOS": "http://127.0.0.1:9/dados.csv",
                   "GERENCIA_PROMOS_BASE": "http://127.0.0.1:9/promo/",  # 1.64.0: e as páginas das assinaturas
-                  "GERENCIA_PTAX": "http://127.0.0.1:9/ptax",
+                  "GERENCIA_PTAX": "http://127.0.0.1:9/ptax", "GERENCIA_BRASILAPI": "http://127.0.0.1:9/brasilapi",
                   "GERENCIA_BRAPI": "http://127.0.0.1:9/brapi"})  # 1.99.0: e as cotações da B3
         e.update(env or {})
         self.log = open(os.path.join(self.raiz, "server.log"), "w")

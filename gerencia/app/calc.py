@@ -486,19 +486,93 @@ def _data_mes(a, m, dia):
     return date(a, m, max(1, min(int(dia or 1), ult)))
 
 
+# 1.165.0 (o dono: «a conta que vence num feriado vai para o próximo dia útil, junto com a regra do fim de semana»): os
+# feriados nacionais. A lista vem da BrasilAPI (o brasilapi.py guarda por ano em /data e põe em FERIADOS); o ano que não
+# veio é calculado aqui: as datas fixas e, pela Páscoa, o Carnaval, a Sexta-feira Santa e o Corpus Christi. O app nunca
+# depende da internet para isso. A mesma conta do feriadosCalculados do app.js.
+FERIADOS_FIXOS = (("01-01", "Confraternização mundial"), ("04-21", "Tiradentes"), ("05-01", "Dia do trabalho"),
+                  ("09-07", "Independência do Brasil"), ("10-12", "Nossa Senhora Aparecida"), ("11-02", "Finados"),
+                  ("11-15", "Proclamação da República"), ("11-20", "Dia da consciência negra"), ("12-25", "Natal"))
+FERIADOS_PASCOA = ((-48, "Carnaval"), (-47, "Carnaval"), (-2, "Sexta-feira Santa"), (0, "Páscoa"), (60, "Corpus Christi"))
+FERIADOS = {}  # {ano: {AAAA-MM-DD: nome}}: os da BrasilAPI
+_FER_CALC = {}
+
+
+def pascoa(a):
+    """O domingo de Páscoa do ano (o cálculo de Meeus, o gregoriano)."""
+    g = a % 19
+    b, c = divmod(a, 100)
+    h = (19 * g + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30
+    i, k = divmod(c, 4)
+    l = (32 + 2 * (b % 4) + 2 * i - h - k) % 7
+    m = (g + 11 * h + 22 * l) // 451
+    mes, dia = divmod(h + l - 7 * m + 114, 31)
+    return date(a, mes, dia + 1)
+
+
+def feriados_calculados(a):
+    """{AAAA-MM-DD: nome} dos feriados nacionais do ano, sem internet (o Dia da consciência negra a partir de 2024)."""
+    if a not in _FER_CALC:
+        p = pascoa(a)
+        out = {(p + timedelta(days=x)).isoformat(): n for x, n in FERIADOS_PASCOA}
+        out.update({f"{a}-{md}": n for md, n in FERIADOS_FIXOS if md != "11-20" or a >= 2024})  # Tiradentes na Páscoa
+        _FER_CALC[a] = dict(sorted(out.items()))
+    return _FER_CALC[a]
+
+
+def feriados_do_ano(a):
+    return FERIADOS.get(a) or feriados_calculados(a)
+
+
+def feriado(d):
+    """O nome do feriado nacional no dia (date ou AAAA-MM-DD); "" se não é feriado."""
+    s = d.isoformat() if isinstance(d, date) else str(d or "")[:10]
+    return feriados_do_ano(int(s[:4])).get(s, "") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s) else ""
+
+
+def dia_util(d):
+    return d.weekday() < 5 and not feriado(d)
+
+
 # 1.152.0 (o dono, com o print do Todo dia 10 do salário: "precisamos de opção para indicar que se a data cai em final de
-# semana ele deve jogar para a próxima segunda"): o fixo guarda o fds, «seg» (a segunda depois) ou «sex» (a sexta antes);
-# sem ele, o dia fica onde cai. A mesma conta do dataFixo do app.js.
+# semana ele deve jogar para a próxima segunda"): o fixo guarda o fds, «seg» ou «sex»; sem ele, o dia fica onde cai.
+# 1.165.0: o feriado também: «seg» é o dia útil seguinte e «sex», o dia útil anterior. A mesma conta do dataFixo do app.js.
 FDS = ("seg", "sex")
-FDS_TXT = {"seg": "no fim de semana, na segunda depois", "sex": "no fim de semana, na sexta antes"}
+FDS_TXT = {"seg": "no fim de semana ou feriado, no dia útil seguinte", "sex": "no fim de semana ou feriado, no dia útil anterior"}
 
 
 def ajusta_fds(d, fds):
-    """O dia num sábado ou num domingo vai para a segunda seguinte («seg») ou para a sexta anterior («sex»)."""
+    """O dia num sábado, domingo ou feriado vai para o dia útil seguinte («seg») ou para o anterior («sex»)."""
+    if fds not in FDS:
+        return d
+    passo = timedelta(days=1 if fds == "seg" else -1)
+    while not dia_util(d):
+        d += passo
+    return d
+
+
+def _so_fds(d, fds):
+    """A regra de antes da 1.165.0 (só o sábado e o domingo), para achar os meses lançados por ela."""
     wd = d.weekday()
     if wd < 5 or fds not in FDS:
         return d
     return d + timedelta(days=7 - wd) if fds == "seg" else d - timedelta(days=wd - 4)
+
+
+def realinhar_feriados(data, desde):
+    """1.165.0: os meses já lançados de um fixo com o fds, a partir de `desde` (AAAA-MM), ainda não pagos nem pulados e no
+    dia que a regra só do fim de semana dava, que caem num feriado, vão para o dia útil (como o realinhar). Quantos mudaram."""
+    fixos = {r.get("id"): r for r in data.get("recorrencias", []) if isinstance(r, dict) and fds_de(r)}
+    n = 0
+    for l in data.get("lancamentos", []) if fixos else []:
+        r, ym = fixos.get(l.get("recorrencia")), str(l.get("competencia") or "")
+        if not r or not re.fullmatch(r"\d{4}-\d{2}", ym) or ym < desde or l.get("pago") or l.get("pulado"):
+            continue
+        velho, novo = _so_fds(_data_mes(int(ym[:4]), int(ym[5:7]), r.get("dia")), r["fds"]).isoformat(), data_fixo_ym(r, ym).isoformat()
+        if novo != velho and str(l.get("data") or "")[:10] == velho:
+            l["data"] = novo
+            n += 1
+    return n
 
 
 def data_fixo(r, a, m):

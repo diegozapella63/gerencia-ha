@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.165.0
+
+- **Feriados**: a conta fixa que cai num feriado nacional segue a mesma regra do fim de semana. **Se cair no fim de semana ou feriado** tem **No mesmo dia**, **No dia útil seguinte** e **No dia útil anterior**: a conta do dia 21 de abril (Tiradentes) vai para o dia 22, ou para o dia 20.
+- O exemplo embaixo das escolhas mostra a próxima vez, também num feriado («o dia 21 é feriado (Tiradentes): fica para quinta, 22»).
+- Os meses já lançados e ainda não pagos que caíam num feriado vão sozinhos para o dia útil.
+- Os feriados vêm da BrasilAPI, uma vez por ano. Sem internet, o app calcula: as datas fixas e, pela Páscoa, o Carnaval, a Sexta-feira Santa e o Corpus Christi.
+- **Novo banco**: o nome sugere da lista oficial dos bancos, com o código («Inter · 077»). Dá para procurar pelo código. Escolhido, o código aparece embaixo e fica guardado no banco.
+- **Ler com IA**: o código do banco ou o ISPB que aparece no extrato, na fatura ou no comprovante do PIX acha o banco cadastrado. O nome oficial («NU PAGAMENTOS S.A.») também.
+- **CorrerIA**: a ferramenta **bancos_do_brasil** procura um banco pelo nome, pelo código ou pelo ISPB. O **novo_banco** e o **editar_banco** guardam o código, e o fim de semana dos fixos diz que vale também no feriado.
+
 ## 1.164.1
 
 - **Assinaturas em promoção**: a página que vende o plano anual parcelado («12x R$ 18,50 por mês», «preço anual total») é conferida. Antes, os preços não batiam e a assinatura ficava em **Sem como conferir**; agora o anual entra como promoção, com o preço por mês, o total e quanto sai a menos que o mensal.
