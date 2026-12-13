@@ -445,7 +445,7 @@ class TestSalvarComPouco(Casos):
         self.assertEqual((inv["ticker"], inv["qtd"], inv["cotacao"]["preco"], inv["terceiro"]), ("PETR4", 10, 30, "Beto"), "o mesmo papel: a cotação de antes fica")
         self.salvar_inv({"tipo": "cdb", "valor": 500, "nome": "", "banco": "b-sol",
                          "bancosNovos": [{"id": "b-sol", "nome": "Banco Sol", "cor": "#e5484d"}, {"id": "b-nada", "nome": "Nada", "cor": ""}]}, outro=True)
-        self.assertEqual(self.aviso(), "Salvo. Pode cadastrar o próximo.")
+        self.assertEqual(self.aviso(), "Adicionado. Pode adicionar o próximo.")
         self.assertEqual(self.js("[T.F.banco, T.F.tipo]"), ["b-sol", "cdb"], "o próximo já com o banco e o tipo")
         d = self.dados()
         self.assertEqual(d["investimentos"][-1]["nome"], "CDB Banco Sol", "sem nome: o tipo e o banco")

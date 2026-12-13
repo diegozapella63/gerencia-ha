@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.162.4
+
+- No **Adicionar e abrir outro** do Novo investimento, o aviso diz «Adicionado. Pode adicionar o próximo.», o mesmo dos outros apps, que ganharam o botão.
+
 ## 1.162.3
 
 - Nos avisos no celular, saiu o «Escolha quem recebe» embaixo das pessoas: os botões já dizem.

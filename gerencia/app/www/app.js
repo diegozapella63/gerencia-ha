@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.162.3';
+const VERSAO = '1.162.4';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -8475,7 +8475,7 @@ function salvarInvestimento(eOutro) {
     d.bancos.push(...novosBancos.map(({ id, nome, cor }) => ({ id, nome, cor, obs: '' })));
     const k = d.investimentos.findIndex(i => i.id === inv.id);
     if (k >= 0) d.investimentos[k] = inv; else d.investimentos.push(inv);
-  }, editando ? 'Investimento salvo' : (eOutro ? 'Salvo. Pode cadastrar o próximo.' : 'Investimento cadastrado')).then(ok => {
+  }, editando ? 'Investimento salvo' : (eOutro ? 'Adicionado. Pode adicionar o próximo.' : 'Investimento cadastrado')).then(ok => {
     if (!ok) return;
     if (eOutro) {
       F = novoForm({ banco: inv.banco, tipo: inv.tipo, titular: inv.titular, terceiro: inv.terceiro, indexador: inv.indexador, taxa: inv.taxa, liquidez: inv.liquidez });

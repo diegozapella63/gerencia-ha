@@ -1170,7 +1170,7 @@ class TestFormulario(_TelaInvest):
         self.preencher("#f-nome", "LCI da Carla")
         self.digitar("#f-valor", "300000")
         self.clicar('.folha [data-a="f-salvar"][data-mais]')
-        self.assertEqual(self.aviso(), "Salvo. Pode cadastrar o próximo.")
+        self.assertEqual(self.aviso(), "Adicionado. Pode adicionar o próximo.")
         self.assertEqual(self.folha(), "Novo investimento", "a janela continua aberta")
         self.assertEqual(len(self.dados()["investimentos"]), 1)
         self.assertEqual((self.pg.input_value("#f-nome"), self.pg.input_value("#f-valor"), self.js("document.activeElement.id")), ("", "", "f-nome"))
