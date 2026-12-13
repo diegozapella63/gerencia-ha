@@ -1004,7 +1004,7 @@ class TestMaisCaixa(TelaMais):
         self.assertEqual(self.conta("#app #categorias"), 0, "as categorias têm a tela delas")
         self.assertEqual(self.js("[...document.querySelectorAll('#app .mais-painel > section.card')].map(c => [c.id, c.querySelector('.mais-head h2').textContent, (c.querySelector('.mais-aside') || {}).textContent || ''])"),
                          [["fixos-rec", "Recebimentos", "R$ 5.000 por mês"], ["fixos", "Gastos", "R$ 1.300 por mês"], ["fixos-ano", "Uma vez por ano", ""]])
-        self.assertEqual(self.conta("#app .mais-painel .painel-lead"), 1, "a frase de cima só no primeiro")
+        self.assertEqual(self.conta("#app .mais-painel .painel-lead"), 0, "1.163.1 (o dono: \"pode tirar esse texto inutil\"): sem a frase de cima")
         self.assertIn("Todo dia 15 · Banco Azul · Ana · cartão", self.linha("#fixos .banco-row", "Internet"))
         self.assertIn("Todo ano, 1 de fevereiro", self.linha("#fixos-ano .banco-row", "IPTU"))
         self.assertIsNone(self.linha("#app .banco-row", "Academia"), "parou em outubro: sai da lista")
