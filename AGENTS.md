@@ -52,9 +52,15 @@ gerencia/app/emails.py        faturas por e-mail: escuta o evento imap_content d
 gerencia/app/pdf.py           PDF feito à mão (Helvetica, A4 em pé ou deitada, fotos JPG) para o Baixar PDF dos relatórios;
                               o mesmo do CorrerIA e do InventarIA (o `tools/iguais.py` confere)
 gerencia/app/avisos.py        avisos no celular: as pessoas da casa e os celulares delas (mesma regra do phones.js do ResolvIA), o envio
+gerencia/app/cambio.py        1.100.0: a PTAX do Banco Central (dólar, euro, libra) para lançar em outra moeda (uma estimativa)
+gerencia/app/energia.py       1.101.0: a Conta de luz pelo consumo de um medidor do Home Assistant (o gasto e a projeção do mês)
+gerencia/app/memoria_ia.py    a Memória da IA da casa (share/familia/memoria_ia.json), igual em todos os apps
+gerencia/app/seguranca.py     os cabeçalhos de segurança e a CSP das respostas, iguais nos apps em Python
 gerencia/app/www/             a tela: index.html, app.js (JavaScript puro, sem build), styles.css, fontes
 gerencia/app/www/selectsheet.js  as caixas de seleção no visual do app: arquivo igual em todos os apps (no ResolvIA e no
                               CronologIA, frontend/src/selectsheet.js); ao mudar, copie para os outros
+gerencia/app/www/*.js         os outros componentes da família (abanova, dobrartudo, semcorte, teclas, textareas), iguais em
+                              todos os apps (PADROES.md, «Arquivos iguais»; o `tools/iguais.py` confere)
 tools/montar_previa.py        gera preview/gerencia-previa.html (o app num arquivo só, com dados de exemplo)
 tools/versao.py               sobe a versão nos três lugares de uma vez (patch, minor ou a versão inteira)
 tools/cobertura.py            roda os testes e mostra a cobertura do servidor e do app.js (--faltando arquivo: as linhas)
