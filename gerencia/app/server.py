@@ -49,7 +49,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.164.0"
+VERSAO = "1.164.1"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -4511,7 +4511,7 @@ def ler_pagina_promo(serv, d, velho=None):
             dados = ((ia_chamar("promocoes", payload, 0) or {}).get("service_response") or {}).get("data")
             if dados is None:
                 raise ValueError("A IA não devolveu resposta.")
-        antes = {assinaturas.normal(x["plano"]): x["mensal"] for x in (velho or {}).get("planos") or [] if isinstance(x, dict)}
+        antes = promocoes.de_sempre((velho or {}).get("planos"))  # 1.164.1: com o mesmo nome, o mensal
         lido, recusados = promocoes.limpar(extrair_json(dados), texto, date.today(), antes)
     except (ErroHA, ValueError) as e:
         log("Promoções: IA em", serv["nome"], e)
@@ -4542,7 +4542,7 @@ def promo_busca(serv, d, base, velho, motivo):
         parsed = extrair_json(dados) if dados is not None else None
         if not isinstance(parsed, dict) or parsed.get("erro"):
             return {**base, "status": motivo, "planos": velhos if motivo == "sem_acesso" else []}
-        antes = {assinaturas.normal(x["plano"]): x["mensal"] for x in velhos if isinstance(x, dict)}
+        antes = promocoes.de_sempre(velhos)
         lido, recusados, fonte = promocoes.limpar_busca(parsed, serv, date.today(), antes, so_https=not IA_MOCK)
     except (ErroHA, ValueError) as e:
         log("Promoções: busca da IA em", serv["nome"], e)
@@ -4555,6 +4555,7 @@ def promo_busca(serv, d, base, velho, motivo):
                 paginas[f] = (r.geturl(), promocoes.texto_pagina(r.read(4 * 1024 * 1024).decode(r.headers.get_content_charset() or "utf-8", "replace")))
         except Exception:  # noqa: BLE001  (a página que não abre, como uma que pede o login, fica)
             paginas[f] = None
+    # 1.164.1: a que abre sem nenhum preço em reais (a feita em JavaScript) também fica, com a página dela
     lido, fora = promocoes.conferir_de_fora(lido, paginas, serv)
     if not lido["planos"] and not lido["promocoes"]:
         return {**base, "status": "nao_confere" if recusados or fora else "busca_vazia", "via": "busca"}
@@ -4583,8 +4584,7 @@ def promo_parceiros(dentro, d, lidas, velho=None):
             raise ValueError("A IA não devolveu resposta.")
         if parsed.get("erro"):
             return {**base, "status": "sem_busca", "promocoes": []}
-        refs = {s["id"]: {assinaturas.normal(x["plano"]): x["mensal"] for x in (lidas.get(s["id"]) or {}).get("planos") or [] if isinstance(x, dict)}
-                for s in dentro}
+        refs = {s["id"]: promocoes.de_sempre((lidas.get(s["id"]) or {}).get("planos")) for s in dentro}
         return {**base, "status": "ok", "promocoes": promocoes.limpar_parceiros(parsed, dentro, date.today(), refs)}
     except (ErroHA, ValueError) as e:
         log("Promoções de parceiros:", e)

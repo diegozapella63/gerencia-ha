@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.164.1
+
+- **Assinaturas em promoção**: a página que vende o plano anual parcelado («12x R$ 18,50 por mês», «preço anual total») é conferida. Antes, os preços não batiam e a assinatura ficava em **Sem como conferir**; agora o anual entra como promoção, com o preço por mês, o total e quanto sai a menos que o mensal.
+- O preço que a página só mostra no navegador (guardado nos dados da página, sem o «R$» junto) também conta para conferir.
+- A promoção achada pela busca da IA numa loja ou operadora fica quando a página dela abre sem nenhum preço em reais (só aparece no navegador), com o link para conferir. A página que mostra preços, mas não o da IA, continua de fora.
+- A promoção dos primeiros meses com o preço de depois escrito («R$ 15,00 nos dois primeiros meses, depois R$ 25,00») é reconhecida, também a de parceiros.
+- Toda página é lida de novo na próxima conferência, com a regra nova.
+
 ## 1.164.0
 
 - **Procurar sozinho** os benefícios: em **Mais › Configurações › Opções › Benefícios** (com a IA ligada), a chave liga a procura de tempos em tempos, com o **Horário**, o **A cada** (7, 15 ou 30 dias) e **Quem recebe** o aviso no celular do que for novo. Nada é cadastrado sozinho: o que a IA achar e ainda não estiver cadastrado fica em **Para conferir**, e o aviso diz quantos benefícios novos e de onde.

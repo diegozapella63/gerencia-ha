@@ -235,7 +235,106 @@ class TestPeriodo1163(unittest.TestCase):
     def test_a_pagina_e_lida_de_novo_com_a_regra_nova(self):
         import hashlib
         self.assertNotEqual(P.assinatura_trechos("a"), hashlib.sha1(b"a").hexdigest()[:16])
-        self.assertIn(P.LEITURA, ("1.163.1",))
+        self.assertIn(P.LEITURA, ("1.164.1",))
+
+
+# 1.164.1: uma assinatura de vídeo inventada com o anual parcelado em 12x na página (R$ sem o espaço) e o preço mensal só
+# num objeto do JSON, sem o R$ junto do número (como a página de uma assinatura de verdade, feita em JavaScript)
+PAGINA_PARCELADO = """<html><body><h2>Escolha o plano</h2>
+<p>Anual parcelado Economize 25%</p><p>Mensal</p>
+<div>Essencial 12x R$17,40 /mês Compromisso de 12 meses. Preço anual total: R$ 208,80.</div>
+<div>Completo 12x R$ 27,60 /mês Compromisso de 12 meses. Preço anual total: R$ 331,20.</div>
+<script>window.__DADOS__ = {"Mensal": [
+ {"productName": {"richTextHtml": "<p>Essencial</p>", "plainText": "Essencial"}, "price": {"format": "{{currency}} {{amount}}/{{period}}",
+  "currencyCode": "BRL", "amount": {"richTextHtml": "<p>23,20</p>", "plainText": "23,20"}, "period": {"plainText": "m\\u00eas"}}},
+ {"productName": {"plainText": "Completo"}, "price": {"currencyCode": "BRL", "amount": {"plainText": "36,80"}, "period": {"plainText": "m\\u00eas"}}}],
+ "Anual": [{"productName": {"plainText": "Essencial"}, "price": {"currencyCode": "BRL", "amount": {"plainText": "17,40"}, "period": {"plainText": "m\\u00eas"}}}]};</script>
+</body></html>"""
+IA_PARCELADO = {"planos": [{"plano": "Essencial", "mensal": 0, "total": 208.8, "meses": 12, "trecho": "x"},
+                           {"plano": "Completo", "mensal": 27.6, "total": 0, "meses": 12, "trecho": "x"},   # a parcela, sem o total
+                           {"plano": "Essencial", "mensal": 23.2, "trecho": "Essencial R$ 23,20/mês"},
+                           {"plano": "Completo", "mensal": 36.8, "trecho": "x"}]}
+# a promoção de um parceiro (uma operadora inventada) que a busca achou fora do site oficial
+FONTE_OPERADORA = "https://www.operadora.exemplo.com.br/apps/jogos"
+OFERTA_OPERADORA = {"plano": "Blacknut", "preco": 17.4, "meses": 2, "depois": 31.8, "ate": "", "quem": "", "fonte": FONTE_OPERADORA,
+                    "trecho": "Blacknut por R$ 17,40/mês nos dois primeiros meses, depois R$ 31,80/mês"}
+
+
+class TestParcelado1164(unittest.TestCase):
+    """1.164.1 (o dono, com a HBO Max e o Blacknut em «Sem como conferir — os preços não bateram com a página»:
+    "Literalmente no site já apareceu e literalmente a IA já trouxe ao perguntar"; "E o blacknut trouxe também, como pode
+    você não encontrar via app se na primeira pergunta nós encontramos?"). Preços, planos e páginas inventados."""
+
+    def test_o_preco_do_json_sem_o_rs(self):
+        t = P.texto_pagina(PAGINA_PARCELADO)
+        self.assertIn("Essencial R$ 23,20/mês", t)
+        self.assertIn("Completo R$ 36,80/mês", t)
+        self.assertNotIn("Essencial R$ 17,40/mês", t, "o preço que a página já escreve para aquele plano não se repete")
+        self.assertEqual(P._trecho_preco(23.2, t), "Essencial R$ 23,20/mês")
+
+        def js(s):
+            return P.texto_pagina(f"<p>Planos</p><script>{s}</script>")
+        self.assertIn("Plano Família R$ 31,80/ano", js('{"name": "Plano Família", "priceInCents": 3180, "currency": "BRL", "interval": "year"}'))
+        self.assertIn("R$ 31,80", js('{"price": 31.8, "priceCurrency": "BRL"}'))
+        self.assertIn("R$ 31,80", js('{\\"price\\": \\"31,80\\", \\"currency\\": \\"R$\\"}'), "o JSON dentro de uma string do JavaScript")
+        self.assertNotIn("R$", js('{"price": 3180, "currency": "BRL"}'), "o inteiro sem centavos (reais ou centavos?) fica de fora")
+        self.assertNotIn("R$", js('{"price": "31,80", "currency": "USD"}'), "outra moeda")
+        self.assertIn("Plano R$ 14,90 /mês", P.texto_pagina("<p>Plano R$ 14<sup>,90</sup>/mês</p>"), "o preço partido no HTML")
+
+    def test_o_anual_parcelado_em_12x(self):
+        t = P.texto_pagina(PAGINA_PARCELADO)
+        pers = [(v, m) for v, m, _ in P.periodos(t)]
+        self.assertIn((208.8, 12), pers, "12x R$17,40 (sem o espaço depois do R$): R$ 208,80 em 12 meses")
+        self.assertIn((331.2, 12), pers)
+        self.assertEqual([(v, m) for v, m, _ in P.periodos("Preço anual total: R$ 208,80\nTotal semestral de R$ 99,00\nR$ 17.40 per month\nR$ 208.80/year")],
+                         [(208.8, 12), (99.0, 6), (17.4, 1), (208.8, 12)], "o período antes do preço; em inglês")
+        lido, rec = P.limpar(IA_PARCELADO, t, HOJE)
+        self.assertEqual(rec, 0)
+        self.assertEqual([(x["plano"], x["mensal"], x.get("meses"), x.get("pct")) for x in lido["planos"]],
+                         [("Essencial", 17.4, 12, 25), ("Completo", 27.6, 12, 25), ("Essencial", 23.2, None, None), ("Completo", 36.8, None, None)],
+                         "cada período é um plano, com o mesmo nome; o desconto escrito na aba «Anual parcelado»")
+        self.assertEqual([(x["preco"], x["normal"], x["total"], x["pct"], x["periodo"]) for x in lido["promocoes"]],
+                         [(17.4, 23.2, 208.8, 25, True), (27.6, 36.8, 331.2, 25, True)], "comparado com o mensal do mesmo plano")
+        self.assertEqual(P.linha("HBO Max", lido["promocoes"][0]), "HBO Max: R$ 17,40 por mês no plano de 12 meses (R$ 208,80), 25% a menos")
+        self.assertEqual(P.de_sempre(lido["planos"], {"outro": 9.5}), {"outro": 9.5, "essencial": 23.2, "completo": 36.8}, "o de sempre é o mensal")
+        lido, rec = P.limpar({"planos": [dict(IA_PARCELADO["planos"][0], total=250)]}, t, HOJE)
+        self.assertEqual((lido["planos"], rec), ([], 1), "o total que a página não escreve continua de fora")
+
+    def test_sem_o_mensal_vale_o_desconto_escrito(self):
+        so_html = re.sub(r"<script>.*?</script>", "", PAGINA_PARCELADO, flags=re.S)
+        lido, _ = P.limpar({"planos": IA_PARCELADO["planos"][:2]}, P.texto_pagina(so_html), HOJE)
+        self.assertEqual([(x["preco"], x["normal"], x["pct"]) for x in lido["promocoes"]], [(17.4, 0, 25), (27.6, 0, 25)])
+        lido, _ = P.limpar({"planos": IA_PARCELADO["planos"][:2]}, P.texto_pagina(so_html.replace(" Economize 25%", "")), HOJE)
+        self.assertEqual((len(lido["planos"]), lido["promocoes"]), (2, []), "sem o desconto escrito, o anual fica só nos planos")
+        en = "Yearly Installments (Save 25%)\nMonthly\nEssencial 12x R$17.40/month. Annual total: R$208.80"
+        lido, rec = P.limpar({"planos": IA_PARCELADO["planos"][:1]}, en, HOJE)
+        self.assertEqual((rec, [(x["preco"], x["pct"]) for x in lido["promocoes"]]), (0, [(17.4, 25)]), "a página em inglês")
+
+    def test_a_pagina_de_fora_sem_preco_nenhum_fica(self):
+        serv = P.POR_ID["blacknut"]
+        lido, rec, _ = P.limpar_busca({"planos": [], "promocoes": [OFERTA_OPERADORA]}, serv, HOJE)
+        self.assertEqual((rec, [(x["preco"], x["normal"], x["onde"]) for x in lido["promocoes"]]), (0, [(17.4, 31.8, "exemplo.com.br")]))
+        f = FONTE_OPERADORA
+        casca = P.texto_pagina('<html><body><div id="app"></div><script src="/app.js"></script></body></html>')
+        self.assertEqual(P.conferir_de_fora(lido, {f: (f, casca)}, serv), (lido, 0), "a página feita em JavaScript, sem preço nenhum: fica")
+        ok, fora = P.conferir_de_fora(lido, {f: ("https://www.blacknut.com/pt-br/login", "Entrar\nSenha")}, serv)
+        self.assertEqual((ok["promocoes"][0]["fonte"], fora), (f, 0), "a que vai para o login do site oficial: fica, com a página de onde veio")
+        ok, fora = P.conferir_de_fora(lido, {f: (f, "Plano Controle R$ 49,90/mês")}, serv)
+        self.assertEqual((ok["promocoes"], fora), ([], 1), "a página com preços em reais, sem o da IA: sai")
+        ok, fora = P.conferir_de_fora(lido, {f: (f, "Blacknut: R$17,40/mês nos 2 primeiros meses")}, serv)
+        self.assertEqual((len(ok["promocoes"]), fora), (1, 0), "o preço na página (R$17,40, sem o espaço)")
+
+    def test_parceiros_com_o_preco_de_depois(self):
+        servs = [P.POR_ID["blacknut"]]
+        base = dict(OFERTA_OPERADORA, servico="Blacknut", onde="Operadora Exemplo")
+        for trecho in (OFERTA_OPERADORA["trecho"],
+                       "Blacknut: 2 meses por R$ 17,40/mês, depois R$ 31,80/mês",
+                       "Blacknut R$17,40/mês por 2 meses para novos usuários; depois R$31,80/mês"):
+            lista = P.limpar_parceiros({"promocoes": [dict(base, trecho=trecho)]}, servs, HOJE, {"blacknut": {"combo": 63.6}})
+            self.assertEqual([(x["preco"], x["normal"], x["onde"]) for x in lista], [(17.4, 31.8, "Operadora Exemplo")], trecho)
+        for trecho in ("Blacknut R$ 17,40/mês, 31,80 pontos no clube",   # o de depois sem o R$
+                       "Blacknut R$ 17,40/mês"):                        # nada diz que é por tempo limitado
+            self.assertEqual(P.limpar_parceiros({"promocoes": [dict(base, trecho=trecho)]}, servs, HOJE), [], trecho)
 
 
 class AvisosFalso:
@@ -433,6 +532,24 @@ class TestServidor(unittest.TestCase):
         # a resposta estragada: fica o motivo de antes
         self.falso.rotas["/paramount-busca"] = (200, "não é JSON")
         self.assertEqual(S.ler_pagina_promo(P.POR_ID["paramount"], S.ler())["status"], "sem_precos")
+
+    def test_1_164_o_anual_parcelado_e_a_pagina_de_fora_sem_preco(self):
+        """1.164.1: a página oficial com o anual em 12x e o mensal só no JSON vira promoção (não «não bateram»); a busca
+        com a página de fora feita em JavaScript (sem preço nenhum) fica."""
+        resposta = {"planos": [IA_PARCELADO["planos"][0], IA_PARCELADO["planos"][2]]}
+        Trocar(self, IA_MOCK=False, ia_disponivel=lambda d: True, ia_chamar=lambda *a, **k: {"service_response": {"data": json.dumps(resposta)}})
+        self.falso.rotas["/hbo_max"] = (200, PAGINA_PARCELADO)
+        lida = S.ler_pagina_promo(P.POR_ID["hbo_max"], S.ler())
+        self.assertEqual((lida["status"], [(x["preco"], x["normal"], x["pct"]) for x in lida["promocoes"]]), ("ok", [(17.4, 23.2, 25)]))
+        Trocar(self, IA_MOCK=True)
+        loja = self.falso.url + "/loja-js"
+        self.falso.rotas["/blacknut"] = (200, "<html><body><div id='app'></div></body></html>")
+        self.falso.rotas["/blacknut-busca"] = (200, json.dumps({"planos": [], "promocoes": [dict(OFERTA_OPERADORA, fonte=loja)]}))
+        self.falso.rotas["/loja-js"] = (200, "<html><body><div id='app'></div><script src='/app.js'></script></body></html>")
+        lida = S.ler_pagina_promo(P.POR_ID["blacknut"], S.ler())
+        self.assertEqual((lida["status"], [(x["preco"], x["onde"]) for x in lida["promocoes"]]), ("ok", [(17.4, "127.0.0.1")]))
+        self.falso.rotas["/loja-js"] = (200, "<p>Plano Controle R$ 49,90/mês</p>")
+        self.assertEqual(S.ler_pagina_promo(P.POR_ID["blacknut"], S.ler())["status"], "nao_confere", "a página com preços, sem o da IA: não confere")
 
     def test_1_70_busca_com_a_ia_de_verdade(self):
         pedidos, resposta = [], {"v": json.dumps(BUSCA_PARAMOUNT)}

@@ -153,14 +153,85 @@ def de_quem_paga(d, hoje=None):
 _PRECO_BR = re.compile(r"R\$\s?\d")
 _STR_JSON = re.compile(r'"((?:[^"\\\n]|\\.){4,400})"')
 _SCRIPT = re.compile(r"<script\b[^>]*>(.*?)</script\s*>", re.S | re.I)
+# 1.164.1: o preço partido no HTML (R$ 14<sup>,90</sup> vira «R$ 14 ,90» no texto)
+_RS_PARTIDO = re.compile(r"(R\$\s?\d{1,6}) ([.,]\d{2})(?!\d)")
+# 1.164.1 (o dono, com a HBO Max em «Sem como conferir»: "Literalmente no site já apareceu e literalmente a IA já trouxe
+# ao perguntar"): a página feita em JavaScript guarda o preço num objeto do JSON, sem o R$ junto do número
+# ("currencyCode": "BRL", "amount": {"plainText": "19,90"}, "period": "mês"); o preço mensal da HBO Max só estava ali
+_J_TXT = r'(?:\{[^{}]{0,240}?"(?:plainText|text|value|formatted|display)"\s*:\s*)?'
+_J_STR = r'"((?:[^"\\\n]|\\.){1,80})"'
+_J_MOEDA = re.compile(r'"(?:currency|currencyCode|currency_code|priceCurrency|moeda)"\s*:\s*' + _J_TXT + r'"(?:BRL|R\$)"', re.I)
+_J_VALOR = re.compile(r'"(amount|price|value|valor|preco|priceAmount|amountValue|(?:amount|price|value)_?in_?cents|cents|centavos)"\s*:\s*'
+                      + _J_TXT + r'"?(?:R\$\s?)?(\d{1,5}(?:[.,]\d{1,2})?)(?!\d|[.,]\d)', re.I)
+_J_NOME = re.compile(r'"(?:productName|planName|plan_name|displayName|name|title|nome|plano)"\s*:\s*' + _J_TXT + _J_STR, re.I)
+_J_PERIODO = re.compile(r'"(?:period|periodicity|interval|billingPeriod|billing_period|recurrence|periodo|periodicidade)\w*"\s*:\s*'
+                        + _J_TXT + _J_STR, re.I)
+
+
+def _texto_json(s):
+    try:
+        return str(json.loads(f'"{s}"')).strip()
+    except ValueError:
+        return ""
+
+
+def _per_json(p):
+    n = assinaturas.normal(p)
+    if re.search(r"\b(?:mes|mensal|month|monthly|mo|p1m)\b", n):
+        return "/mês"
+    if re.search(r"\b(?:ano|anual|year|yearly|annual|annually|yr|p1y|p12m)\b", n):
+        return "/ano"
+    return ""
+
+
+def _precos_json(bloco):
+    """1.164.1: os objetos de preço em reais do JSON de um <script>: [(nome do plano, valor, período)]. Vale o número com
+    os centavos (19,90; 19.9) ou o inteiro de uma chave de centavos (priceInCents: 1990); o inteiro sem centavos fica de
+    fora (não dá para saber se são reais ou centavos)."""
+    b = bloco.replace('\\"', '"')  # o JSON escrito dentro de uma string do JavaScript
+    out = []
+    for m in _J_MOEDA.finditer(b):
+        perto = list(_J_VALOR.finditer(b, max(0, m.start() - 300), m.end() + 300))
+        if not perto:
+            continue
+        v = min(perto, key=lambda x: abs(x.start() - m.start()))
+        chave, tok = v.group(1).lower(), v.group(2)
+        if "cent" in chave:
+            valor = int(tok) / 100 if tok.isdigit() else 0
+        else:
+            valor = calc.num_br(tok) if re.search(r"[.,]\d{1,2}$", tok) else 0
+        if not 0.5 <= valor <= 10000:
+            continue
+        ini = min(m.start(), v.start())
+        nomes = list(_J_NOME.finditer(b, max(0, ini - 600), ini))
+        per = _J_PERIODO.search(b, v.end(), v.end() + 200)
+        out.append((_linha(_texto_json(nomes[-1].group(1)), 60) if nomes else "", round(valor, 2),
+                    _per_json(_texto_json(per.group(1))) if per else ""))
+    return out
+
+
+def _ja_escrito(nome, valor, texto):
+    """O preço daquele plano já está escrito na página (numa linha com o nome dele, o R$ com o valor)?"""
+    n = assinaturas.normal(nome)
+    return any((not n or n in assinaturas.normal(ln)) and any(abs(x - valor) < 0.006 for x in _rs_valores(ln))
+               for ln in str(texto or "").splitlines())
+
+
+def _rs_valores(t):
+    """Os valores escritos com R$ (também r$: o texto de comparar é minúsculo)."""
+    return [n for m in re.finditer(r"r\$\s?(\d[\d.,]*\d|\d)", str(t or ""), re.I) for n in assinaturas.numeros(m.group(1))]
 
 
 def texto_pagina(raw, max_extras=80):
     """O texto da página e, das páginas feitas em JavaScript (o preço vem num JSON dentro de um <script>), os textos
-    com R$ escritos lá, uma linha cada."""
-    texto = assinaturas.html_texto(raw)
-    vistos, extras = set(), []
+    com R$ escritos lá, uma linha cada. 1.164.1: o preço partido no HTML junto (R$ 14<sup>,90</sup>); e os objetos de
+    preço do JSON sem o R$ ("currencyCode": "BRL", "amount": "19,90"), uma linha «<plano> R$ 19,90/mês» cada, quando a
+    página ainda não escreve esse preço daquele plano."""
+    texto = _RS_PARTIDO.sub(r"\1\2", assinaturas.html_texto(raw))
+    vistos, extras, objetos = set(), [], []
     for bloco in _SCRIPT.findall(raw or ""):
+        if "BRL" in bloco or "R$" in bloco:
+            objetos += _precos_json(bloco)
         for m in _STR_JSON.finditer(bloco):
             s = m.group(1)
             if "R$" not in s and "R\\u0024" not in s:
@@ -175,6 +246,14 @@ def texto_pagina(raw, max_extras=80):
                 extras.append(s)
             if len(extras) >= max_extras:
                 break
+    for nome, valor, per in objetos:
+        if len(extras) >= max_extras:
+            break
+        ln = (nome + " " if nome else "") + calc.fmt_brl(valor) + per
+        # sem o período, o valor escrito em qualquer linha já basta (o «R$ 100,00 por ano» sem o nome do plano)
+        if ln not in vistos and not _ja_escrito(nome if per else "", valor, "\n".join([texto] + extras)):
+            vistos.add(ln)
+            extras.append(ln)
     return "\n".join([texto] + extras if texto else extras)
 
 
@@ -184,8 +263,8 @@ def trechos(texto):
 
 
 # a regra da leitura: mudou, toda página é lida de novo uma vez (1.163.1: o preço de vários meses; uma página que
-# tinha ficado em «Sem como conferir» seria pulada pela mesma marca)
-LEITURA = "1.163.1"
+# tinha ficado em «Sem como conferir» seria pulada pela mesma marca; 1.164.1: o anual parcelado em 12x e o preço do JSON)
+LEITURA = "1.164.1"
 
 
 def assinatura_trechos(t):
@@ -200,7 +279,8 @@ Responda só com JSON válido, sem texto antes ou depois:
 Regras:
 - planos: o preço de sempre de cada plano (o número escrito; não calcule): "mensal" é o preço por mês; o plano que a
   página só vende por vários meses (R$ 90,00 / 3 meses, R$ 200,00 / ano) vem com "mensal": 0, o preço em "total" e os
-  meses em "meses" (o anual, 12). Cada período é um plano.
+  meses em "meses" (o anual, 12). Cada período é um plano. O anual parcelado (12x R$ 18,50) também tem "meses": 12, com o
+  total anual escrito em "total" (sem ele, a parcela em "mensal").
 - promocoes: só preços promocionais por tempo limitado: os primeiros meses mais baratos, um desconto até uma data, Black
   Friday. O plano anual ou semestral de sempre fica em planos, nem teste grátis é promoção.
 - preco: o preço por mês na promoção, como está escrito; se a página só escrever o total, deixe 0 e ponha o total em "total".
@@ -291,14 +371,12 @@ def limpar_busca(parsed, serv, hoje=None, antes=None, so_https=True):
     for f in fontes:
         grupo = por[f]
         texto = "\n\n".join(_linha(x.get("trecho"), 200) for x in grupo["planos"] + grupo["promocoes"])  # uma linha cada
-        ref = dict(antes or {})
-        ref.update({assinaturas.normal(y["plano"]): y["mensal"] for y in out["planos"]})
-        lido, rec = limpar(grupo, texto, hoje, ref)
+        lido, rec = limpar(grupo, texto, hoje, de_sempre(out["planos"], antes))
         recusados += rec
         host = urllib.parse.urlparse(f).hostname or ""
         de_fora = {} if fonte_oficial(serv, f) else {"onde": host if re.fullmatch(r"[\d.]+", host) else _dominio(f) or host, "fonte": f}
         for y in lido["planos"]:
-            if all(assinaturas.normal(y["plano"]) != assinaturas.normal(z["plano"]) for z in out["planos"]):
+            if all(_chave_plano(y) != _chave_plano(z) for z in out["planos"]):
                 out["planos"].append({**y, **de_fora})
         vistos = {(assinaturas.normal(z["plano"]), z["preco"], z["meses"]) for z in out["promocoes"]}
         out["promocoes"] += [{**y, **de_fora} for y in lido["promocoes"] if (assinaturas.normal(y["plano"]), y["preco"], y["meses"]) not in vistos]
@@ -308,25 +386,30 @@ def limpar_busca(parsed, serv, hoje=None, antes=None, so_https=True):
 
 def conferir_de_fora(lido, paginas, serv):
     """1.143.0: o que a busca achou fora do site oficial, conferido nas páginas abertas (paginas: {fonte: (endereço final,
-    texto) ou None, quando não abriu}). A página que abre e não tem o preço em reais sai; a que redireciona para o site
-    do serviço vira dele (sem o onde); a que não abre fica, com o trecho que a IA copiou. Devolve (lido, quantos saíram)."""
+    texto) ou None, quando não abriu}). A página que abre com preços em reais e sem o preço da IA sai; a que tem o preço
+    e redireciona para o site do serviço vira dele (sem o onde); a que não abre fica, com o trecho que a IA copiou.
+    1.164.1 (o dono: "como pode você não encontrar via app se na primeira pergunta nós encontramos?"): a que abre sem
+    nenhum preço em reais (feita em JavaScript, a do login) não dá para conferir e fica também, com a página dela.
+    Devolve (lido, quantos saíram)."""
     fora = 0
 
-    def vale(x, valor):
+    def vale(x, *valores):
         nonlocal fora
         pg = paginas.get(x.get("fonte")) if x.get("onde") else None
         if not pg:
             return x
         final, texto = pg
-        if not _trecho_preco(valor, texto):
+        if not _PRECO_BR.search(texto or ""):
+            return x
+        if not any(v and _trecho_preco(v, texto) for v in valores):
             fora += 1
             return None
         if fonte_oficial(serv, final):
             return {k: v for k, v in x.items() if k not in ("onde", "fonte")}
         return x
-    # 1.163.1: o plano de vários meses é conferido pelo total escrito (R$ 200,00 / ano), não pelo preço por mês
-    planos = [y for y in (vale(x, x.get("total") or x["mensal"]) for x in lido["planos"]) if y]
-    promos = [y for y in (vale(x, x.get("total") if x.get("periodo") else x["preco"]) for x in lido["promocoes"]) if y]
+    # 1.163.1: o plano de vários meses é conferido pelo total escrito (R$ 200,00 / ano) ou pelo preço por mês
+    planos = [y for y in (vale(x, x.get("total"), x["mensal"]) for x in lido["planos"]) if y]
+    promos = [y for y in (vale(x, x.get("total"), x["preco"]) for x in lido["promocoes"]) if y]
     return {"planos": planos, "promocoes": promos}, fora
 
 
@@ -388,7 +471,8 @@ def limpar_parceiros(parsed, servs, hoje=None, refs=None):
 
 # o que diz que é por tempo limitado (perto do preço, na página)
 _LIMITADA = re.compile(r"promo|oferta|black ?friday|cyber|desconto|\d+ ?% off|\boff\b|tempo limitado|so ate|somente ate|"
-                       r"valid[oa] ate|ate o dia|primeiro mes|primeiros \d+ meses|\d+ primeiros meses|nos primeiros|metade do preco")
+                       r"valid[oa] ate|ate o dia|primeiro mes|primeiros \d+ meses|\d+ primeiros meses|nos primeiros|metade do preco|"
+                       r"primeiros meses|primeiros (?:dois|duas|tres|quatro|cinco|seis) meses|limited time|first (?:\w+ )?months?")
 _MESES = ("janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro")
 BARATA = 0.92  # a promoção custa no máximo 92% do preço de sempre
 
@@ -420,9 +504,16 @@ _RS_VALOR = re.compile(r"R\$\s?(\d[\d.,]*\d|\d)")
 # dizendo «Sem como conferir»: "Não faz sentido dizer que não tem como conferir, pois eu digitando na IA ele me trouxe
 # que os 200 reais por ano está 44% off"): o preço de vários meses (R$ 200,00 / ano, R$ 90,00 por 3 meses) e o desconto
 # que a página escreve junto (economize 44%, -44%, 44% off)
-_PERIODO = re.compile(r"^\s*(?:/|por|a cada|no|ao|cada)?\s*(?:(\d{1,2})\s*mes(?:es)?\b|(ano|anual)|(semestre|semestral)|"
-                      r"(trimestre|trimestral)|(mes|mensal)\b)")
-_PCT = re.compile(r"(?:econom\w*|desconto|poupe|salve|ganhe)\D{0,25}?(\d{1,2}) ?%|(?:^|[\s(])-\s?(\d{1,2}) ?%|(\d{1,2}) ?% ?(?:off|de desconto|a menos|mais barato)")
+# 1.164.1: também em inglês (R$18.50/month, per year), como na página da HBO Max para quem já entrou
+_PERIODO = re.compile(r"^\s*(?:/|por|a cada|no|ao|cada|per|every|a)?\s*(?:(\d{1,2})\s*(?:mes(?:es)?|months?)\b|(ano|anual|year\b|yr\b|yearly|annually)|"
+                      r"(semestre|semestral)|(trimestre|trimestral)|(mes|mensal|month|monthly|mo)\b)")
+_PCT = re.compile(r"(?:econom\w*|desconto|poupe|salve|save|ganhe)\D{0,25}?(\d{1,2}) ?%|(?:^|[\s(])-\s?(\d{1,2}) ?%|(\d{1,2}) ?% ?(?:off|de desconto|a menos|mais barato)")
+# 1.164.1 (o dono, com a HBO Max em «Sem como conferir» e a página com «12x R$ X /mês» e «Preço anual total: R$ Y»):
+# o parcelado (12x R$ X: 12 meses) e o período escrito logo antes do preço
+_PARCELAS = re.compile(r"\b(\d{1,2}) ?x(?: de)?$")
+_ANTES = re.compile(r"\b(?:(anual|ano|annual|yearly|year)|(semestral|semestre)|(trimestral|trimestre))(?: total)?(?: de| por| of)?$")
+_PER_PALAVRAS = {12: r"anual|anualmente|ano|12 meses|annual|annually|yearly|year", 6: r"semestral|semestre|6 meses",
+                 3: r"trimestral|trimestre|3 meses"}
 
 
 
@@ -450,24 +541,79 @@ def _trecho_preco(valor, texto):
 
 
 def periodos(texto):
-    """Os preços em reais da página escritos com o período logo depois: [(valor, meses, linha)]."""
+    """Os preços em reais da página escritos com o período logo depois: [(valor, meses, linha)]. 1.164.1: também o
+    parcelado (12x R$ 18,50: R$ 222,00 em 12 meses) e o período escrito logo antes (preço anual total: R$ 222,00)."""
     out = []
     for ln in str(texto or "").splitlines():
         for m in _RS_VALOR.finditer(ln):
-            p = _PERIODO.match(assinaturas.normal(ln[m.end():m.end() + 30]))
-            if not p:
-                continue
-            meses = int(p.group(1)) if p.group(1) else 12 if p.group(2) else 6 if p.group(3) else 3 if p.group(4) else 1
             nums = sorted(assinaturas.numeros(m.group(1)))
-            if nums and 1 <= meses <= 36:
+            if not nums:
+                continue
+            antes = assinaturas.normal(ln[max(0, m.start() - 40):m.start()])
+            x = _PARCELAS.search(antes)
+            if x and 2 <= int(x.group(1)) <= 36:
+                out.append((round(nums[-1] * int(x.group(1)), 2), int(x.group(1)), _linha(ln, 200)))
+            p = _PERIODO.match(assinaturas.normal(ln[m.end():m.end() + 30]))
+            a = None if p else _ANTES.search(antes)
+            if p:
+                meses = int(p.group(1)) if p.group(1) else 12 if p.group(2) else 6 if p.group(3) else 3 if p.group(4) else 1
+            elif a:
+                meses = 12 if a.group(1) else 6 if a.group(2) else 3
+            else:
+                continue
+            if 1 <= meses <= 36:
                 out.append((nums[-1], meses, _linha(ln, 200)))
     return out
 
 
-def _pct_perto(linha, texto):
-    """O desconto escrito na linha do preço ou na de cima (economize 44%): o número, ou 0."""
+def _pct_perto(linha, texto, meses=0):
+    """O desconto escrito na linha do preço ou na de cima (economize 44%): o número, ou 0. 1.164.1: sem ele, o do
+    período do plano escrito numa linha curta, sem preço (a aba «Anual parcelado · Economize 25%» em cima dos planos)."""
     m = _PCT.search(calc._sem_acento(_perto(assinaturas.para_comparar(linha), texto)).lower())
-    return int(next(g for g in m.groups() if g)) if m else 0
+    if m:
+        return int(next(g for g in m.groups() if g))
+    pal = _PER_PALAVRAS.get(meses) or rf"{meses} meses"
+    for ln in str(texto or "").splitlines() if meses >= 2 else []:
+        n = calc._sem_acento(ln).lower()
+        if len(n) <= 80 and "r$" not in n and re.search(rf"\b(?:{pal})\b", n) and (m := _PCT.search(n)):
+            return int(next(g for g in m.groups() if g))
+    return 0
+
+
+def _chave_plano(y):
+    """Cada período é um plano: o Standard mensal e o Standard anual, com o mesmo nome, são dois (1.164.1)."""
+    return assinaturas.normal(y.get("plano")), int(y.get("meses") or 1)
+
+
+def _sem_periodo(nome):
+    """O nome do plano sem o período: «Standard anual» e «Standard» são o mesmo plano em períodos diferentes."""
+    n = re.sub(r"\b(?:\d+ meses|\d+ ?x|plano|anual|anuais|mensal|semestral|trimestral|parcelado|ano|mes|meses|annual|yearly|"
+               r"monthly|installments?)\b", " ", assinaturas.normal(nome))
+    return re.sub(r"\s+", " ", n).strip()
+
+
+def _mais_curto(y, planos):
+    """O plano para comparar o de vários meses: o mais curto do mesmo nome (o Standard mensal para o Standard anual);
+    sem ele, o mais curto da página, se for um só. Nenhum: None."""
+    menores = [z for z in planos if (z.get("meses") or 1) < y["meses"]]
+    mesmo = [z for z in menores if _sem_periodo(z["plano"]) == _sem_periodo(y["plano"])]
+    for grupo in (mesmo, menores):
+        if grupo:
+            curto = min(z.get("meses") or 1 for z in grupo)
+            c = [z for z in grupo if (z.get("meses") or 1) == curto]
+            if len(c) == 1 or grupo is mesmo:
+                return c[0]
+    return None
+
+
+def de_sempre(planos, antes=None):
+    """{plano normalizado: o preço por mês de sempre} dos planos lidos, sobre os de antes; com o mesmo nome, o do plano
+    mensal vale mais que o preço por mês do plano de vários meses (1.164.1)."""
+    ref = dict(antes or {})
+    ps = [y for y in planos or [] if isinstance(y, dict) and y.get("mensal")]
+    for y in sorted(ps, key=lambda y: -int(y.get("meses") or 1)):
+        ref[assinaturas.normal(y.get("plano"))] = y["mensal"]
+    return ref
 
 
 def _plano_periodo(mensal, total, meses, pers):
@@ -506,12 +652,11 @@ def limpar(parsed, texto, hoje=None, antes=None):
                 continue
             total, meses, ln = achou
             v = round(total / meses, 2)
-            extra = {"total": total, "meses": meses, "pct": _pct_perto(ln, texto), "trecho": ln[:160]}
+            extra = {"total": total, "meses": meses, "pct": _pct_perto(ln, texto, meses), "trecho": ln[:160]}
         nome = _linha(x.get("plano"), 50) or "Plano"
-        if all(assinaturas.normal(nome) != assinaturas.normal(y["plano"]) for y in planos):
+        if all(_chave_plano({"plano": nome, **extra}) != _chave_plano(y) for y in planos):
             planos.append({"plano": nome, "mensal": v, **extra})
-    ref = dict(antes or {})
-    ref.update({assinaturas.normal(y["plano"]): y["mensal"] for y in planos})
+    ref = de_sempre(planos, antes)
     promos, vistos = [], set()
     for x in (p.get("promocoes") if isinstance(p.get("promocoes"), list) else [])[:16]:
         if not isinstance(x, dict):
@@ -539,12 +684,15 @@ def limpar(parsed, texto, hoje=None, antes=None):
         if ate and ate < hoje:
             continue  # já acabou
         ate = ate if ate and _data_escrita(ate, perto) else None
-        if not ate and not _LIMITADA.search(assinaturas.normal(perto)):
-            continue  # não diz que é por tempo limitado: o plano de sempre
         plano = _linha(x.get("plano"), 50)
         depois = round(calc.num_br(x.get("depois")), 2)
         if depois and not any(abs(n - depois) < 0.006 for n in assinaturas.numeros(perto)):
             depois = 0
+        # 1.164.1 (o dono: "E o blacknut trouxe também"): o preço dos primeiros meses com o de depois escrito em reais
+        # («R$ 9,90/mês nos dois primeiros meses, depois R$ 19,90») também diz que é por tempo limitado
+        intro = depois > preco and any(abs(n - depois) < 0.006 for n in _rs_valores(perto))
+        if not ate and not intro and not _LIMITADA.search(assinaturas.normal(perto)):
+            continue  # não diz que é por tempo limitado: o plano de sempre
         normal = depois or ref.get(assinaturas.normal(plano)) or (min(ref.values()) if len(ref) == 1 else 0)
         if normal and preco > normal * BARATA:
             continue  # não é mais barato que o de sempre
@@ -559,13 +707,15 @@ def limpar(parsed, texto, hoje=None, antes=None):
                        "quem": quem, "trecho": trecho[:160], **({"total": por_total} if por_total else {})})
     # 1.163.1: o plano de vários meses com o desconto escrito na página (economize 44%) também entra, com o preço por
     # mês, o total e o desconto; o de sempre dele é o do plano mais curto. Sem o desconto escrito, fica só nos planos.
-    curto = min(planos, key=lambda y: y.get("meses") or 1, default=None)
+    # 1.164.1: o de sempre é o mais curto do mesmo nome (o Standard mensal para o Standard anual parcelado em 12x); sem
+    # um plano mais curto para comparar, vale o desconto escrito (de pelo menos 8%)
     for y in planos:
-        if not y.get("pct") or (y.get("meses") or 1) < 2 or y is curto:
+        if not y.get("pct") or (y.get("meses") or 1) < 2:
             continue
-        normal = curto["mensal"]
+        curto = _mais_curto(y, planos)
+        normal = curto["mensal"] if curto else 0
         chave = (assinaturas.normal(y["plano"]), y["mensal"], y["meses"])
-        if y["mensal"] > normal * BARATA or chave in vistos:
+        if (y["mensal"] > normal * BARATA if normal else y["pct"] < round((1 - BARATA) * 100)) or chave in vistos:
             continue
         vistos.add(chave)
         promos.append({"plano": y["plano"], "preco": y["mensal"], "meses": y["meses"], "normal": normal, "ate": "", "quem": "",
