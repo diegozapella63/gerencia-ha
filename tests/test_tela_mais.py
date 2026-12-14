@@ -16,7 +16,7 @@ import os
 import re
 import unittest
 
-from tests.base import RAIZ
+from tests.base import RAIZ, pasta_temp
 from tests.tela_base import Tela, base, BANCOS
 
 
@@ -1947,12 +1947,11 @@ class TestRelatorioNoTema(TelaMais):
     def fundo(self, tema, impressao=False, esquema="light", ha=None):
         """A cor de fundo do relatório de verdade (gerado pelo server.py) num Chromium."""
         import os
-        import tempfile
         from tests.base import importar_servidor
         S = importar_servidor()
         d = S.vazio()
         d["investimentos"] = [{"id": "1", "nome": "CDB Azul", "valor": 1000, "indexador": "parado"}]
-        arq = os.path.join(tempfile.mkdtemp(), "relatorio.html")
+        arq = os.path.join(pasta_temp(), "relatorio.html")
         with open(arq, "wb") as f:
             f.write(S.gerar_relatorio(d, tema))
         pg = self.ctx.new_page()
@@ -1984,13 +1983,12 @@ class TestRelatorioNoTema(TelaMais):
     def test_relatorio_no_celular_nao_corta_o_valor(self):
         """390 px com um valor de milhão: o banco vai embaixo do nome e a página não rola para o lado."""
         import os
-        import tempfile
         from tests.base import importar_servidor
         S = importar_servidor()
         d = S.vazio()
         d["bancos"] = [{"id": "b", "nome": "Corretora Norte"}]
         d["investimentos"] = [{"id": "1", "nome": "Tesouro Selic 2029 com nome comprido", "banco": "b", "valor": 1218500, "indexador": "parado", "tipo": "tesouro"}]
-        arq = os.path.join(tempfile.mkdtemp(), "relatorio.html")
+        arq = os.path.join(pasta_temp(), "relatorio.html")
         with open(arq, "wb") as f:
             f.write(S.gerar_relatorio(d, "escuro"))
         pg = self.ctx.new_page()
@@ -2010,13 +2008,12 @@ class TestRelatorioNoTema(TelaMais):
         """390 px: Voltar e Baixar PDF do mesmo tamanho, lado a lado; Todos, Meus e De terceiros do mesmo tamanho, o
         escolhido marcado; nada sai da tela. Com o filtro, só os investimentos de quem foi escolhido."""
         import os
-        import tempfile
         from tests.base import importar_servidor
         S = importar_servidor()
         d = S.vazio()
         d["investimentos"] = [{"id": "1", "nome": "CDB Azul", "valor": 1000, "indexador": "parado"},
                               {"id": "2", "nome": "Poupança do Beto", "valor": 1218500, "indexador": "parado", "titular": "terceiros", "terceiro": "Beto"}]
-        arq = os.path.join(tempfile.mkdtemp(), "relatorio.html")
+        arq = os.path.join(pasta_temp(), "relatorio.html")
         with open(arq, "wb") as f:
             f.write(S.gerar_relatorio(d, "escuro", "terceiros"))
         pg = self.ctx.new_page()

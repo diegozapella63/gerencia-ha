@@ -7,10 +7,9 @@ Usa a prévia (tools/montar_previa.py), servida por um endereço de mentira (o H
 import os
 import subprocess
 import sys
-import tempfile
 import unittest
 
-from tests.base import RAIZ
+from tests.base import RAIZ, iniciar_playwright, pasta_temp
 
 try:
     from playwright.sync_api import sync_playwright
@@ -43,10 +42,10 @@ CARTAO = "() => { const c = document.querySelector('.card'); return c ? getCompu
 class TemaDoHomeAssistant(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.mkdtemp()
+        cls.tmp = pasta_temp()
         cls.previa = os.path.join(cls.tmp, "previa.html")
         subprocess.run([sys.executable, os.path.join(RAIZ, "tools", "montar_previa.py"), cls.previa], check=True, capture_output=True)
-        cls.pw = sync_playwright().start()
+        cls.pw = iniciar_playwright()
         cls.b = cls.pw.chromium.launch()
 
     @classmethod

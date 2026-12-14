@@ -3658,7 +3658,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.168.0';
+const VERSAO = '1.169.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -9417,12 +9417,18 @@ function cardIA() {
   else st = ['erro', esc(s.motivo || 'A IA não está pronta.')];
   const ents = (s && s.entidades) || [];
   // 1.76.0: a IA de cada uso, como nos outros apps (a de fotos e a de pesquisar vazias são a de conversar)
-  const aj = S.d.ajustes, opIA = (k, primeira, soImagem) => `<option value="">${primeira}</option>${ents.map(e => `<option value="${esc(e.id)}"${e.id === (aj[k] || '') ? ' selected' : ''}${soImagem && !e.imagens ? ' disabled' : ''}>${esc(e.nome)}${soImagem && !e.imagens ? ' (só texto)' : ''}</option>`).join('')}`;
+  // 1.169.0: com o CorrerIA ligado, o Claude e o Gemini de lá também (não na de pesquisar: pelo CorrerIA, a IA não busca na
+  // web); a escolhida que saiu fica na caixa, «(não encontrada)», e a IA fica sem uso até escolher outra
+  const aj = S.d.ajustes, opIA = (k, primeira, soImagem, semCentral) => {
+    const lista = semCentral ? ents.filter(e => !e.central) : ents, sel = aj[k] || '';
+    return `<option value="">${primeira}</option>${lista.map(e => `<option value="${esc(e.id)}"${e.id === sel ? ' selected' : ''}${soImagem && !e.imagens ? ' disabled' : ''}>${esc(e.nome)}${soImagem && !e.imagens ? ' (só texto)' : ''}</option>`).join('')}`
+      + (sel && !lista.some(e => e.id === sel) ? `<option value="${esc(sel)}" selected>${esc(nomeIA(sel))}${s ? ' (não encontrada)' : ''}</option>` : '');
+  };
   // 1.71.3: tudo o que depende de Usar IA fica no quadro recuado, logo abaixo dela
   return cab + subOpcoes(`<div class="status ${st[0]}">${st[1]}</div>
     <div class="campo"><label class="lbl" for="ia-ent">${ic('chat', 'ic-s')}Para conversar</label><select id="ia-ent" class="inp" data-ajuste-sel="ia_entidade" aria-label="IA para conversar">${opIA('ia_entidade', 'Padrão do Home Assistant')}</select></div>
     <div class="campo"><label class="lbl" for="ia-fotos">${ic('camera', 'ic-s')}Para ler fotos e PDFs</label><select id="ia-fotos" class="inp" data-ajuste-sel="ia_fotos" aria-label="IA para ler fotos e PDFs">${opIA('ia_fotos', 'Igual à de conversar', true)}</select></div>
-    <div class="campo"><label class="lbl" for="ia-pesquisa">${ic('search', 'ic-s')}Para pesquisar na internet</label><select id="ia-pesquisa" class="inp" data-ajuste-sel="ia_pesquisa" aria-label="IA para pesquisar na internet">${opIA('ia_pesquisa', 'Igual à de conversar')}</select></div>
+    <div class="campo"><label class="lbl" for="ia-pesquisa">${ic('search', 'ic-s')}Para pesquisar na internet</label><select id="ia-pesquisa" class="inp" data-ajuste-sel="ia_pesquisa" aria-label="IA para pesquisar na internet">${opIA('ia_pesquisa', 'Igual à de conversar', false, true)}</select></div>
     <p class="nota" style="margin:12px 0 0">Para pesquisar, a IA precisa da busca na web ligada no Home Assistant.</p>`)
     // 1.112.0 (o dono: "Botões devem ter a mesma largura"): o Verificar de novo fora do quadro recuado, como os outros botões
     + `<button class="btn out" data-a="ia-verificar" style="margin-top:12px">${ic('refresh')}Verificar de novo</button></section>`;
@@ -11863,8 +11869,12 @@ function quandoCurto(isoTxt) {
   const k = iso(dt), hj = iso(hoje()), on = iso(new Date(hoje().getTime() - 864e5));
   return k === hj ? `hoje ${hm}` : k === on ? `ontem ${hm}` : `${k.slice(8, 10)}/${k.slice(5, 7)} ${hm}`;
 }
+// 1.169.0: o Claude e o Gemini do CorrerIA (central_ia.py): o mesmo nome em todos os apps
+const IA_CENTRAL = { 'correria.claude': 'Claude pelo CorrerIA', 'correria.gemini': 'Gemini pelo CorrerIA' };
+const usd = v => `US$ ${(v >= 0.01 ? v.toFixed(2) : v.toFixed(4)).replace('.', ',')}`;
 function nomeIA(id) {
   if (!id || id === 'padrão do Home Assistant') return 'Padrão do Home Assistant';
+  if (IA_CENTRAL[id]) return IA_CENTRAL[id];
   const e = ((S.ia && S.ia.entidades) || []).find(x => x.id === id);
   return e ? e.nome : id === 'ai_task.simulada' ? 'IA simulada (teste)' : id.replace(/^[a-z_]+\./, '').replace(/_/g, ' ');
 }
@@ -11876,14 +11886,18 @@ const PROVEDORES_IA = [
   [/anthropic|claude/, () => `Claude: consumo e custo no ${site('https://platform.claude.com/usage', 'Claude Console')}; o saldo dos créditos, em ${site('https://platform.claude.com/settings/billing', 'Billing')}.`],
 ];
 function provedoresIA(u) {
-  const ents = (S.ia && S.ia.entidades) || [], aj = S.d.ajustes, de = id => { const e = ents.find(x => x.id === id); return e ? `${e.id} ${e.nome}` : (id || ''); };
+  const ents = ((S.ia && S.ia.entidades) || []).filter(e => !e.central), aj = S.d.ajustes;
+  const ids = [aj.ia_entidade, aj.ia_fotos, aj.ia_pesquisa, ...((u && u.recent) || []).map(c => c.entity)];
+  // 1.169.0: o Claude e o Gemini pelo CorrerIA usam a chave de lá: o consumo e o limite de cada app ficam no CorrerIA
+  const de = id => { if (IA_CENTRAL[id]) return ''; const e = ents.find(x => x.id === id); return e ? `${e.id} ${e.nome}` : (id || ''); };
   const acha = t => PROVEDORES_IA.filter(([re]) => re.test(String(t).toLowerCase()));
-  let achados = acha([aj.ia_entidade, aj.ia_fotos, aj.ia_pesquisa, ...((u && u.recent) || []).map(c => c.entity)].map(de).join(' '));
+  let achados = acha(ids.map(de).join(' '));
   if (!achados.length) {  // na padrão do Home Assistant: o provedor das IAs de lá, se for um só
     const todos = new Set(ents.flatMap(e => acha(`${e.id} ${e.nome}`)));
     if (todos.size === 1) achados = [...todos];
   }
-  return achados.length ? achados.map(([, nota]) => `<p class="nota uso-nota">${nota()}</p>`).join('') : '<p class="nota uso-nota">O consumo exato fica no painel do provedor da IA.</p>';
+  const central = ids.some(id => IA_CENTRAL[id]) ? '<p class="nota uso-nota">Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.</p>' : '';
+  return central + (achados.length ? achados.map(([, nota]) => `<p class="nota uso-nota">${nota()}</p>`).join('') : central ? '' : '<p class="nota uso-nota">O consumo exato fica no painel do provedor da IA.</p>');
 }
 function cardUsoIA() {
   const u = S.uso;
@@ -11908,7 +11922,7 @@ function cardUsoIA() {
     const recentes = (u.recent || []).map(c => {
       const res = USO_RES[c.result] ?? c.result;
       return `<li><b>${esc(USO_TIPO[c.kind] || c.kind)}</b><span>${esc(nomeIA(c.entity))}</span>${res ? `<span class="r-erro">${esc(res)}</span>` : ''}
-        <span class="t">${esc(String(c.seconds).replace('.', ','))} s · ≈ ${milTokens(c.tokens)} tokens${c.images ? ` · ${plural(c.images, 'anexo', 'anexos')}` : ''} · ${esc(quandoCurto(c.at))}</span>${c.error ? `<span class="uso-motivo">${esc(c.error)}</span>` : ''}</li>`;
+        <span class="t">${esc(String(c.seconds).replace('.', ','))} s · ≈ ${milTokens(c.tokens)} tokens${c.images ? ` · ${plural(c.images, 'anexo', 'anexos')}` : ''}${c.custo_usd > 0 ? ` · ${usd(c.custo_usd)}` : ''} · ${esc(quandoCurto(c.at))}</span>${c.error ? `<span class="uso-motivo">${esc(c.error)}</span>` : ''}</li>`;
     }).join('');
     corpo = `<div class="uso-tiles">${tile('Hoje', u.today)}${tile('7 dias', u.week)}${tile('Este mês', u.month)}</div>
       <div class="uso-chart" role="group" aria-label="Chamadas de IA nos últimos 7 dias">${barras}</div>
@@ -13518,6 +13532,7 @@ document.addEventListener('click', ev => {
         if (k === 'dicas') carregarDicas();
         if (k === 'oportunidades') { S.oport = undefined; S.promos = undefined; render(); }
         if (k === 'email' || k === 'correria') { S.emails = undefined; carregarEmails(k === 'email'); }
+        if (k === 'correria') { S.ia = null; render(); }  // 1.169.0: o Claude e o Gemini do CorrerIA vêm e vão nas caixas das IAs
         // ligou o aviso sem ninguém escolhido: começa com quem está usando o app
         const para = { dicas_aviso: 'dicas_para', email_aviso: 'email_para', op_aviso: 'op_para', en_aviso: 'en_para', ben_auto: 'ben_para' }[k];
         if (para && nv && !(S.d.ajustes[para] || []).length) carregarPessoasAviso().then(r => {

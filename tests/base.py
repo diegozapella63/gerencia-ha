@@ -1,5 +1,7 @@
 """Ajuda dos testes: o caminho do app e dados de exemplo (nada real)."""
+import atexit
 import os
+import shutil
 import signal
 import sys
 import tempfile
@@ -12,9 +14,43 @@ if APP not in sys.path:
 INDICES = {"cdi": 13.65, "selic": 13.75, "ipca": 4.5, "tr": 0.1}
 
 
+_TEMPS = []  # as pastas de pasta_temp(), apagadas no fim do processo
+_SERVIDORES = []  # os Servidor de pé: parados antes (no Windows, um arquivo aberto não sai)
+
+
 def pasta_temp():
-    """Uma pasta temporária, apagada no fim do processo."""
-    return tempfile.mkdtemp(prefix="gerencia-teste-")
+    """Uma pasta temporária, apagada no fim do processo, mesmo com falha (1.169.0: antes ficavam na pasta Temp)."""
+    p = tempfile.mkdtemp(prefix="gerencia-teste-")
+    _TEMPS.append(p)
+    return p
+
+
+def iniciar_playwright():
+    """sync_playwright().start() com a pasta temporária do Playwright e do Chromium (o perfil, os artifacts) numa
+    pasta_temp: some no fim do processo mesmo se o navegador não fechar direito (1.169.0: antes ficavam na pasta Temp)."""
+    from playwright.sync_api import sync_playwright
+    pasta = pasta_temp()
+    antes = {k: os.environ.get(k) for k in ("TMP", "TEMP", "TMPDIR")}
+    os.environ.update({k: pasta for k in antes})
+    try:
+        return sync_playwright().start()  # o driver leva o ambiente de agora; o Python continua com a pasta de antes
+    finally:
+        for k, v in antes.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+@atexit.register
+def _apagar_temps():
+    for s in _SERVIDORES:
+        if s.proc.poll() is None:
+            s.parar()
+        elif not s.log.closed:
+            s.log.close()
+    for p in _TEMPS:
+        shutil.rmtree(p, ignore_errors=True)
 
 
 import json
@@ -260,6 +296,7 @@ class Servidor:
         # no Windows, o terminate não dá ao filho a chance de gravar: com a medida, ele ganha um grupo e o Ctrl+Break (SIGBREAK)
         grupo = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) if os.environ.get("GERENCIA_COBERTURA") else 0
         self.proc = subprocess.Popen(cmd, env=e, stdout=self.log, stderr=subprocess.STDOUT, cwd=APP, creationflags=grupo)
+        _SERVIDORES.append(self)
         self.url = f"http://127.0.0.1:{self.porta}"
         for _ in range(100):
             try:

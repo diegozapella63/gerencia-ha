@@ -14,7 +14,7 @@ import os
 import unittest
 from datetime import date
 
-from tests.base import RAIZ, INDICES
+from tests.base import RAIZ, INDICES, iniciar_playwright
 
 try:
     from playwright.sync_api import sync_playwright
@@ -187,7 +187,7 @@ class Tela(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.pw = sync_playwright().start()
+        cls.pw = iniciar_playwright()
         cls.b = cls.pw.chromium.launch()
         cls.ctx = cls.b.new_context(timezone_id="America/Sao_Paulo", locale="pt-BR", viewport={"width": cls.LARGURA, "height": cls.ALTURA})
         cls.ctx.set_default_timeout(8000)  # um clique ou uma leitura que não acha o que procura desiste em 8 s, não nos 30 s do Playwright

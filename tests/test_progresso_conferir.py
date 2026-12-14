@@ -2,10 +2,9 @@
 app está verificando e o que falta para acabar?"): enquanto confere, as promoções, as oportunidades e as dicas dizem a da vez
 e quantas faltam ({atual, feitos, total}); acabou, o progresso some. Casa inventada: nenhum dado do dono."""
 import os
-import tempfile
 import unittest
 
-from tests.base import casa_que_ja_usava, importar_servidor
+from tests.base import casa_que_ja_usava, importar_servidor, pasta_temp
 from tests.test_avisos import Trocar
 
 S = importar_servidor()
@@ -15,7 +14,7 @@ import promocoes as P  # noqa: E402
 class TestPromocoes(unittest.TestCase):
     def setUp(self):
         casa_que_ja_usava(S.DATA_DIR)
-        arq = os.path.join(tempfile.mkdtemp(), "promocoes.json")
+        arq = os.path.join(pasta_temp(), "promocoes.json")
         self.vistos = []
 
         def le(s, d, velho=None):
@@ -44,7 +43,7 @@ class TestPromocoes(unittest.TestCase):
 class TestOportunidades(unittest.TestCase):
     def setUp(self):
         casa_que_ja_usava(S.DATA_DIR)
-        arq = os.path.join(tempfile.mkdtemp(), "oportunidades.json")
+        arq = os.path.join(pasta_temp(), "oportunidades.json")
         self.vistos = []
         guarda = lambda: self.vistos.append(dict(S._oport_prog))  # noqa: E731
 
@@ -87,7 +86,7 @@ class TestDicas(unittest.TestCase):
             self.vistos.append(dict(S._dicas_prog))
             self.estado = S.dicas_estado(S.ler(), disparar=False)
             return {"status": "ok", "planos": [], "conferido": S.agora_iso()}
-        Trocar(self, DICAS_ARQ=os.path.join(tempfile.mkdtemp(), "dicas.json"), conferir_fonte=fonte,
+        Trocar(self, DICAS_ARQ=os.path.join(pasta_temp(), "dicas.json"), conferir_fonte=fonte,
                assinaturas_do_usuario=lambda d: [{"servico": k, "freq_anual": False, "valor": 20.0, "chave": k, "descricao": k.title()} for k in ("deezer", "spotify")])
 
     def test_cada_assinatura(self):

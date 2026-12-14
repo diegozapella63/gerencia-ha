@@ -15,6 +15,7 @@ Dados sempre inventados (Ana, Beto, Carla, Banco Azul, Banco Verde).
 import json
 import unittest
 
+from tests.base import iniciar_playwright
 from tests.tela_base import Tela, base, BANCOS, INDEX, sync_playwright
 
 PRONTO = "window.GERENCIA_TESTE && window.GERENCIA_TESTE.S && window.GERENCIA_TESTE.S.d"
@@ -149,7 +150,7 @@ _NAV = {}
 
 def setUpModule():
     if sync_playwright:
-        _NAV["pw"] = sync_playwright().start()
+        _NAV["pw"] = iniciar_playwright()
         _NAV["b"] = _NAV["pw"].chromium.launch(args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
                                                       "--autoplay-policy=no-user-gesture-required"])
 

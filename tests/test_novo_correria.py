@@ -197,5 +197,29 @@ class TestTiposDaTela(unittest.TestCase):
         self.assertEqual(re.findall(r"^  ([a-z_]+): \[", bloco, re.M), [n["tipo"] for n in S.NOVOS] + [S.NOVO_HORAS["tipo"]])
 
 
+class TestPublicarOEstadoDeAgora(unittest.TestCase):
+    """1.169.0 (o GitHub: «correria.json não existe» logo depois de ligar): a rotina lia o estado, demorava e gravava o
+    arquivo com o de antes por cima do que o Salvar tinha acabado de gravar; quem publica lê o que está gravado na hora."""
+
+    def gravar(self, **aj):
+        d = S.vazio()
+        d["ajustes"].update(aj)
+        S.salvar(d, versao=False)
+        return S.ler()
+
+    def test_a_rotina_com_o_estado_de_antes_nao_apaga_o_arquivo(self):
+        self.addCleanup(lambda: (self.gravar(), S.publicar_correria(), S.publicar_integracao()))
+        velho = self.gravar(correria=False, integracao=False)
+        S.publicar_correria(velho)
+        S.publicar_integracao(velho)
+        self.assertFalse(os.path.exists(S.CORRERIA.arq_share))
+        novo = self.gravar(correria=True, integracao=True)  # o Salvar da tela, enquanto a rotina ainda está com o de antes
+        S.publicar_correria(novo)
+        S.publicar_correria(velho)  # a rotina, que tinha lido antes do Salvar
+        S.publicar_integracao(velho)
+        self.assertTrue(os.path.isfile(S.CORRERIA.arq_share), "o correria.json fica")
+        self.assertTrue(os.path.isfile(S.CONEXAO.arq_share), "o integracao.json também")
+
+
 if __name__ == "__main__":
     unittest.main()

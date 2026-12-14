@@ -404,17 +404,18 @@ class TestIaDeVerdade(unittest.TestCase):
             S.salvar(d, versao=False)
 
     def ia(self, *respostas):
-        """ia_chamar falso: guarda o pedido (e os arquivos que estavam na pasta) e devolve as respostas na ordem."""
+        """A IA falsa (o _ia_pedir, por baixo do ia_chamar de verdade, que põe os anexos na pasta media e apaga depois):
+        guarda o pedido (e os arquivos que estavam na pasta) e devolve as respostas na ordem."""
         fila = list(respostas)
 
-        def chamar(tipo, payload, n, timeout=None):
+        def chamar(tipo, payload, n, timeout=None, arquivos=()):
             pasta = os.path.join(self.media, S.IA_TMP_REL)
             self.pedidos.append((tipo, payload, n, sorted(os.listdir(pasta)) if os.path.isdir(pasta) else []))
             r = fila.pop(0)
             if isinstance(r, Exception):
                 raise r
             return {"service_response": {"data": r}}
-        Trocar(self, ia_chamar=chamar)
+        Trocar(self, _ia_pedir=chamar)
 
     def test_print_vai_pela_pasta_media_e_e_apagado(self):
         self.ia({"beneficios": [{"nome": "Sala VIP", "tipo": "contagem", "total": 4, "renova": "ano", "trecho": "4 acessos"}]})

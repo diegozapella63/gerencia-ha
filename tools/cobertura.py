@@ -3,8 +3,10 @@ Uso: python3 tools/cobertura.py [--faltando arquivo.py | --faltando app.js]
 Conta também o server.py que os testes HTTP sobem em outro processo (tests/base.py: Servidor), pela variável
 GERENCIA_COBERTURA: cada processo grava as linhas que percorreu numa pasta, e a conta junta tudo.
 A tela (gerencia/app/www/app.js) é medida nos testes da tela pelo Profiler do Chromium (tests/tela_base.py)."""
+import atexit
 import json
 import os
+import shutil
 import signal
 import sys
 import tempfile
@@ -63,6 +65,7 @@ if "--filho" in sys.argv:
 
 sys.path.insert(0, RAIZ)
 pasta = tempfile.mkdtemp(prefix="cobertura-")
+atexit.register(shutil.rmtree, pasta, True)  # 1.169.0: nada fica na pasta Temp
 os.environ["GERENCIA_COBERTURA"] = pasta
 threading.settrace(rastro)
 sys.settrace(rastro)

@@ -830,7 +830,7 @@ class TestLimiteDaResposta(ComServidor):
     def ler(self, respostas):
         pedidos = []
 
-        def ia(tipo, payload, imagens=0, timeout=180):
+        def ia(tipo, payload, imagens=0, timeout=180, arquivos=()):
             pedidos.append(payload["instructions"])
             r = respostas.pop(0)
             if isinstance(r, Exception):

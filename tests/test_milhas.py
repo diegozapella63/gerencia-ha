@@ -134,13 +134,13 @@ class TestIaDeVerdade(unittest.TestCase):
     def ia(self, *respostas):
         fila = list(respostas)
 
-        def chamar(tipo, payload, n, timeout=None):
+        def chamar(tipo, payload, n, timeout=None, arquivos=()):  # o _ia_pedir: o ia_chamar de verdade põe os anexos
             self.pedidos.append((tipo, payload, n))
             r = fila.pop(0)
             if isinstance(r, Exception):
                 raise r
             return {"service_response": {"data": r}}
-        Trocar(self, ia_chamar=chamar)
+        Trocar(self, _ia_pedir=chamar)
 
     def test_texto_e_pdf(self):
         self.ia({"saldo": 12300, "nivel": "Prata"})

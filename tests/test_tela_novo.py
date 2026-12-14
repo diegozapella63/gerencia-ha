@@ -14,7 +14,7 @@ import json
 import os
 import unittest
 
-from tests.base import Servidor
+from tests.base import Servidor, iniciar_playwright
 from tests.tela_base import sync_playwright
 
 MOLDURA = """<!doctype html><html><head><meta charset="utf-8"><title>Moldura</title></head><body style="margin:0">
@@ -48,7 +48,7 @@ class TestJanelaDoCorreria(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.s = Servidor()
-        cls.pw = sync_playwright().start()
+        cls.pw = iniciar_playwright()
         cls.b = cls.pw.chromium.launch()
         cls.ctx = cls.b.new_context(timezone_id="America/Sao_Paulo", locale="pt-BR", viewport={"width": 390, "height": 700})
         cls.ctx.set_default_timeout(8000)

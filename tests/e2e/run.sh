@@ -17,7 +17,10 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 TESOURO_CSV="file://$HERE/fixtures/tesouro-investir.csv"
 command -v cygpath >/dev/null 2>&1 && TESOURO_CSV="file:///$(cygpath -m "$HERE")/fixtures/tesouro-investir.csv"
 export E2E_INVENTARIA="${E2E_INVENTARIA:-$(dirname "$ROOT")/inventario-ha}"
-export E2E_TMP="${E2E_TMP:-$(mktemp -d)}"
+# 1.169.0: a pasta do mktemp sai no fim quando tudo passa (com falha, fica, pelas capturas); a que vem de fora (o GitHub) fica
+criada=0
+if [ -z "${E2E_TMP:-}" ]; then E2E_TMP="$(mktemp -d)"; criada=1; fi
+export E2E_TMP
 export TZ="${TZ:-America/Sao_Paulo}"
 mkdir -p "$E2E_TMP/shots" "$E2E_TMP/logs"
 cp "$HERE"/fixtures/*.jpg "$HERE"/fixtures/*.pdf "$E2E_TMP/"
@@ -56,8 +59,11 @@ for t in "${names[@]}"; do
     GERENCIA_BRASILAPI="http://127.0.0.1:9/brasilapi" GERENCIA_INVENTARIO="$D/share/inventario/integracao.json" exec python3 server.py > "$D/server.log" 2>&1) &
   PIDS+=($!)
   esperar http://127.0.0.1:8099/api/rev || echo "   (o GerencIA demorou para subir)"
-  (cd "$E2E_TMP" && timeout 400 python3 -u "$f" "$E2E_TMP") > "$E2E_TMP/logs/$t.txt" 2>&1
+  # a pasta temporária do navegador (o perfil do Chromium, os artifacts do Playwright) dentro da do teste, apagada em seguida
+  mkdir -p "$D/tmp"
+  (cd "$E2E_TMP" && TMP="$D/tmp" TEMP="$D/tmp" TMPDIR="$D/tmp" timeout 400 python3 -u "$f" "$E2E_TMP") > "$E2E_TMP/logs/$t.txt" 2>&1
   code=$?
+  rm -rf "$D/tmp"
   erros=$(grep -h "^ERROS " "$E2E_TMP/logs/$t.txt" | grep -v "^ERROS \[\]$")
   if [ $code -ne 0 ] || grep -q "Traceback\|^FALHOU" "$E2E_TMP/logs/$t.txt" || [ -n "$erros" ]; then
     echo "XX $t"; (grep -h "Error\|^ERROS \[.\|^FALHOU" "$E2E_TMP/logs/$t.txt" | head -5 | sed 's/^/     /')
@@ -68,5 +74,11 @@ for t in "${names[@]}"; do
 done
 parar
 echo
+if [ $fail -eq 0 ]; then
+  echo "$pass ok, $fail com falha, $skip pulados"
+  [ $criada = 1 ] && rm -rf "$E2E_TMP"
+  exit 0
+fi
 echo "$pass ok, $fail com falha, $skip pulados · capturas e saídas em $E2E_TMP"
-[ $fail -eq 0 ] || { echo "Falharam: ${bad[*]}"; exit 1; }
+echo "Falharam: ${bad[*]}"
+exit 1

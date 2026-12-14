@@ -17,7 +17,7 @@ ainda não tem. Dados sempre inventados (Ana, Beto, Carla, Banco Azul...).
 import os
 import unittest
 
-from tests.base import RAIZ
+from tests.base import RAIZ, iniciar_playwright
 from tests.tela_base import Tela, base, BANCOS, INDEX, sync_playwright
 
 JPG = os.path.join(RAIZ, "tests", "e2e", "fixtures", "print.jpg")
@@ -138,7 +138,7 @@ _NAV = {}
 
 def setUpModule():
     if sync_playwright:
-        _NAV["pw"] = sync_playwright().start()
+        _NAV["pw"] = iniciar_playwright()
         _NAV["b"] = _NAV["pw"].chromium.launch()
 
 
@@ -1368,6 +1368,54 @@ class TestCardsDaIAEmMais(TelaIA):
         self.js("(T.S.ia.entidades = T.S.ia.entidades.slice(0, 1), T.render(), true)")
         self.assertEqual(len(self.textos("#uso-ia .uso-nota")), 1)
         self.assertIn("Google AI Studio", self.texto("#uso-ia .uso-nota"))
+
+    def test_claude_e_gemini_pelo_correria_nas_caixas_e_no_uso(self):
+        """1.169.0: com o CorrerIA ligado, o Claude e o Gemini de lá nas caixas de conversar e de fotos (não na de pesquisar:
+        pelo CorrerIA, a IA não busca na web); a escolhida que saiu fica «(não encontrada)», com o motivo no cartão; no Uso
+        da IA, «Claude pelo CorrerIA», o custo e onde ver o consumo."""
+        self.abrir(base(bancos=BANCOS, ajustes={"correria": True}))
+        self.integracoes()
+        ias = ("[{ id: 'ai_task.ia_azul', nome: 'IA Azul', imagens: true }, { id: 'correria.claude', nome: 'Claude (pelo CorrerIA)', imagens: true, central: true },"
+               " { id: 'correria.gemini', nome: 'Gemini (pelo CorrerIA)', imagens: true, central: true }]")
+        self.js(f"(T.S.ia = {{ pronta: true, selecionada: '', entidades: {ias} }}, T.render(), true)")
+        self.assertEqual(self.textos("#ia-ent option"), ["Padrão do Home Assistant", "IA Azul", "Claude (pelo CorrerIA)", "Gemini (pelo CorrerIA)"])
+        self.assertEqual(self.textos("#ia-fotos option"), ["Igual à de conversar", "IA Azul", "Claude (pelo CorrerIA)", "Gemini (pelo CorrerIA)"])
+        self.assertEqual(self.textos("#ia-pesquisa option"), ["Igual à de conversar", "IA Azul"])
+        self.pg.select_option("#ia-ent", "correria.claude")
+        self.esperar()
+        self.assertEqual(self.dados()["ajustes"]["ia_entidade"], "correria.claude")
+        # o Claude saiu do CorrerIA (ou a opção foi desligada): a caixa mostra a escolhida, «(não encontrada)», e o cartão diz
+        msg = "O Claude pelo CorrerIA não está mais disponível: confira a opção CorrerIA em Integrações e Chaves para os apps no CorrerIA."
+        self.js("(T.S.ia = { pronta: false, motivo: a, selecionada: 'correria.claude', entidades: [{ id: 'ai_task.ia_azul', nome: 'IA Azul', imagens: true }] }, T.render(), true)", msg)
+        self.assertEqual(self.textos("#ia-ent option"), ["Padrão do Home Assistant", "IA Azul", "Claude pelo CorrerIA (não encontrada)"])
+        self.assertEqual(self.js("document.querySelector('#ia-ent').value"), "correria.claude", "nunca outra no lugar")
+        self.assertEqual(self.js("T.nomeIA('ai_task.que_saiu')"), "que saiu")  # o motivo no cartão: no visual central_e2e (a prévia diz outra coisa)
+        # o Uso da IA: o nome, o custo da chamada e a nota do CorrerIA (sem as do Claude Console e do Google AI Studio)
+        uso = {"today": {"calls": 2, "errors": 0, "quota": 0, "tokens": 1500}, "week": {"calls": 2, "kinds": {"ler": 2}}, "month": {"calls": 2},
+               "days": [{"day": "2026-11-02", "calls": 2}],
+               "recent": [{"at": "2026-11-02T09:00:00-03:00", "kind": "ler", "entity": "correria.claude", "result": "ok", "seconds": 3.1, "tokens": 1500, "images": 1, "custo_usd": 0.0042},
+                          {"at": "2026-11-02T08:00:00-03:00", "kind": "chat", "entity": "correria.gemini", "result": "ok", "seconds": 1, "tokens": 900, "custo_usd": 0.25}]}
+        self.js("(T.S.uso = a, T.S.usoEm = Date.now(), T.render(), true)", uso)
+        self.clicar("#uso-ia .uso-ult summary")
+        ult = [_limpo(x) for x in self.textos("#uso-ia .uso-ult ul li")]
+        self.assertIn("Claude pelo CorrerIA", ult[0])
+        self.assertIn("1 anexo · US$ 0,0042 ·", ult[0])
+        self.assertIn("Gemini pelo CorrerIA", ult[1])
+        self.assertIn("· US$ 0,25 ·", ult[1])
+        self.assertEqual(self.textos("#uso-ia .uso-nota"), ["Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps."])
+        self.js("(T.S.d.ajustes.ia_entidade = 'ai_task.google_ai_task', T.render(), true)")
+        self.assertEqual(len(self.textos("#uso-ia .uso-nota")), 2, "com uma do Home Assistant também, a nota dela")
+        self.assertFalse(self.js("document.documentElement.scrollWidth > innerWidth"), "nada sai da tela")
+
+    def test_ligar_o_correria_le_a_ia_de_novo(self):
+        """1.169.0: ligar ou desligar o CorrerIA busca as IAs de novo (o Claude e o Gemini de lá vêm e vão)."""
+        self.abrir(base(bancos=BANCOS))
+        self.integracoes()
+        self.js("(T.S.ia = { pronta: true, selecionada: '', entidades: [] }, true)")
+        self.clicar('#correria [data-a="ajuste"][data-k="correria"]')
+        self.esperar()
+        self.assertTrue(self.dados()["ajustes"]["correria"])
+        self.assertIsNone(self.js("T.S.ia"), "a IA é lida de novo")
 
     def test_o_tesouro_direto_abre_num_toque(self):
         """1.82.0: onde a tela fala de um site, o nome abre o site."""

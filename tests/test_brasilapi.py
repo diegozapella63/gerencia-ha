@@ -4,12 +4,11 @@ extrato ou num PIX»): o brasilapi.py (feriados por ano e bancos guardados em /d
 server.py faz com eles e as ferramentas do CorrerIA. A BrasilAPI é de mentira; os bancos cadastrados, inventados."""
 import json
 import os
-import tempfile
 import unittest
 from datetime import date, datetime, timedelta
 from unittest import mock
 
-from tests.base import Servidor, ServidorFalso, importar_servidor, porta_fechada
+from tests.base import Servidor, ServidorFalso, importar_servidor, pasta_temp, porta_fechada
 S = importar_servidor()
 import brasilapi as B  # noqa: E402
 import calc  # noqa: E402
@@ -38,7 +37,7 @@ class Base(unittest.TestCase):
             return rota
         self.api = ServidorFalso({"/feriados/v1/2026": fer(2026), "/feriados/v1/2027": fer(2027),
                                   "/banks/v1": lambda h, c: (500, {}) if self.fora else (200, BANCOS)})
-        self.dir = tempfile.mkdtemp()
+        self.dir = pasta_temp()
         self.fer_arq, self.ban_arq = os.path.join(self.dir, "feriados.json"), os.path.join(self.dir, "bancos_br.json")
         self.lista, self.feriados = B.LISTA, calc.FERIADOS
 

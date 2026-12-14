@@ -2,11 +2,10 @@
 import json
 import os
 import shutil
-import tempfile
 import unittest
 from unittest import mock
 
-from tests.base import importar_servidor
+from tests.base import importar_servidor, pasta_temp
 
 S = importar_servidor()
 M = S.memoria_ia
@@ -14,7 +13,7 @@ M = S.memoria_ia
 
 class TestMemoria(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = pasta_temp()
         self.addCleanup(shutil.rmtree, self.dir, True)
         self.arq = os.path.join(self.dir, "familia", "memoria_ia.json")
         M._GUARDADO.clear()

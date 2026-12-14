@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.169.0
+
+- Em **Mais › Configurações › Integrações › IA**, as caixas **Para conversar** e **Para ler fotos e PDFs** ganham **Claude (pelo CorrerIA)** e **Gemini (pelo CorrerIA)**, ao lado das IAs do Home Assistant, quando o **CorrerIA** está ligado aqui e tem a chave deles. A chave fica só no CorrerIA.
+- Escolhido um deles, tudo o que usa IA vai por ele: o Ler com IA, o Ler recibo, o Falar, a Conversa, as dicas, os benefícios, as ofertas e as faturas que chegam por e-mail (até 5 arquivos de cada vez). A caixa **Para pesquisar na internet** continua só com as do Home Assistant: pelo CorrerIA, a IA não busca na web.
+- Se a IA escolhida sair do CorrerIA, ou o CorrerIA for desligado aqui, o cartão diz, a caixa mostra **(não encontrada)** e o app fica sem IA até você escolher outra: nunca troca de IA sozinho. O limite do dia, a recusa e a falta de resposta do CorrerIA aparecem em frases curtas.
+- No **Uso da IA**, essas chamadas aparecem como **Claude pelo CorrerIA** e **Gemini pelo CorrerIA**, com os tokens e o custo de cada uma.
+- O arquivo do CorrerIA não some mais logo depois de ligar: a rotina de fundo podia regravá-lo com o estado de antes.
+- Testes: as pastas temporárias, os perfis do navegador e a pasta dos visuais (quando tudo passa) são apagados no fim.
+
 ## 1.168.0
 
 - **Saldo em caixa** com o sinal, nos Gráficos e no Caixa › Fluxo: o app soma o que está lançado e os fixos, dia a dia até o fim do mês (o que venceu e não foi pago conta hoje). Se o saldo fica negativo em algum dia, a frase diz **O caixa fica negativo em 20/12**, em vermelho; senão, **O caixa fecha o mês positivo**, em verde. Antes o cartão era sempre verde.

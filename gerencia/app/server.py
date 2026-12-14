@@ -50,8 +50,9 @@ import promocoes  # noqa: E402
 import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
+import central_ia  # noqa: E402
 
-VERSAO = "1.168.0"
+VERSAO = "1.169.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -2159,8 +2160,13 @@ def e_cota(msg):
     return "429" in t or "quota" in t or "resource_exhausted" in t or "rate limit" in t
 
 
-def registrar_uso(tipo, entidade, chars_in, chars_out, imagens, segundos, resultado, erro=""):
+def registrar_uso(tipo, entidade, chars_in, chars_out, imagens, segundos, resultado, erro="", uso=None):
+    """uso (1.169.0, o Claude e o Gemini pelo CorrerIA): {entrada, saida, custo_usd}, os tokens de verdade e o custo
+    estimado lá; sem ele, os tokens são estimados pelo tamanho do texto."""
     tokens = round((chars_in + chars_out) / 4)  # estimativa: uns 4 caracteres por token, só o texto
+    custo = 0
+    if uso:
+        tokens, custo = int(uso.get("entrada") or 0) + int(uso.get("saida") or 0), float(uso.get("custo_usd") or 0)
     dia = uso_dia()
     with USO_TRAVA:
         try:
@@ -2173,6 +2179,8 @@ def registrar_uso(tipo, entidade, chars_in, chars_out, imagens, segundos, result
         for k, v in (("calls", 1), ("tokens", tokens), ("images", imagens), ("seconds", round(segundos, 1)),
                      ("errors", 0 if resultado in ("ok", "cota") else 1), ("quota", 1 if resultado == "cota" else 0)):
             dd[k] = round(dd.get(k, 0) + v, 1)
+        if custo:
+            dd["custo_usd"] = round(dd.get("custo_usd", 0) + custo, 6)
         nome = entidade or "padrão do Home Assistant"
         for grupo, chave in (("kinds", tipo), ("entities", nome)):
             g = dd.setdefault(grupo, {})
@@ -2182,6 +2190,8 @@ def registrar_uso(tipo, entidade, chars_in, chars_out, imagens, segundos, result
         rec = u.setdefault("recent", [])
         rec.insert(0, {"at": agora_iso(), "kind": tipo, "entity": nome, "result": resultado,
                        "seconds": round(segundos, 1), "tokens": tokens, "images": imagens})
+        if custo:
+            rec[0]["custo_usd"] = round(custo, 6)
         if resultado != "ok" and erro:
             rec[0]["error"] = re.sub(r"\s+", " ", str(erro)).strip()[:300]  # o motivo, para a tela mostrar
         del rec[40:]
@@ -2202,11 +2212,12 @@ def resumo_uso():
     semana = [uso_dia(time.time() - i * 86400) for i in range(6, -1, -1)]
 
     def total(chaves):
-        t = {"calls": 0, "errors": 0, "quota": 0, "tokens": 0, "images": 0, "seconds": 0, "kinds": {}, "entities": {}}
+        t = {"calls": 0, "errors": 0, "quota": 0, "tokens": 0, "images": 0, "seconds": 0, "custo_usd": 0, "kinds": {}, "entities": {}}
         for k in chaves:
             dd = dias.get(k) or {}
             for c in ("calls", "errors", "quota", "tokens", "images", "seconds"):
                 t[c] = round(t[c] + (dd.get(c) or 0), 1)
+            t["custo_usd"] = round(t["custo_usd"] + (dd.get("custo_usd") or 0), 6)
             for grupo in ("kinds", "entities"):
                 for nome, n in (dd.get(grupo) or {}).items():
                     t[grupo][nome] = t[grupo].get(nome, 0) + n
@@ -2284,20 +2295,84 @@ def memoria_mudar(c, quem=""):
     return memoria_estado()
 
 
-def ia_chamar(tipo, payload, imagens=0, timeout=180):
-    """Chama a ação ai_task.generate_data e registra a chamada no uso da IA."""
-    t0, resultado, saida, erro = time.time(), "ok", 0, ""
+class ErroCentral(ErroHA):
+    """1.169.0: o erro da central do CorrerIA (o Claude e o Gemini de lá), já com o texto para a pessoa; codigo: o do
+    central_ia.Erro (gone, cota, central_negou, central_recusou, central_fora, formato, invalid_format)."""
+
+    def __init__(self, msg, codigo=""):
+        super().__init__(msg)
+        self.codigo = codigo
+
+
+# 1.169.0 (o dono: «tem que ter como configurar os dois [Claude e Gemini] e em todos os apps… lá nas caixas de seleção das
+# IAs»; «só no correria»): share/correria/central.json, gravado pelo CorrerIA; as chaves ficam só lá (central_ia.py)
+CENTRAL_ARQ = central_ia.arquivo(SHARE_DIR)
+
+
+def ia_centrais(d=None):
+    """O Claude e o Gemini do CorrerIA para as caixas de seleção das IAs: só com a opção CorrerIA ligada aqui e o que o
+    central.json lista."""
+    return central_ia.opcoes(CENTRAL_ARQ) if correria_ligada(d) else []
+
+
+def _anexos_media(arquivos, tmps):
+    """Os arquivos [(bytes, mime)] na pasta media do Home Assistant, para a tarefa de IA ler (tmps: os caminhos, para
+    apagar depois): os attachments do ai_task.generate_data."""
+    pasta = os.path.join(MEDIA_ROOT, IA_TMP_REL)
+    if not os.path.isdir(MEDIA_ROOT):
+        raise ValueError("A pasta media do Home Assistant não está disponível para o app.")
+    os.makedirs(pasta, exist_ok=True)
+    saida = []
+    for b, m in arquivos:
+        nome_tmp = f"{secrets.token_hex(8)}.{EXT_ANEXO[m]}"
+        tmps.append(os.path.join(pasta, nome_tmp))
+        with open(tmps[-1], "wb") as f:
+            f.write(b)
+        saida.append({"media_content_id": f"media-source://media_source/local/{IA_TMP_REL}/{nome_tmp}", "media_content_type": m})
+    return saida
+
+
+def ia_chamar(tipo, payload, imagens=0, timeout=180, arquivos=()):
+    """O caminho único da IA (1.169.0): toda chamada passa por aqui (a leitura de faturas, prints, fotos e PDFs, as
+    dicas, a Conversa, as faturas por e-mail). A tarefa de IA do Home Assistant (ai_task.generate_data; os arquivos
+    [(bytes, mime)] vão pela pasta media e são apagados depois) ou, com correria.claude e correria.gemini, a central do
+    CorrerIA (os arquivos em base64). Nunca outra IA no lugar da escolhida. Devolve {"service_response": {"data": ...}}."""
+    tmps = []
+    try:
+        if arquivos and not central_ia.eh_central(payload.get("entity_id")):
+            payload = dict(payload, attachments=_anexos_media(arquivos, tmps))
+        return _ia_pedir(tipo, payload, imagens, timeout, arquivos)
+    finally:
+        for tmp in tmps:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+
+
+def _ia_pedir(tipo, payload, imagens, timeout, arquivos):
+    """Um pedido à IA, registrado no Uso da IA (pelo CorrerIA, com os tokens de verdade e o custo)."""
+    t0, resultado, saida, erro, uso = time.time(), "ok", 0, "", None
     if payload.get("instructions") and IA_SO_MATERIAL not in payload["instructions"]:
         lemb = lembrancas_da_casa()  # as lembranças da casa (a Memória da IA do CorrerIA), na frente
         payload = dict(payload, instructions=(lemb + "\n\n" if lemb else "") + payload["instructions"] + "\n\n" + IA_SO_MATERIAL)
+    ent = payload.get("entity_id", "")
     try:
-        res = ha_request("POST", "/services/ai_task/generate_data?return_response", payload, timeout=timeout)
+        if central_ia.eh_central(ent):
+            r = central_ia.gerar(CENTRAL_ARQ if correria_ligada() else None, ent, CORRERIA.chave(), "gerencia", payload,
+                                 arquivos, timeout=timeout, log=log)
+            res, uso = {"service_response": {"data": r["data"]}}, r["uso"]
+        else:
+            res = ha_request("POST", "/services/ai_task/generate_data?return_response", payload, timeout=timeout)
         dados = ((res or {}).get("service_response") or {}).get("data")
         try:
             saida = len(dados if isinstance(dados, str) else json.dumps(dados, ensure_ascii=False))
         except (TypeError, ValueError):
             saida = 0
         return res
+    except central_ia.Erro as e:
+        resultado, erro = "cota" if e.codigo == "cota" else "erro", str(e)
+        raise ErroCentral(str(e), e.codigo) from None
     except Exception as e:
         resultado, erro = "cota" if e_cota(e) else "erro", str(e) or type(e).__name__
         if resultado == "erro" and isinstance(e, ErroHA) and ia_fora_do_ar(e):
@@ -2305,14 +2380,17 @@ def ia_chamar(tipo, payload, imagens=0, timeout=180):
         raise
     finally:
         try:
-            registrar_uso(tipo, payload.get("entity_id", ""), len(payload.get("instructions") or ""), saida, imagens, time.time() - t0, resultado, erro)
+            registrar_uso(tipo, ent, len(payload.get("instructions") or ""), saida, imagens, time.time() - t0, resultado, erro, uso=uso)
         except Exception as e:  # noqa: BLE001
             log("Uso da IA:", e)
 
 
-def ia_entidades():
+def ia_entidades(d=None):
+    """As tarefas de IA do Home Assistant e, com a opção CorrerIA ligada, o Claude e o Gemini do CorrerIA (no fim)."""
     if IA_MOCK:
-        return [{"id": "ai_task.simulada", "nome": "IA simulada (teste)", "imagens": True}]
+        return [{"id": "ai_task.simulada", "nome": "IA simulada (teste)", "imagens": True}] + ia_centrais(d)
+    if not TOKEN:  # fora do Home Assistant, só o CorrerIA
+        return ia_centrais(d)
     saida = []
     for st in ha_request("GET", "/states") or []:
         eid = st.get("entity_id", "")
@@ -2320,7 +2398,7 @@ def ia_entidades():
             at = st.get("attributes") or {}
             saida.append({"id": eid, "nome": at.get("friendly_name") or eid,
                           "imagens": bool(int(at.get("supported_features") or 0) & 2)})
-    return sorted(saida, key=lambda e: (not e["imagens"], e["nome"].lower()))
+    return sorted(saida, key=lambda e: (not e["imagens"], e["nome"].lower())) + ia_centrais(d)
 
 
 def ia_ent(d, uso="conversa"):
@@ -2341,21 +2419,27 @@ def ia_status(d):
     sel = ia_ent(d)
     if not ia_ligada(d):
         return {"pronta": False, "ligada": False, "motivo": "A IA está desligada.", "entidades": [], "selecionada": sel}
-    if not TOKEN and not IA_MOCK:
+    if not TOKEN and not IA_MOCK and not ia_centrais(d):
         return {"pronta": False, "motivo": "Fora do Home Assistant a leitura por IA não funciona.", "entidades": [], "selecionada": sel}
     try:
-        ents = ia_entidades()
+        ents = ia_entidades(d)
     except ErroHA as e:
-        return {"pronta": False, "motivo": str(e), "entidades": [], "selecionada": sel}
+        return {"pronta": False, "motivo": str(e), "entidades": ia_centrais(d), "selecionada": sel}
     if not ents:
         return {"pronta": False, "motivo": "Nenhuma IA configurada no Home Assistant (integração com tarefa de IA).",
                 "entidades": [], "selecionada": sel}
     # 1.76.0: pronta com as escolhidas (conversar, fotos e pesquisar) ainda no Home Assistant; nenhuma escolhida, com uma que lê fotos
     ids = {e["id"] for e in ents}
     escolhidas = [x for x in (sel, d["ajustes"].get("ia_fotos") or "", d["ajustes"].get("ia_pesquisa") or "") if x]
-    ok = all(x in ids for x in escolhidas) if escolhidas else any(e["imagens"] for e in ents)
-    return {"pronta": ok, "motivo": None if ok else "A IA escolhida não está mais no Home Assistant.",
-            "entidades": ents, "selecionada": sel}
+    # 1.169.0: sem escolher, vale a padrão do Home Assistant (o CorrerIA só quando escolhido)
+    ha = [e for e in ents if not e.get("central")]
+    ok = all(x in ids for x in escolhidas) if escolhidas else any(e["imagens"] for e in ha)
+    # o Claude ou o Gemini do CorrerIA que saiu (a chave saiu de lá, a opção CorrerIA desligada): diz qual, e a IA fica
+    # sem uso (nunca outra no lugar)
+    sumiu = next((x for x in escolhidas if x not in ids and central_ia.eh_central(x)), "")
+    motivo = None if ok else central_ia.saiu(sumiu) if sumiu else "A IA escolhida não está mais no Home Assistant." if escolhidas or ha \
+        else "Nenhuma IA configurada no Home Assistant (integração com tarefa de IA)."
+    return {"pronta": ok, "motivo": motivo, "entidades": ents, "selecionada": sel}
 
 
 IA_REGRAS = """Para cada investimento, devolva:
@@ -3385,28 +3469,7 @@ def ia_ler(corpo):
         e = ia_ent(d, "fotos" if com_anexo else "conversa")
         if e:
             payload["entity_id"] = e
-        tmps = []
-        try:
-            if com_anexo:
-                pasta = os.path.join(MEDIA_ROOT, IA_TMP_REL)
-                if not os.path.isdir(MEDIA_ROOT):
-                    raise ValueError("A pasta media do Home Assistant não está disponível para o app.")
-                os.makedirs(pasta, exist_ok=True)
-                payload["attachments"] = []
-                for b, m in arquivos:
-                    nome_tmp = f"{secrets.token_hex(8)}.{EXT_ANEXO[m]}"
-                    tmps.append(os.path.join(pasta, nome_tmp))
-                    with open(tmps[-1], "wb") as f:
-                        f.write(b)
-                    payload["attachments"].append({"media_content_id": f"media-source://media_source/local/{IA_TMP_REL}/{nome_tmp}",
-                                                   "media_content_type": m})
-            res = ia_chamar(tipo_uso, payload, len(arquivos) if com_anexo else 0, timeout=240)
-        finally:
-            for tmp in tmps:
-                try:
-                    os.unlink(tmp)
-                except OSError:
-                    pass
+        res = ia_chamar(tipo_uso, payload, len(arquivos) if com_anexo else 0, timeout=240, arquivos=arquivos if com_anexo else ())
         dados = ((res or {}).get("service_response") or {}).get("data")
         if dados is None:
             raise ValueError("A IA não devolveu resposta.")
@@ -3426,6 +3489,8 @@ def ia_ler(corpo):
             except ErroHA as e2:
                 raise ValueError(MSG_LIMITE if e_limite_saida(e2) else str(e2)) from None
     except ErroHA as e:
+        if isinstance(e, ErroCentral):  # 1.169.0: o Claude e o Gemini do CorrerIA leem PDF: o erro é outro, dito como veio
+            raise ValueError(str(e)) from None
         # IA que não aceita PDF: tenta de novo só com o texto tirado do arquivo
         extra = pdf_texto(bruto) if mime == "application/pdf" else ""
         if not extra:
@@ -3468,34 +3533,13 @@ def _anexos(corpo, maximo=4, varios_pdf=False):
 
 
 def ia_tarefa(d, tipo_uso, nome, instrucoes, arquivos=(), timeout=240, uso=None):
-    """Uma tarefa de IA com anexos: as imagens e o PDF vão pela pasta media do Home Assistant e são apagados depois.
-    uso: a IA de qual uso (ia_ent); sem ele, a de fotos com anexo e a de conversar sem."""
+    """Uma tarefa de IA com anexos (pelo caminho único, ia_chamar: a pasta media do Home Assistant ou, pelo CorrerIA, em
+    base64). uso: a IA de qual uso (ia_ent); sem ele, a de fotos com anexo e a de conversar sem."""
     payload = {"task_name": nome, "instructions": instrucoes}
     ent = ia_ent(d, uso or ("fotos" if arquivos else "conversa"))
     if ent:
         payload["entity_id"] = ent
-    tmps = []
-    try:
-        if arquivos:
-            pasta = os.path.join(MEDIA_ROOT, IA_TMP_REL)
-            if not os.path.isdir(MEDIA_ROOT):
-                raise ValueError("A pasta media do Home Assistant não está disponível para o app.")
-            os.makedirs(pasta, exist_ok=True)
-            payload["attachments"] = []
-            for b, m in arquivos:
-                nome_tmp = f"{secrets.token_hex(8)}.{EXT_ANEXO[m]}"
-                tmps.append(os.path.join(pasta, nome_tmp))
-                with open(tmps[-1], "wb") as f:
-                    f.write(b)
-                payload["attachments"].append({"media_content_id": f"media-source://media_source/local/{IA_TMP_REL}/{nome_tmp}",
-                                               "media_content_type": m})
-        res = ia_chamar(tipo_uso, payload, len(arquivos), timeout=timeout)
-    finally:
-        for tmp in tmps:
-            try:
-                os.unlink(tmp)
-            except OSError:
-                pass
+    res = ia_chamar(tipo_uso, payload, len(arquivos), timeout=timeout, arquivos=arquivos)
     dados = ((res or {}).get("service_response") or {}).get("data")
     if dados is None:
         raise ValueError("A IA não devolveu resposta.")
@@ -4063,14 +4107,16 @@ def ia_disponivel(d):
     """Para ler texto basta qualquer IA com tarefa de IA (não precisa aceitar imagem)."""
     if IA_MOCK:
         return True
+    sel = ia_ent(d)
+    if central_ia.eh_central(sel):  # 1.169.0: o Claude ou o Gemini do CorrerIA, só enquanto o central.json lista
+        return any(e["id"] == sel for e in ia_centrais(d))
     if not TOKEN:
         return False
     try:
-        ents = ia_entidades()
+        ents = ia_entidades(d)
     except ErroHA:
         return False
-    sel = ia_ent(d)
-    return any(e["id"] == sel for e in ents) if sel else bool(ents)
+    return any(e["id"] == sel for e in ents) if sel else any(not e.get("central") for e in ents)
 
 
 def ia_gerar(d, nome, instrucoes, timeout=180):
@@ -5262,11 +5308,17 @@ def depreciacao(d):
     return None if d.get("ajustes", {}).get("bens") is False else bens.taxas(d.get("ajustes"))
 
 
-def publicar_integracao(d=None):
-    d = d or ler()
-    dep = depreciacao(d)
-    # 1.102.0: recebimentos: o InventarIA lança ali o que recebeu numa venda (tipo receita, pago)
-    CONEXAO.publicar(integracao_ligada(d), dict({"recebimentos": "/api/integracao/nova"}, **({"depreciacao": dep} if dep is not None else {})))
+# 1.169.0 (o GitHub: «correria.json não existe» logo depois de ligar o CorrerIA): a rotina lia o estado, demorava (as cotações,
+# os feriados) e gravava o arquivo com o estado de antes por cima do que o Salvar tinha acabado de gravar (desligado: apagava).
+# Agora quem publica lê o que está gravado na hora, com a trava dos dados (a mesma do salvar, na mesma ordem: sem travar um
+# ao outro): o último a gravar o arquivo sempre tem o estado de agora.
+def publicar_integracao(_d=None):
+    """O integracao.json com o que está gravado agora (_d, de quem chama, não vale: pode ser de antes)."""
+    with TRAVA:
+        d = ler()
+        dep = depreciacao(d)
+        # 1.102.0: recebimentos: o InventarIA lança ali o que recebeu numa venda (tipo receita, pago)
+        CONEXAO.publicar(integracao_ligada(d), dict({"recebimentos": "/api/integracao/nova"}, **({"depreciacao": dep} if dep is not None else {})))
 
 
 def correria_ligada(d=None):
@@ -5369,8 +5421,13 @@ def anotar_tela(cabecalhos):
     return True
 
 
-def publicar_correria(d=None):
-    d = d or ler()
+def publicar_correria(_d=None):
+    """O correria.json com o que está gravado agora (_d, de quem chama, não vale: pode ser de antes)."""
+    with TRAVA:
+        _publicar_correria(ler())
+
+
+def _publicar_correria(d):
     extra = {"ferramentas": "/api/integracao/ferramentas", "novos": [dict(n) for n in NOVOS] + ([dict(NOVO_HORAS)] if horas_no_novo(d) else [])}
     if TELA["v"]:
         extra["tela"] = TELA["v"]

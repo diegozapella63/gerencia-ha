@@ -5,12 +5,11 @@ mentira (Ana, TV da sala); os nomes do catálogo são os das assinaturas de verd
 import json
 import os
 import re
-import tempfile
 import unittest
 from datetime import date, timedelta
 from unittest import mock
 
-from tests.base import ServidorFalso, Servidor, casa_que_ja_usava, importar_servidor
+from tests.base import ServidorFalso, Servidor, casa_que_ja_usava, importar_servidor, pasta_temp
 from tests.test_avisos import Trocar
 S = importar_servidor()
 import integracao  # noqa: E402
@@ -459,7 +458,7 @@ class TestServidor(unittest.TestCase):
         self.falso = ServidorFalso({"/netflix": (200, PAGINA_PROMO), "/hbo_max": (200, PAGINA_SO_PLANOS), "/paramount": (200, PAGINA_SEM_REAIS)})
         self.addCleanup(self.falso.fechar)
         self.av = AvisosFalso()
-        arq = os.path.join(tempfile.mkdtemp(), "promocoes.json")
+        arq = os.path.join(pasta_temp(), "promocoes.json")
         Trocar(self, IA_MOCK=True, PROMOS_BASE=self.falso.url + "/", PROMOS_ARQ=arq, AVISOS=self.av,
                promos_aparelhos=lambda d: ({"tv_lg": ["TV da sala"], "playstation": ["PS5"]}, True))
         d = S.ler()
