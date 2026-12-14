@@ -50,8 +50,8 @@ with sync_playwright() as p:
     igual(pg.locator('#app .uplink').inner_text().strip(), 'Mais', 'o ‹ Mais no alto')
     # 1.130.3 (o dono: "os relatórios também não mostram o titulo, devem mostrar igual as outras abas")
     igual(pg.inner_text('#app .cab-linha h1').strip(), 'Relatório', 'o título da tela, como nas outras abas')
-    # 1.145.0: as abas do Relatório, a de patrimônio escolhida
-    igual(pg.locator('#app .rel-abas [role=tab]').all_inner_texts(), ['Patrimônio', 'Benefícios e oportunidades'], 'as abas do Relatório')
+    # 1.145.0: as abas do Relatório, a de patrimônio escolhida; 1.166.0: e a Gráficos, no meio
+    igual(pg.locator('#app .rel-abas [role=tab]').all_inner_texts(), ['Patrimônio', 'Gráficos', 'Benefícios e oportunidades'], 'as abas do Relatório')
     igual(pg.get_attribute('#app .rel-abas [aria-selected=true]', 'data-v'), 'patrimonio', 'a de patrimônio')
     igual(pg.locator('#app .cab-linha h1 .mais-ic svg').count(), 1, 'o título com o ícone')
     igual(pg.evaluate("getComputedStyle(document.getElementById('rel-corpo').shadowRoot.querySelector('.cab')).backgroundColor"), 'rgb(28, 28, 28)', 'no tema do app (escuro)')
