@@ -1,7 +1,9 @@
 """1.169.0: o Claude e o Gemini pelo CorrerIA nas caixas das IAs (Mais › Configurações › Integrações › IA). Com o
 share/correria/central.json do CorrerIA (inventado: as chaves ficam lá, aqui nada), ligar «Usar com o CorrerIA» põe os dois
 nas caixas de conversar e de fotos (não na de pesquisar); escolhido o Claude, o cartão diz; o arquivo some (a chave saiu
-de lá) e o Verificar de novo diz que ele não está mais disponível, com a caixa em «(não encontrada)»: nunca outra no lugar."""
+de lá) e o Verificar de novo diz que ele não está mais disponível, com a caixa só com o nome dele: nunca outra no lugar.
+1.170.1: no celular (390 px), o nome cabe na caixa fechada (o «(não encontrada)» do fim cortava); o porquê fica no alto
+do cartão."""
 import sys, os, json, urllib.request
 from playwright.sync_api import sync_playwright
 from _confere import igual, tem, sim, ir_mais
@@ -16,6 +18,11 @@ with open(ARQ, 'w', encoding='utf-8') as f:
                       {'id': 'correria.gemini', 'nome': 'Gemini (pelo CorrerIA)', 'modelo': 'modelo-gemini'}]}, f)
 opcoes = lambda pg, sel: pg.locator(f'{sel} option').all_inner_texts()
 status = lambda pg: ' '.join(pg.locator('#ia .status').inner_text().split())
+# o texto escolhido e o espaço dele na caixa fechada (sem o recuo e a seta), em px
+CABE = """(s) => { const c = getComputedStyle(s), g = document.createElement('canvas').getContext('2d');
+  g.font = `${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
+  const w = t => Math.ceil(g.measureText(t).width), o = s.options[s.selectedIndex].textContent.trim();
+  return { texto: o, largura: w(o), antes: w(o + ' (não encontrada)'), livre: Math.floor(s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)) }; }"""
 with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_page(viewport={'width': 412, 'height': 900})
@@ -37,10 +44,14 @@ with sync_playwright() as p:
     os.remove(ARQ)  # a chave saiu do CorrerIA
     pg.click('#ia [data-a="ia-verificar"]'); pg.wait_for_timeout(1500)
     igual(status(pg), 'O Claude pelo CorrerIA não está mais disponível: confira a opção CorrerIA em Integrações e Chaves para os apps no CorrerIA.', 'o cartão diz que saiu')
-    igual(opcoes(pg, '#ia-ent'), ['Padrão do Home Assistant', 'IA simulada (teste)', 'Claude pelo CorrerIA (não encontrada)'], 'a caixa fica com ela, não encontrada')
+    igual(opcoes(pg, '#ia-ent'), ['Padrão do Home Assistant', 'IA simulada (teste)', 'Claude pelo CorrerIA'], 'a caixa fica com ela, só o nome')
     igual(pg.eval_on_selector('#ia-ent', 'e => e.value'), 'correria.claude', 'nunca outra no lugar')
     st = get('api/ia/status')
     igual((st['pronta'], st['selecionada']), (False, 'correria.claude'), 'o servidor também: sem IA até escolher outra')
+    pg.set_viewport_size({'width': 390, 'height': 844}); pg.wait_for_timeout(400)
+    cabe = pg.locator('#ia-ent').evaluate(CABE)
+    print('390 px:', cabe)
+    sim(cabe['largura'] <= cabe['livre'], '390 px: o nome da que saiu cabe na caixa fechada', cabe)
     el.scroll_into_view_if_needed(); el.screenshot(path=f'{SP}/shots/central-saiu.png')
     sim(pg.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'nada passa da largura')
     print('ERROS', erros); b.close()

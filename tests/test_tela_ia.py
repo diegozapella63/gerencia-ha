@@ -1371,7 +1371,7 @@ class TestCardsDaIAEmMais(TelaIA):
 
     def test_claude_e_gemini_pelo_correria_nas_caixas_e_no_uso(self):
         """1.169.0: com o CorrerIA ligado, o Claude e o Gemini de lá nas caixas de conversar e de fotos (não na de pesquisar:
-        pelo CorrerIA, a IA não busca na web); a escolhida que saiu fica «(não encontrada)», com o motivo no cartão; no Uso
+        pelo CorrerIA, a IA não busca na web); a escolhida que saiu fica só com o nome, e o motivo no cartão; no Uso
         da IA, «Claude pelo CorrerIA», o custo e onde ver o consumo."""
         self.abrir(base(bancos=BANCOS, ajustes={"correria": True}))
         self.integracoes()
@@ -1384,10 +1384,19 @@ class TestCardsDaIAEmMais(TelaIA):
         self.pg.select_option("#ia-ent", "correria.claude")
         self.esperar()
         self.assertEqual(self.dados()["ajustes"]["ia_entidade"], "correria.claude")
-        # o Claude saiu do CorrerIA (ou a opção foi desligada): a caixa mostra a escolhida, «(não encontrada)», e o cartão diz
+        # o Claude saiu do CorrerIA (ou a opção foi desligada): a caixa mostra a escolhida só pelo nome (1.170.1: o
+        # «(não encontrada)» cortava o nome a 390 px), e o cartão diz
         msg = "O Claude pelo CorrerIA não está mais disponível: confira a opção CorrerIA em Integrações e Chaves para os apps no CorrerIA."
         self.js("(T.S.ia = { pronta: false, motivo: a, selecionada: 'correria.claude', entidades: [{ id: 'ai_task.ia_azul', nome: 'IA Azul', imagens: true }] }, T.render(), true)", msg)
-        self.assertEqual(self.textos("#ia-ent option"), ["Padrão do Home Assistant", "IA Azul", "Claude pelo CorrerIA (não encontrada)"])
+        self.assertEqual(self.textos("#ia-ent option"), ["Padrão do Home Assistant", "IA Azul", "Claude pelo CorrerIA"])
+        # a do Home Assistant que saiu, nas três caixas: também só o nome (o porquê no alto do cartão: no visual central_e2e)
+        self.js("(T.S.d.ajustes.ia_entidade = 'ai_task.ia_verde', T.S.d.ajustes.ia_fotos = 'ai_task.ia_roxa', T.S.d.ajustes.ia_pesquisa = 'ai_task.ia_lilas',"
+                " T.S.ia = { pronta: false, motivo: 'A IA escolhida não está mais no Home Assistant.', selecionada: 'ai_task.ia_verde',"
+                " entidades: [{ id: 'ai_task.ia_azul', nome: 'IA Azul', imagens: true }] }, T.render(), true)")
+        self.assertEqual(self.textos("#ia-ent option"), ["Padrão do Home Assistant", "IA Azul", "ia verde"])
+        self.assertEqual(self.textos("#ia-fotos option"), ["Igual à de conversar", "IA Azul", "ia roxa"])
+        self.assertEqual(self.textos("#ia-pesquisa option"), ["Igual à de conversar", "IA Azul", "ia lilas"])
+        self.js("(T.S.d.ajustes.ia_entidade = 'correria.claude', T.S.d.ajustes.ia_fotos = '', T.S.d.ajustes.ia_pesquisa = '', T.render(), true)")
         self.assertEqual(self.js("document.querySelector('#ia-ent').value"), "correria.claude", "nunca outra no lugar")
         self.assertEqual(self.js("T.nomeIA('ai_task.que_saiu')"), "que saiu")  # o motivo no cartão: no visual central_e2e (a prévia diz outra coisa)
         # o Uso da IA: o nome, o custo da chamada e a nota do CorrerIA (sem as do Claude Console e do Google AI Studio)

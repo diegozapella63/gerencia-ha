@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.170.1
+
+- Em **Mais › Configurações › Integrações › IA**, a IA escolhida que saiu (do Home Assistant ou do CorrerIA) aparece na caixa só pelo nome, sem o **(não encontrada)** que cortava o nome no celular; o porquê continua no alto do cartão.
+- A **Memória da IA** não perde frase quando vários apps gravam ao mesmo tempo no Windows. A vez de gravar que outro app acabava de soltar dava «Acesso negado», e o app gravava sem esperar a vez; agora ele espera (até 30 segundos, com vários apps na fila) e, se outro app está lendo o arquivo naquele instante, tenta de novo.
+
 ## 1.170.0
 
 - **Caixa negativo** à vista: quando o caixa fica negativo em algum dia do mês, o **Fim do mês** do Agora e o **Saldo em caixa** do Resumo dos Gráficos dizem **O caixa fica negativo em 20/12**, em vermelho, a mesma frase do gráfico. Antes só o gráfico do Saldo em caixa dizia.

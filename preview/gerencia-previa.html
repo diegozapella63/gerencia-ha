@@ -3665,7 +3665,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.170.0';
+const VERSAO = '1.170.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -9438,11 +9438,12 @@ function cardIA() {
   const ents = (s && s.entidades) || [];
   // 1.76.0: a IA de cada uso, como nos outros apps (a de fotos e a de pesquisar vazias são a de conversar)
   // 1.169.0: com o CorrerIA ligado, o Claude e o Gemini de lá também (não na de pesquisar: pelo CorrerIA, a IA não busca na
-  // web); a escolhida que saiu fica na caixa, «(não encontrada)», e a IA fica sem uso até escolher outra
+  // web); a escolhida que saiu fica na caixa e a IA fica sem uso até escolher outra
+  // 1.170.1: na caixa, só o nome da que saiu (o «(não encontrada)» cortava o nome a 390 px); o porquê fica no alto do cartão
   const aj = S.d.ajustes, opIA = (k, primeira, soImagem, semCentral) => {
     const lista = semCentral ? ents.filter(e => !e.central) : ents, sel = aj[k] || '';
     return `<option value="">${primeira}</option>${lista.map(e => `<option value="${esc(e.id)}"${e.id === sel ? ' selected' : ''}${soImagem && !e.imagens ? ' disabled' : ''}>${esc(e.nome)}${soImagem && !e.imagens ? ' (só texto)' : ''}</option>`).join('')}`
-      + (sel && !lista.some(e => e.id === sel) ? `<option value="${esc(sel)}" selected>${esc(nomeIA(sel))}${s ? ' (não encontrada)' : ''}</option>` : '');
+      + (sel && !lista.some(e => e.id === sel) ? `<option value="${esc(sel)}" selected>${esc(nomeIA(sel))}</option>` : '');
   };
   // 1.71.3: tudo o que depende de Usar IA fica no quadro recuado, logo abaixo dela
   return cab + subOpcoes(`<div class="status ${st[0]}">${st[1]}</div>
