@@ -51,7 +51,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.167.0"
+VERSAO = "1.167.1"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -3787,10 +3787,12 @@ def _lote_ben_rodar(lista, auto=False):
         if seguidas >= LOTE_BEN_SEGUIDAS:
             erro = ultimo
             break
-    with _trava_lote_ben:
-        LOTE_BEN.update(andando=False, atual="", fim=agora_iso(), erro=erro)
-    if auto:
-        ben_auto_fim(novos)
+    try:
+        if auto:
+            ben_auto_fim(novos)  # 1.167.1: o aviso sai antes do fim; quem espera o lote acabar já encontra o aviso enviado
+    finally:
+        with _trava_lote_ben:
+            LOTE_BEN.update(andando=False, atual="", fim=agora_iso(), erro=erro)
 
 
 # ---------- 1.164.0: o Procurar sozinho dos benefícios ----------

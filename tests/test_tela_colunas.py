@@ -36,6 +36,11 @@ CAIXAS = """(sel) => [...document.querySelectorAll(sel)].filter(e => e.getClient
   return { id: e.id, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height),
            linha: getComputedStyle(e).boxShadow !== 'none' };
 })"""
+# 1.167.1: os dois cartões medidos de uma vez, depois de a linha parar de crescer (o que chega depois aumenta a linha; medidos
+# um de cada vez, saía 697 num e 709 no outro)
+DOIS = """([a, b]) => [a, b].map(s => { const r = document.querySelector(s).getBoundingClientRect();
+  return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; })"""
+JUNTOS = f"(par) => {{ const [a, b] = ({DOIS})(par); return a.y === b.y && a.h === b.h; }}"
 
 
 @unittest.skipUnless(sync_playwright, "precisa do playwright")
@@ -55,7 +60,11 @@ class TestDuasColunas(TelaMais):
 
     def lado_a_lado(self, a, b):
         """Os dois cartões numa linha: começam e terminam juntos, cada um com metade da largura."""
-        ca, cb = self.caixas(a)[0], self.caixas(b)[0]
+        try:
+            self.pg.wait_for_function(JUNTOS, arg=[a, b], timeout=3000)
+        except Exception:  # noqa: BLE001 - não ficaram juntos: o assert de baixo mostra a diferença
+            pass
+        ca, cb = self.pg.evaluate(DOIS, [a, b])
         p = self.painel()
         self.assertEqual((ca["y"], ca["h"]), (cb["y"], cb["h"]), f"{a} e {b} começam e terminam juntos")
         self.assertLess(ca["x"] + ca["w"], cb["x"] + 1, f"{a} à esquerda de {b}")

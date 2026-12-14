@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.167.1
+
+- **Procurar sozinho dos benefícios**: a procura só conta como terminada depois de mandar o aviso no celular. Antes, por um instante, a tela já mostrava que tinha acabado enquanto o aviso ainda saía, e uma nova procura podia começar nesse intervalo.
+- Testes: o dos cartões dos Benefícios lado a lado mede os dois juntos, depois que a linha para de crescer; às vezes falhava sozinho.
+
 ## 1.167.0
 
 - **Oportunidades** com chave própria: **Buscar as oportunidades**, em Mais › Configurações › Opções › Oportunidades. Desligada, o app não busca as taxas do Tesouro nem as páginas dos bancos, a IA não lê nada para elas, e somem o cartão do Invest, o aviso no celular, as assinaturas em promoção e as oportunidades da Conversa, do relatório e do CorrerIA. Numa instalação nova, começa desligada; quem já usava continua como estava.
