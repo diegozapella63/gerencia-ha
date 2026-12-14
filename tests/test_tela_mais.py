@@ -1609,7 +1609,10 @@ class TestIntegracoes(TelaMais):
         self.clicar('#outros-apps [data-a="ajuste"][data-k="integracao"]')
         self.assertFalse(self.dados()["ajustes"]["integracao"])
         t = self.texto("#outros-apps")
-        self.assertIn("O CronologIA lê e dá baixa nas contas daqui.", t)
+        # 1.167.0: o integracao.json serve também o InventarIA: o cartão diz os dois
+        self.assertEqual(self.texto("#outros-apps h2"), "Integrações com outros apps")
+        self.assertIn("O InventarIA mostra o valor de hoje dos bens", t)
+        self.assertIn("O CronologIA e o InventarIA leem daqui; desligado, os dois param.", t)
         self.assertNotIn("Nenhum app conectou ainda.", t)
 
     def test_bens_do_inventaria_ligado_mostra_o_total_e_a_perda_em_mais_invest(self):

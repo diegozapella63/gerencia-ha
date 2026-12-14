@@ -9,7 +9,7 @@ Seu dinheiro dentro do Home Assistant: o caixa do dia a dia (o que entra, o que 
 
 O app abre pela barra lateral. Quem já está logado no Home Assistant usa direto, sem outra senha, e o app cumprimenta pelo nome.
 
-Numa instalação nova, o que vai além do básico começa desligado e se liga em **Mais › Configurações**: a ligação com o **CronologIA**, o **Somar os bens** do InventarIA e as **Dicas de economia**. Quem já usava continua como estava.
+Numa instalação nova, o que vai além do básico começa desligado e se liga em **Mais › Configurações**: a ligação com o **CronologIA**, o **Somar os bens** do InventarIA, as **Dicas de economia** e as **Oportunidades** de investimento. Quem já usava continua como estava.
 
 Na primeira vez, a Agora mostra **Vamos começar**: cadastrar o salário e os gastos fixos, um investimento, ler uma fatura ou um print com IA, importar um backup ou **ver com dados de exemplo** (depois, **Apagar exemplo** tira tudo).
 
@@ -37,7 +37,7 @@ Na primeira vez, a Agora mostra **Vamos começar**: cadastrar o salário e os ga
   - **Gráficos**: o resumo do mês e do patrimônio, os gráficos que pedem uma ação (cada um com o sinal: vermelho, verde ou sem cor) e os do Caixa e dos Investimentos numa tela só (veja abaixo).
   - **Relatório**, em três abas: **Patrimônio** (investimentos e bens por dono, e investimentos por banco, com **Todos**, **Meus** ou **De terceiros** no alto), **Gráficos** (os mesmos da tela Gráficos) e **Benefícios e oportunidades** (os benefícios com o que resta, as milhas, o que falta para ganhar mais, as ofertas de investimento, as assinaturas em promoção e as dicas de economia, com **Tudo**, **Benefícios** ou **Oportunidades** no alto). Cada aba tem o botão **Baixar PDF**.
   - **Configurações**, em abas:
-    - *Integrações*, nesta ordem (a mesma dos outros apps): contas no CronologIA, bens no InventarIA, CorrerIA (WhatsApp e qualquer IA com MCP), **IA** (com a chave **Usar IA** e a IA de cada uso), uso da IA, faturas por e-mail, senhas dos PDFs e sensores no Home Assistant.
+    - *Integrações*, nesta ordem (a mesma dos outros apps): integrações com outros apps (o CronologIA e o InventarIA), bens no InventarIA, CorrerIA (WhatsApp e qualquer IA com MCP), **IA** (com a chave **Usar IA** e a IA de cada uso), uso da IA, faturas por e-mail, senhas dos PDFs e sensores no Home Assistant.
     - *Dados*: exportar, backup na pasta share (com os backups da pasta e Restaurar), importar, versões anteriores, onde ficam os dados e começar do zero.
     - *Aparência*: tema e cor do app. O tema (Sistema, Claro ou Escuro) vale só no aparelho em que foi escolhido; o fundo e os cartões são os do tema do Home Assistant, os mesmos dos outros apps; a cor vale para a casa toda. As 12 cores são as mesmas dos outros apps da família. Com **Cor do dia** (ligada por padrão), a cor muda todo dia, passando pelas cores do app em ordem (sem o Grafite): a mesma o dia todo e em todos os aparelhos, e com o app aberto ela troca à meia-noite. A cor do dia fica marcada; tocar numa cor desliga a Cor do dia e fica com ela, e ligar de novo volta para a do dia.
     - *Opções*: dicas de economia na Agora, conferir as dicas sozinho e avisar no celular, prever o dia a dia no fluxo, corrigir valores pelo rendimento, quanto cada categoria de bem perde ou valoriza por ano e o aviso das oportunidades de investimento no celular. Valem para todos os aparelhos.
@@ -335,6 +335,8 @@ Com a IA ligada, as Oportunidades começam por **Assinaturas em promoção**: as
 
 ## Oportunidades de investimento
 
+**Buscar as oportunidades** (Mais › Configurações › Opções › Oportunidades; ligado, menos numa instalação nova): desligado, o app não busca o Tesouro nem as páginas dos bancos, a IA não lê nada para elas, e somem o cartão do Invest, o **Avisar no celular**, as **Assinaturas em promoção**, a ferramenta **oportunidades** do CorrerIA e as oportunidades da Conversa e do relatório.
+
 Em **Mais › Invest › Oportunidades**, as taxas de hoje do **Tesouro Direto** (Selic, Prefixado e IPCA+; Renda+ e Educa+ ficam de fora), separadas em três famílias: **Pós-fixado** (em % do CDI), **Prefixado** (% ao ano) e **IPCA+**. Em cada família aparecem as 3 melhores (**Ver mais** mostra todas).
 
 - **Alvo**: ao lado do nome de cada família, a taxa que você quer (ex.: 120% do CDI, 15% ao ano, IPCA + 7,5%). O que chega ao alvo fica verde, com **No alvo**. Sem alvo, vale o que rende mais que o melhor dos seus investimentos daquela família (**Melhor que os seus**); sem investimento seu na família, nada. O **X** ao lado tira o alvo.
@@ -367,7 +369,7 @@ Com **Criar sensores** ligado (em Mais › Configurações › Integrações ›
 - `sensor.gerencia_saldo_caixa`
 - `sensor.gerencia_entradas_mes` (atributo `a_receber`)
 - `sensor.gerencia_saidas_mes` (atributos `a_pagar` e `atrasado`)
-- `sensor.gerencia_ia_hoje` (com a IA ligada): chamadas de IA de hoje, com erros, cota excedida, tokens estimados, por tipo, últimos 7 dias e mês
+- `sensor.gerencia_ia_hoje` (com a IA ligada; desligar a IA tira o sensor do Home Assistant): chamadas de IA de hoje, com erros, cota excedida, tokens estimados, por tipo, últimos 7 dias e mês
 - `sensor.gerencia_bens` (com o InventarIA): os bens da casa, já com a perda de valor (atributos `registrado`, `perde_por_ano` e `itens`)
 - `sensor.gerencia_proxima_conta`: o valor da próxima conta a pagar (hoje ou depois), com `descricao`, `vencimento`, `dias` (quantos faltam), `tipo` (conta, fixo ou fatura), `conta`, `categoria`, `vence_hoje` (quantas), `a_pagar_7_dias` e `proximas` (as dos próximos 30 dias); sem nada a pagar, fica desconhecido
 - `binary_sensor.gerencia_conta_vencida`: ligado com alguma conta vencida e não paga (dos últimos 2 meses), com `quantidade`, `total` e `contas`
@@ -428,7 +430,7 @@ O [CronologIA](https://github.com/diegozapella63/cronologia-ha) é o app de agen
 
 Recebimentos, ajustes de saldo e despesas descontadas do salário não aparecem como contas. Os aportes aparecem, porque são compromissos (contas a pagar do tipo Aporte).
 
-A ligação não pede configuração. Ao iniciar, o GerencIA grava em `share/gerencia/integracao.json` o endereço dele na rede interna dos apps e uma chave, e o CronologIA (que lê a pasta `share`) usa essa chave para chamar o GerencIA. Quem já consegue ler a pasta `share` também lê os backups do GerencIA que ficam lá, então a chave não abre nada novo. Para cortar a ligação, desligue **Mais › Configurações › Integrações › Contas no CronologIA**: o arquivo é apagado e a chave deixa de valer. O mesmo cartão mostra quando o CronologIA usou a ligação pela última vez.
+A ligação não pede configuração. Ao iniciar, o GerencIA grava em `share/gerencia/integracao.json` o endereço dele na rede interna dos apps e uma chave, e o CronologIA (que lê a pasta `share`) usa essa chave para chamar o GerencIA. Quem já consegue ler a pasta `share` também lê os backups do GerencIA que ficam lá, então a chave não abre nada novo. O mesmo arquivo serve o **InventarIA**: o **Valor de hoje** dos bens (com a perda por ano daqui) e o **Lançar no GerencIA** de uma venda. Por isso o cartão se chama **Integrações com outros apps**. Para cortar a ligação, desligue o **Compartilhar com os outros apps** em **Mais › Configurações › Integrações › Integrações com outros apps**: o arquivo é apagado e a chave deixa de valer, para o CronologIA e para o InventarIA. O mesmo cartão mostra quando o CronologIA usou a ligação pela última vez.
 
 Rotas usadas pelo CronologIA (todas com `Authorization: Bearer <chave>`):
 
@@ -498,6 +500,27 @@ O [CorrerIA](https://github.com/diegozapella63/correria-ha) é um app da mesma f
 - Quem pode usar é escolhido no CorrerIA: as pessoas com o WhatsApp cadastrado e quem conectou uma IA com MCP (aprovado no painel do Home Assistant).
 - O cartão mostra o último uso ("Claude usou hoje às 9:41"). Desligado, o arquivo `share/gerencia/correria.json` (o endereço e uma chave só do CorrerIA) é apagado e a chave deixa de valer.
 - **Adicionar pelo CorrerIA**: o **Adicionar** do CorrerIA (ao lado do Tela cheia) mostra o que dá para criar aqui (**Despesa**, **Recebimento**, **Aporte**, **Investimento**, **Fixo**, **Banco**, **Benefício** e **Oportunidade**) e abre a janela de cadastro do GerencIA por cima dele, a mesma do +, com o que ela diria na Agora. Salvou, a janela fecha e o CorrerIA avisa. O **Adicionar e abrir outro** também aparece: cada um que você adiciona já chega ao CorrerIA, e a janela continua aberta, limpa, para o próximo. O X, o Cancelar, o Voltar e o Esc fecham sem salvar (com a pergunta **Salvar as mudanças?**, se você mudou algo). Para isso, o GerencIA guarda o endereço da tela dele no Home Assistant (em `/data/tela.txt`) e o põe no `correria.json`: antes de você abrir o GerencIA pela primeira vez, o CorrerIA leva ao app, já com a janela aberta.
+
+### O que está ligado (`recursos`)
+
+O `correria.json` leva os `recursos`, `{id: true|false}`, com os mesmos nomes em todos os apps, e é gravado de novo quando
+uma dessas chaves muda:
+
+| id | Chave daqui |
+|---|---|
+| `horas` | **Salário por hora** (Integrações; `hora_on`) |
+| `beneficios` | sem chave: sempre `true` |
+| `oportunidades` | **Buscar as oportunidades** (Opções › Oportunidades; `oportunidades`) |
+| `promocoes` | sem chave própria: as Oportunidades e a IA ligadas |
+| `email` | **Faturas por e-mail** (Integrações; `email`) |
+| `dicas` | **Dicas de economia** (Opções; `dicas`) |
+| `integracao` | **Integrações com outros apps** (Integrações; `integracao`) |
+| `ia` | **Usar IA** (Integrações; `ia`) |
+
+A lista das ferramentas deixa de fora as do que está desligado: `horas` (horas, lancar_horas, apagar_horas), `dicas`
+(dicas, dispensar_dica), `oportunidades`, `email` (regra_remetente) e `ia` (as faturas para conferir, ler_arquivo,
+identificar_beneficios e procurar_beneficios); o **conferir_agora** só oferece o que está ligado, e sem a IA as instruções
+não falam das faturas para conferir. Chamada assim mesmo, a ferramenta diz por quê e onde ligar.
 
 ### Indicadores e gráficos (a ferramenta `indicadores`)
 

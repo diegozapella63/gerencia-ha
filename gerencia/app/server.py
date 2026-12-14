@@ -51,7 +51,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.166.0"
+VERSAO = "1.167.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -106,10 +106,13 @@ AJUSTES_PADRAO = {"tema": "auto", "cor": "#62B5FF", "cor_dia": True, "corrigir":
                   # en_para quando ele muda
                   "en_cada": 0, "en_aviso": False, "en_para": [],
                   # 1.164.0: o Procurar sozinho dos benefícios (no ben_hora, a cada ben_dias dias; o aviso para ben_para)
-                  "ben_auto": False, "ben_dias": 30, "ben_hora": "10:00", "ben_para": []}
+                  "ben_auto": False, "ben_dias": 30, "ben_hora": "10:00", "ben_para": [],
+                  # 1.167.0 (o dono, na revisão das configurações: «Sim, todos»): as Oportunidades ligam e desligam a busca
+                  # do Tesouro e das páginas dos bancos, a leitura delas pela IA, as assinaturas em promoção e o aviso
+                  "oportunidades": True}
 # 1.109.0 (o PADROES.md: "De início, o básico"): numa casa nova (sem o arquivo de dados ainda), o CronologIA, os Bens da
 # casa e as Dicas de economia começam desligados e se ligam nas Configurações; uma casa que já usava fica como estava
-DESLIGADOS_NA_NOVA = {"integracao": False, "bens": False, "dicas": False}
+DESLIGADOS_NA_NOVA = {"integracao": False, "bens": False, "dicas": False, "oportunidades": False}
 # o que faz sentido em cada Avisar quando passar de (fora disso, não escolheu)
 OP_FAIXA = {"op_cdi": (50.0, 300.0), "op_pre": (1.0, 60.0), "op_ipca": (0.0, 30.0)}
 # Conferir sozinho: de quanto em quanto tempo os preços das assinaturas são conferidos de novo na página oficial
@@ -1307,7 +1310,7 @@ def insumos_ob(d):
     dia das taxas do Tesouro, as assinaturas em promoção e as dicas de economia (essas duas, só com a IA ligada)."""
     c = oport_ler()
     ia = ia_ligada(d)
-    return {"avaliadas": oportunidades.avaliar(oport_todas(d, c), d), "tesouro_dia": str((c.get("tesouro") or {}).get("dia") or ""),
+    return {"avaliadas": oportunidades.avaliar(oport_todas(d, c), d) if oport_on(d) else [], "tesouro_dia": str((c.get("tesouro") or {}).get("dia") or ""),
             "promos": (promos_estado(d, disparar=False).get("promocoes") or []) if promos_on(d) else [],
             "dicas": dicas_que_valem(d) if ia and d["ajustes"].get("dicas") is not False else [], "ia": ia}
 
@@ -2228,8 +2231,14 @@ def publicar_uso_sensor():
         return
     try:
         d = ler()
-        if not sensores_ligados(d) or not ia_ligada(d):
+        if not sensores_ligados(d):
             return
+        if not ia_ligada(d):  # 1.167.0: a IA desligada tira o sensor do Home Assistant (uma vez, até ligar de novo)
+            if _uso_sensor.get("apagado") is not True:
+                _apagar_sensor(USO_SENSOR)
+                _uso_sensor["apagado"] = True
+            return
+        _uso_sensor["apagado"] = False
         r = resumo_uso()
         h = r["today"]
         ha_request("POST", "/states/" + USO_SENSOR, {"state": int(h["calls"]), "attributes": {
@@ -4620,7 +4629,14 @@ def _conferir_oport(forcar=False, manual=False, avisar=False):
             log("Aviso de oportunidades:", e)
 
 
+def oport_on(d=None):
+    """1.167.0: Mais › Configurações › Opções › Oportunidades (ligadas, a não ser numa casa nova)."""
+    return (d or ler())["ajustes"].get("oportunidades", True) is not False
+
+
 def iniciar_oport(forcar=False, manual=False, avisar=False, esperar=False):
+    if not oport_on():
+        return False  # desligadas: nem o Tesouro, nem as páginas dos bancos, nem a IA
     with _trava_oport:
         if _oport_conferindo.is_set():
             return False
@@ -4656,6 +4672,8 @@ def urls_oport(d):
 def oport_estado(d, disparar=True):
     """Para a tela: os títulos do Tesouro, as ofertas e a situação de cada página (a conta fica na tela, igual ao
     calc.py). Olhando, as taxas do Tesouro com mais de uma hora são buscadas de novo (em segundo plano)."""
+    if not oport_on(d):
+        return {"ligado": False}
     c = oport_ler()
     t = c.get("tesouro") or {}
     paginas = c.get("paginas") or {}
@@ -4752,7 +4770,7 @@ def rotina_oport():
     while True:
         try:
             d = ler()
-            if d["ajustes"]["op_aviso"] and hora_do_aviso_oport(d) and dia_do_aviso_oport(d, oport_ler().get("dia")):
+            if oport_on(d) and d["ajustes"]["op_aviso"] and hora_do_aviso_oport(d) and dia_do_aviso_oport(d, oport_ler().get("dia")):
                 iniciar_oport(avisar=True, esperar=True)
             promos_vez(d)  # 1.64.2: as assinaturas em promoção no mesmo horário (e a cada tantos dias)
             ben_auto_vez(d)  # 1.164.0: o Procurar sozinho dos benefícios
@@ -4793,8 +4811,11 @@ def promos_gravar(c):
 
 
 def promos_on(d):
-    """As promoções precisam da IA (para ler as páginas)."""
-    return ia_ligada(d)
+    """As promoções precisam da IA (para ler as páginas) e, desde a 1.167.0, das Oportunidades ligadas."""
+    return ia_ligada(d) and oport_on(d)
+
+
+OPORT_DESLIGADAS = "As oportunidades estão desligadas no GerencIA: ligue em Mais › Configurações › Opções › Oportunidades."
 
 
 def promos_dias(d):
@@ -5028,6 +5049,8 @@ def _conferir_promos(forcar=False, avisar=False):
 
 
 def iniciar_promos(forcar=False, avisar=False, esperar=False):
+    if not promos_on(ler()):
+        return False
     with _trava_promos:
         if _promos_conferindo.is_set():
             return False
@@ -5142,7 +5165,7 @@ def chat_extras(d):
     except Exception as e:  # noqa: BLE001
         log("Conversa (dicas):", e)
     try:
-        av = oportunidades.avaliar(oport_todas(d, oport_ler()), d)
+        av = oportunidades.avaliar(oport_todas(d, oport_ler()), d) if oport_on(d) else []
         if av:
             un = {"pos": "% do CDI", "pre": "% ao ano", "ipca": "IPCA +"}
             L.append("Oportunidades de investimento (o rendimento como o de um CDB, antes do IR; * passa do que a pessoa quer):")
@@ -5264,8 +5287,17 @@ def correria_conversa(d=None):
     return correria_ligada(d) and ia_ligada(d)
 
 
+def recursos(d):
+    """1.167.0: o que está ligado, no correria.json (o mesmo nome em todos os apps; o CorrerIA esconde o que estiver
+    desligado). promocoes não tem chave própria: as Oportunidades e a IA ligadas. beneficios não tem chave: sempre."""
+    aj = d.get("ajustes", {})
+    return {"horas": aj.get("hora_on") is True, "beneficios": True, "oportunidades": oport_on(d), "promocoes": promos_on(d),
+            "email": aj.get("email") is True, "dicas": aj.get("dicas") is not False, "integracao": integracao_ligada(d),
+            "ia": ia_ligada(d)}
+
+
 def correria_estado(d):
-    return correria_ligada(d), correria_conversa(d), horas_no_novo(d)
+    return correria_ligada(d), correria_conversa(d), horas_no_novo(d), tuple(sorted(recursos(d).items()))
 
 
 def publicado(d):
@@ -5356,6 +5388,7 @@ def publicar_correria(d=None):
     _kwh_publicado["v"] = extra.get("kwh_preco")
     if correria_conversa(d):
         extra.update(rota="/api/integracao/conversa", anexos=sorted(EXT_ANEXO), anexos_max=MAX_ARQ_CORRERIA)  # 1.133.0: lê todos de uma vez
+    extra["recursos"] = recursos(d)
     CORRERIA.publicar(correria_ligada(d), extra)
 
 
@@ -5387,6 +5420,8 @@ def conferir_agora(o_que):
         ok = iniciar_conferencia(forcar=True, manual=True)
         return ("Conferindo os preços das assinaturas agora." if ok is not False else "Já está conferindo as dicas.") + " Depois, veja em gerencia_dicas."
     if o_que == "oportunidades":
+        if not oport_on(d):
+            raise ValueError(OPORT_DESLIGADAS)
         ok = iniciar_oport(forcar=True, manual=True)
         return ("Conferindo as taxas e as ofertas agora." if ok is not False else "Já está conferindo as oportunidades.") + " Depois, veja em gerencia_oportunidades."
     if o_que == "promocoes":
@@ -5415,6 +5450,8 @@ def usar_ferramenta(corpo):
         return {"texto": json.dumps(graficos.indicadores(d, hoje, uso_ler(), a.get("graficos") is True), ensure_ascii=False, separators=(",", ":"))}
     if nome == "oportunidades":
         d = ler()
+        if not oport_on(d):
+            raise ferramentas.ErroFerramenta(OPORT_DESLIGADAS)
         a = corpo.get("argumentos") if isinstance(corpo.get("argumentos"), dict) else {}
         c = oport_ler()
         av = oportunidades.avaliar(oport_todas(d, c), d)
@@ -5901,7 +5938,8 @@ class Handler(BaseHTTPRequestHandler):
                                          "correria_uso": CORRERIA_USO["ultimo"], "emails": emails_carimbo(),
                                          "energia_auto": energia_auto()})
             if p == "/api/integracao/ferramentas":
-                return self.enviar(200, {"versao": VERSAO, "instrucoes": ferramentas.INSTRUCOES, "ferramentas": ferramentas.lista()})
+                rec = recursos(ler())  # 1.167.0: só as ferramentas do que está ligado
+                return self.enviar(200, {"versao": VERSAO, "instrucoes": ferramentas.instrucoes(rec), "ferramentas": ferramentas.lista(rec)})
             if p == "/api/integracao/contas":
                 hoje = date.today()
                 de = date.fromisoformat(q.get("de", [(hoje - timedelta(days=31)).isoformat()])[0])
@@ -6098,6 +6136,8 @@ class Handler(BaseHTTPRequestHandler):
                 tipo = tipo if tipo in ("email", "energia", "beneficios") else "dicas"
                 return self.enviar(200, testar_aviso(self.headers.get("X-Remote-User-Id"), tipo))
             if p == "/api/oportunidades/conferir":
+                if not oport_on():
+                    return self.enviar(400, {"erro": OPORT_DESLIGADAS})
                 forcar = self.corpo_json().get("forcar") is not False
                 iniciar_oport(forcar=forcar, manual=True)
                 return self.enviar(200, oport_estado(ler(), disparar=False))

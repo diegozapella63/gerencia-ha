@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.167.0
+
+- **Oportunidades** com chave própria: **Buscar as oportunidades**, em Mais › Configurações › Opções › Oportunidades. Desligada, o app não busca as taxas do Tesouro nem as páginas dos bancos, a IA não lê nada para elas, e somem o cartão do Invest, o aviso no celular, as assinaturas em promoção e as oportunidades da Conversa, do relatório e do CorrerIA. Numa instalação nova, começa desligada; quem já usava continua como estava.
+- **Integrações com outros apps** é o novo nome do cartão **Contas no CronologIA**: a mesma ligação serve também o InventarIA (o valor de hoje dos bens e o Lançar no GerencIA), e o cartão agora diz isso. Desligar corta os dois.
+- **Sensores**: com a IA desligada, o sensor das chamadas de IA de hoje sai do Home Assistant (antes ficava parado lá).
+- **CorrerIA**: a lista das ferramentas segue as chaves daqui. Com o Salário por hora, as Dicas, as Oportunidades, as Faturas por e-mail ou a IA desligados, as ferramentas deles saem da lista, e o CorrerIA fica sabendo o que está ligado.
+
 ## 1.166.0
 
 - **Gráficos** que pedem uma ação, cada um com o sinal: o ícone e a frase de cima ficam vermelhos quando pedem atenção e verdes quando vão bem.

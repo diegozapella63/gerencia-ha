@@ -1089,7 +1089,7 @@ class TestSensorDeUsoDaIA(unittest.TestCase):
         d["ajustes"]["ia"] = False
         S.salvar(d, versao=False)
         S.publicar_uso_sensor()
-        self.assertEqual([x for x in self.ha.pedidos if x[1] == "/states/" + S.USO_SENSOR], [])
+        self.assertEqual([x for x in self.ha.pedidos if x[0] == "POST" and x[1] == "/states/" + S.USO_SENSOR], [])
 
     def test_home_assistant_fora_nao_quebra(self):
         Trocar(self, HA_API=f"http://127.0.0.1:{porta_fechada()}")

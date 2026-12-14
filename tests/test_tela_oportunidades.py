@@ -279,6 +279,30 @@ class TestPaginas(TelaOport):
         self.assertEqual([" ".join(r[0].split())] + r[1:], ["Conferindo Banco Sol · 2 de 3", "33", "op-conferir"])
 
 
+class TestOportunidadesDesligadas(TelaOport):
+    """1.167.0 (o dono, na revisão das configurações: «Sim, todos»): Buscar as oportunidades, nas Opções, desliga o
+    cartão do Invest, o aviso no celular e as assinaturas em promoção."""
+    def test_desligar_some_do_invest_e_do_aviso(self):
+        self.abrir(base(bancos=BANCOS, ajustes={"op_aviso": True}), ui=OPCOES)
+        self.assertIn("Buscar as oportunidades", self.texto("#op-oport"))
+        self.assertEqual(self.conta('#op-oport [data-k="op_aviso"]'), 1)
+        self.assertEqual(self.conta("#op-oport [data-op-hora]"), 1)
+        self.clicar('#op-oport [data-a="ajuste"][data-k="oportunidades"]')
+        self.esperar()
+        self.assertFalse(self.dados()["ajustes"]["oportunidades"])
+        self.assertEqual(self.conta('#op-oport [data-k="op_aviso"]'), 0, "o aviso some junto")
+        self.assertEqual(self.conta("#op-oport [data-op-hora]"), 0)
+        self.ir_mais("invest")
+        self.assertEqual(self.conta("#oportunidades"), 0, "o cartão sai do Invest")
+        self.assertEqual(self.conta("#indices"), 1)
+
+    def test_sem_a_ia_so_o_tesouro(self):
+        self.abrir(base(bancos=BANCOS, ajustes={"ia": False}), ui=OPCOES)
+        t = self.texto('#op-oport')
+        self.assertIn("As taxas do Tesouro Direto, com o app aberto", t)
+        self.assertNotIn("assinaturas em promoção, com", t)
+
+
 class TestAvisoNoCelular(TelaOport):
     def test_ligar_comeca_com_quem_esta_usando(self):
         self.abrir(base(bancos=BANCOS), ui=OPCOES)

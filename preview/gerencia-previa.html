@@ -3658,7 +3658,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.166.0';
+const VERSAO = '1.167.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -3751,7 +3751,7 @@ const INDICES_PADRAO = { cdi: 13.65, selic: 13.75, ipca: 4.58, tr: 0.17, auto: t
 const AJUSTES_PADRAO = { tema: 'auto', cor: '#62B5FF', cor_dia: true, corrigir: true, sensores: false, sensores_v: 2, ia_entidade: '', ia_fotos: '', ia_pesquisa: '', voz_motor: '', bens: true, bens_taxas: {}, dicas_fora: [], integracao: true, ia: true, dicas: true, prever_dia: true,
   op_cdi: null, op_pre: null, op_ipca: null, op_aviso: false, op_para: [], op_hora: '10:00', op_dias: 1, op_simular: 10000,
   mes_fecha: 'ultimo', mes_dia: 10, mes_fixo: '', hora_on: false, hora_fixo: '', hora_valor: 0, hora_mes: 160, en_cada: 0, en_aviso: false, en_para: [],
-  ben_auto: false, ben_dias: 30, ben_hora: '10:00', ben_para: [] };
+  ben_auto: false, ben_dias: 30, ben_hora: '10:00', ben_para: [], oportunidades: true };
 
 /* ------------------------------------------------------------------ util */
 const $ = (s, el = document) => el.querySelector(s);
@@ -10159,7 +10159,7 @@ const chave = (k, on, rotulo, acao = 'ajuste') => `<button class="sw${on ? ' on'
 const DESLIGADAS_PADRAO = new Set(['dicas_aviso', 'email', 'email_aviso', 'correria', 'op_aviso', 'hora_on', 'en_aviso', 'ben_auto']);
 // 1.71.0 (padrão da família): toda linha com título tem um ícone pequeno antes dele
 const ICONE_LINHA = { 'ias-guardar': 'lock', ia: 'ia', email: 'mail', op_aviso: 'send', en_aviso: 'send', sensores: 'chart-column', cor_dia: 'calendar', dicas: 'percent',
-  prever_dia: 'fluxo', corrigir: 'refresh', dicas_auto: 'clock', dicas_aviso: 'send', email_aviso: 'send', bens: 'sofa', correria: 'zap', integracao: 'calendar-days', hora_on: 'clock', ben_auto: 'ia' };
+  prever_dia: 'fluxo', corrigir: 'refresh', dicas_auto: 'clock', dicas_aviso: 'send', email_aviso: 'send', oportunidades: 'target', bens: 'sofa', correria: 'zap', integracao: 'calendar-days', hora_on: 'clock', ben_auto: 'ia' };
 const tituloLinha = (icone, titulo) => `<b>${ic(icone, 'ic-s')}${titulo}</b>`;
 const linhaChave = (k, on, titulo, texto, acao) => `<div class="linha-sw"><div>${tituloLinha(ICONE_LINHA[k] || 'toggle-right', titulo)}<span>${texto}</span></div>${chave(k, on, titulo, acao)}</div>`;
 const TAG_SW = 'M8 0h20a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8L0 13V7z', FURO_SW = 'M9.7 10a2.7 2.7 0 1 0-5.4 0a2.7 2.7 0 1 0 5.4 0z';
@@ -10525,6 +10525,7 @@ function inputAlvo(grupo) {
   return `<span class="op-alvo"><label class="op-alvo-t" for="op-alvo-${k}">Alvo</label><span class="pref mini">${grupo === 'ipca' ? `<span>IPCA +</span>${inp}<span>%</span>` : `${inp}<span>${grupo === 'pos' ? '% do CDI' : '% ao ano'}</span>`}${x}</span></span>`;
 }
 function cardOportunidades() {
+  if (!oportOn()) return '';  // 1.167.0: desligadas (Configurações › Opções › Oportunidades), somem do Invest e da busca
   const O = S.oport;
   if (O === undefined) carregarOport();
   const ops = O ? [...(O.titulos || []), ...(iaOn() ? O.ofertas || [] : [])] : [];
@@ -10572,10 +10573,11 @@ function cardOportunidades() {
 }
 // o aviso no celular (como o aviso de prazos do ResolvIA): o horário, Testar ao lado e quem recebe
 function opcoesOport() {
-  const a = S.d.ajustes, aviso = a.op_aviso === true;
+  const a = S.d.ajustes, on = oportOn(), aviso = on && a.op_aviso === true;
   let h = `<section class="card" id="op-oport">${maisCab('target', 'Oportunidades')}
     ${maisLead(`Avisa quando um investimento chega ao alvo ou, sem alvo, rende mais que os seus${iaOn() ? ', e as assinaturas em promoção' : ''}. Os alvos ficam em <button class="link-in" data-a="tab" data-v="mais" data-ancora="oportunidades">Mais › Invest</button>.`)}
-    ${linhaChave('op_aviso', aviso, 'Avisar no celular', aviso && (a.op_dias || 1) > 1 ? `As oportunidades que passam, a cada ${a.op_dias} dias, no horário.` : 'As oportunidades que passam, no horário.')}`;
+    ${linhaChave('oportunidades', on, 'Buscar as oportunidades', `As taxas do Tesouro Direto${iaOn() ? ', as ofertas dos seus bancos e as assinaturas em promoção' : ''}, com o app aberto em Mais › Invest e no horário do aviso.`)}
+    ${on ? linhaChave('op_aviso', aviso, 'Avisar no celular', aviso && (a.op_dias || 1) > 1 ? `As oportunidades que passam, a cada ${a.op_dias} dias, no horário.` : 'As oportunidades que passam, no horário.') : ''}`;
   if (aviso) {
     const quem = quemRecebe('op_para', false), P = S.avisoPessoas, eu = P && P.pessoas ? P.pessoas.find(p => p.eu) : null;
     const porque = !P || !P.pessoas ? '' : !eu ? 'Você não é uma pessoa da casa no Home Assistant.' : !eu.celular ? 'Sem celular ligado a você no Home Assistant.' : '';
@@ -10961,7 +10963,9 @@ function linhaMeta(m) {
 /* --------- Assinaturas em promoção (1.64.0): as assinaturas de vídeo, música e jogos que funcionam nos aparelhos do
    InventarIA, com o preço conferido na página oficial (o servidor lê uma vez por dia; promocoes.py). Ficam no alto das
    Oportunidades; a nova (dos últimos 7 dias) entra também nos Avisos da Agora. Vêm com as Dicas de economia e a IA. */
-const promosOn = () => iaOn();  // 1.64.2: a frequência e o aviso são os das oportunidades (Mais › Configurações › Opções)
+// 1.167.0: as Oportunidades ligam e desligam também as assinaturas em promoção
+const oportOn = () => S.d.ajustes.oportunidades !== false;
+const promosOn = () => iaOn() && oportOn();  // 1.64.2: a frequência e o aviso são os das oportunidades (Mais › Configurações › Opções)
 // 1.70.0: os motivos escritos pelo que acontece (o site que recusa o app; o preço que só aparece no navegador); a busca da IA
 // tenta antes de cair aqui
 const ST_PROMO = { sem_acesso: 'o site não deixa o app abrir a página', sem_precos: 'o preço em reais só aparece no navegador', erro_ia: 'a IA não respondeu',
@@ -13470,6 +13474,7 @@ document.addEventListener('click', ev => {
         if (!ok) return;
         if (k === 'ia') { S.ia = null; S.uso = null; S.emails = undefined; carregarVoz(); render(); }
         if (k === 'dicas') carregarDicas();
+        if (k === 'oportunidades') { S.oport = undefined; S.promos = undefined; render(); }
         if (k === 'email' || k === 'correria') { S.emails = undefined; carregarEmails(k === 'email'); }
         // ligou o aviso sem ninguém escolhido: começa com quem está usando o app
         const para = { dicas_aviso: 'dicas_para', email_aviso: 'email_para', op_aviso: 'op_para', en_aviso: 'en_para', ben_auto: 'ben_para' }[k];
@@ -14126,9 +14131,9 @@ function cardCorreria(a) {
 }
 function cardOutrosApps(a) {
   const lig = a.integracao !== false, quando = quandoUsou(S.integracaoUltimo);
-  return `<section class="card" id="outros-apps">${maisCab('calendar', 'Contas no CronologIA')}
-    ${maisLead('O CronologIA mostra as contas a pagar e as faturas na agenda e dá baixa com o Paguei.')}
-    ${linhaChave('integracao', lig, 'Usar a integração', 'O CronologIA lê e dá baixa nas contas daqui.')}
+  return `<section class="card" id="outros-apps">${maisCab('calendar', 'Integrações com outros apps')}
+    ${maisLead('O CronologIA mostra as contas a pagar e as faturas na agenda e dá baixa com o Paguei. O InventarIA mostra o valor de hoje dos bens e lança aqui o que você vendeu.')}
+    ${linhaChave('integracao', lig, 'Compartilhar com os outros apps', 'O CronologIA e o InventarIA leem daqui; desligado, os dois param.')}
     ${lig ? `<div class="status${quando ? '' : ' manual'}">${quando || 'Nenhum app conectou ainda.'}</div>` : ''}</section>`;
 }
 // Mudanças feitas por outro app (Paguei no CronologIA) aparecem sem precisar recarregar.

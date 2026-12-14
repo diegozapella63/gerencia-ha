@@ -409,7 +409,7 @@ class ComServidor(unittest.TestCase):
             if bancos is not None:
                 d["bancos"] = bancos
             d["indices"].update(INDICES)
-            d["ajustes"].update(aj)
+            d["ajustes"].update(dict({"oportunidades": True}, **aj))  # 1.167.0: a casa nova começa sem elas
             S.salvar(d, versao=False)
         return S.ler()
 

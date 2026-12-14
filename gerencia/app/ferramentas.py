@@ -496,8 +496,47 @@ FERRAMENTAS = [
 POR_NOME = {f["nome"]: f for f in FERRAMENTAS}
 
 
-def lista():
-    return [dict(f, apaga=bool(f.get("apaga"))) for f in FERRAMENTAS]
+# 1.167.0 (o dono, na revisão das configurações: «Sim, todos»): a lista segue as chaves, como o toolList do ResolvIA. A
+# ferramenta de um recurso desligado (o recursos do correria.json, server.recursos) sai da lista; o pedido dela continua
+# recusado no servidor. Sem os recursos, todas.
+DO_RECURSO = {"horas": "horas", "lancar_horas": "horas", "apagar_horas": "horas", "dicas": "dicas", "dispensar_dica": "dicas",
+              "oportunidades": "oportunidades", "regra_remetente": "email", "faturas_do_email": "ia",
+              "lancar_fatura_do_email": "ia", "ignorar_fatura_do_email": "ia", "ler_arquivo": "ia",
+              "identificar_beneficios": "ia", "procurar_beneficios": "ia"}
+# o que o conferir_agora confere e o que cada um precisa ligado
+CONFERIR = {"dicas": ("os preços das assinaturas", ("ia", "dicas")),
+            "oportunidades": ("as taxas e as ofertas de investimento", ("ia", "oportunidades")),
+            "promocoes": ("as assinaturas em promoção", ("promocoes",)), "cotacoes": ("os papéis da bolsa", ()),
+            "faturas": ("procurar faturas no e-mail", ("email",))}
+_INSTR_FATURAS = ("As faturas e contas que chegaram por e-mail (e as fotos e PDFs mandados pelo WhatsApp) e esperam a "
+                  "conferência estão em gerencia_faturas_do_email. ")
+
+
+def _desc_conferir(ops):
+    itens = [f"{o} ({CONFERIR[o][0]})" for o in ops]
+    return ("Manda o app conferir de novo, agora, em segundo plano (os botões Conferir e Atualizar da tela): o_que "
+            + (", ".join(itens[:-1]) + " ou " if len(itens) > 1 else "") + itens[-1]
+            + ". O resultado aparece depois, na ferramenta de leitura de cada um.")
+
+
+def lista(rec=None):
+    rec = rec or {}
+    saida = []
+    for f in FERRAMENTAS:
+        if rec.get(DO_RECURSO.get(f["nome"], "")) is False:
+            continue
+        f = dict(f, apaga=bool(f.get("apaga")))
+        if f["nome"] == "conferir_agora":
+            ops = [o for o, (_t, precisa) in CONFERIR.items() if all(rec.get(p) is not False for p in precisa)]
+            f["descricao"] = _desc_conferir(ops)
+            f["entrada"] = _obj({"o_que": {"type": "string", "enum": ops}}, ["o_que"])
+        saida.append(f)
+    return saida
+
+
+def instrucoes(rec=None):
+    """As instruções para o CorrerIA: sem a IA, nada de faturas para conferir."""
+    return INSTRUCOES.replace(_INSTR_FATURAS, "") if (rec or {}).get("ia") is False else INSTRUCOES
 
 
 # ---------------------------------------------------------------- ajudantes

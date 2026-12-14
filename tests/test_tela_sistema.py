@@ -1491,7 +1491,7 @@ class TestOpcoes(TelaSistema):
         self.abrir(self.casa(), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})
         self.assertEqual(self.textos("#app .mais-painel .linha-sw b"), ["Dicas de economia", "Conferir sozinho", "Avisar no celular",
                                                                       "Prever o dia a dia", "O mês fecha", "Corrigir valores pelo rendimento",
-                                                                      "Atualizar sozinho", "Avisar no celular", "Procurar sozinho"])
+                                                                      "Atualizar sozinho", "Buscar as oportunidades", "Avisar no celular", "Procurar sozinho"])
         # 1.150.0: O mês fecha; 1.151.0: o Salário por hora em Integrações; 1.164.0: o Procurar sozinho dos benefícios (com a IA)
         self.assertEqual(self.textos_opcoes(), [
             "Na Agora, planos anuais mais baratos e categorias acima da média.",
@@ -1501,10 +1501,12 @@ class TestOpcoes(TelaSistema):
             "O Caixa, o Fluxo e o Fim do mês contam o mês até esse dia.",
             "Estima o valor de hoje desde o último informado. Renda variável não muda.",
             "Busca os índices (CDI, Selic, IPCA e TR) no Banco Central a cada 12 horas.",  # 1.127.1: nas Opções
+            # 1.167.0: as Oportunidades com chave própria (ligadas numa casa que já usava)
+            "As taxas do Tesouro Direto, as ofertas dos seus bancos e as assinaturas em promoção, com o app aberto em Mais › Invest e no horário do aviso.",
             "As oportunidades que passam, no horário.",
             "Procura de tempos em tempos e avisa no celular do que for novo."])  # 1.164.0: desligado de início
         self.assertEqual(self.js("[...document.querySelectorAll('#app .mais-painel .sw')].map(b => b.getAttribute('aria-checked'))"),
-                         ["true", "true", "false", "true", "true", "false", "false", "false"])
+                         ["true", "true", "false", "true", "true", "false", "true", "false", "false"])
         # 1.164.0: ligado, diz a cada quantos dias procura e mostra o Horário, o A cada e Quem recebe
         self.chave("ben_auto")
         self.assertIs(self.dados()["ajustes"]["ben_auto"], True)
