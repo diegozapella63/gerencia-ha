@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.170.0
+
+- **Caixa negativo** à vista: quando o caixa fica negativo em algum dia do mês, o **Fim do mês** do Agora e o **Saldo em caixa** do Resumo dos Gráficos dizem **O caixa fica negativo em 20/12**, em vermelho, a mesma frase do gráfico. Antes só o gráfico do Saldo em caixa dizia.
+- **Investimentos › Evolução**: quanto o patrimônio **subiu** (verde) ou **caiu** (vermelho) em 12 meses, a mesma frase dos Gráficos, pelo Todos, Meus ou Terceiros.
+
 ## 1.169.0
 
 - Em **Mais › Configurações › Integrações › IA**, as caixas **Para conversar** e **Para ler fotos e PDFs** ganham **Claude (pelo CorrerIA)** e **Gemini (pelo CorrerIA)**, ao lado das IAs do Home Assistant, quando o **CorrerIA** está ligado aqui e tem a chave deles. A chave fica só no CorrerIA.

@@ -660,6 +660,13 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .fim-diz { font: 600 13px/1.2 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--fc); }
 .fim-v { font: 700 clamp(40px, 12vw, 54px)/1.02 var(--font-d); color: var(--fc); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .fim-q { font-size: 14px; color: var(--muted); }
+/* 1.170.0: o caixa que fica negativo no mês, uma linha com o sinal de ruim (a cor do .g-txt.ruim): no Fim do mês do Agora e no
+   Saldo em caixa do Resumo dos Gráficos */
+.fim-neg, .g-num-neg { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.fim-neg.ruim, .g-num-neg.ruim { color: var(--danger); }
+.fim-neg { margin: -8px 0 4px; font-size: 14px; line-height: 1.3; }
+.g-num-neg { margin-top: 3px; }
+.fim-neg .ic, .g-num-neg .ic { flex: none; }
 .fim-b { margin-top: 12px; }
 .fim-bk { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
 .fim-bk b { font: 600 18px/1 var(--font-d); color: var(--text); white-space: nowrap; }
@@ -3658,7 +3665,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.169.0';
+const VERSAO = '1.170.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -5013,16 +5020,22 @@ function cardFimDoMes() {
     + (compOn() ? ` · fecha em ${diaMes(fimComp(ym))}${fechaCfg().modo === 'salario' ? ', com o salário' : ''}` : '');
   const escala = Math.max(f.ent, f.sai + f.dia, 1), w = v => `${(Math.max(0, v) / escala * 100).toFixed(2)}%`;
   const partes = l => l.filter(x => x[0] > 0.004).map(x => `${brl(x[0], 0)} ${x[1]}`).join(' · ');
+  // 1.170.0: o caixa que fica negativo em algum dia do mês (o caixaDoMes, o sinal do Saldo em caixa), numa linha, em vermelho
+  const cm = caixaDoMes(h);
   const linha = (k, nome, total, barras, txt) => `<div class="fim-b ${k}"><div class="fim-bk"><span>${nome}</span><b>${brl(total, 0)}</b></div>
     <div class="fim-trilho" aria-hidden="true">${barras}</div>${txt ? `<small>${txt}</small>` : ''}</div>`;
   return `<div class="card fim-mes ${cls}" id="fim-mes"><div class="rot">${rotIc(r0 < 0 ? 'trendDown' : 'trend', cls)}<span class="rot-t">Fim de ${MESES_LONGOS[+ym.slice(5) - 1]}</span>
       <b class="fim-rv">${r0 ? (r0 > 0 ? '+' : '−') + valor : valor}</b></div>
     <div class="fim-hero"><span class="fim-diz">${diz}</span><b class="fim-v">${valor}</b><span class="fim-q">${quando}</span></div>
+    ${linhaCaixaNegativo(cm, 'fim-neg')}
     ${linha('ent', 'Entra', f.ent, `<i class="ja" style="width:${w(f.entrou)}"></i><i class="vem" style="width:${w(f.aEntrar)}"></i>`,
       partes([[f.entrou, 'já entrou'], [f.aEntrar, 'a receber']]))}
     ${linha('sai', 'Sai', f.sai + f.dia, `<i class="ja" style="width:${w(f.saiu)}"></i><i class="vem" style="width:${w(f.aSair)}"></i><i class="dia" style="width:${w(f.dia)}"></i>`,
       partes([[f.saiu, 'já saiu'], [f.aSair, 'a pagar'], [f.dia, 'do dia a dia']]))}</div>`;
 }
+// 1.170.0: a frase do caixa negativo (a do Saldo em caixa), só quando ele fica negativo: no Agora (o Fim do mês) e no Resumo
+// dos Gráficos, com o sinal de ruim
+const linhaCaixaNegativo = (cm, cls) => cm && cm.sinal === 'ruim' ? `<span class="${cls} ruim">${ic('alert', 'ic-s')}${cm.texto}</span>` : '';
 function cardCaixaInicio() {
   const ym = compHoje();
   pedirPrevisao();
@@ -5185,10 +5198,11 @@ function telaInvest() {
     <div class="resumo-lista"><span>${plural(l.length, 'investimento', 'investimentos')} · rende ≈ ${brl(mes, 0)}/mês</span><b>${brl(soma, 0)}</b></div>
     ${agrupa ? gruposCarteira(l, como, bensCard) : '<div class="vazio">Nenhum investimento com esse filtro.</div>'}</section>`;
   const g = listaGraf();
-  const sec = (id, icone, titulo, corpo) => `<section class="card inv-sec" id="inv-${id}"><div class="rot">${rotIc(icone)}<span class="rot-t">${titulo}</span></div>${corpo}</section>`;
+  const sec = (id, icone, titulo, corpo, tom = '') => `<section class="card inv-sec" id="inv-${id}"><div class="rot">${rotIc(icone, tom)}<span class="rot-t">${titulo}</span></div>${corpo}</section>`;
   const aporte = sec('aporte', 'repeat', 'Aporte por mês', aporteInfo(escopoFiltro() === 'terc' ? 0 : aporteMensal()));
   if (!g.length && !comBensG()) return html + sec('evolucao', 'trend', 'Evolução', '<div class="vazio">Nada nesse filtro.</div>') + aporte;
-  return html + sec('evolucao', 'trend', 'Evolução', grafEvolucao(g)) + aporte + sec('divisao', 'chart-column', 'Divisão', grafComposicao(g));
+  const v = fraseVariacao(g);  // 1.170.0: a frase e o sinal da Evolução do patrimônio dos Gráficos
+  return html + sec('evolucao', 'trend', 'Evolução', v.html + grafEvolucao(g), v.tom) + aporte + sec('divisao', 'chart-column', 'Divisão', grafComposicao(g));
 }
 // o «De quem» dos gráficos sai do Filtros; com um banco ou uma pessoa, só os dele
 const escopoFiltro = () => S.ui.filtro === 'meus' ? 'meu' : S.ui.filtro === 'terc' ? 'terc' : 'tudo';
@@ -6524,6 +6538,13 @@ function caixaDoMes(h = hoje()) {
 }
 // 1.168.0: quanto o patrimônio subiu ou caiu em 12 meses, pelo histórico (o variacao_patrimonio do graficos.py): o último ponto
 // contra o último de um ano antes; com menos de um ano, contra o primeiro (de outro mês). Subiu é bom, caiu é ruim
+// 1.170.0: a frase da Evolução do patrimônio, a mesma nos Gráficos e na Evolução do Investimentos: a do variacaoPatrimonio,
+// pelo De quem (Todos, Meus ou Terceiros); com um banco ou uma pessoa no Filtros, nenhuma (o histórico é só do De quem)
+function fraseVariacao(g) {
+  const u = S.ui, v = g.length && !u.banco && !(u.filtro === 'terc' && u.pessoa)
+    ? variacaoPatrimonio(u.filtro === 'meus' ? 'meu' : u.filtro === 'terc' ? 'terceiros' : 'total') : null;
+  return v ? { html: `<p class="g-txt${v.sinal === 'neutro' ? '' : ' ' + v.sinal}">${v.texto}</p>`, tom: tomSinal(v.sinal) } : { html: '', tom: '' };
+}
 function variacaoPatrimonio(campo = 'meu') {
   const pts = (S.d.historico || []).filter(p => p && typeof p.d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(p.d))
     .map(p => [p.d.slice(0, 10), +(campo in p ? p[campo] : campo === 'meu' ? p.total : 0) || 0]).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
@@ -6927,8 +6948,9 @@ function telaGraficos() {
     const ym = compHoje(), r = resumoMes(ym), passado = passadoFluxo(serie);
     // o Resumo: um cartão por número, com o ícone e o nome em cima e o número embaixo
     let nums = '';
+    const cm = temCaixa() ? caixaDoMes() : null;  // 1.168.0: o sinal e a frase do Saldo em caixa; 1.170.0: no Resumo também
     if (temCaixa()) {
-      nums += numG('wallet', 'Saldo em caixa', brl(saldoCaixa(), 0), `No fim de ${MESES_LONGOS[+ym.slice(5) - 1]}: ${brl(saldoPrevisto(ym), 0)}`);
+      nums += numG('wallet', 'Saldo em caixa', brl(saldoCaixa(), 0), `No fim de ${MESES_LONGOS[+ym.slice(5) - 1]}: ${brl(saldoPrevisto(ym), 0)}${linhaCaixaNegativo(cm, 'g-num-neg')}`);
       nums += numG('minus', `Gastos em ${MESES_LONGOS[+ym.slice(5) - 1]}`, brl(r.saiu, 0), r.aSair ? `+ ${brl(r.aSair, 0)} a pagar` : '');
       if (passado.length) nums += numG('fluxo', 'Sobrou por mês', brlS(passado.reduce((s, m) => s + m.net, 0) / passado.length, 0), `Média de ${nomeMes(passado[0].ym, true)} a ${nomeMes(passado[passado.length - 1].ym, true)}`);
     }
@@ -6939,7 +6961,6 @@ function telaGraficos() {
       // 1.166.0: primeiro os que levam a uma ação (com o sinal); O que mais subiu no lugar dos Gastos por categoria de um mês só
       cards += secoesGraficos();
       cards += cxSec('fluxo', 'chart', 'Fluxo de caixa mensal', corpoFluxo(serie, false), '', false, 'g-');
-      const cm = caixaDoMes();  // 1.168.0: o sinal e a frase, como nos de cima
       cards += cxSec('saldo', 'wallet', 'Saldo em caixa', corpoSaldo(serie, cm), tomSinal(cm.sinal), false, 'g-');
     }
     if (temInv) {
@@ -6947,9 +6968,8 @@ function telaGraficos() {
       if (!g.length && !comBensG()) cards += sec('evolucao', 'trend', 'Evolução do patrimônio', '<div class="vazio">Nada nesse filtro.</div>');
       else {
         // 1.168.0: «subiu ou caiu N% em 12 meses», do De quem escolhido, com o sinal (o Relatório: os seus)
-        const v = g.length ? variacaoPatrimonio(quem[0] === 'meus' ? 'meu' : quem[0] === 'terc' ? 'terceiros' : 'total') : null;
-        cards += sec('evolucao', 'trend', 'Evolução do patrimônio', (v ? `<p class="g-txt${v.sinal === 'neutro' ? '' : ' ' + v.sinal}">${v.texto}</p>` : '')
-          + grafEvolucao(g), v ? tomSinal(v.sinal) : '');  // 1.166.0: sem a Divisão (fica no Investimentos)
+        const v = fraseVariacao(g);
+        cards += sec('evolucao', 'trend', 'Evolução do patrimônio', v.html + grafEvolucao(g), v.tom);  // 1.166.0: sem a Divisão (fica no Investimentos)
       }
     }
     return html + h + `<div class="g-mosaico">${cards}</div>`;

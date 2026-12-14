@@ -285,6 +285,51 @@ class TestSaldoEPatrimonioComOSinal(_Graficos):
         self.assertEqual(self.js("document.querySelector('#cx-saldo-caixa .rot-ic').className"), "rot-ic falta")
         self.assertEqual(self.texto("#cx-saldo-caixa .g-txt.ruim"), "O caixa fica negativo em 20/11")
 
+    def test_o_caixa_negativo_no_agora_e_no_resumo_e_a_frase_no_investimentos(self):
+        """1.170.0: o caixa que fica negativo aparece também no Agora (uma linha no Fim do mês) e no Resumo dos Gráficos (no
+        Saldo em caixa), com a frase e a cor do sinal; a frase da Evolução do patrimônio, a mesma dos Gráficos, no Investimentos."""
+        import graficos
+        d = base(bancos=BANCOS, investimentos=INVS, lancamentos=LANCS)
+        d["historico"] = [{"d": "2025-10-30", "total": 18000, "meu": 16000, "terceiros": 2000},
+                          {"d": "2026-11-01", "total": 19000, "meu": 16800, "terceiros": 2200}]
+        self.graficos(d)
+        hist = {"historico": self.js("T.S.d.historico")}  # com o ponto de hoje
+        self.assertEqual(self.conta("#g-resumo .g-num-neg"), 0, "o caixa fecha o mês positivo: nenhuma linha")
+        self.ir("inicio")
+        self.assertEqual(self.conta("#fim-mes"), 1)
+        self.assertEqual(self.conta("#fim-mes .fim-neg"), 0)
+        # a frase da Evolução no Investimentos: a mesma dos Gráficos, pelo De quem, com o sinal no ícone
+        self.ir("investimentos")
+        self.assertEqual(self.texto("#inv-evolucao .g-txt.bom"), graficos.variacao_patrimonio(hist, "total")["texto"])
+        self.assertEqual(self.js("document.querySelector('#inv-evolucao .rot-ic').className"), "rot-ic bom")
+        for filtro, campo in (("meus", "meu"), ("terc", "terceiros")):
+            self.js(f"(T.S.ui.filtro = '{filtro}', T.render(), true)")
+            self.assertEqual(self.texto("#inv-evolucao .g-txt"), graficos.variacao_patrimonio(hist, campo)["texto"], filtro)
+        self.ir_mais("graficos")
+        self.assertEqual(self.texto("#g-evolucao .g-txt"), graficos.variacao_patrimonio(hist, "terceiros")["texto"], "o mesmo De quem")
+        self.js("(T.S.ui.filtro = 'todos', T.S.ui.banco = T.S.d.investimentos[0].banco || '-', T.S.ui.tab = 'investimentos', T.render(), true)")
+        self.esperar()
+        self.assertEqual(self.conta("#inv-evolucao .g-txt"), 0, "com um banco no Filtros, nenhuma: o histórico é de todos")
+        self.assertEqual(self.js("document.querySelector('#inv-evolucao .rot-ic').className"), "rot-ic ")
+        # uma conta grande no dia 20: o caixa fica negativo
+        d["lancamentos"] = LANCS + [desp("l-big", "Reforma", 20000, "2026-11-20", False, categoria="c-mercado")]
+        d["historico"] = []
+        self.graficos(d)
+        self.assertEqual(self.texto("#g-resumo .g-num-neg.ruim"), "O caixa fica negativo em 20/11")
+        cor = self.js("getComputedStyle(document.querySelector('#g-saldo .g-txt.ruim')).color")
+        self.assertEqual(self.js("getComputedStyle(document.querySelector('#g-resumo .g-num-neg')).color"), cor, "a mesma cor do sinal")
+        self.ir("inicio")
+        self.assertEqual(self.texto("#fim-mes .fim-neg.ruim"), "O caixa fica negativo em 20/11")
+        self.assertEqual(self.js("getComputedStyle(document.querySelector('#fim-mes .fim-neg')).color"), cor)
+        self.assertEqual(self.conta("#fim-mes .fim-neg svg"), 1, "com o ícone de alerta")
+        self.ir("investimentos")
+        self.assertEqual(self.conta("#inv-evolucao .g-txt"), 0, "sem histórico, sem a frase")
+        # o caixa já negativo hoje (um saldo de abertura negativo): a frase do dia de hoje
+        d["lancamentos"] = LANCS + [desp("l-ant", "Conserto", 30000, "2026-10-20", True, categoria="c-mercado")]
+        self.abrir(d)
+        self.assertEqual(self.texto("#fim-mes .fim-neg.ruim"), "O caixa fica negativo em 02/11")
+        self.assertFalse(self.js("document.documentElement.scrollWidth > innerWidth"), "nada sai da tela")
+
 
 class TestGraficosComputador(_Graficos):
     LARGURA, ALTURA = 1280, 900

@@ -653,6 +653,13 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .fim-diz { font: 600 13px/1.2 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--fc); }
 .fim-v { font: 700 clamp(40px, 12vw, 54px)/1.02 var(--font-d); color: var(--fc); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .fim-q { font-size: 14px; color: var(--muted); }
+/* 1.170.0: o caixa que fica negativo no mês, uma linha com o sinal de ruim (a cor do .g-txt.ruim): no Fim do mês do Agora e no
+   Saldo em caixa do Resumo dos Gráficos */
+.fim-neg, .g-num-neg { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.fim-neg.ruim, .g-num-neg.ruim { color: var(--danger); }
+.fim-neg { margin: -8px 0 4px; font-size: 14px; line-height: 1.3; }
+.g-num-neg { margin-top: 3px; }
+.fim-neg .ic, .g-num-neg .ic { flex: none; }
 .fim-b { margin-top: 12px; }
 .fim-bk { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
 .fim-bk b { font: 600 18px/1 var(--font-d); color: var(--text); white-space: nowrap; }
