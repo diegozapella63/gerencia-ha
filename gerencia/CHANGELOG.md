@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.168.0
+
+- **Saldo em caixa** com o sinal, nos Gráficos e no Caixa › Fluxo: o app soma o que está lançado e os fixos, dia a dia até o fim do mês (o que venceu e não foi pago conta hoje). Se o saldo fica negativo em algum dia, a frase diz **O caixa fica negativo em 20/12**, em vermelho; senão, **O caixa fecha o mês positivo**, em verde. Antes o cartão era sempre verde.
+- **Evolução do patrimônio** com o sinal: **Subiu 8% em 12 meses** (verde) ou **Caiu 3% em 12 meses** (vermelho), pelo histórico dos investimentos de quem está no De quem.
+- **Relatório › Gráficos**: o **Saldo em caixa** entra depois do Fluxo de caixa mensal, com o saldo no fim de cada mês e o previsto para este; ele e a Evolução do patrimônio trazem a mesma frase e o mesmo sinal da tela, na página e no PDF. O caixa negativo conta nos sinais que pedem atenção.
+- **CorrerIA**: os indicadores trazem as **contas dos próximos 14 dias** (com as atrasadas, as próximas e o aviso quando o caixa não cobre), as **assinaturas do mês** e, mês a mês, o **total dos gastos e dos recebimentos**, para o «O que acaba em 14 dias», o «estou gastando mais?» e o Orçamento × realizado de lá. O saldo previsto dos próximos dias conta as contas atrasadas hoje.
+
 ## 1.167.1
 
 - **Procurar sozinho dos benefícios**: a procura só conta como terminada depois de mandar o aviso no celular. Antes, por um instante, a tela já mostrava que tinha acabado enquanto o aviso ainda saía, e uma nova procura podia começar nesse intervalo.

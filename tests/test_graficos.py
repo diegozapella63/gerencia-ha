@@ -156,13 +156,20 @@ class TestIndicadores(unittest.TestCase):
         uso = {"meses": {"2026-11": {"k-lua": {"pct": 60.0}}, "2026-12": {"k-lua": {"pct": 76.7}, "x": "lixo"}}}
         r = G.indicadores(d, HOJE, uso)
         self.assertEqual((r["app"], r["em"]), ("gerencia", "2026-12-13"))
-        self.assertEqual([x["id"] for x in r["itens"]], ["renda_comprometida_pct", "saldo_previsto_mes", "poupanca_pct", "cartao_uso_pct", "categorias_subindo"])
+        self.assertEqual([x["id"] for x in r["itens"]], ["renda_comprometida_pct", "saldo_previsto_mes", "poupanca_pct", "cartao_uso_pct", "categorias_subindo",
+                                                         "contas_14_dias", "assinaturas_mes"])
         itens = {x["id"]: x for x in r["itens"]}
         self.assertEqual((itens["renda_comprometida_pct"]["valor"], itens["renda_comprometida_pct"]["sinal"]), (54.1, "neutro"))
         self.assertEqual((itens["poupanca_pct"]["valor"], itens["poupanca_pct"]["sinal"]), (25.8, "bom"))
         self.assertEqual((itens["cartao_uso_pct"]["valor"], itens["cartao_uso_pct"]["sinal"]), (76.7, "ruim"))
         self.assertEqual((itens["categorias_subindo"]["valor"], itens["categorias_subindo"]["detalhe"]), (1, "Mercado +R$ 180"))
         self.assertEqual(itens["saldo_previsto_mes"]["unidade"], "R$")
+        # 1.168.0: as contas dos próximos 14 dias (com as atrasadas) e as assinaturas do mês
+        c = itens["contas_14_dias"]
+        self.assertEqual((c["valor"], c["unidade"], c["sinal"], c["detalhe"]), (3000.0, "R$", "ruim", "3 atrasadas (R$ 3.000)"),
+                         "o aluguel, a escola e o aporte de dezembro, não pagos")
+        a = itens["assinaturas_mes"]
+        self.assertEqual((a["valor"], a["sinal"], a["detalhe"]), (45.0, "neutro", "Streaming Mais R$ 45,00"), "pela data da cobrança, não da fatura")
         self.assertTrue(all(set(x) == {"id", "titulo", "valor", "unidade", "sinal", "detalhe"} for x in r["itens"]))
         m = r["mensal"]
         self.assertEqual(m[0]["mes"], "2026-07", "dos meses antes do app nada")
@@ -170,17 +177,21 @@ class TestIndicadores(unittest.TestCase):
         self.assertEqual((dez["mes"], dez["parcial"], dez["mercado"], dez["farmacia"], dez["combustivel"], dez["cartao_uso_pct"]),
                          ("2026-12", True, 900.0, 130.0, 300.0, 76.7), "a farmácia e o posto pela descrição")
         self.assertEqual(m[-2]["cartao_uso_pct"], 60.0)
+        self.assertEqual((dez["gasto_total"], dez["receita_total"]), (4630.0, 6000.0),
+                         "até o dia 13: o mercado, a farmácia, o posto, o restaurante, a geladeira, o aluguel e a escola (sem o aporte); o salário")
+        self.assertEqual((m[-2]["gasto_total"], m[-2]["receita_total"]), (4475.0, 6000.0), "novembro inteiro")
         self.assertNotIn("poupanca_pct", dez, "o mês de agora ainda não fechou")
-        self.assertEqual(r["categorias"], {"mercado": ["Mercado"], "farmacia": [], "combustivel": []})
+        self.assertNotIn("categorias", r, "1.168.0: o CorrerIA não lia")
         sp = r["saldo_previsto"]
         self.assertEqual(len(sp["dias"]), 15)
         self.assertEqual(sp["dias"][0]["dia"], "2026-12-13")
-        self.assertEqual((sp["atrasado"], sp["dias"][0]["saldo"]), (3000.0, 9085.0), "o aluguel, a escola e o aporte de dezembro")
+        self.assertEqual((sp["atrasado"], sp["dias"][0]["saldo"]), (3000.0, 12085.0),
+                         "1.168.0: o caixa (R$ 9.085), o salário de 5/12 que não entrou e as contas atrasadas (R$ 3.000) contam hoje")
         d["lancamentos"] += [l("y1", "despesa", "Dentista", 250, "2026-12-18", "c-saude", pago=False),
                              l("y2", "despesa", "Pago antes", 99, "2026-12-13", "c-saude"),
                              l("y3", "despesa", "Fora", 99, "2027-01-20", "c-saude", pago=False)]
         sp = G.saldo_previsto(d, HOJE)
-        self.assertEqual([x["saldo"] for x in sp["dias"][4:7]], [9085.0 - 99, 9085.0 - 99 - 250, 9085.0 - 99 - 250],
+        self.assertEqual([x["saldo"] for x in sp["dias"][4:7]], [12085.0 - 99, 12085.0 - 99 - 250, 12085.0 - 99 - 250],
                          "o pago de hoje já está no saldo; o dentista no dia 18")
         self.assertNotIn("graficos", r)
 
@@ -189,7 +200,8 @@ class TestIndicadores(unittest.TestCase):
         d["categorias"][1]["indicador"] = "farmacia"   # Saúde conta como farmácia
         d["categorias"][2]["indicador"] = "nenhum"     # Transporte: nem pela descrição
         d["categorias"].append({"id": "c-x", "nome": "Gasolina", "tipo": "despesa", "cor": "#fff"})
-        self.assertEqual(G.mapa_indicadores(d), {"mercado": ["Mercado"], "farmacia": ["Saúde"], "combustivel": ["Gasolina"]})
+        self.assertEqual([G.indicador_de(d, {"categoria": c}) for c in ("c-mercado", "c-saude", "c-x")], ["mercado", "farmacia", "combustivel"],
+                         "a escolhida e pelo nome")
         self.assertIsNone(G.indicador_de(d, {"categoria": "c-transporte", "descricao": "Posto Estrada"}))
         self.assertEqual(G.indicador_de(d, {"categoria": "", "descricao": "Abastecimento"}), "combustivel")
         self.assertIsNone(G.indicador_de(d, {"categoria": "", "descricao": ""}))
@@ -199,12 +211,21 @@ class TestIndicadores(unittest.TestCase):
         d = dados()
         r = G.indicadores(d, HOJE, {"meses": {"2026-11": {"k-lua": {"pct": 60.0}}, "2026-12": {"k-lua": {"pct": 76.7}}}}, True)
         ids = [x["id"] for x in r["graficos"]]
-        self.assertEqual(ids, ["renda_comprometida", "o_que_mais_subiu", "quanto_sobrou", "horas", "cartoes", "fluxo", "patrimonio", "uso_limite"])
+        self.assertEqual(ids, ["renda_comprometida", "o_que_mais_subiu", "quanto_sobrou", "horas", "cartoes", "fluxo", "saldo_caixa", "patrimonio", "uso_limite"])
         for x in r["graficos"]:
             self.assertEqual(set(x), {"id", "titulo", "pergunta", "sinal", "serie"}, x["id"])
             self.assertLessEqual(len(x["serie"]), 24, x["id"])
-        self.assertLess(len(json.dumps(r, ensure_ascii=False, separators=(",", ":")).encode()), 6000, "cabe na conversa")
-        self.assertEqual(next(x for x in r["graficos"] if x["id"] == "patrimonio")["serie"], [{"mes": "2026-10", "valor": 10000}, {"mes": "2026-11", "valor": 10500}])
+        self.assertLess(len(json.dumps(r, ensure_ascii=False, separators=(",", ":")).encode()), 7000, "cabe na conversa")
+        pat = next(x for x in r["graficos"] if x["id"] == "patrimonio")
+        self.assertEqual(pat["serie"], [{"mes": "2026-10", "valor": 10000}, {"mes": "2026-11", "valor": 10500}])
+        self.assertEqual(pat["sinal"], "bom", "1.168.0: subiu")
+        self.assertTrue(pat["pergunta"].endswith("; subiu 5% em 1 mês"))
+        sc = next(x for x in r["graficos"] if x["id"] == "saldo_caixa")
+        self.assertEqual((sc["sinal"], sc["serie"][0], sc["serie"][-1]),
+                         ("bom", {"mes": "2026-07", "saldo": 3370}, {"mes": "2026-12", "saldo": 12085, "previsto": True}))
+        d["lancamentos"].append(l("big", "despesa", "Reforma", 15000, "2026-12-20", "c-moradia", pago=False))
+        sc = next(x for x in G.indicadores(d, HOJE, None, True)["graficos"] if x["id"] == "saldo_caixa")
+        self.assertEqual((sc["sinal"], sc["serie"][-1]), ("ruim", {"mes": "2026-12", "saldo": -2915, "previsto": True, "negativo_em": "2026-12-20"}))
         sem = G.indicadores(S.vazio(), HOJE, None, True)
         self.assertEqual(([x["id"] for x in sem["itens"]], [x["id"] for x in sem["graficos"]]), ([], ["renda_comprometida", "o_que_mais_subiu", "quanto_sobrou", "fluxo"]))
 
@@ -222,6 +243,66 @@ class TestIndicadores(unittest.TestCase):
         self.assertEqual(S.CORRERIA_USO["ultimo"]["nome"], "indicadores")
         with self.assertRaises(LookupError):
             ferramentas.chamar("indicadores", {}, S.ler())  # só o servidor responde
+
+
+class TestSaldoContasEPatrimonio(unittest.TestCase):
+    """1.168.0 (o dono: «pode fazer o 1, 2, 3, 4, 5, 6», do estudo dos 8 apps): o Saldo em caixa e a Evolução do patrimônio
+    com o sinal e a frase; as contas dos próximos 14 dias e as assinaturas do mês nos indicadores do CorrerIA."""
+
+    def test_o_caixa_do_mes(self):
+        d = dados()
+        self.assertEqual(G.caixa_do_mes(d, HOJE), {"mes": "2026-12", "fim": 12085.0, "negativo_em": None, "sinal": "bom",
+                                                   "texto": "O caixa fecha o mês positivo"})
+        d["lancamentos"].append(l("big", "despesa", "Reforma da casa", 15000, "2026-12-20", "c-moradia", pago=False))
+        self.assertEqual(G.caixa_do_mes(d, HOJE), {"mes": "2026-12", "fim": -2915.0, "negativo_em": "2026-12-20", "sinal": "ruim",
+                                                   "texto": "O caixa fica negativo em 20/12"})
+        d["lancamentos"].append(l("ant", "receita", "Reembolso", 3000, "2026-12-19", "c-salario"))  # já pago, com a data à frente
+        self.assertEqual(G.caixa_do_mes(d, HOJE)["fim"], 85.0, "o pago com a data à frente entra no dia dele, uma vez só")
+        self.assertEqual(G.caixa_do_mes(d, HOJE)["sinal"], "bom")
+        d["lancamentos"].pop()
+        d["ajustes"].update({"mes_fecha": "dia", "mes_dia": 15})  # o mês do caixa acaba em 15/12: a reforma fica para o outro
+        self.assertEqual(G.caixa_do_mes(d, HOJE), {"mes": "2026-11", "fim": 12085.0, "negativo_em": None, "sinal": "bom",
+                                                   "texto": "O caixa fecha o mês positivo"})
+
+    def test_as_contas_de_14_dias(self):
+        d = dados()
+        dia3 = date(2026, 12, 3)
+        self.assertEqual(G.contas_14_dias(d, dia3, G.saldo_previsto(d, dia3)),
+                         {"id": "contas_14_dias", "titulo": "Contas em 14 dias", "valor": 3000.0, "unidade": "R$", "sinal": "bom",
+                          "detalhe": "Guardar 06/12 R$ 300, Aluguel 10/12 R$ 1.800, Escola 12/12 R$ 900"}, "nada atrasado e o caixa cobre")
+        d["lancamentos"].append(l("gas", "despesa", "Gás de cozinha", 90, "2026-12-15", "c-moradia", pago=False))
+        self.assertTrue(G.contas_14_dias(d, dia3, G.saldo_previsto(d, dia3))["detalhe"].endswith("Escola 12/12 R$ 900 e mais 1"))
+        d["lancamentos"].append(l("big", "despesa", "Reforma da casa", 15000, "2026-12-20", "c-moradia", pago=False))
+        c = G.contas_14_dias(d, HOJE, G.saldo_previsto(d, HOJE))
+        self.assertEqual((c["valor"], c["sinal"], c["detalhe"]),
+                         (18090.0, "ruim", "3 atrasadas (R$ 3.000); o caixa fica negativo em 20/12; Gás de cozinha 15/12 R$ 90, Reforma da casa 20/12 R$ 15.000"))
+        sem = G.contas_14_dias(S.vazio(), HOJE, G.saldo_previsto(S.vazio(), HOJE))
+        self.assertEqual((sem["valor"], sem["sinal"], sem["detalhe"]), (0.0, "bom", "nenhuma conta vence nos próximos 14 dias"))
+
+    def test_as_assinaturas_do_mes(self):
+        d = dados()
+        for k in range(5):
+            d["recorrencias"].append({"id": f"r-a{k}", "tipo": "despesa", "descricao": f"Serviço {k}", "valor": 10 + k, "categoria": "c-assinaturas",
+                                      "conta": "k-sol", "dia": 3, "freq": "mensal", "inicio": "2026-12"})
+        a = next(x for x in G.indicadores(d, HOJE)["itens"] if x["id"] == "assinaturas_mes")
+        self.assertEqual((a["valor"], a["detalhe"]), (105.0, "Streaming Mais R$ 45,00, Serviço 4 R$ 14,00, Serviço 3 R$ 13,00, Serviço 2 R$ 12,00 e mais 2"))
+        d["recorrencias"] = [r for r in d["recorrencias"] if r.get("categoria") != "c-assinaturas"]
+        d["lancamentos"] = [x for x in d["lancamentos"] if x.get("categoria") != "c-assinaturas"]
+        self.assertNotIn("assinaturas_mes", [x["id"] for x in G.indicadores(d, HOJE)["itens"]], "sem assinaturas, sem o item")
+
+    def test_a_variacao_do_patrimonio(self):
+        d = {"historico": [{"d": "2025-11-20", "meu": 9500}, {"d": "2025-12-13", "meu": 10000, "total": 12000, "terceiros": 2000},
+                           {"d": "2026-06-01", "meu": 9800}, {"d": "2026-12-13", "meu": 9000, "total": 12600, "terceiros": 3600},
+                           {"d": "lixo"}, "lixo"]}
+        self.assertEqual(G.variacao_patrimonio(d), {"pct": -10.0, "meses": 12, "sinal": "ruim", "texto": "Caiu 10% em 12 meses"})
+        self.assertEqual(G.variacao_patrimonio(d, "total")["texto"], "Subiu 5% em 12 meses")
+        self.assertEqual(G.variacao_patrimonio(d, "terceiros")["texto"], "Subiu 80% em 12 meses")
+        igual = {"historico": [{"d": "2026-01-10", "total": 500}, {"d": "2026-12-13", "total": 500}]}
+        self.assertEqual(G.variacao_patrimonio(igual), {"pct": 0.0, "meses": 11, "sinal": "neutro", "texto": "Ficou igual em 11 meses"},
+                         "sem o meu, o total; com menos de um ano, desde o primeiro")
+        for h in ([], [{"d": "2026-12-01", "meu": 1}], [{"d": "2026-12-01", "meu": 1}, {"d": "2026-12-13", "meu": 2}],
+                  [{"d": "2026-01-01", "meu": 0}, {"d": "2026-12-13", "meu": 2}]):
+            self.assertIsNone(G.variacao_patrimonio({"historico": h}), h)
 
 
 class TestCategoriaNoCorrerIA(unittest.TestCase):
@@ -328,8 +409,13 @@ class TestRelatorio(unittest.TestCase):
         h = S.gerar_relatorio_graficos(S.ler(), "escuro", uso=uso).decode()
         self.assertIn('data-theme="dark"', h)
         for t in ("Relatório de gráficos", "Renda comprometida", "O que mais subiu", "Quanto sobrou", "Horas × previsão", "Cartões",
-                  "Fluxo de caixa mensal", "Evolução do patrimônio", 'class="sin ruim"', "Baixar PDF"):
+                  "Fluxo de caixa mensal", "Saldo em caixa", "Evolução do patrimônio", 'class="sin ruim"', "Baixar PDF"):
             self.assertIn(t, h)
+        pos = [h.index(f"</span>{t}</span>") for t in ("Fluxo de caixa mensal", "Saldo em caixa", "Evolução do patrimônio")]
+        self.assertEqual(pos, sorted(pos), "na ordem da tela")
+        evo = S.dados_relatorio_graficos(S.ler())["fim"][-1]
+        self.assertEqual(evo["id"], "evolucao")
+        self.assertIn(f'<p class="gtx">{evo["texto"]}</p>', h, "1.168.0: a Evolução com a frase (o ponto de hoje, sem investimentos)")
         self.assertNotIn("Divisão do patrimônio", h)
         p = S.gerar_relatorio_graficos(S.ler(), "claro", parte=True).decode()
         self.assertTrue(p.startswith("<style>:host"))
@@ -339,7 +425,7 @@ class TestRelatorio(unittest.TestCase):
         b = S.gerar_relatorio_graficos_pdf(S.ler(), uso)
         tx = [t for pg in ler_pdf(b) for t in pg]
         for t in ("Relatório de gráficos", "Renda comprometida", "O que mais subiu", "Quanto sobrou", "Cartões", "Fluxo de caixa mensal",
-                  "Evolução do patrimônio", "Atenção"):
+                  "Saldo em caixa", "Evolução do patrimônio", evo["texto"], "Atenção"):
             self.assertIn(t, tx)
         r = S.dados_relatorio_graficos(S.ler())
         self.assertEqual([n for n, _ in r["resumo"]], ["Saldo em caixa", "Gastos em dezembro", "Renda comprometida", "Quanto sobrou", "Uso do limite"][:len(r["resumo"])])
@@ -349,6 +435,7 @@ class TestRelatorio(unittest.TestCase):
         self.assertIn("Os gráficos aparecem com o primeiro lançamento", S.gerar_relatorio_graficos(S.ler()).decode())
         self.assertIn("Os gráficos aparecem com o primeiro lançamento no Caixa.", [t for pg in ler_pdf(S.gerar_relatorio_graficos_pdf(S.ler())) for t in pg])
         self.assertEqual(S.dados_relatorio_graficos(S.ler())["blocos"], [], "sem nada, só o aviso")
+        self.assertEqual(S.dados_relatorio_graficos(S.ler())["fim"], [], "nem o Saldo em caixa nem a Evolução")
         d = dados()
         for k in range(5):  # muitos cartões: o PDF vira a página
             d["bancos"].append({"id": f"b{k}", "nome": f"Banco {k}", "contas": [{"id": f"k{k}", "pessoa": "Carla", "cartao": True, "fechamento": 3,
@@ -357,6 +444,41 @@ class TestRelatorio(unittest.TestCase):
         d["historico"] = [{"d": f"2026-{m:02d}-28", "meu": 1000 * m} for m in range(1, 12)]
         S.salvar(d, versao=False)
         self.assertGreater(len(ler_pdf(S.gerar_relatorio_graficos_pdf(S.ler()))), 1)
+
+
+class TestRelatorioComOsSinais(unittest.TestCase):
+    """1.168.0: o Saldo em caixa e a Evolução do patrimônio no Relatório › Gráficos, com o sinal e a frase da tela."""
+
+    def setUp(self):
+        antes = S.ler()
+        self.addCleanup(lambda: S.salvar(antes, versao=False))
+
+    def test_o_saldo_e_a_evolucao(self):
+        r = S.dados_relatorio_graficos(dados(), hoje=HOJE)
+        self.assertEqual([(b["id"], b["sinal"], b["texto"]) for b in r["fim"]],
+                         [("saldo", "bom", "O caixa fecha o mês positivo"), ("evolucao", "bom", "Subiu 5% em 1 mês")])
+        self.assertEqual(len(r["fim"][0]["desenho"]["formas"]) > 6, True)
+        d = dados()
+        d["lancamentos"].append(l("big", "despesa", "Reforma da casa", 15000, "2026-12-20", "c-moradia", pago=False))
+        r2 = S.dados_relatorio_graficos(d, hoje=HOJE)
+        self.assertEqual((r2["fim"][0]["sinal"], r2["fim"][0]["texto"]), ("ruim", "O caixa fica negativo em 20/12"))
+        n = lambda x: sum(1 for b in x["blocos"] + x["fim"] if b["sinal"] == "ruim")  # noqa: E731
+        self.assertEqual(n(r2), n(r) + 1)
+        self.assertEqual(r2["contagem"], f"{n(r2)} sinais pedem atenção", "o caixa negativo conta")
+        self.assertIn("ruim", [c for f in r2["fim"][0]["desenho"]["formas"] if f[0] == "cir" for c in [f[4]]], "o ponto negativo em vermelho")
+
+    def test_na_pagina_e_no_pdf(self):
+        hoje = date.today()
+        d = dados()
+        d["lancamentos"].append(l("big", "despesa", "Reforma da casa", 10 ** 6, hoje.isoformat(), "c-moradia", pago=False))
+        S.salvar(d, versao=False)
+        frase = f"O caixa fica negativo em {hoje:%d/%m}"
+        h = S.gerar_relatorio_graficos(S.ler(), "claro").decode()
+        sec = h[h.index("</span>Saldo em caixa</span>"):]
+        self.assertIn(frase, sec[:sec.index("</section>")])
+        self.assertIn('class="sin ruim">Atenção', sec[:sec.index("</section>")])
+        tx = [t for pg in ler_pdf(S.gerar_relatorio_graficos_pdf(S.ler())) for t in pg]
+        self.assertIn(frase, tx)
 
 
 if __name__ == "__main__":

@@ -51,7 +51,7 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 
-VERSAO = "1.167.1"
+VERSAO = "1.168.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -1776,13 +1776,14 @@ def dados_relatorio_graficos(d, hoje=None, uso=None, agora=None):
     vazio = not g["sobra"]["meses"] and not g["renda"]["meses"] and not g["cartoes"]["cartoes"] and not g["horas"]
     blocos = [] if vazio else graficos.blocos(d, g, hoje, uso)
     ms = g["sobra"]["meses"]
-    cfg = calc.fecha_cfg(d)
-    fluxo = [(graficos.nome_mes(x["mes"], True), x["renda"], x["gastos"], x["sobrou"],
-              calc._r2(calc.caixa(d, calc.fim_comp(d, x["mes"], cfg))["saldo"])) for x in ms]
+    saldos = graficos.saldos_fim(d, [x["mes"] for x in ms])
+    fluxo = [(graficos.nome_mes(x["mes"], True), x["renda"], x["gastos"], x["sobrou"], saldos[x["mes"]]) for x in ms]
     evo = graficos.evolucao(d)[-graficos.MESES:]
-    n_ruim = sum(1 for b in blocos if b["sinal"] == "ruim")
+    # 1.168.0: depois do Fluxo, o Saldo em caixa e a Evolução do patrimônio, com o sinal e a frase, como os de cima
+    fim = [b for b in ([] if vazio else [graficos.bloco_saldo(d, hoje, saldos)]) + [graficos.bloco_evolucao(d)] if b]
+    n_ruim = sum(1 for b in blocos + fim if b["sinal"] == "ruim")
     return {"gerado": (agora or datetime.now()).strftime("%d/%m/%Y às %H:%M"), "cor": calc.cor_app(d["ajustes"]), "resumo": resumo,
-            "blocos": blocos, "fluxo": fluxo, "evolucao": evo,
+            "blocos": blocos, "fluxo": fluxo, "evolucao": evo, "fim": fim,
             "contagem": f"{n_ruim} {'sinal pede' if n_ruim == 1 else 'sinais pedem'} atenção" if n_ruim else "Nenhum sinal vermelho",
             "vazio": vazio}
 
@@ -1793,7 +1794,8 @@ def nome_relatorio_graficos():
 
 def _parte_graficos(r, e):
     partes = []
-    for b in r["blocos"]:
+
+    def um(b):  # um gráfico com o sinal (os de cima e, depois do Fluxo, o Saldo em caixa e a Evolução)
         cab = (f'<h2><span><span class=hic>{svg_rel(b["ic"])}</span>{e(b["titulo"])}</span>'
                + (f'<b class="sin {b["sinal"]}">{SINAL_REL[b["sinal"]]}</b>' if b["sinal"] in SINAL_REL else "") + "</h2>")
         corpo = f'<p class="gtx">{e(b["texto"])}</p>' if b["texto"] else ""
@@ -1811,7 +1813,8 @@ def _parte_graficos(r, e):
             corpo += graficos.svg(b["desenho"], b["titulo"])
             if b["legenda"]:
                 corpo += '<div class="gleg">' + "".join(f'<span><i style="background:{_cor_leg(c)}"></i>{e(t)}</span>' for c, t in b["legenda"]) + "</div>"
-        partes.append(f"<section>{cab}{corpo}<p class=\"gnota\">{e(b['nota'])}</p></section>")
+        return f"<section>{cab}{corpo}<p class=\"gnota\">{e(b['nota'])}</p></section>"
+    partes += [um(b) for b in r["blocos"]]
     if r["fluxo"]:
         brl = lambda v: ("−" if v < 0 else "") + calc.fmt_brl(abs(v), 0)  # noqa: E731
         linhas = "".join(f"<tr><td>{e(m)}</td><td class=n>{brl(a)}</td><td class=n>{brl(b)}</td><td class=n>{brl(c)}</td><td class=n>{brl(s)}</td></tr>"
@@ -1819,11 +1822,7 @@ def _parte_graficos(r, e):
         partes.append(f"<section><h2><span><span class=hic>{svg_rel('fluxo')}</span>Fluxo de caixa mensal</span></h2>"
                       f"<table><thead><tr><th>Mês</th><th class=n>Entrou</th><th class=n>Saiu</th><th class=n>Sobrou</th><th class=n>Saldo</th></tr></thead>"
                       f"<tbody>{linhas}</tbody></table><p class=\"gnota\">Os meses fechados, pela data do caixa (os aportes contam como sobra); o saldo em caixa no fim de cada um.</p></section>")
-    if len(r["evolucao"]) >= 2:
-        des = graficos.linha([graficos.MESES_CURTOS[int(p["mes"][5:7]) - 1] for p in r["evolucao"]], [p["valor"] for p in r["evolucao"]],
-                             fmt=graficos.compacto)
-        partes.append(f"<section><h2><span><span class=hic>{svg_rel('trend')}</span>Evolução do patrimônio</span></h2>"
-                      f"{graficos.svg(des, 'Evolução do patrimônio')}<p class=\"gnota\">Os seus investimentos no fim de cada mês.</p></section>")
+    partes += [um(b) for b in r["fim"]]
     if r["vazio"]:
         partes.append('<p class="vazio">Os gráficos aparecem com o primeiro lançamento no Caixa.</p>')
     return "".join(partes) + f"\n{MARCA}"
@@ -1976,19 +1975,12 @@ def gerar_relatorio_graficos_pdf(d, uso=None):
                 doc.texto(cx, yy, t, 9, False, S_RUIM if t.startswith("−") else TXT, al)
         doc.texto(x, yy + 18, "Os meses fechados, pela data do caixa (os aportes contam como sobra); o saldo em caixa no fim de cada um.", 7.5, False, MUT)
 
-    def evolucao(x, y0, des):
-        cab(x, y0, "trend", "Evolução do patrimônio", COLW)
-        graficos.no_pdf(doc, des, x, y0 + 20, r["cor"], esc)
-        doc.texto(x, y0 + 28 + des["h"] * esc, "Os seus investimentos no fim de cada mês.", 7.5, False, MUT)
-
-    # os gráficos, o Fluxo e a Evolução em duas colunas, na ordem da tela; o par que não cabe vai para a página seguinte
+    # os gráficos, o Fluxo, o Saldo em caixa e a Evolução em duas colunas, na ordem da tela; o par que não cabe vai para a
+    # página seguinte
     itens = [(alto(b), lambda x, y0, b=b: bloco(b, x, y0)) for b in r["blocos"]]
     if r["fluxo"]:
         itens.append((60 + 16 * len(r["fluxo"]), fluxo))
-    if len(r["evolucao"]) >= 2:
-        des = graficos.linha([graficos.MESES_CURTOS[int(p["mes"][5:7]) - 1] for p in r["evolucao"]], [p["valor"] for p in r["evolucao"]],
-                             fmt=graficos.compacto)
-        itens.append((46 + des["h"] * esc + 16, lambda x, y0, des=des: evolucao(x, y0, des)))
+    itens += [(alto(b), lambda x, y0, b=b: bloco(b, x, y0)) for b in r["fim"]]
     while itens:
         par, itens = itens[:2], itens[2:]
         h = max(a for a, _ in par)

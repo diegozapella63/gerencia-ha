@@ -221,6 +221,71 @@ class TestGraficosQueLevamAUmaAcao(_Graficos):
         self.js("T.fecharFolha(true)")
 
 
+class TestSaldoEPatrimonioComOSinal(_Graficos):
+    """1.168.0 (o dono: «pode fazer o 1, 2, 3, 4, 5, 6», do estudo dos 8 apps): o Saldo em caixa (nos Gráficos e no Caixa ›
+    Fluxo) e a Evolução do patrimônio com o sinal e a frase: o caixa_do_mes e o variacao_patrimonio do graficos.py."""
+
+    def test_o_espelho_do_caixa_do_mes(self):
+        import graficos
+        self.usar(casa())
+        d = self.js("T.S.d")
+        for dia in (date(2026, 12, 13), date(2026, 11, 2), date(2026, 12, 31)):
+            self.assertEqual(self.js(f"T.caixaDoMes(new Date({dia.year}, {dia.month - 1}, {dia.day}))"), graficos.caixa_do_mes(d, dia), dia)
+        x = casa()
+        x["lancamentos"] += [casa_graficos.l("big", "despesa", "Reforma da casa", 15000, "2026-12-20", "c-moradia", pago=False),
+                             casa_graficos.l("ant", "receita", "Reembolso", 100, "2026-12-19", "c-salario")]
+        for aj in ({}, {"mes_fecha": "dia", "mes_dia": 15}):
+            x["ajustes"].update(aj)
+            self.usar(x)
+            d = self.js("T.S.d")
+            c = self.js("T.caixaDoMes(new Date(2026, 11, 13))")
+            self.assertEqual(c, graficos.caixa_do_mes(d, date(2026, 12, 13)), aj)
+        self.assertEqual(c["sinal"], "bom", "o mês do caixa acaba em 15/12: a reforma fica para o outro")
+        self.usar(dict(x, ajustes=casa()["ajustes"]))
+        self.assertEqual(self.js("T.caixaDoMes(new Date(2026, 11, 13)).texto"), "O caixa fica negativo em 20/12")
+
+    def test_o_espelho_da_variacao_do_patrimonio(self):
+        import graficos
+        self.usar(casa())
+        casos = [[{"d": "2025-11-20", "meu": 9500}, {"d": "2025-12-13", "meu": 10000, "total": 12000, "terceiros": 2000},
+                  {"d": "2026-06-01", "meu": 9800}, {"d": "2026-12-13", "meu": 9000, "total": 12600, "terceiros": 3600}, {"d": "lixo"}, "lixo"],
+                 [{"d": "2026-01-10", "total": 500}, {"d": "2026-12-13", "total": 500}],
+                 [{"d": "2026-12-13", "meu": 7}, {"d": "2026-02-28", "meu": 3}],
+                 [], [{"d": "2026-12-01", "meu": 1}, {"d": "2026-12-13", "meu": 2}], [{"d": "2026-01-01", "meu": 0}, {"d": "2026-12-13", "meu": 2}]]
+        for h in casos:
+            self.js("(T.S.d.historico = a, true)", h)
+            for campo in ("meu", "total", "terceiros"):
+                self.assertEqual(self.js(f"T.variacaoPatrimonio('{campo}')"), graficos.variacao_patrimonio({"historico": h}, campo), (h, campo))
+
+    def test_na_tela(self):
+        import graficos
+        d = base(bancos=BANCOS, investimentos=INVS, lancamentos=LANCS)
+        d["historico"] = [{"d": "2025-10-30", "total": 18000, "meu": 16000, "terceiros": 2000},
+                          {"d": "2026-11-01", "total": 19000, "meu": 16800, "terceiros": 2200}]
+        self.graficos(d)
+        self.assertEqual(self.js("document.querySelector('#g-saldo .rot-ic').className"), "rot-ic bom")
+        self.assertEqual(self.texto("#g-saldo .g-txt.bom"), "O caixa fecha o mês positivo")
+        hist = {"historico": self.js("T.S.d.historico")}
+        v = graficos.variacao_patrimonio(hist, "total")
+        self.assertTrue(v["texto"].startswith("Subiu"), v)
+        self.assertEqual(self.texto("#g-evolucao .g-txt.bom"), v["texto"], "Todos: o total")
+        self.assertEqual(self.js("document.querySelector('#g-evolucao .rot-ic').className"), "rot-ic bom")
+        self.clicar('#app .g-filtros [data-a="filtro"][data-v="terc"]')
+        self.assertEqual(self.texto("#g-evolucao .g-txt"), graficos.variacao_patrimonio(hist, "terceiros")["texto"], "De terceiros")
+        self.clicar('#app .g-filtros [data-a="filtro"][data-v="todos"]')
+        # uma conta grande no dia 20: o caixa fica negativo, nos Gráficos e no Caixa › Fluxo
+        d["lancamentos"] = LANCS + [desp("l-big", "Reforma", 20000, "2026-11-20", False, categoria="c-mercado")]
+        d["historico"] = []
+        self.graficos(d)
+        self.assertEqual(self.js("document.querySelector('#g-saldo .rot-ic').className"), "rot-ic falta")
+        self.assertEqual(self.texto("#g-saldo .g-txt.ruim"), "O caixa fica negativo em 20/11")
+        self.assertEqual(self.conta("#g-evolucao .g-txt"), 0, "sem histórico, sem a frase")
+        self.assertEqual(self.js("document.querySelector('#g-evolucao .rot-ic').className"), "rot-ic ")
+        self.abrir(d, ui={"tab": "caixa", "cxModo": "fluxo", "cxPeriodo": "meio"})
+        self.assertEqual(self.js("document.querySelector('#cx-saldo-caixa .rot-ic').className"), "rot-ic falta")
+        self.assertEqual(self.texto("#cx-saldo-caixa .g-txt.ruim"), "O caixa fica negativo em 20/11")
+
+
 class TestGraficosComputador(_Graficos):
     LARGURA, ALTURA = 1280, 900
 

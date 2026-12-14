@@ -3658,7 +3658,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.167.1';
+const VERSAO = '1.168.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -6395,7 +6395,8 @@ function caixaFluxo() {
   let html = '<div class="dobrar-linha cx-dobrar"><button type="button" class="dobrar-tudo" data-cabecas=".card.cx-sec > .rot" data-escopo="#app" hidden></button></div>';
   html += `<div class="card alto-lista per-card">${filtrosHtml('fluxo', perNome, chipsPer)}</div>`;
   html += cxSec('fluxo-mensal', 'chart', 'Fluxo de caixa mensal', corpoFluxo(serie, true));
-  html += cxSec('saldo-caixa', 'wallet', 'Saldo em caixa', corpoSaldo(serie), 'bom');
+  const cm = caixaDoMes();
+  html += cxSec('saldo-caixa', 'wallet', 'Saldo em caixa', corpoSaldo(serie, cm), tomSinal(cm.sinal));
   html += cxSec('tabela-mes', 'table', 'Tabela por mês', `<div class="tabela-rola"><table class="tabela"><thead><tr><th>Mês</th><th class="n">Entrou</th><th class="n">Saiu</th><th class="n">Sobrou</th><th class="n">Saldo</th></tr></thead><tbody>
   ${serie.map(m => `<tr><td>${nomeMes(m.ym, true)}${m.prev ? ' *' : ''}</td><td class="n">${brl(m.ent, 0)}</td><td class="n">${brl(m.sai, 0)}</td><td class="n">${brl(m.net, 0)}</td><td class="n">${brl(m.saldo, 0)}</td></tr>`).join('')}
   </tbody></table></div><p class="nota">* previsto</p>`, '', true);
@@ -6422,8 +6423,9 @@ function corpoFluxo(serie, comChave) {
       ${chave('prever_dia', S.d.ajustes.prever_dia !== false, 'Prever o dia a dia')}</div>` : ''}</div>
     <p class="nota">Compras no cartão entram no mês em que a fatura vence.</p>`;
 }
-function corpoSaldo(serie) {
-  return `<div class="graf-card">
+// 1.168.0: com a frase do sinal (o caixaDoMes) no alto
+function corpoSaldo(serie, cm) {
+  return `<div class="graf-card"><p class="g-txt ${cm.sinal}">${cm.texto}</p>
     <div class="stat-duo"><div><span>Hoje</span><b>${brl(saldoCaixa(), 0)}</b></div>
       <div><span>Em ${nomeMes(serie[serie.length - 1].ym, true)}</span><b>${brl(serie[serie.length - 1].saldo, 0)}</b></div></div>
     <div class="chart" id="ch-saldo" role="img" aria-label="Saldo em caixa no fim de cada mês"></div>
@@ -6498,6 +6500,40 @@ function desenharFluxo() {
   };
   el.onpointerdown = mostrar; el.onpointermove = mostrar;
   el.onpointerleave = () => { tip.style.display = 'none'; hl.style.display = 'none'; };
+}
+
+// 1.168.0 (o dono, no estudo dos gráficos: «gráficos que realmente importam, que tragam coisas boas ou ruins»): o sinal do
+// Saldo em caixa, o caixa_do_mes do graficos.py. O saldo de cada dia, de hoje ao fim do mês do caixa, pelo que está lançado e
+// pelos fixos (o que venceu e não foi pago conta hoje): o primeiro dia negativo é ruim; senão, o mês fecha positivo. fim: o
+// saldo no último dia, o mesmo do saldoPrevisto
+function caixaDoMes(h = hoje()) {
+  const hj = iso(h), ym = compYm(hj), fim = fimComp(ym), mov = new Map(), somar = (dia, v) => mov.set(dia, (mov.get(dia) || 0) + v);
+  for (const l of S.d.lancamentos) {
+    if (l.pulado || !l.pago) continue;
+    const dc = dataCaixa(l);
+    if (dc > hj && dc <= fim) somar(dc, sinal(l) * (+l.valor || 0) - totalDescontos(l));
+  }
+  for (const l of lancamentosEntre(addYm(ym, -2), ym)) if (!l.pago) somar(l.dc < hj ? hj : l.dc, sinal(l) * (+l.valor || 0));
+  let s = saldoCaixa(hj), neg = null;
+  for (let d = h; iso(d) <= fim; d = addDias(d, 1)) {
+    s += mov.get(iso(d)) || 0;
+    if (!neg && round2(s) < -0.004) neg = iso(d);
+  }
+  return { mes: ym, fim: round2(s), negativo_em: neg, sinal: neg ? 'ruim' : 'bom',
+    texto: neg ? `O caixa fica negativo em ${neg.slice(8, 10)}/${neg.slice(5, 7)}` : 'O caixa fecha o mês positivo' };
+}
+// 1.168.0: quanto o patrimônio subiu ou caiu em 12 meses, pelo histórico (o variacao_patrimonio do graficos.py): o último ponto
+// contra o último de um ano antes; com menos de um ano, contra o primeiro (de outro mês). Subiu é bom, caiu é ruim
+function variacaoPatrimonio(campo = 'meu') {
+  const pts = (S.d.historico || []).filter(p => p && typeof p.d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(p.d))
+    .map(p => [p.d.slice(0, 10), +(campo in p ? p[campo] : campo === 'meu' ? p.total : 0) || 0]).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+  if (pts.length < 2) return null;
+  const [fimD, fimV] = pts[pts.length - 1], alvo = (+fimD.slice(0, 4) - 1) + fimD.slice(4);
+  const [baseD, baseV] = pts.slice().reverse().find(p => p[0] <= alvo) || pts[0];
+  const meses = (+fimD.slice(0, 4) - +baseD.slice(0, 4)) * 12 + +fimD.slice(5, 7) - +baseD.slice(5, 7);
+  if (meses < 1 || baseV <= 0) return null;
+  const p = um1((fimV - baseV) / baseV * 100), quando = `em ${meses} ${meses === 1 ? 'mês' : 'meses'}`;
+  return { pct: p, meses, sinal: p > 0 ? 'bom' : p < 0 ? 'ruim' : 'neutro', texto: p > 0 ? `Subiu ${pctG(p)} ${quando}` : p < 0 ? `Caiu ${pctG(-p)} ${quando}` : `Ficou igual ${quando}` };
 }
 
 function desenharSaldo() {
@@ -6903,12 +6939,18 @@ function telaGraficos() {
       // 1.166.0: primeiro os que levam a uma ação (com o sinal); O que mais subiu no lugar dos Gastos por categoria de um mês só
       cards += secoesGraficos();
       cards += cxSec('fluxo', 'chart', 'Fluxo de caixa mensal', corpoFluxo(serie, false), '', false, 'g-');
-      cards += cxSec('saldo', 'wallet', 'Saldo em caixa', corpoSaldo(serie), 'bom', false, 'g-');
+      const cm = caixaDoMes();  // 1.168.0: o sinal e a frase, como nos de cima
+      cards += cxSec('saldo', 'wallet', 'Saldo em caixa', corpoSaldo(serie, cm), tomSinal(cm.sinal), false, 'g-');
     }
     if (temInv) {
-      const sec = (id, icone, titulo, corpo) => `<section class="card inv-sec g-sec" id="g-${id}"><div class="rot">${rotIc(icone)}<span class="rot-t">${titulo}</span></div>${corpo}</section>`;
+      const sec = (id, icone, titulo, corpo, tom = '') => `<section class="card inv-sec g-sec" id="g-${id}"><div class="rot">${rotIc(icone, tom)}<span class="rot-t">${titulo}</span></div>${corpo}</section>`;
       if (!g.length && !comBensG()) cards += sec('evolucao', 'trend', 'Evolução do patrimônio', '<div class="vazio">Nada nesse filtro.</div>');
-      else cards += sec('evolucao', 'trend', 'Evolução do patrimônio', grafEvolucao(g));  // 1.166.0: sem a Divisão (fica no Investimentos)
+      else {
+        // 1.168.0: «subiu ou caiu N% em 12 meses», do De quem escolhido, com o sinal (o Relatório: os seus)
+        const v = g.length ? variacaoPatrimonio(quem[0] === 'meus' ? 'meu' : quem[0] === 'terc' ? 'terceiros' : 'total') : null;
+        cards += sec('evolucao', 'trend', 'Evolução do patrimônio', (v ? `<p class="g-txt${v.sinal === 'neutro' ? '' : ' ' + v.sinal}">${v.texto}</p>` : '')
+          + grafEvolucao(g), v ? tomSinal(v.sinal) : '');  // 1.166.0: sem a Divisão (fica no Investimentos)
+      }
     }
     return html + h + `<div class="g-mosaico">${cards}</div>`;
   });

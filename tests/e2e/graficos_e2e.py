@@ -77,6 +77,9 @@ with sync_playwright() as p:
     igual(pg.get_attribute('#g-cartoes .rot-ic', 'class'), 'rot-ic falta', 'o cartão passou de 70%: vermelho')
     tem(pg.inner_text('#g-cartoes .g-txt'), 'Banco Lua · Beto: R$ 2.400 de R$ 3.000, passou de 70%', 'o pior cartão')
     tem(pg.inner_text('#g-subiu .g-txt'), 'Mercado +R$', 'o mercado subiu')
+    # 1.168.0: o Saldo em caixa com o sinal e a frase (o salário do mês cobre o aluguel)
+    igual(pg.get_attribute('#g-saldo .rot-ic', 'class'), 'rot-ic bom', 'o caixa fecha o mês positivo: verde')
+    igual(pg.inner_text('#g-saldo .g-txt.bom'), 'O caixa fecha o mês positivo', 'a frase do Saldo em caixa')
     igual(pg.locator('#g-subiu [data-a="g-subiu"]').all_inner_texts(), ['Mês anterior', 'Média de 3 meses'], 'contra o mês anterior ou a média')
     sim(pg.locator('#g-renda svg.g-svg rect').count() > 6, 'a renda comprometida, em pilhas')
     sim(pg.locator('#g-sobra svg.g-svg circle').count() >= 2, 'quanto sobrou, mês a mês')
@@ -92,8 +95,9 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     igual(pg.inner_text('#rel-corpo .cab h1'), 'Relatório de gráficos', 'o título no cabeçalho')
     titulos = [h.split('\n')[0].strip() for h in pg.locator('#rel-corpo h2 > span').all_inner_texts()]
-    igual(titulos, ['Renda comprometida', 'O que mais subiu', 'Quanto sobrou', 'Cartões', 'Fluxo de caixa mensal'], 'na ordem da tela')
+    igual(titulos, ['Renda comprometida', 'O que mais subiu', 'Quanto sobrou', 'Cartões', 'Fluxo de caixa mensal', 'Saldo em caixa'], 'na ordem da tela')
     tem(pg.inner_text('#rel-corpo main'), 'Banco Lua · Beto: R$ 2.400 de R$ 3.000, passou de 70%', 'o mesmo texto da tela')
+    tem(pg.inner_text('#rel-corpo main'), 'O caixa fecha o mês positivo', 'a mesma frase do Saldo em caixa')
     sim(pg.locator('#rel-corpo svg.graf').count() >= 5, 'os gráficos em SVG')
     pg.screenshot(path=f'{SP}/shots/graficos-relatorio.png', full_page=True)
     with pg.expect_download(timeout=30000) as dl:
@@ -104,7 +108,8 @@ with sync_playwright() as p:
     corpo = open(caminho, 'rb').read()
     sim(corpo.startswith(b'%PDF-1.4'), 'é um PDF')
     t = ' | '.join(textos_pdf(corpo))
-    for x in ('Relatório de gráficos', 'Renda comprometida', 'O que mais subiu', 'Quanto sobrou', 'Cartões', 'Fluxo de caixa mensal', 'Atenção'):
+    for x in ('Relatório de gráficos', 'Renda comprometida', 'O que mais subiu', 'Quanto sobrou', 'Cartões', 'Fluxo de caixa mensal', 'Saldo em caixa',
+              'O caixa fecha o mês positivo', 'Atenção'):
         tem(t, x, f'PDF: {x}')
     # no computador, no claro: duas colunas
     pg3 = b.new_page(viewport={'width': 1280, 'height': 900}, color_scheme='light')

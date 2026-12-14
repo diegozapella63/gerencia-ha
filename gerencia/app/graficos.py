@@ -10,6 +10,7 @@ from datetime import date, timedelta
 
 import calc
 import horas
+import integracao
 
 LIMITE_RENDA = 70.0        # % da renda comprometida: passou, vermelho
 SUBIDAS = 3                # subiu tantos meses seguidos: vermelho
@@ -28,6 +29,7 @@ CAMPOS = ("renda", "descontos", "aportes", "gastos", "fixos", "parcelas", "assin
 # 1.166.0: os gastos por categoria que o CorrerIA compara com as compras do EconomIA («orçamento × realizado»). A categoria
 # diz (o «No CorrerIA» da categoria, `indicador`); sem escolha, o nome dela; se o nome não diz, a descrição do gasto.
 INDICADORES = ("mercado", "farmacia", "combustivel")
+NUMEROS_MES = INDICADORES + ("gasto_total", "receita_total")  # 1.168.0: os números de cada mês do mensal, pela data
 NOMES_IND = {"mercado": "Mercado", "farmacia": "Farmácia", "combustivel": "Combustível"}
 PADROES_IND = {
     "mercado": re.compile(r"\b(?:supermercados?|mercados?|hortifruti|sacolao|atacadao|atacadista|padaria|acougue|quitanda)\b"),
@@ -328,40 +330,37 @@ def indicador_de(d, l):
     return None
 
 
-def mapa_indicadores(d):
-    """Que categorias contam em cada um (as escolhidas e as pelo nome); o resto vem pela descrição do gasto."""
-    out = {k: [] for k in INDICADORES}
-    for c in d.get("categorias") or []:
-        if isinstance(c, dict) and c.get("tipo", "despesa") == "despesa":
-            k = indicador_de(d, {"categoria": c.get("id")})
-            if k:
-                out[k].append(str(c.get("nome") or ""))
-    return out
-
-
 def gastos_indicadores(d, ym, ate_dia=31):
-    """Os gastos do mês (os do mês contra mês) de mercado, farmácia e combustível."""
-    out = dict.fromkeys(INDICADORES, 0.0)
+    """Os gastos do mês (os do mês contra mês) de mercado, farmácia e combustível; 1.168.0: e o total dos gastos (os mesmos,
+    de todas as categorias) e dos recebimentos do mês, pela data e até o mesmo dia (o «estou gastando mais?» e o Orçamento ×
+    realizado do CorrerIA)."""
+    out = dict.fromkeys(NUMEROS_MES, 0.0)
     for l in calc.ocorrencias_mes(d, ym):
-        if not calc.conta_no_mes(l, ym, ate_dia):
-            continue
-        k = indicador_de(d, l)
-        if k:
-            out[k] += calc.num(l.get("valor"))
+        v = calc.num(l.get("valor"))
+        if calc.conta_no_mes(l, ym, ate_dia):
+            out["gasto_total"] += v
+            k = indicador_de(d, l)
+            if k:
+                out[k] += v
+        elif l.get("tipo") == "receita" and not l.get("ajuste") and calc.conta_no_mes(dict(l, tipo="despesa"), ym, ate_dia):
+            out["receita_total"] += v
     return {k: calc._r2(v) for k, v in out.items()}
 
 
 def saldo_previsto(d, hoje=None, dias=DIAS_SALDO):
-    """O saldo em caixa de hoje e dos próximos dias, com o que entra e sai em cada um (pela data do caixa)."""
+    """O saldo em caixa de hoje e dos próximos dias, com o que entra e sai em cada um (pela data do caixa). 1.168.0: o que
+    venceu e não foi pago (dos dois meses do caixa antes deste para cá, os recebimentos também) conta hoje, como no saldo
+    previsto do fim do mês (o saldoPrevisto do app.js)."""
     hoje = hoje or date.today()
+    cfg = calc.fecha_cfg(d)
     contas, fim = calc.mapa_contas(d), hoje + timedelta(days=dias)
+    ini = calc.ini_comp(d, calc._ym_mais(calc.comp_ym(d, hoje, cfg), -2), cfg)
     mov = {}
-    for l in calc._vistos(d, hoje, fim):
-        if l.get("ajuste"):
-            continue
+    for l in calc._vistos(d, ini, fim):
         dc = calc.data_caixa(l, contas, d)
-        if not dc or not hoje <= dc <= fim or (l.get("pago") and dc <= hoje):
+        if not dc or dc > fim or (dc <= hoje if l.get("pago") else dc < ini):
             continue
+        dc = max(dc, hoje)
         mov[dc] = mov.get(dc, 0.0) + (1 if l.get("tipo") == "receita" else -1) * calc.num(l.get("valor"))
     cx = calc.caixa(d, hoje)
     saldo, out = cx["saldo"], []
@@ -370,6 +369,93 @@ def saldo_previsto(d, hoje=None, dias=DIAS_SALDO):
         saldo += mov.get(dia, 0.0)
         out.append({"dia": dia.isoformat(), "saldo": calc._r2(saldo)})
     return {"atrasado": cx["atrasado"], "dias": out}
+
+
+def _dd_mm(dia):
+    return f"{dia[8:10]}/{dia[5:7]}"
+
+
+def tem_caixa(d):
+    """O temCaixa do app.js: algum lançamento ou fixo."""
+    return bool(d.get("lancamentos") or d.get("recorrencias"))
+
+
+def caixa_do_mes(d, hoje=None):
+    """1.168.0 (o dono, no estudo dos gráficos: «gráficos que realmente importam, que tragam coisas boas ou ruins»): o sinal
+    do Saldo em caixa. O saldo de cada dia, de hoje ao fim do mês do caixa (o saldo_previsto: o que está lançado e os fixos;
+    o que venceu e não foi pago conta hoje): o primeiro dia negativo é ruim, «O caixa fica negativo em 20/12»; senão, bom, «O
+    caixa fecha o mês positivo». fim: o saldo no último dia (o saldoPrevisto do app.js). O caixaDoMes do app.js."""
+    hoje = hoje or date.today()
+    cfg = calc.fecha_cfg(d)
+    ym = calc.comp_ym(d, hoje, cfg)
+    dias = saldo_previsto(d, hoje, max(0, (calc.fim_comp(d, ym, cfg) - hoje).days))["dias"]
+    neg = next((x["dia"] for x in dias if x["saldo"] < -0.004), None)
+    return {"mes": ym, "fim": dias[-1]["saldo"], "negativo_em": neg, "sinal": "ruim" if neg else "bom",
+            "texto": f"O caixa fica negativo em {_dd_mm(neg)}" if neg else "O caixa fecha o mês positivo"}
+
+
+def saldos_fim(d, meses):
+    """O saldo em caixa no fim de cada mês do caixa: {mes: saldo} (a coluna Saldo do Fluxo de caixa mensal)."""
+    cfg = calc.fecha_cfg(d)
+    return {m: calc._r2(calc.caixa(d, calc.fim_comp(d, m, cfg))["saldo"]) for m in meses}
+
+
+DATA_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def variacao_patrimonio(d, campo="meu"):
+    """1.168.0: quanto o patrimônio subiu ou caiu em 12 meses, pelo histórico (os investimentos; campo: meu, total ou
+    terceiros): o último ponto contra o último de um ano antes; com menos de um ano, contra o primeiro (de outro mês). Subiu é
+    bom, caiu é ruim. None sem base. O variacaoPatrimonio do app.js."""
+    pts = sorted((p["d"][:10], calc.num(p.get(campo, p.get("total") if campo == "meu" else 0))) for p in d.get("historico") or []
+                 if isinstance(p, dict) and isinstance(p.get("d"), str) and DATA_RE.match(p["d"]))
+    if len(pts) < 2:
+        return None
+    fim_d, fim_v = pts[-1]
+    alvo = f"{int(fim_d[:4]) - 1}{fim_d[4:]}"
+    base_d, base_v = next((p for p in reversed(pts) if p[0] <= alvo), pts[0])
+    meses = (int(fim_d[:4]) - int(base_d[:4])) * 12 + int(fim_d[5:7]) - int(base_d[5:7])
+    if meses < 1 or base_v <= 0:
+        return None
+    pct = r1((fim_v - base_v) / base_v * 100)
+    quando = f"em {meses} {'mês' if meses == 1 else 'meses'}"
+    if pct > 0:
+        return {"pct": pct, "meses": meses, "sinal": "bom", "texto": f"Subiu {_pct(pct)} {quando}"}
+    if pct < 0:
+        return {"pct": pct, "meses": meses, "sinal": "ruim", "texto": f"Caiu {_pct(-pct)} {quando}"}
+    return {"pct": pct, "meses": meses, "sinal": "neutro", "texto": f"Ficou igual {quando}"}
+
+
+def contas_14_dias(d, hoje, sp):
+    """1.168.0: o item contas_14_dias dos indicadores: as contas a pagar até daqui a 14 dias (as do Contas a pagar do
+    CronologIA: os fixos, as contas e as faturas; integracao.listar), as atrasadas também, o total e as próximas. Ruim com
+    alguma atrasada ou se o caixa não cobre (o saldo_previsto sp fica negativo); senão, bom."""
+    lista = integracao.listar(d, hoje, hoje + timedelta(days=DIAS_SALDO), hoje)["contas"]
+    abertas = [c for c in lista if not c["pago"] and c["valor"] > 0]
+    atr = [c for c in abertas if c["atrasada"]]
+    prox = [c for c in abertas if not c["atrasada"]]
+    neg = next((x["dia"] for x in sp["dias"] if x["saldo"] < -0.004), None)
+    partes = []
+    if atr:
+        partes.append(f"{len(atr)} {'atrasada' if len(atr) == 1 else 'atrasadas'} ({_brl(sum(c['valor'] for c in atr))})")
+    if neg:
+        partes.append(f"o caixa fica negativo em {_dd_mm(neg)}")
+    if prox:
+        partes.append(", ".join(f"{_cortar(c['descricao'], 22)} {_dd_mm(c['vencimento'])} {_brl(c['valor'])}" for c in prox[:3])
+                      + (f" e mais {len(prox) - 3}" if len(prox) > 3 else ""))
+    return {"id": "contas_14_dias", "titulo": "Contas em 14 dias", "valor": calc._r2(sum(c["valor"] for c in abertas)), "unidade": "R$",
+            "sinal": "ruim" if atr or neg else "bom", "detalhe": _cortar("; ".join(partes), 200) or "nenhuma conta vence nos próximos 14 dias"}
+
+
+def assinaturas_mes(d, ym):
+    """1.168.0: as assinaturas do mês pela data da cobrança (os fixos da categoria Assinaturas, lançados ou não): [(nome,
+    R$)], da maior para a menor."""
+    out = {}
+    for l in calc.ocorrencias_mes(d, ym):
+        if l.get("recorrencia") and e_assinatura(d, l.get("categoria")) and calc.conta_no_mes(l, ym):
+            k = str(l.get("descricao") or "Assinatura")
+            out[k] = out.get(k, 0.0) + calc.num(l.get("valor"))
+    return sorted(((k, calc._r2(v)) for k, v in out.items()), key=lambda x: (-x[1], x[0]))
 
 
 def _uso_mes(uso, ym):
@@ -406,10 +492,18 @@ def graficos_compactos(d, hoje, g, uso=None):
     out.append({"id": "fluxo", "titulo": "Fluxo de caixa mensal", "sinal": "neutro",
                 "pergunta": "Quanto entrou (menos os descontos na fonte), saiu em gastos e foi para os investimentos em cada mês fechado",
                 "serie": [{"mes": x["mes"], "entrou": round(x["renda"]), "saiu": round(x["gastos"]), "aportes": round(x["aportes"])} for x in s["meses"]]})
+    if tem_caixa(d):  # 1.168.0: o Saldo em caixa com o sinal (o caixa_do_mes)
+        cm = caixa_do_mes(d, hoje)
+        fim = {"mes": cm["mes"], "saldo": round(cm["fim"]), "previsto": True, **({"negativo_em": cm["negativo_em"]} if cm["negativo_em"] else {})}
+        out.append({"id": "saldo_caixa", "titulo": "Saldo em caixa", "sinal": cm["sinal"],
+                    "pergunta": "O saldo em caixa no fim de cada mês; o último, o previsto pelo lançado (negativo_em: quando fica negativo)",
+                    "serie": [{"mes": m, "saldo": round(v)} for m, v in saldos_fim(d, [x["mes"] for x in s["meses"]]).items()] + [fim]})
     hist = evolucao(d)
     if hist:
-        out.append({"id": "patrimonio", "titulo": "Evolução do patrimônio", "sinal": "neutro",
-                    "pergunta": "O patrimônio (os investimentos seus) no fim de cada mês", "serie": hist[-MESES:]})
+        v = variacao_patrimonio(d)
+        out.append({"id": "patrimonio", "titulo": "Evolução do patrimônio", "sinal": v["sinal"] if v else "neutro",
+                    "pergunta": "O patrimônio (os investimentos seus) no fim de cada mês" + (f"; {v['texto'].lower()}" if v else ""),
+                    "serie": hist[-MESES:]})
     if uso:
         pts = [{"mes": m, "pct": _uso_mes(uso, m)} for m in sorted((uso.get("meses") or {}))[-MESES:]]
         if pts:
@@ -428,7 +522,9 @@ def evolucao(d):
 
 
 def indicadores(d, hoje=None, uso=None, com_graficos=False):
-    """A ferramenta indicadores do CorrerIA: {app, em, itens, mensal, categorias, saldo_previsto[, graficos]}."""
+    """A ferramenta indicadores do CorrerIA: {app, em, itens, mensal, saldo_previsto[, graficos]}. 1.168.0: as contas dos
+    próximos 14 dias, as assinaturas do mês e, no mensal, o total dos gastos e dos recebimentos; sem as categorias (o
+    CorrerIA não as lia)."""
     hoje = hoje or date.today()
     g = dados(d, hoje)
     r, s, sub, c = g["renda"], g["sobra"], g["subiu"], g["cartoes"]
@@ -451,10 +547,17 @@ def indicadores(d, hoje=None, uso=None, com_graficos=False):
     if sub["itens"]:
         itens.append({"id": "categorias_subindo", "titulo": "Categorias subindo", "valor": sub["subindo"], "unidade": "categorias",
                       "sinal": sub["sinal"], "detalhe": texto_subiu(sub) or "nenhuma subiu mais de R$ 20 e 10%"})
+    sp = saldo_previsto(d, hoje)
+    if tem_caixa(d):
+        itens.append(contas_14_dias(d, hoje, sp))
     ym_cal = hoje.isoformat()[:7]
+    ass = assinaturas_mes(d, ym_cal)
+    if ass:
+        itens.append({"id": "assinaturas_mes", "titulo": "Assinaturas do mês", "valor": calc._r2(sum(v for _, v in ass)), "unidade": "R$",
+                      "sinal": "neutro", "detalhe": ", ".join(f"{_cortar(n, 22)} {_brl(v, 2)}" for n, v in ass[:4])
+                      + (f" e mais {len(ass) - 4}" if len(ass) > 4 else "")})
     rm = {x["mes"]: x["pct"] for x in r["meses"]}
     sm = {x["mes"]: x["pct"] for x in s["meses"]}
-    gm = {}
     mensal = []
     for k in range(MESES - 1, -1, -1):
         m = calc._ym_mais(ym_cal, -k)
@@ -463,19 +566,16 @@ def indicadores(d, hoje=None, uso=None, com_graficos=False):
             x["renda_comprometida_pct"] = rm[m]
         if m in sm and sm[m] is not None:
             x["poupanca_pct"] = sm[m]
-        gi = gastos_indicadores(d, m, hoje.day if m == ym_cal else 31)
-        gm[m] = gi
-        x.update(gi)
+        x.update(gastos_indicadores(d, m, hoje.day if m == ym_cal else 31))
         u = _uso_mes(uso, m)
         if u is not None:
             x["cartao_uso_pct"] = u
         if m == ym_cal:
             x["parcial"] = True
         mensal.append(x)
-    while len(mensal) > 1 and len(mensal[0]) == 1 + len(INDICADORES) and not any(mensal[0][k] for k in INDICADORES):
+    while len(mensal) > 1 and set(mensal[0]) <= {"mes", *NUMEROS_MES} and not any(mensal[0][k] for k in NUMEROS_MES):
         mensal.pop(0)  # os meses antes do app
-    out = {"app": "gerencia", "em": hoje.isoformat(), "itens": itens, "mensal": mensal,
-           "categorias": mapa_indicadores(d), "saldo_previsto": saldo_previsto(d, hoje)}
+    out = {"app": "gerencia", "em": hoje.isoformat(), "itens": itens, "mensal": mensal, "saldo_previsto": sp}
     if com_graficos:
         out["graficos"] = graficos_compactos(d, hoje, g, uso)
     return out
@@ -828,6 +928,29 @@ def blocos(d, g, hoje, uso=None):
                                          destaque=MESES_FATURA - 2, tracejar=(MESES_FATURA - 1,)),
                        "historico": _historico_uso(uso, x["id"])} for x in c["cartoes"]]})
     return out
+
+
+def bloco_saldo(d, hoje, saldos):
+    """1.168.0: o Saldo em caixa do Relatório, com o sinal e a frase do caixa_do_mes (a mesma da tela): o saldo no fim de cada
+    mês fechado (saldos: {mes: saldo}, o saldos_fim) e, no último ponto, o previsto para o fim deste; negativo em vermelho."""
+    cm = caixa_do_mes(d, hoje)
+    pts = list(saldos.items()) + [(cm["mes"], cm["fim"])]
+    return {"id": "saldo", "titulo": "Saldo em caixa", "ic": "wallet", "sinal": cm["sinal"], "texto": cm["texto"], "vazio": "",
+            "desenho": linha([MESES_CURTOS[int(m[5:7]) - 1] for m, _ in pts], [v for _, v in pts], fmt=compacto,
+                             cores={i: "ruim" if v < -0.004 else "a" for i, (_, v) in enumerate(pts)}),
+            "legenda": [], "nota": "No fim de cada mês fechado e, no último ponto, o previsto para o fim deste, pelo que está lançado."}
+
+
+def bloco_evolucao(d):
+    """1.168.0: a Evolução do patrimônio do Relatório, com o sinal e a frase da variacao_patrimonio (os seus investimentos no
+    fim de cada mês); None com menos de 2 meses."""
+    evo = evolucao(d)[-MESES:]
+    if len(evo) < 2:
+        return None
+    v = variacao_patrimonio(d)
+    return {"id": "evolucao", "titulo": "Evolução do patrimônio", "ic": "trend", "sinal": v["sinal"] if v else "neutro",
+            "texto": v["texto"] if v else "", "vazio": "", "legenda": [], "nota": "Os seus investimentos no fim de cada mês.",
+            "desenho": linha([MESES_CURTOS[int(p["mes"][5:7]) - 1] for p in evo], [p["valor"] for p in evo], fmt=compacto)}
 
 
 def _historico_uso(uso, cid):
