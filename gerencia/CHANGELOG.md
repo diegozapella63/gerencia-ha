@@ -1,5 +1,19 @@
 # Mudanças
 
+## 1.166.0
+
+- **Gráficos** que pedem uma ação, cada um com o sinal: o ícone e a frase de cima ficam vermelhos quando pedem atenção e verdes quando vão bem.
+  - **Renda comprometida**: quanto da renda de cada mês já vai em fixos, parcelas e assinaturas, com a linha dos 70%. Vermelho quando passa de 70% ou sobe 3 meses seguidos.
+  - **O que mais subiu**: os gastos de cada categoria neste mês, até hoje, contra o **Mês anterior** ou a **Média de 3 meses**. O que subiu vai em vermelho, o que caiu em verde. Fica no lugar dos Gastos por categoria de um mês só, que continuam no Caixa.
+  - **Quanto sobrou**: quanto da renda sobrou em cada mês fechado, com a faixa da meta (de 10% a 20%). Vermelho quando um mês fecha no vermelho; verde com 3 meses seguidos sobrando.
+  - **Horas × previsão** (com o Salário por hora): as horas de cada mês contra a estimativa. Vermelho quando a previsão fica abaixo: a frase diz quanto o salário do mês seguinte vem menor.
+  - **Cartões**: o anel do limite usado, as faturas de 6 meses e o uso do limite mês a mês, que o app passa a guardar. Vermelho acima de 70%.
+- A **Divisão do patrimônio** saiu dos Gráficos (continua no Investimentos). O **Fluxo de caixa mensal**, o **Saldo em caixa** e a **Evolução do patrimônio** ficam, depois dos novos.
+- **Relatório › Gráficos**, uma aba nova: os mesmos gráficos, com as mesmas frases, a tabela do fluxo com o saldo no fim de cada mês e o **Baixar PDF**.
+- **CorrerIA**: a ferramenta **indicadores** dá os números que importam agora (renda comprometida, como o mês deve fechar, quanto sobrou, o uso do limite do cartão e quantas categorias subiram), os gastos de mercado, farmácia e combustível mês a mês e o saldo dos próximos 14 dias. A pedido de uma análise («como estamos?», «o que piorou?»), ela traz também os números de cada gráfico.
+- **Categorias**: com o CorrerIA ligado, a categoria de gasto tem o **No CorrerIA**: em que gasto ela conta (Mercado, Farmácia, Combustível ou Nenhum). No **Automático**, vale o nome dela e, se o nome não diz, a descrição do gasto.
+- Os sinais vermelhos (a renda comprometida, o mês no vermelho e o cartão acima de 70%) aparecem no Hoje e nas rondas do CorrerIA.
+
 ## 1.165.1
 
 - **Salário por hora**: os feriados nacionais não contam como dia útil. A média por dia e a previsão do mês usam só os dias úteis de verdade: dezembro de 2026 tem 22, sem o Natal. Horas lançadas num feriado entram nas horas do mês, como as do fim de semana.

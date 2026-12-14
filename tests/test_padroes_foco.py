@@ -87,8 +87,8 @@ class Relatorio(unittest.TestCase):
         app = ler("app.js")
         self.assertIn("relatorio: 'Relatório'", app)
         # 1.130.3: com o título, como as outras telas, e o ‹ Mais só no celular (no computador, ele vem da barra lateral)
-        # 1.145.0: com as abas Patrimônio e Benefícios e oportunidades
-        self.assertIn("return `${cabecalho(MAIS_TELAS.relatorio, '', false, 'lateral')}${abasRelatorio()}${relAba() === 'ob' ? telaRelatorioOB() : telaRelatorio()}`;", app)
+        # 1.145.0: com as abas Patrimônio e Benefícios e oportunidades; 1.166.0: e a Gráficos, no meio
+        self.assertIn("return `${cabecalho(MAIS_TELAS.relatorio, '', false, 'lateral')}${abasRelatorio()}${relAba() === 'ob' ? telaRelatorioOB() : relAba() === 'graficos' ? telaRelatorioGraf() : telaRelatorio()}`;", app)
         self.assertIn("'Relatório': 'file'", app)
         self.assertIn("@media (min-width: 1000px) { .uplink.na-lateral { display: none; } }", ler("styles.css"))
         self.assertNotIn("location.href = urlRelatorio()", app)

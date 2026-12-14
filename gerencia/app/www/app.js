@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.165.1';
+const VERSAO = '1.166.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -613,6 +613,7 @@ const apiServidor = {
   milhasLer: corpo => fetch('api/milhas/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk).finally(() => { S.usoEm = 0; }),
   dicas: () => fetch('api/dicas', { cache: 'no-store' }).then(jsonOk),
   bens: () => fetch('api/bens', { cache: 'no-store' }).then(jsonOk),
+  usoCartoes: () => fetch('api/graficos/uso', { cache: 'no-store' }).then(jsonOk),  // 1.166.0
   bensAtualizar: () => fetch('api/bens/atualizar', { method: 'POST' }).then(jsonOk),
   iaUso: () => fetch('api/ia/uso', { cache: 'no-store' }).then(jsonOk),
   vozStatus: () => fetch('api/voz/status', { cache: 'no-store' }).then(jsonOk),
@@ -707,6 +708,7 @@ function apiDemo() {
     async foto() { await espera(200); return { arquivo: `demo-${uid()}.jpg` }; },
     async iaStatus() { return { pronta: true, entidades: [{ id: 'ai_task.google_ai_task', nome: 'Google AI Task', imagens: true }], selecionada: '' }; },
     async bens() { return bensDemo(); },
+    async usoCartoes() { return usoCartoesDemo(); },
     async bensAtualizar() { return bensDemo(); },
     async dicas() {
       // Na prévia: preços conferidos nas páginas oficiais em 18/10/2026 (no app, o servidor confere de novo a cada 30 dias)
@@ -1053,16 +1055,30 @@ function telaRelatorioOB() {
     <a class="btn pri" data-a="rel-pdf" href="relatorio-oportunidades.pdf?${esc(relObQuery(false))}" download="${esc(e.pdf)}">${ic('download', 'ic-s')}Baixar PDF</a>
   </div><div id="rel-corpo" class="rel-corpo"></div>`;
 }
+// 1.166.0: Mais › Relatório › Gráficos, os mesmos dos Gráficos (o servidor desenha pelo graficos.py): o Baixar PDF e a parte
+const REL_GR = { chave: null, html: '', escolhas: null };
+const relGrQuery = parte => {
+  const q = new URLSearchParams();
+  if (parte) q.set('tema', document.documentElement.dataset.theme === 'light' ? 'claro' : 'escuro'), q.set('parte', '1');
+  return q.toString();
+};
+function telaRelatorioGraf() {
+  const e = REL_GR.escolhas || { pdf: 'graficos.pdf' };
+  return `<div class="rel-tools rel-so-pdf">
+    <a class="btn pri" data-a="rel-pdf" href="relatorio-graficos.pdf" download="${esc(e.pdf)}">${ic('download', 'ic-s')}Baixar PDF</a>
+  </div><div id="rel-corpo" class="rel-corpo"></div>`;
+}
 // depois de cada render: o #rel-corpo é novo, então a parte vai de novo para ele; pede ao servidor quando a escolha muda
 function pintarRelatorio() {
   // a tela de novo quando muda o que ela mostra (o Detalhar, o nome do PDF que o Baixar PDF dá)
   const mudou = (a, b) => !a || a.pdf !== b.pdf || !!a.tem_bens !== !!b.tem_bens;
   pintarParteRel(REL, 'patrimonio', 'relatorio', relQuery, mudou);
   pintarParteRel(REL_OB, 'ob', 'relatorio-oportunidades', relObQuery, mudou);
+  pintarParteRel(REL_GR, 'graficos', 'relatorio-graficos', relGrQuery, mudou);
 }
 // 1.145.0: as abas do Relatório (o padrão das abas da família, as mesmas das Configurações)
-const REL_ABAS = [['patrimonio', 'Patrimônio', 'wallet'], ['ob', 'Benefícios e oportunidades', 'target']];
-const relAba = () => S.ui.relAba === 'ob' ? 'ob' : 'patrimonio';
+const REL_ABAS = [['patrimonio', 'Patrimônio', 'wallet'], ['graficos', 'Gráficos', 'chart-column'], ['ob', 'Benefícios e oportunidades', 'target']];
+const relAba = () => ['ob', 'graficos'].includes(S.ui.relAba) ? S.ui.relAba : 'patrimonio';
 // 1.147.0 (o dono, com o print do Caixa: "Lançamentos fluxo e categorias são abas, deveria estar no padrão de abas igual
 // das configs. Vale para todos os apps"): as abas da família num lugar só (as Configurações, o Relatório e o Caixa)
 const abasHtml = (itens, atual, acao, rotulo, cls = '') => `<div class="abas-wrap${cls ? ' ' + cls : ''}"><div class="mais-abas" role="tablist" aria-label="${esc(rotulo)}">${itens.map(([k, n, i]) =>
@@ -2902,6 +2918,314 @@ function semBancoNemPessoa(fn) {
   S.ui.banco = null; S.ui.pessoa = null;
   try { return fn(); } finally { S.ui.banco = banco; S.ui.pessoa = pessoa; }
 }
+/* --------- 1.166.0 (o dono, no estudo dos gráficos dos apps: «gráficos que realmente importam, que tragam coisas boas ou
+   ruins»): os gráficos que levam a uma ação, cada um com o seu sinal (ruim, bom ou neutro): a Renda comprometida, O que mais
+   subiu, Quanto sobrou, as Horas × previsão e os Cartões. As contas e os desenhos são os do graficos.py (o Relatório ›
+   Gráficos e a ferramenta indicadores do CorrerIA): o dadosGraficos() devolve o mesmo que o dados() de lá (os testes conferem). */
+const GF = { renda: 70, subidas: 3, meta: [10, 20], seguidos: 3, cartao: 70, subiuMin: 20, subiuPct: 10, meses: 12, mesesHoras: 6, mesesFatura: 6, ranking: 8 };
+const um1 = v => Math.round(v * 10) / 10;
+const CAMPOS_MOV = ['renda', 'descontos', 'aportes', 'gastos', 'fixos', 'parcelas', 'assinaturas'];
+// os lançamentos de um mês pela data da compra, com os fixos que faltam lançar (o ocorrencias_mes do calc.py)
+function ocorrenciasMes(ym) {
+  return memo('om:' + ym, () => {
+    const f = feitos(), out = S.d.lancamentos.filter(l => String(l.data || '').slice(0, 7) === ym);
+    for (const r of S.d.recorrencias) if (ativaEm(r, ym) && !f.has(r.id + '|' + ym)) out.push(ocorrencia(r, ym));
+    return comDescontos(out.filter(l => !l.pulado));
+  });
+}
+// o gasto que entra no mês contra mês (o conta_no_mes do calc.py): pela data da compra, até um dia
+const contaNoMes = (l, ym, ate = 31) => {
+  const dt = String(l.data || '').slice(0, 10), dia = dt.slice(8, 10);
+  return dt.slice(0, 7) === ym && /^\d+$/.test(dia) && +dia <= ate && !(l.tipo === 'receita' || l.ajuste || l.aporte || l.vinculo || l.pulado);
+};
+function gastosCategorias(ym, ate = 31) {
+  const out = {};
+  for (const l of ocorrenciasMes(ym)) if (contaNoMes(l, ym, ate)) { const k = l.categoria || ''; out[k] = (out[k] || 0) + (+l.valor || 0); }
+  return out;
+}
+// o que entrou e saiu num mês do caixa: a renda, os descontos na fonte, os aportes e os gastos (fixos, parcelas e assinaturas)
+function movMes(ym) {
+  return memo('mov:' + ym, () => {
+    const m = {};
+    for (const k of CAMPOS_MOV) m[k] = 0;
+    for (const l of lancamentosEntre(ym, ym)) {
+      if (l.ajuste) continue;
+      const v = +l.valor || 0;
+      if (ehRec(l)) m.renda += v;
+      else if (l.desconto) m.descontos += v;
+      else if (ehAporte(l)) m.aportes += v;
+      else { m.gastos += v; if (l.recorrencia) m[ehAssinatura(l.categoria) ? 'assinaturas' : 'fixos'] += v; else if (l.grupo) m.parcelas += v; }
+    }
+    for (const k of CAMPOS_MOV) m[k] = round2(m[k]);
+    return m;
+  });
+}
+// do primeiro mês com algum movimento em diante (os meses antes do app não contam)
+const comMovimento = (lista, movs) => { const k = lista.findIndex(x => CAMPOS_MOV.some(c => movs[x.mes][c])); return k < 0 ? [] : lista.slice(k); };
+function rendaG(movs, meses) {
+  const out = comMovimento(meses.map(y => {
+    const m = movs[y], base = round2(m.renda - m.descontos), comp = round2(m.fixos + m.parcelas + m.assinaturas);
+    return { mes: y, renda: base, fixos: m.fixos, parcelas: m.parcelas, assinaturas: m.assinaturas, comprometido: comp, pct: base > 0 ? um1(comp / base * 100) : null };
+  }), movs);
+  const pcts = out.slice(-(GF.subidas + 1)).map(x => x.pct), atual = out.length ? out[out.length - 1].pct : null;
+  const sobe = pcts.length === GF.subidas + 1 && !pcts.includes(null) && pcts.every((p, i) => !i || pcts[i - 1] < p);
+  const motivo = atual !== null && atual > GF.renda ? 'passou' : sobe ? 'subiu' : '';
+  return { meses: out, pct: atual, sinal: motivo ? 'ruim' : 'neutro', motivo };
+}
+function sobraG(movs, meses) {
+  const out = comMovimento(meses.map(y => {
+    const m = movs[y], base = round2(m.renda - m.descontos), sobrou = round2(base - m.gastos);
+    return { mes: y, renda: base, gastos: m.gastos, aportes: m.aportes, sobrou, pct: base > 0 ? um1(sobrou / base * 100) : null };
+  }), movs);
+  let seguidos = 0;
+  for (let i = out.length - 1; i >= 0 && out[i].sobrou > 0; i--) seguidos++;
+  const ult = out[out.length - 1];
+  return { meses: out, pct: ult ? ult.pct : null, seguidos, sinal: ult && ult.sobrou < 0 ? 'ruim' : seguidos >= GF.seguidos ? 'bom' : 'neutro' };
+}
+// a categoria subiu de verdade: pelo menos R$ 20 e 10% a mais que no mês anterior
+const subiuDe = x => { const dif = x.atual - x.anterior; return dif >= GF.subiuMin && (x.anterior <= 0 || dif / x.anterior * 100 >= GF.subiuPct); };
+function subiuG(h) {
+  const ym = iso(h).slice(0, 7), dia = h.getDate(), g = [0, 1, 2, 3].map(k => gastosCategorias(addYm(ym, -k), dia)), ids = new Set();
+  g.forEach(o => Object.keys(o).forEach(k => ids.add(k)));
+  const itens = [...ids].map(c => {
+    const cat = catDe(c) || {};
+    return { cat: c, nome: String(cat.nome || '') || 'Sem categoria', cor: corOk(cat.cor) || '', atual: round2(g[0][c] || 0), anterior: round2(g[1][c] || 0),
+      media: round2(((g[1][c] || 0) + (g[2][c] || 0) + (g[3][c] || 0)) / 3) };
+  });
+  itens.sort((a, b) => { const x = semAcento(a.nome), y = semAcento(b.nome); return x < y ? -1 : x > y ? 1 : a.cat < b.cat ? -1 : a.cat > b.cat ? 1 : 0; });
+  const subindo = itens.filter(subiuDe).length;
+  return { mes: ym, dia, itens, subindo, sinal: subindo ? 'ruim' : itens.length ? 'bom' : 'neutro' };
+}
+function horasG(h) {
+  const e = estadoHoras(S.d, h);
+  if (!e.pronto) return null;
+  const meses = [];
+  for (let k = GF.mesesHoras - 1; k >= 0; k--) { const y = addYm(e.mes, -k); meses.push({ mes: y, horas: y === e.mes ? e.horas : horasDoMes(y) }); }
+  while (meses.length > 1 && !meses[0].horas) meses.shift();
+  meses[meses.length - 1].previsao = e.previsao;
+  let dif = e.fonte === 'media' ? round2(e.previsao - e.estimativa) : 0;
+  if (Math.abs(dif) < 0.5) dif = 0;
+  return { meses, estimativa: e.estimativa, valor: e.valor, previsao: e.previsao, fonte: e.fonte, para: e.para, dif_h: dif, dif_valor: round2(dif * e.valor),
+    sinal: dif < 0 ? 'ruim' : dif > 0 ? 'bom' : 'neutro' };
+}
+// o limite usado: as compras do cartão ainda não pagas (as parcelas que vêm também), a conta do sensor da fatura
+function usoCartao(cid) {
+  let s = 0;
+  for (const l of S.d.lancamentos) if (l.conta === cid && l.cartao && !l.pago && !l.pulado && !l.ajuste) s += (ehRec(l) ? -1 : 1) * (+l.valor || 0);
+  return Math.max(0, round2(s));
+}
+function cartoesG(h) {
+  const ym = iso(h).slice(0, 7), meses = [], cs = contas().filter(c => c.cartao), tot = {};
+  for (let k = 2 - GF.mesesFatura; k < 2; k++) meses.push(addYm(ym, k));
+  for (const c of cs) { tot[c.id] = {}; for (const m of meses) tot[c.id][m] = 0; }
+  for (let y = addYm(meses[0], -2); y <= meses[meses.length - 1]; y = addYm(y, 1)) {
+    for (const l of ocorrenciasMes(y)) {
+      if (!Object.prototype.hasOwnProperty.call(tot, l.conta) || !l.cartao || l.ajuste) continue;
+      const k = String(dataCaixa(l) || '').slice(0, 7);
+      if (k in tot[l.conta]) tot[l.conta][k] += (ehRec(l) ? -1 : 1) * (+l.valor || 0);
+    }
+  }
+  const out = [];
+  for (const c of cs) {
+    const lim = round2(+c.limite || 0), usado = usoCartao(c.id), fat = meses.map(m => ({ mes: m, total: round2(tot[c.id][m]) }));
+    if (lim <= 0 && !fat.some(f => f.total)) continue;
+    out.push({ id: c.id, nome: nomeConta(c), limite: Math.max(0, lim), usado, pct: lim > 0 ? um1(usado / lim * 100) : null, faturas: fat });
+  }
+  const pcts = out.map(x => x.pct).filter(p => p !== null), pior = pcts.length ? Math.max(...pcts) : null;
+  return { cartoes: out, pior, sinal: pior !== null && pior > GF.cartao ? 'ruim' : 'neutro' };
+}
+function dadosGraficos(h = hoje()) {
+  return memo('graf:' + iso(h), () => {
+    const ym = compYm(iso(h)), meses = [], movs = {};
+    for (let k = GF.meses; k >= 0; k--) meses.push(addYm(ym, -k));
+    for (const y of meses) movs[y] = movMes(y);
+    return { mes: ym, renda: rendaG(movs, meses.slice(1)), sobra: sobraG(movs, meses.slice(0, -1)), subiu: subiuG(h), horas: horasG(h), cartoes: cartoesG(h) };
+  });
+}
+// os textos (os texto_* do graficos.py)
+const brlG = (v, c = 0) => (v < -0.004 ? '−' : '') + brl(Math.abs(v), c);
+const pctG = v => pct(v) + '%';
+const mesLongo = ym => MESES_LONGOS[+ym.slice(5, 7) - 1];
+const mesCurto = ym => MESES[+ym.slice(5, 7) - 1];
+function textoRenda(r) {
+  const m = r.meses[r.meses.length - 1];
+  if (!m || m.pct === null) return '';
+  const base = `${brlG(m.comprometido)} de ${brlG(m.renda)} em fixos, parcelas e assinaturas`;
+  return r.motivo === 'passou' ? `${base}: passou de ${pctG(GF.renda)} da renda` : r.motivo === 'subiu' ? `${base}: subiu ${GF.subidas} meses seguidos` : base;
+}
+function textoSobra(s) {
+  const m = s.meses[s.meses.length - 1];
+  if (!m) return '';
+  if (m.sobrou < 0) return `${maiuscula(mesLongo(m.mes))} fechou no vermelho: faltaram ${brlG(-m.sobrou)}`;
+  return `Em ${mesLongo(m.mes)}, sobrou ${brlG(m.sobrou)}${m.pct !== null ? ` (${pctG(m.pct)} da renda)` : ''}${s.seguidos >= GF.seguidos ? `; ${s.seguidos} meses seguidos sobrando` : ''}`;
+}
+function textoHorasG(h) {
+  const para = mesLongo(h.para);
+  if (h.dif_h < 0) return `Previsão de ${fmtH(h.previsao)} h, ${fmtH(-h.dif_h)} h abaixo da estimativa: o salário de ${para} vem ${brlG(-h.dif_valor)} menor`;
+  if (h.dif_h > 0) return `Previsão de ${fmtH(h.previsao)} h, ${fmtH(h.dif_h)} h acima da estimativa: o salário de ${para} vem ${brlG(h.dif_valor)} maior`;
+  return `Previsão de ${fmtH(h.previsao)} h para uma estimativa de ${fmtH(h.estimativa)} h`;
+}
+function textoCartao(c) {
+  const x = c.cartoes.filter(y => y.pct !== null).reduce((a, y) => (!a || y.pct > a.pct ? y : a), null);
+  return x ? `${x.nome}: ${brlG(x.usado)} de ${brlG(x.limite)}${x.pct > GF.cartao ? `, passou de ${pctG(GF.cartao)}` : ''}` : '';
+}
+const textoSubiu = s => s.itens.filter(subiuDe).sort((a, b) => (b.atual - b.anterior) - (a.atual - a.anterior)).slice(0, 3).map(x => `${x.nome} +${brlG(x.atual - x.anterior)}`).join(', ');
+
+// os desenhos (os do graficos.py, a mesma caixa de 360 de largura): uma lista de formas, depois o SVG
+const GW = 360;
+const COR_PILHA = { fixos: '#62B5FF', parcelas: '#FFA23E', assinaturas: '#B99BFF' };
+const COR_G = { a: 'var(--accent)', ruim: 'var(--danger)', bom: 'var(--good)', mut: 'var(--muted)', linha: 'var(--line)', txt: 'var(--text)' };
+const corG = c => COR_G[c] || COR_PILHA[c] || c;
+const pctEixo = v => NF0.format(v) + '%';
+function barrasG(rotulos, pilhas, o = {}) {
+  const H = o.H || 170, fmt = o.fmt || compacto, pl = 34, pr = 6, pt = 16, pb = 20, n = Math.max(1, rotulos.length), f = [];
+  const mx = Math.max(...pilhas.map(p => p.reduce((s, x) => s + x[0], 0)), o.ref ? o.ref[0] : 0, 1), st = niceStep(mx / 3), alto = Math.ceil(mx / st) * st;
+  const y = v => pt + (1 - v / alto) * (H - pt - pb);
+  for (let v = 0; v <= alto + st / 2; v += st) { f.push(['lin', pl, y(v), GW - pr, y(v), 'linha', 1, false]); f.push(['txt', pl - 6, y(v) + 4, fmt(v), 11, 'mut', 'direita', false]); }
+  const banda = (GW - pl - pr) / n, bw = Math.min(22, banda * 0.62);
+  pilhas.forEach((p, i) => {
+    const x = pl + i * banda + (banda - bw) / 2;
+    let acc = 0;
+    for (const [val, cor] of p) {
+      if (val <= 0) continue;
+      const y0 = y(acc + val), y1 = y(acc), prev = cor.endsWith('~');  // a cor com ~ no fim: a parte prevista, mais clara
+      f.push(['ret', x, y0, bw, Math.max(0.5, y1 - y0), prev ? cor.slice(0, -1) : cor, 0, (o.tracejar || []).includes(i) || prev ? 0.45 : 1]);
+      acc += val;
+    }
+    if (o.topo && o.topo[i]) f.push(['txt', x + bw / 2, y(acc) - 4, o.topo[i], 10.5, 'txt', 'centro', true]);
+    f.push(['txt', pl + i * banda + banda / 2, H - 6, rotulos[i], 11, i === o.destaque ? 'txt' : 'mut', 'centro', i === o.destaque]);
+  });
+  if (o.ref) { f.push(['lin', pl, y(o.ref[0]), GW - pr, y(o.ref[0]), o.ref[2], 1.4, true]); f.push(['txt', GW - pr, y(o.ref[0]) - 4, o.ref[1], 10.5, o.ref[2], 'direita', true]); }
+  return { w: GW, h: H, formas: f };
+}
+const cortarG = (t, n) => { t = String(t); return t.length <= n ? t : t.slice(0, n - 1).trimEnd() + '.'; };
+function divergenteG(itens, campo) {
+  const fmt = v => (v > 0 ? '+' : v < 0 ? '−' : '') + brl(Math.abs(v), 0), lh = 24, pt = 4, H = pt + lh * Math.max(1, itens.length) + 4;
+  const x0 = 118, x1 = 292, meio = (x0 + x1) / 2, mx = Math.max(...itens.map(i => Math.abs(i.atual - i[campo])), 1), f = [['lin', meio, pt, meio, H - 4, 'linha', 1, false]];
+  itens.forEach((i, k) => {
+    const dif = i.atual - i[campo], yc = pt + k * lh + lh / 2, w = (x1 - x0) / 2 * Math.abs(dif) / mx;
+    f.push(['txt', 0, yc + 4, cortarG(i.nome, 18), 12, 'txt', 'esquerda', false]);
+    if (w >= 0.5) f.push(['ret', dif > 0 ? meio : meio - w, yc - 6, w, 12, dif > 0 ? 'ruim' : 'bom', 3, 1]);
+    f.push(['txt', GW, yc + 4, fmt(dif), 11, dif > 0 ? 'ruim' : dif < 0 ? 'bom' : 'mut', 'direita', true]);
+  });
+  return { w: GW, h: H, formas: f };
+}
+function linhaG(rotulos, valores, o = {}) {
+  const H = o.H || 170, fmt = o.fmt || pctEixo, faixa = o.faixa, pl = 34, pr = 8, pt = 12, pb = 20, n = Math.max(1, rotulos.length), f = [];
+  const vs = valores.filter(v => v !== null);
+  let lo = Math.min(...vs, 0, faixa ? faixa[0] : 0), hi = Math.max(...vs, faixa ? faixa[1] : 1, 1);
+  const st = niceStep((hi - lo) / 3 || 1);
+  lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st;
+  const y = v => pt + (1 - (v - lo) / ((hi - lo) || 1)) * (H - pt - pb), x = i => pl + (i + 0.5) * (GW - pl - pr) / n;
+  if (faixa) f.push(['ret', pl, y(faixa[1]), GW - pl - pr, y(faixa[0]) - y(faixa[1]), 'bom', 0, 0.14]);
+  for (let v = lo; v <= hi + st / 2; v += st) {
+    const zero = Math.abs(v) < 1e-9;
+    f.push(['lin', pl, y(v), GW - pr, y(v), zero ? 'mut' : 'linha', zero ? 1.2 : 1, false]);
+    f.push(['txt', pl - 6, y(v) + 4, fmt(v), 11, 'mut', 'direita', false]);
+  }
+  let trecho = [];
+  valores.concat([null]).forEach((val, i) => {
+    if (val === null) { if (trecho.length > 1) f.push(['cam', trecho, 'a', 2]); trecho = []; } else trecho.push([x(i), y(val)]);
+  });
+  valores.forEach((val, i) => { if (val !== null) f.push(['cir', x(i), y(val), 3.6, (o.cores || {})[i] || 'a']); });
+  const passo = n <= 7 ? 1 : 2;
+  rotulos.forEach((r, i) => { if (i % passo === (n - 1) % passo) f.push(['txt', x(i), H - 6, r, 11, 'mut', 'centro', false]); });
+  return { w: GW, h: H, formas: f };
+}
+function anelG(p, cor) {
+  const raio = 26, esp = 7, c = raio + esp, f = [['anel', c, c, raio, esp, 100, 'linha']];
+  if (p) f.push(['anel', c, c, raio, esp, Math.min(100, p), cor]);
+  f.push(['txt', c, c + 5, pct(um1(p || 0)) + '%', 13, 'txt', 'centro', true]);
+  return { w: 2 * c, h: 2 * c, formas: f };
+}
+const n1 = v => Math.round(v * 10) / 10;
+function svgG(g, rotulo, cls = '') {
+  const p = [];
+  for (const s of g.formas) {
+    const k = s[0];
+    if (k === 'lin') p.push(`<line x1="${n1(s[1])}" y1="${n1(s[2])}" x2="${n1(s[3])}" y2="${n1(s[4])}" stroke="${corG(s[5])}" stroke-width="${s[6]}"${s[7] ? ' stroke-dasharray="5 4"' : ''}/>`);
+    else if (k === 'txt') p.push(`<text x="${n1(s[1])}" y="${n1(s[2])}" font-size="${s[4]}" fill="${corG(s[5])}" text-anchor="${{ esquerda: 'start', centro: 'middle', direita: 'end' }[s[6]]}"${s[7] ? ' font-weight="700"' : ''}>${esc(String(s[3]))}</text>`);
+    else if (k === 'ret') p.push(`<rect x="${n1(s[1])}" y="${n1(s[2])}" width="${n1(s[3])}" height="${n1(s[4])}" rx="${s[6]}" fill="${corG(s[5])}"${s[7] !== 1 ? ` opacity="${s[7]}"` : ''}/>`);
+    else if (k === 'cam') p.push(`<polyline points="${s[1].map(([a, b]) => `${n1(a)},${n1(b)}`).join(' ')}" fill="none" stroke="${corG(s[2])}" stroke-width="${s[3]}" stroke-linejoin="round" stroke-linecap="round"/>`);
+    else if (k === 'cir') p.push(`<circle cx="${n1(s[1])}" cy="${n1(s[2])}" r="${s[3]}" fill="${corG(s[4])}"/>`);
+    else if (k === 'anel') {
+      const [, cx, cy, r, e, pc, cor] = s, comp = 2 * Math.PI * r;
+      p.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${corG(cor)}" stroke-width="${e}"${pc < 100 ? ` stroke-dasharray="${(comp * pc / 100).toFixed(2)} ${comp.toFixed(2)}" stroke-linecap="round" transform="rotate(-90 ${cx} ${cy})"` : ''}/>`);
+    }
+  }
+  return `<svg class="g-svg${cls ? ' ' + cls : ''}" viewBox="0 0 ${g.w} ${Math.round(g.h)}" role="img" aria-label="${esc(rotulo)}">${p.join('')}</svg>`;
+}
+const legG = itens => `<div class="leg">${itens.map(([c, t]) => `<span><i class="sw-q" style="--kc:${c.endsWith('~') ? `color-mix(in srgb, ${corG(c.slice(0, -1))} 45%, transparent)` : corG(c)}"></i>${t}</span>`).join('')}</div>`;
+const tomSinal = s => s === 'ruim' ? 'falta' : s === 'bom' ? 'bom' : '';
+const corpoG = (sinal, texto, miolo, nota) => `<div class="graf-card g-novo">${texto ? `<p class="g-txt${sinal === 'ruim' || sinal === 'bom' ? ' ' + sinal : ''}">${texto}</p>` : ''}${miolo}</div>${nota ? `<p class="nota">${nota}</p>` : ''}`;
+const vazioG = t => `<div class="vazio g-vazio">${t}</div>`;
+// as seções novas dos Gráficos (a ordem do Relatório › Gráficos)
+function secoesGraficos() {
+  const g = dadosGraficos();
+  let h = '';
+  const r = g.renda, ms = r.meses;
+  h += cxSec('renda', 'percent', 'Renda comprometida', corpoG(r.sinal, textoRenda(r), ms.filter(x => x.pct !== null).length < 2 ? vazioG('Ainda juntando dados: o gráfico aparece com 2 meses de renda.')
+    : svgG(barrasG(ms.map(x => mesCurto(x.mes)), ms.map(x => x.renda > 0 ? [[x.fixos / x.renda * 100, 'fixos'], [x.parcelas / x.renda * 100, 'parcelas'], [x.assinaturas / x.renda * 100, 'assinaturas']] : []),
+      { fmt: pctEixo, ref: [GF.renda, pctG(GF.renda), 'ruim'], topo: ms.map(x => x.pct !== null ? NF0.format(x.pct) + '%' : ''), destaque: ms.length - 1 }), 'Renda comprometida por mês')
+      + legG([['fixos', 'Fixos'], ['parcelas', 'Parcelas'], ['assinaturas', 'Assinaturas']]),
+  `Da renda de cada mês (menos os descontos na fonte). Vermelho: passou de ${pctG(GF.renda)} ou subiu ${GF.subidas} meses seguidos.`), tomSinal(r.sinal), false, 'g-');
+  h += secaoSubiu(g.subiu);
+  const s = g.sobra, ss = s.meses, seg = s.seguidos >= GF.seguidos ? ss.length - s.seguidos : ss.length, cores = {};
+  ss.forEach((x, i) => { cores[i] = x.sobrou < 0 ? 'ruim' : i >= seg ? 'bom' : 'a'; });
+  h += cxSec('sobra', 'wallet', 'Quanto sobrou', corpoG(s.sinal, textoSobra(s), ss.filter(x => x.pct !== null).length < 2 ? vazioG('Ainda juntando dados: o gráfico aparece com 2 meses fechados.')
+    : svgG(linhaG(ss.map(x => mesCurto(x.mes)), ss.map(x => x.pct), { faixa: GF.meta, cores }), 'Quanto sobrou da renda por mês')
+      + legG([['a', 'Da renda'], ['bom', `Meta: ${pctG(GF.meta[0])} a ${pctG(GF.meta[1])}`]]),
+  'Os meses fechados: a renda menos os gastos (os aportes contam como sobra).'), tomSinal(s.sinal), false, 'g-');
+  const hr = g.horas;
+  if (hr) {
+    const mh = hr.meses;
+    h += cxSec('horas', 'clock', 'Horas × previsão', corpoG(hr.sinal, textoHorasG(hr), svgG(barrasG(mh.map(x => mesCurto(x.mes)),
+      mh.map(x => [[x.horas, 'a']].concat('previsao' in x ? [[Math.max(0, x.previsao - x.horas), 'a~']] : [])),
+      { fmt: v => NF0.format(v) + ' h', ref: [hr.estimativa, fmtH(hr.estimativa) + ' h', 'mut'], topo: mh.map(x => fmtH('previsao' in x ? x.previsao : x.horas)), destaque: mh.length - 1 }), 'Horas por mês')
+      + legG([['a', 'Horas'], ['a~', 'Previsão'], ['mut', 'Estimativa']]),
+    `No mês de agora, a previsão pela média dos dias úteis. A hora vale ${brlG(hr.valor, 2)}.`), tomSinal(hr.sinal), false, 'g-');
+  }
+  const c = g.cartoes;
+  if (c.cartoes.length) {
+    const uso = (S.usoCartoes && S.usoCartoes.meses) || {};
+    const miolo = c.cartoes.map(x => {
+      const pts = Object.keys(uso).sort().filter(m => uso[m] && typeof uso[m][x.id] === 'number').slice(-GF.meses).map(m => [m, uso[m][x.id]]);
+      const anel = x.pct !== null ? svgG(anelG(x.pct, x.pct > GF.cartao ? 'ruim' : 'a'), `${x.nome}: ${pct(x.pct)}% do limite`, 'g-anel') : '';
+      return `<div class="g-cartao">${anel}<div class="g-cartao-t"><b>${esc(x.nome)}</b><span>${x.limite ? `${brlG(x.usado)} de ${brlG(x.limite)}` : 'Sem limite cadastrado'}</span></div></div>
+        ${svgG(barrasG(x.faturas.map(f => mesCurto(f.mes)), x.faturas.map(f => [[Math.max(0, f.total), 'a']]), { H: 120, topo: x.faturas.map(f => f.total ? compacto(f.total) : ''), destaque: GF.mesesFatura - 2, tracejar: [GF.mesesFatura - 1] }), `Faturas de ${x.nome}`)}
+        ${pts.length < 2 ? `<p class="nota g-nota">Ainda juntando dados: o uso do limite mês a mês aparece com 2 meses de histórico.</p>`
+          : svgG(linhaG(pts.map(([m]) => mesCurto(m)), pts.map(([, p]) => p), { H: 110, cores: Object.fromEntries(pts.map(([, p], i) => [i, p > GF.cartao ? 'ruim' : 'a'])) }), `Uso do limite de ${x.nome}`)}`;
+    }).join('<div class="sep g-sep"></div>');
+    h += cxSec('cartoes', 'card', 'Cartões', corpoG(c.sinal, textoCartao(c) || 'Cadastre o limite em Bancos para ver o uso', miolo,
+      `O limite usado: as compras ainda não pagas, as parcelas que vêm também. Vermelho: passou de ${pctG(GF.cartao)}.`), tomSinal(c.sinal), false, 'g-');
+  }
+  return h;
+}
+// O que mais subiu: contra o mês anterior ou contra a média de 3 meses (cada um até o mesmo dia)
+function secaoSubiu(s) {
+  const campo = S.ui.gSubiu === 'media' ? 'media' : 'anterior', dif = x => x.atual - x[campo];
+  let rank = s.itens.filter(x => Math.abs(dif(x)) >= 0.5).sort((a, b) => dif(b) - dif(a) || (a.nome < b.nome ? -1 : a.nome > b.nome ? 1 : 0));
+  if (rank.length > GF.ranking) { const manter = new Set(rank.slice().sort((a, b) => Math.abs(dif(b)) - Math.abs(dif(a))).slice(0, GF.ranking)); rank = rank.filter(x => manter.has(x)); }
+  const mes = mesLongo(s.mes);
+  const seg = `<div class="seg g-seg" role="group" aria-label="Comparar com">${[['anterior', 'Mês anterior'], ['media', 'Média de 3 meses']].map(([k, n]) =>
+    `<button class="${campo === k ? 'on' : ''}" data-a="g-subiu" data-v="${k}" aria-pressed="${campo === k}">${n}</button>`).join('')}</div>`;
+  const texto = s.subindo ? `${plural(s.subindo, 'categoria subiu', 'categorias subiram')}: ${textoSubiu(s)}` : 'Nenhuma categoria subiu mais de R$ 20 e 10%';
+  return cxSec('subiu', 'trend', 'O que mais subiu', corpoG(s.sinal, texto, seg + (rank.length ? svgG(divergenteG(rank, campo), 'Gastos por categoria contra ' + (campo === 'media' ? 'a média de 3 meses' : 'o mês anterior'))
+    + legG([['ruim', 'Subiu'], ['bom', 'Caiu']]) : vazioG(`Nenhuma mudança nos gastos de ${mes} até o dia ${s.dia}.`)),
+  `${maiuscula(mes)} até o dia ${s.dia}, contra ${campo === 'media' ? 'a média dos 3 meses antes' : 'o mês anterior'} até o mesmo dia. Pela data da compra.`), tomSinal(s.sinal), false, 'g-');
+}
+// o uso do limite mês a mês (o /data/cartoes_uso.json que o servidor guarda)
+function carregarUsoCartoes() {
+  api.usoCartoes().then(r => { S.usoCartoes = r; if (maisTela() === 'graficos') render(); }).catch(() => { S.usoCartoes = { meses: {} }; });
+}
+// 1.166.0: em que gasto a categoria conta nos indicadores do CorrerIA (o indicador_de do graficos.py, pelo nome)
+const IND_RE = {
+  mercado: /\b(?:supermercados?|mercados?|hortifruti|sacolao|atacadao|atacadista|padaria|acougue|quitanda)\b/,
+  farmacia: /\b(?:farmacias?|drogarias?|remedios?)\b/,
+  combustivel: /\b(?:combustivel|combustiveis|gasolina|etanol|diesel|posto|abastecimento)\b/,
+};
+const IND_NOMES = [['', 'Automático'], ['mercado', 'Mercado'], ['farmacia', 'Farmácia'], ['combustivel', 'Combustível'], ['nenhum', 'Nenhum']];
+const indicadorPeloNome = nome => { const t = semAcento(nome); return Object.keys(IND_RE).find(k => t && IND_RE[k].test(t)) || ''; };
 const numG = (icone, nome, valor, sub = '', tom = '') => `<div class="g-num${tom ? ' ' + tom : ''}"><span class="g-num-ic" aria-hidden="true">${ic(icone)}</span><span class="g-num-n">${nome}</span><b>${valor}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
 function telaGraficos() {
   const u = S.ui, d = S.d, temInv = d.investimentos.length > 0 || bensOn();
@@ -2933,14 +3257,15 @@ function telaGraficos() {
     let h = cxSec('resumo', 'layers', 'Resumo', `<div class="g-nums">${nums}</div>`, '', false, 'g-');
     let cards = '';
     if (temCaixa()) {
+      // 1.166.0: primeiro os que levam a uma ação (com o sinal); O que mais subiu no lugar dos Gastos por categoria de um mês só
+      cards += secoesGraficos();
       cards += cxSec('fluxo', 'chart', 'Fluxo de caixa mensal', corpoFluxo(serie, false), '', false, 'g-');
       cards += cxSec('saldo', 'wallet', 'Saldo em caixa', corpoSaldo(serie), 'bom', false, 'g-');
-      cards += cxCategoriasTipo(ym, 'despesa', 'g-');
     }
     if (temInv) {
       const sec = (id, icone, titulo, corpo) => `<section class="card inv-sec g-sec" id="g-${id}"><div class="rot">${rotIc(icone)}<span class="rot-t">${titulo}</span></div>${corpo}</section>`;
       if (!g.length && !comBensG()) cards += sec('evolucao', 'trend', 'Evolução do patrimônio', '<div class="vazio">Nada nesse filtro.</div>');
-      else cards += sec('evolucao', 'trend', 'Evolução do patrimônio', grafEvolucao(g)) + sec('divisao', 'chart-column', 'Divisão do patrimônio', grafComposicao(g));
+      else cards += sec('evolucao', 'trend', 'Evolução do patrimônio', grafEvolucao(g));  // 1.166.0: sem a Divisão (fica no Investimentos)
     }
     return html + h + `<div class="g-mosaico">${cards}</div>`;
   });
@@ -3733,6 +4058,14 @@ function categoriaNova(tipo) {
   const usadas = S.d.categorias.map(x => x.cor);
   return { id: null, nome: '', tipo: tipo || 'despesa', cor: CORES_BANCO.find(x => !usadas.includes(x)) || CORES_BANCO[0] };
 }
+// 1.166.0: em que gasto a categoria conta nos indicadores do CorrerIA (mercado, farmácia e combustível, mês a mês); o
+// Automático vai pelo nome dela e, se o nome não diz, pela descrição de cada gasto
+function campoIndicador() {
+  const v = FC.indicador || '', k0 = indicadorPeloNome(FC.nome), auto = k0 && IND_NOMES.find(([k]) => k === k0);
+  return `<div class="campo"><div class="lbl">No CorrerIA</div><div class="chips cat-ind">${IND_NOMES.map(([k, n]) =>
+    `<button class="chip${v === k ? ' on' : ''}" data-a="cat-ind" data-v="${k}" aria-pressed="${v === k}">${k === '' && auto ? `${n} (${auto[1]})` : n}</button>`).join('')}</div>
+    <div class="ajuda">${ic('info', 'ic-s')}Em que gasto ela conta nos números que o CorrerIA compara mês a mês.</div></div>`;
+}
 function abrirCategoria(id, tipo) {
   const c = id && S.d.categorias.find(x => x.id === id);
   FC = c ? clone(c) : categoriaNova(tipo);
@@ -3748,6 +4081,7 @@ function abrirCategoria(id, tipo) {
         : `<div class="campo"><label for="cat-nome">Nome</label><textarea id="cat-nome" rows="1" class="inp grow${FC.erro ? ' erro' : ''}" data-fc="nome" aria-required="true" placeholder="${FC.tipo === 'despesa' ? 'Ex.: Farmácia, Viagens' : 'Ex.: Aluguel recebido'}" autocomplete="off">${esc(FC.nome)}</textarea>${FC.erro ? `<div class="msg-erro">${FC.erro}</div>` : ''}</div>`}
         ${FC.id ? '' : `<div class="campo"><div class="lbl">Tipo</div><div class="seg" style="margin:0"><button class="${FC.tipo === 'despesa' ? 'on' : ''}" data-a="cat-tipo" data-v="despesa">${ic('minus')}Gasto</button><button class="${FC.tipo === 'receita' ? 'on' : ''}" data-a="cat-tipo" data-v="receita">${ic('plus')}Recebimento</button></div></div>`}
         <div class="campo dobra-c" data-dobra="cat-cor"><div class="lbl">Cor<span class="fl-val cor-val" style="--c:${FC.cor}" aria-hidden="true"></span></div><div class="cores p">${PALETA.map(cr => `<button class="cor${corNaPaleta(FC.cor) === cr ? ' on' : ''}" style="--c:${cr}" data-a="cat-cor" data-v="${cr}" aria-label="Cor ${nomeCor(cr)}">${corNaPaleta(FC.cor) === cr ? ic('check', 'ic-s') : ''}</button>`).join('')}</div></div>
+        ${S.d.ajustes.correria === true && FC.tipo === 'despesa' ? campoIndicador() : ''}
         ${n ? `<p style="color:var(--muted);margin:0">${plural(n, 'lançamento usa', 'lançamentos usam')} esta categoria.</p>` : ''}`,
       pe: `${FC.id && !fixa ? lixeiraPe('cat-excluir') : ''}${FC.id ? '' : botaoOutro('cat-salvar')}<button class="btn pri" data-a="cat-salvar">${FC.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
     };
@@ -6272,7 +6606,7 @@ function telaMais() {
     // ‹ Mais só no celular (no computador ele vem da barra lateral, não do Mais)
     // 1.145.0 (o dono: "deixa o relatório como está, e a parte do relatório de beneficios deve ficar dentro do relatório…
     // separado por aba"): o de patrimônio e o de benefícios e oportunidades são as duas abas da mesma tela
-    return `${cabecalho(MAIS_TELAS.relatorio, '', false, 'lateral')}${abasRelatorio()}${relAba() === 'ob' ? telaRelatorioOB() : telaRelatorio()}`;
+    return `${cabecalho(MAIS_TELAS.relatorio, '', false, 'lateral')}${abasRelatorio()}${relAba() === 'ob' ? telaRelatorioOB() : relAba() === 'graficos' ? telaRelatorioGraf() : telaRelatorio()}`;
   } else if (tela === 'sobre') { // a versão já está em "Este app": sem a linha embaixo do título nem o rodapé
     return `${cabecalho('Sobre', '', false, true)}<div class="mais-painel sb-pagina">${maisSobre()}</div>`;
   } else {
@@ -9272,10 +9606,13 @@ document.addEventListener('click', ev => {
     case 'categoria-nova': abrirCategoria(null, v); break;
     case 'cat-tipo': FC.tipo = v; pintarFolha(); break;
     case 'cat-cor': FC.cor = v; pintarFolha(); break;
+    case 'cat-ind': FC.indicador = v; pintarFolha(); break;  // 1.166.0: o No CorrerIA
+    case 'g-subiu': S.ui.gSubiu = v === 'media' ? 'media' : 'anterior'; render(); break;  // 1.166.0
     case 'cat-salvar': {
       const nome = FC.id === SALARIO ? 'Salário' : (FC.nome || '').trim(), outro = !FC.id && !!el.dataset.mais;
       if (!nome) { FC.erro = 'Dê um nome.'; pintarFolha(); break; }
       const c = { id: FC.id || 'c-' + uid(), nome, tipo: FC.tipo, cor: FC.cor };
+      if (FC.indicador && FC.tipo === 'despesa') c.indicador = FC.indicador;  // 1.166.0
       persistir(d => { const k = d.categorias.findIndex(x => x.id === c.id); if (k >= 0) d.categorias[k] = c; else d.categorias.push(c); }, FC.id ? 'Categoria salva' : outro ? ADICIONADO : 'Categoria criada')
         .then(ok => {
           if (!ok) return;
@@ -9524,7 +9861,7 @@ document.addEventListener('click', ev => {
     case 'rel-quem': REL.quem = v; render(); break;
     case 'rel-det': REL.detalhar = !REL.detalhar; render(); break;
     case 'relob-mostrar': REL_OB.mostrar = v; render(); break;  // 1.143.0
-    case 'rel-aba': S.ui.relAba = v === 'ob' ? 'ob' : 'patrimonio'; salvarUI(); render(); break;  // 1.145.0
+    case 'rel-aba': S.ui.relAba = ['ob', 'graficos'].includes(v) ? v : 'patrimonio'; salvarUI(); render(); break;  // 1.145.0; 1.166.0: Gráficos
     case 'rel-pdf': baixarPdfRelatorio(ev, el); break;
     case 'demo-arq': toast('Na prévia os arquivos não são baixados.'); break;
     case 'backup': api.backup().then(r => { toast(`Backup salvo em ${r.pasta}/${r.arquivo}`); S.backups = null; render(); }).catch(e => toast('Não consegui criar o backup. ' + e.message)); break;
@@ -10111,6 +10448,12 @@ function oportDemo() {
   });
   return { titulos, ofertas: iaOn() ? ofertas : [], paginas: iaOn() ? paginas : [], tesouro: { dia: iso(hoje()), em: new Date().toISOString(), erro: null, fonte: 'investir' }, conferindo: false, atualizado: new Date().toISOString() };
 }
+// 1.166.0: na prévia, o uso do limite dos cartões dos últimos meses (inventado)
+function usoCartoesDemo() {
+  const meses = {}, cs = contas().filter(c => c.cartao && +c.limite > 0);
+  [31.5, 38.2, 44.9, 52.4, 61.8].forEach((p, i) => { const m = addYm(ymHoje(), i - 5); meses[m] = {}; cs.forEach((c, k) => { meses[m][c.id] = um1(p * (1 - k * 0.3)); }); });
+  return { meses };
+}
 function bensDemo() {
   const cats = [['eletronicos', 'Eletrônicos', 20, 14200, 6], ['moveis', 'Móveis', 10, 18600, 9], ['cozinha', 'Cozinha e bar', 10, 5400, 12], ['decoracao', 'Decoração e arte', 5, 3900, 7]];
   const tx = S.d.ajustes.bens_taxas || {};
@@ -10188,6 +10531,7 @@ async function iniciar() {
   carregarDicas();
   carregarVoz();
   carregarBens();
+  carregarUsoCartoes();
   carregarEmails();
 }
 // O toque num aviso do celular abre /app/<app>/oportunidades: o painel do Home Assistant (2026.2 ou mais novo) carrega a

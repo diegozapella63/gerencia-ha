@@ -865,6 +865,25 @@ def _conta_no_gasto(l):
     return not (l.get("tipo") == "receita" or l.get("ajuste") or l.get("aporte") or l.get("vinculo") or l.get("pulado"))
 
 
+def conta_no_mes(l, ym, ate_dia=31):
+    """O gasto entra no mês contra mês (comparar_meses, O que mais subiu): uma despesa com a data da compra no mês ym, até o
+    dia ate_dia, sem os ajustes de saldo, os aportes, o que sai com um recebimento (vinculo) e os pulados. O contaNoMes do app.js."""
+    dt = str(l.get("data") or "")[:10]
+    if dt[:7] != ym or not dt[8:10].isdigit() or int(dt[8:10]) > ate_dia:
+        return False
+    return not (l.get("tipo") == "receita" or l.get("ajuste") or l.get("aporte") or l.get("vinculo") or l.get("pulado"))
+
+
+def gastos_categorias(data, ym, ate_dia=31):
+    """1.166.0: {id da categoria ("" sem): total} dos gastos do mês até um dia (o conta_no_mes). O gastosCategorias do app.js."""
+    out = {}
+    for l in ocorrencias_mes(data, ym):
+        if conta_no_mes(l, ym, ate_dia):
+            k = l.get("categoria") or ""
+            out[k] = out.get(k, 0.0) + num(l.get("valor"))
+    return out
+
+
 def previsao_mes(data, hoje=None):
     """Quanto a casa deve gastar no mês: o que já saiu até hoje, o que já está marcado até o fim do mês (fixos, parcelas e
     contas lançadas) e o dia a dia que ainda deve vir (a média por dia dos gastos soltos, sem fixos nem parcelas, dos últimos

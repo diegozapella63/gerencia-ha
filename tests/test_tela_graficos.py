@@ -5,8 +5,12 @@ O Filtros (o período do caixa e o De quem do patrimônio), o Resumo com um cart
 Investimentos, cada um num cartão que fecha; no computador, na barra lateral acima do Relatório e em mosaico. Relógio
 parado em 02/11/2026; dados inventados (Ana, Beto, Carla, Banco Azul, Banco Verde).
 """
+import copy
+import json
 import unittest
+from datetime import date
 
+from tests import casa_graficos
 from tests.tela_base import Tela, base, BANCOS
 from tests.test_tela_caixa import desp, rec
 from tests.test_tela_invest import INVS
@@ -16,7 +20,8 @@ LANCS = [rec("l-sal", "Salário", 5000, "2026-10-05", True, categoria="c-salario
          desp("l-res", "Restaurante", 200, "2026-11-01", True, categoria="c-restaurantes"),
          desp("l-mer2", "Mercado", 600, "2026-11-01", True, categoria="c-mercado"),
          rec("l-sal2", "Salário", 5000, "2026-11-05", False, categoria="c-salario", conta="k-verde")]
-IDS = ["g-resumo", "g-fluxo", "g-saldo", "g-por-categoria", "g-evolucao", "g-divisao"]
+# 1.166.0: primeiro os que levam a uma ação; O que mais subiu no lugar dos Gastos por categoria; sem a Divisão do patrimônio
+IDS = ["g-resumo", "g-renda", "g-subiu", "g-sobra", "g-fluxo", "g-saldo", "g-evolucao"]
 
 
 class _Graficos(Tela):
@@ -54,7 +59,9 @@ class TestGraficos(_Graficos):
         for ch in ("#ch-fluxo", "#ch-saldo", "#ch-evo"):
             self.assertEqual(self.conta(f"#app {ch} svg"), 1, ch)
         self.assertEqual(self.conta('#g-fluxo [role="switch"]'), 0)
-        self.assertGreater(self.conta("#g-por-categoria .pilha > i"), 0, "os gastos do mês por categoria")
+        self.assertEqual(self.conta("#g-subiu svg.g-svg rect"), 2, "o mercado subiu, o restaurante também (contra nada)")
+        self.assertEqual(self.conta("#g-renda svg.g-svg"), 1, "outubro e novembro")
+        self.assertIn("Ainda juntando dados", self.texto("#g-sobra .g-vazio"), "um mês fechado só: o aviso, não um gráfico")
         self.assertEqual(self.conta("#app .uplink"), 1, "o ‹ Mais no celular")
 
     def test_o_filtro_de_quem_vale_no_patrimonio(self):
@@ -108,10 +115,10 @@ class TestGraficos(_Graficos):
 
     def test_so_o_caixa_ou_so_os_investimentos(self):
         self.graficos(base(bancos=BANCOS, lancamentos=LANCS))
-        self.assertEqual(self.ids(), ["g-resumo", "g-fluxo", "g-saldo", "g-por-categoria"])
+        self.assertEqual(self.ids(), ["g-resumo", "g-renda", "g-subiu", "g-sobra", "g-fluxo", "g-saldo"])
         self.assertEqual(self.conta('#app .g-filtros [data-a="filtro"]'), 0, "sem investimentos, sem o De quem")
         self.graficos(base(bancos=BANCOS, investimentos=INVS))
-        self.assertEqual(self.ids(), ["g-resumo", "g-evolucao", "g-divisao"])
+        self.assertEqual(self.ids(), ["g-resumo", "g-evolucao"])
         self.assertEqual(self.conta('#app .g-filtros [data-a="cx-periodo"]'), 0, "sem o caixa, sem o período")
         self.assertEqual([n[0] for n in self.numeros()], ["Patrimônio"])
 
@@ -122,6 +129,96 @@ class TestGraficos(_Graficos):
         self.esperar()
         self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.maisTela]"), ["mais", "graficos"])
         self.assertEqual(self.texto("#app .cab h1"), "Gráficos")
+
+
+def casa(ajustes=None):
+    d = base(**copy.deepcopy(casa_graficos.listas()))
+    d["ajustes"].update(casa_graficos.AJUSTES, **(ajustes or {}))
+    return d
+
+
+class TestGraficosQueLevamAUmaAcao(_Graficos):
+    """1.166.0: as mesmas contas do graficos.py (o Relatório › Gráficos e a ferramenta indicadores do CorrerIA)."""
+
+    def test_o_espelho_do_graficos_py(self):
+        import graficos
+        self.usar(casa())
+        d = self.js("T.S.d")
+        for js, dia in (("T.dadosGraficos(new Date(2026, 11, 13))", date(2026, 12, 13)), ("T.dadosGraficos()", date(2026, 11, 2))):
+            self.assertEqual(self.js(js), json.loads(json.dumps(graficos.dados(d, dia))), js)
+        self.assertEqual(self.js("T.gastosCategorias('2026-12', 13)"), graficos.calc.gastos_categorias(d, "2026-12", 13))
+        g = graficos.dados(d, date(2026, 12, 13))
+        self.assertEqual(self.js("[T.textoRenda(a.renda), T.textoSobra(a.sobra), T.textoHorasG(a.horas), T.textoCartao(a.cartoes), T.textoSubiu(a.subiu)]", g),
+                         [graficos.texto_renda(g["renda"]), graficos.texto_sobra(g["sobra"]), graficos.texto_horas(g["horas"]),
+                          graficos.texto_cartao(g["cartoes"]), graficos.texto_subiu(g["subiu"])])
+        self.assertEqual(self.js("['Supermercado X', 'Drogaria', 'Auto Posto', 'Lazer'].map(T.indicadorPeloNome)"), ["mercado", "farmacia", "combustivel", ""])
+
+    def test_o_espelho_nos_casos_de_borda(self):
+        """O mesmo espelho com os casos de borda (casa_graficos.bordas), também na tela em 13/12."""
+        import graficos
+        d0 = base(**copy.deepcopy(casa_graficos.bordas()))
+        d0["ajustes"].update(casa_graficos.AJUSTES)
+        self.addCleanup(lambda: self.pg.clock.set_fixed_time("2026-11-02T10:00:00-03:00"))
+        self.pg.clock.set_fixed_time("2026-12-13T10:00:00-03:00")
+        self.graficos(d0)
+        d = self.js("T.S.d")
+        for js, dia in (("T.dadosGraficos(new Date(2026, 11, 13))", date(2026, 12, 13)), ("T.dadosGraficos(new Date(2026, 10, 2))", date(2026, 11, 2))):
+            self.assertEqual(self.js(js), json.loads(json.dumps(graficos.dados(d, dia))), js)
+        g = graficos.dados(d, date(2026, 12, 13))
+        textos = [graficos.texto_renda(g["renda"]), graficos.texto_sobra(g["sobra"]), graficos.texto_horas(g["horas"]),
+                  graficos.texto_cartao(g["cartoes"]), graficos.texto_subiu(g["subiu"])]
+        self.assertEqual(self.js("[T.textoRenda(a.renda), T.textoSobra(a.sobra), T.textoHorasG(a.horas), T.textoCartao(a.cartoes), T.textoSubiu(a.subiu)]", g), textos)
+        self.assertIn("passou de 70% da renda", textos[0])
+        self.assertIn("Novembro fechou no vermelho", textos[1])
+        self.assertIn("acima da estimativa", textos[2])
+        nomes = [x["nome"] for x in g["subiu"]["itens"]]
+        self.assertEqual((nomes.count("Lazer"), "Sem categoria" in nomes), (2, True))
+        self.assertEqual([c["pct"] for c in g["cartoes"]["cartoes"] if c["id"] == "k-mar"], [None])
+        # na tela: a renda e o mês no vermelho, o cartão sem limite e o ranking cortado em 8
+        self.assertEqual(self.js("['renda', 'sobra', 'horas'].map(k => document.querySelector('#g-' + k + ' .rot-ic').className)"),
+                         ["rot-ic falta", "rot-ic falta", "rot-ic bom"], "as horas acima da estimativa: o salário vem maior")
+        self.assertIn("Sem limite cadastrado", self.texto("#g-cartoes"))
+        self.assertLessEqual(self.js("document.querySelectorAll('#g-subiu svg text').length"), 2 * 8 + 1)
+
+    def test_os_cartoes_com_o_sinal(self):
+        self.graficos(casa())
+        self.assertEqual(self.ids(), ["g-resumo", "g-renda", "g-subiu", "g-sobra", "g-horas", "g-cartoes", "g-fluxo", "g-saldo"])
+        self.assertEqual(self.js("['renda', 'subiu', 'sobra', 'horas', 'cartoes'].map(k => document.querySelector('#g-' + k + ' .rot-ic').className)"),
+                         ["rot-ic ", "rot-ic bom", "rot-ic bom", "rot-ic ", "rot-ic falta"],
+                         "em 02/11: nada subiu, sobrou 3 meses seguidos, as horas ainda pela estimativa, o cartão passou de 70%")
+        self.assertIn("passou de 70%", self.texto("#g-cartoes .g-txt.ruim"))
+        self.assertEqual(self.conta("#g-renda svg.g-svg"), 1)
+        self.assertIn("Ainda juntando dados: o uso do limite", self.texto("#g-cartoes .g-nota"))
+        self.js("(T.S.usoCartoes = { meses: { '2026-10': { 'k-lua': 60 }, '2026-11': { 'k-lua': 80 } } }, T.render(), true)")
+        self.esperar()
+        self.assertEqual(self.conta("#g-cartoes svg.g-svg"), 3, "o anel, as faturas e o uso mês a mês")
+        self.assertEqual(self.conta("#g-cartoes .g-nota"), 0)
+        # O que mais subiu: contra o mês anterior ou contra a média de 3 meses
+        self.assertEqual(self.js("[...document.querySelectorAll('#g-subiu [data-a=\"g-subiu\"]')].map(b => [b.textContent, b.classList.contains('on')])"),
+                         [["Mês anterior", True], ["Média de 3 meses", False]])
+        self.clicar('#g-subiu [data-a="g-subiu"][data-v="media"]')
+        self.assertIn("a média dos 3 meses antes", self.texto("#g-subiu .nota"))
+        self.assertEqual(self.js("T.S.ui.gSubiu"), "media")
+
+    def test_a_categoria_no_correria(self):
+        d = casa({"correria": True})
+        self.abrir(d)
+        self.js("(T.abrirCategoria('c-saude'), true)")
+        self.esperar()
+        self.assertEqual(self.js("[...document.querySelectorAll('#folhas [data-a=\"cat-ind\"]')].map(b => b.textContent)"),
+                         ["Automático", "Mercado", "Farmácia", "Combustível", "Nenhum"])
+        self.clicar('#folhas [data-a="cat-ind"][data-v="farmacia"]')
+        self.clicar('#folhas [data-a="cat-salvar"]')
+        self.assertEqual(self.js("T.S.d.categorias.find(c => c.id === 'c-saude').indicador"), "farmacia")
+        self.js("(T.abrirCategoria('c-mercado'), true)")
+        self.esperar()
+        self.assertEqual(self.texto('#folhas [data-a="cat-ind"][data-v=""]'), "Automático (Mercado)", "pelo nome")
+        self.js("T.fecharFolha(true)")
+        self.abrir(casa())
+        self.js("(T.abrirCategoria('c-saude'), true)")
+        self.esperar()
+        self.assertEqual(self.conta('#folhas [data-a="cat-ind"]'), 0, "sem o CorrerIA ligado, o campo não aparece")
+        self.js("T.fecharFolha(true)")
 
 
 class TestGraficosComputador(_Graficos):

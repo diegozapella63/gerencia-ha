@@ -34,8 +34,8 @@ Na primeira vez, a Agora mostra **Vamos começar**: cadastrar o salário e os ga
   - **Categorias**: o nome e a cor de cada categoria, com os gastos e os recebimentos em cartões separados. O **+** de baixo (ou o Adicionar do alto) cria uma nova. O **Salário** é fixo: muda só a cor, e só ele tem os **Descontos na fonte**.
   - **Invest**: índices de mercado, oportunidades de investimento e dicas de economia.
   - **Benefícios**: salas VIP, créditos e vantagens dos seus planos e cartões, com o que resta e quando renova, e as oportunidades: o que falta para ganhar mais (a IA e o CorrerIA também leem quanto falta para cada uma).
-  - **Gráficos**: o resumo do mês e do patrimônio e os gráficos do Caixa e dos Investimentos numa tela só (veja abaixo).
-  - **Relatório**, em duas abas: **Patrimônio** (investimentos e bens por dono, e investimentos por banco, com **Todos**, **Meus** ou **De terceiros** no alto) e **Benefícios e oportunidades** (os benefícios com o que resta, as milhas, o que falta para ganhar mais, as ofertas de investimento, as assinaturas em promoção e as dicas de economia, com **Tudo**, **Benefícios** ou **Oportunidades** no alto). Cada aba tem o botão **Baixar PDF**.
+  - **Gráficos**: o resumo do mês e do patrimônio, os gráficos que pedem uma ação (cada um com o sinal: vermelho, verde ou sem cor) e os do Caixa e dos Investimentos numa tela só (veja abaixo).
+  - **Relatório**, em três abas: **Patrimônio** (investimentos e bens por dono, e investimentos por banco, com **Todos**, **Meus** ou **De terceiros** no alto), **Gráficos** (os mesmos da tela Gráficos) e **Benefícios e oportunidades** (os benefícios com o que resta, as milhas, o que falta para ganhar mais, as ofertas de investimento, as assinaturas em promoção e as dicas de economia, com **Tudo**, **Benefícios** ou **Oportunidades** no alto). Cada aba tem o botão **Baixar PDF**.
   - **Configurações**, em abas:
     - *Integrações*, nesta ordem (a mesma dos outros apps): contas no CronologIA, bens no InventarIA, CorrerIA (WhatsApp e qualquer IA com MCP), **IA** (com a chave **Usar IA** e a IA de cada uso), uso da IA, faturas por e-mail, senhas dos PDFs e sensores no Home Assistant.
     - *Dados*: exportar, backup na pasta share (com os backups da pasta e Restaurar), importar, versões anteriores, onde ficam os dados e começar do zero.
@@ -499,6 +499,39 @@ O [CorrerIA](https://github.com/diegozapella63/correria-ha) é um app da mesma f
 - O cartão mostra o último uso ("Claude usou hoje às 9:41"). Desligado, o arquivo `share/gerencia/correria.json` (o endereço e uma chave só do CorrerIA) é apagado e a chave deixa de valer.
 - **Adicionar pelo CorrerIA**: o **Adicionar** do CorrerIA (ao lado do Tela cheia) mostra o que dá para criar aqui (**Despesa**, **Recebimento**, **Aporte**, **Investimento**, **Fixo**, **Banco**, **Benefício** e **Oportunidade**) e abre a janela de cadastro do GerencIA por cima dele, a mesma do +, com o que ela diria na Agora. Salvou, a janela fecha e o CorrerIA avisa. O **Adicionar e abrir outro** também aparece: cada um que você adiciona já chega ao CorrerIA, e a janela continua aberta, limpa, para o próximo. O X, o Cancelar, o Voltar e o Esc fecham sem salvar (com a pergunta **Salvar as mudanças?**, se você mudou algo). Para isso, o GerencIA guarda o endereço da tela dele no Home Assistant (em `/data/tela.txt`) e o põe no `correria.json`: antes de você abrir o GerencIA pela primeira vez, o CorrerIA leva ao app, já com a janela aberta.
 
+### Indicadores e gráficos (a ferramenta `indicadores`)
+
+O CorrerIA lê os números que importam agora pela ferramenta **indicadores** (só leitura, sem a IA daqui), em JSON: a fonte
+para os pedidos de **análise**, «como estamos», «o que piorou». As rondas e o Hoje do CorrerIA a chamam sem os gráficos.
+
+- `itens`: `[{id, titulo, valor, unidade, sinal: "ruim"|"bom"|"neutro", detalhe}]`, só os que têm dados:
+
+  | id | O que é | Sinal |
+  |---|---|---|
+  | `renda_comprometida_pct` | % da renda do mês (menos os descontos na fonte) em fixos, parcelas e assinaturas | ruim acima de 70% ou subindo 3 meses seguidos |
+  | `saldo_previsto_mes` | R$ que sobram (ou faltam, negativo) no fim do mês do caixa | ruim se negativo, senão bom |
+  | `poupanca_pct` | % da renda que sobrou no último mês fechado | ruim se negativo, bom com 3 meses seguidos sobrando |
+  | `cartao_uso_pct` | % do limite usado no cartão mais usado | ruim acima de 70% |
+  | `categorias_subindo` | quantas categorias de gasto subiram (R$ 20 e 10%) contra o mês anterior, até o mesmo dia | ruim se alguma |
+
+- `mensal`: 12 meses (do primeiro com gastos), `[{mes: "AAAA-MM", renda_comprometida_pct, poupanca_pct, mercado, farmacia,
+  combustivel, cartao_uso_pct}]` (o mês de agora com `parcial: true`, até hoje). `mercado`, `farmacia` e `combustivel` são
+  os gastos (R$, pela data da compra) que o CorrerIA compara com as compras do EconomIA.
+- `categorias`: `{mercado: [nomes], farmacia: [...], combustivel: [...]}`, de quais categorias vem cada um. Quem decide é a
+  categoria: em **Mais › Caixa › Categorias**, a categoria de gasto tem o **No CorrerIA** (com o CorrerIA ligado):
+  **Automático**, **Mercado**, **Farmácia**, **Combustível** ou **Nenhum** (também pela ferramenta `editar_categoria`,
+  argumento `indicador`). No Automático, vale o nome da categoria (mercado, supermercado, hortifruti, padaria, açougue…;
+  farmácia, drogaria, remédio; combustível, gasolina, etanol, diesel, posto…) e, se o nome não diz, a descrição do gasto
+  (assim, «Drogaria Vida» em Saúde conta como farmácia). Nenhum tira a categoria até da descrição.
+- `saldo_previsto`: `{atrasado, dias: [{dia, saldo}]}`, o saldo em caixa de hoje e de cada um dos próximos 14 dias.
+- Com `graficos: true` (conta como uso do CorrerIA): também `graficos: [{id, titulo, pergunta, sinal, serie}]`, os números
+  de cada gráfico dos Gráficos (no máximo 24 pontos, arredondados): `renda_comprometida`, `o_que_mais_subiu`,
+  `quanto_sobrou`, `horas`, `cartoes`, `fluxo`, `patrimonio` e `uso_limite` (os que têm dados). Só números e os nomes que já
+  estão no app (categorias, bancos e pessoas).
+
+Os sinais vermelhos da renda comprometida, do mês no vermelho e do cartão acima de 70% vão também no **agora** (o Hoje do
+CorrerIA, como os avisos) e no **resumo** (as rondas e a Conversa), sem canal novo.
+
 O CorrerIA usa, com `Authorization: Bearer <chave>`:
 
 | Método | Rota | O que faz |
@@ -534,11 +567,30 @@ A memória fica na pasta share do Home Assistant (`share/familia/memoria_ia.json
   o **Filtros**, com o período do caixa (**12 atrás**, **6 + 6**, **12 à frente** ou **Outro**, o mesmo do Caixa › Fluxo) e
   **De quem**, no patrimônio (**Todos**, **Meus** ou **Terceiros**, o mesmo do Investimentos). Depois, o **Resumo**, com um
   número em cada cartão: o **Saldo em caixa** (e o previsto no fim do mês), os **Gastos** do mês (e o que falta pagar), o que
-  **Sobrou por mês** em média e o **Patrimônio**. Embaixo, cada gráfico num cartão que fecha: o **Fluxo de caixa mensal**, o
-  **Saldo em caixa**, os **Gastos por categoria** do mês, a **Evolução do patrimônio** (com o Horizonte) e a **Divisão do
-  patrimônio**. **Abrir tudo** e **Fechar tudo** ficam à direita, acima dos cartões. No computador, os gráficos ficam em
-  duas colunas. Trocar o filtro muda os gráficos na hora, sem a tela piscar.
-- **Relatório** (linha própria em Mais; no computador, na barra lateral), em duas abas, **Patrimônio** e **Benefícios e oportunidades**; a aba escolhida fica guardada no aparelho.
+  **Sobrou por mês** em média e o **Patrimônio**. Embaixo, cada gráfico num cartão que fecha. Primeiro os que pedem uma
+  ação, cada um com uma frase em cima e o ícone na cor do sinal (vermelho quando pede atenção, verde quando vai bem):
+  - **Renda comprometida**: em cada um dos últimos 12 meses, quanto da renda (menos os descontos na fonte) já vai em
+    **fixos**, **parcelas** e **assinaturas**, em pilhas, com o % em cima e a linha dos 70%. Vermelho quando passa de 70% ou
+    sobe 3 meses seguidos.
+  - **O que mais subiu**: os gastos de cada categoria neste mês, até hoje, contra o **Mês anterior** ou a **Média de 3
+    meses** (os dois até o mesmo dia), em barras para a direita (subiu, em vermelho) e para a esquerda (caiu, em verde).
+    Vermelho quando uma categoria subiu pelo menos R$ 20 e 10%. Fica no lugar dos Gastos por categoria de um mês só (que
+    continuam no Caixa › Categorias).
+  - **Quanto sobrou**: quanto da renda sobrou em cada mês fechado (os aportes contam como sobra), numa linha, com a faixa da
+    meta (de 10% a 20%). Vermelho quando o mês passado fechou no vermelho; verde com 3 meses seguidos sobrando.
+  - **Horas × previsão** (com o **Salário por hora** ligado): as horas de cada mês contra a estimativa e, no mês de agora, a
+    previsão. Vermelho quando a previsão fica abaixo da estimativa: o salário do mês seguinte vem menor (a frase diz quanto,
+    pela hora).
+  - **Cartões**: em cada cartão, um anel com o limite usado (as compras ainda não pagas, as parcelas que vêm também), as
+    faturas de 6 meses (a última, a que ainda está aberta) e o uso do limite mês a mês. Vermelho quando passa de 70%. O uso
+    mês a mês aparece com 2 meses guardados: o app anota o uso de cada cartão a cada 15 minutos, quando muda, em
+    `/data/cartoes_uso.json` (só o % e os valores, por 36 meses).
+  Depois, o **Fluxo de caixa mensal**, o **Saldo em caixa** e a **Evolução do patrimônio** (com o Horizonte), que mostram
+  para onde as coisas vão. A **Divisão do patrimônio** saiu dos Gráficos (fica no Investimentos). **Abrir tudo** e **Fechar
+  tudo** ficam à direita, acima dos cartões. No computador, os gráficos ficam em duas colunas. Trocar o filtro muda os
+  gráficos na hora, sem a tela piscar.
+- **Relatório** (linha própria em Mais; no computador, na barra lateral), em três abas, **Patrimônio**, **Gráficos** e **Benefícios e oportunidades**; a aba escolhida fica guardada no aparelho.
+- **Gráficos**, a aba do meio do Relatório: os mesmos gráficos da tela Gráficos, com as mesmas contas e frases, e o **Baixar PDF**. O resumo traz o saldo em caixa, os gastos do mês, a renda comprometida, quanto sobrou e o uso do limite do cartão mais usado; depois, os gráficos com o sinal (**Atenção** ou **Bom**), o **Fluxo de caixa mensal** numa tabela (o que entrou, saiu e sobrou em cada mês fechado, com o saldo em caixa no fim dele) e a **Evolução do patrimônio**. No PDF, dois gráficos por linha.
 - **Patrimônio**, a primeira aba: uma tela do app, como as outras, com o **‹ Mais** no alto e a barra lateral à vista no computador; em cima, o **Filtros** (**Todos**, **Meus** ou **De terceiros** e o **Detalhar bens**), num cartão, e embaixo dele o **Baixar PDF** (no computador, à direita); o Voltar volta para a tela de onde você veio. O cabeçalho é o dos relatórios dos outros apps (o ícone, GerencIA, quantos investimentos e bens e quando foi gerado); no fim, a marca da **CorrerIA Code**, como no **Sobre** (no PDF, no pé de cada página). O resumo traz o **Patrimônio** (o mesmo da Agora: seus investimentos e bens), **Investido**, **Bens** e **De terceiros**. Depois vêm o seu dinheiro, os **Bens** (os cadastrados aqui e, com **Bens no InventarIA** ligado, os itens de lá), o dinheiro de cada pessoa e o **Por banco** (só os investimentos). Os bens aparecem numa linha só, e os imóveis em outra, com o total, quanto mudam por ano e as projeções; **Detalhar bens e imóveis** (começa desligado) mostra item por item, com o cômodo, quanto perde ou valoriza por ano pela categoria e a data do valor, na página e no PDF. No alto, **Todos**, **Meus** ou **De terceiros** escolhe o que entra; os bens da casa são seus, então não aparecem em De terceiros. **Baixar PDF** baixa o relatório num arquivo (`patrimonio-AAAA-MM-DD.pdf`, com `-meus` ou `-terceiros` quando filtrado), com a página deitada e as colunas **Por mês**, **Em 1 ano** e **Em 5 anos** (com as taxas de hoje, sem novos aportes e reaplicando o que vence, antes do IR), o total de cada grupo e o número das páginas; funciona também no app do Home Assistant no celular. A página abre no mesmo tema do app (claro ou escuro); o PDF e o papel são sempre brancos, com os mesmos ícones da tela.
 - **Benefícios e oportunidades**, a segunda aba do Relatório: a mesma tela da aba Patrimônio, com o **Filtros** (**Tudo**, **Benefícios** ou **Oportunidades**) e, embaixo dele, o **Baixar PDF**. O resumo traz quantos benefícios, o saldo para usar, as milhas, as metas que já dão, os investimentos no alvo, as promoções e o que sobra com as dicas. Depois vêm os **Benefícios** valendo, com de onde vêm, o período e o que resta (a barra mostra o que já foi usado; os vencidos ficam de fora, com uma nota), as **Milhas** (o nível, o que vence e o saldo), o **Para ganhar mais** (o que falta em cada meta, como na tela Benefícios), as ofertas de investimento por grupo (**Pós-fixado**, **Prefixado** e **IPCA+**, com a taxa, quanto R$ 10.000 rendem em um ano e a comparação com o seu melhor), as **Assinaturas em promoção** e as **Dicas de economia** (essas duas, com a IA ligada). **Baixar PDF** baixa o arquivo `oportunidades-AAAA-MM-DD.pdf` (com `-beneficios` ou `-oportunidades` quando filtrado), com a página deitada e o número das páginas. A página abre no tema do app; o PDF é sempre branco, com os mesmos ícones da tela.
 - **Começar do zero** (o **Apagar tudo**) apaga tudo, menos as configurações: os lançamentos, os fixos, os investimentos, os bancos, os benefícios (com as oportunidades deles), a conversa com a IA e as faturas do e-mail que esperavam conferência. Os índices, as categorias e as preferências continuam, e uma cópia fica em Versões anteriores. Se o arquivo dos dados não abrir (o app avisa e não grava nada por cima), o Apagar tudo funciona: o arquivo antigo fica numa cópia ao lado (`gerencia.json.ruim-<quando>`).

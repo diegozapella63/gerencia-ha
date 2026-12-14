@@ -2401,7 +2401,7 @@ class TestMenuMais(TelaMais):
         oportunidades do Relatório."""
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais"})
         self.clicar('#app .menu-row[data-v="relatorio"]')
-        self.assertEqual(self.textos("#app .rel-abas [role=tab]"), ["Patrimônio", "Benefícios e oportunidades"])
+        self.assertEqual(self.textos("#app .rel-abas [role=tab]"), ["Patrimônio", "Gráficos", "Benefícios e oportunidades"], "1.166.0: a Gráficos no meio")
         self.assertEqual(self.js("document.querySelector('#app .rel-abas [aria-selected=true]').dataset.v"), "patrimonio")
         self.clicar('#app .rel-abas [data-v="ob"]')
         self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.maisTela, T.S.ui.relAba, history.state && history.state.tela]"), ["mais", "relatorio", "ob", "relatorio"])

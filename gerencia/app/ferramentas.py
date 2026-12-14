@@ -68,6 +68,10 @@ _ID = {"type": "string", "description": "O id do lançamento (de gerencia_lancam
 _FDS = {"type": "string", "enum": ["mantem", "seguinte", "anterior"],
         "description": "Se o dia cai num sábado, domingo ou feriado nacional: mantem (o dia mesmo, o padrão), seguinte (o dia útil "
                        "seguinte) ou anterior (o dia útil anterior)."}
+# 1.166.0: em que gasto a categoria conta nos indicadores do CorrerIA (o orçamento × realizado com o EconomIA)
+_INDICADOR = {"type": "string", "enum": ["automatico", "mercado", "farmacia", "combustivel", "nenhum"],
+              "description": "Em que gasto a categoria conta nos indicadores do CorrerIA: automatico (pelo nome da categoria e, senão, "
+                             "pela descrição do gasto), mercado, farmacia, combustivel ou nenhum."}
 _FIXO = {"type": "string", "description": "O id do fixo (r-...; em gerencia_cadastros) ou o de um mês dele (v:r-...:AAAA-MM)."}
 
 FERRAMENTAS = [
@@ -78,7 +82,8 @@ FERRAMENTAS = [
      "entrada": _obj({})},
     {"nome": "agora", "titulo": "O que vale agora", "grava": False,
      "descricao": "Em poucas linhas, o que precisa de atenção agora: as contas atrasadas, as que vencem hoje e nos próximos 3 dias, "
-                  "e os avisos do Início (faturas para conferir, investimento que vence, valores sem atualizar). Para os ids e os "
+                  "os avisos do Início (faturas para conferir, investimento que vence, valores sem atualizar) e os sinais vermelhos "
+                  "dos Gráficos (renda comprometida, mês no vermelho, cartão perto do limite). Para os ids e os "
                   "detalhes, use gerencia_resumo ou gerencia_contas_a_pagar.",
      "entrada": _obj({})},
     {"nome": "lancamentos", "titulo": "Buscar lançamentos", "grava": False,
@@ -107,6 +112,15 @@ FERRAMENTAS = [
                   "dia a dia que ainda deve vir), e quanto a casa deve gastar: o que já saiu, o que já está marcado até o fim do mês "
                   "(fixos, parcelas e contas lançadas) e o dia a dia, pela média dos últimos meses; com a média deles para comparar.",
      "entrada": _obj({})},
+    # 1.166.0 (o estudo dos gráficos dos apps: o CorrerIA monta os gráficos da casa e analisa a pedido)
+    {"nome": "indicadores", "titulo": "Indicadores e gráficos", "grava": False,
+     "descricao": "A fonte para os pedidos de análise, «como estamos», «o que piorou» e «o que melhorou» nas finanças, sem IA, em "
+                  "JSON: os números que importam agora, cada um com o sinal (ruim, bom ou neutro): a renda comprometida com fixos, "
+                  "parcelas e assinaturas (%), como o mês deve fechar (R$), quanto sobrou da renda no mês passado (%), o uso do "
+                  "limite do cartão mais usado (%) e quantas categorias de gasto subiram; os gastos de mercado, farmácia e "
+                  "combustível mês a mês (12 meses, e de quais categorias vêm); o saldo em caixa previsto dos próximos 14 dias. "
+                  "Com graficos: true, também os números de cada gráfico da tela Gráficos, para escrever a análise.",
+     "entrada": _obj({"graficos": {"type": "boolean", "description": "true: junta os números de cada gráfico (para uma análise)."}})},
     {"nome": "conta_de_luz", "titulo": "Conta de luz pelo consumo", "grava": False,
      "descricao": "Quanto a conta de luz deste mês já deu até hoje e a projeção do mês inteiro, pelo medidor de energia do Home "
                   "Assistant ligado a um fixo (Mais › Configurações › Integrações › Conta de luz). Só lê.",
@@ -401,11 +415,11 @@ FERRAMENTAS = [
      "descricao": "Cria uma categoria de gasto (despesa) ou de recebimento (receita), com uma cor da paleta.",
      "entrada": _obj({"nome": {"type": "string"}, "tipo": {"type": "string", "enum": ["despesa", "receita"]}}, ["nome", "tipo"])},
     {"nome": "editar_categoria", "titulo": "Mudar ou apagar categoria", "grava": True, "apaga": True,
-     "descricao": "Muda o nome ou a cor de uma categoria, ou apaga (os lançamentos dela ficam sem categoria). As categorias de "
+     "descricao": "Muda o nome, a cor ou o «No CorrerIA» (indicador) de uma categoria, ou apaga (os lançamentos dela ficam sem categoria). As categorias de "
                   "agora estão em gerencia_cadastros.",
      "entrada": _obj({"categoria": {"type": "string", "description": "O id ou o nome."}, "tipo": {"type": "string", "enum": ["despesa", "receita"], "description": "Só se há duas com o mesmo nome."},
                       "nome": {"type": "string", "description": "O nome novo."}, "cor": {"type": "string", "enum": [n for n, _ in calc.CORES_APP]},
-                      "apagar": {"type": "boolean"}}, ["categoria"])},
+                      "indicador": _INDICADOR, "apagar": {"type": "boolean"}}, ["categoria"])},
     {"nome": "editar_banco", "titulo": "Mudar banco ou conta", "grava": True,
      "descricao": "Muda o nome, a cor ou a observação de um banco e, numa conta dele, de quem é, os dias da fatura do cartão, o "
                   "limite, os cartões adicionais (a lista inteira de agora; vazia tira todos) e o cartão global de débito ou de "
@@ -693,12 +707,9 @@ MESES_NOME = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho
 def _gastos_do_mes(d, ym, ate_dia):
     """{categoria: total} das despesas de um mês até um dia (sem os ajustes de saldo, os aportes, o pagamento de fatura e os pulados)."""
     out = {}
-    for l in calc.ocorrencias_mes(d, ym):
-        dt = str(l.get("data") or "")[:10]
-        if dt[:7] != ym or int(dt[8:10] or 0) > ate_dia or l.get("tipo") == "receita" or l.get("ajuste") or l.get("aporte") or l.get("vinculo") or l.get("pulado"):
-            continue
-        nome = _nome_cat(d, l.get("categoria")) or "Sem categoria"
-        out[nome] = out.get(nome, 0.0) + calc.num(l.get("valor"))
+    for cid, v in calc.gastos_categorias(d, ym, ate_dia).items():  # 1.166.0: a mesma conta do O que mais subiu
+        nome = _nome_cat(d, cid) or "Sem categoria"
+        out[nome] = out.get(nome, 0.0) + v
     return out
 
 
@@ -857,7 +868,10 @@ AVISO_TIPO = {"email": "fatura", "senha": "fatura", "whatsapp": "fatura", "vence
               "indices": "oportunidade", "beneficio": "beneficio", "beneficio_para": "beneficio"}
 
 
-def texto_agora(d, hoje, avisos=()):
+SINAL_TIPO = {"renda": "aviso", "sobra": "saldo", "cartao": "aviso"}  # 1.166.0: o ícone de cada sinal no Hoje do CorrerIA
+
+
+def texto_agora(d, hoje, avisos=(), sinais=()):
     """1.106.0 (o dono, no CorrerIA: "colocar algumas coisas do tipo agora com os dados da tela cheia, para que o correria vire
     uma centralzinha de infos"): o que vale agora, em linhas curtas, para o Agora do CorrerIA: {linhas: [{texto, detalhe?,
     tom?: atrasado|hoje}], total}. As contas atrasadas, as de hoje e as dos próximos dias (as do integracao.listar, as mesmas
@@ -878,6 +892,8 @@ def texto_agora(d, hoje, avisos=()):
         if a.get("titulo"):
             itens.append((0 if tom == "atrasado" else 2, "~", {"texto": str(a["titulo"]), **({"detalhe": str(a["texto"])} if a.get("texto") else {}), **({"tom": tom} if tom else {}),
                                                         "tipo": AVISO_TIPO.get(a.get("tipo"), "aviso")}))
+    for s in sinais or ():  # 1.166.0: os sinais vermelhos dos Gráficos (graficos.sinais), depois das contas de hoje
+        itens.append((2, "~g", {"texto": s["titulo"], "detalhe": s["texto"], "tom": "atrasado", "tipo": SINAL_TIPO.get(s["id"], "aviso")}))
     e = horas.estado(d, hoje)
     if e["pronto"]:
         # 1.150.0 (o dono: "também criar no agora do correria a opção de colocar as horas trabalhadas"): o novo abre o
@@ -2299,8 +2315,19 @@ def _editar_categoria(d, a, hoje):
     if a.get("cor") is not None:
         c["cor"] = _cor(a["cor"])
         mudou.append("cor " + next(n for n, h in calc.CORES_APP if h == c["cor"]))
+    if a.get("indicador") is not None:
+        if a["indicador"] not in _INDICADOR["enum"]:
+            raise ErroFerramenta("indicador: " + ", ".join(_INDICADOR["enum"]) + ".")
+        if c.get("tipo", "despesa") != "despesa":
+            raise ErroFerramenta("O «No CorrerIA» vale só para as categorias de gasto.")
+        if a["indicador"] == "automatico":
+            c.pop("indicador", None)
+        else:
+            c["indicador"] = a["indicador"]
+        mudou.append("no CorrerIA: " + {"automatico": "pelo nome", "mercado": "mercado", "farmacia": "farmácia",
+                                         "combustivel": "combustível", "nenhum": "nenhum"}[a["indicador"]])
     if not mudou:
-        raise ErroFerramenta("Diga o que muda: nome, cor ou apagar.")
+        raise ErroFerramenta("Diga o que muda: nome, cor, indicador ou apagar.")
     return f"Categoria mudada ({c.get('nome')}): " + ", ".join(mudou) + "."
 
 
@@ -2867,7 +2894,7 @@ def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None, lu
         return _gastos_mes(d, a, hoje), False
     if nome == "horas":
         return _horas(d, a, hoje), False
-    if nome.endswith("_email") or nome in ("agora", "oportunidades", "dicas", "assinaturas","cambio", "conta_de_luz", "ler_arquivo", "identificar_beneficios", "procurar_beneficios", "conferir_agora", "fazer_backup", "dispensar_dica"):  # ficam com o server.py (as faturas do e-mail, as páginas lidas)
+    if nome.endswith("_email") or nome in ("agora", "indicadores", "oportunidades", "dicas", "assinaturas","cambio", "conta_de_luz", "ler_arquivo", "identificar_beneficios", "procurar_beneficios", "conferir_agora", "fazer_backup", "dispensar_dica"):  # ficam com o server.py (as faturas do e-mail, as páginas lidas)
         raise LookupError(f"{nome}: só pelo servidor.")
     if nome == "regra_remetente" and a.get("acao") is None and not a.get("de"):
         return _regra_remetente(d, a, hoje), False  # só lista as regras
