@@ -153,10 +153,11 @@ def _subiu(d, hoje):
             "sinal": "ruim" if subindo else "bom" if itens else "neutro"}
 
 
-def subiu(x):
-    """A categoria subiu de verdade: pelo menos R$ 20 e 10% a mais que no mês anterior."""
-    dif = x["atual"] - x["anterior"]
-    return dif >= SUBIU_MIN and (x["anterior"] <= 0 or dif / x["anterior"] * 100 >= SUBIU_PCT)
+def subiu(x, campo="anterior"):
+    """A categoria subiu de verdade: pelo menos R$ 20 e 10% a mais que no mês anterior (campo media: que a média de 3 meses)."""
+    base = x[campo]
+    dif = x["atual"] - base
+    return dif >= SUBIU_MIN and (base <= 0 or dif / base * 100 >= SUBIU_PCT)
 
 
 def _horas(d, hoje):
@@ -280,9 +281,9 @@ def texto_cartao(c):
     return f"{x['nome']}: {_brl(x['usado'])} de {_brl(x['limite'])}" + (f", passou de {_pct(LIMITE_CARTAO)}" if x["pct"] > LIMITE_CARTAO else "")
 
 
-def texto_subiu(s):
-    sub = sorted((x for x in s["itens"] if subiu(x)), key=lambda x: -(x["atual"] - x["anterior"]))
-    return ", ".join(f"{x['nome']} +{_brl(x['atual'] - x['anterior'])}" for x in sub[:3])
+def texto_subiu(s, campo="anterior"):
+    sub = sorted((x for x in s["itens"] if subiu(x, campo)), key=lambda x: -(x["atual"] - x[campo]))
+    return ", ".join(f"{x['nome']} +{_brl(x['atual'] - x[campo])}" for x in sub[:3])
 
 
 def sinais(d, hoje=None, g=None):
@@ -879,21 +880,26 @@ def blocos(d, g, hoje, uso=None):
                           topo=[(f"{calc.fmt_num(x['pct'], 0)}%" if x["pct"] is not None else "") for x in ms], destaque=len(ms) - 1),
         "legenda": [("fixos", "Fixos"), ("parcelas", "Parcelas"), ("assinaturas", "Assinaturas")],
         "nota": f"Da renda de cada mês (menos os descontos na fonte). Vermelho: passou de {calc.fmt_pct(LIMITE_RENDA)}% ou subiu {SUBIDAS} meses seguidos."})
+    # 1.174.0 (o dono: "sem esse botão, deve ser dois cards, o que mais subiu no mês anterior e a média dos últimos 3 meses"):
+    # como nos Gráficos, um cartão contra o mês anterior (subiu) e outro contra a média de 3 meses (subiu3), cada um com o sinal
     s = g["subiu"]
-    rank = sorted(s["itens"], key=lambda x: (-(x["atual"] - x["anterior"]), x["nome"]))
-    rank = [x for x in rank if abs(x["atual"] - x["anterior"]) >= 0.5]
-    if len(rank) > RANKING:
-        manter = set(id(x) for x in sorted(rank, key=lambda x: -abs(x["atual"] - x["anterior"]))[:RANKING])
-        rank = [x for x in rank if id(x) in manter]
     mes = MESES_LONGOS[int(s["mes"][5:7]) - 1]
-    out.append({
-        "id": "subiu", "titulo": "O que mais subiu", "ic": "trend", "sinal": s["sinal"],
-        "texto": (f"{s['subindo']} {'categoria subiu' if s['subindo'] == 1 else 'categorias subiram'}: {texto_subiu(s)}" if s["subindo"]
-                  else "Nenhuma categoria subiu mais de R$ 20 e 10%"),
-        "vazio": "" if rank else f"Nenhuma mudança nos gastos de {mes} até o dia {s['dia']}.",
-        "desenho": divergente(rank) if rank else None, "legenda": [("ruim", "Subiu"), ("bom", "Caiu")],
-        "nota": f"{mes.capitalize()} até o dia {s['dia']}, contra o mês anterior até o mesmo dia. Pela data da compra.",
-        "tabela": [(x["nome"], x["atual"], x["anterior"], x["media"]) for x in rank]})
+    for campo, bid, titulo, contra in (("anterior", "subiu", "O que mais subiu no mês", "o mês anterior"),
+                                       ("media", "subiu3", "O que mais subiu em 3 meses", "a média dos 3 meses antes")):
+        rank = sorted(s["itens"], key=lambda x: (-(x["atual"] - x[campo]), x["nome"]))
+        rank = [x for x in rank if abs(x["atual"] - x[campo]) >= 0.5]
+        if len(rank) > RANKING:
+            manter = set(id(x) for x in sorted(rank, key=lambda x: -abs(x["atual"] - x[campo]))[:RANKING])
+            rank = [x for x in rank if id(x) in manter]
+        n = sum(1 for x in s["itens"] if subiu(x, campo))
+        out.append({
+            "id": bid, "titulo": titulo, "ic": "trend", "sinal": "ruim" if n else "bom" if s["itens"] else "neutro",
+            "texto": (f"{n} {'categoria subiu' if n == 1 else 'categorias subiram'}: {texto_subiu(s, campo)}" if n
+                      else "Nenhuma categoria subiu mais de R$ 20 e 10%"),
+            "vazio": "" if rank else f"Nenhuma mudança nos gastos de {mes} até o dia {s['dia']}.",
+            "desenho": divergente(rank, campo) if rank else None, "legenda": [("ruim", "Subiu"), ("bom", "Caiu")],
+            "nota": f"{mes.capitalize()} até o dia {s['dia']}, contra {contra} até o mesmo dia. Pela data da compra.",
+            "tabela": [(x["nome"], x["atual"], x["anterior"], x["media"]) for x in rank]})
     sb = g["sobra"]
     ms = sb["meses"]
     seg = {i for i in range(len(ms) - sb["seguidos"], len(ms))} if sb["seguidos"] >= SEGUIDOS_BOM else set()

@@ -99,16 +99,18 @@ class TestDuasColunas(TelaMais):
         self.assertEqual(len(set(self.colunas("#bancos > .banco-row"))), 1, "no celular, uma coluna")
         self.assertFalse(any(c["linha"] for c in self.caixas("#bancos > .banco-row")))
 
-    def test_fixos_recebimentos_e_gastos_lado_a_lado(self):
+    def test_fixos_cada_cartao_na_sua_linha(self):
+        """1.174.0 (o dono, com o print dos Fixos: "recebimentos e fixos devem ficar em cada linha, o que tem dentro que deve
+        ficar em 2 colunas"): os Recebimentos, os Gastos e o Uma vez por ano, um embaixo do outro na largura toda, cada um com
+        as linhas em duas colunas."""
         self.abrir(base(bancos=BANCOS, recorrencias=RECEBIMENTOS + GASTOS + ANUAIS), ui=MAIS("caixa"))
-        self.lado_a_lado("#fixos-rec", "#fixos")
-        self.assertEqual(len(set(self.colunas("#fixos-rec > .banco-row"))), 1, "no de meia largura, as linhas numa coluna")
-        self.assertEqual(len(set(self.colunas("#fixos > .banco-row"))), 1)
-        ano = self.largura_toda("#fixos-ano")
-        self.assertGreater(ano["y"], self.caixas("#fixos")[0]["y"], "o Uma vez por ano embaixo, sozinho na linha")
-        xs = self.colunas("#fixos-ano > .banco-row")
-        self.assertEqual(len(set(xs)), 2, "no sozinho, as linhas em duas colunas")
-        # fechado: só o título, e o do lado continua do tamanho dele
+        cs = [self.largura_toda(s) for s in ("#fixos-rec", "#fixos", "#fixos-ano")]
+        self.assertTrue(cs[0]["y"] < cs[1]["y"] < cs[2]["y"], "um embaixo do outro")
+        for s in ("#fixos-rec", "#fixos", "#fixos-ano"):
+            self.assertEqual(len(set(self.colunas(f"{s} > .banco-row"))), 2, f"{s}: as linhas em duas colunas")
+        xs = self.colunas("#fixos > .banco-row")
+        self.assertEqual(xs, [min(xs), max(xs), min(xs)], "da esquerda para a direita, linha a linha")
+        # fechado: só o título
         alto = self.caixas("#fixos")[0]["h"]
         self.clicar("#fixos-rec > .mais-head")
         self.assertTrue(self.js("document.getElementById('fixos-rec').classList.contains('fechada')"))
@@ -135,7 +137,7 @@ class TestDuasColunas(TelaMais):
         fora = self.js("""[...document.querySelectorAll('#app .mais-painel .btn')].filter(e => e.getClientRects().length).filter(e => {
             const r = e.getBoundingClientRect(), c = e.closest('.card').getBoundingClientRect(); return r.left < c.left || r.right > c.right; })
             .map(e => e.textContent.trim())""")
-        self.assertEqual(fora, [], "os botões (o Os que faltam e o Escolher quais) cabem no cartão de meia largura")
+        self.assertEqual(fora, [], "os botões (o Todos e o Os que faltam) cabem no cartão de meia largura")
         if len(ids) % 2:
             self.largura_toda("#" + ids[-1])
         # a busca que deixa só os Benefícios Gerais: na largura toda, os grupos em duas colunas com a linha fina entre elas

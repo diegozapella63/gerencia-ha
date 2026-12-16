@@ -505,15 +505,10 @@ class TestMaisBancos(TelaMais):
 
     def test_1_74_campos_que_fecham(self):
         """1.74.0: em Editar banco, Cor, Observação e Página de ofertas fecham num toque no título (fechados, o escolhido ou o
-        escrito ao lado); em Mais › Bancos, o Toque para cadastrar também. O aparelho lembra."""
+        escrito ao lado). O aparelho lembra. (1.174.0: o Toque para cadastrar saiu do Mais › Bancos)"""
         self.abrir_bancos()
         # (o que fica fechado é do aparelho: não passa para os outros testes desta página)
         self.addCleanup(lambda: self.js("(localStorage.removeItem('gerencia.campos'), T.CAMPOS_F = null, true)"))
-        sug = '#app .dobra-c[data-dobra="bancos-sug"]'
-        self.assertEqual(self.conta(sug + ' > .lbl[role="button"]'), 1)
-        self.clicar(sug + ' > .lbl')
-        self.assertTrue(self.js(f"document.querySelector('{sug}').classList.contains('shut')"))
-        self.assertEqual(self.conta('#app [data-a="banco-sug"]:visible'), 0, "os bancos sugeridos somem")
         self.clicar('[data-a="banco"][data-id="b-verde"]')
         for k in ("banco-cor", "banco-obs", "banco-ofertas"):
             self.assertEqual(self.conta(f'.folha .dobra-c[data-dobra="{k}"] > .lbl[aria-expanded="true"]'), 1, k)
@@ -527,9 +522,8 @@ class TestMaisBancos(TelaMais):
         self.assertEqual(self.texto('.folha .dobra-c[data-dobra="banco-obs"] .fl-val'), "· Agência 1234", "a primeira linha da observação")
         self.clicar('[data-a="b-salvar"]:not([data-mais])')
         self.assertEqual(self.banco("b-verde")["obs"], "Agência 1234\nGerente Carla", "fechada, a observação continua")
-        self.assertEqual(sorted(self.js("JSON.parse(localStorage.getItem('gerencia.campos'))")), ["banco-cor", "banco-obs", "bancos-sug"], "o aparelho lembra")
+        self.assertEqual(sorted(self.js("JSON.parse(localStorage.getItem('gerencia.campos'))")), ["banco-cor", "banco-obs"], "o aparelho lembra")
         self.js("(T.CAMPOS_F = null, T.render(), true)")
-        self.assertTrue(self.js(f"document.querySelector('{sug}').classList.contains('shut')"), "lido de novo do aparelho")
         self.clicar('[data-a="banco"][data-id="b-verde"]')
         self.assertTrue(self.js("document.querySelector('.folha .dobra-c[data-dobra=\"banco-obs\"]').classList.contains('shut')"))
         self.clicar('.folha .dobra-c[data-dobra="banco-obs"] > .lbl')
@@ -1892,8 +1886,10 @@ class TestDicas(TelaMais):
     def test_ver_categorias_e_agora_nao_da_dica_de_categoria(self):
         self.abrir_dicas(base(lancamentos=RESTAURANTES), assinaturas=False)
         self.clicar('.card.dicas [data-a="dica-cat"]')
-        self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.cxModo, T.S.ui.cxMes]"), ["caixa", "categorias", "2026-10"])
+        # 1.174.0: as Categorias com o período delas; outubro é o Mês passado
+        self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.cxModo, T.S.ui.catPer]"), ["caixa", "categorias", "passado"])
         self.assertIn("Gastos em outubro", self.tela(), "o Caixa por categoria de outubro")
+        self.assertEqual(self.textos('#app [data-a="cat-per"].on'), ["Mês passado"])
         self.ir("inicio")
         self.clicar('.card.dicas [data-a="dica-fora"]')
         self.assertEqual(self.esperar_aviso("Dica"), "Dica dispensada")
@@ -2407,7 +2403,7 @@ class TestMenuMais(TelaMais):
         oportunidades do Relatório."""
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais"})
         self.clicar('#app .menu-row[data-v="relatorio"]')
-        self.assertEqual(self.textos("#app .rel-abas [role=tab]"), ["Patrimônio", "Gráficos", "Benefícios e oportunidades"], "1.166.0: a Gráficos no meio")
+        self.assertEqual(self.textos("#app .rel-abas [role=tab]"), ["Patrimônio", "Financeiro", "Benefícios e oportunidades"], "1.166.0: a dos gráficos no meio; 1.174.0: chamada Financeiro")
         self.assertEqual(self.js("document.querySelector('#app .rel-abas [aria-selected=true]').dataset.v"), "patrimonio")
         self.clicar('#app .rel-abas [data-v="ob"]')
         self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.maisTela, T.S.ui.relAba, history.state && history.state.tela]"), ["mais", "relatorio", "ob", "relatorio"])
@@ -2713,7 +2709,7 @@ class TestComputador(TelaMais):
         self.abrir(base(bancos=BANCOS, investimentos=INVS))
         self.assertTrue(self.visivel("#lado"))
         self.assertFalse(self.visivel("#nav"))
-        self.assertEqual([t.strip() for t in self.textos(".top-acts .btn, .top-acts .ia-top")], ["Ler com IA", "Adicionar"], "as ações no alto à direita")
+        self.assertEqual([t.strip() for t in self.textos(".top-acts .btn, .top-acts .ia-top")], ["Adicionar"], "as ações no alto à direita (1.174.0: sem o Ler com IA, que fica no Adicionar)")
         nomes = self.js("[...document.querySelectorAll('#lado .side-nav .side-link span:first-of-type')].map(s => s.textContent)")
         self.assertEqual(nomes, ["Agora", "Caixa", "Investimentos", "Gráficos", "Relatório", "Mais"],
                          "1.120.0: o Relatório também na barra; 1.127.1: sem o Buscar; 1.145.0: o de oportunidades e benefícios é uma aba do Relatório; 1.159.0: os Gráficos acima dele")
@@ -2778,7 +2774,7 @@ class TestAdicionarDoAlto(TelaMais):
         ({"tab": "mais", "maisTela": "caixa"}, "Adicionar: novo fixo", "Novo fixo", "Nova despesa"),
         ({"tab": "mais", "maisTela": "categorias"}, "Adicionar: nova categoria", "Nova categoria", "Nova categoria"),
         ({"tab": "mais", "maisTela": "invest"}, "Adicionar", "Adicionar", "Adicionar"),
-        ({"tab": "mais", "maisTela": "beneficios"}, "Adicionar: novo benefício", "Novo benefício", "Novo benefício"),
+        ({"tab": "mais", "maisTela": "beneficios"}, "Adicionar", "Adicionar", "Adicionar"),  # 1.174.0: escolhe Benefício ou Oportunidade
         ({"tab": "mais", "maisTela": "graficos"}, "Adicionar", "Adicionar", "Adicionar"),
         ({"tab": "mais", "maisTela": "relatorio"}, "Adicionar", "Adicionar", "Adicionar"),
         ({"tab": "mais", "maisTela": "config", "maisAba": "integracoes"}, "Adicionar", "Adicionar", "Adicionar"),

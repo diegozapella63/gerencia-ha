@@ -21,7 +21,8 @@ LANCS = [rec("l-sal", "Salário", 5000, "2026-10-05", True, categoria="c-salario
          desp("l-mer2", "Mercado", 600, "2026-11-01", True, categoria="c-mercado"),
          rec("l-sal2", "Salário", 5000, "2026-11-05", False, categoria="c-salario", conta="k-verde")]
 # 1.166.0: primeiro os que levam a uma ação; O que mais subiu no lugar dos Gastos por categoria; sem a Divisão do patrimônio
-IDS = ["g-resumo", "g-renda", "g-subiu", "g-sobra", "g-fluxo", "g-saldo", "g-evolucao"]
+# 1.174.0: o O que mais subiu em dois cartões, contra o mês anterior (g-subiu) e contra a média de 3 meses (g-subiu3)
+IDS = ["g-resumo", "g-renda", "g-subiu", "g-subiu3", "g-sobra", "g-fluxo", "g-saldo", "g-evolucao"]
 
 
 class _Graficos(Tela):
@@ -60,7 +61,10 @@ class TestGraficos(_Graficos):
             self.assertEqual(self.conta(f"#app {ch} svg"), 1, ch)
         self.assertEqual(self.conta('#g-fluxo [role="switch"]'), 0)
         self.assertEqual(self.conta("#g-subiu svg.g-svg rect"), 2, "o mercado subiu, o restaurante também (contra nada)")
-        self.assertEqual(self.conta('#g-subiu [data-a="g-subiu"] svg'), 2, "1.173.2: o Mês anterior e a Média de 3 meses com o ícone")
+        # 1.174.0 (o dono: "sem esse botão, deve ser dois cards, o que mais subiu no mês anterior e a média dos últimos 3 meses")
+        self.assertEqual(self.conta('#app [data-a="g-subiu"], #app .g-seg'), 0, "sem a escolha")
+        self.assertEqual((self.texto("#g-subiu .rot-t"), self.texto("#g-subiu3 .rot-t")), ("O que mais subiu no mês", "O que mais subiu em 3 meses"))
+        self.assertEqual(self.conta("#g-subiu3 svg.g-svg rect"), 2, "contra a média de 3 meses também")
         self.assertEqual(self.conta("#g-renda svg.g-svg"), 1, "outubro e novembro")
         self.assertIn("O gráfico aparece depois de 2 meses fechados.", self.texto("#g-sobra .g-vazio"), "um mês fechado só: o aviso, não um gráfico")
         self.assertEqual(self.conta("#app .uplink"), 1, "o ‹ Mais no celular")
@@ -116,7 +120,7 @@ class TestGraficos(_Graficos):
 
     def test_so_o_caixa_ou_so_os_investimentos(self):
         self.graficos(base(bancos=BANCOS, lancamentos=LANCS))
-        self.assertEqual(self.ids(), ["g-resumo", "g-renda", "g-subiu", "g-sobra", "g-fluxo", "g-saldo"])
+        self.assertEqual(self.ids(), ["g-resumo", "g-renda", "g-subiu", "g-subiu3", "g-sobra", "g-fluxo", "g-saldo"])
         self.assertEqual(self.conta('#app .g-filtros [data-a="filtro"]'), 0, "sem investimentos, sem o De quem")
         self.graficos(base(bancos=BANCOS, investimentos=INVS))
         self.assertEqual(self.ids(), ["g-resumo", "g-evolucao"])
@@ -183,7 +187,7 @@ class TestGraficosQueLevamAUmaAcao(_Graficos):
 
     def test_os_cartoes_com_o_sinal(self):
         self.graficos(casa())
-        self.assertEqual(self.ids(), ["g-resumo", "g-renda", "g-subiu", "g-sobra", "g-horas", "g-cartoes", "g-fluxo", "g-saldo"])
+        self.assertEqual(self.ids(), ["g-resumo", "g-renda", "g-subiu", "g-subiu3", "g-sobra", "g-horas", "g-cartoes", "g-fluxo", "g-saldo"])
         self.assertEqual(self.js("['renda', 'subiu', 'sobra', 'horas', 'cartoes'].map(k => document.querySelector('#g-' + k + ' .rot-ic').className)"),
                          ["rot-ic ", "rot-ic bom", "rot-ic bom", "rot-ic ", "rot-ic falta"],
                          "em 02/11: nada subiu, sobrou 3 meses seguidos, as horas ainda pela estimativa, o cartão passou de 70%")
@@ -194,12 +198,9 @@ class TestGraficosQueLevamAUmaAcao(_Graficos):
         self.esperar()
         self.assertEqual(self.conta("#g-cartoes svg.g-svg"), 3, "o anel, as faturas e o uso mês a mês")
         self.assertEqual(self.conta("#g-cartoes .g-nota"), 0)
-        # O que mais subiu: contra o mês anterior ou contra a média de 3 meses
-        self.assertEqual(self.js("[...document.querySelectorAll('#g-subiu [data-a=\"g-subiu\"]')].map(b => [b.textContent, b.classList.contains('on')])"),
-                         [["Mês anterior", True], ["Média de 3 meses", False]])
-        self.clicar('#g-subiu [data-a="g-subiu"][data-v="media"]')
-        self.assertIn("a média dos 3 meses antes", self.texto("#g-subiu .nota"))
-        self.assertEqual(self.js("T.S.ui.gSubiu"), "media")
+        # O que mais subiu: um cartão contra o mês anterior, outro contra a média de 3 meses (1.174.0)
+        self.assertIn("contra o mês anterior até o mesmo dia", self.texto("#g-subiu .nota"))
+        self.assertIn("a média dos 3 meses antes", self.texto("#g-subiu3 .nota"))
 
     def test_a_categoria_no_correria(self):
         d = casa({"correria": True})
@@ -336,7 +337,7 @@ class TestSaldoEPatrimonioComOSinal(_Graficos):
 class TestGraficosComputador(_Graficos):
     LARGURA, ALTURA = 1280, 900
 
-    def test_na_barra_lateral_acima_do_relatorio_e_em_mosaico(self):
+    def test_na_barra_lateral_acima_do_relatorio_e_em_linhas_de_dois(self):
         self.abrir(base(bancos=BANCOS, investimentos=INVS, lancamentos=LANCS))
         nomes = self.js("[...document.querySelectorAll('#lado .side-nav .side-link span:first-of-type')].map(s => s.textContent)")
         self.assertEqual(nomes, ["Agora", "Caixa", "Investimentos", "Gráficos", "Relatório", "Mais"])
@@ -345,19 +346,14 @@ class TestGraficosComputador(_Graficos):
         self.assertEqual(self.js("[...document.querySelectorAll('#lado [aria-current=\"page\"]')].map(e => e.textContent.trim())"), ["Gráficos"])
         self.assertEqual(self.js("getComputedStyle(document.querySelector('#app .uplink')).display"), "none", "sem o ‹ Mais: veio da barra lateral")
         self.assertEqual(self.js("document.querySelector('#lado .side-link[data-v=\"graficos\"]').dataset.caminho"), "/graficos")
-        # o mosaico: duas colunas; numa coluna, um cartão começa depois do de cima; no fim, as duas acabam juntas
-        self.assertTrue(self.js("document.querySelector('#app .g-mosaico').classList.contains('mos-on')"))
-        caixas = self.js("[...document.querySelectorAll('#app .g-mosaico > .card')].map(c => (r => [Math.round(r.left), Math.round(r.top), Math.round(r.bottom)])(c.getBoundingClientRect()))")
-        colunas = {}
-        for x, t, b in caixas:
-            colunas.setdefault(x, []).append((t, b))
-        self.assertEqual(len(colunas), 2, caixas)
-        for cs in colunas.values():
-            cs.sort()
-            for (t0, b0), (t1, _) in zip(cs, cs[1:]):
-                self.assertGreaterEqual(t1, b0, "um embaixo do outro, sem cobrir")
-        fins = [max(b for _, b in cs) for cs in colunas.values()]
-        self.assertLessEqual(abs(fins[0] - fins[1]), 3, "o último de cada coluna estica até o mais comprido")
+        # 1.174.0 (o dono, com o print dos Gráficos: "cards desalinahdos, considerar igual dos outors apps"): em linhas de dois,
+        # como o .g-grid do ResolvIA: os dois de uma linha começam e acabam juntos (a altura do maior)
+        self.assertEqual(self.conta("#app .g-mosaico"), 0, "sem o mosaico")
+        caixas = self.js("[...document.querySelectorAll('#app .g-pares.g-cartoes > .card')].map(c => (r => [Math.round(r.left), Math.round(r.top), Math.round(r.bottom)])(c.getBoundingClientRect()))")
+        self.assertEqual(len({x for x, _, _ in caixas}), 2, caixas)
+        for a, b in zip(caixas[0::2], caixas[1::2]):
+            self.assertEqual((a[1], a[2]), (b[1], b[2]), f"a linha alinhada: {a} {b}")
+            self.assertLess(a[0], b[0])
         # no Mais, a linha dos Gráficos não aparece (já está na barra)
         self.clicar('#lado [data-a="tab"][data-v="mais"]')
         self.assertFalse(self.pg.locator('#app .menu-row[data-v="graficos"]').is_visible())

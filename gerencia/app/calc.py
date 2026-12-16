@@ -1326,7 +1326,8 @@ def sem_pagamentos_fatura(lanc):
 # 1.172.0 (o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto na aba lá embaixo num botão
 # ordem dos cards»): os cartões dos Gráficos, na ordem de sempre (o GRAF_CARTOES do app.js). A Ordem dos cartões guarda nos
 # ajustes a ordem (graficos_ordem; vazia, a de sempre) e os escondidos (graficos_ocultos), os mesmos em todo aparelho.
-GRAF_CARTOES = ("resumo", "renda", "subiu", "sobra", "horas", "cartoes", "fluxo", "saldo", "evolucao")
+# 1.174.0: o subiu3, o O que mais subiu contra a média de 3 meses, no seu cartão
+GRAF_CARTOES = ("resumo", "renda", "subiu", "subiu3", "sobra", "horas", "cartoes", "fluxo", "saldo", "evolucao")
 
 
 def cartoes_graficos(lista, todos=GRAF_CARTOES):

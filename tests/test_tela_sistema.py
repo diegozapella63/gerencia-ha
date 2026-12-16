@@ -1975,11 +1975,28 @@ class TestCasosDeCanto(TelaSistema):
         self.js("(T.S.dicas = { dicas: [], assinaturas: [{ chave: 'r:x', status: 'conferindo', nome: 'Spotify', descricao: 'Spotify', valor: 23.9 }], conferindo: true }, T.render(), true)")
         self.assertEqual(self.limpo(".card.dicas .dica-conf"), "Conferindo os preços das suas assinaturas nas páginas oficiais…")
 
-    def test_sugestao_de_banco_abre_o_cadastro_com_o_nome(self):
-        self.abrir(base(), ui={"tab": "mais", "maisTela": "bancos"})
-        nome = self.js("document.querySelector('[data-a=\"banco-sug\"]').dataset.v")
-        self.clicar('[data-a="banco-sug"]')
-        self.assertEqual((self.folha(), self.pg.input_value("#b-nome")), ("Novo banco", nome))
+    def test_os_bancos_comuns_ficam_no_novo_banco(self):
+        """1.174.0 (o dono, com o print do Toque para cadastrar: "essa opção aqui deve aparecer no adicionar e não aqui
+        direto"): os bancos sugeridos saíram do Mais › Bancos; no Novo banco, embaixo do Nome, um toque põe o nome."""
+        self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "bancos"})
+        self.assertEqual(self.conta('#app .chip[data-a="b-sug"], #app [data-a="banco-sug"], #app [data-dobra="bancos-sug"]'), 0, "fora da tela")
+        self.assertNotIn("Toque para cadastrar", self.tela())
+        self.clicar('#nav [data-a="novo"]')
+        self.assertEqual(self.folha(), "Novo banco")
+        sug = self.js("[...document.querySelectorAll('#folhas [data-a=\"b-sug\"]')].map(b => b.textContent)")
+        self.assertEqual(sug[:3], ["Nubank", "Itaú", "Bradesco"])
+        self.assertTrue(len(sug) <= 10)
+        self.assertEqual(self.conta('#folhas [data-a="b-sug"] .ic-s'), len(sug), "cada um com o ícone")
+        self.assertTrue(self.js("document.querySelector('#b-nome').compareDocumentPosition(document.querySelector('#folhas .banco-sug')) & Node.DOCUMENT_POSITION_FOLLOWING"),
+                        "embaixo do Nome")
+        self.clicar('#folhas [data-a="b-sug"][data-v="Itaú"]')
+        self.assertEqual((self.folha(), self.pg.input_value("#b-nome")), ("Novo banco", "Itaú"))
+        self.assertEqual(self.textos('#folhas [data-a="b-sug"].on'), ["Itaú"])
+        self.assertIn("341", self.texto("#folhas .banco-cod"), "com o código do banco")
+        self.clicar('#folhas [data-a="b-salvar"]:not([data-mais])')
+        self.assertIn("Itaú", [b["nome"] for b in self.dados()["bancos"]])
+        self.clicar('#app [data-a="banco"]:has-text("Itaú")')
+        self.assertEqual(self.conta('#folhas .banco-sug'), 0, "no Editar banco, nada de sugestões")
 
     def test_adicionar_recebimento_e_lancar_um_fixo(self):
         self.abrir(base(bancos=BANCOS))

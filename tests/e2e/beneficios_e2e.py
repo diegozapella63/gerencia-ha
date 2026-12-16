@@ -56,14 +56,19 @@ with sync_playwright() as p:
     pg.goto(B)
     pg.wait_for_timeout(600)
     ir_mais(pg, "beneficios")
-    # 1.142.0 (o dono: "fazer igual resolvia, o adicionar já mostra lá no topo as opções com IA"): só o Novo benefício no
-    # fim da lista; a leitura com IA nos quadrinhos do alto dele, e o Explicar com IA embaixo
-    igual(pg.evaluate("[...document.querySelectorAll('#beneficios > .btn, #metas > .btn')].map(b => b.textContent.trim())"),
-          ["Novo benefício", "Nova oportunidade"], "um botão em cada lista")
-    corta = pg.evaluate("[...document.querySelectorAll('#beneficios > .btn, #metas > .btn')].filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent.trim())")
-    igual(corta, [], "1.108.0: nenhum texto cortado")
+    # 1.142.0 (o dono: "fazer igual resolvia, o adicionar já mostra lá no topo as opções com IA"): a leitura com IA nos
+    # quadrinhos do alto do Novo benefício, e o Explicar com IA embaixo. 1.174.0 (o dono: "novo beneficio tira fora, já tem o
+    # adicionar lá em cima"; "botão precisa sair daqui e ser o padrão lá de cima e dai lá no de cima poder escolher se quer
+    # cadastrar beneficio ou oportunidade"): nenhum botão de novo nos cartões; o Adicionar abre a escolha
+    igual(pg.evaluate("[...document.querySelectorAll('#beneficios > .btn, #ben-cartoes > .btn, #metas > .btn')].map(b => b.textContent.trim())"),
+          [], "sem o Novo benefício e o Nova oportunidade nos cartões")
+    def novo(qual):
+        pg.click('[data-a="novo"]:visible')
+        pg.wait_for_selector(f'#folhas [data-a="{qual}"]')
+        igual(pg.evaluate("[...document.querySelectorAll('#folhas .op-t b')].map(b => b.textContent)"), ["Benefício", "Oportunidade"], "o Adicionar: Benefício ou Oportunidade")
+        pg.click(f'#folhas [data-a="{qual}"]')
 
-    pg.click('#beneficios [data-a="ben-novo"]')
+    novo("ben-novo")
     pg.wait_for_selector('#folhas .imp-campo')
     ordem = pg.evaluate("[...document.querySelectorAll('#folhas .folha-corpo > *')].map(c => c.matches('.imp-campo') ? 'ia' : c.matches('.ben-explicar') ? 'explicar' : '').filter(Boolean)")
     igual(ordem, ["ia", "explicar"], "a leitura no alto, o Explicar no fim")
@@ -98,7 +103,7 @@ with sync_playwright() as p:
     igual(pg.evaluate("[...document.querySelectorAll('#metas .ben-row')].map(r => r.innerText.replace(/\\s+/g, ' ').trim())"),
           ["Sem anuidade Banco Coral · Ana · Black · com R$ 50 mil investidos faltam R$ 50 mil tem R$ 0"], "Oportunidades: quanto falta")
     pg.locator("#metas").screenshot(path=f"{SP}/shots/ben-oportunidades-escuro.png")
-    pg.click('#metas [data-a="meta-nova"]')
+    novo("meta-nova")
     pg.wait_for_selector('#folhas .imp-campo')
     igual(pg.evaluate("document.querySelector('#folhas .folha-corpo > .campo').matches('.imp-campo')"), True, "a Nova oportunidade com a leitura no alto")
     pg.screenshot(path=f"{SP}/shots/ben-nova-oportunidade-escuro.png")
@@ -117,11 +122,13 @@ with sync_playwright() as p:
         ir_mais(pg, "beneficios")
         largura = pg.evaluate("[document.documentElement.scrollWidth, innerWidth]")
         sim(largura[0] <= largura[1], f"{nome}: nada passa da largura", largura)
-        corta = pg.evaluate("[...document.querySelectorAll('#beneficios > .btn, #metas > .btn, .imp-tile')].filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent.trim())")
-        igual(corta, [], f"{nome}: Novo benefício e Nova oportunidade sem cortar")
+        corta = pg.evaluate("[...document.querySelectorAll('.mais-painel .btn')].filter(b => b.getClientRects().length && b.scrollWidth > b.clientWidth + 1).map(b => b.textContent.trim())")
+        igual(corta, [], f"{nome}: os botões sem cortar")
         pg.locator("#beneficios").screenshot(path=f"{SP}/shots/ben-lista-{nome}.png")
         pg.locator("#metas").screenshot(path=f"{SP}/shots/ben-oportunidades-{nome}.png")
-        pg.click('#beneficios [data-a="ben-novo"]')
+        pg.click('[data-a="novo"]:visible')
+        pg.screenshot(path=f"{SP}/shots/ben-adicionar-{nome}.png")
+        pg.click('#folhas [data-a="ben-novo"]')
         pg.wait_for_selector('#folhas .imp-campo')
         corta = pg.evaluate("[...document.querySelectorAll('#folhas .imp-tile')].filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent.trim())")
         igual(corta, [], f"{nome}: os quadrinhos sem cortar")

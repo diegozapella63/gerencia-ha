@@ -229,7 +229,8 @@ class TestOlhoEIR(_TelaInvest):
     def test_o_olho_com_o_nome_e_a_cor_do_conversar(self):
         self.abrir(base(bancos=BANCOS, investimentos=INVS))
         self.clicar('#lado .side-link[data-v="investimentos"]')
-        olho, chat = '#app .top-acts [data-a="olho"]', '#app .top-acts [data-a="ia"]'
+        # 1.174.0: o Ler com IA saiu do alto; a cor é a do Conversar
+        olho, chat = '#app .top-acts [data-a="olho"]', '#app .top-acts [data-a="chat"]'
         self.assertEqual(self.texto(olho), "Esconder valores")
         cor = "(s) => { const c = getComputedStyle(document.querySelector(s)); return [c.backgroundColor, c.color]; }"
         self.assertEqual(self.pg.evaluate(cor, olho), self.pg.evaluate(cor, chat))

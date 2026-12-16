@@ -365,8 +365,8 @@ class TestDesenho(unittest.TestCase):
         d = dados()
         g = G.dados(d, HOJE)
         bl = G.blocos(d, g, HOJE, {"meses": {"2026-11": {"k-lua": {"pct": 72.0}}, "2026-12": {"k-lua": {"pct": 76.7}}}})
-        self.assertEqual([b["id"] for b in bl], ["renda", "subiu", "sobra", "horas", "cartoes"])
-        self.assertIn("desenho", bl[4]["aneis"][0]["historico"])
+        self.assertEqual([b["id"] for b in bl], ["renda", "subiu", "subiu3", "sobra", "horas", "cartoes"], "1.174.0: com o subiu3")
+        self.assertIn("desenho", bl[5]["aneis"][0]["historico"])
         import pdf
         doc = pdf.Documento("x", deitada=True)
         for b in bl:
@@ -394,7 +394,7 @@ class TestDesenho(unittest.TestCase):
         self.assertEqual(len(b["tabela"]), G.RANKING)
         self.assertIn("Categoria 11 com.", G.svg(b["desenho"]))
         v = G.blocos(S.vazio(), G.dados(S.vazio(), HOJE), HOJE)
-        self.assertEqual([x["id"] for x in v], ["renda", "subiu", "sobra"])
+        self.assertEqual([x["id"] for x in v], ["renda", "subiu", "subiu3", "sobra"])
         self.assertTrue(all(x["vazio"] for x in v))
 
 
@@ -426,7 +426,7 @@ class TestRelatorio(unittest.TestCase):
         b = S.gerar_relatorio_graficos_pdf(S.ler(), uso)
         tx = [t for pg in ler_pdf(b) for t in pg]
         self.assertNotIn("Relatório de gráficos", tx)
-        for t in ("Relatório", "Renda comprometida", "O que mais subiu", "Quanto sobrou", "Cartões", "Fluxo de caixa mensal",
+        for t in ("Relatório", "Renda comprometida", "O que mais subiu no mês", "Quanto sobrou", "Cartões", "Fluxo de caixa mensal",
                   "Saldo em caixa", "Evolução do patrimônio", evo["texto"], "Atenção"):
             self.assertIn(t, tx)
         r = S.dados_relatorio_graficos(S.ler())

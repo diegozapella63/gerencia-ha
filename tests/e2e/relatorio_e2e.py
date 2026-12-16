@@ -51,7 +51,7 @@ with sync_playwright() as p:
     # 1.130.3 (o dono: "os relatórios também não mostram o titulo, devem mostrar igual as outras abas")
     igual(pg.inner_text('#app .cab-linha h1').strip(), 'Relatório', 'o título da tela, como nas outras abas')
     # 1.145.0: as abas do Relatório, a de patrimônio escolhida; 1.166.0: e a Gráficos, no meio
-    igual(pg.locator('#app .rel-abas [role=tab]').all_inner_texts(), ['Patrimônio', 'Gráficos', 'Benefícios e oportunidades'], 'as abas do Relatório')
+    igual(pg.locator('#app .rel-abas [role=tab]').all_inner_texts(), ['Patrimônio', 'Financeiro', 'Benefícios e oportunidades'], 'as abas do Relatório (1.174.0: a dos gráficos se chama Financeiro)')
     igual(pg.get_attribute('#app .rel-abas [aria-selected=true]', 'data-v'), 'patrimonio', 'a de patrimônio')
     igual(pg.locator('#app .cab-linha h1 .mais-ic svg').count(), 1, 'o título com o ícone')
     igual(pg.evaluate("getComputedStyle(document.getElementById('rel-corpo').shadowRoot.querySelector('.cab')).backgroundColor"), 'rgb(28, 28, 28)', 'no tema do app (escuro)')
@@ -188,5 +188,28 @@ with sync_playwright() as p:
     pg3.keyboard.press('Tab'); pg3.wait_for_timeout(400)
     igual(pg3.evaluate("[getComputedStyle(document.activeElement).outlineStyle, getComputedStyle(document.activeElement).outlineWidth, document.documentElement.dataset.foco]"), ['solid', '2px', 'teclado'], 'computador: com o Tab, o contorno')
     pg3.screenshot(path=f'{SP}/shots/relatorio-computador.png')
+    # 1.174.0 (o dono: "e separar em duas colunas também, enfim igual os padrões que já temos"; "da para fazer em 2 colunas
+    # no patrimonio onde tem cards menores"; "beneficios e oportunidades tem que deixar 1 card por coluna mesmo"): no
+    # computador, as seções do Patrimônio e do Financeiro em duas colunas, as duas de uma linha com a mesma altura; o
+    # Benefícios e oportunidades, uma por linha
+    SECOES = """[...document.getElementById('rel-corpo').shadowRoot.querySelectorAll('main > section, .secoes > section')].map(x => {
+      const r = x.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })"""
+    def colunas(nome, duas):
+        sec = pg3.evaluate(SECOES)
+        sim(len(sec) >= (2 if duas else 1), f'computador, {nome}: as seções', sec)
+        if duas:
+            a, b2 = sec[0], sec[1]
+            sim(a[1] == b2[1] and a[3] == b2[3] and b2[0] > a[0] + a[2] and abs(a[2] - b2[2]) <= 1, f'computador, {nome}: as duas primeiras lado a lado, da mesma largura e altura', sec[:2])
+        else:
+            sim(len({x[0] for x in sec}) == 1 and all(x[2] > 800 for x in sec) and all(sec[i + 1][1] > sec[i][1] for i in range(len(sec) - 1)),
+                f'computador, {nome}: uma seção por linha, na largura toda', sec)
+    pg3.click('.rel-quem button:has-text("Todos")'); pg3.wait_for_timeout(700)
+    colunas('Patrimônio', True)
+    pg3.screenshot(path=f'{SP}/shots/relatorio-computador-colunas.png', full_page=True)
+    pg3.click('#app .rel-abas [data-v="graficos"]'); pg3.locator('#rel-corpo section').first.wait_for(); pg3.wait_for_timeout(700)
+    colunas('Financeiro', True)
+    pg3.screenshot(path=f'{SP}/shots/relatorio-computador-financeiro.png', full_page=True)
+    pg3.click('#app .rel-abas [data-v="ob"]'); pg3.locator('#rel-corpo section').first.wait_for(); pg3.wait_for_timeout(700)
+    colunas('Benefícios e oportunidades', False)
     b.close()
 print('ERROS', erros)

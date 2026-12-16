@@ -342,3 +342,53 @@ aqui contradiz o `AGENTS.md` ou o `PADROES.md`, valem eles. A versão nova entra
 o `<h1>`, o `<title>`, o título do PDF (`pdf.Documento`), o cartão do alto (`_pdf_cartao`) e o pé das páginas seguintes dizem
 só «Relatório» (e «Relatório · GerencIA») em `gerar_relatorio`, `gerar_relatorio_pdf`, `gerar_relatorio_ob`,
 `gerar_relatorio_ob_pdf`, `gerar_relatorio_graficos` e `gerar_relatorio_graficos_pdf` do `server.py`; a aba da tela diz qual é.
+
+1.174.0 (o dono, com os prints do computador: «tirar esse botão ler com ia no gfer3encia, ele já aparece no adicionar»; do
+Relatório: «não entendi o gráficos ali, renomear, Financeiro talvez?», «e separar em duas colunas também, enfim igual os padrões
+que já temos», «pelo que vi também da para fazer em 2 colunas no patrimonio onde tem cards menores», «beneficios e oportunidades
+tem que deixar 1 card por coluna mesmo»; «ajustar a ifno que tá com o texto abaixo do icone»): o `ia-top` saiu do `acoesTopo`;
+o `REL_ABAS` diz Financeiro; o `CSS_RELATORIO` do `server.py` põe as seções do Patrimônio e do `_parte_graficos` (pelo
+`secoes_html`) em duas colunas com container queries, e o Benefícios e oportunidades fica uma por linha; as quatro dicas com
+ícone (a conta de luz, a hora, o No CorrerIA e a categoria fixa) viraram `.ajuda.com-ic`, o ícone e um `<span>` com o texto ao
+lado. Testes: o `relatorio_e2e` (o `colunas`) e o `test_cabecalho_ajusta`.
+
+1.174.0 (o dono, com o print dos Benefícios: «tem que dar uma boa revisada aqui, novo beneficio tira fora, jám tem o adicionar
+lá em cima... para conferir deve ficar acima do procurar de todos.»; «tirar o escolher quais, deve valer somente Todas as
+novidades e os que faltam»; «se não tem beneficio não tem pq aparecer ali, ele só aparece quando tem,»; do Para ganhar mais:
+«botão precisa sair daqui e ser o padrão lá de cima e dai lá no de cima poder escolher se quer cadastrar beneficio ou
+oportunidade»): o `cardCartoesBen` mostra só os cartões com benefício (o `comBen`), sem o `.ben-nada` e sem o Novo benefício
+(saiu a ação `ben-novo-cartao`); o fim dos Gerais é só o `blocoLote`, que põe o `achadosHtml` (o Para conferir) em cima e
+tem só o Todos (`lote-todos`, com todas as `origensLote`; o servidor já aceitava `origens`) e o Os que faltam, como as
+Pesquisas da IA do InventarIA; saíram o `escolherLote`, o `ESC` e o `.esc-atalhos`. O `cardMetas` ficou sem o Nova
+oportunidade; o `coisaNova` não tem mais os benefícios, e o `novo` dos Benefícios abre o `abrirEscolhaBen` (Benefício,
+`ben-novo`; Oportunidade, `meta-nova`). Testes: o `test_tela_beneficios` (o `TelaBen.novo`) e o `beneficios_e2e`.
+
+1.174.0 (o dono, com o print dos Gráficos: «cards desalinahdos, considerar igual dos outors apps»; «sem esse botão, deve ser dois
+cards, o que mais subiu no mês anterior e a média dos últimos 3 meses»): os Gráficos saíram do mosaico (o `mosaicoGrade`, o
+`MOSAICO_LINHA` e o `.g-mosaico`) para a `.g-pares.g-cartoes` do `cartoesGraficos`, as linhas de dois das Configurações; o
+`mosaicoG` só põe o `mos-um`. O `secaoSubiu(s, campo)` faz os dois cartões, `subiu` (o `anterior`) e `subiu3` (a `media`),
+cada um com o seu sinal; o `subiuDe` e o `textoSubiu` pegam o campo (no `filter`, `x => subiuDe(x)`: o índice entrava como
+campo); saíram o `g-subiu` e o `.g-seg`. O `subiu3` entrou no `GRAF_CARTOES` do `app.js` e do `calc.py`, e o `blocos` do
+`graficos.py` faz os dois no Relatório. Testes: o `test_tela_graficos`, o `test_tela_ordem`, o `test_ordem_cartoes`, o
+`test_graficos` e o `graficos_e2e`.
+
+1.174.0 (o dono, com o print da Carteira e o do grupo Atrasados: «colocar em duas colunas»; com o dos Fixos: «recebimentos e
+fixos devem ficar em cada linha, o que tem dentro que deve ficar em 2 colunas»): o `gruposCarteira` põe os grupos numa
+`.inv-grupos` (com um grupo só, `.um`, na largura toda e os investimentos em duas colunas); o `gruposCaixa` põe as linhas de
+cada grupo numa `.cx-itens`, cada uma (com os descontos ou as compras da fatura aberta) numa `.cx-it`, em duas colunas com a
+linha fina em pé; no celular, as duas com `display: contents`. Os Fixos ficam numa `.g-duas.g-linhas`: nos 11 seletores do
+sozinho na largura toda, o `.g-linhas > *` também. Testes: o `test_tela_colunas` (o `test_fixos_cada_cartao_na_sua_linha`) e o
+`test_tela_duas_colunas`, novo.
+
+1.174.0 (o dono, com o print dos períodos do Fluxo: «na aba caixa nas  categorias ter  algo assim também, melhor que aquele de
+data, o padrão neste caso deve ser Mês atual»): o `caixaCategorias` troca o `navMes` pelo Filtros com os botões do `CAT_PER`
+(Mês atual, Mês passado, 12 meses e Outro; com cinco, o «Mês passado» quebrava no meio no celular), guardados no `catPer` e no
+`catMes` do `salvarUI`; o `periodoCat` dá o primeiro e o último mês, e o `cxCategoriasTipo(ym, tipo, pre, ate)` soma os
+meses e, com mais de um, troca a média dos 3 meses antes pelo «Por mês». O Outro abre o `abrirMesCat`, os meses do ano
+(`cat-ano`, `cat-mes`). A dica de categoria (`dica-cat`) escolhe o Mês passado ou o mês no Outro. Testes: o
+`test_o_periodo_em_botoes_1174` do `test_tela_caixa` e o `test_ver_categorias_e_agora_nao_da_dica_de_categoria`.
+
+1.174.0 (o dono, com o print do Toque para cadastrar do Mais › Bancos: «essa opção aqui deve aparecer no adicionar e não aqui
+direot»): o `maisBancos` ficou sem os bancos sugeridos (saíram o `bancos-sug` e o `banco-sug`); o `sugestoesBanco` põe os
+`BANCOS_COMUNS` ainda não cadastrados no Novo banco do `abrirBanco`, embaixo do Nome, e o `b-sug` põe o nome e o código
+(`bancoBrPorNome`). Teste: o `test_os_bancos_comuns_ficam_no_novo_banco` do `test_tela_sistema`.

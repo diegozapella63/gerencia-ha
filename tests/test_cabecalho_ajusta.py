@@ -33,9 +33,13 @@ class TestCabecalhoAjusta(unittest.TestCase):
         self.assertIn('.top-acts .mic-top .top-lbl, .top-acts .btn[data-a="ia"] .top-lbl { display: none; }', bloco)
         self.assertIn(".top-acts .mic-top { width: 44px; padding: 0;", bloco)
 
-    def test_o_ler_com_ia_tem_o_nome_que_some(self):
-        # 1.127.0: o Ler com IA é um .mic-top (a cor do tema), com o nome que some como o dos outros
-        self.assertIn('<button class="mic-top ia-top" data-a="ia" data-v="${v}" aria-label="Ler com IA" title="Ler com IA">${ic(\'ia\')}<span class="top-lbl">Ler com IA</span>', APP)
+    def test_sem_o_ler_com_ia_no_alto(self):
+        # 1.174.0 (o dono: "tirar esse botão ler com ia no gerencia, ele já aparece no adicionar"): o alto sem o Ler com IA;
+        # ele fica no Adicionar
+        topo = APP[APP.index("function acoesTopo("):APP.index("// Placar de cotações")]
+        self.assertNotIn("ia-top", topo)
+        self.assertNotIn("Ler com IA", topo[topo.index("return `"):])
+        self.assertIn('<button class="op" data-a="ia" data-v="caixa"><span class="op-ic">${ic(\'ia\')}</span><span class="op-t"><b>Ler com IA</b>', APP)
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@ from tests.test_tela_graficos import IDS, LANCS
 from tests.test_tela_invest import INVS
 import calc  # noqa: E402
 
-NOMES = {"resumo": "Resumo", "renda": "Renda comprometida", "subiu": "O que mais subiu", "sobra": "Quanto sobrou",
+NOMES = {"resumo": "Resumo", "renda": "Renda comprometida", "subiu": "O que mais subiu no mês", "subiu3": "O que mais subiu em 3 meses", "sobra": "Quanto sobrou",
          "fluxo": "Fluxo de caixa mensal", "saldo": "Saldo em caixa", "evolucao": "Evolução do patrimônio"}
 CARTOES = [i[2:] for i in IDS]  # os desta casa, na ordem de sempre (sem as Horas e os Cartões, que ela não tem)
 
@@ -95,20 +95,20 @@ class TestOrdemDosCartoes(_Ordem):
         self.graficos()
         self.ordem()
         self.arrastar("evolucao", "renda")  # para cima
-        ordem = ["resumo", "evolucao", "renda", "subiu", "sobra", "fluxo", "saldo"]
+        ordem = ["resumo", "evolucao", "renda", "subiu", "subiu3", "sobra", "fluxo", "saldo"]
         self.assertEqual(self.linhas(), ordem)
         self.assertEqual(self.ids(), ordem, "a aba já na ordem nova")
-        self.assertEqual(self.dados()["ajustes"]["graficos_ordem"], ["resumo", "evolucao", "renda", "subiu", "sobra", "horas", "cartoes", "fluxo", "saldo"],
+        self.assertEqual(self.dados()["ajustes"]["graficos_ordem"], ["resumo", "evolucao", "renda", "subiu", "subiu3", "sobra", "horas", "cartoes", "fluxo", "saldo"],
                          "a ordem inteira nos ajustes; as Horas e os Cartões, que a casa não tem, ficam no lugar deles")
         self.assertFalse(self.voltar_ordem()[0], "fora da ordem de sempre, o Voltar à ordem de sempre vale")
         self.arrastar("resumo", "subiu")  # para baixo
-        ordem = ["evolucao", "renda", "subiu", "resumo", "sobra", "fluxo", "saldo"]
+        ordem = ["evolucao", "renda", "subiu", "resumo", "subiu3", "sobra", "fluxo", "saldo"]
         self.assertEqual(self.linhas(), ordem)
         self.reabrir()
         self.assertEqual(self.ids(), ordem, "de novo do servidor, a mesma ordem")
-        # o Resumo fora do alto: na largura toda, entre um mosaico e outro
-        self.assertEqual(self.js("[...document.querySelectorAll('#app .g-mosaico')].map(m => [...m.children].map(c => c.id.slice(2)))"),
-                         [["evolucao", "renda", "subiu"], ["sobra", "fluxo", "saldo"]])
+        # o Resumo fora do alto: na largura toda, entre um grupo de cartões e outro
+        self.assertEqual(self.js("[...document.querySelectorAll('#app .g-pares.g-cartoes')].map(m => [...m.children].map(c => c.id.slice(2)))"),
+                         [["evolucao", "renda", "subiu"], ["subiu3", "sobra", "fluxo", "saldo"]])
         self.assertEqual(self.js("document.querySelector('#g-resumo').parentElement.id"), "app")
 
     def test_desligar_um_cartao(self):
@@ -137,7 +137,7 @@ class TestOrdemDosCartoes(_Ordem):
         self.ordem()
         self.clicar('#folhas .ord-linha[data-cartao="sobra"] .sw')
         self.arrastar("saldo", "resumo")
-        self.assertEqual(self.ids(), ["saldo", "resumo", "renda", "subiu", "fluxo", "evolucao"])
+        self.assertEqual(self.ids(), ["saldo", "resumo", "renda", "subiu", "subiu3", "fluxo", "evolucao"])
         self.assertFalse(self.voltar_ordem()[0])
         self.clicar("#folhas .ord-voltar")
         self.assertEqual(self.linhas(), CARTOES)
@@ -188,8 +188,8 @@ class TestOrdemNoComputador(_Ordem):
         self.assertTrue(self.js("document.querySelector('#app').lastElementChild.matches('button.ordem-fim')"))
         self.ordem()
         self.arrastar("saldo", "renda")
-        self.assertEqual(self.ids(), ["resumo", "saldo", "renda", "subiu", "sobra", "fluxo", "evolucao"])
-        self.assertEqual(self.js("document.querySelector('#app .g-mosaico').classList.contains('mos-on')"), True, "em mosaico")
+        self.assertEqual(self.ids(), ["resumo", "saldo", "renda", "subiu", "subiu3", "sobra", "fluxo", "evolucao"])
+        self.assertEqual(self.js("getComputedStyle(document.querySelector('#app .g-pares.g-cartoes')).gridTemplateColumns.split(' ').length"), 2, "em linhas de dois")
         self.assertFalse(self.js("document.documentElement.scrollWidth > innerWidth"))
 
 

@@ -37,7 +37,9 @@ with sync_playwright() as p:
     igual(vs, sorted(vs, reverse=True), 'bancos do maior para o menor')
     terc = sorted({i['terceiro'] for i in st['investimentos'] if i.get('titular') == 'terceiros'})
     igual(sorted(x.split('\n')[1] for x in pg.locator('#lado [data-a="pessoa"]').all_inner_texts()), terc, 'barra lateral: as pessoas de fora')
-    igual([x.strip() for x in pg.locator('.top-acts > *').all_inner_texts()][-2:], ['Ler com IA', 'Adicionar'], 'no alto à direita: Ler com IA e Adicionar')
+    # 1.174.0 (o dono: "tirar esse botão ler com ia… ele já aparece no adicionar"): no alto, o Esconder valores e o Adicionar
+    igual([x.strip() for x in pg.locator('.top-acts > *').all_inner_texts()][-2:], ['Esconder valores', 'Adicionar'], 'no alto à direita: Esconder valores e Adicionar')
+    igual(pg.locator('.top-acts [data-a="ia"]').count(), 0, 'sem o Ler com IA no alto')
     igual([m.get_attribute('data-a') for m in pg.locator('.cab-topo .mic-top').all() if m.is_visible()], [], 'sem os botões redondos do cabeçalho do celular (ficam no alto à direita)')
     # navegação
     pg.click('#lado [data-v="caixa"]'); pg.wait_for_timeout(400)
@@ -79,8 +81,8 @@ with sync_playwright() as p:
     igual(round(f['width']), 640, 'janela com 640 px de largura')
     pg.keyboard.press('Escape'); pg.wait_for_timeout(400)
     igual(pg.locator('.folha').count(), 0, 'Esc fecha a janela')
-    pg.click('.top-acts [data-a="ia"]'); pg.wait_for_timeout(400)
-    igual(pg.inner_text('.folha-cab h2'), 'Ler com IA', 'Ler com IA no alto'); pg.keyboard.press('Escape'); pg.wait_for_timeout(400)
+    pg.click('.top-acts [data-a="novo"]'); pg.wait_for_timeout(400)
+    sim(pg.locator('#folhas .op[data-a="ia"]').count() == 1, 'o Ler com IA no Adicionar'); pg.keyboard.press('Escape'); pg.wait_for_timeout(400)
     # esconder valores
     pg.click('.top-acts [data-a="olho"]'); pg.wait_for_timeout(300)
     num_lado, num_placar = pg.inner_text('#lado .sl-num >> nth=0'), pg.get_attribute('.placar-num', 'aria-label')

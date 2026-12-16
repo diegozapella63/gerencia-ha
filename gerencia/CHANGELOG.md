@@ -1,5 +1,19 @@
 # Mudanças
 
+## 1.174.0
+
+- **Benefícios** mais limpos: os cartões não têm mais o **Novo benefício** (fica no **Adicionar** do alto). O **Benefícios de cartões** só mostra os cartões que têm benefício.
+- **Vários de uma vez**: só **Todos** e **Os que faltam**. O **Escolher quais** saiu. O **Para conferir** fica acima desses botões.
+- **Adicionar**, em Mais › Benefícios: pergunta se é um **Benefício** ou uma **Oportunidade**. O **Para ganhar mais** não tem mais o botão **Nova oportunidade**.
+- **Gráficos**: no computador, os cartões ficam em linhas de dois, alinhados em cima e embaixo.
+- **O que mais subiu** virou dois cartões, sem os botões: **O que mais subiu no mês** (contra o mês anterior) e **O que mais subiu em 3 meses** (contra a média dos 3 meses antes). Os dois entram na **Ordem dos cartões** e no Relatório.
+- **Relatório**: a aba **Gráficos** se chama **Financeiro**. No computador, o **Patrimônio** e o **Financeiro** ficam em duas colunas. Os **Benefícios e oportunidades** continuam um por linha.
+- **Caixa › Categorias**: o período fica em botões no **Filtros**, como no Fluxo: **Mês atual** (de início), **Mês passado**, **12 meses** e **Outro**, que abre os meses do ano. Com 12 meses, cada categoria mostra quanto dá por mês.
+- **Duas colunas no computador**: os grupos da **Carteira** ficam lado a lado; os lançamentos de cada grupo do **Caixa** ficam em duas colunas; em Mais › **Fixos**, cada cartão ocupa a sua linha, com os itens em duas colunas.
+- **Mais › Bancos**: os bancos sugeridos (Nubank, Itaú, Bradesco…) saíram da tela e ficam no **Novo banco**, embaixo do Nome. Um toque põe o nome e o código.
+- O **Ler com IA** saiu do alto das telas: ele já está no **Adicionar**.
+- As dicas com ícone nas janelas (a conta de luz, a hora, as categorias) ficam com o texto ao lado do ícone, não embaixo dele.
+
 ## 1.173.2
 
 - **Toda escolha em botões tem o ícone**, como os outros botões: o **Manter**, o **Pago** e o **A pagar** do **Alterar** de vários lançamentos; o **Mês anterior** e a **Média de 3 meses** do **O que mais subiu**, nos Gráficos; e o **No CorrerIA** da categoria.

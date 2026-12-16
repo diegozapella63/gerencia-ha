@@ -52,7 +52,7 @@ import cambio  # noqa: E402
 import energia  # noqa: E402
 import central_ia  # noqa: E402
 
-VERSAO = "1.173.2"
+VERSAO = "1.174.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -1002,7 +1002,24 @@ td small{display:block;color:var(--mut);font-size:12.5px}
 .marca .nome i{font-style:normal;color:var(--a)}
 .marca small{display:block;margin-top:4px;color:var(--mut);font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
 .bm{display:none}
-@media (max-width:600px){.inv th:nth-child(2),.inv td:nth-child(2),.inv th:nth-child(4),.inv td:nth-child(4){display:none} .bm{display:inline}}"""
+@media (max-width:600px){.inv th:nth-child(2),.inv td:nth-child(2),.inv th:nth-child(4),.inv td:nth-child(4){display:none} .bm{display:inline}}
+main{container-type:inline-size}
+section{container-type:inline-size}
+@container (max-width:600px){.inv th:nth-child(2),.inv td:nth-child(2),.inv th:nth-child(4),.inv td:nth-child(4){display:none} .bm{display:inline}}
+@container (min-width:900px){.secoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px;align-items:stretch}.secoes>section{margin-top:0}}"""
+# 1.174.0 (o dono, com o print do Relatório: "e separar em duas colunas também, enfim igual os padrões que já temos"; "da
+# para fazer em 2 colunas no patrimonio onde tem cards menores"; "beneficios e oportunidades tem que deixar 1 card por coluna
+# mesmo"): as seções do Patrimônio e do Financeiro numa grade (.secoes) que, com 900 px ou mais de relatório (a tela do app no
+# computador), fica com duas colunas, os dois de uma linha com a altura do maior, como os Gráficos do ResolvIA; a página solta
+# (860 px), o celular e o Benefícios e oportunidades ficam com uma. Numa coluna estreita, a tabela esconde o Banco e o
+# Vencimento como no celular (o @container de cada seção).
+
+
+def secoes_html(partes):
+    """As <section> numa .secoes; o resto (o aviso de vazio) depois dela."""
+    sec = [p for p in partes if p.startswith("<section")]
+    resto = [p for p in partes if not p.startswith("<section")]
+    return (f'<div class="secoes">{"".join(sec)}</div>' if sec else "") + "".join(resto)
 
 
 def gerar_relatorio(d, tema=None, quem="todos", inventario=None, detalhar=False, usuario="", parte=False):
@@ -1066,7 +1083,7 @@ def gerar_relatorio(d, tema=None, quem="todos", inventario=None, detalhar=False,
                 f'font:15px/1.45 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}}\n*{{box-sizing:border-box}}\nmain{{display:block}}\n'
                 f'{CSS_RELATORIO}</style><main class="relatorio" data-escolhas="{e(json.dumps(escolhas, ensure_ascii=False))}">'
                 f'{cabecalho}\n<div class="resumo">{resumo}</div>{aviso_html}\n'
-                f'{"".join(partes)}\n<div class="notas">{notas}</div>\n{MARCA}\n</main>').encode("utf-8")
+                f'{secoes_html(partes)}\n<div class="notas">{notas}</div>\n{MARCA}\n</main>').encode("utf-8")
     script_tema = "" if tema else """<script>try{var h=parent!==window?parent.document.querySelector('home-assistant'):null,m=h&&h.hass&&h.hass.themes?h.hass.themes.darkMode:null;
 if(typeof m==='boolean')document.documentElement.setAttribute('data-theme',m?'dark':'light')}catch(e){}</script>"""
     return f"""<!doctype html><html lang="pt-BR"{attr_tema}><head><meta charset="utf-8">
@@ -1104,7 +1121,7 @@ main{{max-width:860px;margin:0 auto}}
 {detalhe}
 {cabecalho}
 <div class="resumo">{resumo}</div>{f'<p class="aviso">{e(r["aviso"])}</p>' if r["aviso"] else ""}
-{''.join(partes)}
+{secoes_html(partes)}
 <div class="notas">{notas}</div>
 {MARCA}
 </main></body></html>""".encode("utf-8")
@@ -1852,7 +1869,7 @@ def _parte_graficos(r, e):
     partes += [um(b) for b in r["fim"]]
     if r["vazio"]:
         partes.append('<p class="vazio">Os gráficos aparecem com o primeiro lançamento no Caixa.</p>')
-    return "".join(partes) + f"\n{MARCA}"
+    return secoes_html(partes) + f"\n{MARCA}"
 
 
 def gerar_relatorio_graficos(d, tema=None, parte=False, uso=None):

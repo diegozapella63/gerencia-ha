@@ -32,12 +32,13 @@ class TestAlturas(Tela):
             self.conferir(f"Configurações › {aba}", "#app")
         for tela in ("bancos", "invest", "caixa", "beneficios"):
             self.abrir(d, ui={"tab": "mais", "maisTela": tela})
-            self.conferir(f"Mais › {tela}", "#app")
+            # 1.174.0: no Bancos com bancos, só as linhas (os bancos sugeridos foram para o Novo banco, conferido abaixo)
+            self.conferir(f"Mais › {tela}", "#app", vazio=tela == "bancos")
         for tab in ("inicio", "caixa", "investimentos"):
             self.abrir(d, ui={"tab": tab})
             self.conferir(tab, "#app", vazio=True)
         for abrir, onde in (("T.abrirLancamento(null, { tipo: 'despesa' })", "Nova despesa"), ("T.abrirInvestimento(null)", "Novo investimento"),
-                            ("T.abrirInvestimento('i-cdb')", "Editar investimento"), ("T.abrirBanco('b-azul')", "Editar banco"),
+                            ("T.abrirInvestimento('i-cdb')", "Editar investimento"), ("T.abrirBanco('b-azul')", "Editar banco"), ("T.abrirBanco(null)", "Novo banco"),
                             ("T.abrirBeneficio(null)", "Novo benefício"), ("(T.abrirMeta(null), T.FMETA.tipo = 'gasto', T.pintarFolha())", "Nova oportunidade"),
                             ("T.abrirEscolhaNovo()", "Adicionar")):
             self.abrir(d)

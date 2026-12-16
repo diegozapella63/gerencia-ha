@@ -1369,8 +1369,49 @@ class TestCategorias(Caixa):
         self.caixa(ui={"cxModo": "categorias"}, lancamentos=[CATS[3]])
         self.assertEqual([c[0] for c in self.comps()], ["Transporte"], "compra de novembro no cartão: novembro, mesmo com a fatura em dezembro")
         self.assertIn("Pela data da compra.", self.tela())
-        self.mes(1)
+        self.clicar('[data-a="cat-per"][data-v="outro"]')
+        self.clicar('#folhas [data-a="cat-mes"][data-v="2026-12"]')
         self.assertIn("Nenhum gasto em dezembro.", self.tela())
+
+    def test_o_periodo_em_botoes_1174(self):
+        """1.174.0 (o dono, com o print dos períodos do Fluxo: "na aba caixa nas categorias ter algo assim também, melhor que
+        aquele de data, o padrão neste caso deve ser Mês atual"): o período no Filtros, em botões, no lugar do mês do alto."""
+        lanc = CATS + [desp("o1", "Mercado", 400, "2026-10-10", True, categoria="c-mercado"),
+                       desp("s1", "Mercado", 200, "2026-09-10", True, categoria="c-mercado"),
+                       desp("v1", "Mercado", 900, "2025-06-10", True, categoria="c-mercado")]
+        self.caixa(ui={"cxModo": "categorias"}, lancamentos=lanc)
+        self.assertEqual(self.conta('#app .mes-nav'), 0, "sem o mês do alto")
+        self.assertEqual(self.textos('#app [data-a="cat-per"]'), ["Mês atual", "Mês passado", "12 meses", "Outro"], "quatro, como no Fluxo")
+        self.assertEqual(self.textos('#app [data-a="cat-per"].on'), ["Mês atual"], "de início, o mês atual")
+        self.assertEqual(self.conta('#app [data-a="cat-per"] .ic-s'), 4, "cada botão com o ícone")
+        duo = lambda: self.pg.locator('#cx-por-categoria .stat-duo > div').all_inner_texts()  # noqa: E731
+        self.assertEqual(duo()[0].split("\n"), ["Gastos em novembro", "R$ 1.600"])
+        self.clicar('#app [data-a="cat-per"][data-v="passado"]')
+        self.assertEqual(duo()[0].split("\n"), ["Gastos em outubro", "R$ 400"])
+        self.assertIn("Nenhum recebimento em outubro.", self.texto('#cx-por-recebimento'))
+        self.clicar('#app [data-a="cat-per"][data-v="12"]')
+        self.assertEqual([d.split("\n") for d in duo()], [["Gastos de dez/25 a nov/26", "R$ 2.200"], ["Por mês", "R$ 183"]],
+                         "com vários meses, a soma e quanto dá por mês, no lugar da média dos 3 meses antes; o de junho de 2025 fica de fora")
+        self.assertEqual(self.comps()[1][:2], ["Mercado", "R$ 900"])
+        self.assertIn("4 lançamentos · R$ 75 por mês", self.textos('#cx-por-categoria .comp .sub'))
+        self.assertEqual(self.js("T.periodoCat()"), ["2025-12", "2026-11"])
+        self.js("(T.S.ui.catPer = 'outro', T.S.ui.catMes = null, T.render(), true)")
+        self.assertEqual(self.textos('#app [data-a="cat-per"].on'), ["Mês atual"], "o Outro sem mês é o Mês atual")
+        self.clicar('#app [data-a="cat-per"][data-v="12"]')
+        self.assertEqual(self.js("JSON.parse(localStorage.getItem('gerencia.ui')).catPer"), "12", "o aparelho lembra")
+        # o Outro: um mês escolhido na grade do ano
+        self.clicar('#app [data-a="cat-per"][data-v="outro"]')
+        self.assertEqual(self.folha(), "Escolher o mês")
+        self.clicar('#folhas [data-a="cat-ano"][data-v="-1"]')
+        self.clicar('#folhas [data-a="cat-mes"][data-v="2025-06"]')
+        self.assertIsNone(self.folha())
+        self.assertEqual(self.textos('#app [data-a="cat-per"].on'), ["Junho de 2025"], "o botão diz o mês escolhido")
+        self.assertEqual(duo()[0].split("\n"), ["Gastos em junho", "R$ 900"])
+        self.clicar('#app [data-a="cat-per"][data-v="outro"]')
+        self.assertEqual(self.conta('#folhas .cal-m.on[data-v="2025-06"]'), 1, "a grade abre no ano do mês escolhido, com ele marcado")
+        self.js("(T.fecharFolha(true), true)")
+        self.clicar('#app [data-a="cat-per"][data-v="mes"]')
+        self.assertEqual(self.textos('#app [data-a="cat-per"]')[3], "Outro", "de volta ao nome Outro")
 
     def test_media_dos_3_meses_antes(self):
         lanc = [desp(f"m{m}", "Mercado", v, f"2026-{m:02d}-10", True, categoria="c-mercado") for m, v in ((8, 300), (9, 600), (10, 900), (11, 300))]
