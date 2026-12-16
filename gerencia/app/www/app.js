@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.173.1';
+const VERSAO = '1.173.2';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -2583,10 +2583,10 @@ function lselAlterar() {
     const rec = LT.tipo === 'receita', n = plural(LT.ids.length, 'lançamento', 'lançamentos');
     const chip = (k, val, rot, extra = '') => `<button class="chip${LT[k] === val ? ' on' : ''}" data-a="lt-set" data-k="${k}" data-v="${esc(val)}"${extra}>${rot}</button>`;
     const cats = S.d.categorias.filter(c => c.tipo === LT.tipo && c.id !== 'c-investimentos');
-    let c = `<div class="campo"><div class="lbl">Categoria</div><div class="chips" style="margin:0">${chip('cat', LT_MANTER, 'Manter')}${cats.map(k =>
+    let c = `<div class="campo"><div class="lbl">Categoria</div><div class="chips" style="margin:0">${chip('cat', LT_MANTER, `${ic('check', 'ic-s')}Manter`)}${cats.map(k =>
       chip('cat', k.id, `<span class="bol"></span>${esc(k.nome)}`, ` style="--c:${corOk(k.cor) || '#B5B9C2'}"`)).join('')}</div></div>`;
     // no cartão, quem paga é a fatura
-    if (!LT.cartao) c += `<div class="campo"><div class="lbl">Situação</div><div class="chips c3" style="margin:0">${chip('sit', LT_MANTER, 'Manter')}${chip('sit', 'pago', rec ? 'Recebido' : 'Pago')}${chip('sit', 'aberto', rec ? 'A receber' : 'A pagar')}</div></div>`;
+    if (!LT.cartao) c += `<div class="campo"><div class="lbl">Situação</div><div class="chips c3" style="margin:0">${chip('sit', LT_MANTER, `${ic('check', 'ic-s')}Manter`)}${chip('sit', 'pago', `${ic('wallet', 'ic-s')}${rec ? 'Recebido' : 'Pago'}`)}${chip('sit', 'aberto', `${ic('clock', 'ic-s')}${rec ? 'A receber' : 'A pagar'}`)}</div></div>`;
     return { titulo: `Alterar ${n}`, icone: 'edit', corpo: c,
       pe: `<button class="btn pri" data-a="lt-ok">${ic('check')}Salvar</button>` };
   });
@@ -3261,8 +3261,8 @@ function secaoSubiu(s) {
   let rank = s.itens.filter(x => Math.abs(dif(x)) >= 0.5).sort((a, b) => dif(b) - dif(a) || (a.nome < b.nome ? -1 : a.nome > b.nome ? 1 : 0));
   if (rank.length > GF.ranking) { const manter = new Set(rank.slice().sort((a, b) => Math.abs(dif(b)) - Math.abs(dif(a))).slice(0, GF.ranking)); rank = rank.filter(x => manter.has(x)); }
   const mes = mesLongo(s.mes);
-  const seg = `<div class="seg g-seg" role="group" aria-label="Comparar com">${[['anterior', 'Mês anterior'], ['media', 'Média de 3 meses']].map(([k, n]) =>
-    `<button class="${campo === k ? 'on' : ''}" data-a="g-subiu" data-v="${k}" aria-pressed="${campo === k}">${n}</button>`).join('')}</div>`;
+  const seg = `<div class="seg g-seg" role="group" aria-label="Comparar com">${[['anterior', 'Mês anterior', 'calendar'], ['media', 'Média de 3 meses', 'chart-column']].map(([k, n, i]) =>
+    `<button class="${campo === k ? 'on' : ''}" data-a="g-subiu" data-v="${k}" aria-pressed="${campo === k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div>`;
   const texto = s.subindo ? `${plural(s.subindo, 'categoria subiu', 'categorias subiram')}: ${textoSubiu(s)}` : 'Nenhuma categoria subiu mais de R$ 20 e 10%';
   return cxSec('subiu', 'trend', 'O que mais subiu', corpoG(s.sinal, texto, seg + (rank.length ? svgG(divergenteG(rank, campo), 'Gastos por categoria contra ' + (campo === 'media' ? 'a média de 3 meses' : 'o mês anterior'))
     + legG([['ruim', 'Subiu'], ['bom', 'Caiu']]) : vazioG(`Nenhuma mudança nos gastos de ${mes} até o dia ${s.dia}.`)),
@@ -4230,7 +4230,7 @@ function categoriaNova(tipo) {
 function campoIndicador() {
   const v = FC.indicador || '', k0 = indicadorPeloNome(FC.nome), auto = k0 && IND_NOMES.find(([k]) => k === k0);
   return `<div class="campo"><div class="lbl">No CorrerIA</div><div class="chips cat-ind">${IND_NOMES.map(([k, n]) =>
-    `<button class="chip${v === k ? ' on' : ''}" data-a="cat-ind" data-v="${k}" aria-pressed="${v === k}">${k === '' && auto ? `${n} (${auto[1]})` : n}</button>`).join('')}</div>
+    `<button class="chip${v === k ? ' on' : ''}" data-a="cat-ind" data-v="${k}" aria-pressed="${v === k}">${ic(k === '' ? 'auto' : k === 'nenhum' ? 'x' : 'chart-column', 'ic-s')}${k === '' && auto ? `${n} (${auto[1]})` : n}</button>`).join('')}</div>
     <div class="ajuda">${ic('info', 'ic-s')}Em que gasto ela conta nos números que o CorrerIA compara mês a mês.</div></div>`;
 }
 function abrirCategoria(id, tipo) {

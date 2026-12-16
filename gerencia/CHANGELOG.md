@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.173.2
+
+- **Toda escolha em botões tem o ícone**, como os outros botões: o **Manter**, o **Pago** e o **A pagar** do **Alterar** de vários lançamentos; o **Mês anterior** e a **Média de 3 meses** do **O que mais subiu**, nos Gráficos; e o **No CorrerIA** da categoria.
+- **Relatório**: o título no alto, no PDF e na aba do navegador é só **Relatório**, nas três abas (Patrimônio, Oportunidades e benefícios, Gráficos), como nos outros apps.
+
 ## 1.173.1
 
 - **Configurações › Opções › Fluxo de caixa › O mês fecha**: os nomes dos botões **No último dia**, **Num dia fixo** e **No salário** não passam mais da borda. Quando não cabem, vão para a linha de baixo.

@@ -60,6 +60,7 @@ class TestGraficos(_Graficos):
             self.assertEqual(self.conta(f"#app {ch} svg"), 1, ch)
         self.assertEqual(self.conta('#g-fluxo [role="switch"]'), 0)
         self.assertEqual(self.conta("#g-subiu svg.g-svg rect"), 2, "o mercado subiu, o restaurante também (contra nada)")
+        self.assertEqual(self.conta('#g-subiu [data-a="g-subiu"] svg'), 2, "1.173.2: o Mês anterior e a Média de 3 meses com o ícone")
         self.assertEqual(self.conta("#g-renda svg.g-svg"), 1, "outubro e novembro")
         self.assertIn("O gráfico aparece depois de 2 meses fechados.", self.texto("#g-sobra .g-vazio"), "um mês fechado só: o aviso, não um gráfico")
         self.assertEqual(self.conta("#app .uplink"), 1, "o ‹ Mais no celular")
@@ -207,6 +208,7 @@ class TestGraficosQueLevamAUmaAcao(_Graficos):
         self.esperar()
         self.assertEqual(self.js("[...document.querySelectorAll('#folhas [data-a=\"cat-ind\"]')].map(b => b.textContent)"),
                          ["Automático", "Mercado", "Farmácia", "Combustível", "Nenhum"])
+        self.assertEqual(self.conta('#folhas [data-a="cat-ind"] svg'), 5, "1.173.2: cada uma com o ícone")
         self.clicar('#folhas [data-a="cat-ind"][data-v="farmacia"]')
         self.clicar('#folhas [data-a="cat-salvar"]')
         self.assertEqual(self.js("T.S.d.categorias.find(c => c.id === 'c-saude').indicador"), "farmacia")

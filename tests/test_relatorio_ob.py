@@ -122,7 +122,7 @@ class TestPaginaEPdf(unittest.TestCase):
         d, ins = casa()
         h = S.gerar_relatorio_ob(d, "escuro", "oportunidades", insumos=ins).decode()
         self.assertIn('<html lang="pt-BR" data-theme="dark">', h)
-        self.assertIn('<span class="wm">Gerenc<b>IA</b></span> · finanças</div><h1>Relatório de oportunidades e benefícios</h1>', h)
+        self.assertIn('<span class="wm">Gerenc<b>IA</b></span> · finanças</div><h1>Relatório</h1>', h)  # 1.173.2: só Relatório
         self.assertRegex(h, r"<p>Só as oportunidades · 5 ofertas de investimento · 2 promoções · \d\d/\d\d/\d{4} às \d\d:\d\d</p>")
         self.assertIn('href="relatorio-oportunidades?mostrar=tudo&tema=escuro"', h)
         self.assertIn("class=on aria-current=page>Oportunidades</a>", h)
@@ -153,7 +153,8 @@ class TestPaginaEPdf(unittest.TestCase):
         pdf = S.gerar_relatorio_ob_pdf(d, "tudo", insumos=ins)
         self.assertTrue(pdf.startswith(b"%PDF-1.4") and pdf.endswith(b"%%EOF\n"))
         t = textos(pdf)
-        for x in ("Relatório de oportunidades e benefícios", "Benefícios", "Sala VIP", "Voa Mais · Ana", "LCI Banco Lua",
+        self.assertNotIn("Relatório de oportunidades e benefícios", t)
+        for x in ("Relatório", "Benefícios", "Sala VIP", "Voa Mais · Ana", "LCI Banco Lua",
                   "Cine Mais", "Nuvem Casa", "Melhor que os seus"):
             self.assertIn(x, t)
         self.assertTrue(any("Correr" in x for x in t), "a marca no pé de cada página")

@@ -55,7 +55,7 @@ with sync_playwright() as p:
     igual(pg.get_attribute('#app .rel-abas [aria-selected=true]', 'data-v'), 'patrimonio', 'a de patrimônio')
     igual(pg.locator('#app .cab-linha h1 .mais-ic svg').count(), 1, 'o título com o ícone')
     igual(pg.evaluate("getComputedStyle(document.getElementById('rel-corpo').shadowRoot.querySelector('.cab')).backgroundColor"), 'rgb(28, 28, 28)', 'no tema do app (escuro)')
-    igual(pg.inner_text('#rel-corpo .cab h1'), 'Relatório de patrimônio', 'título no cabeçalho')
+    igual(pg.inner_text('#rel-corpo .cab h1'), 'Relatório', 'título no cabeçalho (1.173.2: só Relatório)')
     igual(pg.inner_text('#rel-corpo .cab .app'), 'GerencIA · finanças', 'o app')
     igual(' '.join(pg.inner_text('#rel-corpo .marca').split()), 'CorrerIA Code DESENVOLVIMENTO DE SOFTWARES', 'no fim, a marca da CorrerIA Code (como no Sobre)')
     sim(re.fullmatch(r'\d+ investimentos em \d+ bancos · \d+ bens · \d\d/\d\d/\d{4} às \d\d:\d\d', pg.inner_text('#rel-corpo .cab p')), 'a contagem e quando', pg.inner_text('#rel-corpo .cab p'))
@@ -112,7 +112,7 @@ with sync_playwright() as p:
     corpo = open(caminho, 'rb').read()
     sim(corpo.startswith(b'%PDF-1.4') and corpo.rstrip().endswith(b'%%EOF'), 'é um PDF')
     t = textos_pdf(corpo)
-    igual(t[2:6], ['Gerenc', 'IA', '· finanças', 'Relatório de patrimônio'], 'PDF: o cabeçalho dos relatórios dos apps')
+    igual(t[2:6], ['Gerenc', 'IA', '· finanças', 'Relatório'], 'PDF: o cabeçalho dos relatórios dos apps')
     tem(t[6], 'De terceiros · ', 'PDF: o filtro no cabeçalho')
     for col in ('VALOR HOJE', 'POR MÊS', 'EM 1 ANO', 'EM 5 ANOS'):
         tem(' | '.join(t), col, f'PDF: coluna {col}')

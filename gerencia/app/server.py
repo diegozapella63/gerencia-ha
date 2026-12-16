@@ -52,7 +52,7 @@ import cambio  # noqa: E402
 import energia  # noqa: E402
 import central_ia  # noqa: E402
 
-VERSAO = "1.173.1"
+VERSAO = "1.173.2"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -1049,7 +1049,7 @@ def gerar_relatorio(d, tema=None, quem="todos", inventario=None, detalhar=False,
                f'{"" if r["detalhar"] else "&detalhar=1"}{q_tema}" onclick="location.replace(this.href);return false">'
                f'<span>{rotulo_det}</span><i class="sw{" on" if r["detalhar"] else ""}"></i></a>') if r["tem_bens"] else ""
     cabecalho = (f'<header class="cab">{ICONE_SVG}<div><div class="app"><span class="wm">Gerenc<b>IA</b></span> · finanças</div>'
-                 f'<h1>Relatório de patrimônio</h1>'
+                 f'<h1>Relatório</h1>'
                  f'<p>{FILTRO_SUB[r["quem"]]}{e(_contagem(r))} · {r["gerado"]}</p></div></header>')
 
     claro = "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--seg:#e9edf1"
@@ -1072,7 +1072,7 @@ if(typeof m==='boolean')document.documentElement.setAttribute('data-theme',m?'da
     return f"""<!doctype html><html lang="pt-BR"{attr_tema}><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Relatório de patrimônio · GerencIA</title>{script_tema}<script src="hatema.js"></script>
+<title>Relatório · GerencIA</title>{script_tema}<script src="hatema.js"></script>
 <style>
 :root{{--a:{r['cor']};{claro};color-scheme:light}}
 :root[data-theme="dark"]{{{escuro};color-scheme:dark}}
@@ -1188,7 +1188,7 @@ def gerar_relatorio_pdf(d, quem="todos", inventario=None, detalhar=False, usuari
     apps (o ícone, GerencIA, o título, a contagem e quando, como no ResolvIA), o resumo, os investimentos e os bens (com
     quanto mudam por mês e o valor em 1 e em 5 anos), a divisão por banco e, no pé de cada página, quem faz o app e a página."""
     r = dados_relatorio(d, quem, inventario=inventario, detalhar=detalhar, usuario=usuario)
-    doc = pdf.Documento("Relatório de patrimônio · GerencIA", deitada=True)
+    doc = pdf.Documento("Relatório · GerencIA", deitada=True)
     TXT, MUT, LIN, LIN2, CARTAO = (0.08, 0.10, 0.13), (0.36, 0.40, 0.45), (0.85, 0.87, 0.90), (0.92, 0.93, 0.95), pdf.cor_rgb("#f6f7f9")
     COR = pdf.cor_rgb(r["cor"])
 
@@ -1207,9 +1207,9 @@ def gerar_relatorio_pdf(d, quem="todos", inventario=None, detalhar=False, usuari
     def topo(primeira=False, continua=None):
         """O alto da página: na primeira, o cartão com o app (como no ResolvIA); nas outras, uma linha com o nome."""
         if primeira:
-            y[0] = _pdf_cartao(doc, M, W, COR, "Relatório de patrimônio", f"{FILTRO_SUB[r['quem']]}{_contagem(r)} · {r['gerado']}")
+            y[0] = _pdf_cartao(doc, M, W, COR, "Relatório", f"{FILTRO_SUB[r['quem']]}{_contagem(r)} · {r['gerado']}")
             return
-        doc.texto(M, 42, "Relatório de patrimônio · GerencIA", 9, False, MUT)
+        doc.texto(M, 42, "Relatório · GerencIA", 9, False, MUT)
         y[0] = 68
         if continua:
             doc.texto(M, y[0], continua + " (continuação)", 11, True, MUT)
@@ -1604,7 +1604,7 @@ def gerar_relatorio_ob(d, tema=None, mostrar="tudo", parte=False, insumos=None):
     q_tema = f"&tema={tema}" if tema else ""
     resumo = "".join(quadro_resumo(n, v) for n, v in r["resumo"])
     cabecalho = (f'<header class="cab">{ICONE_SVG}<div><div class="app"><span class="wm">Gerenc<b>IA</b></span> · finanças</div>'
-                 f'<h1>Relatório de oportunidades e benefícios</h1><p>{SUB_OB[r["mostrar"]]}{e(r["contagem"]) + " · " if r["contagem"] else ""}{r["gerado"]}</p></div></header>')
+                 f'<h1>Relatório</h1><p>{SUB_OB[r["mostrar"]]}{e(r["contagem"]) + " · " if r["contagem"] else ""}{r["gerado"]}</p></div></header>')
     claro = "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--seg:#e9edf1"
     escuro = "--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051;--seg:#0b0f14"
     corpo = cabecalho + (f'\n<div class="resumo">{resumo}</div>' if resumo else "") + "\n" + _parte_ob(r, e)
@@ -1622,7 +1622,7 @@ if(typeof m==='boolean')document.documentElement.setAttribute('data-theme',m?'da
     return f"""<!doctype html><html lang="pt-BR"{attr_tema}><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Relatório de oportunidades e benefícios · GerencIA</title>{script_tema}<script src="hatema.js"></script>
+<title>Relatório · GerencIA</title>{script_tema}<script src="hatema.js"></script>
 <style>
 :root{{--a:{r['cor']};{claro};color-scheme:light}}
 :root[data-theme="dark"]{{{escuro};color-scheme:dark}}
@@ -1654,7 +1654,7 @@ def gerar_relatorio_ob_pdf(d, mostrar="tudo", insumos=None):
     """O mesmo relatório em PDF (A4 deitada, sempre claro): o cabeçalho dos relatórios, os números, cada seção numa
     tabela de quatro colunas (com a barra do que já foi usado ou do que já tem) e, no pé de cada página, a marca."""
     r = dados_relatorio_ob(d, mostrar, insumos=insumos)
-    doc = pdf.Documento("Relatório de oportunidades e benefícios · GerencIA", deitada=True)
+    doc = pdf.Documento("Relatório · GerencIA", deitada=True)
     TXT, MUT, LIN, LIN2 = PDF_TXT, PDF_MUT, PDF_LIN, PDF_LIN2
     COR = pdf.cor_rgb(r["cor"])
 
@@ -1667,7 +1667,7 @@ def gerar_relatorio_ob_pdf(d, mostrar="tudo", insumos=None):
     y = [0]
 
     def topo(continua=None):
-        doc.texto(M, 42, "Relatório de oportunidades e benefícios · GerencIA", 9, False, MUT)
+        doc.texto(M, 42, "Relatório · GerencIA", 9, False, MUT)
         y[0] = 68
         if continua:
             doc.texto(M, y[0], continua + " (continuação)", 11, True, MUT)
@@ -1687,7 +1687,7 @@ def gerar_relatorio_ob_pdf(d, mostrar="tudo", insumos=None):
             if s:
                 cabeca(s)
 
-    y[0] = _pdf_cartao(doc, M, W, COR, "Relatório de oportunidades e benefícios", f"{SUB_OB[r['mostrar']]}{r['contagem'] + ' · ' if r['contagem'] else ''}{r['gerado']}")
+    y[0] = _pdf_cartao(doc, M, W, COR, "Relatório", f"{SUB_OB[r['mostrar']]}{r['contagem'] + ' · ' if r['contagem'] else ''}{r['gerado']}")
     for i in range(0, len(r["resumo"]), 4):  # os números, até 4 por linha
         linha = r["resumo"][i:i + 4]
         larg = (W - 10 * 3) / 4
@@ -1862,7 +1862,7 @@ def gerar_relatorio_graficos(d, tema=None, parte=False, uso=None):
     e = html.escape
     resumo = "".join(quadro_resumo(n, v) for n, v in r["resumo"])
     cabecalho = (f'<header class="cab">{ICONE_SVG}<div><div class="app"><span class="wm">Gerenc<b>IA</b></span> · finanças</div>'
-                 f'<h1>Relatório de gráficos</h1><p>{e(r["contagem"])} · {r["gerado"]}</p></div></header>')
+                 f'<h1>Relatório</h1><p>{e(r["contagem"])} · {r["gerado"]}</p></div></header>')
     claro = "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--seg:#e9edf1"
     escuro = "--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051;--seg:#0b0f14"
     corpo = cabecalho + f'\n<div class="resumo">{resumo}</div>\n' + _parte_graficos(r, e)
@@ -1878,7 +1878,7 @@ if(typeof m==='boolean')document.documentElement.setAttribute('data-theme',m?'da
     return f"""<!doctype html><html lang="pt-BR"{attr_tema}><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Relatório de gráficos · GerencIA</title>{script_tema}<script src="hatema.js"></script>
+<title>Relatório · GerencIA</title>{script_tema}<script src="hatema.js"></script>
 <style>
 :root{{--a:{r['cor']};{claro};color-scheme:light}}
 :root[data-theme="dark"]{{{escuro};color-scheme:dark}}
@@ -1905,7 +1905,7 @@ main{{max-width:860px;margin:0 auto}}
 def gerar_relatorio_graficos_pdf(d, uso=None):
     """O mesmo relatório em PDF (A4 deitada, sempre claro): o cabeçalho, os números e os gráficos em duas colunas."""
     r = dados_relatorio_graficos(d, uso=uso)
-    doc = pdf.Documento("Relatório de gráficos · GerencIA", deitada=True)
+    doc = pdf.Documento("Relatório · GerencIA", deitada=True)
     TXT, MUT, LIN = PDF_TXT, PDF_MUT, PDF_LIN
     COR = pdf.cor_rgb(r["cor"])
 
@@ -1914,7 +1914,7 @@ def gerar_relatorio_graficos_pdf(d, uso=None):
 
     M, W, FIM = 36, doc.largura_pagina - 72, doc.altura_pagina - 62
     DIR, COLW, GAP = M + W, (W - 24) / 2, 24
-    y = [_pdf_cartao(doc, M, W, COR, "Relatório de gráficos", f"{r['contagem']} · {r['gerado']}")]
+    y = [_pdf_cartao(doc, M, W, COR, "Relatório", f"{r['contagem']} · {r['gerado']}")]
     larg = (W - 10 * (len(r["resumo"]) - 1)) / len(r["resumo"])
     for k, (n, v) in enumerate(r["resumo"]):
         x = M + k * (larg + 10)
@@ -2013,7 +2013,7 @@ def gerar_relatorio_graficos_pdf(d, uso=None):
         h = max(a for a, _ in par)
         if y[0] + h > FIM:
             doc.nova_pagina()
-            doc.texto(M, 42, "Relatório de gráficos · GerencIA", 9, False, MUT)
+            doc.texto(M, 42, "Relatório · GerencIA", 9, False, MUT)
             y[0] = 72
         for k, (_, desenhar) in enumerate(par):
             desenhar(M + k * (COLW + GAP), y[0] + 14)

@@ -2034,7 +2034,7 @@ class TestRelatorioNoTema(TelaMais):
             self.assertEqual(pg.locator("text=CDB Azul").count(), 0)
             self.assertEqual(pg.inner_text(".resumo"), "De terceiros\nR$ 1.218.500,00")
             # o cabeçalho dos relatórios dos apps: o ícone, o app, o título e a linha de baixo, sem nada cortado
-            self.assertEqual(pg.inner_text(".cab h1"), "Relatório de patrimônio")
+            self.assertEqual(pg.inner_text(".cab h1"), "Relatório")
             self.assertEqual(pg.inner_text(".cab .app"), "GerencIA · finanças")
             self.assertEqual(" ".join(pg.inner_text(".marca").split()), "CorrerIA Code DESENVOLVIMENTO DE SOFTWARES")
             self.assertEqual(pg.evaluate("document.querySelector('main').lastElementChild.className"), "marca", "a marca é a última coisa")

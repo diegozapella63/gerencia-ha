@@ -91,9 +91,9 @@ with sync_playwright() as p:
     pg.click('#nav [data-v="mais"]'); pg.wait_for_timeout(300)
     pg.click('#app .menu-row[data-v="relatorio"]')
     pg.click('#app .rel-abas [data-v="graficos"]')
-    pg.wait_for_function("() => (document.getElementById('rel-corpo')?.shadowRoot?.querySelector('.cab h1')?.textContent || '').includes('gráficos')")
+    pg.wait_for_function("() => (document.getElementById('rel-corpo')?.shadowRoot?.querySelector('main.relatorio')?.dataset.escolhas || '').includes('graficos')")  # 1.173.2: o título é igual nas abas
     pg.wait_for_timeout(300)
-    igual(pg.inner_text('#rel-corpo .cab h1'), 'Relatório de gráficos', 'o título no cabeçalho')
+    igual(pg.inner_text('#rel-corpo .cab h1'), 'Relatório', 'o título no cabeçalho (1.173.2: só Relatório)')
     titulos = [h.split('\n')[0].strip() for h in pg.locator('#rel-corpo h2 > span').all_inner_texts()]
     igual(titulos, ['Renda comprometida', 'O que mais subiu', 'Quanto sobrou', 'Cartões', 'Fluxo de caixa mensal', 'Saldo em caixa'], 'na ordem da tela')
     tem(pg.inner_text('#rel-corpo main'), 'Banco Lua · Beto: R$ 2.400 de R$ 3.000, passou de 70%', 'o mesmo texto da tela')
@@ -108,7 +108,7 @@ with sync_playwright() as p:
     corpo = open(caminho, 'rb').read()
     sim(corpo.startswith(b'%PDF-1.4'), 'é um PDF')
     t = ' | '.join(textos_pdf(corpo))
-    for x in ('Relatório de gráficos', 'Renda comprometida', 'O que mais subiu', 'Quanto sobrou', 'Cartões', 'Fluxo de caixa mensal', 'Saldo em caixa',
+    for x in ('Relatório', 'Renda comprometida', 'O que mais subiu', 'Quanto sobrou', 'Cartões', 'Fluxo de caixa mensal', 'Saldo em caixa',
               'O caixa fecha o mês positivo', 'Atenção'):
         tem(t, x, f'PDF: {x}')
     # no computador, no claro: duas colunas

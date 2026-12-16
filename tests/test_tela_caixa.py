@@ -1623,6 +1623,9 @@ class TestSelecionar(Caixa):
         self.clicar('[data-a="lsel-alterar"]')
         self.assertEqual(self.folha(), "Alterar 3 lançamentos")
         self.assertEqual(self.marcados('[data-a="lt-set"]'), ["Manter", "Manter"], "tudo começa em Manter")
+        # 1.173.2 (o dono: «nao temos algum padrão que todos os botões tem que ter icones?»): cada escolha com o ícone (as
+        # categorias, com a bolinha da cor)
+        self.assertEqual(self.js("[...document.querySelectorAll('.folha [data-a=\"lt-set\"]')].filter(b => !b.querySelector('svg, .bol')).map(b => b.textContent)"), [])
         self.assertEqual(self.conta('.folha [data-k="cat"][data-v="c-salario"]'), 0, "só as categorias de despesa")
         self.clicar('.folha [data-a="lt-set"][data-k="cat"][data-v="c-contas"]')
         self.clicar('.folha [data-a="lt-set"][data-k="sit"][data-v="pago"]')

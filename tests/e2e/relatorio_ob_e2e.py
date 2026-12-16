@@ -50,13 +50,13 @@ with sync_playwright() as p:
     pg.click('#app .menu-row[data-v="relatorio"]')
     pg.locator('#rel-corpo .cab h1').wait_for()
     pg.click('#app .rel-abas [data-v="ob"]')  # 1.145.0: uma aba do Relatório
-    pg.wait_for_function("() => document.getElementById('rel-corpo').shadowRoot.querySelector('.cab h1') && document.getElementById('rel-corpo').shadowRoot.querySelector('.cab h1').textContent.includes('oportunidades')")
+    pg.wait_for_function("() => (document.getElementById('rel-corpo')?.shadowRoot?.querySelector('main.relatorio')?.dataset.escolhas || '').includes('mostrar')")  # 1.173.2: o título é igual nas abas
     pg.wait_for_timeout(300)
     igual(pg.url, url0, 'uma tela do app: a página é a mesma')
     igual(pg.inner_text('#app .cab-linha h1').strip(), 'Relatório', 'o título da tela')
     igual(pg.locator('#app .uplink').inner_text().strip(), 'Mais', 'o ‹ Mais no alto')
     igual(pg.evaluate("getComputedStyle(document.getElementById('rel-corpo').shadowRoot.querySelector('.cab')).backgroundColor"), 'rgb(28, 28, 28)', 'no tema do app (escuro)')
-    igual(pg.inner_text('#rel-corpo .cab h1'), 'Relatório de oportunidades e benefícios', 'o título no cabeçalho')
+    igual(pg.inner_text('#rel-corpo .cab h1'), 'Relatório', 'o título no cabeçalho (1.173.2: só Relatório)')
     igual(pg.inner_text('#rel-corpo .cab .app'), 'GerencIA · finanças', 'o app')
     sim(re.search(r'2 benefícios · 1 programa de milhas · .*\d\d/\d\d/\d{4} às \d\d:\d\d$', pg.inner_text('#rel-corpo .cab p')), 'a contagem e quando', pg.inner_text('#rel-corpo .cab p'))
     igual(' '.join(pg.inner_text('#rel-corpo .marca').split()), 'CorrerIA Code DESENVOLVIMENTO DE SOFTWARES', 'no fim, a marca da CorrerIA Code')
@@ -86,7 +86,7 @@ with sync_playwright() as p:
     corpo = open(caminho, 'rb').read()
     sim(corpo.startswith(b'%PDF-1.4'), 'é um PDF')
     t = ' | '.join(textos_pdf(corpo))
-    for x in ('Relatório de oportunidades e benefícios', 'Só os benefícios · ', 'Sala VIP de teste', 'Voa Teste · Ana', 'DESENVOLVIMENTO DE SOFTWARES'):
+    for x in ('Relatório', 'Só os benefícios · ', 'Sala VIP de teste', 'Voa Teste · Ana', 'DESENVOLVIMENTO DE SOFTWARES'):
         tem(t, x, f'PDF: {x}')
     sem(t, 'Pós-fixado', 'PDF: só os benefícios')
     if shutil.which('pdftoppm'):
@@ -102,7 +102,7 @@ with sync_playwright() as p:
     pg3.click('#lado .side-link[data-v="relatorio"]')
     pg3.locator('#rel-corpo .cab h1').wait_for()
     pg3.click('#app .rel-abas [data-v="ob"]')
-    pg3.wait_for_function("() => (document.getElementById('rel-corpo')?.shadowRoot?.querySelector('.cab h1')?.textContent || '').includes('oportunidades')")
+    pg3.wait_for_function("() => (document.getElementById('rel-corpo')?.shadowRoot?.querySelector('main.relatorio')?.dataset.escolhas || '').includes('mostrar')")
     igual(pg3.inner_text('#lado .side-link[aria-current="page"]').strip(), 'Relatório', 'computador: o Relatório marcado na barra lateral')
     igual(pg3.locator('#app .uplink').is_visible(), False, 'computador: sem o ‹ Mais')
     pg3.click('#lado .side-link[data-v="mais"]'); pg3.wait_for_timeout(400)

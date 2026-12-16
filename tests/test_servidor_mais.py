@@ -683,7 +683,7 @@ class TestRelatorioFiltro(unittest.TestCase):
         só aqui); no pé, só quem faz o app."""
         h = S.gerar_relatorio(carteira(), "claro", "meus").decode()
         self.assertIn('<header class="cab"><svg class="ic"', h)
-        self.assertIn('<span class="wm">Gerenc<b>IA</b></span> · finanças</div><h1>Relatório de patrimônio</h1>', h)
+        self.assertIn('<span class="wm">Gerenc<b>IA</b></span> · finanças</div><h1>Relatório</h1>', h)  # 1.173.2: só Relatório
         self.assertRegex(h, r"<p>Só os seus · 3 investimentos em 2 bancos · \d\d/\d\d/\d{4} às \d\d:\d\d</p></div></header>")
         # 1.34.0: no fim, a marca da CorrerIA Code como no Mais › Sobre (a mesma do ResolvIA e do InventarIA)
         self.assertIn('<footer class="marca"><span class="raio" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 2L3 14L12 14L11 22L21 10L12 10Z"/></svg></span>'
@@ -894,7 +894,7 @@ class TestRelatorioPdf(unittest.TestCase):
     def test_cabecalho_como_o_dos_outros_apps(self):
         t = textos(S.gerar_relatorio_pdf(carteira()))
         self.assertEqual(t[:5], ["R", "$", "Gerenc", "IA", "· finanças"], "o ícone (R$) e o app")
-        self.assertEqual(t[5], "Relatório de patrimônio")
+        self.assertEqual(t[5], "Relatório")
         self.assertRegex(t[6], r"^5 investimentos em 2 bancos · \d{2}/\d{2}/\d{4} às \d{2}:\d{2}$")
 
     def test_resumo_secoes_e_por_banco(self):
@@ -970,7 +970,7 @@ class TestRelatorioPdf(unittest.TestCase):
         n = len(p)
         for k, pagina in enumerate(p, 1):
             self.assertEqual(pagina[-5:], ["Correr", "IA", " Code", "DESENVOLVIMENTO DE SOFTWARES", f"página {k} de {n}"])
-        self.assertEqual(p[1][:3], ["Relatório de patrimônio · GerencIA", "Seu dinheiro (continuação)", "INVESTIMENTO"])
+        self.assertEqual(p[1][:3], ["Relatório · GerencIA", "Seu dinheiro (continuação)", "INVESTIMENTO"])
         todos = [t for pg in p for t in pg]
         self.assertEqual(sum(1 for t in todos if t.startswith("CDB Azul ")), 60, "nenhum investimento perdido na troca de página")
         total = todos.index("Total")

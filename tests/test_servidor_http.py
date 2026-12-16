@@ -182,7 +182,7 @@ class TestHTTP(unittest.TestCase):
         st, cab, h = self.s.get("/relatorio-oportunidades?mostrar=beneficios&tema=escuro")
         self.assertEqual((st, cab["Content-Type"]), (200, "text/html; charset=utf-8"))
         self.assertIn(b'data-theme="dark"', h)
-        self.assertIn("Relatório de oportunidades e benefícios".encode(), h)
+        self.assertIn("<h1>Relatório</h1>".encode(), h)  # 1.173.2: só Relatório
         self.assertIn(b"class=on aria-current=page>Benef", h)
         self.assertTrue(self.s.get("/relatorio-oportunidades?parte=1")[2].startswith(b"<style>:host"))
         self.assertEqual(self.s.get("/relatorio-oportunidades.html")[0], 200)

@@ -408,7 +408,8 @@ class TestRelatorio(unittest.TestCase):
         uso = {"meses": {"2026-11": {"k-lua": {"pct": 72.0}}, "2026-12": {"k-lua": {"pct": 76.7}}}}
         h = S.gerar_relatorio_graficos(S.ler(), "escuro", uso=uso).decode()
         self.assertIn('data-theme="dark"', h)
-        for t in ("Relatório de gráficos", "Renda comprometida", "O que mais subiu", "Quanto sobrou", "Horas × previsão", "Cartões",
+        self.assertNotIn("Relatório de gráficos", h, "1.173.2: o título é só Relatório")
+        for t in ("<h1>Relatório</h1>", "<title>Relatório · GerencIA</title>", "Renda comprometida", "O que mais subiu", "Quanto sobrou", "Horas × previsão", "Cartões",
                   "Fluxo de caixa mensal", "Saldo em caixa", "Evolução do patrimônio", 'class="sin ruim"', "Baixar PDF"):
             self.assertIn(t, h)
         pos = [h.index(f"</span>{t}</span>") for t in ("Fluxo de caixa mensal", "Saldo em caixa", "Evolução do patrimônio")]
@@ -424,7 +425,8 @@ class TestRelatorio(unittest.TestCase):
         self.assertIn('<main class="relatorio" ', S.gerar_relatorio_graficos(S.ler(), None, parte=True).decode())
         b = S.gerar_relatorio_graficos_pdf(S.ler(), uso)
         tx = [t for pg in ler_pdf(b) for t in pg]
-        for t in ("Relatório de gráficos", "Renda comprometida", "O que mais subiu", "Quanto sobrou", "Cartões", "Fluxo de caixa mensal",
+        self.assertNotIn("Relatório de gráficos", tx)
+        for t in ("Relatório", "Renda comprometida", "O que mais subiu", "Quanto sobrou", "Cartões", "Fluxo de caixa mensal",
                   "Saldo em caixa", "Evolução do patrimônio", evo["texto"], "Atenção"):
             self.assertIn(t, tx)
         r = S.dados_relatorio_graficos(S.ler())

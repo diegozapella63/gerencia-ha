@@ -106,7 +106,7 @@ class Relatorio(unittest.TestCase):
         self.assertTrue(parte.startswith("<style>:host{display:block;--a:"))
         self.assertIn("--bg:var(--ha-bg-dark", parte)
         self.assertNotRegex(parte, r"<html|<body|class=\"filtro\"|Voltar|@font-face|<script")
-        for pedaco in ('<header class="cab">', "Relatório de patrimônio", '<div class="resumo">', '<footer class="marca">'):
+        for pedaco in ('<header class="cab">', "<h1>Relatório</h1>", '<div class="resumo">', '<footer class="marca">'):
             self.assertIn(pedaco, parte)
         m = re.search(r'<main class="relatorio" data-escolhas="([^"]*)">', parte)
         esc = json.loads(m.group(1).replace("&quot;", '"').replace("&#x27;", "'").replace("&amp;", "&"))
