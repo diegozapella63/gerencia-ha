@@ -10,6 +10,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
 from _confere import igual, tem, sim, estado, ir_mais
 
+def foto(pg, sel, caminho):
+    """A captura de um cartão; redesenhado na hora (o render depois de salvar), tenta de novo: é só a imagem, não confere nada."""
+    for _ in range(3):
+        try:
+            pg.locator(sel).screenshot(path=caminho)
+            return
+        except Exception:
+            pg.wait_for_timeout(400)
+
 SP = sys.argv[1]
 B = "http://localhost:8099/"
 erros = []
@@ -97,12 +106,12 @@ with sync_playwright() as p:
           [("Sala VIP", "conta:k-ana", "contagem", 6, None, "ano"), ("Créditos de uso", "conta:k-ana", "saldo", 100, "USD", "mes"),
            ("Seguro viagem", "conta:k-ana", "vantagem", None, None, "nunca")], "os três cadastrados no servidor, ligados ao cartão")
     igual(pg.locator(".mais-painel .ben-grupo .ben-row").count(), 3, "a lista com os três (1.161.0: os do cartão, no Benefícios de Cartões)")
-    pg.locator(".mais-painel").screenshot(path=f"{SP}/shots/ben-lista-escuro.png")
+    foto(pg, ".mais-painel", f"{SP}/shots/ben-lista-escuro.png")
     mt = estado(pg)["metas"]
     igual([(x["tipo"], x["origem"], x["valor"], x["ganha"]) for x in mt], [("investido", "conta:k-ana", 50000, "Sem anuidade")], "a oportunidade, no servidor")
     igual(pg.evaluate("[...document.querySelectorAll('#metas .ben-row')].map(r => r.innerText.replace(/\\s+/g, ' ').trim())"),
           ["Sem anuidade Banco Coral · Ana · Black · com R$ 50 mil investidos faltam R$ 50 mil tem R$ 0"], "Oportunidades: quanto falta")
-    pg.locator("#metas").screenshot(path=f"{SP}/shots/ben-oportunidades-escuro.png")
+    foto(pg, "#metas", f"{SP}/shots/ben-oportunidades-escuro.png")
     novo("meta-nova")
     pg.wait_for_selector('#folhas .imp-campo')
     igual(pg.evaluate("document.querySelector('#folhas .folha-corpo > .campo').matches('.imp-campo')"), True, "a Nova oportunidade com a leitura no alto")
@@ -124,8 +133,8 @@ with sync_playwright() as p:
         sim(largura[0] <= largura[1], f"{nome}: nada passa da largura", largura)
         corta = pg.evaluate("[...document.querySelectorAll('.mais-painel .btn')].filter(b => b.getClientRects().length && b.scrollWidth > b.clientWidth + 1).map(b => b.textContent.trim())")
         igual(corta, [], f"{nome}: os botões sem cortar")
-        pg.locator("#beneficios").screenshot(path=f"{SP}/shots/ben-lista-{nome}.png")
-        pg.locator("#metas").screenshot(path=f"{SP}/shots/ben-oportunidades-{nome}.png")
+        foto(pg, "#beneficios", f"{SP}/shots/ben-lista-{nome}.png")
+        foto(pg, "#metas", f"{SP}/shots/ben-oportunidades-{nome}.png")
         pg.click('[data-a="novo"]:visible')
         pg.screenshot(path=f"{SP}/shots/ben-adicionar-{nome}.png")
         pg.click('#folhas [data-a="ben-novo"]')
