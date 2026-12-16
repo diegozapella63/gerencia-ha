@@ -87,7 +87,10 @@ class TestSensores(unittest.TestCase):
         Trocar(self, TOKEN="token-teste", HA_API=self.ha.url, IA_MOCK=False)
         antes = dict(S._sensores)
         self.addCleanup(lambda: S._sensores.update(antes))
-        S._sensores.update(ligado=None, faturas=set())
+        S._sensores.update(ligado=None, faturas=set(), pub=set(), visto=0.0)  # 1.175.0: sem os mandados de um teste de antes
+        uso = dict(S._uso_sensor)
+        self.addCleanup(lambda: (S._uso_sensor.clear(), S._uso_sensor.update(uso)))
+        S._uso_sensor.pop("apagado", None)
 
     def enviados(self, metodo):
         return {p[1].split("/states/")[1]: json.loads(p[3] or b"{}") for p in self.ha.pedidos if p[0] == metodo and "/states/" in p[1]}
@@ -186,6 +189,117 @@ class TestSensores(unittest.TestCase):
         d["ajustes"]["sensores"] = True
         S.publicar_sensores(d)
         self.assertEqual(len([p for p in self.ha.pedidos if p[0] == "POST"]), 1)
+
+    # 1.175.0 (a revisão _revisao/sensores.md; o dono: «pode seguir em todas sim»)
+    def test_fim_do_mes_e_renda_comprometida(self):
+        """SE-GE1 e SE-GE2: os mesmos números do saldo_previsto_mes e do renda_comprometida_pct do indicadores."""
+        hoje = date.today()
+        d = dados(lancamentos=[{"id": "r", "tipo": "receita", "descricao": "Salário", "valor": 1000, "data": hoje.isoformat(), "pago": True},
+                               {"id": "a", "tipo": "despesa", "descricao": "Aluguel", "valor": 1600, "data": hoje.isoformat(), "pago": False}])
+        d["ajustes"]["sensores"] = True
+        S.publicar_sensores(d)
+        s = self.enviados("POST")
+        f, a = s["sensor.gerencia_saldo_previsto_mes"], s["sensor.gerencia_saldo_previsto_mes"]["attributes"]
+        ind = {x["id"]: x for x in S.graficos.indicadores(d, hoje)["itens"]}
+        self.assertEqual(f["state"], ind["saldo_previsto_mes"]["valor"])
+        self.assertLess(f["state"], 0)
+        self.assertEqual((a["negativo_em"], a["entra"], a["sai"], a["mes"]), (hoje.isoformat(), 1000, 1600, S.calc.comp_ym(d, hoje)))
+        self.assertEqual((a["friendly_name"], a["unit_of_measurement"], a["device_class"], a["icon"]), ("GerencIA: fim do mês", "BRL", "monetary", "mdi:cash-minus"))
+        self.assertNotIn("state_class", a, "não é um total que só cresce")
+        r = s["sensor.gerencia_renda_comprometida"]
+        self.assertEqual(r["state"], 0, "renda sem fixos: nada comprometido")
+        self.assertEqual(S.sensores_do_mes(dados(), hoje)["sensor.gerencia_renda_comprometida"]["state"], "unknown", "sem movimento: sem a porcentagem")
+        self.assertEqual((r["attributes"]["unit_of_measurement"], r["attributes"]["state_class"], r["attributes"]["friendly_name"]),
+                         ("%", "measurement", "GerencIA: renda comprometida"))
+        # o caixa positivo: sem o negativo_em
+        d["lancamentos"][1]["valor"] = 100
+        a = S.sensores_do_mes(d, hoje)["sensor.gerencia_saldo_previsto_mes"]["attributes"]
+        self.assertEqual((a["negativo_em"], a["icon"]), (None, "mdi:cash-plus"))
+
+    def test_renda_comprometida_com_fixos(self):
+        hoje = date.today()
+        ini = (hoje.replace(day=1) - timedelta(days=62)).isoformat()[:7]
+        d = dados(recorrencias=[{"id": "f1", "tipo": "receita", "descricao": "Salário", "valor": 5000, "dia": 1, "inicio": ini, "freq": "mensal"},
+                                {"id": "f2", "tipo": "despesa", "descricao": "Aluguel", "valor": 2000, "dia": 1, "inicio": ini, "freq": "mensal"}])
+        r = S.sensores_do_mes(d, hoje)["sensor.gerencia_renda_comprometida"]
+        g = S.graficos.dados(d, hoje)["renda"]
+        self.assertEqual(r["state"], 40.0, "2.000 de 5.000")
+        self.assertEqual((r["state"], r["attributes"]["sinal"], r["attributes"]["detalhe"]), (g["pct"], g["sinal"], S.graficos.texto_renda(g) or None))
+
+    def test_last_reset_no_comeco_do_mes(self):
+        """SE-GE3: o que entrou e o que saiu no mês levam o começo do mês do caixa no last_reset."""
+        d = dados()
+        d["ajustes"]["sensores"] = True
+        S.publicar_sensores(d)
+        s = self.enviados("POST")
+        ini = S.calc.caixa(d)["inicio"]
+        for ent in ("sensor.gerencia_entradas_mes", "sensor.gerencia_saidas_mes"):
+            lr = s[ent]["attributes"]["last_reset"]
+            self.assertTrue(lr.startswith(ini + "T00:00:00"), lr)
+            self.assertEqual(s[ent]["attributes"]["state_class"], "total")
+        self.assertNotIn("last_reset", s["sensor.gerencia_saldo_caixa"]["attributes"])
+
+    def test_nomes_com_dois_pontos(self):
+        """SE-VA3: «GerencIA: nome», como nos outros apps."""
+        d = dados(bancos=[{"id": "b", "nome": "Banco Azul", "contas": [{"id": "c1", "pessoa": "Ana", "cartao": True, "fechamento": 5, "vencimento": 10}]}])
+        d["ajustes"]["sensores"] = True
+        S.publicar_sensores(d)
+        nomes = {e: c["attributes"]["friendly_name"] for e, c in self.enviados("POST").items()}
+        self.assertTrue(all(n.startswith("GerencIA: ") for n in nomes.values()), nomes)
+        self.assertEqual(nomes["sensor.gerencia_patrimonio"], "GerencIA: patrimônio")
+
+    def test_volta_depois_do_home_assistant_reiniciar(self):
+        """SE-VA2: a cada 5 minutos, um GET do primeiro mandado; o 404 manda todos de novo na hora."""
+        d = dados()
+        d["ajustes"]["sensores"] = True
+        Trocar(self, ler=lambda: d, publicar_uso_sensor=lambda: None)
+        S._sensores["visto"] = 0.0
+        self.assertFalse(S.rodada_sensores(agora=1000.0), "nada mandado: nem pergunta")
+        self.assertEqual(self.ha.pedidos, [])
+        S.publicar_sensores(d)
+        self.assertEqual(S.sensores_mandados()[0], "binary_sensor.gerencia_conta_vencida")
+        self.ha.pedidos.clear()
+        self.assertFalse(S.rodada_sensores(agora=1100.0), "antes dos 5 minutos")
+        self.assertEqual(self.ha.pedidos, [])
+        self.assertFalse(S.rodada_sensores(agora=1400.0), "está lá: nada")
+        self.assertEqual([p[:2] for p in self.ha.pedidos], [("GET", "/states/binary_sensor.gerencia_conta_vencida")])
+        self.ha.rotas = _Tudo(404)  # o Home Assistant reiniciou
+        mandou = []
+        Trocar(self, publicar_sensores_async=mandou.append)
+        self.assertTrue(S.rodada_sensores(agora=1800.0))
+        self.assertEqual(mandou, [d])
+        d["ajustes"]["sensores"] = False
+        self.assertFalse(S.rodada_sensores(agora=2200.0), "desligados entre uma volta e outra: não manda")
+        Trocar(self, HA_API=f"http://127.0.0.1:{porta_fechada()}")
+        d["ajustes"]["sensores"] = True
+        self.assertFalse(S.rodada_sensores(agora=2600.0), "fora do ar: a volta seguinte vê")
+        Trocar(self, TOKEN=None)
+        self.assertFalse(S.rodada_sensores(agora=9000.0))
+
+    def test_desligar_esquece_os_mandados(self):
+        d = dados()
+        d["ajustes"]["sensores"] = True
+        S.publicar_sensores(d)
+        self.assertIn("sensor.gerencia_saldo_previsto_mes", S.sensores_mandados())
+        d["ajustes"]["sensores"] = False
+        S.publicar_sensores(d)
+        self.assertEqual(S.sensores_mandados(), [])
+        self.assertIn("sensor.gerencia_renda_comprometida", self.enviados("DELETE"))
+
+    def test_o_laco_chama_a_rodada_e_segue_com_erro(self):
+        voltas = []
+
+        def rodada():
+            voltas.append(1)
+            if len(voltas) == 1:
+                raise RuntimeError("falhou")
+            raise SystemExit  # para o laço no teste
+        Trocar(self, rodada_sensores=rodada)
+        with mock.patch.object(S.time, "sleep"), mock.patch.object(S, "log") as log:
+            with self.assertRaises(SystemExit):
+                S.laco_sensores()
+        self.assertEqual(len(voltas), 2)
+        log.assert_called_once()
 
 
 class _Tudo:

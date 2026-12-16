@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.175.0
+
+- **Sensores no Home Assistant**: dois novos, para painéis e automações. O `sensor.gerencia_saldo_previsto_mes` diz quanto sobra ou falta no fim do mês e o dia em que o caixa fica negativo: dá para receber o aviso «O caixa fica negativo em 20/12». O `sensor.gerencia_renda_comprometida` mostra a parte da renda que vai em fixos, parcelas e assinaturas, para um medidor no painel.
+- Os sensores do que entrou e do que saiu no mês avisam o Home Assistant quando o mês vira. O gráfico de estatística não mostra mais a virada como um valor negativo.
+- Os sensores aparecem no Home Assistant como «GerencIA: patrimônio», com os dois-pontos, como nos outros apps.
+- Depois de o Home Assistant reiniciar, os sensores voltam em até 5 minutos. Antes, demoravam até 15.
+
 ## 1.174.0
 
 - **Benefícios** mais limpos: os cartões não têm mais o **Novo benefício** (fica no **Adicionar** do alto). O **Benefícios de cartões** só mostra os cartões que têm benefício.

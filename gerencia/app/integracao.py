@@ -459,7 +459,7 @@ def sensores_contas(d, hoje=None):
     em7 = [c for c in proximas if date.fromisoformat(c["vencimento"]) <= hoje + timedelta(days=7)]
     out["sensor.gerencia_proxima_conta"] = (
         p["valor"] if p else "unknown",
-        {"friendly_name": "GerencIA Próxima conta", "icon": "mdi:calendar-alert", "unit_of_measurement": "BRL",
+        {"friendly_name": "GerencIA: próxima conta", "icon": "mdi:calendar-alert", "unit_of_measurement": "BRL",
          "device_class": "monetary", "descricao": p["descricao"] if p else None, "vencimento": p["vencimento"] if p else None,
          "dias": (date.fromisoformat(p["vencimento"]) - hoje).days if p else None, "tipo": p["tipo"] if p else None,
          "conta": (p["conta"] or None) if p else None, "categoria": (p["categoria"] or None) if p else None,
@@ -467,7 +467,7 @@ def sensores_contas(d, hoje=None):
          "a_pagar_7_dias": round(sum(c["valor"] for c in em7), 2), "proximas": [_curta(c) for c in em30[:10]]})
     out["binary_sensor.gerencia_conta_vencida"] = (
         "on" if vencidas else "off",
-        {"friendly_name": "GerencIA Conta vencida", "device_class": "problem", "icon": "mdi:cash-remove" if vencidas else "mdi:cash-check",
+        {"friendly_name": "GerencIA: conta vencida", "device_class": "problem", "icon": "mdi:cash-remove" if vencidas else "mdi:cash-check",
          "quantidade": len(vencidas), "total": round(sum(c["valor"] for c in vencidas), 2), "contas": [_curta(c) for c in vencidas[:10]]})
     # os cartões: a fatura aberta e a fechada que falta pagar, de todas as faturas que o caixa já tem
     mapa = calc.mapa_contas(d)
@@ -487,7 +487,7 @@ def sensores_contas(d, hoje=None):
         usado = max(0.0, round(sum((-1 if l.get("tipo") == "receita" else 1) * calc.num(l.get("valor")) for l in d.get("lancamentos", [])
                                    if l.get("conta") == cid and l.get("cartao") and not l.get("pago") and not l.get("pulado")
                                    and not l.get("ajuste")), 2))
-        attrs = {"friendly_name": f"GerencIA Fatura {calc.nome_conta(c)}", "icon": "mdi:credit-card-outline", "unit_of_measurement": "BRL",
+        attrs = {"friendly_name": f"GerencIA: fatura {calc.nome_conta(c)}", "icon": "mdi:credit-card-outline", "unit_of_measurement": "BRL",
                  "device_class": "monetary", "cartao": calc.nome_conta(c), "fecha": fecha.isoformat(), "vence": venc.isoformat(),
                  "dias_para_fechar": (fecha - hoje).days,
                  "fechada": {"valor": fechada["valor"], "vence": fechada["vencimento"]} if fechada else None}

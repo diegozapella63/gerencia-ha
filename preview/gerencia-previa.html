@@ -3723,7 +3723,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.174.0';
+const VERSAO = '1.175.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -12068,6 +12068,8 @@ function maisIntegracoes() {
     ['sensor.gerencia_saldo_caixa', 'o saldo em caixa'],
     ['sensor.gerencia_entradas_mes', 'o que entrou no mês'],
     ['sensor.gerencia_saidas_mes', 'o que saiu no mês'],
+    ['sensor.gerencia_saldo_previsto_mes', 'quanto sobra ou falta no fim do mês e quando o caixa fica negativo'],
+    ['sensor.gerencia_renda_comprometida', 'a parte da renda que vai em fixos, parcelas e assinaturas'],
     ['sensor.gerencia_proxima_conta', 'a próxima conta a pagar, com as dos 30 dias'],
     ['binary_sensor.gerencia_conta_vencida', 'ligado com uma conta vencida'],
     ...sensoresFatura(),

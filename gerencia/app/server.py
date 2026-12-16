@@ -52,7 +52,7 @@ import cambio  # noqa: E402
 import energia  # noqa: E402
 import central_ia  # noqa: E402
 
-VERSAO = "1.174.0"
+VERSAO = "1.175.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -533,10 +533,13 @@ def atualizar_indices():
 SENSORES = ("sensor.gerencia_patrimonio", "sensor.gerencia_meu", "sensor.gerencia_terceiros",
             "sensor.gerencia_rendimento_mensal", "sensor.gerencia_saldo_caixa", "sensor.gerencia_entradas_mes",
             "sensor.gerencia_saidas_mes", "sensor.gerencia_ia_hoje", "sensor.gerencia_bens",
-            "sensor.gerencia_proxima_conta", "binary_sensor.gerencia_conta_vencida")
+            "sensor.gerencia_proxima_conta", "binary_sensor.gerencia_conta_vencida",
+            "sensor.gerencia_saldo_previsto_mes", "sensor.gerencia_renda_comprometida")
 # o último estado visto (desligar apaga os sensores uma vez), os sensores das faturas já criados (um por cartão) e a vez da
-# última publicação (cada salvar publica numa thread; uma de dados mais velhos que chega depois não publica por cima)
-_sensores = {"ligado": None, "faturas": set(), "vez": 0, "publicada": 0}
+# última publicação (cada salvar publica numa thread; uma de dados mais velhos que chega depois não publica por cima).
+# 1.175.0 (sensores.md, SE-VA2): pub, os mandados na última publicação; visto, a última conferida de que estão lá
+_sensores = {"ligado": None, "faturas": set(), "vez": 0, "publicada": 0, "pub": set(), "visto": 0.0}
+SENSORES_CONFERIR = 300  # a cada 5 minutos, um GET do primeiro mandado: o Home Assistant que reiniciou esquece todos
 _sensores_trava = threading.Lock()
 
 
@@ -561,7 +564,7 @@ def remover_sensores(d=None):
         faturas |= {e for e in integracao.sensores_contas(d) if e.startswith("sensor.gerencia_fatura_")} if d else set()
     except Exception:  # noqa: BLE001
         pass
-    _sensores["faturas"] = set()
+    _sensores["faturas"], _sensores["pub"] = set(), set()
     for ent in sorted(faturas) + list(SENSORES):
         _apagar_sensor(ent)
 
@@ -579,28 +582,34 @@ def publicar_sensores(d):
     base = {"unit_of_measurement": "BRL", "device_class": "monetary", "state_class": "total"}
     sensores = {
         # o patrimônio é só o seu: o dinheiro de terceiros fica de fora (em de_terceiros e com_terceiros)
-        "sensor.gerencia_patrimonio": (t["meu"], "GerencIA Patrimônio", "mdi:cash-multiple",
+        "sensor.gerencia_patrimonio": (t["meu"], "GerencIA: patrimônio", "mdi:cash-multiple",
                                        {"seu": t["meu"], "de_terceiros": t["terceiros"], "com_terceiros": t["total"],
                                         "investimentos": t["quantidade"]}),
-        "sensor.gerencia_meu": (t["meu"], "GerencIA Seu dinheiro", "mdi:account-cash", {}),
-        "sensor.gerencia_terceiros": (t["terceiros"], "GerencIA De terceiros", "mdi:account-group",
+        "sensor.gerencia_meu": (t["meu"], "GerencIA: seu dinheiro", "mdi:account-cash", {}),
+        "sensor.gerencia_terceiros": (t["terceiros"], "GerencIA: de terceiros", "mdi:account-group",
                                       {"por_pessoa": t["pessoas"]}),
-        "sensor.gerencia_rendimento_mensal": (t["rende_mes"], "GerencIA Rende por mês", "mdi:chart-line", {}),
+        "sensor.gerencia_rendimento_mensal": (t["rende_mes"], "GerencIA: rende por mês", "mdi:chart-line", {}),
     }
     cx = calc.caixa(d)
     sensores.update({
-        "sensor.gerencia_saldo_caixa": (cx["saldo"], "GerencIA Saldo em caixa", "mdi:wallet", {}),
-        "sensor.gerencia_entradas_mes": (cx["entrou_mes"], "GerencIA Entrou no mês", "mdi:arrow-down-bold-circle",
+        "sensor.gerencia_saldo_caixa": (cx["saldo"], "GerencIA: saldo em caixa", "mdi:wallet", {}),
+        "sensor.gerencia_entradas_mes": (cx["entrou_mes"], "GerencIA: entrou no mês", "mdi:arrow-down-bold-circle",
                                          {"a_receber": cx["a_receber_mes"]}),
-        "sensor.gerencia_saidas_mes": (cx["saiu_mes"], "GerencIA Saiu no mês", "mdi:arrow-up-bold-circle",
+        "sensor.gerencia_saidas_mes": (cx["saiu_mes"], "GerencIA: saiu no mês", "mdi:arrow-up-bold-circle",
                                        {"a_pagar": cx["a_pagar_mes"], "atrasado": cx["atrasado"]}),
     })
     b = bens_estado(d)
     if b.get("ok"):
-        sensores["sensor.gerencia_bens"] = (b["hoje"], "GerencIA Bens da casa", "mdi:sofa", {"registrado": b["registrado"], "perde_por_ano": b["perde_ano"], "itens": b["n"]})
+        sensores["sensor.gerencia_bens"] = (b["hoje"], "GerencIA: bens da casa", "mdi:sofa", {"registrado": b["registrado"], "perde_por_ano": b["perde_ano"], "itens": b["n"]})
         sensores["sensor.gerencia_patrimonio"][3]["com_bens"] = round(t["meu"] + b["hoje"], 2)
     corpos = {ent: {"state": valor, "attributes": {**base, "friendly_name": nome, "icon": icone, **extra}}
               for ent, (valor, nome, icone, extra) in sensores.items()}
+    # 1.175.0 (sensores.md, SE-GE3): o que entrou e o que saiu zeram no começo do mês do caixa; o last_reset diz isso ao
+    # Home Assistant, e o gráfico de estatística não mostra o dia da virada negativo
+    zera = datetime.fromisoformat(cx["inicio"]).astimezone().isoformat()
+    for ent in ("sensor.gerencia_entradas_mes", "sensor.gerencia_saidas_mes"):
+        corpos[ent]["attributes"]["last_reset"] = zera
+    corpos.update(sensores_do_mes(d))
     # 1.60.0: a próxima conta, a conta vencida e a fatura de cada cartão (sem state_class: não é um total que só cresce)
     contas = integracao.sensores_contas(d)
     corpos.update({ent: {"state": valor, "attributes": attrs} for ent, (valor, attrs) in contas.items()})
@@ -617,8 +626,80 @@ def publicar_sensores(d):
         except Exception as e:  # noqa: BLE001
             log("Sensor", ent, "não publicado:", e)
             return
+    _sensores["pub"] = set(corpos)
     if antes is not True:
         publicar_uso_sensor()
+
+
+def sensores_do_mes(d, hoje=None):
+    """1.175.0 (a revisão _revisao/sensores.md; o dono: «pode seguir em todas sim»). SE-GE1, o
+    sensor.gerencia_saldo_previsto_mes: quanto sobra ou falta no fim do mês do caixa (o calc.fim_do_mes, o mesmo do cartão
+    Fim do mês do Agora e do saldo_previsto_mes do indicadores), em BRL sem state_class (não é um total), com negativo_em (o
+    primeiro dia de caixa negativo, do graficos.caixa_do_mes, ou vazio), mes, entra, sai e dia_a_dia. SE-GE2, o
+    sensor.gerencia_renda_comprometida: a parte da renda do mês que vai em fixos, parcelas e assinaturas (a Renda
+    comprometida dos Gráficos e o renda_comprometida_pct do indicadores), em %, com detalhe e sinal; sem renda, unknown."""
+    hoje = hoje or date.today()
+    f = calc.fim_do_mes(d, hoje)
+    neg = graficos.caixa_do_mes(d, hoje)["negativo_em"]
+    res = f["resultado"]
+    r = graficos.dados(d, hoje)["renda"]
+    return {
+        "sensor.gerencia_saldo_previsto_mes": {"state": res, "attributes": {
+            "friendly_name": "GerencIA: fim do mês", "icon": "mdi:cash-minus" if res < 0 or neg else "mdi:cash-plus",
+            "unit_of_measurement": "BRL", "device_class": "monetary",
+            "negativo_em": neg, "mes": f["mes"], "entra": f["entra"], "sai": f["sai"], "dia_a_dia": f["dia_a_dia"]}},
+        "sensor.gerencia_renda_comprometida": {"state": r["pct"] if r["pct"] is not None else "unknown", "attributes": {
+            "friendly_name": "GerencIA: renda comprometida", "icon": "mdi:chart-donut",
+            "unit_of_measurement": "%", "state_class": "measurement",
+            "detalhe": graficos.texto_renda(r) or None, "sinal": r["sinal"]}},
+    }
+
+
+def sensores_mandados():
+    """Os sensores que o app mandou e que o Home Assistant deve ter agora, em ordem alfabética (o da IA, com ela ligada)."""
+    return sorted(set(_sensores["pub"]) | ({USO_SENSOR} if _uso_sensor.get("apagado") is False and _sensores["pub"] else set()))
+
+
+def sumiu_do_home_assistant(ent):
+    """O Home Assistant respondeu 404 ao GET do sensor (fora do ar ou outro erro: não dá para saber; a volta seguinte vê)."""
+    req = urllib.request.Request(f"{HA_API}/states/{ent}", headers={"Authorization": f"Bearer {TOKEN}"})
+    try:
+        urllib.request.urlopen(req, timeout=10).read()
+    except urllib.error.HTTPError as e:
+        e.close()
+        return e.code == 404
+    except Exception:  # noqa: BLE001
+        return False
+    return False
+
+
+def rodada_sensores(agora=None):
+    """1.175.0 (sensores.md, SE-VA2, como o rodada_sensores do CorrerIA 1.138.0): o Home Assistant que reinicia esquece os
+    sensores mandados pela API, e a rotina só manda de novo em até 15 minutos. A cada SENSORES_CONFERIR, o primeiro dos
+    mandados sumido (404) manda todos de novo na hora. Devolve se mandou."""
+    agora = time.time() if agora is None else agora
+    if not TOKEN or agora - _sensores["visto"] < SENSORES_CONFERIR:
+        return False
+    _sensores["visto"] = agora
+    pub = sensores_mandados()
+    if not pub or not sumiu_do_home_assistant(pub[0]):
+        return False
+    d = ler()
+    if not sensores_ligados(d):
+        return False
+    publicar_sensores_async(d)
+    publicar_uso_sensor()
+    return True
+
+
+def laco_sensores():
+    """Uma volta por minuto: o rodada_sensores (a conferida mesmo é a cada 5 minutos)."""
+    while True:
+        time.sleep(60)
+        try:
+            rodada_sensores()
+        except Exception as e:  # noqa: BLE001
+            log("Sensores:", e)
 
 
 def _publicar_na_vez(d, vez):
@@ -6981,6 +7062,7 @@ def main():
     publicar_integracao()
     publicar_correria()
     threading.Thread(target=rotina, daemon=True).start()
+    threading.Thread(target=laco_sensores, daemon=True).start()  # 1.175.0: os sensores de volta depois que o Home Assistant reinicia
     threading.Thread(target=rotina_oport, daemon=True).start()  # oportunidades: o aviso no horário escolhido
     threading.Thread(target=brasilapi_atualizar, daemon=True).start()  # 1.165.0: os feriados e os bancos logo ao abrir
     # as faturas do e-mail que ficaram esperando a senha e que uma senha já cadastrada abre (antes da 1.40.1, guardar a

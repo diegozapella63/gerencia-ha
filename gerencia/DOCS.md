@@ -371,13 +371,15 @@ Com **Criar sensores** ligado (em Mais › Configurações › Integrações ›
 - `sensor.gerencia_saldo_caixa`
 - `sensor.gerencia_entradas_mes` (atributo `a_receber`)
 - `sensor.gerencia_saidas_mes` (atributos `a_pagar` e `atrasado`)
+- `sensor.gerencia_saldo_previsto_mes` (1.175.0): quanto sobra (positivo) ou falta (negativo) no fim do mês do caixa, o mesmo do **Fim do mês** da Agora, com `negativo_em` (o primeiro dia em que o caixa fica negativo, ou vazio), `mes`, `entra`, `sai` e `dia_a_dia` (o gasto do dia a dia que ainda deve vir)
+- `sensor.gerencia_renda_comprometida` (1.175.0): a parte da renda do mês que vai em fixos, parcelas e assinaturas, em %, a mesma da **Renda comprometida** dos Gráficos, com `detalhe` e `sinal` (`ruim` quando passa de 70% ou sobe 3 meses seguidos); sem movimento no mês, fica desconhecido
 - `sensor.gerencia_ia_hoje` (com a IA ligada; desligar a IA tira o sensor do Home Assistant): pedidos à IA de hoje, com erros, recusados pelo limite, tokens estimados, por tipo, últimos 7 dias e mês
 - `sensor.gerencia_bens` (com o InventarIA): os bens da casa, já com a perda de valor (atributos `registrado`, `perde_por_ano` e `itens`)
 - `sensor.gerencia_proxima_conta`: o valor da próxima conta a pagar (hoje ou depois), com `descricao`, `vencimento`, `dias` (quantos faltam), `tipo` (conta, fixo ou fatura), `conta`, `categoria`, `vence_hoje` (quantas), `a_pagar_7_dias` e `proximas` (as dos próximos 30 dias); sem nada a pagar, fica desconhecido
 - `binary_sensor.gerencia_conta_vencida`: ligado com alguma conta vencida e não paga (dos últimos 2 meses), com `quantidade`, `total` e `contas`
 - `sensor.gerencia_fatura_<cartão>` (um por cartão de crédito, pelo nome do banco e da pessoa: `sensor.gerencia_fatura_banco_azul_ana`): a fatura aberta, a que pega uma compra de hoje, com `fecha`, `vence`, `dias_para_fechar`, `fechada` (a que já fechou e falta pagar: `valor` e `vence`) e, com o limite preenchido em Mais › Bancos, `limite`, `usado` (as compras ainda não pagas), `disponivel` e `uso_limite` (%)
 
-Eles são atualizados a cada alteração e a cada 15 minutos. Depois de reiniciar o Home Assistant, voltam em até 15 minutos.
+Eles são atualizados a cada alteração e a cada 15 minutos. Quando o Home Assistant reinicia, ele esquece os sensores: o app confere a cada 5 minutos e, se sumiram, manda todos de novo na hora. O `entradas_mes` e o `saidas_mes` levam o `last_reset` no começo do mês do caixa (1.175.0): o gráfico de estatística do Home Assistant não mostra a virada do mês como um valor negativo.
 
 Exemplos de automação:
 
@@ -407,6 +409,21 @@ actions:
   - action: notify.mobile_app_celular_da_ana
     data:
       message: "O cartão já usou {{ state_attr('sensor.gerencia_fatura_banco_azul_ana', 'uso_limite') }}% do limite."
+```
+
+```yaml
+# o caixa vai ficar negativo antes do fim do mês
+triggers:
+  - trigger: state
+    entity_id: sensor.gerencia_saldo_previsto_mes
+    attribute: negativo_em
+conditions:
+  - condition: template
+    value_template: "{{ state_attr('sensor.gerencia_saldo_previsto_mes', 'negativo_em') not in [none, ''] }}"
+actions:
+  - action: notify.mobile_app_celular_da_ana
+    data:
+      message: "O caixa fica negativo em {{ as_timestamp(state_attr('sensor.gerencia_saldo_previsto_mes', 'negativo_em')) | timestamp_custom('%d/%m') }}."
 ```
 
 ## Bens no InventarIA

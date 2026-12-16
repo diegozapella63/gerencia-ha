@@ -426,7 +426,7 @@ class TestSensoresContas(unittest.TestCase):
         self.assertEqual(valor, 125.0, "a compra de hoje cai na fatura de 10/12: mercado, farmácia e o estorno")
         self.assertEqual((f["fecha"], f["vence"], f["dias_para_fechar"], f["fechada"]), ("2026-12-05", "2026-12-10", 20, None))
         self.assertEqual((f["limite"], f["usado"], f["disponivel"], f["uso_limite"]), (1000.0, 40.0, 960.0, 4.0), "usado: as compras não pagas")
-        self.assertEqual(f["friendly_name"], "GerencIA Fatura Banco Azul · Ana")
+        self.assertEqual(f["friendly_name"], "GerencIA: fatura Banco Azul · Ana")
 
     def test_fatura_fechada_falta_pagar(self):
         valor, f = I.sensores_contas(dados(), date(2026, 12, 7))["sensor.gerencia_fatura_banco_azul_ana"]

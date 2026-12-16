@@ -1542,6 +1542,9 @@ class TestIntegracoes(TelaMais):
         lista = self.js(self.SENSORES)
         self.assertEqual(lista[:3], ["sensor.gerencia_patrimonio", "sensor.gerencia_meu", "sensor.gerencia_terceiros"])
         self.assertIn("binary_sensor.gerencia_conta_vencida", lista)
+        # 1.175.0 (sensores.md, SE-GE1 e SE-GE2): o fim do mês e a renda comprometida, depois do que saiu no mês
+        i = lista.index("sensor.gerencia_saidas_mes")
+        self.assertEqual(lista[i + 1:i + 3], ["sensor.gerencia_saldo_previsto_mes", "sensor.gerencia_renda_comprometida"])
         linhas = self.js("[...document.querySelectorAll('#sensores .sensor-row')].map(r => [r.querySelector('span').textContent, parseFloat(getComputedStyle(r).borderTopWidth)])")
         self.assertTrue(all(t for t, _ in linhas) and linhas[0][1] == 0 and all(b > 0 for _, b in linhas[1:]), linhas)
 
