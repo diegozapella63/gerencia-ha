@@ -77,11 +77,47 @@ class TestLote(Base):
         with self.assertRaises(ValueError):
             S.achado_tirar({"origem": "nada"})
 
+    def test_1_176_o_para_ganhar_mais(self):
+        """1.176.0 (o dono: "faltou essa opção do varios de uma vez dentro do para ganhar mais"): o grupo metas, todas as
+        contas e os fixos; os que faltam são os sem oportunidade (o benefício não conta) e sem achado."""
+        d = S.ler()
+        self.assertEqual([c for c, _ in S.origens_lote(d, "metas")], ["conta:c-ana", "conta:c-beto", "conta:c-verde", "fixo:r-sol"])
+        with S.TRAVA:
+            d = S.ler()
+            antes = d.get("metas")
+            d["metas"] = [{"id": "m-beto", "tipo": "investido", "origem": "conta:c-beto", "valor": 1000, "periodo": "mes", "ganha": "Sala VIP"}]
+            S.salvar(d, versao=False)
+
+        def volta():
+            esperar_fim()
+            with S.TRAVA:
+                d = S.ler()
+                d["metas"] = antes or []
+                S.salvar(d, versao=False)
+        self.addCleanup(volta)
+        r = S.lote_ben_comecar({"grupo": "metas"})
+        self.assertEqual((r["lote"]["grupo"], r["lote"]["total"]), ("metas", 3), "o Beto já tem oportunidade; o benefício da Ana não conta aqui")
+        r = esperar_fim()
+        self.assertEqual(sorted(r["achados"]), ["conta:c-ana", "conta:c-verde", "fixo:r-sol"])
+        with self.assertRaises(ValueError) as cm:
+            S.lote_ben_comecar({"grupo": "metas"})
+        self.assertEqual(str(cm.exception), "Todos já têm oportunidades.", "o achado para conferir também conta")
+        r = S.lote_ben_comecar({"grupo": "metas", "origens": ["conta:c-beto"]})
+        self.assertEqual(r["lote"]["total"], 1, "o Todos manda todas")
+        esperar_fim()
+        with S.TRAVA:
+            d = S.ler()
+            d["bancos"], d["recorrencias"] = [], []
+            S.salvar(d, versao=False)
+        with self.assertRaises(ValueError) as cm:
+            S.lote_ben_comecar({"grupo": "metas"})
+        self.assertEqual(str(cm.exception), "Nenhuma conta nem fixo.")
+
     def test_escolher_quais(self):
         r = S.lote_ben_comecar({"grupo": "gerais", "origens": ["fixo:r-sol", "conta:c-ana", "fixo:outro"]})
         self.assertEqual(r["lote"]["total"], 1, "só o que é do grupo")
         self.assertEqual(sorted(esperar_fim()["achados"]), ["fixo:r-sol"])
-        for corpo, erro in (({"grupo": "outro"}, "cartoes ou gerais"), ({"grupo": "gerais", "origens": "fixo:r-sol"}, "numa lista"),
+        for corpo, erro in (({"grupo": "outro"}, "cartoes, gerais ou metas"), ({"grupo": "gerais", "origens": "fixo:r-sol"}, "numa lista"),
                             ({"grupo": "gerais", "origens": ["conta:c-ana"]}, "pelo menos um"),
                             ({"grupo": "gerais"}, None)):
             if erro is None:  # o Banco Verde ainda falta

@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.176.0
+
+- **Para ganhar mais** ganhou o **Vários de uma vez**, como os Benefícios: a IA procura, em cada conta e fixo, o que falta para você ganhar mais. **Todos** procura em todos; **Os que faltam**, só nos que ainda não têm oportunidade. O que ela acha fica em **Para conferir**.
+- **Os que faltam**, nos Benefícios, fica na cor normal, como o **Todos**.
+
 ## 1.175.0
 
 - **Sensores no Home Assistant**: dois novos, para painéis e automações. O `sensor.gerencia_saldo_previsto_mes` diz quanto sobra ou falta no fim do mês e o dia em que o caixa fica negativo: dá para receber o aviso «O caixa fica negativo em 20/12». O `sensor.gerencia_renda_comprometida` mostra a parte da renda que vai em fixos, parcelas e assinaturas, para um medidor no painel.

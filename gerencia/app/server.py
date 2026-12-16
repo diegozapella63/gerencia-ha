@@ -52,7 +52,7 @@ import cambio  # noqa: E402
 import energia  # noqa: E402
 import central_ia  # noqa: E402
 
-VERSAO = "1.175.0"
+VERSAO = "1.176.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -3894,7 +3894,7 @@ def beneficios_explicar(corpo):
 # beneficios_ler({"origem"}) de cada conta ou fixo, o mesmo do Identificar (o que a IA sabe dele). O que ela acha fica para
 # conferir em ACHADOS_ARQ (fora do gerencia.json, das exportações e dos backups) até a pessoa cadastrar ou descartar.
 ACHADOS_ARQ = os.path.join(DATA_DIR, "beneficios_achados.json")
-LOTE_BEN_GRUPOS = ("cartoes", "gerais")
+LOTE_BEN_GRUPOS = ("cartoes", "gerais", "metas")  # metas: o Para ganhar mais (todas as contas e os fixos)
 LOTE_BEN_SEGUIDAS = 3  # três falhas da IA seguidas param o lote (a IA fora do ar)
 RE_ORIGEM_BEN = re.compile(r"^(conta|fixo):\S{1,60}$")
 _trava_lote_ben = threading.Lock()
@@ -3909,7 +3909,10 @@ def contas_com_cartao(d):
 
 
 def origens_lote(d, grupo):
-    """As origens de um grupo, [(código, nome)]: cartoes, as contas com cartão; gerais, as contas sem cartão e os fixos."""
+    """As origens de um grupo, [(código, nome)]: cartoes, as contas com cartão; gerais, as contas sem cartão e os fixos;
+    metas (o Para ganhar mais, o dono: "faltou essa opção do varios de uma vez dentro do para ganhar mais"), todas."""
+    if grupo == "metas":
+        return beneficios.origens(d)
     com = contas_com_cartao(d)
     return [(c, n) for c, n in beneficios.origens(d) if (c in com) == (grupo == "cartoes")]
 
@@ -3936,23 +3939,24 @@ def lote_ben_estado():
 
 
 def lote_ben_comecar(corpo):
-    """{grupo: cartoes|gerais, origens?: [conta:… | fixo:…]}: sem origens, os que ainda não têm benefício nem achado."""
+    """{grupo: cartoes|gerais|metas, origens?: [conta:… | fixo:…]}: sem origens, os que ainda não têm benefício (nas metas,
+    oportunidade) nem achado."""
     d = ler()
     if not ia_ligada(d):
         raise ValueError("Ligue o Usar IA em Mais › Configurações › Integrações.")
     grupo = corpo.get("grupo")
     if grupo not in LOTE_BEN_GRUPOS:
-        raise ValueError("O grupo é cartoes ou gerais.")
+        raise ValueError("O grupo é cartoes, gerais ou metas.")
     todas = origens_lote(d, grupo)
     if not todas:
-        raise ValueError("Nenhuma conta com cartão." if grupo == "cartoes" else "Nenhum fixo nem conta sem cartão.")
+        raise ValueError({"cartoes": "Nenhuma conta com cartão.", "metas": "Nenhuma conta nem fixo."}.get(grupo, "Nenhum fixo nem conta sem cartão."))
     pedidas = corpo.get("origens")
     if pedidas is None:
-        tem = {str(b.get("origem")) for b in d.get("beneficios") or [] if isinstance(b, dict) and b.get("origem")}
+        tem = {str(b.get("origem")) for b in d.get("metas" if grupo == "metas" else "beneficios") or [] if isinstance(b, dict) and b.get("origem")}
         achados = achados_ler()
         lista = [(c, n) for c, n in todas if c not in tem and c not in achados]
         if not lista:
-            raise ValueError("Todos os cartões já têm benefícios." if grupo == "cartoes" else "Todos já têm benefícios.")
+            raise ValueError({"cartoes": "Todos os cartões já têm benefícios.", "metas": "Todos já têm oportunidades."}.get(grupo, "Todos já têm benefícios."))
     else:
         if not isinstance(pedidas, list) or not all(isinstance(x, str) for x in pedidas):
             raise ValueError("Mande as contas e os fixos numa lista.")

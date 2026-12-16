@@ -3723,7 +3723,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.175.0';
+const VERSAO = '1.176.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -4479,9 +4479,10 @@ function apiDemo() {
     async beneficiosLote() { await espera(100); return clone(this._lb || { lote: null, achados: {} }); },
     async beneficiosLoteComecar(c) {
       await espera(100);
-      const lb = this._lb = this._lb || { lote: null, achados: {} }, todas = origensLote(c.grupo), tem = new Set(S.d.beneficios.map(b => b.origem));
+      // 1.176.0: nas metas (o Para ganhar mais), os que faltam são os sem oportunidade
+      const lb = this._lb = this._lb || { lote: null, achados: {} }, todas = origensLote(c.grupo), tem = new Set((c.grupo === 'metas' ? S.d.metas : S.d.beneficios).map(b => b.origem));
       const lista = c.origens ? todas.filter(([o]) => c.origens.includes(o)) : todas.filter(([o]) => !tem.has(o) && !lb.achados[o]);
-      if (!lista.length) throw new Error(c.origens ? 'Escolha pelo menos um.' : c.grupo === 'cartoes' ? 'Todos os cartões já têm benefícios.' : 'Todos já têm benefícios.');
+      if (!lista.length) throw new Error(c.origens ? 'Escolha pelo menos um.' : ({ cartoes: 'Todos os cartões já têm benefícios.', metas: 'Todos já têm oportunidades.' })[c.grupo] || 'Todos já têm benefícios.');
       if (!(lb.lote && lb.lote.andando)) {
         const l = lb.lote = { grupo: c.grupo, total: lista.length, feitos: 0, achou: 0, sem: 0, falhou: 0, atual: '', andando: true, erro: '' };
         (async () => {
@@ -11143,7 +11144,8 @@ function cardCartoesBen(encerrado) {
 // as origens de cada grupo do Procurar de todos, como o origens_lote do servidor: cartoes, as contas com cartão; gerais, as
 // contas sem cartão e os fixos de gasto
 function origensLote(grupo) {
-  const cs = contas().filter(c => !!c.cartao === (grupo === 'cartoes')).map(c => ['conta:' + c.id, nomeOrigem('conta:' + c.id)]);
+  // 1.176.0: metas, o Para ganhar mais, todas as contas e os fixos
+  const cs = contas().filter(c => grupo === 'metas' || !!c.cartao === (grupo === 'cartoes')).map(c => ['conta:' + c.id, nomeOrigem('conta:' + c.id)]);
   return grupo === 'cartoes' ? cs : cs.concat(fixosBen(''));
 }
 // o Procurar de todos: o estado vem do servidor (o lote de agora e o que ele achou para conferir); enquanto anda, de 1,5 em 1,5 s
@@ -11172,19 +11174,22 @@ function loteComecar(corpo) {
 function blocoLote(grupo) {
   if (!iaOn() || !origensLote(grupo).length) return '';
   const l = (S.loteBen || {}).lote, anda = !!(l && l.andando), aqui = anda && (l.grupo === grupo || l.grupo === 'todos');
-  const cartao = grupo === 'cartoes';
+  const ajuda = { cartoes: 'A IA procura o que cada cartão dá, um por um.', metas: 'A IA procura o que cada conta e cada fixo pede para você ganhar mais, um por um.' }[grupo]
+    || 'A IA procura o que cada fixo e cada conta sem cartão dá, um por um.';
   const job = aqui ? `<div class="ben-lote-job" aria-live="polite"><p><span class="giro mini"></span><span>${esc(l.atual ? `Procurando ${l.atual}…` : 'Começando…')} ${l.feitos} de ${l.total}</span></p>
       <span class="ben-barra" role="progressbar" aria-label="Andamento" aria-valuemin="0" aria-valuemax="${l.total}" aria-valuenow="${l.feitos}"><i style="width:${(l.total ? l.feitos / l.total * 100 : 0).toFixed(1)}%"></i></span>
       <button class="btn out" data-a="lote-parar">${ic('x')}Parar</button></div>` : '';
   return `${achadosHtml(grupo)}<div class="ben-lote" data-grupo="${grupo}"><div class="lbl">${ic('ia', 'ic-s')}Vários de uma vez</div>
-    <p class="ajuda">${cartao ? 'A IA procura o que cada cartão dá, um por um.' : 'A IA procura o que cada fixo e cada conta sem cartão dá, um por um.'} O que ela achar fica aqui para conferir.
+    <p class="ajuda">${ajuda} O que ela achar fica aqui para conferir.
       <button class="link-in" data-a="tab" data-v="mais" data-ancora="op-ben">${S.d.ajustes.ben_auto === true ? `Procura sozinha a cada ${BEN_DIAS.includes(S.d.ajustes.ben_dias) ? S.d.ajustes.ben_dias : 30} dias.` : 'Procurar sozinho'}</button></p>
-    <div class="btns-2"><button class="btn out" data-a="lote-todos" data-v="${grupo}"${anda ? ' disabled' : ''}>${ic('list-checks')}Todos</button><button class="btn pri" data-a="lote-faltam" data-v="${grupo}"${anda ? ' disabled' : ''}>${ic('ia')}Os que faltam</button></div>
+    <div class="btns-2"><button class="btn out" data-a="lote-todos" data-v="${grupo}"${anda ? ' disabled' : ''}>${ic('list-checks')}Todos</button><button class="btn out" data-a="lote-faltam" data-v="${grupo}"${anda ? ' disabled' : ''}>${ic('ia')}Os que faltam</button></div>
     ${job}</div>`;
 }
 // o que o Procurar de todos achou e ainda não foi conferido: o toque no nome abre a conferência (a mesma do Identificar)
 function achadosHtml(grupo) {
-  const a = (S.loteBen || {}).achados || {}, ok = new Set(origensLote(grupo).map(([o]) => o)), ks = Object.keys(a).filter(o => ok.has(o));
+  // 1.176.0: no Para ganhar mais, só os que acharam oportunidade ou o próximo nível
+  const a = (S.loteBen || {}).achados || {}, ok = new Set(origensLote(grupo).map(([o]) => o));
+  const ks = Object.keys(a).filter(o => ok.has(o) && (grupo !== 'metas' || (a[o].oportunidades || []).length || a[o].proximo));
   if (!ks.length) return '';
   const linhas = ks.map(o => {
     const r = a[o], nb = (r.beneficios || []).length, nm = (r.oportunidades || []).length;
@@ -11312,8 +11317,10 @@ function cardMetas() {
   const metas = L.length ? L.map(x => linhaMeta(x.m)).join('') : '<p class="vazio">Nenhuma oportunidade.</p>';
   // 1.174.0 (o dono, com o print do Para ganhar mais: "botão precisa sair daqui e ser o padrão lá de cima e dai lá no de cima
   // poder escolher se quer cadastrar beneficio ou oportunidade"): sem o Nova oportunidade; o Adicionar do alto escolhe
+  // 1.176.0 (o dono: "faltou essa opção do varios de uma vez dentro do para ganhar mais"): o Vários de uma vez, como nos
+  // outros dois cartões, com o Para conferir das oportunidades que a IA achou
   return `${promos}<section class="card" id="metas">${maisCab('trend', 'Para ganhar mais', L.length ? String(L.length) : '')}${maisLead('O que falta para ganhar mais: investindo, gastando ou mudando de plano.')}
-    ${metas}</section>`;
+    ${metas}${blocoLote('metas')}</section>`;
 }
 // o formulário: o que ganha, como (investindo, gastando, outro plano), de onde vem (a conta e os cartões dela, ou o fixo) e o valor
 let FMETA = null;

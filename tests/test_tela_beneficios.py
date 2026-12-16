@@ -393,12 +393,13 @@ class TestLerComIA(TelaBen):
         Descartar; 1.174.0, o Todos no lugar do Escolher quais."""
         self.abrir_ben([VIP])
         # 1.174.0 (o dono: "tirar o escolher quais, deve valer somente Todas as novidades e os que faltam"): o nome e os dois
-        # botões das Pesquisas da IA do InventarIA, o Todos e o Os que faltam (o verde), nos dois cartões
+        # botões das Pesquisas da IA do InventarIA, o Todos e o Os que faltam, nos dois cartões; 1.176.0 (o dono: "os botões os
+        # que faltam dentro de beneficios tira de verde, deixa na cor padrão"): os dois com o contorno
         self.assertEqual(self.texto("#ben-cartoes .ben-lote > .lbl"), "Vários de uma vez")
         self.assertEqual(self.texto("#beneficios .ben-lote > .lbl"), "Vários de uma vez", "nos Gerais também")
         for c in ("#ben-cartoes", "#beneficios"):
             self.assertEqual(self.textos(f"{c} .ben-lote > .btns-2 .btn"), ["Todos", "Os que faltam"], c)
-            self.assertEqual(self.js(f"document.querySelector('{c} [data-a=\"lote-faltam\"]').classList.contains('pri')"), True, c)
+            self.assertEqual(self.js(f"[...document.querySelectorAll('{c} .ben-lote > .btns-2 .btn')].map(b => b.className)"), ["btn out", "btn out"], c)
         self.assertEqual(self.conta('[data-a="lote-escolher"]'), 0, "sem o Escolher quais")
         self.clicar('#ben-cartoes [data-a="lote-faltam"]')
         self.pg.wait_for_selector("#ben-cartoes .ben-lote-job", timeout=5000)
@@ -426,6 +427,30 @@ class TestLerComIA(TelaBen):
         self.pg.wait_for_function("!document.querySelector('#ben-cartoes .achado-row')", timeout=5000)
         self.clicar('#ben-cartoes [data-a="lote-faltam"]')
         self.assertEqual(self.esperar_aviso("Todos"), "Todos os cartões já têm benefícios.")
+
+    def test_1_176_varios_no_para_ganhar_mais(self):
+        """1.176.0 (o dono: "faltou essa opção do varios de uma vez dentro do para ganhar mais"): o Vários de uma vez no fim
+        do Para ganhar mais, com o Todos e o Os que faltam (os sem oportunidade), e o Para conferir do que a IA achou."""
+        beto = {"id": "mt-beto", "tipo": "investido", "origem": "conta:k-beto", "valor": 1000, "periodo": "mes", "ganha": "Sala VIP"}
+        # o que a IA simulada achou fica na página: no fim, sai, para não aparecer nos outros testes
+        self.addCleanup(lambda: self.js("(T.api._lb = null, T.S.loteBen = null, true)"))
+        self.abrir_ben([VIP], metas=[beto])
+        self.assertEqual(self.texto("#metas .ben-lote > .lbl"), "Vários de uma vez")
+        self.assertEqual(self.textos("#metas .ben-lote > .btns-2 .btn"), ["Todos", "Os que faltam"])
+        self.assertEqual(self.js("[...document.querySelectorAll('#metas .ben-lote > .btns-2 .btn')].map(b => b.className)"), ["btn out", "btn out"])
+        self.assertEqual(self.js("document.querySelector('#metas').lastElementChild.className"), "ben-lote", "no fim do cartão")
+        self.assertIn("pede para você ganhar mais", self.texto("#metas .ben-lote .ajuda"))
+        self.clicar('#metas [data-a="lote-faltam"]')
+        self.pg.wait_for_selector("#metas .ben-lote-job", timeout=5000)
+        self.pg.wait_for_function("!document.querySelector('#metas .ben-lote-job')", timeout=15000)
+        nomes = self.textos("#metas .achado-row .ben-t b")
+        self.assertIn("Banco Azul · Ana", nomes, "a Ana tem benefício, mas não tem oportunidade")
+        self.assertNotIn("Banco Azul · Beto", nomes, "o Beto já tem oportunidade")
+        self.assertEqual(self.texto("#metas .ben-achados-l"), f"Para conferir ({len(nomes)})")
+        self.clicar('#metas [data-a="lote-faltam"]')
+        self.assertEqual(self.esperar_aviso("Todos"), "Todos já têm oportunidades.")
+        self.clicar('#metas [data-a="lote-todos"]')
+        self.pg.wait_for_selector('#metas .achado-row [data-v="conta:k-beto"]', timeout=15000)
 
     def test_so_o_banco_e_o_nivel(self):
         """1.74.0: a conta já diz o banco e o nível: o Ler com IA vale sem print, texto nem página (a IA usa o que sabe deles,
