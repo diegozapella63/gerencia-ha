@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.177.0
+
+- **Agora › Caixa do mês** mais caprichado: o **Entrou** e o **Saiu** em números grandes, cada um com o seu ícone e o que ainda falta receber ou pagar embaixo. O **Sobrou** fica num quadro verde, ou vermelho se ficou negativo, com o previsto para o fim do mês. Fechado, o cartão mostra o que sobrou ao lado do nome.
+- **Agora › Procurar**: fica em cima do **Resumo**, como nos outros apps, com o **Abrir tudo** e o **Fechar tudo** à direita. Ele acha lançamentos de todos os meses e investimentos; um toque abre o que você achou.
+- **Agora › Ordem dos cartões**: o botão no fim da Agora muda a ordem dos cartões de baixo e esconde os que você não quer ver, como nos Gráficos. O placar, o **Procurar** e o **Resumo** ficam sempre no alto.
+- **Invest › Aporte por mês** ganhou um gráfico de barras com o aporte de cada mês: cheio o que já foi aplicado, claro o que falta aplicar e a linha do aporte fixo.
+
 ## 1.176.0
 
 - **Para ganhar mais** ganhou o **Vários de uma vez**, como os Benefícios: a IA procura, em cada conta e fixo, o que falta para você ganhar mais. **Todos** procura em todos; **Os que faltam**, só nos que ainda não têm oportunidade. O que ela acha fica em **Para conferir**.

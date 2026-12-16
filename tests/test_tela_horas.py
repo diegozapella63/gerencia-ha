@@ -86,11 +86,9 @@ class TestSalarioPorHora(Tela):
                 self.pg.set_viewport_size({"width": w, "height": 900})
                 self.abrir(ligado(), ui={"tab": "inicio"})
                 pais, pai_f, antes, vao, topo, lado, altura = self.js(acima)
-                self.assertEqual((pais, pai_f), ("ini-gf", "ini-gf"), "os dois juntos")
+                self.assertEqual((pais, pai_f), ("ini-c", "ini-c"), "1.177.0: cada um no seu lugar da grade dos cartões de baixo")
                 self.assertTrue(antes, "as Horas antes do Fim do mês")
                 if w > 1000:
-                    self.assertEqual(self.js("getComputedStyle(document.querySelector('.ini-gf')).gridArea.split(' / ')[0]"), "f",
-                                     "no computador, na área do Fim do mês, embaixo do placar")
                     self.assertEqual(topo, 0, "lado a lado, na mesma altura")
                     self.assertTrue(20 <= lado <= 60, f"as Horas à esquerda, o Fim do mês à direita ({lado} px entre eles)")
                     self.assertEqual(altura, 0, "os dois com a altura do maior")

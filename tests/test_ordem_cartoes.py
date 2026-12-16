@@ -53,5 +53,33 @@ class TestOrdemDosCartoes(unittest.TestCase):
         self.assertNotIn("renda", calc.graficos_a_mostrar(aj, todos))
 
 
+class TestOrdemDoAgora(unittest.TestCase):
+    """1.177.0 (o dono: «no agora do inventaria e gerencia, colocar ordem dos cards, igual tem no cronologia, resolvia»): os
+    cartões de baixo do Agora, em agora_ordem e agora_ocultos, com as mesmas regras."""
+    AG = list(calc.AGORA_CARTOES)
+
+    def test_o_padrao_e_a_ordem_de_sempre(self):
+        self.assertEqual(self.AG, ["horas", "fim", "caixa", "dicas", "avisos"], "a ordem de hoje do Agora (o placar, o Procurar e o Resumo ficam fixos)")
+        for d in (S.vazio(), S.casa_nova()):
+            aj = d["ajustes"]
+            self.assertEqual((aj["agora_ordem"], aj["agora_ocultos"]), ([], []))
+            self.assertEqual(calc.graficos_a_mostrar({"graficos_ordem": aj["agora_ordem"], "graficos_ocultos": aj["agora_ocultos"]}, calc.AGORA_CARTOES), self.AG)
+
+    def test_salva_limpa_e_nao_mexe_na_dos_graficos(self):
+        d = S.vazio()
+        d["ajustes"].update(agora_ordem=["avisos", "x", "avisos", 3, "caixa"], agora_ocultos=["fim", "resumo", "fim"], graficos_ordem=["fluxo"])
+        S.salvar(S.normalizar(d))
+        aj = S.ler()["ajustes"]
+        self.assertEqual((aj["agora_ordem"], aj["agora_ocultos"]), (["avisos", "caixa"], ["fim"]), "o resumo dos Gráficos não é do Agora")
+        self.assertEqual(aj["graficos_ordem"], ["fluxo"])
+        for ruim in (None, "fim", {"fim": 1}, 5):
+            d["ajustes"].update(agora_ordem=ruim, agora_ocultos=ruim)
+            aj = S.normalizar(d)["ajustes"]
+            self.assertEqual((aj["agora_ordem"], aj["agora_ocultos"]), ([], []), ruim)
+        for ordem in (self.AG, self.AG[:2]):
+            d["ajustes"]["agora_ordem"] = ordem
+            self.assertEqual(S.normalizar(d)["ajustes"]["agora_ordem"], [], "a ordem de sempre fica vazia")
+
+
 if __name__ == "__main__":
     unittest.main()

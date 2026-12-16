@@ -52,7 +52,7 @@ import cambio  # noqa: E402
 import energia  # noqa: E402
 import central_ia  # noqa: E402
 
-VERSAO = "1.176.0"
+VERSAO = "1.177.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -129,6 +129,8 @@ AJUSTES_PADRAO = {"tema": "auto", "cor": "#62B5FF", "cor_dia": True, "corrigir":
                   "ben_auto": False, "ben_dias": 30, "ben_hora": "10:00", "ben_para": [],
                   # 1.172.0: Gráficos › Ordem dos cartões (vazia: a ordem de sempre, todos à vista)
                   "graficos_ordem": [], "graficos_ocultos": [],
+                  # 1.177.0: Agora › Ordem dos cartões, do mesmo jeito
+                  "agora_ordem": [], "agora_ocultos": [],
                   # 1.167.0 (o dono, na revisão das configurações: «Sim, todos»): as Oportunidades ligam e desligam a busca
                   # do Tesouro e das páginas dos bancos, a leitura delas pela IA, as assinaturas em promoção e o aviso
                   "oportunidades": True}
@@ -263,6 +265,11 @@ def normalizar(d):
     if calc.ordem_graficos(aj["graficos_ordem"]) == list(calc.GRAF_CARTOES):
         aj["graficos_ordem"] = []
     aj["graficos_ocultos"] = calc.cartoes_graficos(aj.get("graficos_ocultos"))
+    # 1.177.0: Agora › Ordem dos cartões, do mesmo jeito
+    aj["agora_ordem"] = calc.cartoes_graficos(aj.get("agora_ordem"), calc.AGORA_CARTOES)
+    if calc.ordem_graficos(aj["agora_ordem"], calc.AGORA_CARTOES) == list(calc.AGORA_CARTOES):
+        aj["agora_ordem"] = []
+    aj["agora_ocultos"] = calc.cartoes_graficos(aj.get("agora_ocultos"), calc.AGORA_CARTOES)
     horas.limpar_ajustes(aj)
     base["horas"] = horas.limpar_lances(base["horas"])
     calc.realinhar_feriados(base, date.today().isoformat()[:7])  # 1.165.0: o fixo que caía num feriado vai para o dia útil

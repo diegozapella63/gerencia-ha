@@ -509,6 +509,53 @@ class TestEvolucao(_TelaInvest):
         self.clicar('#app [data-a="aporte-novo"]')
         self.assertEqual(self.folha(), "Novo aporte")
 
+    def barras_aporte(self):
+        """[mês, [(altura, opacidade)...]] de cada barra do gráfico do Aporte por mês, pela ordem dos meses."""
+        return self.js("""(() => { const s = document.querySelector('#inv-aporte svg.g-svg'); if (!s) return null;
+          const meses = [...s.querySelectorAll('text')].filter(t => t.getAttribute('text-anchor') === 'middle' && /^[a-zç]{3}$/.test(t.textContent));
+          return meses.map(t => { const x = +t.getAttribute('x');
+            return [t.textContent, [...s.querySelectorAll('rect')].filter(r => Math.abs(+r.getAttribute('x') + +r.getAttribute('width') / 2 - x) < 1)
+              .map(r => [Math.round(+r.getAttribute('height')), r.getAttribute('opacity') || '1'])]; }); })()""")
+
+    def test_1_177_aporte_por_mes_num_grafico(self):
+        # o dono, com o print do Aporte por mês: «tem como isto virar um gráfico na verdade? ficou feio só com o valor, meio "básico"»
+        ap = {"id": "ap1", "tipo": "despesa", "aporte": True, "descricao": "Aporte", "valor": 500, "dia": 6, "inicio": "2026-08", "categoria": "c-investimentos"}
+        pagos = [{"id": f"apl-{m}", "tipo": "despesa", "aporte": True, "recorrencia": "ap1", "competencia": f"2026-{m}", "descricao": "Aporte", "valor": 500, "data": f"2026-{m}-06",
+                  "pago": True, "categoria": "c-investimentos"} for m in ("08", "09")]
+        avulso = {"id": "apl-x", "tipo": "despesa", "aporte": True, "descricao": "Aporte: CDB Prefixado", "valor": 300, "data": "2026-09-20", "pago": True,
+                  "categoria": "c-investimentos"}
+        self.invest(base(bancos=BANCOS, investimentos=[PRE], recorrencias=[ap], lancamentos=pagos + [avulso]))
+        self.assertEqual(self.textos("#inv-aporte .aporte-info > *"), ["R$ 500,00", "Todo dia 6."], "o valor do aporte fixo continua no alto")
+        self.assertEqual(self.js("document.querySelector('#inv-aporte svg.g-svg').getAttribute('aria-label')"), "Aporte de cada mês")
+        b = self.barras_aporte()
+        self.assertEqual([m for m, _ in b], ["ago", "set", "out", "nov"], "do primeiro mês com aporte até o de agora")
+        ago, set_, out, nov = [x for _, x in b]
+        self.assertEqual(len(ago), 1, "agosto, aplicado")
+        self.assertEqual(ago[0][1], "1")
+        self.assertGreater(set_[0][0], ago[0][0], "setembro com o aporte avulso: 800")
+        self.assertEqual([o for _, o in out], ["0.45"], "outubro, a aplicar: mais claro")
+        self.assertEqual([o for _, o in nov], ["0.45"])
+        self.assertEqual(self.textos("#inv-aporte .leg span"), ["Aplicado", "A aplicar", "Aporte fixo"])
+        self.assertEqual(self.js("[...document.querySelectorAll('#inv-aporte svg line[stroke-dasharray]')].length"), 1, "a linha tracejada do aporte fixo")
+        self.assertIn("R$ 500", self.js("document.querySelector('#inv-aporte svg.g-svg').textContent"), "o valor na linha")
+        self.assertEqual(self.textos("#inv-aporte .btns-2 .btn"), ["Mudar o aporte", "Outro aporte"], "os botões embaixo do gráfico")
+        self.addCleanup(lambda: self.pg.set_viewport_size({"width": 390, "height": 844}))
+        for w in (390, 320):
+            self.pg.set_viewport_size({"width": w, "height": 800})
+            self.pg.wait_for_timeout(200)
+            self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), w)
+        self.pg.set_viewport_size({"width": 390, "height": 844})
+        self.pg.wait_for_timeout(200)
+        # só um mês com aporte: ainda sem o gráfico
+        self.invest(base(bancos=BANCOS, investimentos=[PRE], recorrencias=[dict(ap, inicio="2026-11")]))
+        self.assertIsNone(self.barras_aporte())
+        self.assertEqual(self.texto("#inv-aporte .g-vazio"), "O gráfico aparece depois de 2 meses de aportes.")
+        # sem aporte fixo, o gráfico dos que já foram lançados e o convite para cadastrar um
+        self.invest(base(bancos=BANCOS, investimentos=[PRE], lancamentos=pagos))
+        self.assertEqual([m for m, _ in self.barras_aporte()], ["ago", "set", "out", "nov"])
+        self.assertEqual(self.textos("#inv-aporte .leg span"), ["Aplicado", "A aplicar"], "sem a linha do aporte fixo")
+        self.assertIn("Nenhum aporte fixo. Cadastre uma conta a pagar do tipo Aporte, todo mês.", self.texto("#inv-aporte"))
+
     def test_grafico_desenha_as_linhas_e_a_legenda(self):
         self.invest(base(bancos=BANCOS, investimentos=[PRE]), ui={"sec": "evolucao"})
         classes = lambda: self.js("[...document.querySelectorAll('#ch-evo svg path')].map(p => p.getAttribute('class'))")

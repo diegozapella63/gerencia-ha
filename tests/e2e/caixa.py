@@ -15,10 +15,10 @@ with sync_playwright() as p:
     tem(pg.inner_text('.cab .eyebrow').lower(), 'olá, ana', 'Início: cumprimenta pelo primeiro nome')
     tem(pg.get_attribute('.placar-num', 'aria-label'), 'Patrimônio de R$', 'Início: o placar do patrimônio')
     igual(pg.inner_text('.cx-card .rot-t'), f'Caixa de {MESES[date.today().month - 1]}', 'Início: o caixa do mês atual')
-    resumo_inicio = pg.inner_text('.cx-card .cx-resumo')
+    resumo_inicio = [pg.inner_text(f'.cx-card .cxv-l.{k} .cxv-v') for k in ('ent', 'sai', 'sob')]  # 1.177.0: o Caixa do mês com cara de valores
     pg.screenshot(path=f'{SP}/shots/c1-inicio.png', full_page=True)
     pg.click('#nav [data-v="caixa"]'); pg.wait_for_timeout(500)
-    igual(pg.inner_text('.cx-lado .cx-resumo'), resumo_inicio, 'Caixa: o mesmo resumo do Início')
+    igual([pg.inner_text(f'.cx-lado .cx-resumo > div:nth-child({k}) b') for k in (1, 2, 3)], resumo_inicio, 'Caixa: os mesmos números do Início')
     ent, sai, sob = (valores_s(pg.inner_text(f'.cx-lado .cx-resumo > div:nth-child({k}) b'))[0] for k in (1, 2, 3))
     sim(abs(sob - (ent - sai)) <= 1, 'Caixa: sobrou = entrou − saiu', (ent, sai, sob))
     sim(pg.locator('.cx-lista .lanc').count() > 5, 'Caixa: os lançamentos do mês', pg.locator('.cx-lista .lanc').count())

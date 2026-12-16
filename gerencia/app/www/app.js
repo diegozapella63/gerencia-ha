@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.176.0';
+const VERSAO = '1.177.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -108,7 +108,7 @@ const INDICES_PADRAO = { cdi: 13.65, selic: 13.75, ipca: 4.58, tr: 0.17, auto: t
 const AJUSTES_PADRAO = { tema: 'auto', cor: '#62B5FF', cor_dia: true, corrigir: true, sensores: false, sensores_v: 2, ia_entidade: '', ia_fotos: '', ia_pesquisa: '', voz_motor: '', bens: true, bens_taxas: {}, dicas_fora: [], integracao: true, ia: true, dicas: true, prever_dia: true,
   op_cdi: null, op_pre: null, op_ipca: null, op_aviso: false, op_para: [], op_hora: '10:00', op_dias: 1, op_simular: 10000,
   mes_fecha: 'ultimo', mes_dia: 10, mes_fixo: '', hora_on: false, hora_fixo: '', hora_valor: 0, hora_mes: 160, en_cada: 0, en_aviso: false, en_para: [],
-  ben_auto: false, ben_dias: 30, ben_hora: '10:00', ben_para: [], oportunidades: true, graficos_ordem: [], graficos_ocultos: [] };
+  ben_auto: false, ben_dias: 30, ben_hora: '10:00', ben_para: [], oportunidades: true, graficos_ordem: [], graficos_ocultos: [], agora_ordem: [], agora_ocultos: [] };
 
 /* ------------------------------------------------------------------ util */
 const $ = (s, el = document) => el.querySelector(s);
@@ -373,7 +373,7 @@ const S = {
   usuario: null,
   oculto: store.get('oculto', false),
   ui: Object.assign({
-    tab: 'inicio', filtro: 'todos', pessoa: null, banco: null, busca: '', buscaAberta: false, cxBusca: '',
+    tab: 'inicio', filtro: 'todos', pessoa: null, banco: null, busca: '', buscaAberta: false, cxBusca: '', agoraBusca: '',
     gAnos: 5, gIR: false, gSemBens: false, gAgrup: 'banco', gSel: null, gVenc: '', gVencSel: null,
     cxModo: 'lista', cxMes: null, cxFiltro: 'tudo', cxPeriodo: 'meio', cxAtras: 24, cxFrente: 0, cxSel: null, faturaAberta: null,
     catPer: 'mes', catMes: null,  // 1.174.0: o período das Categorias (o Mês atual de início)
@@ -1236,14 +1236,19 @@ function telaInicio() {
   const olho = `<button class="icbtn" data-a="olho" aria-label="${S.oculto ? 'Mostrar' : 'Esconder'} valores">${ic(S.oculto ? 'eyeOff' : 'eye')}</button>`;
   let html = cabecalho('Agora', olho);
   if (d.exemplo) html += avisoExemplo();
-  // 1.120.0 (o InventarIA 1.138.0: "opção para abrir e retrair tudo aqui"): o Abrir tudo e o Fechar tudo dos cartões que
-  // fecham, no fim da linha fina, à direita, antes deles; já com um (data-min)
-  html += '<div class="dobrar-linha agora-dobrar"><button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" data-min="1" hidden></button></div>';
+  // 1.177.0 (o dono: «colocar o botão procurar acima do resumo, igual fizemos nos outros apps, talvez até o abrir e fechar tudo
+  // logo acima dele do procurar, bem igual dos apps»; «no agora do inventaria e gerencia, colocar ordem dos cards»): o alto fixo,
+  // como no InventarIA (o hero e o hero-side): o placar e, ao lado dele no computador, o Procurar com o Abrir tudo e o Fechar
+  // tudo à direita (saiu a linha fina solta do alto, a .agora-dobrar) e o Resumo embaixo dele; depois, os cartões na Ordem dos
+  // cartões (o cartoesAgora) e, no fim, o botão dela. Com algo escrito no Procurar, os achados no lugar do Resumo e dos cartões.
+  const q = dobraTxt(S.ui.agoraBusca);
   if (!d.investimentos.length) {
     const r = resumoMes(compHoje());
-    html += placar({ cab: 'Saldo em caixa', data: fData(h), valor: numf(saldoCaixa(), 0), rotulo: `Saldo em caixa de ${brl(saldoCaixa(), 0)}`,
-      cols: [['Entrou', brl(r.entrou, 0), 'ent'], ['Saiu', brl(r.saiu, 0), 'sai'], ['Sobrou', brl(r.sobra, 0), true]] });
-    return html.replace('<section class="placar', '<div class="ini-g so-caixa"><section class="placar') + `${cardFimHoras()}<div class="ini-ga">${cardDicas()}</div><div class="ini-gb">${avisosInicio(h)}</div></div>`;
+    html += `<div class="ini-g so-caixa">${placar({ cab: 'Saldo em caixa', data: fData(h), valor: numf(saldoCaixa(), 0), rotulo: `Saldo em caixa de ${brl(saldoCaixa(), 0)}`,
+      cols: [['Entrou', brl(r.entrou, 0), 'ent'], ['Saiu', brl(r.saiu, 0), 'sai'], ['Sobrou', brl(r.sobra, 0), true]] })}<div class="ini-lado">${buscaAgora()}</div></div>`;
+    if (q) return html + achadosAgora(q);
+    // sem investimentos, o placar é o caixa: sem o Caixa do mês
+    return html + cartoesAgora({ horas: cardHoras() || null, fim: cardFimDoMes(), caixa: null, dicas: dicasAgora(), avisos: avisosInicio(h) });
   }
 
   // o patrimônio é só o seu: investimentos seus e, com o InventarIA, os bens da casa (o dinheiro de terceiros fica de fora)
@@ -1251,7 +1256,7 @@ function telaInicio() {
   // bens: os do InventarIA e os seus cadastrados aqui (tipo Bens, um carro…); perdem valor e não contam como investido
   const meus = porEscopo('meu'), meusInv = meus.filter(i => i.tipo !== 'bens'), tm = totais(meusInv);
   const bensT = (B ? B.hoje : 0) + meus.filter(i => i.tipo === 'bens').reduce((a, i) => a + valorHoje(i), 0), pat = tm.total + bensT;
-  html += '<div class="ini-g">' + placar({
+  const topo = placar({
     cab: 'Patrimônio', data: fData(h), valor: numf(pat, 0), rotulo: `Patrimônio de ${brl(pat, 0)}`,
     cols: bensT > 0 ? [
       ['Investido', brl(tm.total, 0), 'meu'],
@@ -1263,9 +1268,7 @@ function telaInicio() {
       ['Por mês', (S.oculto ? '' : '+') + brl(tm.mes, 0), true],
     ],
   });
-
-  // 1.149.0: a previsão do fim do mês logo depois do placar, bem à vista (no computador, embaixo dele)
-  html += cardFimHoras();
+  if (q) return html + `<div class="ini-g">${topo}<div class="ini-lado">${buscaAgora()}</div></div>` + achadosAgora(q);
 
   // destaques
   const rows = [];
@@ -1278,7 +1281,7 @@ function telaInicio() {
     rows.push(`<button class="hl-row" data-a="inv" data-id="${melhor.id}"><div><div class="hl-k">${ic('percent', 'ic-s')}Melhor rendimento</div>
       <div class="hl-v">${esc(melhor.nome)}</div></div><div class="hl-n">${pct(taxaAnual(melhor) * 100)}%<small>${esc(rotuloTaxa(melhor))}</small></div></button>`);
   }
-  const comVenc = d.investimentos.map(i => ({ i, dt: pData(i.vencimento) })).filter(x => x.dt && x.dt >= h).sort((a, b) => a.dt - b.dt);
+  const comVenc = vencendo(h);
   if (comVenc.length) {
     const { i, dt } = comVenc[0];
     const dias = diasEntre(h, dt);
@@ -1300,11 +1303,10 @@ function telaInicio() {
   const ganho = pr[12].valor - pr[0].valor;
   rows.push(`<button class="hl-row" data-a="inv-modo" data-v="evolucao"><div><div class="hl-k">${ic('chart', 'ic-s')}${meus.length ? 'Seu dinheiro em 1 ano' : 'Em 1 ano'}</div>
     <div class="hl-v">${apM ? `Com aporte de ${brl(apM, 0)} por mês` : 'Sem novos aportes'}</div></div><div class="hl-n">${brl(pr[12].valor, 0)}<small>+${brl(ganho, 0)}</small></div></button>`);
-  // 1.148.0 (o dono, com o print do Agora: "Caixa de dezembro deve aparecer acima dos avisos"): no celular, o Caixa do mês
-  // (e as Dicas) logo antes dos Avisos, depois dos destaques; no computador, a grade põe cada um no seu lugar (ini-g)
   // 1.156.0 (o dono, com o print dos destaques do Agora: "deve estar dentro de um card retraivel de resumo"): o cartão
   // Resumo, que fecha pelo título como os outros (o aplicarDobras, pelo id)
-  html += `<section class="card flush hl-card" id="ini-resumo"><div class="rot">${rotIc('table')}<span class="rot-t">Resumo</span></div><div class="hl">${rows.join('')}</div></section><div class="ini-ga">${temCaixa() ? cardCaixaInicio() + cardDicas() : ''}</div><div class="ini-gb">`;
+  const resumo = `<section class="card flush hl-card" id="ini-resumo"><div class="rot">${rotIc('table')}<span class="rot-t">Resumo</span></div><div class="hl">${rows.join('')}</div></section>`;
+  html += `<div class="ini-g">${topo}<div class="ini-lado">${buscaAgora()}${resumo}</div></div>`;
 
   // o dinheiro de terceiros fica no Invest (filtro Terceiros), fora do Início (desde a 1.47.0)
 
@@ -1333,8 +1335,59 @@ function telaInicio() {
   const avI = avisoIndices(d.indices, h);
   if (avI) av.push(avI);
   av.push(...avisosBeneficios(h));  // 1.63.0: também com investimentos (as milhas que vencem, o benefício para usar)
-  if (av.length) html += `<div class="card flush avisos"><div class="rot">${rotIc('alert', 'aviso')}<span class="rot-t">Avisos</span></div>${av.join('')}</div>`;
-  return html + '</div></div>';
+  // 1.148.0 / 1.149.0 / 1.152.0: as Horas, o Fim do mês, o Caixa do mês e as Dicas, os Avisos por último (a ordem de sempre)
+  return html + cartoesAgora({ horas: cardHoras() || null, fim: temCaixa() ? cardFimDoMes() : null, caixa: temCaixa() ? cardCaixaInicio() : null,
+    dicas: dicasAgora(), avisos: cardAvisos(av) });
+}
+// os investimentos que ainda vão vencer, o mais perto primeiro
+const vencendo = h => S.d.investimentos.map(i => ({ i, dt: pData(i.vencimento) })).filter(x => x.dt && x.dt >= h).sort((a, b) => a.dt - b.dt);
+const cardAvisos = av => av.length ? `<div class="card flush avisos"><div class="rot">${rotIc('alert', 'aviso')}<span class="rot-t">Avisos</span></div>${av.join('')}</div>` : '';
+// as Dicas existem com o caixa e a opção ligada; sem dica hoje, o cartão fica de fora, mas a Ordem dos cartões o mostra
+const dicasAgora = () => temCaixa() && S.d.ajustes.dicas !== false ? cardDicas() : null;
+// 1.177.0: o Procurar do Agora, igual aos outros do app (o do Caixa: a lupa, «Procurar» e o X no fim, com algo escrito), com o
+// Abrir tudo e o Fechar tudo dos cartões que fecham à direita (o PADROES.md, «Abrir tudo e Fechar tudo»: na linha da busca)
+function buscaAgora() {
+  const v = S.ui.agoraBusca || '';
+  return `<div class="busca-linha ini-busca-linha"><div class="busca ini-busca">${ic('search', 'ic-s')}<input id="ini-q" type="search" data-ui="ini-busca" value="${esc(v)}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="Procurar nos lançamentos${S.d.investimentos.length ? ' e nos investimentos' : ''}">
+    ${v ? `<button class="icbtn mini" data-a="ini-busca-limpar" aria-label="Limpar a busca">${ic('x', 'ic-s')}</button>` : ''}</div><button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" data-min="1" hidden></button></div>`;
+}
+// O que o Procurar acha: os lançamentos (o achaLanc do Caixa) do primeiro mês até o que vem, os mais novos primeiro, e os
+// investimentos (o que o Procurar da Carteira olha), cada grupo no seu cartão; um toque abre o lançamento ou o investimento
+const AGORA_ACHA = 30;
+function achadosAgora(q) {
+  const d = S.d, fim = addYm(compHoje(), 1);
+  const ini = d.lancamentos.filter(l => !l.pulado).map(l => compYm(dataCaixa(l))).reduce((a, b) => b < a ? b : a, compHoje());
+  const ls = temCaixa() ? lancamentosEntre(ini, fim).filter(l => achaLanc(l, q)).sort((a, b) => a.dc < b.dc ? 1 : a.dc > b.dc ? -1 : 0) : [];
+  const invs = d.investimentos.filter(i => dobraTxt([i.nome, bancoDe(i.banco)?.nome, tipoDe(i.tipo).nome, dono(i), i.obs].join(' ')).includes(q))
+    .map(i => ({ i, v: valorHoje(i) })).sort((a, b) => b.v - a.v);
+  if (!ls.length && !invs.length) return '<div class="vazio ini-nada">Nada com isso.</div>';
+  const C = {};
+  if (ls.length) C.lanc = `<section class="card ini-achados" id="ini-achados-lanc"><div class="rot">${rotIc('receipt')}<span class="rot-t">Lançamentos</span><b>${ls.length}</b></div>
+    <div class="ini-achados-l">${ls.slice(0, AGORA_ACHA).map(l => linhaLanc(l, false, { data: true, ano: true })).join('')}</div>
+    ${ls.length > AGORA_ACHA ? `<p class="nota ini-mais">Os ${AGORA_ACHA} mais recentes de ${ls.length}.</p>` : ''}</section>`;
+  if (invs.length) C.inv = `<section class="card ini-achados" id="ini-achados-inv"><div class="rot">${rotIc('wallet')}<span class="rot-t">Investimentos</span><b>${invs.length}</b></div>
+    <div class="ini-achados-l">${invs.map(x => cardInv(x.i, x.v)).join('')}</div></section>`;
+  return gradeAgora(Object.keys(C), C);
+}
+// A grade dos cartões de baixo: no computador, em linhas de dois, os dois com a altura do maior (o mesmo vão das colunas do
+// placar e do Resumo); os Avisos na largura toda, com duas colunas por dentro, e o que fica sozinho numa linha também
+function gradeAgora(ids, C) {
+  let h = '', col = 0;
+  ids.forEach((id, k) => {
+    const largo = id === 'avisos', so = !largo && col === 0 && (k + 1 >= ids.length || ids[k + 1] === 'avisos');
+    h += `<div class="ini-c${largo || so ? ' ini-larga' : ''}" data-agora="${id}">${C[id]}</div>`;
+    col = largo || so ? 0 : 1 - col;
+  });
+  return h ? `<div class="ini-cards">${h}</div>` : '';
+}
+// Os cartões na Ordem dos cartões, sem os escondidos; null é o cartão que esta casa não tem (fora da janela) e '' o que não
+// tem nada hoje (na janela, fora da tela). No fim, o botão da Ordem dos cartões (o dos Gráficos)
+function cartoesAgora(C) {
+  const aj = S.d.ajustes, oc = new Set(cartoesGraf(aj.agora_ocultos, AGORA_IDS));
+  AGORA_VISTOS = ordemGraficos(aj.agora_ordem, AGORA_IDS).filter(id => C[id] != null);
+  const ids = graficosAMostrar({ graficos_ordem: aj.agora_ordem, graficos_ocultos: aj.agora_ocultos }, AGORA_IDS).filter(id => C[id]);
+  const vazio = !ids.length && AGORA_VISTOS.some(id => oc.has(id) && C[id]) ? '<div class="vazio">Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.</div>' : '';
+  return gradeAgora(ids, C) + vazio + `<button type="button" class="ordem-fim" data-a="agora-ordem">${ic('sliders-horizontal')}Ordem dos cartões</button>`;
 }
 
 function avisoIndices(I, h) {
@@ -1363,9 +1416,8 @@ function fimDoMes(ym = compHoje()) {
   const dia = p ? Math.max(0, +p.dia_a_dia || 0) : 0, ent = r.entrou + r.aEntrar, sai = r.saiu + r.aSair;
   return Object.assign({}, r, { ent, sai, dia, res: round2(ent - sai - dia) });
 }
-// 1.152.0 (o dono, com o print do Agora: "Horas de dezembro deixa acima do fim de dezembro"): as Horas e o Fim do mês juntos,
-// as Horas primeiro (no computador, os dois na área do Fim do mês, embaixo do placar)
-const cardFimHoras = () => `<div class="ini-gf">${cardHoras()}${cardFimDoMes()}</div>`;
+// 1.152.0 (o dono, com o print do Agora: "Horas de dezembro deixa acima do fim de dezembro"): as Horas antes do Fim do mês (1.177.0:
+// a ordem de sempre do AGORA_CARTOES; no computador, os dois lado a lado)
 function cardFimDoMes() {
   if (!temCaixa()) return '';
   pedirPrevisao();
@@ -1396,12 +1448,22 @@ function cardFimDoMes() {
 // dos Gráficos, com o sinal de ruim
 const linhaCaixaNegativo = (cm, cls) => cm && cm.sinal === 'ruim' ? `<span class="${cls} ruim">${ic('alert', 'ic-s')}${cm.texto}</span>` : '';
 function cardCaixaInicio() {
-  const ym = compHoje();
+  const ym = compHoje(), r = resumoMes(ym), falta = r.sobra < -0.004;
   pedirPrevisao();
   const faixa = compOn() ? `<small class="comp-faixa">${faixaComp(ym)}</small>` : '';
+  // 1.177.0 (o dono: «essa info é bem importante no agora do gerencia, então deixa ela mais caprichada, com cara de valores, mais
+  // bonita»): como um extrato, o Entrou e o Saiu em números grandes, cada um com o seu ícone e o que ainda vem embaixo, e o
+  // Sobrou de total, maior, num quadro verde (vermelho, se ficou negativo); fechado, o Sobrou ao lado do nome. Os números são os
+  // do Caixa (o resumoMes)
+  const linha = (k, icone, nome, v, sub) => `<div class="cxv-l ${k}"><span class="cxv-ic" aria-hidden="true">${ic(icone)}</span>
+      <span class="cxv-k">${nome}</span><b class="cxv-v">${v}</b>${sub ? `<small class="cxv-s">${sub}</small>` : ''}</div>`;
   // 1.157.0 (o dono, com o print do Caixa de dezembro: "espaçamento desnecessário ali no gasto previsto e saldo hoje, inclusive em
   // telas grandes ele cabe um do lado do outro, um na esquerda e outro na direita"): as duas linhas no .cx-card-pes
-  return `<div class="card cx-card"><div class="rot">${rotIc('fluxo')}<span class="rot-t">Caixa de ${MESES_LONGOS[+ym.slice(5) - 1]}${faixa}</span></div>${resumoCaixaHTML(ym)}
+  return `<div class="card cx-card cx-valores${falta ? ' falta' : ''}"><div class="rot">${rotIc('fluxo', falta ? 'falta' : 'sobra')}<span class="rot-t">Caixa de ${MESES_LONGOS[+ym.slice(5) - 1]}${faixa}</span>
+      <b class="cx-rv">${brlG(r.sobra)}</b></div>
+    <div class="cxv">${linha('ent', 'plus', 'Entrou', brl(r.entrou, 0), r.aEntrar ? `+ ${brl(r.aEntrar, 0)} a receber` : '')}
+      ${linha('sai', 'minus', 'Saiu', brl(r.saiu, 0), r.aSair ? `+ ${brl(r.aSair, 0)} a pagar` : '')}
+      ${linha('sob', 'wallet', 'Sobrou', brlG(r.sobra), `previsto ${brlG(r.previsto)}`)}</div>
     <div class="cx-card-pes">${linhaPrevisao()}<button class="cx-card-pe cx-saldo-pe" data-a="tab" data-v="caixa"><span>Saldo hoje <b>${brl(saldoCaixa(), 0)}</b> · ${compOn() ? 'em ' + diaMes(fimComp(ym)) : 'fim do mês'} <b>${brl(saldoPrevisto(ym), 0)}</b></span>${ic('chev', 'chev')}</button></div></div>`;
 }
 function avisosCaixa(h) {
@@ -1428,8 +1490,7 @@ function avisosCaixa(h) {
   return av;
 }
 function avisosInicio(h) {
-  const av = avisosCaixa(h).concat(avisosBeneficios(h));
-  return av.length ? `<div class="card flush avisos"><div class="rot">${rotIc('alert', 'aviso')}<span class="rot-t">Avisos</span></div>${av.join('')}</div>` : '';
+  return cardAvisos(avisosCaixa(h).concat(avisosBeneficios(h)));
 }
 
 function avisoExemplo() {
@@ -1698,16 +1759,42 @@ function aplicarHorizonte(v) {
 // a seção Aporte por mês, logo embaixo da Evolução
 function aporteInfo(ap) {
   if (escopoFiltro() === 'terc') return '<p class="ajuda aporte-terc">Aportes contam só nos seus investimentos.</p>';
-  const fx = aportesFixos();
+  const fx = aportesFixos(), ms = aportesMeses();
   if (!fx.length) {
-    return `<p class="ajuda" style="margin:0 0 10px">Nenhum. Cadastre uma conta a pagar do tipo <b>Aporte</b>, todo mês.</p>
+    // sem aporte fixo, o gráfico só com os aportes já lançados (o Aplicar mais, um aporte avulso)
+    return `${ms.length > 1 ? grafAporte(ms, 0) : ''}<p class="ajuda" style="margin:0 0 10px">${ms.length > 1 ? 'Nenhum aporte fixo' : 'Nenhum'}. Cadastre uma conta a pagar do tipo <b>Aporte</b>, todo mês.</p>
       <div class="btns-2"><button class="btn out" data-a="aporte-novo">${ic('plus', 'ic-s')}Cadastrar aporte</button></div>`;
   }
   const r = fx[0], conta = r.conta ? contaDe(r.conta) : null;
   const quando = fx.length > 1 ? `${fx.length} aportes fixos nas contas a pagar` : `${r.freq === 'anual' ? `todo ano em ${MESES_LONGOS[+String(r.inicio).slice(5, 7) - 1]}, dividido por 12` : `todo dia ${r.dia}`}${conta ? `, saindo de ${esc(nomeConta(conta))}` : ''}`;
   return `<div class="aporte-info"><b>${brl(ap)}</b><span>${quando[0].toUpperCase() + quando.slice(1)}.</span></div>
+    ${ms.length > 1 ? grafAporte(ms, ap) : vazioG('O gráfico aparece depois de 2 meses de aportes.')}
     <div class="btns-2" style="margin-top:10px"><button class="btn" data-a="aporte-ajustar">${ic('edit', 'ic-s')}${fx.length > 1 ? 'Ver os aportes' : 'Mudar o aporte'}</button>
       <button class="btn" data-a="aporte-novo">${ic('plus', 'ic-s')}Outro aporte</button></div>`;
+}
+// 1.177.0 (o dono, com o print do Aporte por mês: «tem como isto virar um gráfico na verdade? ficou feio só com o valor, meio
+// "básico"»): o aporte de cada mês, dos últimos 12 (do primeiro com aporte em diante), no gráfico de barras dos Gráficos (o
+// barrasG): cheio o que já foi aplicado, claro o que falta aplicar; a linha tracejada é o aporte por mês dos fixos (sem ela, o
+// total do mês de agora em cima da barra)
+function aportesMeses(ym = compHoje()) {
+  const out = [];
+  for (let k = GF.meses - 1; k >= 0; k--) {
+    const y = addYm(ym, -k);
+    let feito = 0, falta = 0;
+    for (const l of lancamentosEntre(y, y)) {
+      if (l.ajuste || l.desconto || ehRec(l) || !ehAporte(l)) continue;
+      if (l.pago) feito += +l.valor || 0; else falta += +l.valor || 0;
+    }
+    out.push({ mes: y, feito: round2(feito), falta: round2(falta) });
+  }
+  const k = out.findIndex(x => x.feito || x.falta);
+  return k < 0 ? [] : out.slice(k);
+}
+function grafAporte(ms, ap) {
+  const ult = ms[ms.length - 1], tot = ult.feito + ult.falta;
+  return `<div class="graf-card g-novo ap-graf">${svgG(barrasG(ms.map(x => mesCurto(x.mes)), ms.map(x => [[x.feito, 'a'], [x.falta, 'a~']]),
+    { ref: ap > 0 ? [ap, brl(ap, 0), 'mut'] : null, topo: ms.map(x => !(ap > 0) && x === ult && tot ? compacto(tot) : ''), destaque: ms.length - 1 }), 'Aporte de cada mês')
+    + legG([['a', 'Aplicado'], ['a~', 'A aplicar']].concat(ap > 0 ? [['mut', 'Aporte fixo']] : []))}</div>`;
 }
 
 function niceStep(x) {
@@ -2659,7 +2746,9 @@ function linhaLanc(l, dentroFatura, op = {}) {
   const atras = !l.pago && (l.dc || l.data) < iso(hoje());
   const rec = ehRec(l);
   const conta = dentroFatura !== true && l.conta ? nomeConta(contaDe(l.conta)) + (l.cartao ? ' · cartão' : '') : '';
-  const quando = op.data && !dentroFatura && l.dc ? fDataC(pData(l.dc)) : dentroFatura === 'cartao' ? fDataC(pData(l.data)) : '';
+  // 1.177.0: nos achados do Procurar do Agora (op.ano), a data de outro ano com o ano
+  const quando = op.data && !dentroFatura && l.dc ? (op.ano && l.dc.slice(0, 4) !== String(hoje().getFullYear()) ? fData(pData(l.dc)) : fDataC(pData(l.dc)))
+    : dentroFatura === 'cartao' ? fDataC(pData(l.data)) : '';
   const extras = [l.parcela ? 'parcela ' + l.parcela : '', l.recorrencia ? 'fixo' : '', dentroFatura === true ? fDataC(pData(l.data)) : '',
     l.desconto ? 'descontado de ' + (l.paiDesc || 'recebimento') : '', l.vinculo && !ehRec(l) ? 'baixa com ' + nomeVinculo(l) : ''].filter(Boolean);
   const apo = ehAporte(l);
@@ -3351,6 +3440,16 @@ const GRAF_CARTOES = [['resumo', 'layers', 'Resumo'], ['renda', 'percent', 'Rend
   ['sobra', 'wallet', 'Quanto sobrou'], ['horas', 'clock', 'Horas × previsão'], ['cartoes', 'card', 'Cartões'],
   ['fluxo', 'chart', 'Fluxo de caixa mensal'], ['saldo', 'wallet', 'Saldo em caixa'], ['evolucao', 'trend', 'Evolução do patrimônio']];
 const GRAF_IDS = GRAF_CARTOES.map(c => c[0]);
+// 1.177.0 (o dono: «no agora do inventaria e gerencia, colocar ordem dos cards, igual tem no cronologia, resolvia»): os cartões
+// do Agora que mudam de ordem, o calc.AGORA_CARTOES (o placar, o Procurar e o Resumo ficam fixos no alto); a ordem e os
+// escondidos em agora_ordem e agora_ocultos, com as mesmas funções e a mesma janela (o ordCfg do InventarIA 1.193.0)
+const AGORA_CARTOES = [['horas', 'clock', 'Horas do mês'], ['fim', 'trend', 'Fim do mês'], ['caixa', 'fluxo', 'Caixa do mês'],
+  ['dicas', 'percent', 'Dicas de economia'], ['avisos', 'alert', 'Avisos']];
+const AGORA_IDS = AGORA_CARTOES.map(c => c[0]);
+let AGORA_VISTOS = [];
+const ordCfg = q => q === 'agora'
+  ? { cartoes: AGORA_CARTOES, ids: AGORA_IDS, vistos: AGORA_VISTOS, ordem: 'agora_ordem', ocultos: 'agora_ocultos', nota: 'A ordem do Agora e quais cartões aparecem, para todos da casa.' }
+  : { cartoes: GRAF_CARTOES, ids: GRAF_IDS, vistos: GRAF_VISTOS, ordem: 'graficos_ordem', ocultos: 'graficos_ocultos', nota: 'A ordem dos Gráficos e quais cartões aparecem, para todos da casa.' };
 // os ids guardados que existem, sem repetir (um desconhecido sai)
 const cartoesGraf = (lista, todos = GRAF_IDS) => Array.isArray(lista) ? lista.filter((id, i, a) => todos.includes(id) && a.indexOf(id) === i) : [];
 // a ordem guardada primeiro; um cartão que ela não tem (um novo) vai para o fim
@@ -3390,32 +3489,35 @@ function cartoesGraficos(C) {
 }
 // A janela: a frase do ResolvIA, uma linha por cartão (o ícone, o nome, a alça e a chave Mostrar; o desligado fica apagado)
 // e, sempre no fim, o Voltar à ordem de sempre (na ordem de sempre, desativado); ele volta só a ordem
-function abrirOrdemGraficos() {
+// 1.177.0: q = 'agora', a do Agora (o ordCfg); a lista leva o q (data-q), para a chave, a alça e o Voltar à ordem de sempre
+function abrirOrdemGraficos(q = 'graficos') {
   abrirFolha(() => {
-    const ordem = ordemGraficos(S.d.ajustes.graficos_ordem), oc = new Set(cartoesGraf(S.d.ajustes.graficos_ocultos));
-    const vistos = ordem.filter(id => GRAF_VISTOS.includes(id));
+    const cfg = ordCfg(q), aj = S.d.ajustes, ordem = ordemGraficos(aj[cfg.ordem], cfg.ids), oc = new Set(cartoesGraf(aj[cfg.ocultos], cfg.ids));
+    const vistos = ordem.filter(id => cfg.vistos.includes(id));
     const linhas = vistos.map(id => {
-      const [, icone, nome] = GRAF_CARTOES.find(c => c[0] === id), off = oc.has(id);
+      const [, icone, nome] = cfg.cartoes.find(c => c[0] === id), off = oc.has(id);
       return `<li class="ord-linha${off ? ' off' : ''}" data-cartao="${id}"><span class="mais-ic" aria-hidden="true">${ic(icone)}</span><b class="ord-nome">${nome}</b>`
         + (vistos.length > 1 ? `<button type="button" class="icbtn grip" data-arrasta="graf" tabindex="-1" aria-label="Arrastar ${nome}" title="Arrastar para mudar a ordem">${ic('grip-vertical')}</button>` : '')
-        + `<button type="button" class="sw${off ? '' : ' on'}" data-a="graf-mostrar" data-v="${id}" role="switch" aria-checked="${!off}" aria-label="Mostrar ${nome}"></button></li>`;
+        + `<button type="button" class="sw${off ? '' : ' on'}" data-a="graf-mostrar" data-v="${id}" data-q="${q}" role="switch" aria-checked="${!off}" aria-label="Mostrar ${nome}"></button></li>`;
     }).join('');
     return { titulo: 'Ordem dos cartões', icone: 'grip-vertical',
-      corpo: `<p class="da-intro ord-nota">A ordem dos Gráficos e quais cartões aparecem, para todos da casa.</p><ol class="ord-lista">${linhas}</ol>
-        <button type="button" class="btn out larga ord-voltar" data-a="graf-ordem-voltar"${ordem.join() === GRAF_IDS.join() ? ' disabled' : ''}>${ic('rotate-ccw')}Voltar à ordem de sempre</button>` };
+      corpo: `<p class="da-intro ord-nota">${cfg.nota}</p><ol class="ord-lista" data-q="${q}">${linhas}</ol>
+        <button type="button" class="btn out larga ord-voltar" data-a="graf-ordem-voltar" data-q="${q}"${ordem.join() === cfg.ids.join() ? ' disabled' : ''}>${ic('rotate-ccw')}Voltar à ordem de sempre</button>` };
   });
 }
-function mostrarGrafico(id) {
-  if (!GRAF_IDS.includes(id)) return;
+function mostrarGrafico(id, q = 'graficos') {
+  const cfg = ordCfg(q);
+  if (!cfg.ids.includes(id)) return;
   persistir(d => {
-    const oc = cartoesGraf(d.ajustes.graficos_ocultos);
-    d.ajustes.graficos_ocultos = oc.includes(id) ? oc.filter(x => x !== id) : oc.concat(id);
+    const oc = cartoesGraf(d.ajustes[cfg.ocultos], cfg.ids);
+    d.ajustes[cfg.ocultos] = oc.includes(id) ? oc.filter(x => x !== id) : oc.concat(id);
   });
 }
-function soltarGrafico(id, para) {
+function soltarGrafico(id, para, q = 'graficos') {
+  const cfg = ordCfg(q);
   persistir(d => {
-    const nova = moverGrafico(ordemGraficos(d.ajustes.graficos_ordem), id, para);
-    d.ajustes.graficos_ordem = nova.join() === GRAF_IDS.join() ? [] : nova;
+    const nova = moverGrafico(ordemGraficos(d.ajustes[cfg.ordem], cfg.ids), id, para);
+    d.ajustes[cfg.ordem] = nova.join() === cfg.ids.join() ? [] : nova;
   });
 }
 /* O PADROES.md, «Mudar a ordem é arrastar e soltar»: a alça (o .grip com o data-arrasta) leva a linha, as outras abrem espaço
@@ -3447,7 +3549,7 @@ function arrastarLinha(ev, grip) {
   const fim = () => {
     grip.removeEventListener('pointermove', mover); grip.removeEventListener('pointerup', fim); grip.removeEventListener('pointercancel', fim);
     linhas.forEach(r => { r.style.transform = ''; r.classList.remove('arrastando', 'abrindo'); });
-    if (st.alvo !== de) soltarGrafico(linha.dataset.cartao, linhas[st.alvo].dataset.cartao);
+    if (st.alvo !== de) soltarGrafico(linha.dataset.cartao, linhas[st.alvo].dataset.cartao, linha.parentElement.dataset.q);
   };
   grip.addEventListener('pointermove', mover); grip.addEventListener('pointerup', fim); grip.addEventListener('pointercancel', fim);
 }
@@ -9437,7 +9539,7 @@ function pintarLado() {
 // Números grandes que não cabem diminuem até caber. Pela proporção (largura que cabe ÷ largura do texto), em até 4 passos:
 // funciona também quando o celular aumenta as letras (fonte grande no Android), em que o tamanho medido não é o aplicado.
 function ajustarTextos() {
-  const els = $$('.stat-duo b, .inv-valor, .hl-n');
+  const els = $$('.stat-duo b, .inv-valor, .hl-n, .cxv-v');  // 1.177.0: os números do Caixa do mês
   els.forEach(el => { el.style.fontSize = ''; });
   for (const el of els) {
     for (let n = 0; n < 4 && el.scrollWidth > el.clientWidth + 1; n++) {
@@ -9886,8 +9988,9 @@ document.addEventListener('click', ev => {
     case 'cat-cor': FC.cor = v; pintarFolha(); break;
     case 'cat-ind': FC.indicador = v; pintarFolha(); break;  // 1.166.0: o No CorrerIA
     case 'graf-ordem': abrirOrdemGraficos(); break;  // 1.172.0: Gráficos › Ordem dos cartões
-    case 'graf-mostrar': mostrarGrafico(v); break;
-    case 'graf-ordem-voltar': persistir(d => { d.ajustes.graficos_ordem = []; }); break;  // só a ordem: o escondido continua escondido
+    case 'agora-ordem': abrirOrdemGraficos('agora'); break;  // 1.177.0: Agora › Ordem dos cartões
+    case 'graf-mostrar': mostrarGrafico(v, el.dataset.q); break;
+    case 'graf-ordem-voltar': { const o = ordCfg(el.dataset.q).ordem; persistir(d => { d.ajustes[o] = []; }); break; }  // só a ordem: o escondido continua escondido
     case 'cat-salvar': {
       const nome = FC.id === SALARIO ? 'Salário' : (FC.nome || '').trim(), outro = !FC.id && !!el.dataset.mais;
       if (!nome) { FC.erro = 'Dê um nome.'; pintarFolha(); break; }
@@ -10051,6 +10154,7 @@ document.addEventListener('click', ev => {
     case 'olho': S.oculto = !S.oculto; store.set('oculto', S.oculto); render(); break;
     case 'busca-limpar': S.ui.busca = ''; render(); { const q = $('#q'); if (q) q.focus(); } break;
     case 'cx-busca-limpar': S.ui.cxBusca = ''; render(); { const q = $('#cx-q'); if (q) q.focus(); } break;
+    case 'ini-busca-limpar': S.ui.agoraBusca = ''; render(); { const q = $('#ini-q'); if (q) q.focus(); } break;  // 1.177.0
     case 'busca-x': { // 1.110.0: o X limpa o campo e a lista volta inteira
       const tudo = v === 'config' && temBusca(v);
       delete BUSCA[v];
@@ -10524,6 +10628,7 @@ document.addEventListener('input', ev => {
   }
   if (el.dataset.ui === 'busca') { S.ui.busca = el.value; render(); return; }
   if (el.dataset.ui === 'cx-busca') { S.ui.cxBusca = el.value; render(); return; }
+  if (el.dataset.ui === 'ini-busca') { S.ui.agoraBusca = el.value; render(); return; }  // 1.177.0: o Procurar do Agora
 });
 
 // Arrastar para o lado troca de aba no celular, como no ResolvIA, no CronologIA e no InventarIA: Início ⇄ Caixa ⇄ Invest ⇄ Mais
@@ -10569,6 +10674,7 @@ document.addEventListener('keydown', ev => {
   }
   if (ev.key === 'Escape' && document.activeElement?.id === 'q' && S.ui.busca) { S.ui.busca = ''; render(); }
   if (ev.key === 'Escape' && document.activeElement?.id === 'cx-q' && S.ui.cxBusca) { S.ui.cxBusca = ''; render(); }
+  if (ev.key === 'Escape' && document.activeElement?.id === 'ini-q' && S.ui.agoraBusca) { S.ui.agoraBusca = ''; render(); }
   if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('div[role="button"][data-a]')) { ev.preventDefault(); ev.target.click(); }
   // 1.82.5: no celular (o teclado da tela), o Enter da Conversa vai para a próxima linha e quem envia é o botão
   if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && ev.target.id === 'ch-txt' && CH && !noCelular()) { ev.preventDefault(); enviarChat(CH.texto); }
@@ -10799,7 +10905,7 @@ async function iniciar() {
   if (!['inicio', 'caixa', 'investimentos', 'mais'].includes(S.ui.tab)) S.ui.tab = 'inicio';
   delete S.ui.invModo; delete S.ui.gEscopo;  // 1.127.0: sem o menu; o «De quem» sai do Filtros
   S.ui.cxMes = null; S.ui.faturaAberta = null; S.ui.cxSel = null;
-  S.ui.busca = ''; S.ui.buscaAberta = false; S.ui.gSel = null; S.ui.cxBusca = '';
+  S.ui.busca = ''; S.ui.buscaAberta = false; S.ui.gSel = null; S.ui.cxBusca = ''; S.ui.agoraBusca = '';
   render();
   irRotaHA();
   if (JANELA) abrirJanelaNovo();

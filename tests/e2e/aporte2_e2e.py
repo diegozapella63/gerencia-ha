@@ -20,7 +20,8 @@ with sync_playwright() as p:
     pg.on('console', lambda m: erros.append(m.text) if m.type == 'error' else None)
     pg.goto(B); pg.wait_for_timeout(800)
     pg.click('[data-a="carregar-exemplo"]'); pg.wait_for_timeout(1500)
-    a_pagar = lambda: valores(pg.inner_text('.cx-resumo > div:nth-child(2)'))[-1]
+    # 1.177.0: o a pagar fica embaixo do Saiu do Caixa do mês (sem nada a pagar, a linha fica vazia)
+    a_pagar = lambda: (valores(pg.inner_text('.cxv-l.sai .cxv-s')) or [0])[-1]
     pagar0 = a_pagar()
     # 1 Evolução: sem campo; mostra o aporte das contas a pagar
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(300)
@@ -79,7 +80,7 @@ with sync_playwright() as p:
     pg.click('#nav [data-v="inicio"]'); pg.wait_for_timeout(400)
     atras = [x.replace('\n', ' · ') for x in pg.locator('.op-t').all_inner_texts() if 'atrasad' in x]
     igual(atras, ['2 contas atrasadas · Aporte nos investimentos, IPTU'], 'aviso: o aporte do mês passado atrasado, junto do IPTU')
-    tem(pg.inner_text('.cx-resumo > div:nth-child(2)'), 'a pagar', 'o resumo do mês tem o a pagar')
+    tem(pg.inner_text('.cxv-l.sai'), 'a pagar', 'o Caixa do mês tem o a pagar')
     pg.click('#nav [data-v="caixa"]'); pg.wait_for_timeout(400)
     linha = pg.locator('.lanc:has-text("Aporte nos investimentos"):has-text("200,00")').first.inner_text()
     tem(linha, 'A aplicar', 'na lista, o aporte novo fica A aplicar')

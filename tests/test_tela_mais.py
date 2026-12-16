@@ -212,6 +212,11 @@ class TestInicio(TelaMais):
         self.pg.set_viewport_size({"width": 1280, "height": 900})
         self.addCleanup(lambda: self.pg.set_viewport_size({"width": 390, "height": 844}))
         self.pg.wait_for_timeout(150)
+        # 1.177.0: com o Fim do mês ao lado (meia largura), uma embaixo da outra, coladas; sozinho na linha, lado a lado
+        (p, s) = self.pg.evaluate(caixas)
+        self.assertAlmostEqual(s[0], p[1], delta=1)
+        self.js("(T.S.d.ajustes.agora_ocultos = ['fim'], T.render(), true)")
+        self.pg.wait_for_timeout(150)
         (p, s) = self.pg.evaluate(caixas)
         self.assertAlmostEqual((p[0] + p[1]) / 2, (s[0] + s[1]) / 2, delta=1, msg="na mesma linha")
         self.assertLess(p[3], s[3])
@@ -282,7 +287,9 @@ class TestInicio(TelaMais):
         self.abrir(base(bancos=BANCOS, investimentos=INVS, lancamentos=LANC))
         card = self.linha(".cx-card", "Caixa de")
         self.assertTrue(card.startswith("Caixa de novembro"), card)
-        self.assertEqual(self.pares(".cx-card .cx-resumo > div"), [["Entrou", "R$ 5.000"], ["Saiu", "R$ 1.200"], ["Sobrou", "R$ 3.800"]])
+        # 1.177.0: as linhas do extrato (o test_tela_agora confere o resto)
+        self.assertEqual(self.js("[...document.querySelectorAll('.cx-card .cxv-l')].map(l => [l.querySelector('.cxv-k').textContent, l.querySelector('.cxv-v').textContent])"),
+                         [["Entrou", "R$ 5.000"], ["Saiu", "R$ 1.200"], ["Sobrou", "R$ 3.800"]])
         self.assertIn("+ R$ 190 a pagar", card, "internet e academia de novembro")
         self.assertIn("Saldo hoje R$ 3.800 · fim do mês R$ 3.460", card, "3.800 menos luz, internet e academia")
 
@@ -300,9 +307,11 @@ class TestInicio(TelaMais):
             self.assertTrue(self.js("document.querySelector('#fim-mes').classList.contains('sobra')"))
             self.assertTrue(self.pg.evaluate(f"({cor})('#fim-mes .fim-v', '--good')"), "sobra: o verde")
             ordem = self.js("""(() => { const t = s => document.querySelector(s)?.getBoundingClientRect().top;
-              return [t('#app .placar'), t('#fim-mes'), t('#app .hl') ?? t('#app .ini-gb .card')]; })()""")
-            self.assertLess(ordem[0], ordem[1], "logo depois do placar")
-            self.assertLess(ordem[1], ordem[2], "antes dos destaques e dos avisos")
+              return [t('#app .placar'), t('#ini-resumo') ?? t('#ini-q'), t('#fim-mes'), t('#app .card.avisos')]; })()""")
+            # 1.177.0: o alto fixo (o placar, o Procurar e o Resumo) e, logo depois, o primeiro dos cartões de baixo
+            self.assertLess(ordem[0], ordem[1])
+            self.assertLess(ordem[1], ordem[2], "o primeiro depois do alto")
+            self.assertLess(ordem[2], ordem[3], "antes dos avisos")
         larg = self.js("[...document.querySelectorAll('#fim-mes .fim-trilho i')].map(i => Math.round(parseFloat(i.style.width)))")
         self.assertEqual(larg, [100, 0, 24, 4, 0], "a escala é o maior: o que entra (5.000); sai 1.200 e 190")
         # com o dia a dia que ainda deve vir (o servidor), falta: o vermelho e a seta para baixo
@@ -334,10 +343,12 @@ class TestInicio(TelaMais):
         self.addCleanup(lambda: self.pg.set_viewport_size({"width": 390, "height": 844}))
         for invs in ([], INVS):
             self.abrir(base(bancos=BANCOS, investimentos=invs, lancamentos=LANC))
-            self.js("(document.querySelector('.ini-gb').style.minHeight = '2400px', true)")  # avisos bem compridos
-            vao = self.js("""(() => { const f = document.querySelector('#fim-mes').getBoundingClientRect();
-              const a = document.querySelector('.ini-ga'); if (!a.children.length) a.innerHTML = '<div class="card">x</div>';
-              return Math.round(a.firstElementChild.getBoundingClientRect().top - f.bottom); })()""")
+            self.js("(document.querySelector('#app .card.avisos').style.minHeight = '2400px', true)")  # avisos bem compridos
+            # 1.177.0: os cartões de baixo em linhas de dois; a linha seguinte começa logo embaixo da do Fim do mês
+            vao = self.js("""(() => { const f = document.querySelector('[data-agora=fim]'), r = f.getBoundingClientRect();
+              const prox = [...document.querySelectorAll('#app .ini-c')].find(c => c.getBoundingClientRect().top > r.top + 1);
+              return Math.round(prox.getBoundingClientRect().top - Math.max(r.bottom, ...[...document.querySelectorAll('#app .ini-c')]
+                .filter(c => Math.abs(c.getBoundingClientRect().top - r.top) < 1).map(c => c.getBoundingClientRect().bottom))); })()""")
             self.assertLessEqual(vao, 20, f"o cartão seguinte logo embaixo do Fim do mês ({'só caixa' if not invs else 'com o placar'})")
 
     def test_1_156_avisos_por_ultimo_em_duas_colunas(self):
@@ -346,9 +357,9 @@ class TestInicio(TelaMais):
         self.pg.set_viewport_size({"width": 1440, "height": 900})
         self.addCleanup(lambda: self.pg.set_viewport_size({"width": 390, "height": 844}))
         self.abrir(base(bancos=BANCOS, investimentos=invs, lancamentos=LANC))
-        r = self.js("""(() => { const g = document.querySelector('#app .ini-g'), av = document.querySelector('#app .ini-gb > .card.avisos');
+        r = self.js("""(() => { const g = document.querySelector('#app .ini-cards'), av = document.querySelector('#app .ini-c > .card.avisos');
           const ops = [...av.querySelectorAll(':scope > .op')].map(o => { const b = o.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), getComputedStyle(o).borderRightWidth]; });
-          const fundo = Math.max(...[...g.querySelectorAll('.placar, .hl, .ini-gf > *, .ini-ga > *')].map(c => c.getBoundingClientRect().bottom));
+          const fundo = Math.max(...[...document.querySelectorAll('#app .placar, #app .hl, #app .ini-c:not([data-agora=avisos]) > *')].map(c => c.getBoundingClientRect().bottom));
           return {abaixo: av.getBoundingClientRect().top >= fundo, larg: Math.round(g.getBoundingClientRect().width - av.getBoundingClientRect().width), ops}; })()""")
         self.assertTrue(r["abaixo"], "os Avisos depois de todos os outros cartões")
         self.assertLessEqual(r["larg"], 1, "na largura toda")
@@ -385,7 +396,7 @@ class TestInicio(TelaMais):
         # o dono, com o print do Agora: "Caixa de dezembro deve aparecer acima dos avisos"
         self.abrir(base(bancos=BANCOS, investimentos=INVS, lancamentos=LANC))
         ordem = self.js("""(() => { const t = e => e.getBoundingClientRect().top;
-          return [t(document.querySelector('#app .hl')), t(document.querySelector('#app .cx-card')), t(document.querySelector('#app .ini-gb .op'))]; })()""")
+          return [t(document.querySelector('#app .hl')), t(document.querySelector('#app .cx-card')), t(document.querySelector('#app .card.avisos .op'))]; })()""")
         self.assertLess(ordem[0], ordem[1], "no celular, os destaques antes do Caixa do mês")
         self.assertLess(ordem[1], ordem[2], "e o Caixa logo antes dos Avisos")
 

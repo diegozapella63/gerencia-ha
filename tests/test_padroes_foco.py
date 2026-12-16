@@ -78,8 +78,11 @@ class Agora(unittest.TestCase):
         """No Agora, o Abrir tudo e o Fechar tudo dos cartões (o InventarIA 1.138.0: "opção para abrir e retrair tudo aqui")."""
         app = ler("app.js")
         agora = app[app.index("function telaInicio()"):app.index("function avisoIndices(")]
-        self.assertIn("""html += '<div class="dobrar-linha agora-dobrar"><button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" data-min="1" hidden></button></div>';""", agora)
-        self.assertLess(agora.index("agora-dobrar"), agora.index("placar("), "antes dos cartões")
+        # 1.177.0 (o dono: «colocar o botão procurar acima do resumo… talvez até o abrir e fechar tudo logo acima dele do procurar,
+        # bem igual dos apps»): na linha do Procurar, à direita; saiu a linha fina solta do alto
+        self.assertIn("""<button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" data-min="1" hidden></button></div>`;""", agora)
+        self.assertNotIn("agora-dobrar", agora.replace("a .agora-dobrar", ""))
+        self.assertLess(agora.index('class="busca ini-busca"'), agora.index('class="dobrar-tudo"'), "depois do campo")
 
 
 class Relatorio(unittest.TestCase):

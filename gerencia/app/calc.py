@@ -1328,6 +1328,10 @@ def sem_pagamentos_fatura(lanc):
 # ajustes a ordem (graficos_ordem; vazia, a de sempre) e os escondidos (graficos_ocultos), os mesmos em todo aparelho.
 # 1.174.0: o subiu3, o O que mais subiu contra a média de 3 meses, no seu cartão
 GRAF_CARTOES = ("resumo", "renda", "subiu", "subiu3", "sobra", "horas", "cartoes", "fluxo", "saldo", "evolucao")
+# 1.177.0 (o dono: «no agora do inventaria e gerencia, colocar ordem dos cards, igual tem no cronologia, resolvia»): os cartões
+# do Agora que mudam de ordem (o AGORA_CARTOES do app.js; o placar, o Procurar e o Resumo ficam fixos no alto), guardados em
+# agora_ordem e agora_ocultos, com as mesmas funções
+AGORA_CARTOES = ("horas", "fim", "caixa", "dicas", "avisos")
 
 
 def cartoes_graficos(lista, todos=GRAF_CARTOES):

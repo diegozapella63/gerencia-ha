@@ -68,7 +68,8 @@ class TestOrdemDosCartoes(_Ordem):
             self.ir_mais("config", aba)
             self.assertNotIn("Ordem dos cartões", self.tela(), aba)
         self.ir("inicio")
-        self.assertEqual(self.conta("#app .ordem-fim"), 0, "só nos Gráficos")
+        self.assertEqual(self.conta('#app .ordem-fim[data-a="graf-ordem"]'), 0, "só nos Gráficos")
+        self.assertEqual(self.conta('#app .ordem-fim[data-a="agora-ordem"]'), 1, "1.177.0: o Agora tem a dele")
 
     def test_a_janela(self):
         self.graficos()

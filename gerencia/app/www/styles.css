@@ -696,6 +696,32 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
   .cx-card-pes > .cx-saldo-pe { flex: 1 1 auto; width: auto; justify-content: flex-end; }
   .cx-card-pes > .cx-prev + .cx-saldo-pe { padding-left: 0; }
 }
+/* 1.177.0 (o dono: «essa info é bem importante no agora do gerencia, então deixa ela mais caprichada, com cara de valores, mais
+   bonita»): o Caixa do mês do Agora como um extrato: o Entrou e o Saiu em números grandes, com o ícone na cor deles e o que
+   ainda vem embaixo do nome; o Sobrou de total, maior, num quadro verde (vermelho, se ficou negativo). Fechado, o Sobrou ao
+   lado do nome. Um número que não cabe diminui (o ajustarTextos) */
+.cx-valores .cx-rv { color: var(--good); font: 700 21px/1 var(--font-d); white-space: nowrap; }
+.cx-valores.falta .cx-rv { color: var(--danger); }
+.cx-valores:not(.fechada) .cx-rv { display: none; }
+.cxv { padding: 0 18px 12px; }
+.cxv-l { --vc: var(--text); display: grid; grid-template-columns: 40px minmax(56px, 1fr) minmax(0, max-content); grid-template-areas: "ic k v" "ic s s";
+  align-items: center; gap: 2px 12px; padding: 12px 0; min-width: 0; }
+.cxv-l + .cxv-l { border-top: 1px solid var(--line); }
+.cxv-l.ent { --vc: var(--entra); }
+.cxv-l.sai { --vc: var(--sai); }
+.cxv-ic { grid-area: ic; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
+  background: color-mix(in srgb, var(--vc) 16%, transparent); color: var(--vc); }
+.cxv-ic .ic { width: 20px; height: 20px; }
+.cxv-k { grid-area: k; min-width: 0; font: 600 12px/1.2 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.cxv-s { grid-area: s; min-width: 0; font-size: 13px; line-height: 1.25; color: var(--muted); }
+.cxv-v { grid-area: v; min-width: 0; overflow: hidden; text-align: right; font: 700 26px/1.1 var(--font-d); color: var(--vc);
+  white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cxv-l.sob { --vc: var(--good); margin-top: 6px; padding: 12px 14px 12px 12px; border: 1px solid color-mix(in srgb, var(--vc) 42%, var(--line));
+  border-radius: 14px; background: linear-gradient(160deg, color-mix(in srgb, var(--vc) 17%, var(--card)), color-mix(in srgb, var(--vc) 5%, var(--card))); }
+.cx-valores.falta .cxv-l.sob { --vc: var(--danger); }
+.cxv-l.sob .cxv-k { color: var(--vc); }
+.cxv-l.sob .cxv-v { font-size: 32px; }
+.cx-valores .cx-card-pes { border-top: 1px solid var(--line); }
 .cx-saldo { display: flex; align-items: center; gap: 12px; margin: 0 2px 16px; }
 .cx-saldo > div { flex: 1; min-width: 0; }
 .cx-saldo span { display: block; color: var(--muted); font-size: 14px; }
@@ -1276,7 +1302,7 @@ details summary { list-style-position: inside; }
    No celular e no tablet nada muda: os invólucros abaixo somem (display: contents). */
 :root { --side-w: 272px; }
 #lado, .top-acts { display: none; }
-.ini-g, .ini-ga, .ini-gb, .ini-gf, .cx-duas, .cx-lado, .cx-lista, .inv-filtros, .inv-lista, .inv-grupos, .cx-itens, .cx-it { display: contents; }
+.ini-g, .ini-lado, .ini-cards, .ini-c, .cx-duas, .cx-lado, .cx-lista, .inv-filtros, .inv-lista, .inv-grupos, .cx-itens, .cx-it { display: contents; }
 .comps { margin-top: 8px; }
 
 .side-brand { font: 700 25px/1 var(--font-d); padding: 4px 10px 18px; color: var(--text); }
@@ -1357,24 +1383,24 @@ button.side-brand.marca { display: block; width: 100%; }
 
   /* Início: o placar com os números ao lado e, abaixo, dois grupos lado a lado */
   /* 1.156.0 (o dono, com o print do Agora: "avisos deixa em 2 colunas"; "e avisos deixa por ultimo, horas de dezembro e fim
-     de dezembro deve ficar um do lado do outro em telas grandes"): o placar e os destaques; embaixo, as Horas e o Fim do
-     mês lado a lado; o Caixa do mês e as Dicas lado a lado; por último, os Avisos na largura toda, em duas colunas, com a
-     linha fina em pé entre elas. Um cartão sozinho na linha usa a largura toda; os dois de uma linha ficam com a altura do
-     maior, e um fechado fica só com o título. As colunas são as do placar e dos destaques (subgrid). */
-  .ini-g { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "p h" "f f" "a a" "b b"; gap: 0 40px; align-items: start; }
-  .ini-g.so-caixa { grid-template-areas: "p a" "f f" "b b"; }
-  .ini-gf, .ini-ga { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-columns: subgrid; column-gap: inherit; align-items: stretch; min-width: 0; }
-  .ini-gf { grid-area: f; }
-  .ini-ga { grid-area: a; }
-  .ini-g.so-caixa > .ini-ga { grid-template-columns: minmax(0, 1fr); align-self: center; } /* ao lado do placar, numa coluna só */
-  .ini-gf > :only-child, .ini-ga > :only-child { grid-column: 1 / -1; }
-  .ini-gf > .card.fechada, .ini-ga > .card.fechada { align-self: start; }
-  .ini-g > .placar { grid-area: p; align-self: center; margin: 0 0 40px; }
-  .ini-g > .hl-card { grid-area: h; align-self: center; margin: 0 0 40px; }
-  .ini-gb { display: block; grid-area: b; min-width: 0; }
-  .ini-gb > .card.avisos:not(.fechada):has(> .op ~ .op) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ini-gb > .card.avisos > .rot { grid-column: 1 / -1; }
-  .ini-gb > .card.avisos:has(> .op ~ .op) > .op:nth-child(even):not(:last-child) { border-right: 1px solid var(--line); }
+     de dezembro deve ficar um do lado do outro em telas grandes"): o placar e os destaques; embaixo, os cartões em linhas de
+     dois, os dois de uma linha com a altura do maior (um fechado fica só com o título); os Avisos na largura toda, em duas
+     colunas, com a linha fina em pé entre elas. 1.177.0 (o dono: «colocar o botão procurar acima do resumo»; «ordem dos
+     cards»): ao lado do placar, o Procurar e o Resumo embaixo dele (o .ini-lado, como o hero-side do InventarIA); os cartões
+     de baixo na Ordem dos cartões, na .ini-cards: o gradeAgora põe a .ini-larga no que fica sozinho numa linha e nos Avisos.
+     As colunas de baixo têm o mesmo vão das de cima. */
+  .ini-g { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 0 40px; align-items: center; }
+  .ini-g > .placar, .ini-lado { margin: 0 0 40px; }
+  .ini-lado { display: block; min-width: 0; }
+  .ini-lado > :last-child { margin-bottom: 0; }
+  .ini-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; align-items: stretch; }
+  .ini-c { display: flex; flex-direction: column; min-width: 0; }
+  .ini-c > .card { flex: 1 1 auto; }
+  .ini-c.ini-larga { grid-column: 1 / -1; }
+  .ini-c:has(> .card.fechada) { align-self: start; }
+  .ini-c > .card.avisos:not(.fechada):has(> .op ~ .op) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
+  .ini-c > .card.avisos > .rot { grid-column: 1 / -1; }
+  .ini-c > .card.avisos:has(> .op ~ .op) > .op:nth-child(even):not(:last-child) { border-right: 1px solid var(--line); }
   .hl-row { padding: 10px 6px; }
   .hl-card .hl-row { padding: 10px 18px; }
   .hl-n { font-size: 21px; }
@@ -1440,6 +1466,7 @@ button.side-brand.marca { display: block; width: 100%; }
   .inv-lista { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .inv-grupos:not(.um) .inv-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); }  /* 1.174.0 */
   .ini-g { gap: 0 48px; }
+  .ini-cards { column-gap: 48px; }
   .cx-duas { gap: 0 48px; }
 }
 @media (min-width: 1900px) { :root { --z: 1.15; } }
@@ -2455,6 +2482,13 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .ordem-fim { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; margin: 4px 0 0; padding: 10px 4px 14px;
   border: 0; background: none; color: var(--muted); font: 600 14px/1.2 var(--font); cursor: pointer; }
 .ordem-fim .ic { width: 18px; height: 18px; }
+/* 1.177.0: o Procurar do Agora (a linha dele, como a do Caixa) e o que ele acha: os lançamentos e os investimentos, cada grupo
+   num cartão, com a contagem à direita do nome */
+.ini-busca-linha > .ini-busca { flex: 1; min-width: 0; margin: 0; }
+.card.ini-achados > .rot > b { margin-left: auto; font: 600 16px var(--font-d); color: var(--muted); }
+.ini-achados-l { margin-top: 12px; }
+.ini-achados-l > .inv:last-child, .ini-achados-l > .lanc:last-child { margin-bottom: 0; }
+.ini-mais { margin: 12px 2px 0; }
 /* 1.174.0: os Gráficos em linhas de dois (a .g-pares); o vão de baixo do grupo, o mesmo de um cartão */
 @media (min-width: 1000px) { .g-pares.g-cartoes { margin-bottom: 18px; } }
 .ord-nota { margin: 0 0 6px; }
