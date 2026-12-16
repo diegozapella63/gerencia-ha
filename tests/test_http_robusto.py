@@ -3,12 +3,14 @@ número, o corpo grande demais) e com as respostas (o gzip, o Vary) e a gravaç�
 sobra, uma vez por arquivo, a pasta no cartão). O servidor no mesmo processo, para trocar o que precisa no meio."""
 import gzip
 import http.client
+import io
 import json
 import os
 import socket
 import threading
 import time
 import unittest
+import zipfile
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
@@ -104,6 +106,23 @@ class TestHttpRobusto(unittest.TestCase):
             t = time.monotonic()
             self.assertEqual(self.so_tamanho(str(S.MAX_CORPO + 1).encode()), (400, {"erro": "Arquivo grande demais."}))
         self.assertLess(time.monotonic() - t, 3)
+
+    def test_importar_maior_que_o_maximo_com_senha_e_outra_compressao(self):
+        """1.171.0 (os textos da família, «sim, pode seguir»): o Importar diz o tamanho máximo de verdade; o .zip com senha e
+        o compactado de um jeito que o app não lê dizem o que fazer, com o texto dos outros apps."""
+        with mock.patch.object(S.Handler, "ESPERA_DESCARTE", 0.3):
+            r = bruto(self.porta, b"POST /api/importar HTTP/1.0\r\nContent-Length: " + str(S.MAX_CORPO + 1).encode() + b"\r\nConnection: close\r\n\r\n")
+        cab, _, corpo = r.partition(b"\r\n\r\n")
+        self.assertEqual((int(cab.split()[1]), json.loads(corpo)), (400, {"erro": "O arquivo passa de 25 MB, o máximo para importar."}))
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("gerencia.json", "{}")
+        with mock.patch.object(S.zipfile.ZipFile, "read", side_effect=RuntimeError("File is encrypted, password required")):
+            with self.assertRaisesRegex(ValueError, "^O .zip tem senha. Use um backup sem senha.$"):
+                S.importar(buf.getvalue(), "x.zip")
+        with mock.patch.object(S.zipfile.ZipFile, "read", side_effect=NotImplementedError("That compression method is not supported")):
+            with self.assertRaisesRegex(ValueError, "^O arquivo foi compactado de um jeito que o app não lê. Use o arquivo do Exportar como veio.$"):
+                S.importar(buf.getvalue(), "x.zip")
 
 
 class TestGravar(unittest.TestCase):

@@ -562,7 +562,7 @@ class TestMaisBancos(TelaMais):
         Tiro de todas?" "Sim"): o Novo banco no fim da lista só com a lista vazia."""
         self.abrir_bancos()
         self.assertEqual(self.conta('#bancos .btn[data-a="banco"]'), 0, "com bancos, sem o Novo banco no fim")
-        self.assertEqual(self.pg.get_attribute("#nav .add", "aria-label"), "Novo banco")
+        self.assertEqual(self.pg.get_attribute("#nav .add", "aria-label"), "Adicionar: novo banco")
         self.clicar("#nav .add")
         self.assertEqual(self.folha(), "Novo banco")
         self.abrir_bancos(base(bancos=[]))
@@ -906,7 +906,7 @@ class TestMaisCaixa(TelaMais):
         self.assertEqual(self.conta('[data-a="categoria-nova"]'), 0)
         self.assertEqual(self.js("[...document.querySelectorAll('#app .mais-painel > section.card')].map(c => [c.id, c.querySelector('.mais-head h2').textContent])"),
                          [["categorias", "Gastos"], ["categorias-rec", "Recebimentos"]], "os gastos e os recebimentos em cartões separados")
-        self.assertEqual(self.pg.get_attribute("#nav .add", "aria-label"), "Nova categoria")
+        self.assertEqual(self.pg.get_attribute("#nav .add", "aria-label"), "Adicionar: nova categoria")
         self.clicar("#nav .add")
         self.assertEqual(self.folha(), "Nova categoria")
         self.assertEqual(self.texto('.folha [data-a="cat-tipo"].on'), "Gasto", "a Nova categoria começa em Gasto")
@@ -994,7 +994,7 @@ class TestMaisCaixa(TelaMais):
         self.abrir_caixa(base(bancos=BANCOS, recorrencias=FIXOS))
         # 1.111.1 (o dono: "O + da barra também cria nessas telas. Tiro de todas?" "Sim"): sem o Novo fixo no fim dos fixos
         self.assertEqual(self.conta('#fixos [data-a="fixo-novo"]'), 0)
-        self.assertEqual(self.pg.get_attribute("#nav .add", "aria-label"), "Novo fixo")
+        self.assertEqual(self.pg.get_attribute("#nav .add", "aria-label"), "Adicionar: novo fixo")
         self.clicar("#nav .add")
         self.assertEqual(self.texto('.folha [data-a="lf-set"][data-k="repete"].on'), "Todo mês")
 
@@ -1151,7 +1151,7 @@ class TestIntegracoes(TelaMais):
         self.clicar('#ia [data-a="ajuste"][data-k="ia"]')
         self.assertFalse(self.dados()["ajustes"]["ia"])
         self.assertEqual(self.conta("#app .sync"), 0, "1.111.0: sem a linha «IA desligada» embaixo do título")
-        self.assertIn("Ler com IA, Ler recibo, Falar, Conversar com a IA, Atualizar saldos e os preços das dicas.", self.texto("#ia"))
+        self.assertIn("A IA lê as faturas e os recibos, ouve você, conversa e atualiza os saldos e os preços das dicas.", self.texto("#ia"))
         self.assertEqual((self.conta("#uso-ia"), self.conta("#ia-ent")), (0, 0), "somem o Uso da IA e a escolha da IA")
         self.ir("caixa")
         self.clicar('#nav [data-a="novo"]')
@@ -1170,7 +1170,7 @@ class TestIntegracoes(TelaMais):
         ids = self.js("[...document.querySelectorAll('#app section.card, #tela section.card, section.card')].map(s => s.id)")
         self.assertEqual(ids.index("memoria-ia"), ids.index("ia") + 1, ids)
         self.assertEqual(self.texto("#memoria-ia h2"), "Memória da IA")
-        self.assertIn("Uma memória só, da casa, compartilhada por todos os apps", self.texto("#memoria-ia .painel-lead"))
+        self.assertEqual(self.texto("#memoria-ia .painel-lead"), "O que você escreve aqui a IA lembra em toda conversa, em todos os apps.")
         self.assertEqual(self.js("[document.querySelectorAll('#memoria-ia .mais-head svg').length > 0, document.querySelectorAll('#memoria-ia .lbl svg').length, [...document.querySelectorAll('#memoria-ia .btn')].every(b => b.querySelector('svg'))]"), [True, 1, True])
         self.assertEqual(self.js("[...document.querySelectorAll('#memoria-ia .senha-l')].map(l => l.querySelector('b').textContent)"), ["Padaria é sempre da categoria Alimentação"])
         self.assertIn("GerencIA · Ana", self.texto("#memoria-ia .senha-l small"))
@@ -1494,13 +1494,13 @@ class TestIntegracoes(TelaMais):
     def test_correria_comeca_desligado_e_mostra_o_ultimo_uso(self):
         self.abrir_int()
         self.assertEqual(self.texto("#correria h2"), "CorrerIA")
-        self.assertIn("Pelo WhatsApp ou por uma IA com MCP, a IA lê e muda as finanças.", self.texto("#correria"))
-        self.assertIn("O CorrerIA junta os apps da casa no WhatsApp e em qualquer IA com MCP.", self.texto("#correria"))
+        self.assertIn("Veja e mude as finanças pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA.", self.texto("#correria"))
+        self.assertEqual(self.conta("#correria .painel-lead"), 0, "sem o texto de cima (T7)")
         self.assertEqual(self.conta("#correria .status"), 0)
         self.clicar('#correria [data-a="ajuste"][data-k="correria"]')
         self.assertTrue(self.dados()["ajustes"]["correria"])
         self.assertNotRegex(self.texto("#correria"), "Ligad|Desligad|Claude|Gemini")
-        self.assertEqual(self.texto("#correria .status"), "Nenhum uso ainda. Conecte no app CorrerIA.")
+        self.assertEqual(self.texto("#correria .status"), "Nenhum pedido. Faça um pedido na Conversa do CorrerIA.")
         self.js("(T.S.correriaUltimo = { app: 'CorrerIA', em: new Date(Date.now() - 60000).toISOString() }, T.render(), true)")
         self.assertRegex(self.texto("#correria .status"), r"^CorrerIA perguntou hoje às \d\d:\d\d\.$")
         self.assertFalse(self.js("document.querySelector('#correria .status').classList.contains('manual')"))
@@ -1527,9 +1527,9 @@ class TestIntegracoes(TelaMais):
         tiles = self.js("[...document.querySelectorAll('#uso-ia .uso-tile')].map(t => [t.querySelector('.uk').textContent, t.querySelector('.v').textContent])")
         self.assertEqual(tiles, [["Hoje", "5"], ["7 dias", "16"], ["Este mês", "38"]])
         self.assertEqual(self.conta("#uso-ia .uso-bar"), 7, "uma barra por dia")
-        self.assertEqual(self.js("document.querySelector('#uso-ia .uso-cap').textContent"), "Hoje: 5 chamadas, 1 sem cota.")
+        self.assertEqual(self.js("document.querySelector('#uso-ia .uso-cap').textContent"), "Hoje: 5 pedidos, 1 recusado pelo limite.")
         self.clicar("#uso-ia .uso-bar", 3)
-        self.assertEqual(self.js("document.querySelector('#uso-ia .uso-cap').textContent"), "Sex, 30/10: 2 chamadas, 1 com erro.", "tocar num dia mostra o dele")
+        self.assertEqual(self.js("document.querySelector('#uso-ia .uso-cap').textContent"), "Sex, 30/10: 2 pedidos, 1 com erro.", "tocar num dia mostra o dele")
         # a chamada com erro diz o motivo, embaixo dela
         self.assertEqual(self.js("[...document.querySelectorAll('#uso-ia .uso-ult li')].map(li => (li.querySelector('.uso-motivo') || {}).textContent || '')"),
                          ["", "", "", "", "O Home Assistant recusou o pedido: 429 Too Many Requests: limite de uso atingido"])
@@ -1538,7 +1538,8 @@ class TestIntegracoes(TelaMais):
 
     def test_ligar_os_sensores(self):
         self.abrir_int()
-        self.assertIn("O saldo, as contas e os investimentos viram sensores no Home Assistant.", self.texto("#sensores"))
+        self.assertIn("O que o GerencIA acompanha aparece no Home Assistant, para usar em painéis e automações.", self.texto("#sensores"))
+        self.assertEqual(self.conta("#sensores .painel-lead"), 0, "sem o texto de cima (T6)")
         self.assertEqual(self.js(self.SENSORES), [], "desligados: sem a lista")
         self.clicar('#sensores [data-a="ajuste"][data-k="sensores"]')
         self.assertTrue(self.dados()["ajustes"]["sensores"])
@@ -1600,7 +1601,7 @@ class TestIntegracoes(TelaMais):
     def test_contas_no_cronologia_mostra_quando_foi_usada(self):
         self.abrir_int()
         self.addCleanup(lambda: self.js("(T.S.integracaoUltimo = null, true)"))
-        self.assertIn("Nenhum app conectou ainda.", self.texto("#outros-apps"))
+        self.assertIn("Nenhum app conectou.", self.texto("#outros-apps"))
         self.js("(T.S.integracaoUltimo = { app: 'CronologIA', em: '2026-11-02T09:15:00-03:00' }, T.render(), true)")
         self.assertIn("CronologIA usou hoje às 09:15.", self.texto("#outros-apps"))
 
@@ -1612,8 +1613,8 @@ class TestIntegracoes(TelaMais):
         # 1.167.0: o integracao.json serve também o InventarIA: o cartão diz os dois
         self.assertEqual(self.texto("#outros-apps h2"), "Integrações com outros apps")
         self.assertIn("O InventarIA mostra o valor de hoje dos bens", t)
-        self.assertIn("O CronologIA e o InventarIA leem daqui; desligado, os dois param.", t)
-        self.assertNotIn("Nenhum app conectou ainda.", t)
+        self.assertIn("O CronologIA e o InventarIA usam os dados daqui.", t)
+        self.assertNotIn("Nenhum app conectou.", t)
 
     def test_bens_do_inventaria_ligado_mostra_o_total_e_a_perda_em_mais_invest(self):
         self.abrir_int(bens=BENS)
@@ -2068,7 +2069,7 @@ class TestOpcoesDicas(TelaMais):
     def test_com_a_ia_e_as_dicas(self):
         self.abrir_opcoes()
         self.assertEqual(self.textos("#op-dicas .linha-sw b"), ["Conferir sozinho", "Avisar no celular"])
-        self.assertEqual(self.texto("#op-dicas .linha-sw span"), "Uma assinatura nova é conferida logo, sem esperar o Conferir agora.")
+        self.assertEqual(self.texto("#op-dicas .linha-sw span"), "O app confere cada assinatura nova assim que você a põe.")
         self.assertEqual(self.textos("#op-dicas .op-freq button"), ["Toda semana", "A cada 15 dias", "Todo mês"])
         self.assertEqual(self.textos("#op-dicas .op-freq button.on"), ["Todo mês"], "começa em todo mês (como antes)")
         self.assertEqual(self.conta("#op-dicas .quem"), 0, "o aviso começa desligado")
@@ -2083,7 +2084,7 @@ class TestOpcoesDicas(TelaMais):
         self.abrir_opcoes()
         self.clicar('#op-dicas [data-k="dicas_auto"]')
         self.assertIs(self.dados()["ajustes"]["dicas_auto"], False)
-        self.assertEqual(self.texto("#op-dicas .linha-sw span"), "Uma assinatura nova é conferida logo, sem esperar o Conferir agora.")
+        self.assertEqual(self.texto("#op-dicas .linha-sw span"), "O app confere cada assinatura nova assim que você a põe.")
         self.assertEqual(self.conta("#op-dicas .op-freq"), 0)
 
     def test_de_quanto_em_quanto_tempo(self):
@@ -2154,7 +2155,8 @@ class TestOpcoesDicas(TelaMais):
         self.pg.wait_for_selector("#op-dicas .quem-p")
         b = self.pg.locator('#op-dicas [data-a="aviso-testar"]')
         self.assertTrue(b.is_disabled())
-        self.assertEqual(b.get_attribute("title"), "Sem celular ligado a você no Home Assistant.")
+        self.assertIsNone(b.get_attribute("title"), "1.171.0: no celular o title não aparece")
+        self.assertEqual(self.texto("#op-dicas .op-porque"), "Nenhum celular ligado a você no Home Assistant.")
 
     def test_fora_do_home_assistant(self):
         self.trocar_api("avisoPessoas", "async () => ({ pessoas: null, erro: 'Fora do Home Assistant não dá para avisar no celular.' })")
@@ -2318,7 +2320,7 @@ class TestMenuMais(TelaMais):
 
     def test_versoes_anteriores_explicam_quando_guardam(self):
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "config", "maisAba": "dados"})
-        self.assertEqual(self.texto("#versoes .painel-lead"), "Uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 automáticas e as 3 de antes mais recentes.")
+        self.assertEqual(self.texto("#versoes .painel-lead"), "O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero.")
 
     def test_mais_no_alto_volta_ao_menu(self):
         self.abrir(base(bancos=BANCOS))
@@ -2327,6 +2329,10 @@ class TestMenuMais(TelaMais):
         self.assertTrue(self.no_menu())
         self.pg.wait_for_function("!(history.state && history.state.tela)")
         self.assertEqual(self.marcada(), ["mais"])
+        # 1.171.0 (o dono: "O nome resolvia lá embaixo deve ficar com ia colorido igual o correria, vale para todos os apps")
+        cores = self.js("""(() => { const c = s => getComputedStyle(document.querySelector(s)).color;
+          return [document.querySelector('#app .foot b').textContent, c('#app .foot b .ia') === c('.marca span'), c('#app .foot b .ia') !== c('#app .foot b')]; })()""")
+        self.assertEqual(cores, ["GerencIA", True, True], "o «IA» do rodapé na cor da marca")
 
     def test_voltar_do_celular_volta_ao_menu(self):
         self.abrir(base(bancos=BANCOS))
@@ -2377,7 +2383,7 @@ class TestMenuMais(TelaMais):
     def test_caixa_diz_quantos_fixos_e_categorias(self):
         self.abrir(base(bancos=BANCOS, recorrencias=FIXOS), ui={"tab": "mais", "maisTela": "caixa"})
         # 1.111.0 (o dono: "pode eliminar para sempre essa linha… ocupa espaço desnecessário, em todos os apps"): sem a linha
-        # «4 fixos · N categorias» (ou «Nenhum fixo ainda») embaixo do título
+        # «4 fixos · N categorias» (ou «Nenhum fixo») embaixo do título
         self.assertEqual(self.conta("#app .sync"), 0)
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "caixa"})
         self.assertEqual(self.conta("#app .sync"), 0)
@@ -2458,7 +2464,7 @@ class TestMaisSobre(TelaMais):
             ("EconomIA", "economia-ha", "Lista de compras com o melhor preço perto de casa."),
             ("MemorIA", "memoria-ha", "Cadernos de anotação que abrem na hora certa."),
             ("OdisseIA", "odisseia", "Filmes, séries e jogos: o que ver, jogar e onde."),
-            ("CorrerIA", "correria-ha", "Pergunte e peça a qualquer app, no chat ou no WhatsApp.")]
+            ("CorrerIA", "correria-ha", "Pergunte e peça a qualquer app, na Conversa ou no WhatsApp.")]
 
     def versao(self):
         """A versão do config.yaml (a mesma do app.js e do server.py)."""
@@ -2753,6 +2759,46 @@ class TestComputador(TelaMais):
         meio = 272 + (self.LARGURA - 272) / 2
         self.assertAlmostEqual(f["x"] + f["width"] / 2, meio, delta=20, msg="no meio do espaço ao lado da barra")
         self.assertAlmostEqual(f["y"] + f["height"] / 2, self.ALTURA / 2, delta=40, msg="no meio da altura, não presa embaixo")
+
+
+class TestAdicionarDoAlto(TelaMais):
+    """1.171.0 (o dono: "na verdade em todos os apps o botão de adicionar lá do topo não pode ficar sendo renomeado, deve
+    sempre se chamar Adicionar"): em toda tela, o laranja do alto diz só Adicionar, com a ação de cada tela; como o
+    botaoAdicionar do CorrerIA, o aria-label diz «Adicionar: <a coisa>» e o title, a coisa (abrindo a escolha, os dois
+    «Adicionar»)."""
+    LARGURA, ALTURA = 1280, 800
+
+    TELAS = [
+        ({"tab": "inicio"}, "Adicionar", "Adicionar", "Adicionar"),
+        ({"tab": "caixa"}, "Adicionar: nova despesa", "Nova despesa", "Nova despesa"),
+        ({"tab": "caixa", "cxFiltro": "entradas"}, "Adicionar: novo recebimento", "Novo recebimento", "Novo recebimento"),
+        ({"tab": "investimentos"}, "Adicionar: novo investimento", "Novo investimento", "Novo investimento"),
+        ({"tab": "mais"}, "Adicionar", "Adicionar", "Adicionar"),
+        ({"tab": "mais", "maisTela": "bancos"}, "Adicionar: novo banco", "Novo banco", "Novo banco"),
+        ({"tab": "mais", "maisTela": "caixa"}, "Adicionar: novo fixo", "Novo fixo", "Nova despesa"),
+        ({"tab": "mais", "maisTela": "categorias"}, "Adicionar: nova categoria", "Nova categoria", "Nova categoria"),
+        ({"tab": "mais", "maisTela": "invest"}, "Adicionar", "Adicionar", "Adicionar"),
+        ({"tab": "mais", "maisTela": "beneficios"}, "Adicionar: novo benefício", "Novo benefício", "Novo benefício"),
+        ({"tab": "mais", "maisTela": "graficos"}, "Adicionar", "Adicionar", "Adicionar"),
+        ({"tab": "mais", "maisTela": "relatorio"}, "Adicionar", "Adicionar", "Adicionar"),
+        ({"tab": "mais", "maisTela": "config", "maisAba": "integracoes"}, "Adicionar", "Adicionar", "Adicionar"),
+        ({"tab": "mais", "maisTela": "sobre"}, "Adicionar", "Adicionar", "Adicionar"),
+    ]
+
+    def test_o_botao_do_alto_diz_sempre_adicionar(self):
+        for ui, rotulo, titulo, janela in self.TELAS:
+            with self.subTest(**{k: str(v) for k, v in ui.items()}):
+                self.abrir(base(bancos=BANCOS, investimentos=INVS, lancamentos=LANC), ui=ui)
+                b = self.pg.locator('#app .top-acts [data-a="novo"]')
+                self.assertTrue(b.is_visible(), "o botão do alto à vista")
+                self.assertEqual(b.inner_text().strip(), "Adicionar", "o texto é sempre Adicionar")
+                self.assertEqual((b.get_attribute("aria-label"), b.get_attribute("title")), (rotulo, titulo))
+                self.assertEqual((self.pg.get_attribute("#nav .add", "aria-label"), self.pg.get_attribute("#nav .add", "title")), (rotulo, titulo),
+                                 "o + da barra (no celular) diz o mesmo")
+                b.click()
+                self.esperar()
+                self.assertEqual(self.folha(), janela, "a ação de cada tela")
+                self.js("(T.fecharFolha(true), true)")
 
 
 # ---------------------------------------------------------------------------------------------------------------

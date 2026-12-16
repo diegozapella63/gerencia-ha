@@ -229,7 +229,7 @@ class TestCartaoIntegracoes(TelaEmail):
     def test_comeca_desligado_e_ligar_mostra_a_conta(self):
         self.abrir_com([], ui=INTEG, email=False)
         self.assertEqual(self.texto("#email h2"), "Faturas por e-mail")
-        self.assertIn("Lê as faturas em PDF que chegam no e-mail.", self.cartao())  # 1.107.0: o que faz, sem «Desligado»
+        self.assertIn("A IA lê as faturas em PDF que chegam no e-mail e deixa para você conferir no Agora.", self.cartao())  # 1.107.0: o que faz, sem «Desligado»
         self.assertEqual(self.conta("#email-de"), 0)
         self.clicar('#email [data-a="ajuste"][data-k="email"]')
         self.assertTrue(self.dados()["ajustes"]["email"])

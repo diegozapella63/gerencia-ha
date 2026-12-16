@@ -183,7 +183,7 @@ class TestModulo(unittest.TestCase):
         central(self.arq, lento.url, self.cr.url)
         with self.assertRaises(C.Erro) as e:
             self.gerar(timeout=0.4)
-        self.assertEqual((e.exception.codigo, str(e.exception)), ("central_fora", "A IA pelo CorrerIA não respondeu."))
+        self.assertEqual((e.exception.codigo, str(e.exception)), ("central_fora", "A IA pelo CorrerIA não respondeu. Tente de novo."))
         self.assertEqual((len(lento.pedidos), len(self.cr.pedidos)), (1, 0), "o CorrerIA pode já estar gerando: não pede de novo")
         self.assertIn("a central não respondeu", self.logs[-1])
 
@@ -196,25 +196,25 @@ class TestModulo(unittest.TestCase):
     def test_cada_erro(self):
         central(self.arq, self.cr.url)
         casos = [
-            ((429, {"erro": "Limite do dia.", "espera": 12000}, {}), ("cota", "Limite do dia no CorrerIA, tente em 3 h 20 min.")),
-            ((429, {"erro": "Limite do dia."}, {"Retry-After": "45"}), ("cota", "Limite do dia no CorrerIA, tente em 45 s.")),
-            ((429, b"", {}), ("cota", "Limite do dia no CorrerIA, tente mais tarde.")),
+            ((429, {"erro": "Limite do dia.", "espera": 12000}, {}), ("cota", "O limite do dia no CorrerIA acabou. Tente de novo em 3 h 20 min.")),
+            ((429, {"erro": "Limite do dia."}, {"Retry-After": "45"}), ("cota", "O limite do dia no CorrerIA acabou. Tente de novo em 45 s.")),
+            ((429, b"", {}), ("cota", "O limite do dia no CorrerIA acabou. Tente de novo mais tarde.")),
             ((401, {"erro": "A chave não confere."}, {}), ("central_negou", "O CorrerIA não deixou: confira Chaves para os apps no CorrerIA.")),
             ((403, {"erro": "Os apps não podem usar as chaves."}, {}), ("central_negou", "O CorrerIA não deixou: confira Chaves para os apps no CorrerIA.")),
             ((400, {"erro": "Anexo  grande demais."}, {}), ("central_recusou", "O CorrerIA recusou o pedido: Anexo grande demais.")),
             ((400, {}, {}), ("central_recusou", "O CorrerIA recusou o pedido.")),
-            ((502, {"erro": "O provedor recusou."}, {}), ("central_fora", "A IA pelo CorrerIA não respondeu.")),
-            ((503, {"erro": "Sem a chave do provedor."}, {}), ("central_fora", "A IA pelo CorrerIA não respondeu.")),
-            ((500, b"<html>", {}), ("central_fora", "A IA pelo CorrerIA não respondeu.")),
-            ((200, {"texto": "sem data"}, {}), ("formato", "A IA pelo CorrerIA não respondeu no formato esperado.")),
-            ((200, b"nada de JSON", {}), ("formato", "A IA pelo CorrerIA não respondeu no formato esperado.")),
+            ((502, {"erro": "O provedor recusou."}, {}), ("central_fora", "A IA pelo CorrerIA não respondeu. Tente de novo.")),
+            ((503, {"erro": "Sem a chave do provedor."}, {}), ("central_fora", "A IA pelo CorrerIA não respondeu. Tente de novo.")),
+            ((500, b"<html>", {}), ("central_fora", "A IA pelo CorrerIA não respondeu. Tente de novo.")),
+            ((200, {"texto": "sem data"}, {}), ("formato", "A IA pelo CorrerIA não respondeu no formato esperado. Tente de novo.")),
+            ((200, b"nada de JSON", {}), ("formato", "A IA pelo CorrerIA não respondeu no formato esperado. Tente de novo.")),
         ]
         for resp, esperado in casos:
             self.assertEqual(self.erro(lambda c, r=resp: r), esperado, resp)
         self.assertIn("respondeu 400 (Anexo grande demais)", "\n".join(self.logs), "o log diz o status e o erro do CorrerIA")
 
     def test_a_escolhida_saiu(self):
-        msg = "O Claude pelo CorrerIA não está mais disponível: confira a opção CorrerIA em Integrações e Chaves para os apps no CorrerIA."
+        msg = "O Claude pelo CorrerIA não está mais disponível. Ligue em Mais › Configurações › Integrações › CorrerIA e confira as Chaves para os apps no CorrerIA."
         self.assertEqual(self.erro(lambda c: (200, {"data": 1}, {})), ("gone", msg), "sem o arquivo")
         central(self.arq, self.cr.url, ia=("correria.gemini",))
         self.assertEqual(self.erro(lambda c: (200, {"data": 1}, {})), ("gone", msg), "o arquivo sem ela")
@@ -275,8 +275,9 @@ class TestNoServidor(ComCorreria):
             self.assertTrue(S.ia_disponivel(S.ler()))
             self.ajustar(correria=True)
             st = S.ia_status(S.ler())
-            self.assertEqual((st["pronta"], st["motivo"]), (False, "Nenhuma IA configurada no Home Assistant (integração com tarefa de IA)."),
+            self.assertEqual((st["pronta"], st["motivo"]), (False, "Nenhuma IA configurada no Home Assistant."),
                              "sem escolher, vale a padrão do Home Assistant, que não há")
+            self.assertTrue(st["sem_ia"], "1.171.0: o cartão IA mostra o Como configurar")
             self.assertFalse(S.ia_disponivel(S.ler()))
             self.ajustar(correria=False)
             self.assertEqual(S.ia_status(S.ler())["motivo"], "Fora do Home Assistant a leitura por IA não funciona.")
@@ -290,7 +291,7 @@ class TestNoServidor(ComCorreria):
         self.assertTrue(S.ia_disponivel(S.ler()))
         os.remove(self.arq)
         st = S.ia_status(S.ler())
-        msg = "O Claude pelo CorrerIA não está mais disponível: confira a opção CorrerIA em Integrações e Chaves para os apps no CorrerIA."
+        msg = "O Claude pelo CorrerIA não está mais disponível. Ligue em Mais › Configurações › Integrações › CorrerIA e confira as Chaves para os apps no CorrerIA."
         self.assertEqual((st["pronta"], st["motivo"], st["selecionada"]), (False, msg, "correria.claude"))
         self.assertFalse(S.ia_disponivel(S.ler()))
         with self.assertRaises(ValueError) as e:
@@ -337,7 +338,7 @@ class TestNoServidor(ComCorreria):
         pdf = "data:application/pdf;base64," + base64.b64encode(arq("fatura-azul.pdf")).decode()
         with self.assertRaises(ValueError) as e:
             S.ia_ler({"modo": "auto", "anexo": {"b64": pdf}})
-        self.assertEqual(str(e.exception), "A IA pelo CorrerIA não respondeu.")
+        self.assertEqual(str(e.exception), "A IA pelo CorrerIA não respondeu. Tente de novo.")
         self.assertEqual(len(self.cr.pedidos), 1, "o Claude e o Gemini leem PDF: não tenta o texto do PDF")
         self.assertEqual(self.cr.pedidos[0][2]["anexos"][0]["tipo"], "application/pdf")
 
@@ -369,6 +370,24 @@ class TestNoServidor(ComCorreria):
         self.assertEqual(S.ia_gerar(S.ler(), "GerencIA: preços", "Leia os preços."), {"planos": []}, "as dicas")
         self.assertEqual(self.pedidos_ha(), [])
 
+    def test_o_custo_de_cada_tipo_no_mes(self):
+        """1.171.0 (o dono: "organizar isso aqui, olha a zona"): o custo e os tokens de cada tipo no mês, para a lista do Uso da
+        IA; o que vai pelo Home Assistant (sem custo) e o mês passado ficam fora."""
+        import json, os, tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            arq = os.path.join(d, "uso_ia.json")
+            with open(arq, "w", encoding="utf-8") as f:
+                json.dump({"days": {"2000-01-01": {"calls": 1, "custo_usd": 9, "custo_tipos": {"ler": {"usd": 9, "tokens": 9}}}}}, f)
+            with mock.patch.object(S, "USO_ARQ", arq), mock.patch.object(S, "publicar_uso_sensor", lambda: None):
+                self.assertEqual(S.resumo_uso()["month"]["custo_tipos"], {}, "vazio")
+                S.registrar_uso("ler", "correria.claude", 0, 0, 0, 1.0, "ok", uso={"entrada": 100, "saida": 20, "custo_usd": 0.01})
+                self.assertEqual(S.resumo_uso()["month"]["custo_tipos"], {"ler": {"usd": 0.01, "tokens": 120}}, "um")
+                S.registrar_uso("ler", "correria.claude", 0, 0, 0, 1.0, "ok", uso={"entrada": 50, "saida": 30, "custo_usd": 0.02})
+                S.registrar_uso("chat", "correria.gemini", 0, 0, 0, 1.0, "ok", uso={"entrada": 10, "saida": 5, "custo_usd": 0.001})
+                S.registrar_uso("chat", "ai_task.x", 400, 40, 0, 1.0, "ok")
+                self.assertEqual(S.resumo_uso()["month"]["custo_tipos"], {"ler": {"usd": 0.03, "tokens": 200}, "chat": {"usd": 0.001, "tokens": 15}}, "vários")
+
     def test_uso_da_ia_com_os_tokens_e_o_custo(self):
         self.ajustar(correria=True, ia_entidade="correria.claude")
         u0 = S.resumo_uso()["today"]
@@ -383,9 +402,9 @@ class TestNoServidor(ComCorreria):
         self.cr.responder = lambda c: (429, {"erro": "Limite.", "espera": 700}, {})
         with self.assertRaises(ValueError) as e:
             S.ia_ler({"modo": "auto", "texto": "x"})
-        self.assertEqual(str(e.exception), "Limite do dia no CorrerIA, tente em 12 min.")
+        self.assertEqual(str(e.exception), "O limite do dia no CorrerIA acabou. Tente de novo em 12 min.")
         c = S.resumo_uso()["recent"][0]
-        self.assertEqual((c["result"], c["error"], "custo_usd" in c), ("cota", "Limite do dia no CorrerIA, tente em 12 min.", False))
+        self.assertEqual((c["result"], c["error"], "custo_usd" in c), ("cota", "O limite do dia no CorrerIA acabou. Tente de novo em 12 min.", False))
         self.assertGreaterEqual(S.resumo_uso()["today"]["quota"], 1)
         # pelo Home Assistant, os tokens continuam estimados e sem custo
         self.ajustar(correria=True)

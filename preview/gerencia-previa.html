@@ -389,6 +389,10 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
   max-width: 640px; margin: 0 auto;
 }
 .folha.on { transform: none; }
+/* 1.171.0 (o dono: "a tela do falar pode ficar bem menor, para todos os apps"; o PADROES.md, «Falar»): o Falar, passo da
+   janela Ler com IA (o .falar do pintarFolha), até 440 px, no meio; no celular, como antes. O microfone, os textos, o erro e
+   o Pronto cabem; o texto quebra */
+.folha.falar { max-width: 440px; }
 .folha-cab {
   display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line);
   padding: 14px max(10px, env(safe-area-inset-right, 0px)) 12px max(20px, env(safe-area-inset-left, 0px));
@@ -1048,6 +1052,7 @@ details summary { list-style-position: inside; }
 .card .painel-lead + .linha-sw { margin-top: 2px; }
 .foot { margin: 36px 0 8px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.6; }
 .foot b { font: 600 19px/1.3 var(--font-d); letter-spacing: .01em; color: var(--text-2); }
+.foot b .ia { color: var(--accent-text); }  /* 1.171.0: o «IA» do rodapé na cor da marca, como no CorrerIA */
 
 /* ---------- Mais › Sobre: CorrerIA Code, os apps e o GitHub (a página do CronologIA, nas cores e fontes daqui) */
 .sobre-topo {
@@ -1131,10 +1136,21 @@ details summary { list-style-position: inside; }
 .uso-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding-top: 5px; font-size: 12.5px; color: var(--muted); text-align: center; }
 .uso-cap { margin: 0; padding: 8px 0 10px; min-height: 1.5em; font-size: 14px; color: var(--muted); }
 .uso-cap b { color: var(--text); font-weight: 600; }
-.uso-tipos { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
+/* 1.171.0 (o dono: "organizar isso aqui, olha a zona"; "gostei, pode seguir assim no uso da ia para todos os apps"): cada
+   parte do Uso da IA com o título dela e o seu vão, o custo em quadros e a lista do mês em linhas, como no CorrerIA */
+.uso-sec { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; font-weight: 600; color: var(--text); }
+.uso-tipos { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.uso-tile.din .v { font-size: 20px; white-space: nowrap; }
+.uso-custo { list-style: none; margin: -2px 0 0; padding: 0; }
+.uso-custo li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+.uso-custo li b { min-width: 0; color: var(--text); font-weight: 600; }
+.uso-custo li .v { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.uso-custo li .t { grid-column: 1 / -1; font-size: 13px; }
+#uso-ia .uso-nota { margin: 10px 0 0; line-height: 1.45; }
+#uso-ia .uso-nota + .uso-nota { margin-top: 4px; }
 .uso-tipos li { padding: 3px 9px; border: 1px solid var(--line); border-radius: 7px; font-size: 13px; color: var(--muted); }
 .uso-tipos b { color: var(--text); font-weight: 600; }
-.uso-ult { margin: 0 0 6px; }
+.uso-ult { margin: 10px 0 6px; }
 .uso-ult summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--accent-text); font-weight: 600; cursor: pointer; list-style: none; }
 .uso-ult summary::-webkit-details-marker { display: none; }
 .uso-ult summary > .ic-s:first-child { transition: transform .15s; }
@@ -3665,7 +3681,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.170.1';
+const VERSAO = '1.171.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -4831,7 +4847,7 @@ function acoesTopo(acoes) {
     ? `<button class="mic-top olho-top" data-a="olho" aria-label="${S.oculto ? 'Mostrar' : 'Esconder'} valores" title="${S.oculto ? 'Mostrar' : 'Esconder'} valores">${ic(S.oculto ? 'eyeOff' : 'eye')}<span class="top-lbl">${S.oculto ? 'Mostrar' : 'Esconder'} valores</span></button>` : ''; // 1.127.1 (o dono: "esse olho ali coloca na cor do tema e coloca o label")
   const v = S.ui.tab === 'investimentos' ? 'invest' : 'caixa';
   return `<div class="top-acts">${botaoChat()}${botaoFalar()}${olho}<button class="mic-top ia-top" data-a="ia" data-v="${v}" aria-label="Ler com IA" title="Ler com IA">${ic('ia')}<span class="top-lbl">Ler com IA</span></button>
-    <button class="btn nova" data-a="novo">${ic('plus', 'ic-s')}Adicionar</button></div>`;
+    <button class="btn nova" data-a="novo" ${attrsAdicionar()}>${ic('plus', 'ic-s')}Adicionar</button></div>`;
 }
 
 // Placar de cotações com plaquinhas que viram (split-flap): o destaque principal do Início.
@@ -5149,7 +5165,7 @@ function gruposCarteira(l, como, bens) {
 function telaInvest() {
   const u = S.ui, d = S.d;
   if (!d.investimentos.length) {
-    return `${cabecalho('Investimentos')}<div class="vazio">Nada cadastrado ainda.<br><br>
+    return `${cabecalho('Investimentos')}<div class="vazio">Nenhum investimento.<br><br>
       <div class="btns" style="justify-content:center"><button class="btn pri" data-a="novo-inv">${ic('plus')}Cadastrar investimento</button>
       <button class="btn" data-a="ia" data-v="invest">${ic('ia')}Ler print com IA</button></div></div>`;
   }
@@ -5263,7 +5279,7 @@ function cardInv(i, v) {
 const comBensG = () => bensOn() && escopoFiltro() !== 'terc' && !S.ui.gSemBens && !S.ui.banco;
 // a chave só aparece quando há bens (do InventarIA ou do tipo Bens) no que está na tela
 const temBensG = () => (bensOn() && escopoFiltro() !== 'terc') || porEscopo(escopoFiltro()).some(i => i.tipo === 'bens');
-const chaveSemBens = () => temBensG() ? `<div class="linha-sw sem-bens"><div>${tituloLinha('eye', 'Ocultar bens e imóveis')}<span>Só os investimentos, sem os bens do InventarIA e os do tipo Bens.</span></div>
+const chaveSemBens = () => temBensG() ? `<div class="linha-sw sem-bens"><div>${tituloLinha('eye', 'Ocultar bens e imóveis')}<span>Mostra só os investimentos, sem os bens do InventarIA nem os do tipo Bens.</span></div>
       <button class="sw${S.ui.gSemBens ? ' on' : ''}" data-a="g" data-k="gSemBens" data-v="${S.ui.gSemBens ? '' : '1'}" role="switch" aria-checked="${!!S.ui.gSemBens}" aria-label="Ocultar bens e imóveis"></button></div>` : '';
 // 1.127.1 (o dono, com o print do Descontar imposto de renda embaixo da Evolução: "colocar na parte dos filtros")
 const chaveIR = () => `<div class="linha-sw com-ir"><div>${tituloLinha('percent', 'Descontar imposto de renda')}<span>Tabela regressiva na renda fixa e 15% em ações. LCI, LCA e poupança são isentas.</span></div>
@@ -6864,7 +6880,7 @@ function secoesGraficos() {
   const g = dadosGraficos();
   let h = '';
   const r = g.renda, ms = r.meses;
-  h += cxSec('renda', 'percent', 'Renda comprometida', corpoG(r.sinal, textoRenda(r), ms.filter(x => x.pct !== null).length < 2 ? vazioG('Ainda juntando dados: o gráfico aparece com 2 meses de renda.')
+  h += cxSec('renda', 'percent', 'Renda comprometida', corpoG(r.sinal, textoRenda(r), ms.filter(x => x.pct !== null).length < 2 ? vazioG('O gráfico aparece depois de 2 meses de renda.')
     : svgG(barrasG(ms.map(x => mesCurto(x.mes)), ms.map(x => x.renda > 0 ? [[x.fixos / x.renda * 100, 'fixos'], [x.parcelas / x.renda * 100, 'parcelas'], [x.assinaturas / x.renda * 100, 'assinaturas']] : []),
       { fmt: pctEixo, ref: [GF.renda, pctG(GF.renda), 'ruim'], topo: ms.map(x => x.pct !== null ? NF0.format(x.pct) + '%' : ''), destaque: ms.length - 1 }), 'Renda comprometida por mês')
       + legG([['fixos', 'Fixos'], ['parcelas', 'Parcelas'], ['assinaturas', 'Assinaturas']]),
@@ -6872,7 +6888,7 @@ function secoesGraficos() {
   h += secaoSubiu(g.subiu);
   const s = g.sobra, ss = s.meses, seg = s.seguidos >= GF.seguidos ? ss.length - s.seguidos : ss.length, cores = {};
   ss.forEach((x, i) => { cores[i] = x.sobrou < 0 ? 'ruim' : i >= seg ? 'bom' : 'a'; });
-  h += cxSec('sobra', 'wallet', 'Quanto sobrou', corpoG(s.sinal, textoSobra(s), ss.filter(x => x.pct !== null).length < 2 ? vazioG('Ainda juntando dados: o gráfico aparece com 2 meses fechados.')
+  h += cxSec('sobra', 'wallet', 'Quanto sobrou', corpoG(s.sinal, textoSobra(s), ss.filter(x => x.pct !== null).length < 2 ? vazioG('O gráfico aparece depois de 2 meses fechados.')
     : svgG(linhaG(ss.map(x => mesCurto(x.mes)), ss.map(x => x.pct), { faixa: GF.meta, cores }), 'Quanto sobrou da renda por mês')
       + legG([['a', 'Da renda'], ['bom', `Meta: ${pctG(GF.meta[0])} a ${pctG(GF.meta[1])}`]]),
   'Os meses fechados: a renda menos os gastos (os aportes contam como sobra).'), tomSinal(s.sinal), false, 'g-');
@@ -6893,7 +6909,7 @@ function secoesGraficos() {
       const anel = x.pct !== null ? svgG(anelG(x.pct, x.pct > GF.cartao ? 'ruim' : 'a'), `${x.nome}: ${pct(x.pct)}% do limite`, 'g-anel') : '';
       return `<div class="g-cartao">${anel}<div class="g-cartao-t"><b>${esc(x.nome)}</b><span>${x.limite ? `${brlG(x.usado)} de ${brlG(x.limite)}` : 'Sem limite cadastrado'}</span></div></div>
         ${svgG(barrasG(x.faturas.map(f => mesCurto(f.mes)), x.faturas.map(f => [[Math.max(0, f.total), 'a']]), { H: 120, topo: x.faturas.map(f => f.total ? compacto(f.total) : ''), destaque: GF.mesesFatura - 2, tracejar: [GF.mesesFatura - 1] }), `Faturas de ${x.nome}`)}
-        ${pts.length < 2 ? `<p class="nota g-nota">Ainda juntando dados: o uso do limite mês a mês aparece com 2 meses de histórico.</p>`
+        ${pts.length < 2 ? `<p class="nota g-nota">O uso do limite mês a mês aparece depois de 2 meses.</p>`
           : svgG(linhaG(pts.map(([m]) => mesCurto(m)), pts.map(([, p]) => p), { H: 110, cores: Object.fromEntries(pts.map(([, p], i) => [i, p > GF.cartao ? 'ruim' : 'a'])) }), `Uso do limite de ${x.nome}`)}`;
     }).join('<div class="sep g-sep"></div>');
     h += cxSec('cartoes', 'card', 'Cartões', corpoG(c.sinal, textoCartao(c) || 'Cadastre o limite em Bancos para ver o uso', miolo,
@@ -7363,7 +7379,7 @@ function tilesIA(modo) {
   const ben = MODOS_BEN.includes(modo), pdf = modo === 'caixa' || ben, voz = !ben && vozPronta();
   const t = (inicio, icone, txt, nota) => `<button type="button" class="imp-tile" data-a="ia-de" data-v="${modo}" data-ini="${inicio}">${ic(icone)}<span>${txt}${nota ? `<small>${nota}</small>` : ''}</span></button>`;
   return `<div class="campo imp-campo" data-modo="${modo}"><div class="lbl">Trazer de mensagem ou imagem</div>
-    <div class="imp-tiles${voz ? ' quatro' : ''}">${t('texto', 'clipboard-paste', 'Colar mensagem')}${t('arquivo', modo === 'caixa' ? 'receipt' : 'image', pdf ? 'Escolher fotos ou PDF' : 'Escolher fotos')}${t('camera', 'scan', 'Digitalizar com\u00a0IA', camOk() ? '' : 'Precisa de https')}${voz ? t('voz', 'mic', 'Falar') : ''}</div>
+    <div class="imp-tiles${voz ? ' quatro' : ''}">${t('texto', 'clipboard-paste', 'Colar mensagem')}${t('arquivo', modo === 'caixa' ? 'receipt' : 'image', pdf ? 'Escolher fotos ou PDF' : 'Escolher fotos')}${t('camera', 'scan', 'Digitalizar com\u00a0IA', camOk() ? '' : 'Precisa de endereço seguro')}${voz ? t('voz', 'mic', 'Falar') : ''}</div>
     ${modo === 'invest' && S.d.investimentos.length && !(F && F.id) ? `<button type="button" class="link imp-saldos" data-a="ia-saldos" data-sobre="1" data-v="${esc(F && F.titular === 'terceiros' ? F.terceiro || '' : '')}">${ic('ia', 'ic-s')}Atualizar saldos de vários</button>` : ''}</div>`;
 }
 
@@ -7925,10 +7941,12 @@ class GravadorSimulado {
 }
 function erroMicrofone(err) {
   const n = (err && err.name) || '';
-  if (n === 'NotAllowedError' || n === 'SecurityError') return 'O microfone está bloqueado. Permita o microfone para o Home Assistant (no navegador, no cadeado ao lado do endereço; no app do celular, nas permissões do app Home Assistant) e tente de novo.';
+  if (n === 'NotAllowedError' || n === 'SecurityError') return 'O microfone está bloqueado para o Home Assistant. Libere no cadeado ao lado do endereço ou, no celular, nas permissões do app.';
   if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'Não achei um microfone neste aparelho.';
   if (n === 'NotReadableError') return 'O microfone está sendo usado por outro app. Feche o outro e tente de novo.';
-  if (n === 'NoApi') return 'Este navegador não deixa usar o microfone aqui. Abra o Home Assistant pelo endereço com https (como o do Home Assistant Cloud) ou pelo app.';
+  if (n === 'NoApi') return window.isSecureContext === false
+    ? 'O microfone só funciona com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud.'
+    : 'Este navegador não deixa usar o microfone aqui.';
   return `Não consegui abrir o microfone (${(err && err.message) || n || 'erro'}).`;
 }
 
@@ -7990,7 +8008,7 @@ function telaFala() {
   const ex = s.dica === 'invest' ? '<i>“Apliquei 2 mil num CDB do Inter a 110% do CDI, vence em março de 2028”</i> ou <i>“Paguei a luz, 180 reais”</i>'
     : '<i>“Gastei 45 no mercado hoje no cartão do Nubank”</i>, <i>“Tenho que pagar o IPVA dia 10”</i> ou <i>“Apliquei 2 mil no CDB do Inter”</i>';
   return {
-    titulo: 'Falar',
+    titulo: 'Falar', falar: true,  // 1.171.0: a janela pequena no computador (o .falar do pintarFolha)
     corpo: `<div class="voz${on ? ' on' : ''}">
         <button class="voz-mic" style="--lvl:0" data-a="fala-mic" aria-label="${on ? 'Pronto: enviar o que falei' : 'Começar a falar'}"><span class="voz-anel"></span>${ic(on ? 'check' : 'mic')}</button>
         <div class="voz-estado">${on ? `<b>Ouvindo…</b> <span class="voz-tempo">0:00</span>` : s.rec === 'starting' ? 'Abrindo o microfone…' : 'Toque no microfone e fale'}</div>
@@ -8403,7 +8421,7 @@ function abrirIA(modo, inicio, opts) {
 function montarIA() {
   const s = IAS;
   if (s.etapa === 'voz') return telaFala();
-  if (s.etapa === 'transcrevendo') return { titulo: 'Falar', corpo: `<div class="ia-lendo"><span class="giro"></span><p>Transcrevendo o que você disse…</p></div>` };
+  if (s.etapa === 'transcrevendo') return { titulo: 'Falar', falar: true, corpo: `<div class="ia-lendo"><span class="giro"></span><p>Transcrevendo o que você disse…</p></div>` };
   if (s.etapa === 'revisao' && s.ouvido) { const r = revisaoIA(); r.corpo = ouvidoHTML(s) + r.corpo; return r; }
   if (s.etapa === 'lendo') return { titulo: 'Lendo com IA', corpo: `<div class="ia-lendo"><span class="giro"></span><p>Lendo ${s.arquivo ? (s.arquivo.pdf ? 'o PDF' : 'a imagem') : 'o texto'} com a IA do Home Assistant…<br>Pode levar até um minuto.</p></div>` };
   if (s.etapa === 'item') return revisarItemHTML();
@@ -8484,7 +8502,7 @@ async function arquivoIA(file) {
   if (!file) return null;
   const pdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
   if (!pdf && !/^image\//.test(file.type)) { toast('Envie uma imagem ou um PDF.'); return null; }
-  if (file.size > 15 * 1024 * 1024) { toast('Arquivo grande demais (máximo 15 MB).'); return null; }
+  if (file.size > 15 * 1024 * 1024) { toast('O arquivo passa de 15 MB, o máximo para a IA ler.'); return null; }
   try {
     const dataUrl = pdf ? await lerArquivo(file) : await imagemJPG(file);
     return { nome: file.name || (pdf ? 'arquivo.pdf' : 'imagem.jpg'), pdf, dataUrl, foto: null };
@@ -8646,7 +8664,7 @@ function campoSenhaPdf() {
   if (!s.pedeSenha || !s.arquivo || !s.arquivo.pdf) return '';
   return `<div class="campo ia-senha"><label for="ia-senha">Senha do PDF</label>
       <input id="ia-senha" class="inp" data-ias="senha" value="${esc(s.senha || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Ex.: os primeiros dígitos do CPF"></div>
-    ${linhaChave('ias-guardar', s.guardarSenha !== false, 'Guardar para as próximas faturas', 'Fica em Mais › Configurações › Integrações › Senhas dos PDFs.', 'ias-guardar')}`;
+    ${linhaChave('ias-guardar', s.guardarSenha !== false, 'Guardar para as próximas faturas', 'As próximas faturas com essa senha abrem sozinhas.', 'ias-guardar')}`;
 }
 // a conta de um banco: no cartão, a que tem cartão (se houver); senão a primeira
 const contaDoBanco = (b, cartao) => { const cs = contas().filter(c => c.banco === b.id); return (cartao && cs.find(c => c.cartao)) || cs[0] || null; };
@@ -9424,9 +9442,9 @@ function cardFixos() {
 }
 function cardIA() {
   const on = iaOn();
-  const chaveIA = linhaChave('ia', on, 'Usar IA', 'Ler com IA, Ler recibo, Falar, Conversar com a IA, Atualizar saldos e os preços das dicas.');
+  const chaveIA = linhaChave('ia', on, 'Usar IA', 'A IA lê as faturas e os recibos, ouve você, conversa e atualiza os saldos e os preços das dicas.');
   const cab = `<section class="card" id="ia">${maisCab('ia', 'IA')}
-    ${maisLead('Usa a IA configurada no Home Assistant. O app não guarda chave.')}
+    ${maisLead('Usa a IA do Home Assistant ou o Claude e o Gemini pelo CorrerIA.')}
     ${chaveIA}`;
   if (!on) return cab + `</section>`;
   const s = S.ia;
@@ -9445,8 +9463,14 @@ function cardIA() {
     return `<option value="">${primeira}</option>${lista.map(e => `<option value="${esc(e.id)}"${e.id === sel ? ' selected' : ''}${soImagem && !e.imagens ? ' disabled' : ''}>${esc(e.nome)}${soImagem && !e.imagens ? ' (só texto)' : ''}</option>`).join('')}`
       + (sel && !lista.some(e => e.id === sel) ? `<option value="${esc(sel)}" selected>${esc(nomeIA(sel))}</option>` : '');
   };
+  // 1.171.0 (os textos da família, «sim, pode seguir»): sem nenhuma IA no Home Assistant, o Como configurar dos outros apps
+  const como = !DEMO && s && s.sem_ia ? `<div class="passos-box"><b>Como configurar</b><ol class="passos">
+      <li>No Home Assistant, abra Configurações › Dispositivos e serviços › Adicionar integração.</li>
+      <li>Escolha a IA: Anthropic para o Claude, OpenAI, Google Gemini ou Ollama, que roda em casa e é de graça. Cole a chave quando o Home Assistant pedir.</li>
+      <li>Na integração, adicione uma tarefa de IA. Para ler fotos, escolha um modelo que entenda imagens.</li>
+      <li>Volte aqui, toque em Verificar de novo e escolha essa IA na lista.</li></ol></div>` : '';
   // 1.71.3: tudo o que depende de Usar IA fica no quadro recuado, logo abaixo dela
-  return cab + subOpcoes(`<div class="status ${st[0]}">${st[1]}</div>
+  return cab + subOpcoes(`<div class="status ${st[0]}">${st[1]}</div>${como}
     <div class="campo"><label class="lbl" for="ia-ent">${ic('chat', 'ic-s')}Para conversar</label><select id="ia-ent" class="inp" data-ajuste-sel="ia_entidade" aria-label="IA para conversar">${opIA('ia_entidade', 'Padrão do Home Assistant')}</select></div>
     <div class="campo"><label class="lbl" for="ia-fotos">${ic('camera', 'ic-s')}Para ler fotos e PDFs</label><select id="ia-fotos" class="inp" data-ajuste-sel="ia_fotos" aria-label="IA para ler fotos e PDFs">${opIA('ia_fotos', 'Igual à de conversar', true)}</select></div>
     <div class="campo"><label class="lbl" for="ia-pesquisa">${ic('search', 'ic-s')}Para pesquisar na internet</label><select id="ia-pesquisa" class="inp" data-ajuste-sel="ia_pesquisa" aria-label="IA para pesquisar na internet">${opIA('ia_pesquisa', 'Igual à de conversar', false, true)}</select></div>
@@ -9467,7 +9491,7 @@ function cardMemoria() {
   const m = S.mem, lista = (m && m.lista) || [];
   const quando = x => { const t = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(x.em || ''); return [t ? `${t[3]}/${t[2]}/${t[1]} ${t[4]}:${t[5]}` : '', x.app, x.quem].filter(Boolean).join(' · '); };
   return `<section class="card" id="memoria-ia">${maisCab('ia', 'Memória da IA')}
-    ${maisLead('Uma memória só, da casa, compartilhada por todos os apps: o que você escreve aqui a IA lembra em toda conversa, em qualquer um deles.')}
+    ${maisLead('O que você escreve aqui a IA lembra em toda conversa, em todos os apps.')}
     <div class="campo"><label class="lbl" for="mem-texto">${ic('edit', 'ic-s')}O que lembrar</label>
       <textarea id="mem-texto" class="inp" rows="1" maxlength="240" placeholder="Padaria é sempre da categoria Alimentação"></textarea></div>
     <button class="btn nova larga mem-salvar" data-a="mem-add">${ic('plus', 'ic-s')}Adicionar na memória</button>
@@ -9485,14 +9509,14 @@ function cardFalar() {
     : ['erro', 'Sem fala para texto', esc(v.motivo || '')];
   const auto = !motor && v && v.pronta && v.nome ? `: ${esc(v.nome)}` : '';
   return `<section class="card" id="falar">${maisCab('mic', 'Falar')}
-    ${maisLead('Quem transforma a fala em texto. Não muda o assistente de voz do Home Assistant.')}
+    ${maisLead('Quem transforma a sua fala em texto, na Conversa.')}
     <div class="status ${st[0]}"><span><b>${st[1]}</b>${st[2] ? ` · ${st[2]}` : ''}</span></div>
     ${falas.length ? `<div class="campo"><label class="lbl" for="voz-motor">${ic('mic', 'ic-s')}Fala para texto</label><select id="voz-motor" class="inp" data-ajuste-sel="voz_motor" aria-label="Fala para texto">
       <option value="">Automático${auto}</option>${falas.map(o => `<option value="${esc(o.id)}"${o.id === motor ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></div>` : ''}
     ${DEMO ? '' : `<button class="btn out" data-a="voz-verificar">${ic('refresh')}Verificar de novo</button>`}
     ${v && !v.pronta && !DEMO ? `<div class="passos-box"><b>Como configurar</b><ol class="passos">
       <li>Com o ${site('https://www.nabucasa.com/', 'Home Assistant Cloud')}, a fala para texto já vem pronta.</li>
-      <li>Sem ele, instale um motor de fala: o app Whisper (local, de graça) com a integração Wyoming, ou a fala para texto de uma IA como Google Gemini ou OpenAI.</li>
+      <li>Sem ele, instale o app Whisper e aceite a integração que o Home Assistant oferecer. Ele é de graça e roda em casa.</li>
       <li>Volte aqui, toque em Verificar de novo e escolha o motor na lista.</li></ol></div>` : ''}
   </section>`;
 }
@@ -9569,8 +9593,7 @@ function cardEmail() {
   if (on && S.emails === undefined) carregarEmails(true);
   const E = S.emails;
   let h = `<section class="card" id="email">${maisCab('mail', 'Faturas por e-mail')}
-    ${maisLead('As faturas que chegam no seu e-mail são lidas pela IA e esperam a conferência na Agora.')}
-    ${linhaChave('email', on, 'Ler as faturas do e-mail', on && E && E.conectada ? 'Recebendo os e-mails pelo Home Assistant.' : 'Lê as faturas em PDF que chegam no e-mail.')}`;
+    ${linhaChave('email', on, 'Ler as faturas do e-mail', on && E && E.conectada ? 'Recebendo os e-mails pelo Home Assistant.' : 'A IA lê as faturas em PDF que chegam no e-mail e deixa para você conferir no Agora.')}`;
   if (!on) return h + '</section>';
   // a conta de e-mail é a integração IMAP do Home Assistant
   const C = E ? E.contas : undefined;
@@ -9764,7 +9787,7 @@ function cardEnergia() {
     const op = (lista, v, vazio) => `<option value=""${v ? '' : ' selected'}>${vazio}</option>` + lista.map(x => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}>${esc(x.nome)}</option>`).join('');
     const u = E.ultimo, k = v => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     const T = E.tarifa, R = S.enRasc || {};  // o que está sendo escrito e ainda não foi guardado não some num redesenho
-    corpo = `<div class="linha-sw"><div>${tituloLinha('zap', 'Atualizar o fixo pelo consumo')}<span>O fixo do mês fica com a projeção até ser pago.</span></div>
+    corpo = `<div class="linha-sw"><div>${tituloLinha('zap', 'Atualizar o fixo pelo consumo')}<span>A conta de luz do mês acompanha o seu consumo até ser paga.</span></div>
         <button class="sw${E.ligado ? ' on' : ''}" data-a="en-ligar" role="switch" aria-checked="${!!E.ligado}" aria-label="Atualizar o fixo pelo consumo"></button></div>
       ${subOpcoes(`<div class="campo">${tituloLinha('repeat', 'Fixo (a conta de luz)')}<select class="inp" id="en-fixo" data-en="fixo" aria-label="Fixo da conta de luz" style="margin-top:8px">${op(fixosDeLuz(E.fixo), E.fixo, 'Escolha')}</select></div>
         <div class="campo">${tituloLinha('zap', 'Medidor de energia')}<select class="inp" id="en-sensor" data-en="sensor" aria-label="Medidor de energia" style="margin-top:8px">${op(E.medidores || [], E.sensor, (E.medidores || []).length ? 'Escolha' : 'Nenhum medidor no Home Assistant')}</select></div>
@@ -10286,7 +10309,8 @@ document.addEventListener('input', ev => {
   if (k === 'config' && antes !== temBusca(k)) render(); else aplicarBuscas();
 });
 // 1.111.2 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é (a linha do Sobre), só embaixo do menu Mais
-const maisPe = () => `<p class="foot"><b>GerencIA</b><br>${DEMO ? 'Prévia' : `v${VERSAO}`} · Finanças da casa: caixa, cartões e investimentos.</p>`;
+// 1.171.0 (o dono: "O nome resolvia lá embaixo deve ficar com ia colorido igual o correria, vale para todos os apps")
+const maisPe = () => `<p class="foot"><b>Gerenc<span class="ia">IA</span></b><br>${DEMO ? 'Prévia' : `v${VERSAO}`} · Finanças da casa: caixa, cartões e investimentos.</p>`;
 function telaMais() {
   const tela = maisTela();
   if (!tela) return menuMais();
@@ -10294,13 +10318,13 @@ function telaMais() {
   let status = ['', `GerencIA ${VERSAO}`], corpo;
   if (tela === 'bancos') {
     const cs = d.bancos.flatMap(b => b.contas || []);
-    status = ['', d.bancos.length ? `${plural(d.bancos.length, 'banco', 'bancos')} · ${plural(cs.length, 'conta', 'contas')} · ${plural(cs.filter(c => c.cartao).length, 'cartão', 'cartões')}` : 'Nenhum banco ainda'];
+    status = ['', d.bancos.length ? `${plural(d.bancos.length, 'banco', 'bancos')} · ${plural(cs.length, 'conta', 'contas')} · ${plural(cs.filter(c => c.cartao).length, 'cartão', 'cartões')}` : 'Nenhum banco'];
     // 1.165.1 (o dono, com o print do computador: «em telas grandes deixar em duas colunas»): o .g-duas do CSS, também nos
     // Fixos («mesma coisa aqui») e nos Benefícios («a aba de beneficios também»)
     corpo = `<div class="mais-painel g-duas">${maisBancos()}</div>`;
   } else if (tela === 'caixa') {
     const n = fixosAtivos().length;
-    status = ['', n ? plural(n, 'fixo', 'fixos') : 'Nenhum fixo ainda'];
+    status = ['', n ? plural(n, 'fixo', 'fixos') : 'Nenhum fixo'];
     corpo = `<div class="mais-painel g-duas">${maisCaixa()}</div>`;
   } else if (tela === 'categorias') {  // 1.157.0 (o dono: "CATEGORIAS DEVE estar em aba exclusiva")
     status = ['', plural(d.categorias.length, 'categoria', 'categorias')];
@@ -10310,7 +10334,7 @@ function telaMais() {
     corpo = `<div class="mais-painel">${maisInvest()}</div>`;
   } else if (tela === 'beneficios') {
     const n = d.beneficios.length;
-    status = ['', n ? plural(n, 'benefício', 'benefícios') : 'Nenhum benefício ainda'];
+    status = ['', n ? plural(n, 'benefício', 'benefícios') : 'Nenhum benefício'];
     corpo = `<div class="mais-painel g-duas">${maisBeneficios()}</div>`;
   } else if (tela === 'graficos') {  // 1.159.0
     return telaGraficos();
@@ -10391,7 +10415,7 @@ const PRODUTOS = [
   ['EconomIA', 'economia-ha', 'receipt', 'Lista de compras com o melhor preço perto de casa.'],
   ['MemorIA', 'memoria-ha', 'book-open', 'Cadernos de anotação que abrem na hora certa.'],
   ['OdisseIA', 'odisseia', 'clapperboard', 'Filmes, séries e jogos: o que ver, jogar e onde.'],
-  ['CorrerIA', 'correria-ha', 'chat', 'Pergunte e peça a qualquer app, no chat ou no WhatsApp.'],
+  ['CorrerIA', 'correria-ha', 'chat', 'Pergunte e peça a qualquer app, na Conversa ou no WhatsApp.'],
 ];
 // "GerencIA" com o "IA" na cor de destaque, numa peça só (o nome não quebra)
 const marcaNome = n => `<span class="sb-wm">${n.slice(0, -2)}<span>${n.slice(-2)}</span></span>`;
@@ -10649,13 +10673,13 @@ function opcoesOport() {
     ${on ? linhaChave('op_aviso', aviso, 'Avisar no celular', aviso && (a.op_dias || 1) > 1 ? `As oportunidades que passam, a cada ${a.op_dias} dias, no horário.` : 'As oportunidades que passam, no horário.') : ''}`;
   if (aviso) {
     const quem = quemRecebe('op_para', false), P = S.avisoPessoas, eu = P && P.pessoas ? P.pessoas.find(p => p.eu) : null;
-    const porque = !P || !P.pessoas ? '' : !eu ? 'Você não é uma pessoa da casa no Home Assistant.' : !eu.celular ? 'Sem celular ligado a você no Home Assistant.' : '';
+    const porque = !P || !P.pessoas ? '' : !eu ? 'Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).' : !eu.celular ? 'Nenhum celular ligado a você no Home Assistant.' : '';
     // o horário numa caixa de seleção do app (de meia em meia hora), sem o AM/PM do relógio do celular
     const hora = a.op_hora || '10:00', horas = Array.from({ length: 48 }, (_, k) => `${String(k >> 1).padStart(2, '0')}:${k % 2 ? '30' : '00'}`);
     if (!horas.includes(hora)) horas.push(hora), horas.sort();
     h += subOpcoes(`<div class="op-hora-l campo"><div><label for="op-hora">${ic('clock', 'ic-s')}Horário</label><select id="op-hora" class="inp" data-op-hora>${horas.map(x => `<option value="${x}"${x === hora ? ' selected' : ''}>${x}</option>`).join('')}</select></div>
       <div><label for="op-dias">${ic('repeat', 'ic-s')}A cada</label><span class="pref mini larga op-dias"><input id="op-dias" data-op-dias inputmode="numeric" value="${a.op_dias || 1}" aria-label="Avisar a cada quantos dias"><span>${(a.op_dias || 1) > 1 ? 'dias' : 'dia'}</span></span></div></div>${quem}
-      <button class="btn out op-testar" data-a="op-testar"${eu && eu.celular ? '' : ' disabled'}${porque ? ` title="${esc(porque)}"` : ''}>${ic('send')}Testar no meu celular</button>`);
+      <button class="btn out op-testar" data-a="op-testar"${eu && eu.celular ? '' : ' disabled'}>${ic('send')}Testar no meu celular</button>${porque ? `<p class="nota op-porque">${esc(porque)}</p>` : ''}`);
   }
   return h + '</section>';
 }
@@ -10667,7 +10691,7 @@ function opcoesBen() {
   const a = S.d.ajustes, on = a.ben_auto === true, dias = BEN_DIAS.includes(a.ben_dias) ? a.ben_dias : 30;
   let h = `<section class="card" id="op-ben">${maisCab('gift', 'Benefícios')}
     ${maisLead('A IA procura o que cada cartão, conta e fixo dá. O que for novo fica em Mais › Benefícios para conferir.')}
-    ${linhaChave('ben_auto', on, 'Procurar sozinho', on ? `A cada ${dias} dias, no horário, e avisa quem recebe do que for novo.` : 'Procura de tempos em tempos e avisa no celular do que for novo.')}`;
+    ${linhaChave('ben_auto', on, 'Procurar sozinho', on ? `A cada ${dias} dias, a IA procura benefícios novos e avisa quem você escolheu.` : 'De tempos em tempos, a IA procura benefícios novos e avisa no celular.')}`;
   if (on) {
     const hora = a.ben_hora || '10:00', horas = Array.from({ length: 48 }, (_, k) => `${String(k >> 1).padStart(2, '0')}:${k % 2 ? '30' : '00'}`);
     if (!horas.includes(hora)) horas.push(hora), horas.sort();
@@ -10678,7 +10702,7 @@ function opcoesBen() {
   }
   return h + '</section>';
 }
-const linhaChaveIdx = I => `<div class="linha-sw" style="margin-bottom:12px"><div>${tituloLinha('refresh', 'Atualizar sozinho')}<span>Busca os índices (CDI, Selic, IPCA e TR) no Banco Central a cada 12 horas.</span></div>
+const linhaChaveIdx = I => `<div class="linha-sw" style="margin-bottom:12px"><div>${tituloLinha('refresh', 'Atualizar sozinho')}<span>O CDI, a Selic, o IPCA e a TR ficam sempre em dia.</span></div>
   <button class="sw${I.auto ? ' on' : ''}" data-a="indices-auto" role="switch" aria-checked="${!!I.auto}" aria-label="Atualizar sozinho"></button></div>`;
 
 /* --------- Benefícios: o que você ganha por pagar um plano (um fixo) ou ter uma conta ou um cartão (Mais › Bancos):
@@ -10872,7 +10896,7 @@ function maisBeneficios() {
   const geral = b => !ehDeCartao(b);
   const M = S.d.beneficios.filter(ehMilhas), L = S.d.beneficios.filter(b => !ehMilhas(b) && !encerrado(b) && geral(b)), fora = S.d.beneficios.filter(b => encerrado(b) && geral(b));
   let h = `<section class="card" id="beneficios">${maisCab('gift', 'Benefícios Gerais', '', L.length || M.length ? dobrarRot('#beneficios > .ben-grupo > .ben-grupo-cab', '#beneficios') : '')}${maisLead('O que você ganha por pagar um plano ou ter uma conta: créditos, vantagens e milhas. Toque em Usei para descontar.')}`;
-  if (!L.length && !M.length) h += `<p class="vazio">${fora.length ? 'Nenhum benefício valendo.' : 'Nenhum benefício ainda.'}</p>`;
+  if (!L.length && !M.length) h += `<p class="vazio">${fora.length ? 'Nenhum benefício valendo.' : 'Nenhum benefício.'}</p>`;
   // 1.143.1 (o dono: "opção de abrir e fechar tudo aqui"): os grupos de dentro do cartão, com o Abrir tudo no título (1.157.0)
   // 1.74.3: cada grupo (as milhas, cada conta ou fixo) fecha num toque no cabeçalho; fechado, quantos ao lado
   if (M.length) h += `<div class="ben-grupo dobra-c" data-dobra="ben-g:milhas"><div class="ben-grupo-cab">${ic('plane', 'ic-s')}<b>Milhas</b><span class="fl-val">${M.length}</span></div>${caixaBen(M.map(linhaMilhas).join(''))}</div>`;
@@ -10908,7 +10932,7 @@ function cardCartoesBen(encerrado) {
   const grupos = cs.map(c => {
     const o = 'conta:' + c.id, l = vale.filter(b => b.origem === o);
     const id = iaOn() ? `<div class="ben-id-pe"><button class="btn peq out ben-id" data-a="ben-identificar" data-v="${esc(o)}">${ic('ia', 'ic-s')}Identificar</button></div>` : '';
-    return `<div class="ben-grupo dobra-c" data-dobra="ben-g:${esc(o)}"><div class="ben-grupo-cab">${ic('card', 'ic-s')}<b>${esc(origemBeneficio({ origem: o }).nome)}</b><span class="fl-val">${l.length}</span></div>${caixaBen((l.length ? l.map(linhaBeneficio).join('') : '<p class="ben-nada">Nenhum benefício ainda.</p>') + id)}</div>`;
+    return `<div class="ben-grupo dobra-c" data-dobra="ben-g:${esc(o)}"><div class="ben-grupo-cab">${ic('card', 'ic-s')}<b>${esc(origemBeneficio({ origem: o }).nome)}</b><span class="fl-val">${l.length}</span></div>${caixaBen((l.length ? l.map(linhaBeneficio).join('') : '<p class="ben-nada">Nenhum benefício.</p>') + id)}</div>`;
   }).join('');
   return `<section class="card" id="ben-cartoes">${maisCab('card', 'Benefícios de Cartões', '', dobrarRot('#ben-cartoes > .ben-grupo > .ben-grupo-cab', '#ben-cartoes'))}${maisLead('O que cada cartão de crédito dá: salas VIP, seguros, milhas e créditos. Toque em Usei para descontar.')}
     ${grupos}<button class="btn nova larga" data-a="ben-novo-cartao">${ic('plus')}Novo benefício</button>${blocoLote('cartoes')}${recolhido('ben-cartoes-encerrados', 'Encerrados', fora.length, porOrigemBen(fora))}</section>`;
@@ -11105,7 +11129,7 @@ function cardMetas() {
   const ordem = x => x.p.ja ? 2 : x.p.sem ? 1 : 0;
   L.sort((a, b) => ordem(a) - ordem(b) || b.p.pct - a.p.pct || a.p.falta - b.p.falta);
   const promos = promosOn() ? blocoPromos() : '';
-  const metas = L.length ? L.map(x => linhaMeta(x.m)).join('') : '<p class="vazio">Nenhuma oportunidade ainda.</p>';
+  const metas = L.length ? L.map(x => linhaMeta(x.m)).join('') : '<p class="vazio">Nenhuma oportunidade.</p>';
   return `${promos}<section class="card" id="metas">${maisCab('trend', 'Para ganhar mais', L.length ? String(L.length) : '')}${maisLead('O que falta para ganhar mais: investindo, gastando ou mudando de plano.')}
     ${metas}
     <button class="btn nova larga" data-a="meta-nova">${ic('plus')}Nova oportunidade</button></section>`;
@@ -11867,20 +11891,19 @@ function maisIntegracoes() {
     ['binary_sensor.gerencia_conta_vencida', 'ligado com uma conta vencida'],
     ...sensoresFatura(),
     ...(a.bens !== false && S.bens && S.bens.ok ? [['sensor.gerencia_bens', 'os bens da casa, com o valor de hoje']] : []),
-    ...(iaOn() ? [['sensor.gerencia_ia_hoje', 'chamadas de IA hoje, com erros, cota e tokens estimados']] : []),
+    ...(iaOn() ? [['sensor.gerencia_ia_hoje', 'pedidos à IA hoje, com erros, limite e tokens estimados']] : []),
   ];
   // a ordem da família: os outros apps › CorrerIA › IA › Falar › Uso da IA › (as faturas por e-mail) › Sensores
   return cardOutrosApps(a) + cardBens(a) + cardCorreria(a) + cardIA() + (iaOn() ? cardMemoria() + cardFalar() + cardUsoIA() + cardEmail() + cardSenhas() : '') + cardEnergia() + cardSalarioHora() + cardCotacoes() + `
     <section class="card" id="sensores">${maisCab('chart-column', 'Sensores no Home Assistant')}
-      ${maisLead('Para usar em painéis e automações do Home Assistant.')}
-      ${linhaChave('sensores', sens, 'Criar sensores', 'O saldo, as contas e os investimentos viram sensores no Home Assistant.')}
+      ${linhaChave('sensores', sens, 'Criar sensores', 'O que o GerencIA acompanha aparece no Home Assistant, para usar em painéis e automações.')}
       ${sens ? `<div class="sub-op"><div class="sub-box sensor-list">${lista.map(([e, o]) => `<div class="sensor-row"><code>${e}</code><span>${esc(o)}</span></div>`).join('')}</div></div>` : ''}
     </section>`;
 }
 
 /* --------- Uso da IA (igual ao do InventarIA): hoje, 7 dias e o mês, gráfico por dia e as últimas chamadas */
 const USO_TIPO = { beneficios: 'Ler benefícios', milhas: 'Ler milhas', ofertas: 'Ler ofertas de investimento', promocoes: 'Promoções de assinaturas', caixa: 'Ler lançamentos', invest: 'Ler investimentos', holerite: 'Ler recibo de pagamento', precos: 'Conferir preço de assinatura', fala: 'Falar', ler: 'Ler com IA', saldos: 'Atualizar saldos', chat: 'Conversa', whatsapp: 'Conversa no CorrerIA' };
-const USO_RES = { ok: '', cota: 'cota excedida', erro: 'erro' };
+const USO_RES = { ok: '', cota: 'recusado pelo limite', erro: 'erro' };  // 1.171.0: «cota» vira «limite»
 const DIA_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const milTokens = n => { n = +n || 0; return n >= 1e6 ? `${(n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : n >= 1000 ? `${Math.round(n / 1000)} mil` : String(Math.round(n)); };
 function quandoCurto(isoTxt) {
@@ -11902,23 +11925,43 @@ function nomeIA(id) {
 // 1.82.0: onde ver o consumo e o saldo de cada IA em uso (a de conversar, a de fotos e a de pesquisar), como nos outros apps
 const site = (href, texto) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${texto}</a>`;
 const PROVEDORES_IA = [
-  [/google|gemini/, () => `Gemini: consumo e cota no ${site('https://aistudio.google.com/', 'Google AI Studio')}, em Dashboard › Usage (o site é em inglês); o saldo dos créditos, em Billing.`],
-  [/openai|chatgpt|gpt/, () => `OpenAI: consumo e custo em ${site('https://platform.openai.com/usage', 'platform.openai.com/usage')}.`],
-  [/anthropic|claude/, () => `Claude: consumo e custo no ${site('https://platform.claude.com/usage', 'Claude Console')}; o saldo dos créditos, em ${site('https://platform.claude.com/settings/billing', 'Billing')}.`],
+  [/google|gemini/, () => `Gemini: veja o consumo e o limite no ${site('https://aistudio.google.com/', 'Google AI Studio')}, em Dashboard › Usage. O saldo fica em Billing.`],  // 1.171.0 (T4)
+  [/openai|chatgpt|gpt/, () => `OpenAI: veja o consumo e o custo em ${site('https://platform.openai.com/usage', 'platform.openai.com/usage')}.`],
+  [/anthropic|claude/, () => `Claude: veja o consumo e o custo no ${site('https://platform.claude.com/usage', 'Claude Console')}. O saldo fica em ${site('https://platform.claude.com/settings/billing', 'Billing')}.`],
 ];
+// 1.169.0: o Claude e o Gemini pelo CorrerIA usam a chave de lá: o consumo e o limite de cada app ficam no CorrerIA.
+// 1.171.0 (o dono: "quando coloquei as opções DIRETO na ia ele deixou somente aquele informativo lá embaixo, que é o certo
+// … ajustar em todos os apps"): as IAs em uso são as de cada uso, como o ia_ent do servidor (a de ler fotos e a de
+// pesquisar, vazias, são a de conversar). Todas pelo CorrerIA: só a nota do CorrerIA (as chamadas de antes não contam). A
+// nota de cada provedor só para a IA que o app chama pelo Home Assistant; sem provedor conhecido, nenhuma (T5)
 function provedoresIA(u) {
   const ents = ((S.ia && S.ia.entidades) || []).filter(e => !e.central), aj = S.d.ajustes;
-  const ids = [aj.ia_entidade, aj.ia_fotos, aj.ia_pesquisa, ...((u && u.recent) || []).map(c => c.entity)];
-  // 1.169.0: o Claude e o Gemini pelo CorrerIA usam a chave de lá: o consumo e o limite de cada app ficam no CorrerIA
-  const de = id => { if (IA_CENTRAL[id]) return ''; const e = ents.find(x => x.id === id); return e ? `${e.id} ${e.nome}` : (id || ''); };
+  const conv = aj.ia_entidade || '', emUso = [conv, aj.ia_fotos || conv, aj.ia_pesquisa || conv];
+  const todas = emUso.every(id => IA_CENTRAL[id]) ? emUso : [...emUso, ...((u && u.recent) || []).map(c => c.entity)];
+  const central = todas.some(id => IA_CENTRAL[id]) ? '<p class="nota uso-nota">Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.</p>' : '';
+  const ids = todas.filter(id => !IA_CENTRAL[id]);
+  if (!ids.length) return central;
+  const de = id => { const e = ents.find(x => x.id === id); return e ? `${e.id} ${e.nome}` : (id || ''); };
   const acha = t => PROVEDORES_IA.filter(([re]) => re.test(String(t).toLowerCase()));
   let achados = acha(ids.map(de).join(' '));
   if (!achados.length) {  // na padrão do Home Assistant: o provedor das IAs de lá, se for um só
     const todos = new Set(ents.flatMap(e => acha(`${e.id} ${e.nome}`)));
     if (todos.size === 1) achados = [...todos];
   }
-  const central = ids.some(id => IA_CENTRAL[id]) ? '<p class="nota uso-nota">Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.</p>' : '';
-  return central + (achados.length ? achados.map(([, nota]) => `<p class="nota uso-nota">${nota()}</p>`).join('') : central ? '' : '<p class="nota uso-nota">O consumo exato fica no painel do provedor da IA.</p>');
+  return central + achados.map(([, nota]) => `<p class="nota uso-nota">${nota()}</p>`).join('');
+}
+// 1.171.0 (o dono: "organizar isso aqui, olha a zona"): o custo dos pedidos pelo CorrerIA em três quadros, como os de cima,
+// e a lista do mês por tipo, como o custoUso do CorrerIA; sem custo, nada
+const usdCurto = n => n > 0 && n < 0.01 ? 'menos de US$ 0,01' : 'US$ ' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
+function custoUso(u) {
+  const v = [u.today, u.week, u.month].map(t => (t && t.custo_usd) || 0);
+  if (!v.some(n => n > 0)) return '';
+  const quadro = (k, n) => `<div class="uso-tile din"><span class="uk">${k}</span>${n > 0 && n < 0.01 ? '<span class="v">US$ 0</span><span class="s">menos de 1 centavo</span>' : `<span class="v">${usdCurto(n)}</span>`}</div>`;
+  const tipos = Object.entries((u.month && u.month.custo_tipos) || {}).sort((a, b) => b[1].usd - a[1].usd);
+  return `<div class="uso-sec">${ic('wallet', 'ic-s')}Custo pelo CorrerIA</div>
+    <div class="uso-tiles">${quadro('Hoje', v[0])}${quadro('7 dias', v[1])}${quadro('Este mês', v[2])}</div>
+    ${tipos.length ? `<ul class="uso-custo" aria-label="Custo neste mês">${tipos.map(([k, t]) => `<li><b>${esc(USO_TIPO[k] || k)}</b><span class="v">${usdCurto(t.usd)}</span><span class="t">${milTokens(t.tokens)} tokens</span></li>`).join('')}</ul>
+    <p class="nota uso-nota custo-nota">A lista é deste mês. O CorrerIA estima o custo.</p>` : ''}`;
 }
 function cardUsoIA() {
   const u = S.uso;
@@ -11930,12 +11973,12 @@ function cardUsoIA() {
     if (!S.usoSel || !u.days.some(x => x.day === S.usoSel)) S.usoSel = hojeK;
     const diaSem = k => DIA_SEM[new Date(k + 'T12:00:00').getDay()];
     const diaLongo = k => k === hojeK ? 'Hoje' : `${maiuscula(diaSem(k))}, ${k.slice(8, 10)}/${k.slice(5, 7)}`;
-    const sub = t => t.quota ? `<span class="s alerta">${t.quota} ${t.quota > 1 ? 'vezes' : 'vez'} sem cota</span>` : t.errors ? `<span class="s alerta">${t.errors} com erro</span>` : `<span class="s">≈ ${milTokens(t.tokens)} tokens</span>`;
+    const sub = t => t.quota ? `<span class="s alerta">${t.quota} ${t.quota > 1 ? 'recusados' : 'recusado'} pelo limite</span>` : t.errors ? `<span class="s alerta">${t.errors} com erro</span>` : `<span class="s">≈ ${milTokens(t.tokens)} tokens</span>`;
     const tile = (k, t) => `<div class="uso-tile"><span class="uk">${k}</span><span class="v">${t.calls || 0}</span>${sub(t)}</div>`;
     const max = Math.max(1, ...u.days.map(x => x.calls || 0));
     const barras = u.days.map(x => {
       const h = x.calls ? Math.max(4, Math.round(x.calls / max * 100)) : 0;
-      const lab = `${diaLongo(x.day)}: ${plural(x.calls || 0, 'chamada', 'chamadas')}${x.errors ? `, ${x.errors} com erro` : ''}${x.quota ? `, ${x.quota} sem cota` : ''}`;
+      const lab = `${diaLongo(x.day)}: ${plural(x.calls || 0, 'pedido', 'pedidos')}${x.errors ? `, ${x.errors} com erro` : ''}${x.quota ? `, ${x.quota} ${x.quota > 1 ? 'recusados' : 'recusado'} pelo limite` : ''}`;
       return `<button class="uso-bar" data-a="uso-dia" data-v="${esc(x.day)}" aria-pressed="${x.day === S.usoSel}" aria-label="${esc(lab)}" title="${esc(lab)}"><i style="height:${h}%"></i></button>`;
     }).join('');
     const sel = u.days.find(x => x.day === S.usoSel);
@@ -11946,15 +11989,22 @@ function cardUsoIA() {
         <span class="t">${esc(String(c.seconds).replace('.', ','))} s · ≈ ${milTokens(c.tokens)} tokens${c.images ? ` · ${plural(c.images, 'anexo', 'anexos')}` : ''}${c.custo_usd > 0 ? ` · ${usd(c.custo_usd)}` : ''} · ${esc(quandoCurto(c.at))}</span>${c.error ? `<span class="uso-motivo">${esc(c.error)}</span>` : ''}</li>`;
     }).join('');
     corpo = `<div class="uso-tiles">${tile('Hoje', u.today)}${tile('7 dias', u.week)}${tile('Este mês', u.month)}</div>
-      <div class="uso-chart" role="group" aria-label="Chamadas de IA nos últimos 7 dias">${barras}</div>
+      <div class="uso-chart" role="group" aria-label="Pedidos à IA nos últimos 7 dias">${barras}</div>
       <div class="uso-dias" aria-hidden="true">${u.days.map(x => `<span>${x.day === hojeK ? 'hoje' : diaSem(x.day)}</span>`).join('')}</div>
-      <p class="uso-cap" aria-live="polite">${diaLongo(sel.day)}: <b>${plural(sel.calls || 0, 'chamada', 'chamadas')}</b>${sel.errors ? `, ${sel.errors} com erro` : ''}${sel.quota ? `, ${sel.quota} sem cota` : ''}.</p>
-      ${tipos.length ? `<ul class="uso-tipos" aria-label="Nos últimos 7 dias">${tipos.map(([k, n]) => `<li>${esc(USO_TIPO[k] || k)} <b>${n}</b></li>`).join('')}</ul>` : ''}
-      <details class="uso-ult"><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimas chamadas${(u.recent || []).length ? ` (${u.recent.length})` : ''}</summary><ul>${recentes || '<li>Nenhuma chamada ainda.</li>'}</ul></details>
-      ${provedoresIA(u)}`;
+      <p class="uso-cap" aria-live="polite">${diaLongo(sel.day)}: <b>${plural(sel.calls || 0, 'pedido', 'pedidos')}</b>${sel.errors ? `, ${sel.errors} com erro` : ''}${sel.quota ? `, ${sel.quota} ${sel.quota > 1 ? 'recusados' : 'recusado'} pelo limite` : ''}.</p>
+      ${tipos.length ? `<div class="uso-sec">${ic('layers', 'ic-s')}Em 7 dias</div><ul class="uso-tipos" aria-label="Nos últimos 7 dias">${tipos.map(([k, n]) => `<li>${esc(USO_TIPO[k] || k)} <b>${n}</b></li>`).join('')}</ul>` : ''}
+      ${custoUso(u)}
+      ${provedoresIA(u)}
+      <details class="uso-ult"${S.usoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos pedidos${(u.recent || []).length ? ` (${u.recent.length})` : ''}</summary><ul>${recentes || '<li>Nenhum pedido.</li>'}</ul></details>`;
+    // 1.171.0 (o dono, com o print do Uso da IA do CorrerIA: "organizar isso aqui, olha a zona"; "gostei, pode seguir assim no
+    // uso da ia para todos os apps"): como o cardUso do CorrerIA, cada parte com o título dela e o seu vão: os números, as
+    // barras com o dia embaixo, Em 7 dias com os tipos, o Custo pelo CorrerIA (só com custo), as notas e os Últimos pedidos
+    // 1.171.0 (o dono: "esse ultimas chamadas está fora do padrão do correria, alem disso deixa ele lá no final, abaixo do
+    // ultimo texto informativo"): os Últimos pedidos por último no cartão, depois das notas, como no CorrerIA
   }
+  // 1.171.0 (T3 da revisão de textos): o texto de cima diz para que serve; o «≈» dos números já diz que é estimado
   return `<section class="card" id="uso-ia">${maisCab('chart-column', 'Uso da IA')}
-    ${maisLead('As chamadas do app para a IA. Os tokens são estimados.')}
+    ${maisLead('Quantas vezes o app usou a IA, dia a dia.')}
     ${corpo}</section>`;
 }
 
@@ -11978,12 +12028,12 @@ function maisDados() {
       ${maisLead('Um .zip ou .json exportado pelo GerencIA. Antes, o app guarda uma cópia do que existe hoje.')}
       <button class="btn" data-a="importar">${ic('upload')}Escolher arquivo</button></section>
     <section class="card" id="versoes">${maisCab('archive-restore', 'Versões anteriores')}
-      ${maisLead('Uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 automáticas e as 3 de antes mais recentes.')}
+      ${maisLead('O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero.')}
       <button class="btn" data-a="versoes">${ic('archive-restore')}Ver versões</button></section>
     <section class="card" id="onde">${maisCab('database', 'Onde ficam os dados')}
-      ${maisLead('<code>/data/gerencia.json</code> e as imagens em <code>/data/fotos</code>, no backup do Home Assistant. Sem internet, só os índices, a IA e as dicas param.')}</section>
+      ${maisLead('Na pasta <code>/data</code> do app, que entra no backup do Home Assistant. Sem internet, só os índices, a IA e as dicas param.')}</section>
     <section class="card" id="zerar">${maisCab('trash', 'Começar do zero')}
-      ${maisLead('Apaga tudo, menos as configurações: os lançamentos, os fixos, os investimentos, os bancos, os benefícios, a conversa com a IA e as faturas do e-mail para conferir. Ficam os índices, as categorias e as preferências. Uma cópia fica em Versões anteriores.')}
+      ${maisLead('Apaga os lançamentos, os fixos, os investimentos, os bancos, os benefícios, a conversa com a IA e as faturas do e-mail para conferir. As configurações ficam. Antes, o app guarda uma cópia em Versões anteriores.')}
       <button class="btn perigo" data-a="apagar-tudo">${ic('trash')}Apagar tudo</button></section>`;
 }
 const tamanhoTxt = n => n >= 1048576 ? `${(n / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
@@ -12008,15 +12058,15 @@ function maisAparencia() {
 function maisOpcoes() {
   const a = S.d.ajustes;
   return `<section class="card" id="op-inicio">${maisCab('clock', 'Agora')}
-      ${linhaChave('dicas', a.dicas !== false, 'Dicas de economia', iaOn() ? 'Na Agora, planos anuais mais baratos e categorias acima da média.'
-        : 'Na Agora, categorias acima da média. Planos anuais precisam da IA.')}</section>
+      ${linhaChave('dicas', a.dicas !== false, 'Dicas de economia', iaOn() ? 'No Agora, os planos anuais mais baratos e as categorias acima da média.'
+        : 'No Agora, as categorias acima da média. Os planos anuais precisam da IA.')}</section>
     ${opcoesDicas()}
     ${opcoesEmail()}
     <section class="card" id="op-caixa">${maisCab('fluxo', 'Fluxo de caixa')}
       ${linhaChave('prever_dia', a.prever_dia !== false, 'Prever o dia a dia', `Os próximos meses somam a média do dia a dia, ${brl(mediaVariaveis(), 0)} por mês, além dos fixos, das parcelas e das faturas.`)}
       ${opcoesFecha()}</section>
     <section class="card" id="op-invest">${maisCab('wallet', 'Investimentos')}
-      ${linhaChave('corrigir', a.corrigir !== false, 'Corrigir valores pelo rendimento', 'Estima o valor de hoje desde o último informado. Renda variável não muda.')}
+      ${linhaChave('corrigir', a.corrigir !== false, 'Corrigir valores pelo rendimento', 'Mostra quanto cada investimento vale hoje, pelo rendimento. A renda variável fica com o último valor que você pôs.')}
       ${linhaChaveIdx(S.d.indices)}</section>
     ${cardPerdaBens()}
     ${opcoesOport()}
@@ -12080,7 +12130,7 @@ function opcoesDicas() {
   const auto = a.dicas_auto !== false, aviso = a.dicas_aviso === true, freq = DICAS_FREQ[a.dicas_freq] ? a.dicas_freq : 'mes';
   let h = `<section class="card" id="op-dicas">${maisCab('percent', 'Dicas de economia')}
     ${maisLead('A IA confere as assinaturas e mostra no Agora onde dá para economizar.')}
-    ${linhaChave('dicas_auto', auto, 'Conferir sozinho', 'Uma assinatura nova é conferida logo, sem esperar o Conferir agora.')}`;
+    ${linhaChave('dicas_auto', auto, 'Conferir sozinho', 'O app confere cada assinatura nova assim que você a põe.')}`;
   // de quanto em quanto tempo, como as escolhas do ResolvIA (a assinatura nova é conferida logo)
   if (auto) h += subOpcoes(`<div class="seg mini op-freq" role="radiogroup" aria-label="De quanto em quanto tempo">${Object.entries(DICAS_FREQ).map(([k, [n]]) =>
     `<button class="${k === freq ? 'on' : ''}" role="radio" aria-checked="${k === freq}" data-a="dicas-freq" data-v="${k}">${ic('calendar', 'ic-s')}${n}</button>`).join('')}</div>`);
@@ -12093,7 +12143,7 @@ function opcoesEmail() {
   if (!emailOn()) return '';
   const aviso = S.d.ajustes.email_aviso === true;
   return `<section class="card" id="op-email">${maisCab('mail', 'Faturas por e-mail')}
-    ${maisLead('A fatura que chega por e-mail é lida pela IA e fica para conferir no Agora.')}
+    ${maisLead('A IA lê a fatura que chega por e-mail e deixa para você conferir no Agora.')}
     ${linhaChave('email_aviso', aviso, 'Avisar no celular', 'Avisa quando uma fatura do e-mail fica pronta para conferir.')}
     ${aviso ? subOpcoes(quemRecebe('email_para', true, 'email')) : ''}</section>`;
 }
@@ -12105,7 +12155,7 @@ function quemRecebe(chave = 'dicas_para', testar = true, tipo = '') {
   if (P === undefined) carregarPessoasAviso();
   const para = new Set(S.d.ajustes[chave] || []);
   const eu = P && P.pessoas ? P.pessoas.find(p => p.eu) : null;
-  const porque = !P || !P.pessoas ? (P && P.erro) || '' : !eu ? 'Você não é uma pessoa da casa no Home Assistant.' : !eu.celular ? 'Sem celular ligado a você no Home Assistant.' : '';
+  const porque = !P || !P.pessoas ? (P && P.erro) || '' : !eu ? 'Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).' : !eu.celular ? 'Nenhum celular ligado a você no Home Assistant.' : '';
   let h = `<div class="campo"><label>${ic('users', 'ic-s')}Quem recebe</label>`;
   if (P === undefined) h += `<p class="nota">Procurando as pessoas da casa…</p>`;
   else if (!P || !P.pessoas) h += `<p class="nota">${esc((P && P.erro) || 'Não consegui ver as pessoas da casa.')}</p>`;
@@ -12115,7 +12165,9 @@ function quemRecebe(chave = 'dicas_para', testar = true, tipo = '') {
     const sem = P.pessoas.filter(p => para.has(p.id) && !p.celular).map(p => p.nome);
     if (sem.length) h += `<p class="nota">Sem celular para ${esc(juntarE(sem))}: ligue o celular à pessoa no Home Assistant.</p>`;
   }
-  return h + '</div>' + (testar ? `<button class="btn out op-testar" data-a="aviso-testar"${tipo ? ` data-v="${tipo}"` : ''}${eu && eu.celular ? '' : ' disabled'}${porque ? ` title="${esc(porque)}"` : ''}>${ic('send')}Testar no meu celular</button>` : '');
+  // 1.171.0 (a skill textos, regra 6): o porquê do Testar desligado numa nota embaixo, com os textos do CorrerIA (no celular o
+  // title não aparece)
+  return h + '</div>' + (testar ? `<button class="btn out op-testar" data-a="aviso-testar"${tipo ? ` data-v="${tipo}"` : ''}${eu && eu.celular ? '' : ' disabled'}>${ic('send')}Testar no meu celular</button>${porque ? `<p class="nota op-porque">${esc(porque)}</p>` : ''}` : '');
 }
 function carregarPessoasAviso() {
   if (S.avisoPedido) return S.avisoPedido;
@@ -12226,6 +12278,9 @@ function pintarFolha(scrollPara) {
   // maior, até para ter mais espaço para os botões"): a janela com campos (adicionar, editar) fica larga no computador; as
   // confirmações, as listas (Backups, Versões) e a Conversa, como estão
   el.classList.toggle('larga', FOLHA.montar !== montarChat && !!el.querySelector('.folha-corpo .campo'));
+  // 1.171.0 (o dono: "a tela do falar pode ficar bem menor, para todos os apps"): o Falar (e o Transcrevendo… depois dele),
+  // passo da janela Ler com IA, até 440 px no computador; no celular, como antes
+  el.classList.toggle('falar', !!f.falar);
   iconesCampos(el);
   aplicarCampos(el);
   if (f.depois) f.depois(el);
@@ -12789,7 +12844,7 @@ function abrirBackups() {
     return {
       titulo: 'Backups', icone: 'archive',
       corpo: !DEMO && bks == null ? '<p style="color:var(--muted)">Carregando…</p>'
-        : !(bks || []).length ? '<p style="color:var(--muted)">Ainda não há backups.</p>'
+        : !(bks || []).length ? '<p style="color:var(--muted)">Nenhum backup. Toque em Criar backup.</p>'
           : bks.slice(0, 10).map(b => {
             const dt = new Date(b.quando);
             return `<div class="versao-row bk-row"><div><b>${fData(dt)} às ${dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</b><span>${tamanhoTxt(b.tamanho)} · ${esc(b.nome)}</span></div>
@@ -12809,7 +12864,7 @@ function abrirVersoes() {
   abrirFolha(() => ({
     titulo: 'Versões anteriores',
     corpo: erro ? `<p class="msg-erro">${esc(erro)}</p>` : lista == null ? '<p style="color:var(--muted)">Carregando…</p>'
-      : !lista.length ? '<p style="color:var(--muted)">Nenhuma versão anterior ainda.</p>'
+      : !lista.length ? '<p style="color:var(--muted)">Nenhuma versão anterior. A primeira aparece depois que você mudar alguma coisa.</p>'
         : lista.map(v => {
           const q = v.quando ? new Date(v.quando) : null;
           const motivo = { 'antes-de-importar': 'antes de importar', 'antes-de-restaurar': 'antes de restaurar', 'antes-de-apagar': 'antes de começar do zero' }[v.motivo] || 'automática';
@@ -12826,13 +12881,24 @@ const ABAS = [
   ['inicio', 'Agora', 'clock'], ['caixa', 'Caixa', 'fluxo'], ['add', 'Adicionar', 'plus'],
   ['investimentos', 'Invest', 'wallet'], ['mais', 'Mais', 'dots'],
 ];
-function rotuloNovo(n) {
+// 1.171.0 (o dono: "na verdade em todos os apps o botão de adicionar lá do topo não pode ficar sendo renomeado, deve sempre
+// se chamar Adicionar"): o laranja do alto e o + da barra dizem sempre Adicionar, com a ação de cada tela (o case 'novo');
+// como o botaoAdicionar do CorrerIA, quando o toque cria uma coisa só, o aria-label diz «Adicionar: <a coisa>» e o title, a
+// coisa; quando abre a escolha (Agora, Mais e as outras telas), os dois «Adicionar»
+function coisaNova() {
   const t = S.ui.tab === 'mais' && S.ui.maisTela;
-  return t === 'bancos' ? 'Novo banco' : t === 'beneficios' ? 'Novo benefício' : t === 'caixa' ? 'Novo fixo' : t === 'categorias' ? 'Nova categoria' : n;
+  if (t) return { bancos: 'Novo banco', beneficios: 'Novo benefício', caixa: 'Novo fixo', categorias: 'Nova categoria' }[t] || '';
+  if (S.ui.tab === 'investimentos') return 'Novo investimento';
+  if (S.ui.tab === 'caixa') return S.ui.cxFiltro === 'entradas' ? 'Novo recebimento' : 'Nova despesa';
+  return '';
+}
+function attrsAdicionar() {
+  const c = coisaNova();
+  return c ? `aria-label="Adicionar: ${c.toLowerCase()}" title="${c}"` : 'aria-label="Adicionar" title="Adicionar"';
 }
 function pintarNav() {
   $('#nav .in').innerHTML = ABAS.map(([k, n, i]) => k === 'add'
-    ? `<button class="add" data-a="novo" aria-label="${rotuloNovo(n)}"><span class="pill">${ic('plus')}</span></button>`
+    ? `<button class="add" data-a="novo" ${attrsAdicionar()}><span class="pill">${ic('plus')}</span></button>`
     : `<button class="${S.ui.tab === k ? 'on' : ''}" data-a="tab" data-v="${k}" ${S.ui.tab === k ? 'aria-current="page"' : ''}>${ic(i)}${n}</button>`).join('');
 }
 
@@ -14151,7 +14217,7 @@ function montarBens() {
       <div class="bens-evo">${[1, 5, 10].map(a => `<div><span>Em ${a === 1 ? '1 ano' : a + ' anos'}</span><b>${brl(bensEm(a * 12), 0)}</b></div>`).join('')}</div>
       <h3 class="ia-sec">Por categoria</h3>${b.categorias.map(c => linha(c.nome, `${plural(c.n, 'item', 'itens')} · ${c.taxa > 0 ? `−${pct(c.taxa)}% ao ano` : c.taxa < 0 ? `+${pct(-c.taxa)}% ao ano` : 'mantém o valor'}`, c.hoje)).join('')}
       <h3 class="ia-sec">Por cômodo</h3>${b.comodos.map(c => linha(c.nome, plural(c.n, 'item', 'itens'), c.hoje)).join('')}
-      <p class="nota">Pelo valor de cada item no InventarIA, com o que a categoria perde ou valoriza por ano desde a data desse valor. As taxas ficam em Configurações › Opções.</p>`,
+      <p class="nota">O valor de hoje dos bens do InventarIA. Mude em Configurações › Opções quanto cada categoria perde ou ganha por ano.</p>`,
     // 1.145.0 (o dono: "pode tirar o botão fechar"): o X, o toque fora e o Voltar fecham
     pe: `<button class="btn pri" data-a="bens-atualizar">${ic('refresh', 'ic-s')}Atualizar</button>`,
   };
@@ -14202,17 +14268,16 @@ function cardCorreria(a) {
   const ult = [S.correriaUso, S.correriaUltimo].filter(u => u && u.em).sort((x, y) => (y.em > x.em ? 1 : -1))[0];
   const quando = ult ? quandoUsou(ult, ult === S.correriaUso ? 'usou' : 'perguntou') : '';
   return `<section class="card" id="correria">${maisCab('chat', 'CorrerIA')}
-    ${maisLead('O CorrerIA junta os apps da casa no WhatsApp e em qualquer IA com MCP.')}
-    ${linhaChave('correria', lig, 'Usar com o CorrerIA', 'Pelo WhatsApp ou por uma IA com MCP, a IA lê e muda as finanças.')}
-    ${lig ? `<div class="status${quando ? '' : ' manual'}">${quando || 'Nenhum uso ainda. Conecte no app CorrerIA.'}</div>` : ''}
+    ${linhaChave('correria', lig, 'Usar com o CorrerIA', 'Veja e mude as finanças pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA.')}
+    ${lig ? `<div class="status${quando ? '' : ' manual'}">${quando || 'Nenhum pedido. Faça um pedido na Conversa do CorrerIA.'}</div>` : ''}
     ${lig && !iaOn() ? '<div class="status manual">Fotos e PDFs pelo WhatsApp precisam da IA ligada.</div>' : ''}</section>`;
 }
 function cardOutrosApps(a) {
   const lig = a.integracao !== false, quando = quandoUsou(S.integracaoUltimo);
   return `<section class="card" id="outros-apps">${maisCab('calendar', 'Integrações com outros apps')}
     ${maisLead('O CronologIA mostra as contas a pagar e as faturas na agenda e dá baixa com o Paguei. O InventarIA mostra o valor de hoje dos bens e lança aqui o que você vendeu.')}
-    ${linhaChave('integracao', lig, 'Compartilhar com os outros apps', 'O CronologIA e o InventarIA leem daqui; desligado, os dois param.')}
-    ${lig ? `<div class="status${quando ? '' : ' manual'}">${quando || 'Nenhum app conectou ainda.'}</div>` : ''}</section>`;
+    ${linhaChave('integracao', lig, 'Compartilhar com os outros apps', 'O CronologIA e o InventarIA usam os dados daqui.')}
+    ${lig ? `<div class="status${quando ? '' : ' manual'}">${quando || 'Nenhum app conectou.'}</div>` : ''}</section>`;
 }
 // Mudanças feitas por outro app (Paguei no CronologIA) aparecem sem precisar recarregar.
 if (!DEMO) setInterval(() => {
@@ -14386,7 +14451,18 @@ document.addEventListener('dobrartudo-todas', (e) => { S.cfgTodas = !!e.detail.l
 // 1.146.0 (o dono: "os textos nunca devem cortar nos botões, em todos os apps"): sem o ícone, a linha de baixo, a letra menor
 if (window.semCorte) window.semCorte.observar(document, { botoes: '.seg > button, .btn, .chip' });
 if (window.abaNova) window.abaNova.ligar(document); // 1.113.0: a tela numa aba nova pelo botão do meio do mouse
+// 1.171.0: os Últimos pedidos abertos continuam abertos quando a tela se desenha de novo (como o S.usoAberto do CorrerIA)
+document.addEventListener('toggle', ev => { if (ev.target.classList && ev.target.classList.contains('uso-ult')) S.usoAberto = ev.target.open; }, true);
 if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#folhas .folha, .sair-caixa', grupos: '.chips, .seg, .imp-tiles, .escolhas, .cores, [role=radiogroup], [role=group]', adicionar: JANELA ? '' : '#nav [data-a="novo"]' });  // 1.121.0: na janela do CorrerIA, sem o F2
+// 1.171.0 (o dono: "se eu aperto f3 ele abre o conversa, mas quando aperto f3 de novo ele não fecha a conversa, ajustar,
+// para todos os apps"): o teclas.js (igual em todos os apps) abre pelo Conversar e, com uma janela aberta, deixa a tecla
+// passar; aqui, com a Conversa por cima, o F3 fecha pelo mesmo caminho do X dela (o 'fechar' das ações)
+document.addEventListener('keydown', ev => {
+  if (ev.key !== 'F3' || ev.shiftKey || ev.ctrlKey || ev.altKey || ev.metaKey || ev.repeat || ev.defaultPrevented) return;
+  if (!FOLHA || FOLHA.montar !== montarChat || SAIR || (window.__selectSheet && window.__selectSheet.isOpen())) return;
+  ev.preventDefault();
+  if (!guardaFolha()) fecharFolha(false, true);
+});
 })();
 
 // O teclado do celular: ao abrir uma janela, o campo recebe o foco enquanto ela ainda sobe, e o navegador rola as páginas

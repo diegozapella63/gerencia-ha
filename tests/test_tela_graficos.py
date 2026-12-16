@@ -61,7 +61,7 @@ class TestGraficos(_Graficos):
         self.assertEqual(self.conta('#g-fluxo [role="switch"]'), 0)
         self.assertEqual(self.conta("#g-subiu svg.g-svg rect"), 2, "o mercado subiu, o restaurante também (contra nada)")
         self.assertEqual(self.conta("#g-renda svg.g-svg"), 1, "outubro e novembro")
-        self.assertIn("Ainda juntando dados", self.texto("#g-sobra .g-vazio"), "um mês fechado só: o aviso, não um gráfico")
+        self.assertIn("O gráfico aparece depois de 2 meses fechados.", self.texto("#g-sobra .g-vazio"), "um mês fechado só: o aviso, não um gráfico")
         self.assertEqual(self.conta("#app .uplink"), 1, "o ‹ Mais no celular")
 
     def test_o_filtro_de_quem_vale_no_patrimonio(self):
@@ -188,7 +188,7 @@ class TestGraficosQueLevamAUmaAcao(_Graficos):
                          "em 02/11: nada subiu, sobrou 3 meses seguidos, as horas ainda pela estimativa, o cartão passou de 70%")
         self.assertIn("passou de 70%", self.texto("#g-cartoes .g-txt.ruim"))
         self.assertEqual(self.conta("#g-renda svg.g-svg"), 1)
-        self.assertIn("Ainda juntando dados: o uso do limite", self.texto("#g-cartoes .g-nota"))
+        self.assertIn("O uso do limite mês a mês aparece depois de 2 meses.", self.texto("#g-cartoes .g-nota"))
         self.js("(T.S.usoCartoes = { meses: { '2026-10': { 'k-lua': 60 }, '2026-11': { 'k-lua': 80 } } }, T.render(), true)")
         self.esperar()
         self.assertEqual(self.conta("#g-cartoes svg.g-svg"), 3, "o anel, as faturas e o uso mês a mês")

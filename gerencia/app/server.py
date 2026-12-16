@@ -52,7 +52,7 @@ import cambio  # noqa: E402
 import energia  # noqa: E402
 import central_ia  # noqa: E402
 
-VERSAO = "1.170.1"
+VERSAO = "1.171.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -74,6 +74,25 @@ PERMITIDOS = {"172.30.32.2", "127.0.0.1", "::1"}
 MAX_VERSOES = 3
 INTERVALO_VERSAO = 10 * 60
 MAX_CORPO = 25 * 1024 * 1024
+
+# 1.171.0 (os textos da família, _revisao/textos-familia.md; o dono: «sim, pode seguir»): o Importar, as pastas e o Falar
+# dizem o que houve e o que fazer, com o mesmo texto dos outros apps
+GRANDE_IMPORTAR = f"O arquivo passa de {MAX_CORPO // 1048576} MB, o máximo para importar."
+NAO_E_BACKUP = "Este arquivo não é um backup do GerencIA. Escolha o arquivo de um Exportar ou de um backup."
+DANIFICADO = "O arquivo está danificado. Exporte de novo e tente outra vez."
+INCOMPLETO = "O arquivo está incompleto ou não é um backup. Baixe de novo e tente outra vez."
+COMPACTADO = "O arquivo foi compactado de um jeito que o app não lê. Use o arquivo do Exportar como veio."
+COM_SENHA = "O .zip tem senha. Use um backup sem senha."
+SEM_MIDIA = ("O app não consegue gravar na pasta de mídia do Home Assistant, por onde os arquivos vão à IA. Confira se há "
+             "espaço livre e reinicie o GerencIA em Configurações › Aplicativos do Home Assistant.")
+SEM_SHARE = ("O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e "
+             "reinicie o GerencIA em Configurações › Aplicativos do Home Assistant.")
+# o voz.py (igual ao do EconomIA) tem o texto de antes: o app troca aqui, sem mexer no arquivo de todos
+VOZ_COMO = ("Para falar em vez de digitar, o Home Assistant precisa de um assistente de voz com fala para texto. Crie um no "
+            "Home Assistant, em Configurações › Assistentes de voz. Com o Home Assistant Cloud, ele já vem pronto.")
+VOZ_SEM_MOTOR = "Para falar, o Home Assistant precisa de um assistente de voz"
+# 1.171.0 (regras 4 e 8 da skill textos): sem o parêntese de código; o cartão IA mostra o Como configurar (sem_ia)
+SEM_IA = "Nenhuma IA configurada no Home Assistant."
 
 TRAVA = threading.RLock()
 _ultima_versao = 0.0
@@ -2030,14 +2049,20 @@ def uso_registrar(d, hoje=None):
 
 # ---------------------------------------------------------------- importar
 
-def importar(corpo, nome):
-    nome = (nome or "").lower()
-    if corpo[:2] == b"PK" or nome.endswith(".zip"):
-        with zipfile.ZipFile(io.BytesIO(corpo)) as z:
+def _ler_zip(corpo):
+    """O gerencia.json de um .zip do Exportar ou de um backup, com as fotos gravadas em /data/fotos.
+    1.171.0: os erros da família, como o ler_pacote do OdisseIA: sem o fim do .zip, INCOMPLETO; o que abre e não lê (o CRC,
+    o deflate, o JSON), DANIFICADO; sem o .json, NAO_E_BACKUP; a senha e a compressão que o zipfile não lê, os delas."""
+    try:
+        z = zipfile.ZipFile(io.BytesIO(corpo))
+    except (zipfile.BadZipFile, OSError) as e:
+        raise ValueError(INCOMPLETO) from e
+    try:
+        with z:
             alvo = next((n for n in z.namelist() if n.endswith("gerencia.json")), None)
             alvo = alvo or next((n for n in z.namelist() if n.endswith(".json")), None)
             if not alvo:
-                raise ValueError("O .zip não tem o arquivo gerencia.json.")
+                raise ValueError(NAO_E_BACKUP)
             novo = json_de_fora(z.read(alvo).decode("utf-8-sig"))
             os.makedirs(FOTOS, exist_ok=True)
             for n in z.namelist():
@@ -2045,10 +2070,26 @@ def importar(corpo, nome):
                 if n.startswith("fotos/") and RE_FOTO.fullmatch(base):
                     with open(os.path.join(FOTOS, base), "wb") as f:
                         f.write(z.read(n))
+    except NotImplementedError as e:  # antes do RuntimeError, que é a classe dele
+        raise ValueError(COMPACTADO) from e
+    except RuntimeError as e:  # o zipfile pede a senha
+        raise ValueError(COM_SENHA) from e
+    except (zipfile.BadZipFile, zlib.error, EOFError, KeyError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        raise ValueError(DANIFICADO) from e
+    return novo
+
+
+def importar(corpo, nome):
+    nome = (nome or "").lower()
+    if corpo[:2] == b"PK" or nome.endswith(".zip"):
+        novo = _ler_zip(corpo)
     else:
-        novo = json_de_fora(corpo.decode("utf-8-sig"))
+        try:
+            novo = json_de_fora(corpo.decode("utf-8-sig"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as e:
+            raise ValueError(NAO_E_BACKUP) from e
     if not isinstance(novo, dict) or not isinstance(novo.get("investimentos"), list):
-        raise ValueError("Esse arquivo não parece um backup do GerencIA.")
+        raise ValueError(NAO_E_BACKUP)
     with TRAVA:
         atual = ler()
         antes = publicado(atual)
@@ -2181,6 +2222,10 @@ def registrar_uso(tipo, entidade, chars_in, chars_out, imagens, segundos, result
             dd[k] = round(dd.get(k, 0) + v, 1)
         if custo:
             dd["custo_usd"] = round(dd.get("custo_usd", 0) + custo, 6)
+            # 1.171.0 (o dono: "organizar isso aqui, olha a zona"): o custo e os tokens de cada tipo, para a lista do mês do
+            # Uso da IA (como a do CorrerIA)
+            ct = dd.setdefault("custo_tipos", {}).setdefault(tipo, {"usd": 0, "tokens": 0})
+            ct["usd"], ct["tokens"] = round(ct["usd"] + custo, 6), ct["tokens"] + tokens
         nome = entidade or "padrão do Home Assistant"
         for grupo, chave in (("kinds", tipo), ("entities", nome)):
             g = dd.setdefault(grupo, {})
@@ -2223,7 +2268,13 @@ def resumo_uso():
                     t[grupo][nome] = t[grupo].get(nome, 0) + n
         return t
 
-    return {"today": total([hoje]), "week": total(semana), "month": total([k for k in dias if k[:7] == hoje[:7]]),
+    mes = [k for k in dias if k[:7] == hoje[:7]]
+    custo_tipos = {}
+    for k in mes:
+        for t, c in ((dias.get(k) or {}).get("custo_tipos") or {}).items():
+            y = custo_tipos.setdefault(t, {"usd": 0, "tokens": 0})
+            y["usd"], y["tokens"] = round(y["usd"] + float(c.get("usd") or 0), 6), y["tokens"] + int(c.get("tokens") or 0)
+    return {"today": total([hoje]), "week": total(semana), "month": {**total(mes), "custo_tipos": custo_tipos},
             "days": [{"day": k, **{c: (dias.get(k) or {}).get(c, 0) for c in ("calls", "errors", "quota")}} for k in semana],
             "recent": (u.get("recent") or [])[:12], "since": min(dias) if dias else None, "sensor": USO_SENSOR}
 
@@ -2320,15 +2371,19 @@ def _anexos_media(arquivos, tmps):
     apagar depois): os attachments do ai_task.generate_data."""
     pasta = os.path.join(MEDIA_ROOT, IA_TMP_REL)
     if not os.path.isdir(MEDIA_ROOT):
-        raise ValueError("A pasta media do Home Assistant não está disponível para o app.")
-    os.makedirs(pasta, exist_ok=True)
+        raise ValueError(SEM_MIDIA)
     saida = []
-    for b, m in arquivos:
-        nome_tmp = f"{secrets.token_hex(8)}.{EXT_ANEXO[m]}"
-        tmps.append(os.path.join(pasta, nome_tmp))
-        with open(tmps[-1], "wb") as f:
-            f.write(b)
-        saida.append({"media_content_id": f"media-source://media_source/local/{IA_TMP_REL}/{nome_tmp}", "media_content_type": m})
+    try:
+        os.makedirs(pasta, exist_ok=True)
+        for b, m in arquivos:
+            nome_tmp = f"{secrets.token_hex(8)}.{EXT_ANEXO[m]}"
+            tmps.append(os.path.join(pasta, nome_tmp))
+            with open(tmps[-1], "wb") as f:
+                f.write(b)
+            saida.append({"media_content_id": f"media-source://media_source/local/{IA_TMP_REL}/{nome_tmp}", "media_content_type": m})
+    except OSError as e:  # 1.171.0: a pasta cheia ou sem permissão (antes, o erro do sistema na tela)
+        log("IA: não gravou na pasta media", e)
+        raise ValueError(SEM_MIDIA) from e
     return saida
 
 
@@ -2426,7 +2481,7 @@ def ia_status(d):
     except ErroHA as e:
         return {"pronta": False, "motivo": str(e), "entidades": ia_centrais(d), "selecionada": sel}
     if not ents:
-        return {"pronta": False, "motivo": "Nenhuma IA configurada no Home Assistant (integração com tarefa de IA).",
+        return {"pronta": False, "motivo": SEM_IA, "sem_ia": True,
                 "entidades": [], "selecionada": sel}
     # 1.76.0: pronta com as escolhidas (conversar, fotos e pesquisar) ainda no Home Assistant; nenhuma escolhida, com uma que lê fotos
     ids = {e["id"] for e in ents}
@@ -2438,8 +2493,8 @@ def ia_status(d):
     # sem uso (nunca outra no lugar)
     sumiu = next((x for x in escolhidas if x not in ids and central_ia.eh_central(x)), "")
     motivo = None if ok else central_ia.saiu(sumiu) if sumiu else "A IA escolhida não está mais no Home Assistant." if escolhidas or ha \
-        else "Nenhuma IA configurada no Home Assistant (integração com tarefa de IA)."
-    return {"pronta": ok, "motivo": motivo, "entidades": ents, "selecionada": sel}
+        else SEM_IA
+    return {"pronta": ok, "motivo": motivo, "entidades": ents, "selecionada": sel, **({"sem_ia": True} if not ok and not ha and not sumiu else {})}
 
 
 IA_REGRAS = """Para cada investimento, devolva:
@@ -3574,7 +3629,7 @@ def _fonte_ia(corpo, rotulo, vazio=False):
     if not arquivos and not texto and not vazio:
         raise ValueError("Envie um print, uma foto ou um PDF, ou cole o texto ou o endereço da página.")
     if not ia_disponivel(d):
-        raise ValueError("Nenhuma IA configurada no Home Assistant (integração com tarefa de IA).")
+        raise ValueError(SEM_IA + " Veja como configurar em Mais › Configurações › Integrações › IA.")
     return d, texto, arquivos, url
 
 
@@ -3672,7 +3727,7 @@ def beneficios_explicar(corpo):
         raise ValueError("Dê um nome ao benefício.")
     de = beneficios.nome_origem(d, str(corpo.get("origem") or "")[:60])
     if not IA_MOCK and not ia_disponivel(d):
-        raise ValueError("Nenhuma IA configurada no Home Assistant (integração com tarefa de IA).")
+        raise ValueError(SEM_IA + " Veja como configurar em Mais › Configurações › Integrações › IA.")
 
     def pedir(pesquisar):
         if IA_MOCK:
@@ -4399,9 +4454,9 @@ def testar_aviso(user_id, tipo="dicas"):
         raise ValueError("Fora do Home Assistant não dá para avisar no celular.")
     eu = next((p for p in AVISOS.pessoas(forcar=True) if user_id and p["user_id"] == user_id), None)
     if not eu:
-        raise ValueError("Você não é uma pessoa da casa no Home Assistant.")
+        raise ValueError("Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).")
     if not eu["celulares"]:
-        raise ValueError("Sem celular ligado a você no Home Assistant.")
+        raise ValueError("Nenhum celular ligado a você no Home Assistant (Configurações › Pessoas).")
     if tipo == "energia":  # 1.158.0: o do preço do kWh, com o preço de agora
         c = _energia_ler()
         p = float(c.get("preco") or 0.95)
@@ -4792,9 +4847,9 @@ def testar_oport(user_id):
         raise ValueError("Fora do Home Assistant não dá para avisar no celular.")
     eu = next((p for p in AVISOS.pessoas(forcar=True) if user_id and p["user_id"] == user_id), None)
     if not eu:
-        raise ValueError("Você não é uma pessoa da casa no Home Assistant.")
+        raise ValueError("Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).")
     if not eu["celulares"]:
-        raise ValueError("Sem celular ligado a você no Home Assistant.")
+        raise ValueError("Nenhum celular ligado a você no Home Assistant (Configurações › Pessoas).")
     passam = oport_passam(ler())
     texto = (avisos.texto_oportunidades([oportunidades.linha_aviso(x) for x in passam]) if passam else
              {"title": "📈 Oportunidades de investimento", "message": "Nada passou do que você quer agora. Quando passar, o aviso vem assim."})
@@ -5258,7 +5313,10 @@ def voz_status():
         return {"pronta": False, "motivo": "A IA está desligada em Mais › Configurações › Integrações."}
     if not TOKEN and not IA_MOCK:
         return {"pronta": False, "motivo": "Fora do Home Assistant não dá para falar."}
-    return VOZ.status(ler()["ajustes"].get("voz_motor") or "")
+    st = VOZ.status(ler()["ajustes"].get("voz_motor") or "")
+    if str(st.get("motivo") or "").startswith(VOZ_SEM_MOTOR):
+        st["motivo"] = VOZ_COMO
+    return st
 
 
 def voz_texto(pcm):
@@ -5269,7 +5327,7 @@ def voz_texto(pcm):
         r = VOZ.texto(pcm, ler()["ajustes"].get("voz_motor") or "")
     except voz.ErroVoz as e:
         log("Falar:", e)
-        raise ValueError(str(e))
+        raise ValueError(VOZ_COMO if str(e).startswith(VOZ_SEM_MOTOR) else str(e))
     log(f"Falar: {len(pcm) / 32000:.1f}s de áudio, texto em {time.time() - t0:.1f}s ({r.get('nome') or 'fala para texto'})")
     return r
 
@@ -5445,10 +5503,14 @@ def _publicar_correria(d):
 
 def fazer_backup():
     """O Backup na pasta share (Mais › Configurações › Dados): o .zip de agora em share/gerencia."""
-    os.makedirs(SHARE_DIR, exist_ok=True)
     nome = nome_arquivo("zip")
-    with open(os.path.join(SHARE_DIR, nome), "wb") as f:
-        f.write(gerar_zip(ler()))
+    try:
+        os.makedirs(SHARE_DIR, exist_ok=True)
+        with open(os.path.join(SHARE_DIR, nome), "wb") as f:
+            f.write(gerar_zip(ler()))
+    except OSError as e:  # 1.171.0: a pasta share cheia ou fora (antes, o erro do sistema na tela)
+        log("Backup: não gravou na pasta share", e)
+        raise ValueError(SEM_SHARE) from e
     return {"arquivo": nome, "pasta": "share/gerencia"}
 
 
@@ -5935,7 +5997,7 @@ class Handler(BaseHTTPRequestHandler):
         if n > teto:
             self.close_connection = True
 
-    def corpo(self):
+    def corpo(self, grande="Arquivo grande demais."):
         try:
             n = int(self.headers.get("Content-Length") or 0)
         except ValueError:
@@ -5944,7 +6006,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("Pedido inválido.")
         if n > MAX_CORPO:
             self._descartar(n, MAX_CORPO * 4)  # sem isso, quem ainda está mandando via a conexão cair no lugar do erro
-            raise ValueError("Arquivo grande demais.")
+            raise ValueError(grande)
         return self.rfile.read(n) if n else b""
 
     def corpo_json(self):
@@ -6214,7 +6276,7 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/backups/restaurar":
                 return self.enviar(200, restaurar_backup(self.corpo_json().get("nome", "")))
             if p == "/api/importar":
-                d = importar(self.corpo(), self.headers.get("X-Nome-Arquivo"))
+                d = importar(self.corpo(GRANDE_IMPORTAR), self.headers.get("X-Nome-Arquivo"))
                 return self.enviar(200, d)
             if p == "/api/versoes/restaurar":
                 return self.restaurar(self.corpo_json().get("nome", ""))

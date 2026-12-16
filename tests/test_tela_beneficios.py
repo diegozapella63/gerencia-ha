@@ -139,7 +139,7 @@ class TestLista(TelaBen):
 class TestCadastro(TelaBen):
     def test_cadastrar_quantidade_ligada_ao_cartao(self):
         self.abrir_ben()
-        self.assertEqual(self.texto("#beneficios .vazio"), "Nenhum benefício ainda.")
+        self.assertEqual(self.texto("#beneficios .vazio"), "Nenhum benefício.")
         self.clicar('[data-a="ben-novo"]')
         self.assertEqual(self.folha(), "Novo benefício")
         self.clicar('#folhas [data-a="fben-salvar"]:not([data-mais])')
@@ -357,7 +357,7 @@ class TestLerComIA(TelaBen):
         self.assertEqual(self.js("[...document.querySelectorAll('#app .mais-painel > section.card')].map(s => s.id)"), ["beneficios", "ben-cartoes", "metas"])
         self.assertEqual(self.texto("#ben-cartoes h2"), "Benefícios de Cartões")
         self.assertEqual(self.textos("#ben-cartoes .ben-grupo-cab b"), ["Banco Azul · Ana", "Banco Azul · Beto"], "só as contas com cartão")
-        self.assertEqual(self.texto('#ben-cartoes [data-dobra="ben-g:conta:k-beto"] .ben-nada'), "Nenhum benefício ainda.")
+        self.assertEqual(self.texto('#ben-cartoes [data-dobra="ben-g:conta:k-beto"] .ben-nada'), "Nenhum benefício.")
         self.assertEqual(self.conta("#beneficios .ben-row"), 0, "a Sala VIP do cartão saiu dos Gerais")
         self.clicar('#ben-cartoes .ben-id[data-v="conta:k-beto"]')
         self.assertEqual(self.folha(), "Ler benefícios com IA")
@@ -677,7 +677,7 @@ class TestLerComIA(TelaBen):
     def test_1_108_o_mais_do_meio_cria_um_beneficio(self):
         """PADROES.md: o Adicionar do meio sabe onde está: em Mais › Benefícios, um benefício novo."""
         self.abrir_ben(ajustes={"corrigir": True, "ia": False})
-        self.assertEqual(self.pg.get_attribute("#nav .add", "aria-label"), "Novo benefício")
+        self.assertEqual((self.pg.get_attribute("#nav .add", "aria-label"), self.pg.get_attribute("#nav .add", "title")), ("Adicionar: novo benefício", "Novo benefício"))
         self.clicar("#nav .add")
         self.assertEqual(self.folha(), "Novo benefício")
 
@@ -775,7 +775,7 @@ class TestOportunidades(TelaBen):
 
     def test_vazio(self):
         self.abrir_metas(bancos=BANCOS)
-        self.assertEqual(self.texto("#metas .vazio"), "Nenhuma oportunidade ainda.")
+        self.assertEqual(self.texto("#metas .vazio"), "Nenhuma oportunidade.")
         # 1.142.0: só a Nova oportunidade; a leitura com IA nos quadrinhos do alto dela, como no Novo benefício
         self.assertEqual(self.textos("#metas > .btn"), ["Nova oportunidade"])
         self.assertEqual(self.conta('[data-a="meta-ler"]'), 0)
@@ -788,7 +788,7 @@ class TestOportunidades(TelaBen):
         self.assertEqual(self.esperar_aviso("cadastradas"), "2 oportunidades cadastradas")
         self.assertIsNone(self.folha(), "fecha também a Nova oportunidade")
         self.abrir_metas(bancos=BANCOS, ajustes={"corrigir": True, "ia": False})
-        self.assertEqual(self.texto("#metas .vazio"), "Nenhuma oportunidade ainda.")
+        self.assertEqual(self.texto("#metas .vazio"), "Nenhuma oportunidade.")
         self.assertEqual(self.textos("#metas > .btn"), ["Nova oportunidade"])
 
     def test_1_127_1_os_campos_de_texto_fecham(self):
@@ -1066,7 +1066,7 @@ class TestPromocoes(TelaBen):
         self.assertEqual([" ".join(x.split()) for x in self.textos("#promocoes .promo-sem-l")],
                          ["Tela Azul o preço em reais só aparece no navegador", "Som Mais o site não deixa o app abrir a página"],
                          "1.70.0: o motivo escrito pelo que acontece")
-        self.assertEqual(self.texto("#metas .vazio"), "Nenhuma oportunidade ainda.", "as oportunidades de antes continuam, no cartão delas")
+        self.assertEqual(self.texto("#metas .vazio"), "Nenhuma oportunidade.", "as oportunidades de antes continuam, no cartão delas")
         self.assertEqual(self.js("getComputedStyle(document.querySelector('#promocoes .promo-sem-lista')).gridTemplateColumns.split(' ').length"), 1,
                          "no celular, uma coluna")
 

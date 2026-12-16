@@ -658,9 +658,9 @@ class TestAvisar(ComServidor):
 
     def test_testar(self):
         Trocar(self, TOKEN="token-teste")
-        with self.assertRaisesRegex(ValueError, "Você não é uma pessoa da casa"):
+        with self.assertRaisesRegex(ValueError, "^Sua conta não está ligada a uma pessoa"):
             S.testar_oport("u-ninguem")
-        with self.assertRaisesRegex(ValueError, "Sem celular"):
+        with self.assertRaisesRegex(ValueError, "^Nenhum celular ligado a você"):
             S.testar_oport("u-beto")
         self.salvar(op_ipca=None)
         self.assertEqual(S.testar_oport("u-ana"), {"enviados": 2, "passam": 0})

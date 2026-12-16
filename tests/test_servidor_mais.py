@@ -546,6 +546,22 @@ class TestImagensBackupsVersoes(unittest.TestCase):
         with self.assertRaises(ValueError):
             S.voz_texto(b"\0" * 10)
 
+    def test_falar_sem_fala_para_texto_e_o_backup_sem_a_pasta_share(self):
+        """1.171.0 (os textos da família, «sim, pode seguir»): sem um assistente de voz com fala para texto, o motivo diz o
+        que a pessoa ganha e onde criar (o voz.py, igual ao do EconomIA, fica com o texto de antes); a pasta share que não
+        grava diz o que fazer, não o erro do sistema."""
+        como = ("Para falar em vez de digitar, o Home Assistant precisa de um assistente de voz com fala para texto. Crie um no "
+                "Home Assistant, em Configurações › Assistentes de voz. Com o Home Assistant Cloud, ele já vem pronto.")
+        Trocar(self, IA_MOCK=True, VOZ=S.voz.Voz("http://127.0.0.1:9/api", "ws://127.0.0.1:9/ws", None, lambda *a: None))
+        with mock.patch.object(S.VOZ, "opcoes", return_value=[]):
+            self.assertEqual(S.voz_status()["motivo"], como)
+            with self.assertRaisesRegex(ValueError, "^Para falar em vez de digitar"):
+                S.voz_texto(b"\0\1" * 8000)
+        with mock.patch.object(S.os, "makedirs", side_effect=OSError(28, "No space left on device")):
+            with self.assertRaisesRegex(ValueError, "^O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há "
+                                                    "espaço livre e reinicie o GerencIA em Configurações › Aplicativos do Home Assistant.$"):
+                S.fazer_backup()
+
 
 # ---------------------------------------------------------------------------------------------------------------
 def carteira(n_meus=2):

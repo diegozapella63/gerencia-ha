@@ -399,9 +399,9 @@ class TestQuemRecebeETestar(unittest.TestCase):
             S.testar_aviso("u-ana", "energia")
 
     def test_testar_sem_ser_pessoa_ou_sem_celular(self):
-        with self.assertRaisesRegex(ValueError, "não é uma pessoa da casa"):
+        with self.assertRaisesRegex(ValueError, "^Sua conta não está ligada a uma pessoa no Home Assistant"):
             S.testar_aviso("u-outro")
-        with self.assertRaisesRegex(ValueError, "Sem celular ligado a você"):
+        with self.assertRaisesRegex(ValueError, "^Nenhum celular ligado a você"):
             S.testar_aviso("u-beto")
 
     def test_home_assistant_nao_entrega(self):

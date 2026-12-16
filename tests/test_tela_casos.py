@@ -736,16 +736,17 @@ class TestOportunidadesComPouco(Casos):
             ajustes={"op_aviso": True, "op_dias": 3, "op_hora": "10:15"}))
 
     def test_aviso_no_celular_sem_a_pessoa(self):
-        for pessoas, porque in ((None, None), ({"pessoas": []}, "Você não é uma pessoa da casa"), ({"pessoas": [{"eu": True}]}, "Sem celular ligado a você"),
+        for pessoas, porque in ((None, None), ({"pessoas": []}, "Sua conta não está ligada a uma pessoa no Home Assistant"), ({"pessoas": [{"eu": True}]}, "Nenhum celular ligado a você"),
                                 ({"pessoas": [{"eu": True, "celular": True}]}, None)):
             self.js("(T.S.avisoPessoas = a, true)", pessoas)
             h = self.js("T.opcoesOport()")
             self.assertIn("a cada 3 dias", h)
             self.assertIn('value="10:15" selected', h, "um horário fora da meia hora entra na lista")
             if porque:
-                self.assertIn(porque, h)
+                self.assertIn(f'<p class="nota op-porque">{porque}', h, "1.171.0: o porquê numa nota embaixo, não no title")
             else:
-                self.assertNotIn('title="', h.split('op-testar')[1].split('>')[0])
+                self.assertNotIn('op-porque', h)
+            self.assertNotIn('title="', h.split('op-testar')[1].split('>')[0])
         self.js("(T.S.d.ajustes.op_dias = 1, true)")
         self.assertIn("As oportunidades que passam, no horário.", self.html("T.opcoesOport()"))
 
@@ -1902,9 +1903,9 @@ class TestGraficosECartoes(Casos):
             self.assertIn("Sem dados de uso ainda.", self.html("T.cardUsoIA()"))
         self.js("(T.S.uso = { today: { calls: 0 }, week: { calls: 0 }, month: {}, days: [{ day: '2026-11-02', calls: 0 }] }, true)")
         h = self.html("T.cardUsoIA()")
-        self.assertIn("Últimas chamadas", h)
-        self.assertIn("Nenhuma chamada ainda.", h)
-        self.assertNotIn("Últimas chamadas (", h)
+        self.assertIn("Últimos pedidos", h)
+        self.assertIn("Nenhum pedido.", h)
+        self.assertNotIn("Últimos pedidos (", h)
         self.js("(T.S.uso = undefined, true)")
 
     def test_calendario_com_comeco_e_fim(self):
@@ -2271,7 +2272,7 @@ class TestMaisFuncoesComPouco(Casos):
         self.assertIsNone(self.js("T.arquivoIA(new File(['x'], 'nota.txt', { type: 'text/plain' }))"))
         self.assertEqual(self.aviso(), "Envie uma imagem ou um PDF.")
         self.assertIsNone(self.js("(() => { const f = new File(['x'], 'a.png', { type: 'image/png' }); Object.defineProperty(f, 'size', { value: 16 * 1024 * 1024 }); return T.arquivoIA(f); })()"))
-        self.assertEqual(self.aviso(), "Arquivo grande demais (máximo 15 MB).")
+        self.assertEqual(self.aviso(), "O arquivo passa de 15 MB, o máximo para a IA ler.")
         a = self.js("T.arquivoIA(new File(['%PDF-1.4'], '', { type: 'application/pdf' }))")
         self.assertEqual((a["nome"], a["pdf"]), ("arquivo.pdf", True), "sem nome: arquivo.pdf")
 
@@ -2603,7 +2604,7 @@ class TestMaisUltimos(Casos):
         self.js("T.fecharFolha(true)")
         self.js("(T.api.versoes = async () => [], T.abrirVersoes(), true)")
         self.esperar()
-        self.assertIn("Nenhuma versão anterior ainda.", self.folha_texto())
+        self.assertIn("Nenhuma versão anterior. A primeira aparece depois que você mudar alguma coisa.", self.folha_texto())
         self.js("T.fecharFolha(true)")
         self.js("(T.api.versoes = async () => { throw new Error('Sem acesso.'); }, T.abrirVersoes(), true)")
         self.esperar()

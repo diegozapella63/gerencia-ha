@@ -10,6 +10,8 @@ import zipfile
 
 from tests.base import Servidor, ler_pdf
 
+NAO_E_BACKUP = "Este arquivo não é um backup do GerencIA. Escolha o arquivo de um Exportar ou de um backup."  # 1.171.0, o da família
+
 JPG = b"\xff\xd8\xff\xe0" + b"\0" * 400 + b"\xff\xd9"
 B64 = "data:image/jpeg;base64," + base64.b64encode(JPG).decode()
 
@@ -256,13 +258,36 @@ class TestHTTP(unittest.TestCase):
         st, _, d = self.s.pedir("POST", "/api/importar", json.dumps(dados).encode(), {"X-Nome-Arquivo": "dados.json"})
         self.assertEqual((st, d["investimentos"][0]["nome"]), (200, "Importado"))
         st, _, r = self.s.pedir("POST", "/api/importar", b'{"outra": 1}', {"X-Nome-Arquivo": "x.json"})
-        self.assertEqual((st, r["erro"]), (400, "Esse arquivo não parece um backup do GerencIA."))
+        self.assertEqual((st, r["erro"]), (400, NAO_E_BACKUP))
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as z:
             z.writestr("leia.txt", "nada")
         st, _, r = self.s.pedir("POST", "/api/importar", buf.getvalue(), {"X-Nome-Arquivo": "x.zip"})
-        self.assertEqual((st, r["erro"]), (400, "O .zip não tem o arquivo gerencia.json."))
-        self.assertEqual(self.s.pedir("POST", "/api/importar", b"PK\x03\x04lixo", {"X-Nome-Arquivo": "x.zip"})[0], 400)
+        self.assertEqual((st, r["erro"]), (400, NAO_E_BACKUP))
+        self.assertEqual(self.s.pedir("POST", "/api/importar", b"PK\x03\x04lixo", {"X-Nome-Arquivo": "x.zip"})[:3:2],
+                         (400, {"erro": "O arquivo está incompleto ou não é um backup. Baixe de novo e tente outra vez."}))
+
+    def test_importar_os_erros_da_familia(self):
+        """1.171.0 (os textos da família, «sim, pode seguir»): cada erro do Importar diz o que houve e o que fazer, com o
+        mesmo texto dos outros apps."""
+        danificado = "O arquivo está danificado. Exporte de novo e tente outra vez."
+        imp = lambda corpo, nome="x.zip": self.s.pedir("POST", "/api/importar", corpo, {"X-Nome-Arquivo": nome})[:3:2]
+        self.assertEqual(imp(b"nada de JSON", "x.json"), (400, {"erro": NAO_E_BACKUP}))
+        self.assertEqual(imp(b"\xff\xfe\x00", "x.json"), (400, {"erro": NAO_E_BACKUP}))
+        # o JSON de dentro estragado: danificado
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("gerencia.json", "{nada")
+        self.assertEqual(imp(buf.getvalue()), (400, {"erro": danificado}))
+        # o CRC que não bate (um byte trocado no meio do arquivo guardado sem compressão): danificado
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+            z.writestr("gerencia.json", json.dumps({"investimentos": []}))
+        b = bytearray(buf.getvalue())
+        i = b.index(b"investimentos")
+        b[i] = ord("X")
+        self.assertEqual(imp(bytes(b)), (400, {"erro": danificado}))
+        # o maior que o máximo, a senha e a compressão que o app não lê: no test_http_robusto (o servidor no mesmo processo)
 
     # ---- imagens
     def test_imagens(self):

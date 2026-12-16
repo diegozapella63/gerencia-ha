@@ -13,7 +13,7 @@ with sync_playwright() as p:
     pg.click('[data-a="carregar-exemplo"]'); pg.wait_for_timeout(1500)
     pg.click('#nav [data-v="caixa"]'); pg.wait_for_timeout(300)
     pg.click('#nav [data-a="novo"]'); pg.wait_for_timeout(400)
-    igual(pg.inner_text('[data-ini="camera"]').replace('\xa0', ' ').split('\n'), ['Digitalizar com IA', 'Precisa de https'], 'o quadrinho avisa que precisa de https')
+    igual(pg.inner_text('[data-ini="camera"]').replace('\xa0', ' ').split('\n'), ['Digitalizar com IA', 'Precisa de endereço seguro'], 'o quadrinho avisa que precisa de endereço seguro')
     pg.click('[data-ini="camera"]'); pg.wait_for_timeout(500)
     igual(pg.inner_text('.cam-msg p'), 'Este navegador não deixa usar a câmera aqui. Dá para tirar a foto pelo celular e escolher.', 'explica por que a câmera não abre')
     igual(pg.locator('[data-a="cam-galeria"]').count(), 1, 'oferece tirar ou escolher a foto')

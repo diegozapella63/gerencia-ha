@@ -493,7 +493,7 @@ class TestTelaComServidor(TelaServidor):
         # 1.82.0: o Falar num cartão só dele, depois do IA, com os mesmos textos dos outros apps da família
         self.assertEqual(self.js("[...document.querySelectorAll('#ia, #falar, #uso-ia')].map(e => e.id)"), ["ia", "falar", "uso-ia"])
         self.assertEqual(self.texto("#falar h2"), "Falar")
-        self.assertEqual(self.texto("#falar .painel-lead"), "Quem transforma a fala em texto. Não muda o assistente de voz do Home Assistant.")
+        self.assertEqual(self.texto("#falar .painel-lead"), "Quem transforma a sua fala em texto, na Conversa.")
         self.clicar('#ia [data-a="ia-verificar"]')  # Verificar de novo, ainda esperando
         self.assertEqual(self.pedidos("api/voz/status"), [["GET", "api/voz/status"]], "Verificar de novo pergunta também pela fala")
         self.assertEqual(self.soltar("GET api/voz/status"), 1)
@@ -534,12 +534,23 @@ class TestTelaComServidor(TelaServidor):
         self.assertEqual(self.esperar_aviso("Nenhuma"), "Nenhuma IA configurada no Home Assistant.")
         self.assertEqual(self.js("[...document.querySelectorAll('#ia .status, #falar .status')].map(e => [e.className, e.textContent])"),
                          [["status erro", "Nenhuma IA configurada no Home Assistant."], ["status erro", "Sem fala para texto · nenhum assistente com fala para texto."]])
+        self.assertEqual(self.conta("#ia .passos-box"), 0, "sem o sem_ia do servidor, nenhum Como configurar")
+        # 1.171.0 (os textos da família): sem nenhuma IA no Home Assistant, o Como configurar dos outros apps
+        self.responder("GET api/ia/status", 200, {"pronta": False, "motivo": "Nenhuma IA configurada no Home Assistant.", "entidades": [], "sem_ia": True})
+        self.clicar('#ia [data-a="ia-verificar"]')
+        self.esperar_aviso("Nenhuma")
+        self.assertEqual(self.texto("#ia .passos-box b"), "Como configurar")
+        self.assertEqual(self.js("[...document.querySelectorAll('#ia .passos li')].map(e => e.textContent)"),
+                         ["No Home Assistant, abra Configurações › Dispositivos e serviços › Adicionar integração.",
+                          "Escolha a IA: Anthropic para o Claude, OpenAI, Google Gemini ou Ollama, que roda em casa e é de graça. Cole a chave quando o Home Assistant pedir.",
+                          "Na integração, adicione uma tarefa de IA. Para ler fotos, escolha um modelo que entenda imagens.",
+                          "Volte aqui, toque em Verificar de novo e escolha essa IA na lista."])
         self.assertEqual(self.conta('#app .cab-topo [data-a="falar"]'), 0, "sem a IA pronta, o microfone do alto some")
         # sem fala para texto: o Como configurar dos outros apps, e o Verificar de novo do próprio cartão
         self.assertEqual(self.texto("#falar .passos-box b"), "Como configurar")
         self.assertEqual(self.js("[...document.querySelectorAll('#falar .passos li')].map(e => e.textContent)"),
                          ["Com o Home Assistant Cloud, a fala para texto já vem pronta.",
-                          "Sem ele, instale um motor de fala: o app Whisper (local, de graça) com a integração Wyoming, ou a fala para texto de uma IA como Google Gemini ou OpenAI.",
+                          "Sem ele, instale o app Whisper e aceite a integração que o Home Assistant oferecer. Ele é de graça e roda em casa.",
                           "Volte aqui, toque em Verificar de novo e escolha o motor na lista."])
         # 1.82.1: o Home Assistant Cloud abre o site num toque
         self.assertEqual(self.js("[...document.querySelectorAll('#falar .passos a')].map(a => [a.textContent, a.getAttribute('href'), a.target, a.rel])"),
@@ -646,7 +657,7 @@ class TestTelaComServidor(TelaServidor):
     def test_conta_paga_em_outro_app_aparece_sozinha(self):
         luz = {"id": "l-luz", "tipo": "despesa", "descricao": "Luz", "valor": 180, "data": "2026-11-01", "pago": False, "categoria": "c-contas"}
         self.abrir(base(lancamentos=[luz]), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"})
-        self.assertEqual(self.limpo("#outros-apps .status"), "Nenhum app conectou ainda.")
+        self.assertEqual(self.limpo("#outros-apps .status"), "Nenhum app conectou.")
         self.outro_app_pagou_a_luz()
         self.js("(window.__srv.aCada20s(), true)")
         self.pg.wait_for_function("window.GERENCIA_TESTE.S.d.lancamentos[0].pago === true")
@@ -1249,13 +1260,13 @@ class TestFalaComServidor(TelaFala, TelaServidor):
 
     def test_erros_do_microfone_explicam_o_que_fazer(self):
         casos = [
-            ("NotAllowedError", "Permission denied", "O microfone está bloqueado. Permita o microfone para o Home Assistant (no navegador, no cadeado ao lado "
-                                                     "do endereço; no app do celular, nas permissões do app Home Assistant) e tente de novo."),
+            ("NotAllowedError", "Permission denied", "O microfone está bloqueado para o Home Assistant. Libere no cadeado ao lado do endereço ou, no "
+                                                     "celular, nas permissões do app."),
             ("NotFoundError", "Requested device not found", "Não achei um microfone neste aparelho."),
             ("NotReadableError", "Could not start audio source", "O microfone está sendo usado por outro app. Feche o outro e tente de novo."),
             ("AbortError", "O driver de áudio travou", "Não consegui abrir o microfone (O driver de áudio travou)."),
             ("", "", "Não consegui abrir o microfone (erro)."),
-            (None, None, "Este navegador não deixa usar o microfone aqui. Abra o Home Assistant pelo endereço com https (como o do Home Assistant Cloud) ou pelo app."),
+            (None, None, "Este navegador não deixa usar o microfone aqui."),
         ]
         for nome, msg, esperado in casos:
             with self.subTest(nome):
@@ -1495,28 +1506,28 @@ class TestOpcoes(TelaSistema):
                                                                       "Atualizar sozinho", "Buscar as oportunidades", "Avisar no celular", "Procurar sozinho"])
         # 1.150.0: O mês fecha; 1.151.0: o Salário por hora em Integrações; 1.164.0: o Procurar sozinho dos benefícios (com a IA)
         self.assertEqual(self.textos_opcoes(), [
-            "Na Agora, planos anuais mais baratos e categorias acima da média.",
-            "Uma assinatura nova é conferida logo, sem esperar o Conferir agora.",
+            "No Agora, os planos anuais mais baratos e as categorias acima da média.",
+            "O app confere cada assinatura nova assim que você a põe.",
             "Avisa quando aparece uma dica nova.",  # 1.107.0: o que faz, sem «Ligado» nem «Desligado»
             "Os próximos meses somam a média do dia a dia, R$ 617 por mês, além dos fixos, das parcelas e das faturas.",  # (450 + 500 + 900) / 3
             "O Caixa, o Fluxo e o Fim do mês contam o mês até esse dia.",
-            "Estima o valor de hoje desde o último informado. Renda variável não muda.",
-            "Busca os índices (CDI, Selic, IPCA e TR) no Banco Central a cada 12 horas.",  # 1.127.1: nas Opções
+            "Mostra quanto cada investimento vale hoje, pelo rendimento. A renda variável fica com o último valor que você pôs.",
+            "O CDI, a Selic, o IPCA e a TR ficam sempre em dia.",  # 1.127.1: nas Opções
             # 1.167.0: as Oportunidades com chave própria (ligadas numa casa que já usava)
             "As taxas do Tesouro Direto, as ofertas dos seus bancos e as assinaturas em promoção, com o app aberto em Mais › Invest e no horário do aviso.",
             "As oportunidades que passam, no horário.",
-            "Procura de tempos em tempos e avisa no celular do que for novo."])  # 1.164.0: desligado de início
+            "De tempos em tempos, a IA procura benefícios novos e avisa no celular."])  # 1.164.0: desligado de início
         self.assertEqual(self.js("[...document.querySelectorAll('#app .mais-painel .sw')].map(b => b.getAttribute('aria-checked'))"),
                          ["true", "true", "false", "true", "true", "false", "true", "false", "false"])
         # 1.164.0: ligado, diz a cada quantos dias procura e mostra o Horário, o A cada e Quem recebe
         self.chave("ben_auto")
         self.assertIs(self.dados()["ajustes"]["ben_auto"], True)
         self.pg.wait_for_selector("#op-ben [data-ben-hora]")
-        self.assertEqual(_limpo(self.texto("#op-ben .linha-sw span")), "A cada 30 dias, no horário, e avisa quem recebe do que for novo.")
+        self.assertEqual(_limpo(self.texto("#op-ben .linha-sw span")), "A cada 30 dias, a IA procura benefícios novos e avisa quem você escolheu.")
 
     def test_com_a_ia_desligada_as_dicas_explicam_que_planos_anuais_precisam_dela(self):
         self.abrir(self.casa(ia=False), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})
-        self.assertEqual(self.textos_opcoes()[0], "Na Agora, categorias acima da média. Planos anuais precisam da IA.")
+        self.assertEqual(self.textos_opcoes()[0], "No Agora, as categorias acima da média. Os planos anuais precisam da IA.")
 
     def test_desligar_as_dicas_tira_do_inicio(self):
         self.abrir(self.casa(), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})

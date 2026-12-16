@@ -128,7 +128,7 @@ class TestSubOpcoes(Tela):
         self.assertEqual(self.conta('#op-oport .sub-box [data-op-hora]'), 1)
         # 1.71.2: o que cada seção faz, no começo dela
         self.assertEqual([self.texto(f"#{i} .painel-lead")[:30].strip() for i in ("op-dicas", "op-email", "op-oport")],
-                         ["A IA confere as assinaturas e", "A fatura que chega por e-mail", "Avisa quando um investimento c"])
+                         ["A IA confere as assinaturas e", "A IA lê a fatura que chega por", "Avisa quando um investimento c"])
         # 1.71.3: e o que depende de Usar IA (o estado, a IA, a fala para texto e o Verificar de novo)
         self.abrir(base(ajustes=aj), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"})
         # 1.112.0: o Verificar de novo vem depois do quadro recuado, na largura do cartão (como nos outros apps)

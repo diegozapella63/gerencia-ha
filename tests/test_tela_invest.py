@@ -166,7 +166,7 @@ class _TelaInvest(Tela):
 class TestCarteira(_TelaInvest):
     def test_sem_investimentos_mostra_como_comecar(self):
         self.invest(base(bancos=BANCOS))
-        self.assertIn("Nada cadastrado ainda.", self.texto("#app .vazio"))
+        self.assertIn("Nenhum investimento.", self.texto("#app .vazio"))
         self.assertEqual(self.conta("#q"), 0, "sem busca nem abas sem investimentos")
         self.clicar('#app [data-a="novo-inv"]')
         self.assertEqual(self.folha(), "Novo investimento")

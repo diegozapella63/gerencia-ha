@@ -43,7 +43,7 @@ with sync_playwright() as p:
     el = pg.locator('#ia'); el.scroll_into_view_if_needed(); el.screenshot(path=f'{SP}/shots/central-escolhido.png')
     os.remove(ARQ)  # a chave saiu do CorrerIA
     pg.click('#ia [data-a="ia-verificar"]'); pg.wait_for_timeout(1500)
-    igual(status(pg), 'O Claude pelo CorrerIA não está mais disponível: confira a opção CorrerIA em Integrações e Chaves para os apps no CorrerIA.', 'o cartão diz que saiu')
+    igual(status(pg), 'O Claude pelo CorrerIA não está mais disponível. Ligue em Mais › Configurações › Integrações › CorrerIA e confira as Chaves para os apps no CorrerIA.', 'o cartão diz que saiu')
     igual(opcoes(pg, '#ia-ent'), ['Padrão do Home Assistant', 'IA simulada (teste)', 'Claude pelo CorrerIA'], 'a caixa fica com ela, só o nome')
     igual(pg.eval_on_selector('#ia-ent', 'e => e.value'), 'correria.claude', 'nunca outra no lugar')
     st = get('api/ia/status')

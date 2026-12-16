@@ -420,7 +420,7 @@ class TestRelatorio(unittest.TestCase):
         p = S.gerar_relatorio_graficos(S.ler(), "claro", parte=True).decode()
         self.assertTrue(p.startswith("<style>:host"))
         self.assertIn('data-escolhas="{&quot;pdf&quot;: &quot;graficos-', p)
-        self.assertIn("Ainda juntando dados: o uso do limite", p)
+        self.assertIn("O uso do limite mês a mês aparece depois de 2 meses.", p)
         self.assertIn('<main class="relatorio" ', S.gerar_relatorio_graficos(S.ler(), None, parte=True).decode())
         b = S.gerar_relatorio_graficos_pdf(S.ler(), uso)
         tx = [t for pg in ler_pdf(b) for t in pg]

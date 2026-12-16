@@ -8,7 +8,7 @@ from _confere import igual, tem, sem, sim, ir_mais
 SP = sys.argv[1]; erros = []
 B = 'http://localhost:8099/'
 def get(p): return json.loads(urllib.request.urlopen(B + p).read())
-NOTA = 'sensor.gerencia_ia_hoje\nchamadas de IA hoje, com erros, cota e tokens estimados'
+NOTA = 'sensor.gerencia_ia_hoje\npedidos à IA hoje, com erros, limite e tokens estimados'
 with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_page(viewport={'width': 412, 'height': 900}, color_scheme='dark', device_scale_factor=2)
@@ -19,7 +19,7 @@ with sync_playwright() as p:
     ir_mais(pg, 'config', 'integracoes', 1200)
     igual(pg.locator('#uso-ia').count(), 1, 'o quadro Uso da IA')
     sem(pg.inner_text('#uso-ia'), 'gerencia_ia_hoje', 'Uso da IA sem a explicação do sensor')
-    tem(pg.inner_text('#sensores'), 'O saldo, as contas e os investimentos viram sensores no Home Assistant.', 'sensores desligados por padrão (1.107.0: o que fazem, sem «Desligado»)')
+    tem(pg.inner_text('#sensores'), 'O que o GerencIA acompanha aparece no Home Assistant, para usar em painéis e automações.', 'sensores desligados por padrão (1.107.0: o que fazem, sem «Desligado»)')
     igual(pg.locator('#sensores .sensor-row').count(), 0, 'desligados: sem a lista dos sensores')
     pg.locator('#sensores').screenshot(path=f'{SP}/shots/sensores.png')
     pg.click('#sensores [data-a="ajuste"][data-k="sensores"]'); pg.wait_for_timeout(800)

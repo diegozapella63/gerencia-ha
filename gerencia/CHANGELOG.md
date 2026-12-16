@@ -1,5 +1,21 @@
 # Mudanças
 
+## 1.171.0
+
+- **Uso da IA**: os **Últimos pedidos** ficam no fim do cartão, depois das notas, iguais aos do CorrerIA.
+- **Uso da IA**: com a IA pelo CorrerIA, só a nota do CorrerIA. A nota do Gemini, do Claude ou da OpenAI aparece só para a IA que o app usa pelo Home Assistant.
+- **Uso da IA** com as palavras novas: «chamada» virou «pedido» e «cota» virou «limite» («2 pedidos, 1 recusado pelo limite»). O sensor da IA nas **Sensores no Home Assistant** também.
+- **Falar**: no computador, a janela é pequena (até 440 px), no meio, também o **Transcrevendo…** depois dela. No celular, nada muda.
+- **F3**: com a Conversa aberta, o F3 fecha a Conversa.
+- **Uso da IA**: os **Últimos pedidos**, abertos, continuam abertos quando a tela muda, como no CorrerIA.
+- Textos mais curtos em Configurações: Uso da IA, Memória da IA, Falar, Usar IA, CorrerIA, Sensores no Home Assistant, Versões anteriores e Começar do zero. A nota «O consumo exato fica no painel do provedor da IA» saiu.
+- **Uso da IA** arrumado como o do CorrerIA: os números de hoje, de 7 dias e do mês; as barras com o dia embaixo; **Em 7 dias**, com os tipos; com a IA pelo CorrerIA, o **Custo pelo CorrerIA** em quadros e o custo do mês por tipo; depois as notas e, por último, os **Últimos pedidos**.
+- O «IA» do **GerencIA**, no pé do Mais, fica colorido, como no CorrerIA.
+- O botão laranja do alto se chama sempre **Adicionar**, em toda tela. Passando o mouse, ele diz o que cria (**Novo banco**, **Nova categoria**…).
+- **IA**: sem nenhuma IA no Home Assistant, o cartão mostra **Como configurar**, com os passos.
+- **Testar no meu celular**: quando ele não funciona, o porquê aparece embaixo dele, também no celular.
+- Textos revisados em todo o app, iguais aos dos outros apps: os erros ao importar um backup (grande demais, danificado, incompleto, com senha), a IA pelo CorrerIA, o microfone, a câmera sem https, as pastas do Home Assistant, as listas vazias e as chaves das Opções.
+
 ## 1.170.1
 
 - Em **Mais › Configurações › Integrações › IA**, a IA escolhida que saiu (do Home Assistant ou do CorrerIA) aparece na caixa só pelo nome, sem o **(não encontrada)** que cortava o nome no celular; o porquê continua no alto do cartão.

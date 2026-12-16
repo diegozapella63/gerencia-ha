@@ -707,7 +707,7 @@ class TestCameraSemHttps(TelaIA):
     def test_quadrinho_da_camera_avisa_que_precisa_de_https(self):
         self.abrir(base(bancos=BANCOS))
         self.nova_despesa()
-        self.assertEqual(self.quadrinhos()[2], "Digitalizar com IA Precisa de https")
+        self.assertEqual(self.quadrinhos()[2], "Digitalizar com IA Precisa de endereço seguro")
 
     def test_camera_explica_e_oferece_tirar_a_foto_pelo_celular(self):
         self.abrir(base(bancos=BANCOS))
@@ -1293,11 +1293,10 @@ class TestFalar(TelaIA):
     def test_mensagens_de_erro_do_microfone_explicam_o_que_fazer(self):
         self.abrir(base())
         m = self.js("['NotAllowedError', 'NotFoundError', 'NotReadableError', 'NoApi'].map(n => T.erroMicrofone({ name: n }))")
-        self.assertEqual(m[0], "O microfone está bloqueado. Permita o microfone para o Home Assistant (no navegador, no cadeado ao lado do endereço; "
-                               "no app do celular, nas permissões do app Home Assistant) e tente de novo.")
+        self.assertEqual(m[0], "O microfone está bloqueado para o Home Assistant. Libere no cadeado ao lado do endereço ou, no celular, nas permissões do app.")
         self.assertEqual(m[1], "Não achei um microfone neste aparelho.")
         self.assertEqual(m[2], "O microfone está sendo usado por outro app. Feche o outro e tente de novo.")
-        self.assertEqual(m[3], "Este navegador não deixa usar o microfone aqui. Abra o Home Assistant pelo endereço com https (como o do Home Assistant Cloud) ou pelo app.",
+        self.assertEqual(m[3], "Este navegador não deixa usar o microfone aqui.",
                          "sem https: explica onde abrir")
 
 
@@ -1314,7 +1313,7 @@ class TestCardsDaIAEmMais(TelaIA):
     def test_leitura_por_ia_mostra_a_chave_ligada_e_a_situacao(self):
         self.abrir(base(bancos=BANCOS))
         self.integracoes()
-        self.assertEqual((self.texto("#ia .linha-sw b"), self.texto("#ia .linha-sw span")), ("Usar IA", "Ler com IA, Ler recibo, Falar, Conversar com a IA, Atualizar saldos e os preços das dicas."))
+        self.assertEqual((self.texto("#ia .linha-sw b"), self.texto("#ia .linha-sw span")), ("Usar IA", "A IA lê as faturas e os recibos, ouve você, conversa e atualiza os saldos e os preços das dicas."))
         self.assertEqual(self.pg.get_attribute('#ia [data-a="ajuste"][data-k="ia"]', "aria-checked"), "true")
         self.assertEqual(self.textos("#ia .status, #falar .status"), ["Na prévia, a leitura por IA é simulada.", "Pronto para ouvir · Na prévia, a fala é simulada."])
         self.assertEqual(self.conta("#app .sync"), 0, "1.111.0: sem a linha «IA simulada na prévia» embaixo do título")
@@ -1349,22 +1348,28 @@ class TestCardsDaIAEmMais(TelaIA):
 
     def test_uso_da_ia_o_consumo_de_cada_ia_em_uso(self):
         """1.82.0: no fim do Uso da IA, uma linha para cada IA em uso (a de conversar, a de fotos e a de pesquisar), com
-        o site do consumo e do saldo, como nos outros apps; sem saber o provedor, só onde fica."""
+        o site do consumo e do saldo, como nos outros apps; 1.171.0: sem saber o provedor, nenhuma nota (T5), e os Últimos
+        pedidos por último no cartão, depois das notas (o dono: "deixa ele lá no final, abaixo do ultimo texto
+        informativo"), como no CorrerIA."""
         self.abrir(base(bancos=BANCOS, ajustes={"ia_entidade": "ai_task.google_ai_task", "ia_fotos": "ai_task.claude_ai_task"}))
         self.integracoes()
         ias = "[{ id: 'ai_task.google_ai_task', nome: 'Google AI Task', imagens: true }, { id: 'ai_task.claude_ai_task', nome: 'Claude AI Task', imagens: true }, { id: 'ai_task.casa', nome: 'IA da casa', imagens: true }]"
         self.js(f"(T.S.ia = {{ pronta: true, selecionada: '', entidades: {ias} }}, T.render(), true)")
-        self.assertEqual(self.texto("#uso-ia .painel-lead"), "As chamadas do app para a IA. Os tokens são estimados.", "o mesmo texto dos outros apps")
-        self.assertEqual(self.textos("#uso-ia .uso-nota"), ["Gemini: consumo e cota no Google AI Studio, em Dashboard › Usage (o site é em inglês); o saldo dos créditos, em Billing.",
-                                                           "Claude: consumo e custo no Claude Console; o saldo dos créditos, em Billing."])
+        self.assertEqual(self.texto("#uso-ia .painel-lead"), "Quantas vezes o app usou a IA, dia a dia.", "o mesmo texto dos outros apps")
+        self.assertEqual(self.textos("#uso-ia .uso-nota"), ["Gemini: veja o consumo e o limite no Google AI Studio, em Dashboard › Usage. O saldo fica em Billing.",
+                                                           "Claude: veja o consumo e o custo no Claude Console. O saldo fica em Billing."])
         self.assertEqual(self.js("[...document.querySelectorAll('#uso-ia .uso-nota a')].map(a => [a.textContent, a.href, a.target])"),
                          [["Google AI Studio", "https://aistudio.google.com/", "_blank"], ["Claude Console", "https://platform.claude.com/usage", "_blank"],
                           ["Billing", "https://platform.claude.com/settings/billing", "_blank"]])
-        self.assertRegex(_limpo(self.texto("#uso-ia .uso-ult summary")), r"^Últimas chamadas \(\d+\)$")
+        self.assertRegex(_limpo(self.texto("#uso-ia .uso-ult summary")), r"^Últimos pedidos \(\d+\)$")
+        self.assertEqual(self.js("(d => [d.previousElementSibling.className, d.nextElementSibling])(document.querySelector('#uso-ia details.uso-ult'))"),
+                         ["nota uso-nota", None], "os Últimos pedidos por último, depois das notas")
+        resumo = self.js("""(s => { const i = s.querySelectorAll('svg'); return [getComputedStyle(s).display, i.length, i[1].innerHTML.includes('M12 7v5l3 2')]; })(document.querySelector('#uso-ia .uso-ult summary'))""")
+        self.assertEqual(resumo, ["inline-flex", 2, True], "a seta e o relógio, como no CorrerIA")
         self.assertFalse(self.js("document.documentElement.scrollWidth > innerWidth"), "nada sai da tela")
         # na padrão do Home Assistant: com as IAs de lá de um provedor só, o dele; com mais de um, só onde fica
         self.js("(T.S.d.ajustes.ia_entidade = '', T.S.d.ajustes.ia_fotos = '', T.S.uso.recent = [], T.render(), true)")
-        self.assertEqual(self.textos("#uso-ia .uso-nota"), ["O consumo exato fica no painel do provedor da IA."])
+        self.assertEqual(self.textos("#uso-ia .uso-nota"), [], "sem saber o provedor, nenhuma nota (T5)")
         self.js("(T.S.ia.entidades = T.S.ia.entidades.slice(0, 1), T.render(), true)")
         self.assertEqual(len(self.textos("#uso-ia .uso-nota")), 1)
         self.assertIn("Google AI Studio", self.texto("#uso-ia .uso-nota"))
@@ -1386,7 +1391,7 @@ class TestCardsDaIAEmMais(TelaIA):
         self.assertEqual(self.dados()["ajustes"]["ia_entidade"], "correria.claude")
         # o Claude saiu do CorrerIA (ou a opção foi desligada): a caixa mostra a escolhida só pelo nome (1.170.1: o
         # «(não encontrada)» cortava o nome a 390 px), e o cartão diz
-        msg = "O Claude pelo CorrerIA não está mais disponível: confira a opção CorrerIA em Integrações e Chaves para os apps no CorrerIA."
+        msg = "O Claude pelo CorrerIA não está mais disponível. Ligue em Mais › Configurações › Integrações › CorrerIA e confira as Chaves para os apps no CorrerIA."
         self.js("(T.S.ia = { pronta: false, motivo: a, selecionada: 'correria.claude', entidades: [{ id: 'ai_task.ia_azul', nome: 'IA Azul', imagens: true }] }, T.render(), true)", msg)
         self.assertEqual(self.textos("#ia-ent option"), ["Padrão do Home Assistant", "IA Azul", "Claude pelo CorrerIA"])
         # a do Home Assistant que saiu, nas três caixas: também só o nome (o porquê no alto do cartão: no visual central_e2e)
@@ -1412,7 +1417,15 @@ class TestCardsDaIAEmMais(TelaIA):
         self.assertIn("Gemini pelo CorrerIA", ult[1])
         self.assertIn("· US$ 0,25 ·", ult[1])
         self.assertEqual(self.textos("#uso-ia .uso-nota"), ["Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps."])
-        self.js("(T.S.d.ajustes.ia_entidade = 'ai_task.google_ai_task', T.render(), true)")
+        # 1.171.0 (o dono: "quando coloquei as opções DIRETO na ia ele deixou somente aquele informativo lá embaixo, que é o
+        # certo … ajustar em todos os apps"): todas as IAs em uso pelo CorrerIA, só a nota dele, mesmo com um pedido de antes
+        # ao Gemini do Home Assistant
+        self.js("(T.S.uso.recent.push({ at: '2026-11-01T08:00:00-03:00', kind: 'chat', entity: 'ai_task.google_ai_task', result: 'ok', seconds: 1, tokens: 500 }), T.render(), true)")
+        self.assertTrue(self.js("document.querySelector('#uso-ia details.uso-ult').open"), "a tela se desenha de novo: os Últimos pedidos abertos continuam abertos (como no CorrerIA)")
+        self.assertEqual(self.textos("#uso-ia .uso-nota"), ["Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps."])
+        self.js("(T.S.d.ajustes.ia_pesquisa = 'ai_task.ia_azul', T.render(), true)")
+        self.assertEqual(self.textos("#uso-ia .uso-nota"), ["Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.", "Gemini: veja o consumo e o limite no Google AI Studio, em Dashboard › Usage. O saldo fica em Billing."], "a de pesquisar pelo Home Assistant: o Gemini de antes conta")
+        self.js("(T.S.d.ajustes.ia_pesquisa = '', T.S.d.ajustes.ia_entidade = 'ai_task.google_ai_task', T.render(), true)")
         self.assertEqual(len(self.textos("#uso-ia .uso-nota")), 2, "com uma do Home Assistant também, a nota dela")
         self.assertFalse(self.js("document.documentElement.scrollWidth > innerWidth"), "nada sai da tela")
 
@@ -1432,6 +1445,41 @@ class TestCardsDaIAEmMais(TelaIA):
         self.assertEqual(self.js("[...document.querySelectorAll('#oportunidades .painel-lead a')].map(a => [a.textContent, a.href, a.target])"),
                          [["Tesouro Direto", "https://www.tesourodireto.com.br/", "_blank"]])
 
+    def test_uso_da_ia_organizado_como_o_do_correria(self):
+        """1.171.0 (o dono, com o print do Uso da IA do CorrerIA: "organizar isso aqui, olha a zona"; "gostei, pode seguir assim
+        no uso da ia para todos os apps"): as partes na ordem do CorrerIA, cada uma com o título dela e o seu vão; o custo em
+        quadros e a lista do mês por tipo em linhas."""
+        import os, tempfile
+        self.abrir(base(bancos=BANCOS))
+        self.integracoes()
+        uso = {"today": {"calls": 3, "errors": 0, "quota": 0, "tokens": 1500, "custo_usd": 0.004},
+               "week": {"calls": 5, "kinds": {"ler": 4, "chat": 1}, "custo_usd": 0.09},
+               "month": {"calls": 40, "tokens": 12500, "custo_usd": 0.25,
+                         "custo_tipos": {"chat": {"usd": 0.004, "tokens": 1900}, "ler": {"usd": 0.246, "tokens": 27300}}},
+               "days": [{"day": f"2026-11-0{d}", "calls": d % 4} for d in range(1, 8)],
+               "recent": [{"at": "2026-11-07T09:00:00-03:00", "kind": "ler", "entity": "ai_task.google_ai_task", "result": "ok", "seconds": 2, "tokens": 800}]}
+        self.js("(T.S.d.ajustes.ia_entidade = 'ai_task.google_ai_task', T.S.uso = a, T.S.usoEm = Date.now(), T.render(), true)", uso)
+        partes = self.js("""[...document.querySelectorAll('#uso-ia :is(.uso-tiles, .uso-chart, .uso-dias, .uso-cap, .uso-sec, .uso-tipos, .uso-custo, .uso-nota, .uso-ult)')]
+          .map(e => e.classList[0] === 'uso-sec' || e.classList.contains('uso-nota') ? e.textContent.trim().slice(0, 12) : e.classList[0])""")
+        self.assertEqual(partes, ["uso-tiles", "uso-chart", "uso-dias", "uso-cap", "Em 7 dias", "uso-tipos", "Custo pelo C", "uso-tiles", "uso-custo",
+                                  "A lista é de", "Gemini: veja", "uso-ult"])
+        self.assertEqual(self.js("[...document.querySelectorAll('#uso-ia .uso-tile.din')].map(t => t.innerText.replace(/\\s+/g, ' ').trim())"),
+                         ["HOJE US$ 0 menos de 1 centavo", "7 DIAS US$ 0,09", "ESTE MÊS US$ 0,25"])
+        linhas = [_limpo(x) for x in self.textos("#uso-ia .uso-custo li")]
+        self.assertEqual(len(linhas), 2)
+        self.assertTrue(linhas[0].endswith("US$ 0,25 27 mil tokens") and linhas[1].endswith("menos de US$ 0,01 2 mil tokens"), linhas)
+        vaos = self.js("""(() => { const q = s => document.querySelector(s), cs = s => getComputedStyle(q(s)), secs = document.querySelectorAll('#uso-ia .uso-sec');
+          return [cs('#uso-ia .uso-sec').marginTop, cs('#uso-ia .uso-sec').marginBottom, cs('#uso-ia .uso-sec').fontWeight, !!q('#uso-ia .uso-sec svg'),
+                  Math.round(secs[1].getBoundingClientRect().top - q('#uso-ia .uso-tipos').getBoundingClientRect().bottom),
+                  cs('#uso-ia .uso-tile.din .v').fontSize, cs('#uso-ia .uso-tile.din .v').whiteSpace, cs('#uso-ia .uso-ult').marginTop,
+                  getComputedStyle(q('#uso-ia .uso-custo li')).display, getComputedStyle(q('#uso-ia .uso-custo li')).paddingTop]; })()""")
+        self.assertEqual(vaos, ["16px", "8px", "600", True, 16, "20px", "nowrap", "10px", "grid", "8px"])
+        self.pg.set_viewport_size({"width": 390, "height": 1400})
+        try:
+            self.pg.locator("#uso-ia").screenshot(path=os.path.join(os.environ.get("GERENCIA_SHOTS") or tempfile.gettempdir(), "uso-ia-390.png"))
+        finally:
+            self.pg.set_viewport_size({"width": self.LARGURA, "height": self.ALTURA})
+
     def test_uso_da_ia_sem_dados_com_erro_e_sem_cota(self):
         self.abrir(base(bancos=BANCOS))
         self.integracoes()
@@ -1445,20 +1493,21 @@ class TestCardsDaIAEmMais(TelaIA):
                            "seconds": 2.5, "tokens": 800, "images": 2, "error": "A IA não respondeu a tempo."}]}
         self.js("(T.S.uso = a, T.S.usoEm = Date.now(), T.render(), true)", uso)
         tiles = self.js("[...document.querySelectorAll('#uso-ia .uso-tile')].map(t => [t.querySelector('.uk').textContent, t.querySelector('.v').textContent, t.querySelector('.s').textContent])")
-        self.assertEqual(tiles, [["Hoje", "3", "1 com erro"], ["7 dias", "5", "2 vezes sem cota"], ["Este mês", "9", "1 vez sem cota"]])
-        self.assertEqual(_limpo(self.texto("#uso-ia .uso-cap")), "Hoje: 3 chamadas, 1 com erro.")
+        self.assertEqual(tiles, [["Hoje", "3", "1 com erro"], ["7 dias", "5", "2 recusados pelo limite"], ["Este mês", "9", "1 recusado pelo limite"]])
+        self.assertEqual(_limpo(self.texto("#uso-ia .uso-cap")), "Hoje: 3 pedidos, 1 com erro.")
+        self.assertEqual(self.js("document.querySelector('#uso-ia .uso-chart').getAttribute('aria-label')"), "Pedidos à IA nos últimos 7 dias")
         self.clicar('#uso-ia [data-a="uso-dia"][data-v="2026-11-01"]')
-        self.assertEqual(_limpo(self.texto("#uso-ia .uso-cap")), "Dom, 01/11: 2 chamadas, 1 com erro, 1 sem cota.")
+        self.assertEqual(_limpo(self.texto("#uso-ia .uso-cap")), "Dom, 01/11: 2 pedidos, 1 com erro, 1 recusado pelo limite.")
         self.assertEqual(self.conta("#uso-ia .uso-tipos"), 0, "sem nenhum tipo na semana, sem a lista")
-        self.clicar("#uso-ia .uso-ult summary")  # abre as Últimas chamadas
+        self.clicar("#uso-ia .uso-ult summary")  # abre os Últimos pedidos
         ult = _limpo(self.texto("#uso-ia .uso-ult ul li"))
         self.assertTrue(ult.startswith("outro_tipo"), ult)
         self.assertIn("2,5 s", ult)
         self.assertIn("2 anexos", ult)
         self.assertIn("A IA não respondeu a tempo.", ult)
         self.js("(T.S.uso.recent = [], T.render(), true)")
-        self.assertEqual(_limpo(self.texto("#uso-ia .uso-ult summary")), "Últimas chamadas")
-        self.assertEqual(self.js("document.querySelector('#uso-ia .uso-ult li').textContent"), "Nenhuma chamada ainda.")
+        self.assertEqual(_limpo(self.texto("#uso-ia .uso-ult summary")), "Últimos pedidos")
+        self.assertEqual(self.js("document.querySelector('#uso-ia .uso-ult li').textContent"), "Nenhum pedido.")
 
     def test_uso_por_tipo_com_nomes_em_portugues(self):
         self.abrir(base(bancos=BANCOS))

@@ -864,14 +864,14 @@ def _ultimos(meses, n=MESES):
 
 def blocos(d, g, hoje, uso=None):
     """Os gráficos do Relatório › Gráficos, na ordem da tela: [{id, titulo, ic, sinal, texto, desenho, legenda, nota,
-    vazio, aneis}]. desenho: as formas; vazio: o «Ainda juntando dados» no lugar dele."""
+    vazio, aneis}]. desenho: as formas; vazio: o aviso dos 2 meses no lugar dele."""
     out = []
     r = g["renda"]
     ms = r["meses"]
     com = [x for x in ms if x["pct"] is not None]
     out.append({
         "id": "renda", "titulo": "Renda comprometida", "ic": "percent", "sinal": r["sinal"], "texto": texto_renda(r),
-        "vazio": "" if len(com) >= 2 else "Ainda juntando dados: o gráfico aparece com 2 meses de renda.",
+        "vazio": "" if len(com) >= 2 else "O gráfico aparece depois de 2 meses de renda.",
         "desenho": barras([MESES_CURTOS[int(x["mes"][5:7]) - 1] for x in ms],
                           [[(x["fixos"] / x["renda"] * 100, "fixos"), (x["parcelas"] / x["renda"] * 100, "parcelas"),
                             (x["assinaturas"] / x["renda"] * 100, "assinaturas")] if x["renda"] > 0 else [] for x in ms],
@@ -900,7 +900,7 @@ def blocos(d, g, hoje, uso=None):
     cores = {i: "ruim" if x["sobrou"] < 0 else "bom" if i in seg else "a" for i, x in enumerate(ms)}
     out.append({
         "id": "sobra", "titulo": "Quanto sobrou", "ic": "wallet", "sinal": sb["sinal"], "texto": texto_sobra(sb),
-        "vazio": "" if sum(1 for x in ms if x["pct"] is not None) >= 2 else "Ainda juntando dados: o gráfico aparece com 2 meses fechados.",
+        "vazio": "" if sum(1 for x in ms if x["pct"] is not None) >= 2 else "O gráfico aparece depois de 2 meses fechados.",
         "desenho": linha([MESES_CURTOS[int(x["mes"][5:7]) - 1] for x in ms], [x["pct"] for x in ms], faixa=META_SOBRA, cores=cores),
         "legenda": [("a", "Da renda"), ("bom", f"Meta: {calc.fmt_pct(META_SOBRA[0])}% a {calc.fmt_pct(META_SOBRA[1])}%")],
         "nota": "Os meses fechados: a renda menos os gastos (os aportes contam como sobra)."})
@@ -956,6 +956,6 @@ def bloco_evolucao(d):
 def _historico_uso(uso, cid):
     pts = [(m, v[cid]) for m, v in uso_da_tela(uso).items() if cid in v][-MESES:]
     if len(pts) < 2:
-        return {"vazio": "Ainda juntando dados: o uso do limite mês a mês aparece com 2 meses de histórico."}
+        return {"vazio": "O uso do limite mês a mês aparece depois de 2 meses."}
     return {"desenho": linha([MESES_CURTOS[int(m[5:7]) - 1] for m, _ in pts], [p for _, p in pts], H=110, faixa=None,
                              cores={i: "ruim" if p > LIMITE_CARTAO else "a" for i, (_, p) in enumerate(pts)})}

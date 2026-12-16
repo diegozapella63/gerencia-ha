@@ -535,8 +535,15 @@ class TestIaDeVerdade(unittest.TestCase):
     def test_sem_a_pasta_media(self):
         Trocar(self, MEDIA_ROOT=os.path.join(self.media, "nao-existe"))
         self.ia({"beneficios": []})
-        with self.assertRaisesRegex(ValueError, "pasta media do Home Assistant não está disponível"):
+        with self.assertRaisesRegex(ValueError, "^O app não consegue gravar na pasta de mídia do Home Assistant, por onde os arquivos vão à IA. "
+                                                "Confira se há espaço livre e reinicie o GerencIA em Configurações › Aplicativos do Home Assistant.$"):
             S.beneficios_ler({"anexo": {"b64": JPG}})
+        self.assertEqual(self.pedidos, [], "nem chamou a IA")
+        # 1.171.0: a pasta existe, mas o app não consegue gravar nela (cheia, sem permissão): o mesmo texto, não o do sistema
+        Trocar(self, MEDIA_ROOT=self.media)
+        with mock.patch.object(S.os, "makedirs", side_effect=OSError(28, "No space left on device")):
+            with self.assertRaisesRegex(ValueError, "^O app não consegue gravar na pasta de mídia"):
+                S.beneficios_ler({"anexo": {"b64": JPG}})
         self.assertEqual(self.pedidos, [], "nem chamou a IA")
 
     def test_sem_ia_no_home_assistant(self):

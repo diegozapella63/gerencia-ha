@@ -382,6 +382,10 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
   max-width: 640px; margin: 0 auto;
 }
 .folha.on { transform: none; }
+/* 1.171.0 (o dono: "a tela do falar pode ficar bem menor, para todos os apps"; o PADROES.md, «Falar»): o Falar, passo da
+   janela Ler com IA (o .falar do pintarFolha), até 440 px, no meio; no celular, como antes. O microfone, os textos, o erro e
+   o Pronto cabem; o texto quebra */
+.folha.falar { max-width: 440px; }
 .folha-cab {
   display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line);
   padding: 14px max(10px, env(safe-area-inset-right, 0px)) 12px max(20px, env(safe-area-inset-left, 0px));
@@ -1041,6 +1045,7 @@ details summary { list-style-position: inside; }
 .card .painel-lead + .linha-sw { margin-top: 2px; }
 .foot { margin: 36px 0 8px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.6; }
 .foot b { font: 600 19px/1.3 var(--font-d); letter-spacing: .01em; color: var(--text-2); }
+.foot b .ia { color: var(--accent-text); }  /* 1.171.0: o «IA» do rodapé na cor da marca, como no CorrerIA */
 
 /* ---------- Mais › Sobre: CorrerIA Code, os apps e o GitHub (a página do CronologIA, nas cores e fontes daqui) */
 .sobre-topo {
@@ -1124,10 +1129,21 @@ details summary { list-style-position: inside; }
 .uso-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding-top: 5px; font-size: 12.5px; color: var(--muted); text-align: center; }
 .uso-cap { margin: 0; padding: 8px 0 10px; min-height: 1.5em; font-size: 14px; color: var(--muted); }
 .uso-cap b { color: var(--text); font-weight: 600; }
-.uso-tipos { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
+/* 1.171.0 (o dono: "organizar isso aqui, olha a zona"; "gostei, pode seguir assim no uso da ia para todos os apps"): cada
+   parte do Uso da IA com o título dela e o seu vão, o custo em quadros e a lista do mês em linhas, como no CorrerIA */
+.uso-sec { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; font-weight: 600; color: var(--text); }
+.uso-tipos { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.uso-tile.din .v { font-size: 20px; white-space: nowrap; }
+.uso-custo { list-style: none; margin: -2px 0 0; padding: 0; }
+.uso-custo li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+.uso-custo li b { min-width: 0; color: var(--text); font-weight: 600; }
+.uso-custo li .v { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.uso-custo li .t { grid-column: 1 / -1; font-size: 13px; }
+#uso-ia .uso-nota { margin: 10px 0 0; line-height: 1.45; }
+#uso-ia .uso-nota + .uso-nota { margin-top: 4px; }
 .uso-tipos li { padding: 3px 9px; border: 1px solid var(--line); border-radius: 7px; font-size: 13px; color: var(--muted); }
 .uso-tipos b { color: var(--text); font-weight: 600; }
-.uso-ult { margin: 0 0 6px; }
+.uso-ult { margin: 10px 0 6px; }
 .uso-ult summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--accent-text); font-weight: 600; cursor: pointer; list-style: none; }
 .uso-ult summary::-webkit-details-marker { display: none; }
 .uso-ult summary > .ic-s:first-child { transition: transform .15s; }
