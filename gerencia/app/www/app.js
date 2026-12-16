@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.177.0';
+const VERSAO = '1.178.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -7462,6 +7462,10 @@ function cartoesBen(b) {
   const c = String(b.origem || '').startsWith('conta:') ? contaDe(b.origem.slice(6)) : null, q = c && Array.isArray(b.cartoes) ? cartoesMeta(b, c) : [];
   return q.map(x => x === 'debito' ? 'Débito' : 'Crédito' + (c.cartao_nivel ? ' ' + c.cartao_nivel : '')).join(' e ');
 }
+// 1.178.0 (o dono: «botão usei deixa somente o icone, e deixa arrendondado, igual o inventaria, mesma coisa ali para o
+// descartar»): o botão da linha redondo, só com o ícone (o .ia-b.so-ic do InventarIA); o nome no aria-label e no title
+const botaoRedondo = (a, icone, nome, attrs = '', cls = '') =>
+  `<button type="button" class="btn peq out redondo${cls}" data-a="${a}" ${attrs} aria-label="${nome}" title="${nome}">${ic(icone)}<span class="bt-t">${nome}</span></button>`;
 function linhaBeneficio(b) {
   const c = cicloBeneficio(b), conta = c.restante != null;
   const sub = [conta ? `${qtdBen(b, +b.total || 0)} ${RENOVA_TXT[b.renova] || ''}`.trim() : 'Vantagem', cartoesBen(b),
@@ -7470,7 +7474,7 @@ function linhaBeneficio(b) {
   return `<div class="ben-row${c.vencido ? ' vencido' : ''}"><button class="ben-t" data-a="ben-editar" data-id="${esc(b.id)}"><b>${esc(b.nome)}</b><span>${esc(sub)}</span>${b.descricao ? `<small class="ben-desc">${esc(b.descricao)}</small>` : ''}
       ${conta ? `<span class="ben-barra" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></span>` : ''}</button>
     ${conta ? `<div class="ben-v"><b>${c.restante > 0 ? 'restam ' + esc(qtdBen(b, c.restante)) : 'acabou'}</b><small>de ${esc(qtdBen(b, +b.total || 0))}</small></div>
-      <button class="btn peq out ben-usar" data-a="ben-usar" data-id="${esc(b.id)}"${c.restante > 0 && !c.vencido ? '' : ' disabled'}>${ic('check', 'ic-s')}${b.tipo === 'saldo' ? 'Usei' : 'Usei 1'}</button>` : ''}</div>`;
+      ${botaoRedondo('ben-usar', 'check', b.tipo === 'saldo' ? 'Usei' : 'Usei 1', `data-id="${esc(b.id)}"${c.restante > 0 && !c.vencido ? '' : ' disabled'}`, ' ben-usar')}` : ''}</div>`;
 }
 // uma linha de Milhas: o programa e a pessoa, o nível, o que vence e quantas trocas já dão; o saldo e o Resgatei
 function linhaMilhas(b) {
@@ -7491,7 +7495,7 @@ function maisBeneficios() {
   // 1.161.0: os de uma conta com cartão de crédito ficam no Benefícios de Cartões
   const geral = b => !ehDeCartao(b);
   const M = S.d.beneficios.filter(ehMilhas), L = S.d.beneficios.filter(b => !ehMilhas(b) && !encerrado(b) && geral(b)), fora = S.d.beneficios.filter(b => encerrado(b) && geral(b));
-  let h = `<section class="card" id="beneficios">${maisCab('gift', 'Benefícios Gerais', '', L.length || M.length ? dobrarRot('#beneficios > .ben-grupo > .ben-grupo-cab', '#beneficios') : '')}${maisLead('O que você ganha por pagar um plano ou ter uma conta: créditos, vantagens e milhas. Toque em Usei para descontar.')}`;
+  let h = `<section class="card" id="beneficios">${maisCab('gift', 'Benefícios Gerais', '', L.length || M.length ? dobrarRot('#beneficios > .ben-grupo > .ben-grupo-cab', '#beneficios') : '')}${maisLead('O que você ganha por pagar um plano ou ter uma conta: créditos, vantagens e milhas. Toque no ✓ para descontar.')}`;
   if (!L.length && !M.length) h += `<p class="vazio">${fora.length ? 'Nenhum benefício valendo.' : 'Nenhum benefício.'}</p>`;
   // 1.143.1 (o dono: "opção de abrir e fechar tudo aqui"): os grupos de dentro do cartão, com o Abrir tudo no título (1.157.0)
   // 1.74.3: cada grupo (as milhas, cada conta ou fixo) fecha num toque no cabeçalho; fechado, quantos ao lado
@@ -7532,7 +7536,7 @@ function cardCartoesBen(encerrado) {
     const id = iaOn() ? `<div class="ben-id-pe"><button class="btn peq out ben-id" data-a="ben-identificar" data-v="${esc(o)}">${ic('ia', 'ic-s')}Identificar</button></div>` : '';
     return `<div class="ben-grupo dobra-c" data-dobra="ben-g:${esc(o)}"><div class="ben-grupo-cab">${ic('card', 'ic-s')}<b>${esc(origemBeneficio({ origem: o }).nome)}</b><span class="fl-val">${l.length}</span></div>${caixaBen(l.map(linhaBeneficio).join('') + id)}</div>`;
   }).join('');
-  return `<section class="card" id="ben-cartoes">${maisCab('card', 'Benefícios de Cartões', '', comBen.length ? dobrarRot('#ben-cartoes > .ben-grupo > .ben-grupo-cab', '#ben-cartoes') : '')}${maisLead('O que cada cartão de crédito dá: salas VIP, seguros, milhas e créditos. Toque em Usei para descontar.')}
+  return `<section class="card" id="ben-cartoes">${maisCab('card', 'Benefícios de Cartões', '', comBen.length ? dobrarRot('#ben-cartoes > .ben-grupo > .ben-grupo-cab', '#ben-cartoes') : '')}${maisLead('O que cada cartão de crédito dá: salas VIP, seguros, milhas e créditos. Toque no ✓ para descontar.')}
     ${grupos || `<p class="vazio">${fora.length ? 'Nenhum benefício valendo.' : 'Nenhum benefício.'}</p>`}${blocoLote('cartoes')}${recolhido('ben-cartoes-encerrados', 'Encerrados', fora.length, porOrigemBen(fora))}</section>`;
 }
 // as origens de cada grupo do Procurar de todos, como o origens_lote do servidor: cartoes, as contas com cartão; gerais, as
@@ -7589,7 +7593,7 @@ function achadosHtml(grupo) {
     const r = a[o], nb = (r.beneficios || []).length, nm = (r.oportunidades || []).length;
     const sub = [nb ? plural(nb, 'benefício', 'benefícios') : '', nm ? plural(nm, 'oportunidade', 'oportunidades') : '', r.proximo ? 'o próximo nível' : ''].filter(Boolean).join(' e ');
     return `<div class="ben-row achado-row"><button class="ben-t" data-a="achado-ver" data-v="${esc(o)}"><b>${esc(nomeOrigem(o) || r.nome || 'Sem nome')}</b><span>${esc('Achou ' + (sub || 'nada'))}</span></button>
-      <button class="btn peq out" data-a="achado-tirar" data-v="${esc(o)}">${ic('x', 'ic-s')}Descartar</button></div>`;
+      ${botaoRedondo('achado-tirar', 'x', 'Descartar', `data-v="${esc(o)}"`)}</div>`;
   }).join('');
   return `<div class="lbl ben-achados-l">${ic('check', 'ic-s')}Para conferir (${ks.length})</div>${caixaBen(linhas)}`;
 }

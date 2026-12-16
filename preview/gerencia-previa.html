@@ -1765,6 +1765,12 @@ input[readonly] { opacity: .8; }
 .ben-v b { font: 600 16px/1.2 var(--font-d); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ben-v small { color: var(--muted); font-size: 12px; }
 .ben-usar { flex: none; min-width: 74px; }
+/* 1.178.0: o botão redondo, só com o ícone, como o .ia-b.so-ic do InventarIA: 40 px (36 px no celular estreito), o ícone de
+   18 px; o nome fica no aria-label e no title (o .bt-t, escondido) */
+.btn.redondo, .btn.peq.redondo { flex: none; width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; gap: 0; border-radius: 999px; }
+.btn.redondo > .ic { width: 18px; height: 18px; margin: 0; }
+.btn.redondo > .bt-t { display: none; }
+@media (max-width: 360px) { .btn.redondo, .btn.peq.redondo { width: 36px; min-width: 36px; height: 36px; min-height: 36px; } }
 .ben-uso { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .ben-uso span { flex: 1; color: var(--text-2); }
 .ben-box > .ben-uso:last-child { border-bottom: 0; }
@@ -1789,11 +1795,12 @@ input[readonly] { opacity: .8; }
 .ben-lote-job > .btn { width: 100%; }
 .ben-achados-l { margin: 18px 0 7px; }
 .ben-lote > .btns-2 .btn { white-space: nowrap; }  /* 1.161.1: numa linha só (em 320 px, 52 px de altura) */
+/* 1.178.0 (o dono: «fazer os botoes todos e os que faltam ocupar a largura inteira do card»): o Todos e o Os que faltam lado a
+   lado, do mesmo tamanho, de uma borda à outra do cartão, também no computador (antes, 280 px cada, à direita) */
 /* 1.163.0 (o dono: "Botões devem ter ícone"): no celular estreito, com o ícone, o nome em duas linhas justas nos 50 px */
 @media (max-width: 359px) { .ben-lote > .btns-2 .btn { white-space: normal; line-height: 1.12; padding-top: 3px; padding-bottom: 3px; text-wrap: balance; } }
 @media (min-width: 1000px) {
   .ben-lote-job > .btn { width: 280px; margin-left: auto; display: flex; }
-  .ben-lote > .btns-2 { grid-template-columns: repeat(2, 280px); justify-content: end; }  /* os botões do cartão: 280 px, à direita */
 }
 /* Ler benefícios com IA: a lista para conferir (marcar e desmarcar) */
 .bler-lista { display: flex; flex-direction: column; }
@@ -2079,6 +2086,21 @@ input[readonly] { opacity: .8; }
 @media (max-width: 440px) { .seg.agrupar-seg[style*="--n:4"] button .ic-s { display: none; } }
 @media (max-width: 380px) { .seg.agrupar-seg button .ic-s { display: none; } }
 .cx-grupo { margin: 0 0 6px; }
+/* 1.178.0 (o dono, com o print do Atrasados e o do ResolvIA: «está sem bordas no gerencia e o padrão é ter bordas»): cada grupo
+   do Caixa é um cartão do app (o fundo, a borda, os cantos e o respiro do .card), 18 px entre um e outro; dentro, as linhas sem
+   o quadrinho de cada uma, com a linha fina entre elas, no celular e no computador. Os grupos da Carteira (.inv-grupo) já
+   ficam dentro do cartão dela */
+.cx-grupo:not(.inv-grupo) { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: 14px 16px 4px; margin: 0 0 18px; }
+.cx-grupo:not(.inv-grupo).fechado { padding-bottom: 14px; }
+.cx-grupo:not(.inv-grupo) > .cx-grupo-h { margin: 0; }
+.cx-grupo:not(.inv-grupo):not(.fechado) > .cx-grupo-h { margin-bottom: 6px; }
+.cx-grupo:not(.inv-grupo) .lanc:not(.sub) { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; margin: 0; padding: 11px 4px; }
+.cx-grupo:not(.inv-grupo) .fatura-itens { border: 0; border-left: 3px solid var(--line-2); border-radius: 0; margin: 0 0 0 26px; padding: 0 0 0 10px; }
+.cx-grupo:not(.inv-grupo) .cx-it:last-child > .lanc:last-child { border-bottom: 0; }
+@media (min-width: 1000px) {  /* em duas colunas, a linha fina é a da .cx-it; a última linha do cartão, sem ela */
+  .cx-grupo:not(.inv-grupo) .cx-it > .lanc { border-bottom: 0; padding: 11px 8px; }
+  .cx-grupo:not(.inv-grupo) .cx-it:last-child, .cx-grupo:not(.inv-grupo) .cx-it:nth-child(odd):nth-last-child(2) { border-bottom: 0; }
+}
 .cx-grupo-h { display: flex; align-items: center; gap: 12px; width: 100%; margin: 14px 0 8px; padding: 0 2px; text-align: left; -webkit-tap-highlight-color: transparent; }
 .cx-grupo:first-of-type .cx-grupo-h { margin-top: 4px; }
 .cx-grupo-h .ini { width: 36px; height: 36px; border-radius: 11px; }
@@ -2448,7 +2470,6 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 @media (min-width: 1000px) {
   .mais-painel.g-duas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; align-content: start; }
   .g-duas > .card { margin: 0; min-width: 0; }
-  .g-duas .ben-lote > .btns-2 { grid-template-columns: repeat(2, minmax(0, 280px)); }  /* no de meia largura, dividem a linha */
   .g-duas > .card.fechada { align-self: start; }
   .g-duas > .card:is(:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])), .g-linhas > *) { grid-column: 1 / -1; }
   /* 1.174.0 (o dono, com o print dos Fixos: "recebimentos e fixos devem ficar em cada linha, o que tem dentro que deve ficar em
@@ -2586,6 +2607,7 @@ dialog.ss-wrap::backdrop{background:transparent;overflow:hidden;overscroll-behav
 .ss-group{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ss-mut);padding:12px 12px 4px}
 .ss-opt{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:10px 12px;border:0;border-radius:14px;background:transparent;color:inherit;font:inherit;font-size:16px;line-height:1.3;text-align:left;cursor:pointer}
 .ss-opt span{flex:1;min-width:0;overflow-wrap:anywhere}
+.ss-opt .ss-foto{flex:none;width:40px;height:40px;border-radius:6px;object-fit:cover;background:var(--ss-soft)}
 .ss-opt:focus-visible{outline:none}
 html[data-foco="teclado"] .ss-opt:focus-visible{background:var(--ss-soft2)}
 html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
@@ -2749,6 +2771,14 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
       b.disabled = o.disabled;
       b.innerHTML = `<span></span>${ICON_OK}`;
       b.firstChild.textContent = o.label || o.textContent;
+      // a foto da opção (data-foto, o endereço; EconomIA 1.125.0: o consumível do InventarIA): a que não carrega sai
+      if (o.dataset && o.dataset.foto) {
+        const im = document.createElement("img");
+        Object.assign(im, { className: "ss-foto", alt: "", width: 40, height: 40, loading: "lazy", decoding: "async" });
+        im.addEventListener("error", () => im.remove());
+        im.src = o.dataset.foto;
+        b.prepend(im);
+      }
       b.dataset.ssTexto = plano(`${b.firstChild.textContent} ${grupo}`);
       b.addEventListener("click", () => choose(o.value));
       if (o.selected) selectedBtn = b;
@@ -3757,7 +3787,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.177.0';
+const VERSAO = '1.178.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -11204,6 +11234,10 @@ function cartoesBen(b) {
   const c = String(b.origem || '').startsWith('conta:') ? contaDe(b.origem.slice(6)) : null, q = c && Array.isArray(b.cartoes) ? cartoesMeta(b, c) : [];
   return q.map(x => x === 'debito' ? 'Débito' : 'Crédito' + (c.cartao_nivel ? ' ' + c.cartao_nivel : '')).join(' e ');
 }
+// 1.178.0 (o dono: «botão usei deixa somente o icone, e deixa arrendondado, igual o inventaria, mesma coisa ali para o
+// descartar»): o botão da linha redondo, só com o ícone (o .ia-b.so-ic do InventarIA); o nome no aria-label e no title
+const botaoRedondo = (a, icone, nome, attrs = '', cls = '') =>
+  `<button type="button" class="btn peq out redondo${cls}" data-a="${a}" ${attrs} aria-label="${nome}" title="${nome}">${ic(icone)}<span class="bt-t">${nome}</span></button>`;
 function linhaBeneficio(b) {
   const c = cicloBeneficio(b), conta = c.restante != null;
   const sub = [conta ? `${qtdBen(b, +b.total || 0)} ${RENOVA_TXT[b.renova] || ''}`.trim() : 'Vantagem', cartoesBen(b),
@@ -11212,7 +11246,7 @@ function linhaBeneficio(b) {
   return `<div class="ben-row${c.vencido ? ' vencido' : ''}"><button class="ben-t" data-a="ben-editar" data-id="${esc(b.id)}"><b>${esc(b.nome)}</b><span>${esc(sub)}</span>${b.descricao ? `<small class="ben-desc">${esc(b.descricao)}</small>` : ''}
       ${conta ? `<span class="ben-barra" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></span>` : ''}</button>
     ${conta ? `<div class="ben-v"><b>${c.restante > 0 ? 'restam ' + esc(qtdBen(b, c.restante)) : 'acabou'}</b><small>de ${esc(qtdBen(b, +b.total || 0))}</small></div>
-      <button class="btn peq out ben-usar" data-a="ben-usar" data-id="${esc(b.id)}"${c.restante > 0 && !c.vencido ? '' : ' disabled'}>${ic('check', 'ic-s')}${b.tipo === 'saldo' ? 'Usei' : 'Usei 1'}</button>` : ''}</div>`;
+      ${botaoRedondo('ben-usar', 'check', b.tipo === 'saldo' ? 'Usei' : 'Usei 1', `data-id="${esc(b.id)}"${c.restante > 0 && !c.vencido ? '' : ' disabled'}`, ' ben-usar')}` : ''}</div>`;
 }
 // uma linha de Milhas: o programa e a pessoa, o nível, o que vence e quantas trocas já dão; o saldo e o Resgatei
 function linhaMilhas(b) {
@@ -11233,7 +11267,7 @@ function maisBeneficios() {
   // 1.161.0: os de uma conta com cartão de crédito ficam no Benefícios de Cartões
   const geral = b => !ehDeCartao(b);
   const M = S.d.beneficios.filter(ehMilhas), L = S.d.beneficios.filter(b => !ehMilhas(b) && !encerrado(b) && geral(b)), fora = S.d.beneficios.filter(b => encerrado(b) && geral(b));
-  let h = `<section class="card" id="beneficios">${maisCab('gift', 'Benefícios Gerais', '', L.length || M.length ? dobrarRot('#beneficios > .ben-grupo > .ben-grupo-cab', '#beneficios') : '')}${maisLead('O que você ganha por pagar um plano ou ter uma conta: créditos, vantagens e milhas. Toque em Usei para descontar.')}`;
+  let h = `<section class="card" id="beneficios">${maisCab('gift', 'Benefícios Gerais', '', L.length || M.length ? dobrarRot('#beneficios > .ben-grupo > .ben-grupo-cab', '#beneficios') : '')}${maisLead('O que você ganha por pagar um plano ou ter uma conta: créditos, vantagens e milhas. Toque no ✓ para descontar.')}`;
   if (!L.length && !M.length) h += `<p class="vazio">${fora.length ? 'Nenhum benefício valendo.' : 'Nenhum benefício.'}</p>`;
   // 1.143.1 (o dono: "opção de abrir e fechar tudo aqui"): os grupos de dentro do cartão, com o Abrir tudo no título (1.157.0)
   // 1.74.3: cada grupo (as milhas, cada conta ou fixo) fecha num toque no cabeçalho; fechado, quantos ao lado
@@ -11274,7 +11308,7 @@ function cardCartoesBen(encerrado) {
     const id = iaOn() ? `<div class="ben-id-pe"><button class="btn peq out ben-id" data-a="ben-identificar" data-v="${esc(o)}">${ic('ia', 'ic-s')}Identificar</button></div>` : '';
     return `<div class="ben-grupo dobra-c" data-dobra="ben-g:${esc(o)}"><div class="ben-grupo-cab">${ic('card', 'ic-s')}<b>${esc(origemBeneficio({ origem: o }).nome)}</b><span class="fl-val">${l.length}</span></div>${caixaBen(l.map(linhaBeneficio).join('') + id)}</div>`;
   }).join('');
-  return `<section class="card" id="ben-cartoes">${maisCab('card', 'Benefícios de Cartões', '', comBen.length ? dobrarRot('#ben-cartoes > .ben-grupo > .ben-grupo-cab', '#ben-cartoes') : '')}${maisLead('O que cada cartão de crédito dá: salas VIP, seguros, milhas e créditos. Toque em Usei para descontar.')}
+  return `<section class="card" id="ben-cartoes">${maisCab('card', 'Benefícios de Cartões', '', comBen.length ? dobrarRot('#ben-cartoes > .ben-grupo > .ben-grupo-cab', '#ben-cartoes') : '')}${maisLead('O que cada cartão de crédito dá: salas VIP, seguros, milhas e créditos. Toque no ✓ para descontar.')}
     ${grupos || `<p class="vazio">${fora.length ? 'Nenhum benefício valendo.' : 'Nenhum benefício.'}</p>`}${blocoLote('cartoes')}${recolhido('ben-cartoes-encerrados', 'Encerrados', fora.length, porOrigemBen(fora))}</section>`;
 }
 // as origens de cada grupo do Procurar de todos, como o origens_lote do servidor: cartoes, as contas com cartão; gerais, as
@@ -11331,7 +11365,7 @@ function achadosHtml(grupo) {
     const r = a[o], nb = (r.beneficios || []).length, nm = (r.oportunidades || []).length;
     const sub = [nb ? plural(nb, 'benefício', 'benefícios') : '', nm ? plural(nm, 'oportunidade', 'oportunidades') : '', r.proximo ? 'o próximo nível' : ''].filter(Boolean).join(' e ');
     return `<div class="ben-row achado-row"><button class="ben-t" data-a="achado-ver" data-v="${esc(o)}"><b>${esc(nomeOrigem(o) || r.nome || 'Sem nome')}</b><span>${esc('Achou ' + (sub || 'nada'))}</span></button>
-      <button class="btn peq out" data-a="achado-tirar" data-v="${esc(o)}">${ic('x', 'ic-s')}Descartar</button></div>`;
+      ${botaoRedondo('achado-tirar', 'x', 'Descartar', `data-v="${esc(o)}"`)}</div>`;
   }).join('');
   return `<div class="lbl ben-achados-l">${ic('check', 'ic-s')}Para conferir (${ks.length})</div>${caixaBen(linhas)}`;
 }

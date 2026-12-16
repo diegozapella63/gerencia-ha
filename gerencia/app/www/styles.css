@@ -1758,6 +1758,12 @@ input[readonly] { opacity: .8; }
 .ben-v b { font: 600 16px/1.2 var(--font-d); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ben-v small { color: var(--muted); font-size: 12px; }
 .ben-usar { flex: none; min-width: 74px; }
+/* 1.178.0: o botão redondo, só com o ícone, como o .ia-b.so-ic do InventarIA: 40 px (36 px no celular estreito), o ícone de
+   18 px; o nome fica no aria-label e no title (o .bt-t, escondido) */
+.btn.redondo, .btn.peq.redondo { flex: none; width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; gap: 0; border-radius: 999px; }
+.btn.redondo > .ic { width: 18px; height: 18px; margin: 0; }
+.btn.redondo > .bt-t { display: none; }
+@media (max-width: 360px) { .btn.redondo, .btn.peq.redondo { width: 36px; min-width: 36px; height: 36px; min-height: 36px; } }
 .ben-uso { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .ben-uso span { flex: 1; color: var(--text-2); }
 .ben-box > .ben-uso:last-child { border-bottom: 0; }
@@ -1782,11 +1788,12 @@ input[readonly] { opacity: .8; }
 .ben-lote-job > .btn { width: 100%; }
 .ben-achados-l { margin: 18px 0 7px; }
 .ben-lote > .btns-2 .btn { white-space: nowrap; }  /* 1.161.1: numa linha só (em 320 px, 52 px de altura) */
+/* 1.178.0 (o dono: «fazer os botoes todos e os que faltam ocupar a largura inteira do card»): o Todos e o Os que faltam lado a
+   lado, do mesmo tamanho, de uma borda à outra do cartão, também no computador (antes, 280 px cada, à direita) */
 /* 1.163.0 (o dono: "Botões devem ter ícone"): no celular estreito, com o ícone, o nome em duas linhas justas nos 50 px */
 @media (max-width: 359px) { .ben-lote > .btns-2 .btn { white-space: normal; line-height: 1.12; padding-top: 3px; padding-bottom: 3px; text-wrap: balance; } }
 @media (min-width: 1000px) {
   .ben-lote-job > .btn { width: 280px; margin-left: auto; display: flex; }
-  .ben-lote > .btns-2 { grid-template-columns: repeat(2, 280px); justify-content: end; }  /* os botões do cartão: 280 px, à direita */
 }
 /* Ler benefícios com IA: a lista para conferir (marcar e desmarcar) */
 .bler-lista { display: flex; flex-direction: column; }
@@ -2072,6 +2079,21 @@ input[readonly] { opacity: .8; }
 @media (max-width: 440px) { .seg.agrupar-seg[style*="--n:4"] button .ic-s { display: none; } }
 @media (max-width: 380px) { .seg.agrupar-seg button .ic-s { display: none; } }
 .cx-grupo { margin: 0 0 6px; }
+/* 1.178.0 (o dono, com o print do Atrasados e o do ResolvIA: «está sem bordas no gerencia e o padrão é ter bordas»): cada grupo
+   do Caixa é um cartão do app (o fundo, a borda, os cantos e o respiro do .card), 18 px entre um e outro; dentro, as linhas sem
+   o quadrinho de cada uma, com a linha fina entre elas, no celular e no computador. Os grupos da Carteira (.inv-grupo) já
+   ficam dentro do cartão dela */
+.cx-grupo:not(.inv-grupo) { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: 14px 16px 4px; margin: 0 0 18px; }
+.cx-grupo:not(.inv-grupo).fechado { padding-bottom: 14px; }
+.cx-grupo:not(.inv-grupo) > .cx-grupo-h { margin: 0; }
+.cx-grupo:not(.inv-grupo):not(.fechado) > .cx-grupo-h { margin-bottom: 6px; }
+.cx-grupo:not(.inv-grupo) .lanc:not(.sub) { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; margin: 0; padding: 11px 4px; }
+.cx-grupo:not(.inv-grupo) .fatura-itens { border: 0; border-left: 3px solid var(--line-2); border-radius: 0; margin: 0 0 0 26px; padding: 0 0 0 10px; }
+.cx-grupo:not(.inv-grupo) .cx-it:last-child > .lanc:last-child { border-bottom: 0; }
+@media (min-width: 1000px) {  /* em duas colunas, a linha fina é a da .cx-it; a última linha do cartão, sem ela */
+  .cx-grupo:not(.inv-grupo) .cx-it > .lanc { border-bottom: 0; padding: 11px 8px; }
+  .cx-grupo:not(.inv-grupo) .cx-it:last-child, .cx-grupo:not(.inv-grupo) .cx-it:nth-child(odd):nth-last-child(2) { border-bottom: 0; }
+}
 .cx-grupo-h { display: flex; align-items: center; gap: 12px; width: 100%; margin: 14px 0 8px; padding: 0 2px; text-align: left; -webkit-tap-highlight-color: transparent; }
 .cx-grupo:first-of-type .cx-grupo-h { margin-top: 4px; }
 .cx-grupo-h .ini { width: 36px; height: 36px; border-radius: 11px; }
@@ -2441,7 +2463,6 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 @media (min-width: 1000px) {
   .mais-painel.g-duas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; align-content: start; }
   .g-duas > .card { margin: 0; min-width: 0; }
-  .g-duas .ben-lote > .btns-2 { grid-template-columns: repeat(2, minmax(0, 280px)); }  /* no de meia largura, dividem a linha */
   .g-duas > .card.fechada { align-self: start; }
   .g-duas > .card:is(:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])), .g-linhas > *) { grid-column: 1 / -1; }
   /* 1.174.0 (o dono, com o print dos Fixos: "recebimentos e fixos devem ficar em cada linha, o que tem dentro que deve ficar em

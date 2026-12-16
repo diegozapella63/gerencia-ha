@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.178.0
+
+- **Benefícios › Vários de uma vez**: o **Todos** e o **Os que faltam** ficam lado a lado, do mesmo tamanho, de uma borda à outra do cartão, também no computador.
+- **Benefícios**: o **Usei** e o **Descartar** viraram botões redondos, só com o ícone (o ✓ e o X), como no InventarIA. Passando o mouse, aparece o nome.
+- **Caixa › Lançamentos**: cada grupo (**Atrasados**, um dia, uma categoria…) fica num cartão com borda, como os outros cartões do app.
+
 ## 1.177.0
 
 - **Agora › Caixa do mês** mais caprichado: o **Entrou** e o **Saiu** em números grandes, cada um com o seu ícone e o que ainda falta receber ou pagar embaixo. O **Sobrou** fica num quadro verde, ou vermelho se ficou negativo, com o previsto para o fim do mês. Fechado, o cartão mostra o que sobrou ao lado do nome.
