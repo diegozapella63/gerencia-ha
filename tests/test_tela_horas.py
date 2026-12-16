@@ -165,6 +165,29 @@ class TestSalarioPorHora(Tela):
 
 @unittest.skipUnless(sync_playwright, "precisa do playwright")
 class TestOMesFecha(Tela):
+    def test_1_173_1_os_vaos_e_os_nomes_dos_botoes(self):
+        """1.173.1 (o dono, com o print do O mês fecha: «Espaçamentos horríveis aqui, textos sobrescrevendo a borda do botão»): o
+        O mês fecha a 20 px do Prever o dia a dia, como as outras opções; 10 px da frase para os botões e dos botões para o
+        quadro do Dia, na largura dos botões; os nomes cabem sozinhos, em até duas linhas, sem a ajuda do semcorte.js."""
+        medir = """() => { const c = document.querySelector('#op-caixa'), r = (s) => { const b = c.querySelector(s).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); };
+          const bs = [...c.querySelectorAll('.comp-seg > button')];
+          bs.forEach(b => b.classList.remove('sc-quebra', 'sc-sem-ic', 'sc-parte'));
+          return {prever: r('.linha-sw'), campo: r('.comp-campo'), titulo: r('.comp-campo > .linha-sw'), seg: r('.comp-seg'), box: r('.sub-box'),
+                  cabem: bs.every(b => b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 2), quebra: getComputedStyle(bs[1]).whiteSpace}; }"""
+        try:
+            for w in (390, 360):
+                self.pg.set_viewport_size({"width": w, "height": 844})
+                self.abrir(base(bancos=BANCOS, ajustes={"mes_fecha": "dia", "mes_dia": 10}), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})
+                self.pg.wait_for_selector("#op-caixa .comp-seg .on")
+                m = self.pg.evaluate(medir)
+                self.assertEqual(m["campo"][1], m["prever"][3], f"{w} px: o O mês fecha logo depois do Prever, 10 + 10 px como as outras opções ({m})")
+                self.assertEqual(m["seg"][1] - m["titulo"][3], 10, f"{w} px: 10 px da frase para os botões ({m})")
+                self.assertEqual(m["box"][1] - m["seg"][3], 10, f"{w} px: 10 px dos botões para o quadro do Dia ({m})")
+                self.assertEqual((m["box"][0], m["box"][2]), (m["seg"][0], m["seg"][2]), f"{w} px: o quadro do Dia na largura dos botões ({m})")
+                self.assertEqual((m["cabem"], m["quebra"]), (True, "normal"), f"{w} px: os nomes cabem sozinhos ({m})")
+        finally:
+            self.pg.set_viewport_size({"width": self.LARGURA, "height": self.ALTURA})
+
     def test_num_dia_e_no_salario(self):
         d = base(recorrencias=[dict(r) for r in FIXOS], lancamentos=[
             {"id": "l1", "tipo": "despesa", "descricao": "Fatura", "valor": 300, "data": "2026-11-03", "pago": False}])

@@ -2272,6 +2272,16 @@ header.cab::after {
 .comp-ex b { color: var(--text); font-weight: 600; }
 .sub-box > .comp-ex:first-child { margin-top: 0; }
 .comp-faixa { display: block; font: 500 12px var(--font); color: var(--muted); letter-spacing: 0; text-transform: none; margin-top: 2px; }
+/* 1.173.1 (o dono, com o print do O mês fecha: «Espaçamentos horríveis aqui, textos sobrescrevendo a borda do botão»): o
+   mesmo vão das outras opções do cartão (20 px); 10 px da frase para os botões e dos botões para o quadro do Dia, que fica
+   na largura dos botões; os nomes já em até duas linhas, sem esperar o semcorte.js (no celular, o nome em negrito do
+   escolhido passava da borda) */
+.comp-campo { margin-top: 0; }
+.comp-campo > .linha-sw.sem-sw { padding-bottom: 0; margin-bottom: 10px; }
+.comp-campo > .sub-op { padding: 10px 0 0; }
+.comp-seg > button { white-space: normal; line-height: 1.15; text-align: center; padding-top: 4px; padding-bottom: 4px; }  /* duas linhas cabem nos 50 px */
+/* nos celulares de 320 px, o ícone sai (como o semcorte.js faz) e o nome fica em duas linhas, nos 50 px */
+@media (max-width: 359px) { .comp-seg > button > svg { display: none; } }
 
 /* 1.150.0: Salário por hora. No Agora, o cartão das horas do mês na cor do que entra: a previsão grande, quanto dá no
    salário, a barra do que já foi lançado e os números; a janela Lançar horas com a prévia de como o mês fica. */
@@ -3699,7 +3709,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.173.0';
+const VERSAO = '1.173.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];

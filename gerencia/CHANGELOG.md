@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.173.1
+
+- **Configurações › Opções › Fluxo de caixa › O mês fecha**: os nomes dos botões **No último dia**, **Num dia fixo** e **No salário** não passam mais da borda. Quando não cabem, vão para a linha de baixo.
+- O quadro do **Dia** e do **Recebimento** fica na largura dos botões, um pouco abaixo deles. O **O mês fecha** fica à mesma distância do **Prever o dia a dia** que as outras opções.
+
 ## 1.173.0
 
 - **Para pesquisar na internet** (Mais › Configurações › Integrações › IA): o Claude e o Gemini pelo CorrerIA também pesquisam na internet. Precisa do CorrerIA 1.138.0.
