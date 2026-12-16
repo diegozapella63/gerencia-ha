@@ -553,7 +553,7 @@ class TestServidor(unittest.TestCase):
     def test_1_70_busca_com_a_ia_de_verdade(self):
         pedidos, resposta = [], {"v": json.dumps(BUSCA_PARAMOUNT)}
 
-        def chamar(tipo, payload, n, timeout=None):
+        def chamar(tipo, payload, n, timeout=None, pesquisar=False):
             pedidos.append((tipo, payload))
             if isinstance(resposta["v"], Exception):
                 raise resposta["v"]
@@ -614,7 +614,7 @@ class TestServidor(unittest.TestCase):
     def test_1_136_parceiros_com_a_ia_de_verdade(self):
         pedidos, resposta = [], {"v": json.dumps(PARCEIROS)}
 
-        def chamar(tipo, payload, n, timeout=None):
+        def chamar(tipo, payload, n, timeout=None, pesquisar=False):
             pedidos.append((tipo, payload))
             if isinstance(resposta["v"], Exception):
                 raise resposta["v"]
@@ -661,7 +661,7 @@ class TestServidor(unittest.TestCase):
     def test_ia_de_verdade(self):
         pedidos = []
 
-        def chamar(tipo, payload, n, timeout=None):
+        def chamar(tipo, payload, n, timeout=None, pesquisar=False):
             pedidos.append((tipo, payload))
             return {"service_response": {"data": json.dumps(P.simulados(P.texto_pagina(PAGINA_PROMO)))}}
         Trocar(self, IA_MOCK=False, ia_disponivel=lambda d: True, ia_chamar=chamar)

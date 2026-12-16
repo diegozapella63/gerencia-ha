@@ -52,7 +52,7 @@ import cambio  # noqa: E402
 import energia  # noqa: E402
 import central_ia  # noqa: E402
 
-VERSAO = "1.172.0"
+VERSAO = "1.173.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -2209,8 +2209,9 @@ def e_cota(msg):
 
 
 def registrar_uso(tipo, entidade, chars_in, chars_out, imagens, segundos, resultado, erro="", uso=None):
-    """uso (1.169.0, o Claude e o Gemini pelo CorrerIA): {entrada, saida, custo_usd}, os tokens de verdade e o custo
-    estimado lá; sem ele, os tokens são estimados pelo tamanho do texto."""
+    """uso (1.169.0, o Claude e o Gemini pelo CorrerIA): {entrada, saida, custo_usd, precos_de?}, os tokens de verdade e o
+    custo estimado lá (1.173.0: com o mês da tabela de preços do CorrerIA, guardado no dia); sem ele, os tokens são
+    estimados pelo tamanho do texto."""
     tokens = round((chars_in + chars_out) / 4)  # estimativa: uns 4 caracteres por token, só o texto
     custo = 0
     if uso:
@@ -2233,6 +2234,8 @@ def registrar_uso(tipo, entidade, chars_in, chars_out, imagens, segundos, result
             # Uso da IA (como a do CorrerIA)
             ct = dd.setdefault("custo_tipos", {}).setdefault(tipo, {"usd": 0, "tokens": 0})
             ct["usd"], ct["tokens"] = round(ct["usd"] + custo, 6), ct["tokens"] + tokens
+        if uso and uso.get("precos_de"):  # 1.173.0 (o dono: «Pode colocar o mês»): o mês da tabela de preços do CorrerIA
+            dd["precos_de"] = uso["precos_de"]
         nome = entidade or "padrão do Home Assistant"
         for grupo, chave in (("kinds", tipo), ("entities", nome)):
             g = dd.setdefault(grupo, {})
@@ -2281,7 +2284,10 @@ def resumo_uso():
         for t, c in ((dias.get(k) or {}).get("custo_tipos") or {}).items():
             y = custo_tipos.setdefault(t, {"usd": 0, "tokens": 0})
             y["usd"], y["tokens"] = round(y["usd"] + float(c.get("usd") or 0), 6), y["tokens"] + int(c.get("tokens") or 0)
-    return {"today": total([hoje]), "week": total(semana), "month": {**total(mes), "custo_tipos": custo_tipos},
+    # 1.173.0 (o dono: «Pode colocar o mês»): o mês da tabela de preços do último dia deste mês que trouxe um, para a nota
+    # do custo
+    pd = [dias[k]["precos_de"] for k in sorted(mes) if isinstance(dias.get(k), dict) and isinstance(dias[k].get("precos_de"), str)]
+    return {"today": total([hoje]), "week": total(semana), "month": {**total(mes), "custo_tipos": custo_tipos, **({"precos_de": pd[-1]} if pd else {})},
             "days": [{"day": k, **{c: (dias.get(k) or {}).get(c, 0) for c in ("calls", "errors", "quota")}} for k in semana],
             "recent": (u.get("recent") or [])[:12], "since": min(dias) if dias else None, "sensor": USO_SENSOR}
 
@@ -2394,16 +2400,17 @@ def _anexos_media(arquivos, tmps):
     return saida
 
 
-def ia_chamar(tipo, payload, imagens=0, timeout=180, arquivos=()):
+def ia_chamar(tipo, payload, imagens=0, timeout=180, arquivos=(), pesquisar=False):
     """O caminho único da IA (1.169.0): toda chamada passa por aqui (a leitura de faturas, prints, fotos e PDFs, as
     dicas, a Conversa, as faturas por e-mail). A tarefa de IA do Home Assistant (ai_task.generate_data; os arquivos
     [(bytes, mime)] vão pela pasta media e são apagados depois) ou, com correria.claude e correria.gemini, a central do
-    CorrerIA (os arquivos em base64). Nunca outra IA no lugar da escolhida. Devolve {"service_response": {"data": ...}}."""
+    CorrerIA (os arquivos em base64). Nunca outra IA no lugar da escolhida. Devolve {"service_response": {"data": ...}}.
+    pesquisar (1.173.0, o ia_pesquisar): pelo CorrerIA, a IA de pesquisar na internet."""
     tmps = []
     try:
         if arquivos and not central_ia.eh_central(payload.get("entity_id")):
             payload = dict(payload, attachments=_anexos_media(arquivos, tmps))
-        return _ia_pedir(tipo, payload, imagens, timeout, arquivos)
+        return _ia_pedir(tipo, payload, imagens, timeout, arquivos, pesquisar)
     finally:
         for tmp in tmps:
             try:
@@ -2412,7 +2419,7 @@ def ia_chamar(tipo, payload, imagens=0, timeout=180, arquivos=()):
                 pass
 
 
-def _ia_pedir(tipo, payload, imagens, timeout, arquivos):
+def _ia_pedir(tipo, payload, imagens, timeout, arquivos, pesquisar=False):
     """Um pedido à IA, registrado no Uso da IA (pelo CorrerIA, com os tokens de verdade e o custo)."""
     t0, resultado, saida, erro, uso = time.time(), "ok", 0, "", None
     if payload.get("instructions") and IA_SO_MATERIAL not in payload["instructions"]:
@@ -2422,7 +2429,7 @@ def _ia_pedir(tipo, payload, imagens, timeout, arquivos):
     try:
         if central_ia.eh_central(ent):
             r = central_ia.gerar(CENTRAL_ARQ if correria_ligada() else None, ent, CORRERIA.chave(), "gerencia", payload,
-                                 arquivos, timeout=timeout, log=log)
+                                 arquivos, timeout=timeout, log=log, pesquisar=pesquisar)
             res, uso = {"service_response": {"data": r["data"]}}, r["uso"]
         else:
             res = ha_request("POST", "/services/ai_task/generate_data?return_response", payload, timeout=timeout)
@@ -2477,6 +2484,20 @@ def ia_ent(d, uso="conversa"):
     return conv
 
 
+def ia_pesquisar(d, payload):
+    """1.173.0 (o dono: «no inventaria não deveria aparecer no para pesquisar na internet o Claude pelo Correria?»; «Sim,
+    Claude ou Gemini»): põe no pedido a IA Para pesquisar na internet e diz se ele vai com o pesquisar do CorrerIA (a busca
+    na web do Claude, a Busca do Google do Gemini). A escolhida pelo CorrerIA sempre vai (sem o pesquisar no central.json,
+    é a escolhida que saiu: o Erro gone do central_ia); a vazia é a de conversar, que pelo CorrerIA pesquisa só quando o
+    CorrerIA pesquisa (o antigo: como antes, sem a busca na web)."""
+    ent = ia_ent(d, "pesquisa")
+    if ent:
+        payload["entity_id"] = ent
+    if not central_ia.eh_central(ent):
+        return False
+    return bool(d["ajustes"].get("ia_pesquisa")) or any(e["id"] == ent and e.get("pesquisar") for e in ia_centrais(d))
+
+
 def ia_status(d):
     sel = ia_ent(d)
     if not ia_ligada(d):
@@ -2492,13 +2513,17 @@ def ia_status(d):
                 "entidades": [], "selecionada": sel}
     # 1.76.0: pronta com as escolhidas (conversar, fotos e pesquisar) ainda no Home Assistant; nenhuma escolhida, com uma que lê fotos
     ids = {e["id"] for e in ents}
-    escolhidas = [x for x in (sel, d["ajustes"].get("ia_fotos") or "", d["ajustes"].get("ia_pesquisa") or "") if x]
+    # 1.173.0: a de pesquisar pelo CorrerIA só enquanto o central.json diz que ele pesquisa (sem: a escolhida que saiu)
+    ids_pesq = {e["id"] for e in ents if e.get("pesquisar") or not e.get("central")}
+    fotos, pesq = d["ajustes"].get("ia_fotos") or "", d["ajustes"].get("ia_pesquisa") or ""
+    escolhidas = [x for x in (sel, fotos, pesq) if x]
+    faltam = [x for x in (sel, fotos) if x and x not in ids] + ([pesq] if pesq and pesq not in ids_pesq else [])
     # 1.169.0: sem escolher, vale a padrão do Home Assistant (o CorrerIA só quando escolhido)
     ha = [e for e in ents if not e.get("central")]
-    ok = all(x in ids for x in escolhidas) if escolhidas else any(e["imagens"] for e in ha)
+    ok = not faltam if escolhidas else any(e["imagens"] for e in ha)
     # o Claude ou o Gemini do CorrerIA que saiu (a chave saiu de lá, a opção CorrerIA desligada): diz qual, e a IA fica
     # sem uso (nunca outra no lugar)
-    sumiu = next((x for x in escolhidas if x not in ids and central_ia.eh_central(x)), "")
+    sumiu = next((x for x in faltam if central_ia.eh_central(x)), "")
     motivo = None if ok else central_ia.saiu(sumiu) if sumiu else "A IA escolhida não está mais no Home Assistant." if escolhidas or ha \
         else SEM_IA
     return {"pronta": ok, "motivo": motivo, "entidades": ents, "selecionada": sel, **({"sem_ia": True} if not ok and not ha and not sumiu else {})}
@@ -3174,10 +3199,9 @@ def energia_buscar_preco(onde):
                  "como": "0,76 com os impostos de exemplo", "fonte": "https://exemplo.invalid/tarifas"}
     else:
         payload = {"task_name": "GerencIA: preço do kWh", "instructions": PEDIDO_TARIFA.format(onde=onde)}
-        if ia_ent(d, "pesquisa"):
-            payload["entity_id"] = ia_ent(d, "pesquisa")
+        pesq = ia_pesquisar(d, payload)  # 1.173.0: pelo CorrerIA, com o pesquisar
         try:
-            dados = extrair_json(((ia_chamar("energia", payload, 0) or {}).get("service_response") or {}).get("data"))
+            dados = extrair_json(((ia_chamar("energia", payload, 0, pesquisar=pesq) or {}).get("service_response") or {}).get("data"))
         except ErroHA as e:
             raise ValueError(str(e)) from None
         except ValueError:
@@ -3597,11 +3621,14 @@ def _anexos(corpo, maximo=4, varios_pdf=False):
 def ia_tarefa(d, tipo_uso, nome, instrucoes, arquivos=(), timeout=240, uso=None):
     """Uma tarefa de IA com anexos (pelo caminho único, ia_chamar: a pasta media do Home Assistant ou, pelo CorrerIA, em
     base64). uso: a IA de qual uso (ia_ent); sem ele, a de fotos com anexo e a de conversar sem."""
-    payload = {"task_name": nome, "instructions": instrucoes}
-    ent = ia_ent(d, uso or ("fotos" if arquivos else "conversa"))
-    if ent:
-        payload["entity_id"] = ent
-    res = ia_chamar(tipo_uso, payload, len(arquivos), timeout=timeout, arquivos=arquivos)
+    payload, pesq = {"task_name": nome, "instructions": instrucoes}, False
+    if uso == "pesquisa":
+        pesq = ia_pesquisar(d, payload)  # 1.173.0: pelo CorrerIA, com o pesquisar
+    else:
+        ent = ia_ent(d, uso or ("fotos" if arquivos else "conversa"))
+        if ent:
+            payload["entity_id"] = ent
+    res = ia_chamar(tipo_uso, payload, len(arquivos), timeout=timeout, arquivos=arquivos, pesquisar=pesq)
     dados = ((res or {}).get("service_response") or {}).get("data")
     if dados is None:
         raise ValueError("A IA não devolveu resposta.")
@@ -4629,9 +4656,8 @@ def buscar_ofertas(d, bancos, velho=None):
             registrar_uso("ofertas", "ai_task.simulada", 600, 400, 0, 0.5, "ok")
         else:
             payload = {"task_name": "GerencIA: ofertas na internet", "instructions": oportunidades.prompt_busca(bancos)}
-            if ia_ent(d, "pesquisa"):
-                payload["entity_id"] = ia_ent(d, "pesquisa")
-            dados = ((ia_chamar("ofertas", payload, 0) or {}).get("service_response") or {}).get("data")
+            pesq = ia_pesquisar(d, payload)  # 1.173.0: pelo CorrerIA, com o pesquisar
+            dados = ((ia_chamar("ofertas", payload, 0, pesquisar=pesq) or {}).get("service_response") or {}).get("data")
         parsed = extrair_json(dados) if dados is not None else None
         if not isinstance(parsed, dict):
             raise ValueError("A IA não devolveu resposta.")
@@ -5002,9 +5028,8 @@ def promo_busca(serv, d, base, velho, motivo):
             registrar_uso("promocoes", "ai_task.simulada", 400, 300, 0, 0.5, "ok")
         else:
             payload = {"task_name": f"GerencIA: busca de {serv['nome']}", "instructions": promocoes.prompt_busca(serv)}
-            if ia_ent(d, "pesquisa"):  # 1.76.0: a busca na web vai pela IA Para pesquisar na internet
-                payload["entity_id"] = ia_ent(d, "pesquisa")
-            dados = ((ia_chamar("promocoes", payload, 0) or {}).get("service_response") or {}).get("data")
+            pesq = ia_pesquisar(d, payload)  # 1.76.0: a busca na web vai pela IA Para pesquisar na internet (1.173.0: e o CorrerIA)
+            dados = ((ia_chamar("promocoes", payload, 0, pesquisar=pesq) or {}).get("service_response") or {}).get("data")
         parsed = extrair_json(dados) if dados is not None else None
         if not isinstance(parsed, dict) or parsed.get("erro"):
             return {**base, "status": motivo, "planos": velhos if motivo == "sem_acesso" else []}
@@ -5042,9 +5067,8 @@ def promo_parceiros(dentro, d, lidas, velho=None):
             registrar_uso("promocoes", "ai_task.simulada", 600, 400, 0, 0.5, "ok")
         else:
             payload = {"task_name": "GerencIA: promoções de parceiros", "instructions": promocoes.prompt_parceiros(dentro)}
-            if ia_ent(d, "pesquisa"):
-                payload["entity_id"] = ia_ent(d, "pesquisa")
-            dados = ((ia_chamar("promocoes", payload, 0) or {}).get("service_response") or {}).get("data")
+            pesq = ia_pesquisar(d, payload)  # 1.173.0: pelo CorrerIA, com o pesquisar
+            dados = ((ia_chamar("promocoes", payload, 0, pesquisar=pesq) or {}).get("service_response") or {}).get("data")
         parsed = extrair_json(dados) if dados is not None else None
         if not isinstance(parsed, dict):
             raise ValueError("A IA não devolveu resposta.")

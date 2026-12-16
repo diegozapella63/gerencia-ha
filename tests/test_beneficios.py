@@ -408,7 +408,7 @@ class TestIaDeVerdade(unittest.TestCase):
         guarda o pedido (e os arquivos que estavam na pasta) e devolve as respostas na ordem."""
         fila = list(respostas)
 
-        def chamar(tipo, payload, n, timeout=None, arquivos=()):
+        def chamar(tipo, payload, n, timeout=None, arquivos=(), pesquisar=False):  # 1.173.0: o pesquisar só vale pelo CorrerIA
             pasta = os.path.join(self.media, S.IA_TMP_REL)
             self.pedidos.append((tipo, payload, n, sorted(os.listdir(pasta)) if os.path.isdir(pasta) else []))
             r = fila.pop(0)

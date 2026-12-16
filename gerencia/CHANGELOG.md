@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.173.0
+
+- **Para pesquisar na internet** (Mais › Configurações › Integrações › IA): o Claude e o Gemini pelo CorrerIA também pesquisam na internet. Precisa do CorrerIA 1.138.0.
+- **Uso da IA**: a nota do custo diz o mês dos preços que o CorrerIA usou, como «com os preços de novembro de 2026». Precisa do CorrerIA 1.141.0.
+
 ## 1.172.0
 
 - **Gráficos › Ordem dos cartões**, como no ResolvIA: o botão fica no fim da aba **Gráficos**. Segure a alça de um cartão e arraste para mudar a ordem. Com a chave **Mostrar** desligada, o cartão sai dos Gráficos e fica apagado na lista.

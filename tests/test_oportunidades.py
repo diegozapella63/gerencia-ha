@@ -551,13 +551,14 @@ class TestBuscaNoServidor(ComServidor):
         d = self.salvar(ia_pesquisa="ai_task.busca")
         pedidos = []
 
-        def chamar(tipo, payload, _):
-            pedidos.append((tipo, payload))
+        def chamar(tipo, payload, _, pesquisar=False):
+            pedidos.append((tipo, payload, pesquisar))
             return {"service_response": {"data": json.dumps({"ofertas": []})}}
         with mock.patch.object(S, "ia_chamar", side_effect=chamar), mock.patch.object(S, "ia_disponivel", return_value=True):
             self.assertEqual(S.buscar_ofertas(d, ["Banco Azul"])["status"], "sem_ofertas")
         self.assertEqual(pedidos[0][0], "ofertas")
         self.assertEqual(pedidos[0][1]["entity_id"], "ai_task.busca")
+        self.assertFalse(pedidos[0][2], "1.173.0: pelo Home Assistant, sem o pesquisar do CorrerIA")
         self.assertIn("Banco Azul", pedidos[0][1]["instructions"])
         with mock.patch.object(S, "ia_chamar", return_value={}), mock.patch.object(S, "ia_disponivel", return_value=True):
             self.assertEqual(S.buscar_ofertas(d, ["Banco Azul"])["status"], "erro_ia")

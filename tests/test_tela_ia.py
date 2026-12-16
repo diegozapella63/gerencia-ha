@@ -1375,9 +1375,9 @@ class TestCardsDaIAEmMais(TelaIA):
         self.assertIn("Google AI Studio", self.texto("#uso-ia .uso-nota"))
 
     def test_claude_e_gemini_pelo_correria_nas_caixas_e_no_uso(self):
-        """1.169.0: com o CorrerIA ligado, o Claude e o Gemini de lá nas caixas de conversar e de fotos (não na de pesquisar:
-        pelo CorrerIA, a IA não busca na web); a escolhida que saiu fica só com o nome, e o motivo no cartão; no Uso
-        da IA, «Claude pelo CorrerIA», o custo e onde ver o consumo."""
+        """1.169.0: com o CorrerIA ligado, o Claude e o Gemini de lá nas caixas de conversar e de fotos (não na de pesquisar
+        com o CorrerIA antigo, que não busca na web: 1.173.0); a escolhida que saiu fica só com o nome, e o motivo no cartão;
+        no Uso da IA, «Claude pelo CorrerIA», o custo e onde ver o consumo."""
         self.abrir(base(bancos=BANCOS, ajustes={"correria": True}))
         self.integracoes()
         ias = ("[{ id: 'ai_task.ia_azul', nome: 'IA Azul', imagens: true }, { id: 'correria.claude', nome: 'Claude (pelo CorrerIA)', imagens: true, central: true },"
@@ -1386,6 +1386,7 @@ class TestCardsDaIAEmMais(TelaIA):
         self.assertEqual(self.textos("#ia-ent option"), ["Padrão do Home Assistant", "IA Azul", "Claude (pelo CorrerIA)", "Gemini (pelo CorrerIA)"])
         self.assertEqual(self.textos("#ia-fotos option"), ["Igual à de conversar", "IA Azul", "Claude (pelo CorrerIA)", "Gemini (pelo CorrerIA)"])
         self.assertEqual(self.textos("#ia-pesquisa option"), ["Igual à de conversar", "IA Azul"])
+        self.assertEqual(self.texto("#ia .nota"), "Para pesquisar, a IA precisa da busca na web ligada no Home Assistant.")
         self.pg.select_option("#ia-ent", "correria.claude")
         self.esperar()
         self.assertEqual(self.dados()["ajustes"]["ia_entidade"], "correria.claude")
@@ -1427,6 +1428,35 @@ class TestCardsDaIAEmMais(TelaIA):
         self.assertEqual(self.textos("#uso-ia .uso-nota"), ["Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.", "Gemini: veja o consumo e o limite no Google AI Studio, em Dashboard › Usage. O saldo fica em Billing."], "a de pesquisar pelo Home Assistant: o Gemini de antes conta")
         self.js("(T.S.d.ajustes.ia_pesquisa = '', T.S.d.ajustes.ia_entidade = 'ai_task.google_ai_task', T.render(), true)")
         self.assertEqual(len(self.textos("#uso-ia .uso-nota")), 2, "com uma do Home Assistant também, a nota dela")
+        self.assertFalse(self.js("document.documentElement.scrollWidth > innerWidth"), "nada sai da tela")
+
+    def test_1_173_0_pesquisar_na_internet_pelo_correria(self):
+        """1.173.0 (o dono: «no inventaria não deveria aparecer no para pesquisar na internet o Claude pelo Correria?»; «Sim,
+        Claude ou Gemini»): com o CorrerIA que pesquisa (o pesquisar das entidades, do central.json), o Claude e o Gemini
+        de lá também na caixa Para pesquisar na internet, com o mesmo nome das outras caixas; sem ele, fora, e a escolhida
+        que saiu fica só com o nome."""
+        self.abrir(base(bancos=BANCOS, ajustes={"correria": True}))
+        self.integracoes()
+        ias = lambda p: ("[{ id: 'ai_task.ia_azul', nome: 'IA Azul', imagens: true },"
+                         f" {{ id: 'correria.claude', nome: 'Claude pelo CorrerIA', imagens: true, central: true{p} }},"
+                         f" {{ id: 'correria.gemini', nome: 'Gemini pelo CorrerIA', imagens: true, central: true{p} }}]")
+        self.js(f"(T.S.ia = {{ pronta: true, selecionada: '', entidades: {ias(', pesquisar: true')} }}, T.render(), true)")
+        todas = ["IA Azul", "Claude pelo CorrerIA", "Gemini pelo CorrerIA"]
+        self.assertEqual(self.textos("#ia-pesquisa option"), ["Igual à de conversar"] + todas)
+        self.assertEqual(self.textos("#ia-ent option")[1:], todas, "o mesmo nome nas três caixas")
+        self.assertEqual(self.textos("#ia-fotos option")[1:], todas)
+        self.assertEqual(self.texto("#ia .nota"), "Para pesquisar, as IAs do Home Assistant precisam da busca na web ligada lá.")
+        self.pg.select_option("#ia-pesquisa", "correria.gemini")
+        self.esperar()
+        self.assertEqual((self.dados()["ajustes"]["ia_pesquisa"], self.aviso()), ("correria.gemini", "IA para pesquisar na internet escolhida"))
+        # o CorrerIA antigo (sem o pesquisar): os dois fora da caixa de pesquisar e a escolhida só com o nome (o motivo no alto
+        # do cartão vem do ia_status: no test_central_ia)
+        msg = "O Gemini pelo CorrerIA não está mais disponível. Ligue em Mais › Configurações › Integrações › CorrerIA e confira as Chaves para os apps no CorrerIA."
+        self.js(f"(T.S.ia = {{ pronta: false, motivo: a, selecionada: '', entidades: {ias('')} }}, T.render(), true)", msg)
+        self.assertEqual(self.textos("#ia-pesquisa option"), ["Igual à de conversar", "IA Azul", "Gemini pelo CorrerIA"])
+        self.assertEqual(self.js("document.querySelector('#ia-pesquisa').value"), "correria.gemini", "nunca outra no lugar")
+        self.assertEqual(self.textos("#ia-ent option")[1:], todas, "nas outras caixas, como antes")
+        self.assertEqual(self.texto("#ia .nota"), "Para pesquisar, a IA precisa da busca na web ligada no Home Assistant.")
         self.assertFalse(self.js("document.documentElement.scrollWidth > innerWidth"), "nada sai da tela")
 
     def test_ligar_o_correria_le_a_ia_de_novo(self):
@@ -1474,6 +1504,14 @@ class TestCardsDaIAEmMais(TelaIA):
                   cs('#uso-ia .uso-tile.din .v').fontSize, cs('#uso-ia .uso-tile.din .v').whiteSpace, cs('#uso-ia .uso-ult').marginTop,
                   getComputedStyle(q('#uso-ia .uso-custo li')).display, getComputedStyle(q('#uso-ia .uso-custo li')).paddingTop]; })()""")
         self.assertEqual(vaos, ["16px", "8px", "600", True, 16, "20px", "nowrap", "10px", "grid", "8px"])
+        # 1.173.0 (o dono: «Pode colocar o mês»): a nota do custo com o mês da tabela de preços do CorrerIA; sem ele (ou um
+        # que não é mês), a de antes
+        self.assertEqual(self.texto("#uso-ia .custo-nota"), "A lista é deste mês. O CorrerIA estima o custo.")
+        for ruim in ("2026-13", "novembro", 202611, "2026-1"):
+            self.js("(T.S.uso.month.precos_de = a, T.render(), true)", ruim)
+            self.assertEqual(self.texto("#uso-ia .custo-nota"), "A lista é deste mês. O CorrerIA estima o custo.", ruim)
+        self.js("(T.S.uso.month.precos_de = '2026-11', T.render(), true)")
+        self.assertEqual(self.texto("#uso-ia .custo-nota"), "A lista é deste mês. O CorrerIA estima o custo com os preços de novembro de 2026.")
         self.pg.set_viewport_size({"width": 390, "height": 1400})
         try:
             self.pg.locator("#uso-ia").screenshot(path=os.path.join(os.environ.get("GERENCIA_SHOTS") or tempfile.gettempdir(), "uso-ia-390.png"))

@@ -134,7 +134,7 @@ class TestIaDeVerdade(unittest.TestCase):
     def ia(self, *respostas):
         fila = list(respostas)
 
-        def chamar(tipo, payload, n, timeout=None, arquivos=()):  # o _ia_pedir: o ia_chamar de verdade põe os anexos
+        def chamar(tipo, payload, n, timeout=None, arquivos=(), pesquisar=False):  # o _ia_pedir: o ia_chamar de verdade põe os anexos
             self.pedidos.append((tipo, payload, n))
             r = fila.pop(0)
             if isinstance(r, Exception):

@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.172.0';
+const VERSAO = '1.173.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -5901,11 +5901,14 @@ function cardIA() {
   else st = ['erro', esc(s.motivo || 'A IA não está pronta.')];
   const ents = (s && s.entidades) || [];
   // 1.76.0: a IA de cada uso, como nos outros apps (a de fotos e a de pesquisar vazias são a de conversar)
-  // 1.169.0: com o CorrerIA ligado, o Claude e o Gemini de lá também (não na de pesquisar: pelo CorrerIA, a IA não busca na
-  // web); a escolhida que saiu fica na caixa e a IA fica sem uso até escolher outra
+  // 1.169.0: com o CorrerIA ligado, o Claude e o Gemini de lá também; a escolhida que saiu fica na caixa e a IA fica sem
+  // uso até escolher outra
   // 1.170.1: na caixa, só o nome da que saiu (o «(não encontrada)» cortava o nome a 390 px); o porquê fica no alto do cartão
-  const aj = S.d.ajustes, opIA = (k, primeira, soImagem, semCentral) => {
-    const lista = semCentral ? ents.filter(e => !e.central) : ents, sel = aj[k] || '';
+  // 1.173.0 (o dono: «no inventaria não deveria aparecer no para pesquisar na internet o Claude pelo Correria?»; «Sim, Claude
+  // ou Gemini»): na de pesquisar, o Claude e o Gemini de lá só com o CorrerIA que pesquisa (o pesquisar das entidades, do
+  // central.json); com o CorrerIA antigo, que não busca na web, ficam fora dela
+  const aj = S.d.ajustes, opIA = (k, primeira, soImagem, pesquisa) => {
+    const lista = pesquisa ? ents.filter(e => !e.central || e.pesquisar) : ents, sel = aj[k] || '';
     return `<option value="">${primeira}</option>${lista.map(e => `<option value="${esc(e.id)}"${e.id === sel ? ' selected' : ''}${soImagem && !e.imagens ? ' disabled' : ''}>${esc(e.nome)}${soImagem && !e.imagens ? ' (só texto)' : ''}</option>`).join('')}`
       + (sel && !lista.some(e => e.id === sel) ? `<option value="${esc(sel)}" selected>${esc(nomeIA(sel))}</option>` : '');
   };
@@ -5920,7 +5923,7 @@ function cardIA() {
     <div class="campo"><label class="lbl" for="ia-ent">${ic('chat', 'ic-s')}Para conversar</label><select id="ia-ent" class="inp" data-ajuste-sel="ia_entidade" aria-label="IA para conversar">${opIA('ia_entidade', 'Padrão do Home Assistant')}</select></div>
     <div class="campo"><label class="lbl" for="ia-fotos">${ic('camera', 'ic-s')}Para ler fotos e PDFs</label><select id="ia-fotos" class="inp" data-ajuste-sel="ia_fotos" aria-label="IA para ler fotos e PDFs">${opIA('ia_fotos', 'Igual à de conversar', true)}</select></div>
     <div class="campo"><label class="lbl" for="ia-pesquisa">${ic('search', 'ic-s')}Para pesquisar na internet</label><select id="ia-pesquisa" class="inp" data-ajuste-sel="ia_pesquisa" aria-label="IA para pesquisar na internet">${opIA('ia_pesquisa', 'Igual à de conversar', false, true)}</select></div>
-    <p class="nota" style="margin:12px 0 0">Para pesquisar, a IA precisa da busca na web ligada no Home Assistant.</p>`)
+    <p class="nota" style="margin:12px 0 0">${ents.some(e => e.central && e.pesquisar) ? 'Para pesquisar, as IAs do Home Assistant precisam da busca na web ligada lá.' : 'Para pesquisar, a IA precisa da busca na web ligada no Home Assistant.'}</p>`)
     // 1.112.0 (o dono: "Botões devem ter a mesma largura"): o Verificar de novo fora do quadro recuado, como os outros botões
     + `<button class="btn out" data-a="ia-verificar" style="margin-top:12px">${ic('refresh')}Verificar de novo</button></section>`;
 }
@@ -8399,6 +8402,8 @@ function provedoresIA(u) {
 // 1.171.0 (o dono: "organizar isso aqui, olha a zona"): o custo dos pedidos pelo CorrerIA em três quadros, como os de cima,
 // e a lista do mês por tipo, como o custoUso do CorrerIA; sem custo, nada
 const usdCurto = n => n > 0 && n < 0.01 ? 'menos de US$ 0,01' : 'US$ ' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
+// 1.173.0 (o dono: «Pode colocar o mês»): «com os preços de novembro de 2026», o mês da tabela de preços do CorrerIA
+const precosDe = p => /^\d{4}-(0[1-9]|1[0-2])$/.test(p || '') ? ` com os preços de ${nomeMes(p)}` : '';
 function custoUso(u) {
   const v = [u.today, u.week, u.month].map(t => (t && t.custo_usd) || 0);
   if (!v.some(n => n > 0)) return '';
@@ -8407,7 +8412,7 @@ function custoUso(u) {
   return `<div class="uso-sec">${ic('wallet', 'ic-s')}Custo pelo CorrerIA</div>
     <div class="uso-tiles">${quadro('Hoje', v[0])}${quadro('7 dias', v[1])}${quadro('Este mês', v[2])}</div>
     ${tipos.length ? `<ul class="uso-custo" aria-label="Custo neste mês">${tipos.map(([k, t]) => `<li><b>${esc(USO_TIPO[k] || k)}</b><span class="v">${usdCurto(t.usd)}</span><span class="t">${milTokens(t.tokens)} tokens</span></li>`).join('')}</ul>
-    <p class="nota uso-nota custo-nota">A lista é deste mês. O CorrerIA estima o custo.</p>` : ''}`;
+    <p class="nota uso-nota custo-nota">A lista é deste mês. O CorrerIA estima o custo${precosDe(u.month && u.month.precos_de)}.</p>` : ''}`;
 }
 function cardUsoIA() {
   const u = S.uso;

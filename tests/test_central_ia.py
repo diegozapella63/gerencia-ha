@@ -1,6 +1,7 @@
 """1.169.0: o Claude e o Gemini do CorrerIA nas caixas de seleção das IAs (central_ia.py e o caminho único do server.py),
 contra um CorrerIA de mentira (sem rede): o central.json, as opções com e sem ele e sem a opção CorrerIA, o corpo e os
-cabeçalhos, o url e depois o ip_url, cada erro, os anexos (fotos, PDFs, o PDF do e-mail) e o Uso da IA. Dados inventados."""
+cabeçalhos, o url e depois o ip_url, cada erro, os anexos (fotos, PDFs, o PDF do e-mail) e o Uso da IA. 1.173.0: o
+pesquisar (a IA de pesquisar na internet pelo CorrerIA) e o mês da tabela de preços. Dados inventados."""
 import base64
 import json
 import os
@@ -115,6 +116,11 @@ class TestModulo(unittest.TestCase):
                                                                           {"id": "ai_task.outra"}, "x", {"id": "correria.claude", "nome": " ", "modelo": 3}]}, f)
         self.assertEqual(C.ler(self.arq)["ia"], [{"id": "correria.gemini", "nome": "Gemini lá", "modelo": ""},
                                                  {"id": "correria.claude", "nome": "Claude pelo CorrerIA", "modelo": ""}])
+        # 1.173.0: o pesquisar só quando o central.json diz true (o CorrerIA antigo: nenhum, como antes)
+        self.assertNotIn("pesquisar", C.ler(self.arq))
+        for p, esperado in ((True, {"pesquisar": True}), ("sim", {}), (1, {}), (False, {})):
+            central(self.arq, "http://x:1", gerar={"rota": "/g", "pesquisar": p})
+            self.assertEqual({k: v for k, v in C.ler(self.arq).items() if k == "pesquisar"}, esperado, p)
         for c in ({"url": "http://x:1", "ia": [{"id": "correria.claude"}]}, {"url": "ftp://x", "gerar": {"rota": "/g"}, "ia": [{"id": "correria.claude"}]},
                   {"url": "http://x:1", "gerar": {"rota": "/g?x=1"}, "ia": [{"id": "correria.claude"}]}, {"url": "http://x:1", "gerar": {"rota": "/g"}, "ia": {}}):
             with open(self.arq, "w") as f:
@@ -127,6 +133,9 @@ class TestModulo(unittest.TestCase):
         self.assertEqual(C.opcoes(self.arq), [], "sem o arquivo")
         central(self.arq, self.cr.url, ia=("correria.gemini",))
         self.assertEqual(C.opcoes(self.arq), [{"id": "correria.gemini", "nome": "Gemini (pelo CorrerIA)", "imagens": True, "central": True, "modelo": "modelo-gemini"}])
+        # 1.173.0: com o CorrerIA que pesquisa, cada uma diz pesquisar (a caixa de pesquisar do app também as mostra)
+        central(self.arq, self.cr.url, gerar={"rota": "/api/central/gerar", "pesquisar": True})
+        self.assertEqual([(x["id"], x.get("pesquisar")) for x in C.opcoes(self.arq)], [("correria.claude", True), ("correria.gemini", True)])
         self.assertTrue(C.eh_central("correria.claude"))
         self.assertFalse(C.eh_central("ai_task.claude") or C.eh_central(None) or C.eh_central(["correria.claude"]))
 
@@ -149,6 +158,33 @@ class TestModulo(unittest.TestCase):
         # a resposta sem ia, modelo e uso: os de reserva
         self.cr.responder = lambda c: (200, {"data": "texto", "uso": {"entrada": "x", "saida": -3, "custo_usd": "0.5"}}, {})
         self.assertEqual(self.gerar(), {"data": "texto", "ia": "correria.claude", "modelo": "", "uso": {"entrada": 0, "saida": 0, "custo_usd": 0.5}})
+
+    def test_1_173_0_o_mes_da_tabela_de_precos(self):
+        # o central_ia.py do OdisseIA 0.60.2: o precos_de do CorrerIA 1.141.0 passa quando é um mês
+        central(self.arq, self.cr.url)
+        for pd, esperado in (("2026-11", {"precos_de": "2026-11"}), ("2026-13", {}), ("novembro", {}), (202611, {}), (None, {})):
+            self.cr.responder = lambda c, pd=pd: (200, {"data": "texto", "uso": {"custo_usd": 0.5, "precos_de": pd}}, {})
+            self.assertEqual(self.gerar()["uso"], dict({"entrada": 0, "saida": 0, "custo_usd": 0.5}, **esperado), pd)
+
+    def test_1_173_0_pesquisar(self):
+        """1.173.0 (o dono: «Sim, Claude ou Gemini»): o pedido de pesquisar leva "pesquisar": true e nenhum anexo (com eles, a
+        central devolve 400); sem o pesquisar no central.json (o CorrerIA antigo), é a escolhida que saiu: nada vai."""
+        central(self.arq, self.cr.url, gerar={"rota": "/api/central/gerar", "pesquisar": True})
+        estrutura = {"preco": {"selector": {"number": {}}}}
+        r = C.gerar(self.arq, "correria.gemini", "chave-de-teste-1234", "gerencia", {"task_name": "GerencIA: preço", "instructions": "Busque.", "structure": estrutura},
+                    [(JPG, "image/jpeg")], timeout=5, log=self.logs.append, pesquisar=True)
+        self.assertEqual(r["data"], LIDO)
+        self.assertEqual(self.cr.pedidos[-1][2], {"ia": "correria.gemini", "task_name": "GerencIA: preço", "instructions": "Busque.", "structure": estrutura, "pesquisar": True})
+        self.gerar(arquivos=[(JPG, "image/jpeg")])
+        self.assertEqual(("pesquisar" in self.cr.pedidos[-1][2], len(self.cr.pedidos[-1][2]["anexos"])), (False, 1), "sem pesquisar: como antes")
+        central(self.arq, self.cr.url)
+        n = len(self.cr.pedidos)
+        with self.assertRaises(C.Erro) as e:
+            C.gerar(self.arq, "correria.claude", "k", "gerencia", {"instructions": "Busque."}, pesquisar=True)
+        self.assertEqual((e.exception.codigo, str(e.exception)), ("gone", C.saiu("correria.claude")))
+        self.assertEqual(len(self.cr.pedidos), n, "nada foi pedido")
+        self.gerar()
+        self.assertNotIn("pesquisar", self.cr.pedidos[-1][2], "o CorrerIA antigo, sem pesquisar: como antes")
 
     def test_os_anexos_em_base64(self):
         central(self.arq, self.cr.url)
@@ -308,6 +344,89 @@ class TestNoServidor(ComCorreria):
         # a do Home Assistant que saiu: o texto de antes
         self.ajustar(correria=True, ia_fotos="ai_task.que_saiu")
         self.assertEqual(S.ia_status(S.ler())["motivo"], "A IA escolhida não está mais no Home Assistant.")
+
+    def test_1_173_0_a_caixa_de_pesquisar_so_com_o_correria_que_pesquisa(self):
+        """1.173.0 (o dono: «no inventaria não deveria aparecer no para pesquisar na internet o Claude pelo Correria?»):
+        as entidades dizem pesquisar só com o gerar.pesquisar do central.json; a escolhida para pesquisar pelo CorrerIA,
+        sem ele, é a escolhida que saiu."""
+        pesq = lambda: [(e["id"], e.get("pesquisar")) for e in S.ia_status(S.ler())["entidades"]]
+        self.assertEqual(pesq(), [("ai_task.ia_da_casa", None), ("correria.claude", None), ("correria.gemini", None)], "o CorrerIA antigo")
+        central(self.arq, self.cr.url, gerar={"rota": "/api/central/gerar", "pesquisar": True})
+        self.assertEqual(pesq(), [("ai_task.ia_da_casa", None), ("correria.claude", True), ("correria.gemini", True)])
+        self.ajustar(correria=True, ia_pesquisa="correria.gemini")
+        st = S.ia_status(S.ler())
+        self.assertEqual((st["pronta"], st["motivo"]), (True, None))
+        central(self.arq, self.cr.url)  # o CorrerIA voltou a ser o antigo
+        st = S.ia_status(S.ler())
+        self.assertEqual((st["pronta"], st["motivo"], "sem_ia" in st), (False, C.saiu("correria.gemini"), False))
+        self.ajustar(correria=True, ia_entidade="correria.gemini")
+        self.assertTrue(S.ia_status(S.ler())["pronta"], "para conversar, o mesmo Gemini continua valendo")
+        self.ajustar(correria=True, ia_pesquisa="ai_task.ia_da_casa")
+        self.assertTrue(S.ia_status(S.ler())["pronta"], "a do Home Assistant, como antes")
+
+    def test_1_173_0_a_pesquisa_pelo_correria(self):
+        """1.173.0: o pedido de pesquisar pelo CorrerIA leva "pesquisar": true e nenhum anexo; a vazia é a de conversar, que
+        pelo CorrerIA pesquisa só quando o CorrerIA pesquisa; com o antigo, a escolhida para pesquisar saiu e nada vai."""
+        central(self.arq, self.cr.url, gerar={"rota": "/api/central/gerar", "pesquisar": True})
+        self.ajustar(correria=True, ia_entidade="ai_task.ia_da_casa", ia_pesquisa="correria.claude")
+        S.ia_tarefa(S.ler(), "beneficios", "GerencIA: ler benefícios", "Pesquise.", [(JPG, "image/jpeg")], uso="pesquisa")
+        corpo = self.cr.pedidos[-1][2]
+        self.assertEqual((corpo["ia"], corpo.get("pesquisar"), "anexos" in corpo), ("correria.claude", True, False))
+        # o preço do kWh (uma das buscas na web), pela de pesquisar
+        self.cr.responder = lambda c: (200, {"data": {"preco_kwh": 0.98, "fonte": "https://exemplo.invalid/t"}, "uso": USO}, {})
+        with mock.patch.object(S, "_energia_gravar", lambda c: None):
+            S.energia_buscar_preco("Campinas, SP")
+        self.assertEqual((self.cr.pedidos[-1][2]["task_name"], self.cr.pedidos[-1][2].get("pesquisar")), ("GerencIA: preço do kWh", True))
+        self.assertEqual(self.pedidos_ha(), [], "nada pelo Home Assistant")
+        # a de conversar e sem ler fotos: sem o pesquisar
+        self.cr.responder = lambda c: (200, {"data": {"resposta": "ok"}, "uso": USO}, {})
+        self.ajustar(correria=True, ia_entidade="correria.gemini")
+        S.ia_tarefa(S.ler(), "chat", "GerencIA: conversa", "Oi")
+        self.assertNotIn("pesquisar", self.cr.pedidos[-1][2])
+        # a de pesquisar vazia é a de conversar: pelo CorrerIA que pesquisa, com o pesquisar
+        p = {}
+        self.assertEqual((S.ia_pesquisar(S.ler(), p), p), (True, {"entity_id": "correria.gemini"}))
+        S.ia_tarefa(S.ler(), "beneficios", "GerencIA: explicar benefício", "Pesquise.", uso="pesquisa")
+        self.assertEqual((self.cr.pedidos[-1][2]["ia"], self.cr.pedidos[-1][2].get("pesquisar")), ("correria.gemini", True))
+        # o CorrerIA antigo: a de conversar pesquisa como antes (sem o pesquisar); a escolhida para pesquisar saiu
+        central(self.arq, self.cr.url)
+        self.assertIs(S.ia_pesquisar(S.ler(), {}), False)
+        S.ia_tarefa(S.ler(), "beneficios", "GerencIA: explicar benefício", "Pesquise.", uso="pesquisa")
+        self.assertNotIn("pesquisar", self.cr.pedidos[-1][2])
+        self.ajustar(correria=True, ia_pesquisa="correria.claude")
+        n = len(self.cr.pedidos)
+        with self.assertRaises(S.ErroCentral) as e:
+            S.ia_tarefa(S.ler(), "beneficios", "GerencIA: explicar benefício", "Pesquise.", uso="pesquisa")
+        self.assertEqual((e.exception.codigo, str(e.exception)), ("gone", C.saiu("correria.claude")))
+        self.assertEqual(len(self.cr.pedidos), n, "nada foi pedido, nem outra IA no lugar")
+        # pelo Home Assistant, nada muda
+        self.ajustar(correria=True, ia_pesquisa="ai_task.ia_da_casa")
+        p = {}
+        self.assertEqual((S.ia_pesquisar(S.ler(), p), p), (False, {"entity_id": "ai_task.ia_da_casa"}))
+
+    def test_1_173_0_o_mes_da_tabela_de_precos_no_uso(self):
+        """1.173.0 (o dono: «Pode colocar o mês»): o registrar_uso guarda o precos_de no dia; o resumo_uso põe o do último dia
+        deste mês que trouxe um em month.precos_de; o de outro mês fica fora; sem nenhum, nada."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            arq_uso = os.path.join(d, "uso_ia.json")
+            dia = {"v": "2026-11-02"}
+            with mock.patch.object(S, "USO_ARQ", arq_uso), mock.patch.object(S, "publicar_uso_sensor", lambda: None), \
+                    mock.patch.object(S, "uso_dia", lambda ts=None: dia["v"]):
+                S.registrar_uso("ler", "correria.claude", 0, 0, 0, 1.0, "ok", uso=dict(USO))
+                self.assertNotIn("precos_de", S.resumo_uso()["month"], "sem ele, nada")
+                S.registrar_uso("ler", "correria.claude", 0, 0, 0, 1.0, "ok", uso=dict(USO, precos_de="2026-10"))
+                with open(arq_uso, encoding="utf-8") as f:
+                    self.assertEqual(json.load(f)["days"]["2026-11-02"]["precos_de"], "2026-10", "guardado no dia")
+                dia["v"] = "2026-11-20"
+                S.registrar_uso("chat", "correria.gemini", 0, 0, 0, 1.0, "ok", uso=dict(USO, precos_de="2026-11"))
+                dia["v"] = "2026-11-05"
+                S.registrar_uso("chat", "correria.gemini", 0, 0, 0, 1.0, "ok", uso=dict(USO))
+                S.registrar_uso("chat", "ai_task.x", 400, 40, 0, 1.0, "ok")
+                dia["v"] = "2026-11-24"
+                self.assertEqual(S.resumo_uso()["month"]["precos_de"], "2026-11", "o do último dia do mês que trouxe um")
+                dia["v"] = "2026-12-01"
+                self.assertNotIn("precos_de", S.resumo_uso()["month"], "o de novembro não vale em dezembro")
 
     def test_texto_pelo_claude(self):
         self.ajustar(correria=True, ia_entidade="correria.claude")
