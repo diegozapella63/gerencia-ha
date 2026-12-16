@@ -41,7 +41,7 @@ class TestLista(unittest.TestCase):
     def test_formato_do_contrato(self):
         fs = F.lista()
         nomes = [f["nome"] for f in fs]
-        self.assertEqual(nomes, ["resumo", "agora", "lancamentos", "comparar_meses", "fora_do_padrao", "previsao_mes", "indicadores", "conta_de_luz", "cambio", "projecao", "contas_a_pagar", "investimentos", "cadastros", "bancos_do_brasil", "faturas_do_email", "beneficios", "metas", "gastos_mes", "assinaturas", "oportunidades", "dicas", "ler_arquivo", "identificar_beneficios", "horas", "conferir_agora", "procurar_beneficios", "beneficios_sozinho", "fazer_backup", "lancar",
+        self.assertEqual(nomes, ["resumo", "agora", "lancamentos", "comparar_meses", "fora_do_padrao", "previsao_mes", "indicadores", "cotas", "conta_de_luz", "cambio", "projecao", "contas_a_pagar", "investimentos", "cadastros", "bancos_do_brasil", "faturas_do_email", "beneficios", "metas", "gastos_mes", "assinaturas", "oportunidades", "dicas", "ler_arquivo", "identificar_beneficios", "horas", "conferir_agora", "procurar_beneficios", "beneficios_sozinho", "fazer_backup", "lancar",
                                  "editar_lancamento", "alterar_lancamentos", "apagar_lancamento", "marcar_pago", "atualizar_investimento",
                                  "transferir_investimento", "apagar_investimento", "novo_investimento",
                                  "ajustar_saldo", "lancar_fatura_do_email", "ignorar_fatura_do_email", "editar_fixo", "encerrar_fixo",
@@ -55,7 +55,7 @@ class TestLista(unittest.TestCase):
             self.assertIsInstance(f["apaga"], bool)
         self.assertEqual([f["nome"] for f in fs if f["apaga"]], ["apagar_lancamento", "transferir_investimento", "apagar_investimento", "encerrar_fixo", "editar_beneficio",
                                                                  "editar_meta", "editar_categoria", "regra_remetente", "apagar_horas"])
-        self.assertEqual([f["nome"] for f in fs if not f["grava"]], nomes[:24])
+        self.assertEqual([f["nome"] for f in fs if not f["grava"]], nomes[:25])
         json.dumps(fs)  # vai como JSON
 
     def test_desconhecida(self):

@@ -121,6 +121,9 @@ FERRAMENTAS = [
                   "combustível mês a mês (12 meses, e de quais categorias vêm); o saldo em caixa previsto dos próximos 14 dias. "
                   "Com graficos: true, também os números de cada gráfico da tela Gráficos, para escrever a análise.",
      "entrada": _obj({"graficos": {"type": "boolean", "description": "true: junta os números de cada gráfico (para uma análise)."}})},
+    {"nome": "cotas", "titulo": "Cotas das integrações", "grava": False,
+     "descricao": "Quanto da cota gratuita das APIs configuradas no GerencIA já foi usado (brapi.dev).",
+     "entrada": _obj({})},
     {"nome": "conta_de_luz", "titulo": "Conta de luz pelo consumo", "grava": False,
      "descricao": "Quanto a conta de luz deste mês já deu até hoje e a projeção do mês inteiro, pelo medidor de energia do Home "
                   "Assistant ligado a um fixo (Mais › Configurações › Integrações › Conta de luz). Só lê.",
@@ -2933,7 +2936,7 @@ def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None, lu
         return _gastos_mes(d, a, hoje), False
     if nome == "horas":
         return _horas(d, a, hoje), False
-    if nome.endswith("_email") or nome in ("agora", "indicadores", "oportunidades", "dicas", "assinaturas","cambio", "conta_de_luz", "ler_arquivo", "identificar_beneficios", "procurar_beneficios", "conferir_agora", "fazer_backup", "dispensar_dica"):  # ficam com o server.py (as faturas do e-mail, as páginas lidas)
+    if nome.endswith("_email") or nome in ("agora", "indicadores", "cotas", "oportunidades", "dicas", "assinaturas","cambio", "conta_de_luz", "ler_arquivo", "identificar_beneficios", "procurar_beneficios", "conferir_agora", "fazer_backup", "dispensar_dica"):  # ficam com o server.py (as faturas do e-mail, as páginas lidas)
         raise LookupError(f"{nome}: só pelo servidor.")
     if nome == "regra_remetente" and a.get("acao") is None and not a.get("de"):
         return _regra_remetente(d, a, hoje), False  # só lista as regras

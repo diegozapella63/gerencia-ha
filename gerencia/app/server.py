@@ -52,7 +52,7 @@ import cambio  # noqa: E402
 import energia  # noqa: E402
 import central_ia  # noqa: E402
 
-VERSAO = "1.178.1"
+VERSAO = "1.179.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -3030,6 +3030,7 @@ def pdf_texto(raw):
 # (600; fora do gerencia.json: não vai nas exportações nem para a tela, que só vê o fim da chave). Os investimentos com código e
 # quantidade (ticker, qtd) ficam com o valor do dia: quantidade × preço, de 6 em 6 horas nos dias de semana.
 BRAPI_ARQ = os.path.join(DATA_DIR, "brapi.json")
+BRAPI_LIMITE_MES = 15000
 COTACOES_HORAS = 6
 _cotacoes_trava = threading.Lock()
 
@@ -3096,12 +3097,27 @@ def _brapi_gravar(d):
         pass
 
 
+def _brapi_cota(b):
+    mes = agora_iso()[:7]
+    c = b.get("cota") if isinstance(b.get("cota"), dict) and b["cota"].get("mes") == mes else {}
+    usadas = int(c.get("usadas") or 0)
+    return {"usadas": usadas, "limite": BRAPI_LIMITE_MES, "restam": max(0, BRAPI_LIMITE_MES - usadas)}
+
+
+def _brapi_somar(b, n):
+    mes = agora_iso()[:7]
+    c = b.get("cota") if isinstance(b.get("cota"), dict) and b["cota"].get("mes") == mes else {"mes": mes, "usadas": 0}
+    c["usadas"] = int(c.get("usadas") or 0) + int(n)
+    b["cota"] = c
+
+
 def cotacoes_estado(d=None):
-    """Para a tela: se há chave (só o fim dela), quando foi a última atualização, o erro e quantos investimentos têm código."""
+    """Para a tela: se há chave (só o fim dela), quando foi a última atualização, o erro, a cota do mês e quantos investimentos têm código."""
     b = _brapi_ler()
     tok = str(b.get("token") or "")
-    return {"tem": bool(tok), "fim": ("••••" + tok[-4:]) if len(tok) >= 8 else ("••••" if tok else ""),
-            "atualizado_em": b.get("em") or "", "erro": b.get("erro") or "", "papeis": len(cotacoes.papeis(d if d is not None else ler()))}
+    return dict({"tem": bool(tok), "fim": ("••••" + tok[-4:]) if len(tok) >= 8 else ("••••" if tok else ""),
+                 "atualizado_em": b.get("em") or "", "erro": b.get("erro") or "", "papeis": len(cotacoes.papeis(d if d is not None else ler()))},
+                **({"cota": _brapi_cota(b)} if tok else {}))
 
 
 def atualizar_cotacoes():
@@ -3113,10 +3129,11 @@ def atualizar_cotacoes():
             raise ValueError("Ponha a chave da brapi primeiro.")
         with TRAVA:
             d = ler()
-        precos, erros = {}, []
+        precos, erros, feitas = {}, [], 0
         for t in dict.fromkeys(t for _, t, _ in cotacoes.papeis(d)):
             try:
                 precos[t] = cotacoes.cotacao(t, tok)
+                feitas += 1
             except cotacoes.Erro as e:
                 erros.append(str(e))
                 log("Cotações:", e)
@@ -3128,6 +3145,8 @@ def atualizar_cotacoes():
                 if cotacoes.aplicar(d, precos, date.today().isoformat()):
                     d["rev"] = d["rev"] + 1  # a tela aberta vê o valor novo pelo /api/rev
                     salvar(d, versao=False)
+        if feitas:
+            _brapi_somar(b, feitas)
         b.update(em=agora_iso(), erro=erros[0] if erros else "")
         _brapi_gravar(b)
         return cotacoes_estado(d)
@@ -3152,7 +3171,9 @@ def cotacoes_mudar(c):
     except cotacoes.Erro as e:
         if e.fatal:
             raise ValueError(str(e) + " A chave não foi guardada.") from None
-    _brapi_gravar({"token": tok})
+    b_novo = {"token": tok}
+    _brapi_somar(b_novo, 1)
+    _brapi_gravar(b_novo)
     return atualizar_cotacoes() if cotacoes.papeis(d) else cotacoes_estado(d)
 
 
@@ -5701,6 +5722,13 @@ def usar_ferramenta(corpo):
         if a.get("graficos") is True:
             CORRERIA_USO["ultimo"] = {"app": cliente, "em": agora_iso(), "nome": nome}
         return {"texto": json.dumps(graficos.indicadores(d, hoje, uso_ler(), a.get("graficos") is True), ensure_ascii=False, separators=(",", ":"))}
+    if nome == "cotas":
+        apis = []
+        est = cotacoes_estado()
+        if est.get("tem_token"):
+            c = est.get("cota") or _brapi_cota()
+            apis.append({"nome": "brapi.dev", "periodo": "mes", "usadas": c["usadas"], "limite": c["limite"], "restam": c["restam"], "real": False})
+        return {"texto": json.dumps({"app": "GerencIA", "apis": apis}, ensure_ascii=False, separators=(",", ":"))}
     if nome == "oportunidades":
         d = ler()
         if not oport_on(d):

@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.179.0
+
+- **Cotações (brapi.dev)**: o cartão em **Configurações › Integrações** mostra quantas consultas da cota mensal (15.000 consultas/mês) já foram usadas neste mês.
+- **CorrerIA**: nova ferramenta `cotas` para consultar pelo chat o uso da cota da brapi.dev.
+
 ## 1.178.1
 
 - **Editar benefício**: sem usos no período, o campo **Usos deste período** mostra só o «· 0 de N», sem a frase «Nenhum uso ainda.».
