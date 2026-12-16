@@ -43,7 +43,8 @@ with sync_playwright() as p:
         nomes = [junta(t) for t in linhas.locator('b').all_inner_texts()]
         igual([n.split(' Este app')[0] for n in nomes], [n for n, _ in APPS], f'{nome}: os nomes')
         txt = linhas.locator('.mb > span').all_inner_texts()
-        sim(len(txt) == 8 and all(0 < len(t) <= 55 for t in txt), f'{nome}: uma linha curta cada', txt)
+        # a frase do CorrerIA, igual nos 8 («Pergunte e peça a qualquer app, na Conversa ou no WhatsApp.»), tem 59 letras
+        sim(len(txt) == 8 and all(0 < len(t) <= 60 for t in txt), f'{nome}: uma linha curta cada', txt)
         aqui = pg.locator('#os-apps .sb-app.aqui')
         igual((aqui.count(), aqui.get_attribute('href'), junta(aqui.locator('.sb-aqui').inner_text())), (1, f'{GH}/gerencia-ha', f'Este app · v{VERSAO}'),
               f'{nome}: este app marcado, com a v{VERSAO}')

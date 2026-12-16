@@ -1751,7 +1751,7 @@ input[readonly] { opacity: .8; }
 .link.ben-site { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; }
 .btn.ben-explicar { margin-top: 4px; }
 /* 1.138.0: o resumo dos Usos deste período fica também com o campo aberto, sem entrar no nome do campo */
-.dobra-c > .lbl > .fl-val.fl-fixo { display: inline; margin-left: 6px; color: var(--muted); font-weight: 400; }
+.dobra-c > .lbl > .fl-val.fl-fixo, [data-sem-dobra] > .lbl > .fl-val.fl-fixo { display: inline; margin-left: 6px; color: var(--muted); font-weight: 400; }
 .ben-barra { display: block; height: 5px; border-radius: 3px; background: var(--card-2); margin-top: 7px; overflow: hidden; }
 .ben-barra i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
 .ben-v { flex: none; display: flex; flex-direction: column; align-items: flex-end; }

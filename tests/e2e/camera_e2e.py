@@ -59,7 +59,10 @@ with sync_playwright() as p:
     # dentro do Ler com IA (cabeçalho): Digitalizar com IA
     pg.click('.folha-cab [data-a="fechar"]'); pg.wait_for_timeout(500)
     igual((titulo(), pg.evaluate('history.state && history.state.g')), ('(nenhuma)', None), 'X na Nova despesa fecha tudo')
-    pg.evaluate("document.querySelector('[data-a=ia]').click()"); pg.wait_for_timeout(400)
+    # 1.177.0 (o dono: "tirar esse botão ler com ia no gerencia, ele já aparece no adicionar"): pelo Adicionar do Início
+    pg.click('#nav [data-v="inicio"]'); pg.wait_for_timeout(300)
+    pg.click('#nav [data-a="novo"]'); pg.wait_for_timeout(400)
+    pg.click('.escolhas .op[data-a="ia"]'); pg.wait_for_timeout(400)
     igual(titulo(), 'Ler com IA', 'Ler com IA')
     igual([x.strip() for x in pg.locator('.ia-arq .btn').all_inner_texts()], ['Fatura, print, foto ou PDF', 'Digitalizar com IA', 'Falar'], 'botões do Ler com IA')
     pg.click('[data-a="ia-cam"]'); pg.wait_for_timeout(1500)

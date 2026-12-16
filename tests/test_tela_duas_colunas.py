@@ -39,7 +39,8 @@ class TestDuasColunas1174(Tela):
         # fechado, só o título; o do lado não muda de lugar
         self.clicar('#inv-carteira .inv-grupo:first-child > .cx-grupo-h')
         g2 = self.caixas("#inv-carteira .inv-grupo")
-        self.assertEqual(g2[1][:2], g[1][:2])
+        # medido em relação ao primeiro: fechado, a página fica mais curta e a rolagem sobe junto
+        self.assertEqual((g2[1][0], g2[1][1] - g2[0][1]), (g[1][0], g[1][1] - g[0][1]), "o do lado, na mesma linha do primeiro")
         self.clicar('#inv-carteira .inv-grupo:first-child > .cx-grupo-h')
         # um grupo só (Nenhum): na largura toda, os investimentos em duas colunas, como antes
         self.clicar('#app [data-a="inv-agrupar"][data-v="nenhum"]')

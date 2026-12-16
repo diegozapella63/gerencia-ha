@@ -198,6 +198,11 @@ class TestCadastro(TelaBen):
         self.assertEqual(self.linhas()[0][2], "restam 6")
         self.assertEqual([u["id"] for u in self.dados()["beneficios"][0]["usos"]], ["u0"], "o uso do período anterior fica")
         self.clicar('[data-a="ben-editar"]')
+        # 1.178.1 (o dono: "Nenhum uso ainda. tira essa info"): sem usos no período, só o título com o «· 0 de 6»
+        self.assertNotIn("Nenhum uso ainda", self.texto("#folhas"))
+        self.assertEqual(self.texto("#folhas .ben-usos > .lbl"), "Usos deste período· 0 de 6")
+        self.assertTrue(self.js("getComputedStyle(document.querySelector('#folhas .ben-usos > .lbl > .fl-val')).display === 'inline'"), "o «· 0 de 6» à vista")
+        self.assertEqual(self.conta("#folhas .ben-usos.dobra-c"), 0, "sem nada para abrir, não fecha")
         self.clicar('#folhas [data-a="fben-excluir"]')
         self.clicar('#folhas [data-a="confirmar"]')
         self.esperar()

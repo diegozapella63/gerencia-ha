@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.178.0';
+const VERSAO = '1.178.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -7966,7 +7966,7 @@ function abrirBeneficio(id, sobre = false, ini = null) {
         ${campoData('fben-validade', 'Vale até <span class="opc">(opcional)</span>', f.validade || '', 'data-fben="validade"', { opcional: true })}
         <div class="campo"><label for="fben-obs">Observação <span style="color:var(--muted);font-weight:400">(opcional)</span></label><textarea id="fben-obs" class="inp grow" rows="1" data-fben="obs" placeholder="Ex.: com 1 acompanhante" autocomplete="off">${esc(f.obs || '')}</textarea></div>
         ${campoSobreBen(f)}
-        ${f.id && conta ? `<div class="campo ben-usos"><div class="lbl">Usos deste período<span class="fl-val fl-fixo">· ${esc(qtdBen(f, c.usado))} de ${esc(qtdBen(f, +f.total || 0))}</span></div>${usos.length ? caixaBen(usos.map(u => `<div class="ben-uso"><span>${fData(pData(u.data))}</span><b>${esc(qtdBen(f, +u.qtd || 0))}</b><button class="icbtn" data-a="fben-uso-rm" data-v="${esc(u.id)}" tabindex="-1" aria-label="Tirar este uso">${ic('x', 'ic-s')}</button></div>`).join('')) : '<p class="nota" style="margin:0">Nenhum uso ainda.</p>'}</div>` : ''}
+        ${f.id && conta ? `<div class="campo ben-usos"${usos.length ? '' : ' data-sem-dobra'}><div class="lbl">Usos deste período<span class="fl-val fl-fixo">· ${esc(qtdBen(f, c.usado))} de ${esc(qtdBen(f, +f.total || 0))}</span></div>${usos.length ? caixaBen(usos.map(u => `<div class="ben-uso"><span>${fData(pData(u.data))}</span><b>${esc(qtdBen(f, +u.qtd || 0))}</b><button class="icbtn" data-a="fben-uso-rm" data-v="${esc(u.id)}" tabindex="-1" aria-label="Tirar este uso">${ic('x', 'ic-s')}</button></div>`).join('')) : ''}</div>` : ''}${/* 1.178.1 (o dono: "Nenhum uso ainda. tira essa info"): sem usos, só o título com o «· 0 de N», sem a frase e sem fechar */ ''}
         ${botaoExplicar(f)}`,
       pe: `${f.id ? lixeiraPe('fben-excluir') : botaoOutro('fben-salvar')}<button class="btn pri" data-a="fben-salvar">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
     };
@@ -9700,7 +9700,7 @@ function vazioDe(titulo) {
 function camposDeEscolha(raiz) {
   for (const c of raiz.querySelectorAll('.folha .campo:not(.dobra-c)')) {
     const t = c.querySelector(':scope > .lbl, :scope > label');
-    if (!t || c.parentElement.closest('.campo') || c.querySelector(NOME_CAMPO)) continue;
+    if (!t || c.hasAttribute('data-sem-dobra') || c.parentElement.closest('.campo') || c.querySelector(NOME_CAMPO)) continue;
     const nome = nomeDoTitulo(t);
     if (!nome) continue;
     t.classList.add('lbl');  // o <label> do campo de texto vira o título que fecha, como o .lbl

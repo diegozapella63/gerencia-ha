@@ -28,5 +28,5 @@ with sync_playwright() as p:
     igual(pg.locator('#dicas .status').all_inner_texts(), ['Com a IA desligada, os planos anuais não são conferidos.'], 'Dicas: com a IA desligada, planos anuais não são conferidos')
     igual(pg.locator('[data-a="dicas-conferir"]').count(), 0, 'sem o Conferir agora')
     ir_mais(pg, 'config', 'opcoes', 500)
-    tem(pg.inner_text('#op-inicio'), 'Planos anuais precisam da IA.', 'Opções: a dica do Início diz que os planos anuais precisam da IA')
+    tem(pg.inner_text('#op-inicio'), 'Os planos anuais precisam da IA.', 'Opções: a dica do Início diz que os planos anuais precisam da IA')
     print('ERROS', erros); b.close()

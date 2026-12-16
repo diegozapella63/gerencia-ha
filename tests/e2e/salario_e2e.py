@@ -87,6 +87,11 @@ with sync_playwright() as p:
     igual(sum(1 for ln in csv.splitlines() if 'Desconto do recebimento' in ln), sum(len(calc.descontos_de(l)) for l in d['lancamentos']), 'CSV: uma linha por desconto de cada recebimento lançado')
     # categorias do mês (o mês que vem): os impostos saem em Impostos e taxas
     pg.click('[data-a="cx-modo"][data-v="categorias"]'); pg.wait_for_timeout(500)
+    # 1.174.0 (o dono: "o padrão neste caso deve ser Mês atual"): as Categorias têm o seu período; o mês que vem pelo Outro
+    pg.evaluate("document.querySelector('[data-a=\"cat-per\"][data-v=\"outro\"]').click()"); pg.wait_for_timeout(400)
+    if mes(1)[:4] != mes()[:4]:
+        pg.click('[data-a="cat-ano"][data-v="1"]'); pg.wait_for_timeout(300)
+    pg.click(f'[data-a="cat-mes"][data-v="{mes(1)}"]'); pg.wait_for_timeout(500)
     imp = pg.locator('.comps .comp:has-text("Impostos e taxas")')
     igual(imp.count(), 1, 'Categorias: os impostos na fonte em Impostos e taxas')
     if imp.count():

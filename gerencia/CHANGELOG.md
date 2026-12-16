@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.178.1
+
+- **Editar benefício**: sem usos no período, o campo **Usos deste período** mostra só o «· 0 de N», sem a frase «Nenhum uso ainda.».
+
 ## 1.178.0
 
 - **Benefícios › Vários de uma vez**: o **Todos** e o **Os que faltam** ficam lado a lado, do mesmo tamanho, de uma borda à outra do cartão, também no computador.
