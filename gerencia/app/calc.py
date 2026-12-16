@@ -1322,3 +1322,27 @@ def sem_pagamentos_fatura(lanc):
     m = cartao_maioria(lanc)
     return [x for x in lanc if not e_pagamento_fatura(x, m)]
 
+
+# 1.172.0 (o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto na aba lá embaixo num botão
+# ordem dos cards»): os cartões dos Gráficos, na ordem de sempre (o GRAF_CARTOES do app.js). A Ordem dos cartões guarda nos
+# ajustes a ordem (graficos_ordem; vazia, a de sempre) e os escondidos (graficos_ocultos), os mesmos em todo aparelho.
+GRAF_CARTOES = ("resumo", "renda", "subiu", "sobra", "horas", "cartoes", "fluxo", "saldo", "evolucao")
+
+
+def cartoes_graficos(lista, todos=GRAF_CARTOES):
+    """Os ids guardados que existem, sem repetir (um desconhecido sai)."""
+    return list(dict.fromkeys(x for x in lista if isinstance(x, str) and x in todos)) if isinstance(lista, list) else []
+
+
+def ordem_graficos(salva, todos=GRAF_CARTOES):
+    """A ordem guardada primeiro; um cartão que ela não tem (um novo) vai para o fim (o ordemGraficos do app.js)."""
+    fica = cartoes_graficos(salva, todos)
+    return fica + [x for x in todos if x not in fica]
+
+
+def graficos_a_mostrar(ajustes, todos=GRAF_CARTOES):
+    """Os cartões dos Gráficos na ordem da casa, sem os escondidos (um novo entra ligado)."""
+    aj = ajustes if isinstance(ajustes, dict) else {}
+    ocultos = set(cartoes_graficos(aj.get("graficos_ocultos"), todos))
+    return [x for x in ordem_graficos(aj.get("graficos_ordem"), todos) if x not in ocultos]
+

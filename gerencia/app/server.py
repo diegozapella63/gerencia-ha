@@ -52,7 +52,7 @@ import cambio  # noqa: E402
 import energia  # noqa: E402
 import central_ia  # noqa: E402
 
-VERSAO = "1.171.0"
+VERSAO = "1.172.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -127,6 +127,8 @@ AJUSTES_PADRAO = {"tema": "auto", "cor": "#62B5FF", "cor_dia": True, "corrigir":
                   "en_cada": 0, "en_aviso": False, "en_para": [],
                   # 1.164.0: o Procurar sozinho dos benefícios (no ben_hora, a cada ben_dias dias; o aviso para ben_para)
                   "ben_auto": False, "ben_dias": 30, "ben_hora": "10:00", "ben_para": [],
+                  # 1.172.0: Gráficos › Ordem dos cartões (vazia: a ordem de sempre, todos à vista)
+                  "graficos_ordem": [], "graficos_ocultos": [],
                   # 1.167.0 (o dono, na revisão das configurações: «Sim, todos»): as Oportunidades ligam e desligam a busca
                   # do Tesouro e das páginas dos bancos, a leitura delas pela IA, as assinaturas em promoção e o aviso
                   "oportunidades": True}
@@ -256,6 +258,11 @@ def normalizar(d):
     md = aj.get("mes_dia")
     aj["mes_dia"] = int(md) if isinstance(md, (int, float)) and not isinstance(md, bool) and 1 <= md <= 28 and md == int(md) else calc.FECHA_DIA_PADRAO
     aj["mes_fixo"] = aj["mes_fixo"][:40] if isinstance(aj.get("mes_fixo"), str) else ""
+    # 1.172.0: Gráficos › Ordem dos cartões (só os cartões que existem; a ordem vazia é a de sempre)
+    aj["graficos_ordem"] = calc.cartoes_graficos(aj.get("graficos_ordem"))
+    if calc.ordem_graficos(aj["graficos_ordem"]) == list(calc.GRAF_CARTOES):
+        aj["graficos_ordem"] = []
+    aj["graficos_ocultos"] = calc.cartoes_graficos(aj.get("graficos_ocultos"))
     horas.limpar_ajustes(aj)
     base["horas"] = horas.limpar_lances(base["horas"])
     calc.realinhar_feriados(base, date.today().isoformat()[:7])  # 1.165.0: o fixo que caía num feriado vai para o dia útil

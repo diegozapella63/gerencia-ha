@@ -2426,3 +2426,21 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .g-cartao-t span { color: var(--muted); font-size: 14px; }
 .g-nota { margin: 8px 6px 0; }
 .g-sep { margin: 16px 6px; }
+/* 1.172.0 (o dono: «Tem que ficar na aba no botão lá debaixo»): a Ordem dos cartões no fim dos Gráficos, a linha do fim como
+   a do Agora do ResolvIA (o .now-order); a janela com o ícone, o nome, a alça e a chave de cada cartão (o desligado, apagado)
+   e o Voltar à ordem de sempre no fim. No computador, o Resumo que vem depois de um mosaico ganha o vão de cima */
+.ordem-fim { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; margin: 4px 0 0; padding: 10px 4px 14px;
+  border: 0; background: none; color: var(--muted); font: 600 14px/1.2 var(--font); cursor: pointer; }
+.ordem-fim .ic { width: 18px; height: 18px; }
+.g-mosaico.mos-on + .g-sec { margin-top: 18px; }
+.ord-nota { margin: 0 0 6px; }
+.ord-lista { list-style: none; margin: 0; padding: 0; }
+.ord-linha { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.ord-linha:first-child { border-top: 0; }
+.ord-nome { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; }
+.ord-linha.off .ord-nome { color: var(--muted); }
+.ord-voltar { margin-top: 14px; }
+.grip { width: 40px; height: 40px; color: var(--muted); cursor: grab; touch-action: none; flex: none; }
+.grip:active { cursor: grabbing; }
+.ord-linha.arrastando { position: relative; z-index: 5; background: var(--card); border-radius: 12px; box-shadow: 0 10px 28px rgba(0, 0, 0, .18); }
+.ord-linha.abrindo { transition: transform .16s ease; }

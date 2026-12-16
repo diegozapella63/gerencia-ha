@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.172.0
+
+- **Gráficos › Ordem dos cartões**, como no ResolvIA: o botão fica no fim da aba **Gráficos**. Segure a alça de um cartão e arraste para mudar a ordem. Com a chave **Mostrar** desligada, o cartão sai dos Gráficos e fica apagado na lista.
+- **Voltar à ordem de sempre**, no fim da lista, volta a ordem de antes. Os cartões escondidos continuam escondidos. Na ordem de sempre, o botão fica apagado.
+- A ordem e os cartões escondidos valem para todos da casa, no celular e no computador.
+
 ## 1.171.0
 
 - **Uso da IA**: os **Últimos pedidos** ficam no fim do cartão, depois das notas, iguais aos do CorrerIA.

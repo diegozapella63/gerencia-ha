@@ -2433,6 +2433,24 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .g-cartao-t span { color: var(--muted); font-size: 14px; }
 .g-nota { margin: 8px 6px 0; }
 .g-sep { margin: 16px 6px; }
+/* 1.172.0 (o dono: «Tem que ficar na aba no botão lá debaixo»): a Ordem dos cartões no fim dos Gráficos, a linha do fim como
+   a do Agora do ResolvIA (o .now-order); a janela com o ícone, o nome, a alça e a chave de cada cartão (o desligado, apagado)
+   e o Voltar à ordem de sempre no fim. No computador, o Resumo que vem depois de um mosaico ganha o vão de cima */
+.ordem-fim { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; margin: 4px 0 0; padding: 10px 4px 14px;
+  border: 0; background: none; color: var(--muted); font: 600 14px/1.2 var(--font); cursor: pointer; }
+.ordem-fim .ic { width: 18px; height: 18px; }
+.g-mosaico.mos-on + .g-sec { margin-top: 18px; }
+.ord-nota { margin: 0 0 6px; }
+.ord-lista { list-style: none; margin: 0; padding: 0; }
+.ord-linha { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.ord-linha:first-child { border-top: 0; }
+.ord-nome { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; }
+.ord-linha.off .ord-nome { color: var(--muted); }
+.ord-voltar { margin-top: 14px; }
+.grip { width: 40px; height: 40px; color: var(--muted); cursor: grab; touch-action: none; flex: none; }
+.grip:active { cursor: grabbing; }
+.ord-linha.arrastando { position: relative; z-index: 5; background: var(--card); border-radius: 12px; box-shadow: 0 10px 28px rgba(0, 0, 0, .18); }
+.ord-linha.abrindo { transition: transform .16s ease; }
 
 </style>
 <main id="app" aria-live="polite"></main>
@@ -3681,7 +3699,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.171.0';
+const VERSAO = '1.172.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -3774,7 +3792,7 @@ const INDICES_PADRAO = { cdi: 13.65, selic: 13.75, ipca: 4.58, tr: 0.17, auto: t
 const AJUSTES_PADRAO = { tema: 'auto', cor: '#62B5FF', cor_dia: true, corrigir: true, sensores: false, sensores_v: 2, ia_entidade: '', ia_fotos: '', ia_pesquisa: '', voz_motor: '', bens: true, bens_taxas: {}, dicas_fora: [], integracao: true, ia: true, dicas: true, prever_dia: true,
   op_cdi: null, op_pre: null, op_ipca: null, op_aviso: false, op_para: [], op_hora: '10:00', op_dias: 1, op_simular: 10000,
   mes_fecha: 'ultimo', mes_dia: 10, mes_fixo: '', hora_on: false, hora_fixo: '', hora_valor: 0, hora_mes: 160, en_cada: 0, en_aviso: false, en_para: [],
-  ben_auto: false, ben_dias: 30, ben_hora: '10:00', ben_para: [], oportunidades: true };
+  ben_auto: false, ben_dias: 30, ben_hora: '10:00', ben_para: [], oportunidades: true, graficos_ordem: [], graficos_ocultos: [] };
 
 /* ------------------------------------------------------------------ util */
 const $ = (s, el = document) => el.querySelector(s);
@@ -3854,6 +3872,10 @@ const P = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   chart: '<path d="M4 19h16"/><path d="m5 15 4-5 4 3 6-7"/>',
   sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+  // 1.172.0: a Ordem dos cartões dos Gráficos (os desenhos do ResolvIA e do CorrerIA)
+  'grip-vertical': '<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>',
+  'sliders-horizontal': '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
+  'rotate-ccw': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
   // Mais (três pontos, como no InventarIA)
   dots: '<circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
@@ -6878,24 +6900,24 @@ const vazioG = t => `<div class="vazio g-vazio">${t}</div>`;
 // as seções novas dos Gráficos (a ordem do Relatório › Gráficos)
 function secoesGraficos() {
   const g = dadosGraficos();
-  let h = '';
+  const h = {};  // 1.172.0: um cartão por id (a Ordem dos cartões)
   const r = g.renda, ms = r.meses;
-  h += cxSec('renda', 'percent', 'Renda comprometida', corpoG(r.sinal, textoRenda(r), ms.filter(x => x.pct !== null).length < 2 ? vazioG('O gráfico aparece depois de 2 meses de renda.')
+  h.renda = cxSec('renda', 'percent', 'Renda comprometida', corpoG(r.sinal, textoRenda(r), ms.filter(x => x.pct !== null).length < 2 ? vazioG('O gráfico aparece depois de 2 meses de renda.')
     : svgG(barrasG(ms.map(x => mesCurto(x.mes)), ms.map(x => x.renda > 0 ? [[x.fixos / x.renda * 100, 'fixos'], [x.parcelas / x.renda * 100, 'parcelas'], [x.assinaturas / x.renda * 100, 'assinaturas']] : []),
       { fmt: pctEixo, ref: [GF.renda, pctG(GF.renda), 'ruim'], topo: ms.map(x => x.pct !== null ? NF0.format(x.pct) + '%' : ''), destaque: ms.length - 1 }), 'Renda comprometida por mês')
       + legG([['fixos', 'Fixos'], ['parcelas', 'Parcelas'], ['assinaturas', 'Assinaturas']]),
   `Da renda de cada mês (menos os descontos na fonte). Vermelho: passou de ${pctG(GF.renda)} ou subiu ${GF.subidas} meses seguidos.`), tomSinal(r.sinal), false, 'g-');
-  h += secaoSubiu(g.subiu);
+  h.subiu = secaoSubiu(g.subiu);
   const s = g.sobra, ss = s.meses, seg = s.seguidos >= GF.seguidos ? ss.length - s.seguidos : ss.length, cores = {};
   ss.forEach((x, i) => { cores[i] = x.sobrou < 0 ? 'ruim' : i >= seg ? 'bom' : 'a'; });
-  h += cxSec('sobra', 'wallet', 'Quanto sobrou', corpoG(s.sinal, textoSobra(s), ss.filter(x => x.pct !== null).length < 2 ? vazioG('O gráfico aparece depois de 2 meses fechados.')
+  h.sobra = cxSec('sobra', 'wallet', 'Quanto sobrou', corpoG(s.sinal, textoSobra(s), ss.filter(x => x.pct !== null).length < 2 ? vazioG('O gráfico aparece depois de 2 meses fechados.')
     : svgG(linhaG(ss.map(x => mesCurto(x.mes)), ss.map(x => x.pct), { faixa: GF.meta, cores }), 'Quanto sobrou da renda por mês')
       + legG([['a', 'Da renda'], ['bom', `Meta: ${pctG(GF.meta[0])} a ${pctG(GF.meta[1])}`]]),
   'Os meses fechados: a renda menos os gastos (os aportes contam como sobra).'), tomSinal(s.sinal), false, 'g-');
   const hr = g.horas;
   if (hr) {
     const mh = hr.meses;
-    h += cxSec('horas', 'clock', 'Horas × previsão', corpoG(hr.sinal, textoHorasG(hr), svgG(barrasG(mh.map(x => mesCurto(x.mes)),
+    h.horas = cxSec('horas', 'clock', 'Horas × previsão', corpoG(hr.sinal, textoHorasG(hr), svgG(barrasG(mh.map(x => mesCurto(x.mes)),
       mh.map(x => [[x.horas, 'a']].concat('previsao' in x ? [[Math.max(0, x.previsao - x.horas), 'a~']] : [])),
       { fmt: v => NF0.format(v) + ' h', ref: [hr.estimativa, fmtH(hr.estimativa) + ' h', 'mut'], topo: mh.map(x => fmtH('previsao' in x ? x.previsao : x.horas)), destaque: mh.length - 1 }), 'Horas por mês')
       + legG([['a', 'Horas'], ['a~', 'Previsão'], ['mut', 'Estimativa']]),
@@ -6912,7 +6934,7 @@ function secoesGraficos() {
         ${pts.length < 2 ? `<p class="nota g-nota">O uso do limite mês a mês aparece depois de 2 meses.</p>`
           : svgG(linhaG(pts.map(([m]) => mesCurto(m)), pts.map(([, p]) => p), { H: 110, cores: Object.fromEntries(pts.map(([, p], i) => [i, p > GF.cartao ? 'ruim' : 'a'])) }), `Uso do limite de ${x.nome}`)}`;
     }).join('<div class="sep g-sep"></div>');
-    h += cxSec('cartoes', 'card', 'Cartões', corpoG(c.sinal, textoCartao(c) || 'Cadastre o limite em Bancos para ver o uso', miolo,
+    h.cartoes = cxSec('cartoes', 'card', 'Cartões', corpoG(c.sinal, textoCartao(c) || 'Cadastre o limite em Bancos para ver o uso', miolo,
       `O limite usado: as compras ainda não pagas, as parcelas que vêm também. Vermelho: passou de ${pctG(GF.cartao)}.`), tomSinal(c.sinal), false, 'g-');
   }
   return h;
@@ -6971,26 +6993,134 @@ function telaGraficos() {
       if (passado.length) nums += numG('fluxo', 'Sobrou por mês', brlS(passado.reduce((s, m) => s + m.net, 0) / passado.length, 0), `Média de ${nomeMes(passado[0].ym, true)} a ${nomeMes(passado[passado.length - 1].ym, true)}`);
     }
     if (temInv) nums += numG('trend', quem[0] === 'terc' ? 'De terceiros' : 'Patrimônio', brl(pat, 0), `${plural(g.length, 'investimento', 'investimentos')}${bens ? ' e os bens da casa' : ''}`);
-    let h = cxSec('resumo', 'layers', 'Resumo', `<div class="g-nums">${nums}</div>`, '', false, 'g-');
-    let cards = '';
+    const C = { resumo: cxSec('resumo', 'layers', 'Resumo', `<div class="g-nums">${nums}</div>`, '', false, 'g-') };  // 1.172.0: um por id
     if (temCaixa()) {
       // 1.166.0: primeiro os que levam a uma ação (com o sinal); O que mais subiu no lugar dos Gastos por categoria de um mês só
-      cards += secoesGraficos();
-      cards += cxSec('fluxo', 'chart', 'Fluxo de caixa mensal', corpoFluxo(serie, false), '', false, 'g-');
-      cards += cxSec('saldo', 'wallet', 'Saldo em caixa', corpoSaldo(serie, cm), tomSinal(cm.sinal), false, 'g-');
+      Object.assign(C, secoesGraficos());
+      C.fluxo = cxSec('fluxo', 'chart', 'Fluxo de caixa mensal', corpoFluxo(serie, false), '', false, 'g-');
+      C.saldo = cxSec('saldo', 'wallet', 'Saldo em caixa', corpoSaldo(serie, cm), tomSinal(cm.sinal), false, 'g-');
     }
     if (temInv) {
       const sec = (id, icone, titulo, corpo, tom = '') => `<section class="card inv-sec g-sec" id="g-${id}"><div class="rot">${rotIc(icone, tom)}<span class="rot-t">${titulo}</span></div>${corpo}</section>`;
-      if (!g.length && !comBensG()) cards += sec('evolucao', 'trend', 'Evolução do patrimônio', '<div class="vazio">Nada nesse filtro.</div>');
+      if (!g.length && !comBensG()) C.evolucao = sec('evolucao', 'trend', 'Evolução do patrimônio', '<div class="vazio">Nada nesse filtro.</div>');
       else {
         // 1.168.0: «subiu ou caiu N% em 12 meses», do De quem escolhido, com o sinal (o Relatório: os seus)
         const v = fraseVariacao(g);
-        cards += sec('evolucao', 'trend', 'Evolução do patrimônio', v.html + grafEvolucao(g), v.tom);  // 1.166.0: sem a Divisão (fica no Investimentos)
+        C.evolucao = sec('evolucao', 'trend', 'Evolução do patrimônio', v.html + grafEvolucao(g), v.tom);  // 1.166.0: sem a Divisão (fica no Investimentos)
       }
     }
-    return html + h + `<div class="g-mosaico">${cards}</div>`;
+    return html + cartoesGraficos(C);
   });
 }
+/* 1.172.0 (o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto na aba lá embaixo num botão
+   ordem dos cards»; «Tem que ficar na aba no botão lá debaixo»; «No resolvia também opção de inativar um card»; «E em todos
+   os apps onde fizemos a ordem dos cards também deve ter o botão voltar ao original, o mesmo do resolvia»): a Ordem dos
+   cartões do ResolvIA 2.165.3 (o _renderOrderSheet). Os cartões na ordem de sempre, com o ícone e o nome da linha da janela;
+   a ordem e os escondidos ficam nos ajustes (graficos_ordem, graficos_ocultos), os mesmos em todo aparelho. As contas são as
+   do calc.py (cartoes_graficos, ordem_graficos, graficos_a_mostrar). */
+const GRAF_CARTOES = [['resumo', 'layers', 'Resumo'], ['renda', 'percent', 'Renda comprometida'], ['subiu', 'trend', 'O que mais subiu'],
+  ['sobra', 'wallet', 'Quanto sobrou'], ['horas', 'clock', 'Horas × previsão'], ['cartoes', 'card', 'Cartões'],
+  ['fluxo', 'chart', 'Fluxo de caixa mensal'], ['saldo', 'wallet', 'Saldo em caixa'], ['evolucao', 'trend', 'Evolução do patrimônio']];
+const GRAF_IDS = GRAF_CARTOES.map(c => c[0]);
+// os ids guardados que existem, sem repetir (um desconhecido sai)
+const cartoesGraf = (lista, todos = GRAF_IDS) => Array.isArray(lista) ? lista.filter((id, i, a) => todos.includes(id) && a.indexOf(id) === i) : [];
+// a ordem guardada primeiro; um cartão que ela não tem (um novo) vai para o fim
+function ordemGraficos(salva, todos = GRAF_IDS) {
+  const fica = cartoesGraf(salva, todos);
+  return fica.concat(todos.filter(id => !fica.includes(id)));
+}
+// na ordem da casa, sem os escondidos (um novo entra ligado)
+function graficosAMostrar(aj, todos = GRAF_IDS) {
+  const oc = new Set(cartoesGraf(aj && aj.graficos_ocultos, todos));
+  return ordemGraficos(aj && aj.graficos_ordem, todos).filter(id => !oc.has(id));
+}
+// o cartão solto no lugar de outro, na ordem inteira (os que não estão na janela não saem do lugar)
+function moverGrafico(ordem, id, para) {
+  const ids = ordem.slice(), i = ids.indexOf(id), j = ids.indexOf(para);
+  if (i < 0 || j < 0 || i === j) return ids;
+  ids.splice(i, 1);
+  ids.splice(j, 0, id);
+  return ids;
+}
+// A aba: os cartões na Ordem dos cartões, sem os escondidos; um cartão sem nada para mostrar segue a regra dele (C não o
+// tem). O Resumo vai na largura toda e os outros em mosaico: um antes e outro depois do Resumo, quando ele não vem primeiro.
+// No fim da aba, o botão da Ordem dos cartões (o .now-order do ResolvIA). GRAF_VISTOS: os que a aba tem, para a janela.
+let GRAF_VISTOS = [];
+function cartoesGraficos(C) {
+  GRAF_VISTOS = ordemGraficos(S.d.ajustes.graficos_ordem).filter(id => C[id]);
+  let h = '', mos = '';
+  const fecha = () => { if (mos) h += `<div class="g-mosaico">${mos}</div>`; mos = ''; };
+  for (const id of graficosAMostrar(S.d.ajustes).filter(x => C[x])) {
+    if (id === 'resumo') { fecha(); h += C[id]; } else mos += C[id];
+  }
+  fecha();
+  return (h || '<div class="vazio">Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.</div>')
+    + `<button type="button" class="ordem-fim" data-a="graf-ordem">${ic('sliders-horizontal')}Ordem dos cartões</button>`;
+}
+// A janela: a frase do ResolvIA, uma linha por cartão (o ícone, o nome, a alça e a chave Mostrar; o desligado fica apagado)
+// e, sempre no fim, o Voltar à ordem de sempre (na ordem de sempre, desativado); ele volta só a ordem
+function abrirOrdemGraficos() {
+  abrirFolha(() => {
+    const ordem = ordemGraficos(S.d.ajustes.graficos_ordem), oc = new Set(cartoesGraf(S.d.ajustes.graficos_ocultos));
+    const vistos = ordem.filter(id => GRAF_VISTOS.includes(id));
+    const linhas = vistos.map(id => {
+      const [, icone, nome] = GRAF_CARTOES.find(c => c[0] === id), off = oc.has(id);
+      return `<li class="ord-linha${off ? ' off' : ''}" data-cartao="${id}"><span class="mais-ic" aria-hidden="true">${ic(icone)}</span><b class="ord-nome">${nome}</b>`
+        + (vistos.length > 1 ? `<button type="button" class="icbtn grip" data-arrasta="graf" tabindex="-1" aria-label="Arrastar ${nome}" title="Arrastar para mudar a ordem">${ic('grip-vertical')}</button>` : '')
+        + `<button type="button" class="sw${off ? '' : ' on'}" data-a="graf-mostrar" data-v="${id}" role="switch" aria-checked="${!off}" aria-label="Mostrar ${nome}"></button></li>`;
+    }).join('');
+    return { titulo: 'Ordem dos cartões', icone: 'grip-vertical',
+      corpo: `<p class="da-intro ord-nota">A ordem dos Gráficos e quais cartões aparecem, para todos da casa.</p><ol class="ord-lista">${linhas}</ol>
+        <button type="button" class="btn out larga ord-voltar" data-a="graf-ordem-voltar"${ordem.join() === GRAF_IDS.join() ? ' disabled' : ''}>${ic('rotate-ccw')}Voltar à ordem de sempre</button>` };
+  });
+}
+function mostrarGrafico(id) {
+  if (!GRAF_IDS.includes(id)) return;
+  persistir(d => {
+    const oc = cartoesGraf(d.ajustes.graficos_ocultos);
+    d.ajustes.graficos_ocultos = oc.includes(id) ? oc.filter(x => x !== id) : oc.concat(id);
+  });
+}
+function soltarGrafico(id, para) {
+  persistir(d => {
+    const nova = moverGrafico(ordemGraficos(d.ajustes.graficos_ordem), id, para);
+    d.ajustes.graficos_ordem = nova.join() === GRAF_IDS.join() ? [] : nova;
+  });
+}
+/* O PADROES.md, «Mudar a ordem é arrastar e soltar»: a alça (o .grip com o data-arrasta) leva a linha, as outras abrem espaço
+   e o soltar grava a ordem nova. Pelo ponteiro (o dedo e o mouse), como o _cardDragStart do ResolvIA. */
+function arrastarLinha(ev, grip) {
+  const linha = grip.closest('[data-cartao]');
+  if (!linha || ev.button > 0) return;
+  const linhas = [...linha.parentElement.children].filter(x => x.hasAttribute('data-cartao'));
+  const de = linhas.indexOf(linha);
+  if (linhas.length < 2) return;
+  ev.preventDefault();
+  const rects = linhas.map(r => r.getBoundingClientRect()), meios = rects.map(r => r.top + r.height / 2);
+  const st = { y: ev.clientY, alvo: de };
+  try { grip.setPointerCapture(ev.pointerId); } catch (e) { /* sem captura */ }
+  linha.classList.add('arrastando');
+  linhas.forEach((r, i) => i !== de && r.classList.add('abrindo'));
+  const mover = e => {
+    const dy = e.clientY - st.y;
+    linha.style.transform = `translateY(${dy}px)`;
+    let t = 0;
+    for (let i = 0; i < linhas.length; i++) if (i !== de && meios[i] < meios[de] + dy) t++;
+    st.alvo = t;
+    linhas.forEach((r, i) => {
+      if (i === de) return;
+      const vai = de < t && i > de && i <= t ? -1 : t < de && i >= t && i < de ? 1 : 0;
+      r.style.transform = vai ? `translateY(${rects[i + vai].top - rects[i].top}px)` : '';
+    });
+  };
+  const fim = () => {
+    grip.removeEventListener('pointermove', mover); grip.removeEventListener('pointerup', fim); grip.removeEventListener('pointercancel', fim);
+    linhas.forEach(r => { r.style.transform = ''; r.classList.remove('arrastando', 'abrindo'); });
+    if (st.alvo !== de) soltarGrafico(linha.dataset.cartao, linhas[st.alvo].dataset.cartao);
+  };
+  grip.addEventListener('pointermove', mover); grip.addEventListener('pointerup', fim); grip.addEventListener('pointercancel', fim);
+}
+document.addEventListener('pointerdown', ev => { const g = ev.target.closest && ev.target.closest('.grip[data-arrasta]'); if (g) arrastarLinha(ev, g); });
 // no computador, os cartões em duas colunas, em mosaico (o mosaico() do InventarIA): cada um na coluna mais curta, sem buraco
 // embaixo de um baixo; no fim, o último de cada coluna estica até o mais comprido. As linhas da grade têm 2 px e cada cartão
 // ocupa as linhas da altura dele. 1.160.0 (o dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na
@@ -13398,6 +13528,9 @@ document.addEventListener('click', ev => {
     case 'cat-cor': FC.cor = v; pintarFolha(); break;
     case 'cat-ind': FC.indicador = v; pintarFolha(); break;  // 1.166.0: o No CorrerIA
     case 'g-subiu': S.ui.gSubiu = v === 'media' ? 'media' : 'anterior'; render(); break;  // 1.166.0
+    case 'graf-ordem': abrirOrdemGraficos(); break;  // 1.172.0: Gráficos › Ordem dos cartões
+    case 'graf-mostrar': mostrarGrafico(v); break;
+    case 'graf-ordem-voltar': persistir(d => { d.ajustes.graficos_ordem = []; }); break;  // só a ordem: o escondido continua escondido
     case 'cat-salvar': {
       const nome = FC.id === SALARIO ? 'Salário' : (FC.nome || '').trim(), outro = !FC.id && !!el.dataset.mais;
       if (!nome) { FC.erro = 'Dê um nome.'; pintarFolha(); break; }
