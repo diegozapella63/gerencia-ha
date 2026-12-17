@@ -836,9 +836,21 @@ details summary { list-style-position: inside; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .seg.bc-abas button.on { background: color-mix(in srgb, var(--card) 84%, var(--text)); } }
 @media (max-width: 600px) { .seg.bc-abas .ic-s { display: none; } }
 @media (max-width: 360px) { .seg.bc-abas { gap: 0; padding: 3px; } .seg.bc-abas button { padding: 0 4px; font-size: 13.5px; } }
-.aviso-fixo { display: flex; gap: 10px; align-items: flex-start; background: var(--card-2); border-radius: 12px; padding: 10px 12px; margin-bottom: 16px; font-size: 14px; color: var(--text-2); }
-.aviso-fixo svg { flex: none; margin-top: 1px; color: var(--accent-text); }
+/* 1.180.3 (PADROES.md: Faixa de alerta e alerta retrátil) */
+.aviso-fixo { display: flex; gap: 10px; align-items: flex-start; background: color-mix(in srgb, var(--terc) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--terc) 32%, transparent); border-radius: 12px; padding: 11px 13px; margin-bottom: 16px; font-size: 14px; font-weight: 500; color: var(--text); }
+.aviso-fixo svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--terc); }
+.aviso-fixo.alerta { background: color-mix(in srgb, var(--danger) 10%, var(--card)); border-color: color-mix(in srgb, var(--danger) 35%, transparent); color: var(--danger); }
 .aviso-fixo.alerta svg { color: var(--danger); }
+.aviso-det { background: color-mix(in srgb, var(--terc) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--terc) 32%, transparent); border-radius: 12px; overflow: hidden; margin-bottom: 16px; }
+.aviso-det > summary { display: flex; align-items: center; gap: 8px; padding: 11px 13px; cursor: pointer; list-style: none; font: 650 14px/1.35 var(--font); color: var(--terc); -webkit-tap-highlight-color: transparent; }
+.aviso-det > summary::-webkit-details-marker { display: none; }
+.aviso-det > summary .av-t { flex: 1 1 auto; min-width: 0; }
+.aviso-det > summary .av-n { font-size: 12.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--terc) 14%, transparent); color: var(--terc); white-space: nowrap; }
+.aviso-det > summary .av-ch { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+.aviso-det[open] > summary .av-ch { transform: rotate(180deg); }
+.aviso-det .av-lista { list-style: none; margin: 0; padding: 0 13px 10px; border-top: 1px solid color-mix(in srgb, var(--terc) 18%, transparent); display: flex; flex-direction: column; }
+.aviso-det .av-lista li { padding: 7px 0; font-size: 13.5px; color: var(--text); border-top: 1px solid color-mix(in srgb, var(--terc) 14%, transparent); }
+.aviso-det .av-lista li:first-child { border-top: 0; padding-top: 9px; }
 .pref.grande input { font-size: 28px; padding: 10px 8px; }
 .mini-form { margin-top: 12px; padding: 14px; border: 1px dashed var(--line-2); border-radius: 14px; }
 .conta-ed { border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 10px; }

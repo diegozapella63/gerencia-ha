@@ -710,24 +710,53 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .cx-valores .cx-rv { color: var(--good); font: 700 21px/1 var(--font-d); white-space: nowrap; }
 .cx-valores.falta .cx-rv { color: var(--danger); }
 .cx-valores:not(.fechada) .cx-rv { display: none; }
-.cxv { padding: 0 18px 12px; }
-.cxv-l { --vc: var(--text); display: grid; grid-template-columns: 40px minmax(56px, 1fr) minmax(0, max-content); grid-template-areas: "ic k v" "ic s s";
-  align-items: center; gap: 2px 12px; padding: 12px 0; min-width: 0; }
-.cxv-l + .cxv-l { border-top: 1px solid var(--line); }
+.cxv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 4px 18px 14px; }
+.cxv-l { --vc: var(--text); display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-areas: "ic k v" "ic s s" "bar bar bar";
+  align-items: center; gap: 3px 10px; padding: 13px 14px; min-width: 0; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--vc) 24%, var(--line));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--vc) 8%, var(--card)), var(--card)); }
 .cxv-l.ent { --vc: var(--entra); }
 .cxv-l.sai { --vc: var(--sai); }
-.cxv-ic { grid-area: ic; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
+.cxv-ic { grid-area: ic; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px;
   background: color-mix(in srgb, var(--vc) 16%, transparent); color: var(--vc); }
-.cxv-ic .ic { width: 20px; height: 20px; }
-.cxv-k { grid-area: k; min-width: 0; font: 600 12px/1.2 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.cxv-ic .ic { width: 19px; height: 19px; }
+.cxv-k { grid-area: k; min-width: 0; font: 600 12px/1.2 var(--font); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
 .cxv-s { grid-area: s; min-width: 0; font-size: 13px; line-height: 1.25; color: var(--muted); }
 .cxv-v { grid-area: v; min-width: 0; overflow: hidden; text-align: right; font: 700 26px/1.1 var(--font-d); color: var(--vc);
   white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cxv-l.sob { --vc: var(--good); margin-top: 6px; padding: 12px 14px 12px 12px; border: 1px solid color-mix(in srgb, var(--vc) 42%, var(--line));
-  border-radius: 14px; background: linear-gradient(160deg, color-mix(in srgb, var(--vc) 17%, var(--card)), color-mix(in srgb, var(--vc) 5%, var(--card))); }
+.cxv-bar { grid-area: bar; display: flex; gap: 2px; height: 7px; margin-top: 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--vc) 12%, var(--line)); overflow: hidden; }
+.cxv-bar i { display: block; height: 100%; border-radius: 999px; }
+.cxv-bar i.ja { background: var(--vc); }
+.cxv-bar i.vem { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--vc) 55%, transparent) 0 4px, color-mix(in srgb, var(--vc) 22%, transparent) 4px 8px); }
+.cxv-l.sob { --vc: var(--good); grid-column: 1 / -1; order: -1;
+  grid-template-columns: 42px minmax(0, 1fr) auto auto; grid-template-areas: "ic k v ring" "ic s v ring";
+  padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--vc) 42%, var(--line));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--vc) 18%, var(--card)), color-mix(in srgb, var(--vc) 5%, var(--card))); }
 .cx-valores.falta .cxv-l.sob { --vc: var(--danger); }
+.cxv-l.sob .cxv-ic { width: 42px; height: 42px; }
 .cxv-l.sob .cxv-k { color: var(--vc); }
-.cxv-l.sob .cxv-v { font-size: 32px; }
+.cxv-l.sob .cxv-v { font-size: 34px; align-self: center; }
+.cxv-ring { grid-area: ring; position: relative; width: 56px; height: 56px; flex: none; margin-left: 6px; }
+.cxv-ring svg { width: 56px; height: 56px; transform: rotate(-90deg); display: block; }
+.cxv-rt { fill: none; stroke: color-mix(in srgb, var(--vc) 16%, var(--line)); stroke-width: 6; }
+.cxv-rf { fill: none; stroke-width: 6; stroke-linecap: round; }
+.cxv-rn { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.cxv-rn b { font: 700 13px/1 var(--font-d); color: var(--text); font-variant-numeric: tabular-nums; }
+.cxv-rn span { font-size: 9.5px; color: var(--muted); margin-top: 2px; }
+.cxv-bal { grid-column: 1 / -1; display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--card-2); border: 1px solid var(--line); }
+.cxv-bal-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--muted); }
+.cxv-bal-top b { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+.cxv-bal-track { display: flex; gap: 3px; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.cxv-bal-track i { display: block; height: 100%; border-radius: 999px; }
+.cxv-bal-track i.sai { background: var(--sai); }
+.cxv-bal-track i.sob { background: var(--good); }
+.cx-valores.falta .cxv-bal-track i.sob { background: var(--danger); }
+@media (max-width: 560px) {
+  .cxv { grid-template-columns: 1fr; }
+  .cxv-l.sob { grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-areas: "ic k v" "ic s v"; }
+  .cxv-ring { display: none; }
+}
 .cx-valores .cx-card-pes { border-top: 1px solid var(--line); }
 .cx-saldo { display: flex; align-items: center; gap: 12px; margin: 0 2px 16px; }
 .cx-saldo > div { flex: 1; min-width: 0; }
@@ -814,9 +843,21 @@ details summary { list-style-position: inside; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .seg.bc-abas button.on { background: color-mix(in srgb, var(--card) 84%, var(--text)); } }
 @media (max-width: 600px) { .seg.bc-abas .ic-s { display: none; } }
 @media (max-width: 360px) { .seg.bc-abas { gap: 0; padding: 3px; } .seg.bc-abas button { padding: 0 4px; font-size: 13.5px; } }
-.aviso-fixo { display: flex; gap: 10px; align-items: flex-start; background: var(--card-2); border-radius: 12px; padding: 10px 12px; margin-bottom: 16px; font-size: 14px; color: var(--text-2); }
-.aviso-fixo svg { flex: none; margin-top: 1px; color: var(--accent-text); }
+/* 1.180.3 (PADROES.md: Faixa de alerta e alerta retrátil) */
+.aviso-fixo { display: flex; gap: 10px; align-items: flex-start; background: color-mix(in srgb, var(--terc) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--terc) 32%, transparent); border-radius: 12px; padding: 11px 13px; margin-bottom: 16px; font-size: 14px; font-weight: 500; color: var(--text); }
+.aviso-fixo svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--terc); }
+.aviso-fixo.alerta { background: color-mix(in srgb, var(--danger) 10%, var(--card)); border-color: color-mix(in srgb, var(--danger) 35%, transparent); color: var(--danger); }
 .aviso-fixo.alerta svg { color: var(--danger); }
+.aviso-det { background: color-mix(in srgb, var(--terc) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--terc) 32%, transparent); border-radius: 12px; overflow: hidden; margin-bottom: 16px; }
+.aviso-det > summary { display: flex; align-items: center; gap: 8px; padding: 11px 13px; cursor: pointer; list-style: none; font: 650 14px/1.35 var(--font); color: var(--terc); -webkit-tap-highlight-color: transparent; }
+.aviso-det > summary::-webkit-details-marker { display: none; }
+.aviso-det > summary .av-t { flex: 1 1 auto; min-width: 0; }
+.aviso-det > summary .av-n { font-size: 12.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--terc) 14%, transparent); color: var(--terc); white-space: nowrap; }
+.aviso-det > summary .av-ch { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+.aviso-det[open] > summary .av-ch { transform: rotate(180deg); }
+.aviso-det .av-lista { list-style: none; margin: 0; padding: 0 13px 10px; border-top: 1px solid color-mix(in srgb, var(--terc) 18%, transparent); display: flex; flex-direction: column; }
+.aviso-det .av-lista li { padding: 7px 0; font-size: 13.5px; color: var(--text); border-top: 1px solid color-mix(in srgb, var(--terc) 14%, transparent); }
+.aviso-det .av-lista li:first-child { border-top: 0; padding-top: 9px; }
 .pref.grande input { font-size: 28px; padding: 10px 8px; }
 .mini-form { margin-top: 12px; padding: 14px; border: 1px dashed var(--line-2); border-radius: 14px; }
 .conta-ed { border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
@@ -2531,6 +2572,37 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .ord-linha.arrastando { position: relative; z-index: 5; background: var(--card); border-radius: 12px; box-shadow: 0 10px 28px rgba(0, 0, 0, .18); }
 .ord-linha.abrindo { transition: transform .16s ease; }
 
+/* 1.179.1 (GE1): faixa colorida de uso da cota no padrão dos outros apps */
+.api-cota {
+  margin: 10px 0 0; padding: 10px 12px; border-radius: 12px;
+  background: color-mix(in srgb, var(--good) 11%, var(--card-2));
+  border: 1px solid color-mix(in srgb, var(--good) 32%, transparent);
+  display: flex; flex-direction: column; gap: 7px;
+}
+.api-cota.aviso {
+  background: color-mix(in srgb, var(--terc) 12%, var(--card-2));
+  border-color: color-mix(in srgb, var(--terc) 38%, transparent);
+}
+.api-cota.erro {
+  background: color-mix(in srgb, var(--danger) 12%, var(--card-2));
+  border-color: color-mix(in srgb, var(--danger) 38%, transparent);
+}
+.api-cota-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13.5px; }
+.api-cota-k { color: var(--text-2); }
+.api-cota-v { font-weight: 600; color: var(--text); }
+.api-cota-r { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--good); }
+.api-cota.aviso .api-cota-r { color: var(--terc); }
+.api-cota.erro .api-cota-r { color: var(--danger); }
+.api-cota-bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.api-cota-bar i { display: block; height: 100%; border-radius: 999px; background: var(--good); }
+.api-cota.aviso .api-cota-bar i { background: var(--terc); }
+.api-cota.erro .api-cota-bar i { background: var(--danger); }
+.g-cota-item { display: grid; gap: 6px; }
+.g-cota-nome { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
+.g-cota-nome b { font-size: 15px; color: var(--text); }
+.g-cota-nome small { font-size: 13px; color: var(--muted); }
+.g-cota-item .api-cota { margin-top: 2px; }
+
 </style>
 <main id="app" aria-live="polite"></main>
 <nav id="nav" aria-label="Menu principal"><div class="in"></div></nav>
@@ -3787,7 +3859,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.178.1';
+const VERSAO = '1.180.3';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -5223,19 +5295,33 @@ function cardCaixaInicio() {
   const ym = compHoje(), r = resumoMes(ym), falta = r.sobra < -0.004;
   pedirPrevisao();
   const faixa = compOn() ? `<small class="comp-faixa">${faixaComp(ym)}</small>` : '';
-  // 1.177.0 (o dono: «essa info é bem importante no agora do gerencia, então deixa ela mais caprichada, com cara de valores, mais
-  // bonita»): como um extrato, o Entrou e o Saiu em números grandes, cada um com o seu ícone e o que ainda vem embaixo, e o
-  // Sobrou de total, maior, num quadro verde (vermelho, se ficou negativo); fechado, o Sobrou ao lado do nome. Os números são os
-  // do Caixa (o resumoMes)
-  const linha = (k, icone, nome, v, sub) => `<div class="cxv-l ${k}"><span class="cxv-ic" aria-hidden="true">${ic(icone)}</span>
-      <span class="cxv-k">${nome}</span><b class="cxv-v">${v}</b>${sub ? `<small class="cxv-s">${sub}</small>` : ''}</div>`;
-  // 1.157.0 (o dono, com o print do Caixa de dezembro: "espaçamento desnecessário ali no gasto previsto e saldo hoje, inclusive em
-  // telas grandes ele cabe um do lado do outro, um na esquerda e outro na direita"): as duas linhas no .cx-card-pes
+  const entTot = Math.max(0, (+r.entrou || 0) + (+r.aEntrar || 0));
+  const saiTot = Math.max(0, (+r.saiu || 0) + (+r.aSair || 0));
+  const teto = Math.max(entTot, saiTot, 1);
+  const wPct = v => Math.max(0, Math.min(100, Math.round((Math.max(0, +v || 0) / teto) * 1000) / 10));
+  const entJa = wPct(r.entrou), entVem = Math.min(100 - entJa, wPct(r.aEntrar));
+  const saiJa = wPct(r.saiu), saiVem = Math.min(100 - saiJa, wPct(r.aSair));
+  // anel visual de saúde do mês (sobre o total previsto de entradas; se não há entradas, mostra 0%)
+  const pctLivre = entTot > 0 ? Math.max(0, Math.min(100, Math.round(((entTot - saiTot) / entTot) * 100))) : (saiTot > 0 ? 0 : 100);
+  const pctGasto = entTot > 0 ? Math.min(100, Math.round((saiTot / entTot) * 100)) : (saiTot > 0 ? 100 : 0);
+  const circ = 157.08;
+  const dash = Math.round(((pctLivre / 100) * circ) * 10) / 10;
+  const ringCor = falta || r.previsto < -0.004 ? 'var(--danger)' : pctLivre < 20 ? 'var(--terc)' : 'var(--good)';
+  const ringHtml = (entTot > 0 || saiTot > 0)
+    ? `<div class="cxv-ring" aria-hidden="true"><svg viewBox="0 0 64 64"><circle class="cxv-rt" cx="32" cy="32" r="25"/><circle class="cxv-rf" cx="32" cy="32" r="25" style="stroke:${ringCor};stroke-dasharray:${dash} ${circ}"/></svg><div class="cxv-rn"><b>${pctLivre}%</b><span>livre</span></div></div>`
+    : '';
+  const barra = (ja, vem) => `<div class="cxv-bar" aria-hidden="true"><i class="ja" style="width:${ja}%"></i><i class="vem" style="width:${vem}%"></i></div>`;
+  const linha = (k, icone, nome, v, sub, extra = '') => `<div class="cxv-l ${k}"><span class="cxv-ic" aria-hidden="true">${ic(icone)}</span>
+      <span class="cxv-k">${nome}</span><b class="cxv-v">${v}</b>${sub ? `<small class="cxv-s">${sub}</small>` : ''}${extra}</div>`;
+  const balHtml = (entTot > 0 || saiTot > 0)
+    ? `<div class="cxv-bal"><div class="cxv-bal-top"><span>Comprometido <b>${pctGasto}%</b></span><span>Livre <b>${pctLivre}%</b></span></div>
+        <div class="cxv-bal-track" aria-hidden="true"><i class="sai" style="width:${pctGasto}%"></i><i class="sob" style="width:${Math.max(0, 100 - pctGasto)}%"></i></div></div>`
+    : '';
   return `<div class="card cx-card cx-valores${falta ? ' falta' : ''}"><div class="rot">${rotIc('fluxo', falta ? 'falta' : 'sobra')}<span class="rot-t">Caixa de ${MESES_LONGOS[+ym.slice(5) - 1]}${faixa}</span>
       <b class="cx-rv">${brlG(r.sobra)}</b></div>
-    <div class="cxv">${linha('ent', 'plus', 'Entrou', brl(r.entrou, 0), r.aEntrar ? `+ ${brl(r.aEntrar, 0)} a receber` : '')}
-      ${linha('sai', 'minus', 'Saiu', brl(r.saiu, 0), r.aSair ? `+ ${brl(r.aSair, 0)} a pagar` : '')}
-      ${linha('sob', 'wallet', 'Sobrou', brlG(r.sobra), `previsto ${brlG(r.previsto)}`)}</div>
+    <div class="cxv">${linha('ent', 'plus', 'Entrou', brl(r.entrou, 0), r.aEntrar ? `+ ${brl(r.aEntrar, 0)} a receber` : '', barra(entJa, entVem))}
+      ${linha('sai', 'minus', 'Saiu', brl(r.saiu, 0), r.aSair ? `+ ${brl(r.aSair, 0)} a pagar` : '', barra(saiJa, saiVem))}
+      ${linha('sob', 'wallet', 'Sobrou', brlG(r.sobra), `previsto ${brlG(r.previsto)}`, ringHtml)}${balHtml}</div>
     <div class="cx-card-pes">${linhaPrevisao()}<button class="cx-card-pe cx-saldo-pe" data-a="tab" data-v="caixa"><span>Saldo hoje <b>${brl(saldoCaixa(), 0)}</b> · ${compOn() ? 'em ' + diaMes(fimComp(ym)) : 'fim do mês'} <b>${brl(saldoPrevisto(ym), 0)}</b></span>${ic('chev', 'chev')}</button></div></div>`;
 }
 function avisosCaixa(h) {
@@ -5379,7 +5465,7 @@ function telaInvest() {
   // 1.115.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos apps"): o
   // Filtros num cartão (.card.alto-lista), como no Caixa
   html += `<div class="card alto-lista">${filtrosHtml('invest', filVal, fil)}${agruparHtml('invest', INV_AGRUPAR, invAgrupar(), k => `data-a="inv-agrupar" data-v="${k}"`)}</div>`;
-  if (u.filtro === 'terc' && nTerc && iaOn()) html += `<button class="btn out larga ia-saldos-btn" data-a="ia-saldos" data-v="${esc(u.pessoa || '')}">${ic('ia', 'ic-s')}Atualizar saldos${u.pessoa ? ' de ' + esc(u.pessoa) : ''} com IA</button>`;
+  if (u.filtro === 'terc' && nTerc && iaOn()) html += `<button class="btn out larga ia-saldos-btn" data-a="ia-saldos" data-v="${esc(u.pessoa || '')}">${ic('ia', 'ic-s')}Atualizar investimentos${u.pessoa ? ' de ' + esc(u.pessoa) : ''} com IA</button>`;
   const l = listaFiltrada();
   const soma = l.reduce((s, x) => s + x.v, 0);
   const mes = l.reduce((s, x) => s + rendeMes(x.v, taxaAnual(x.i)), 0);
@@ -7155,6 +7241,7 @@ const IND_NOMES = [['', 'Automático'], ['mercado', 'Mercado'], ['farmacia', 'Fa
 const indicadorPeloNome = nome => { const t = semAcento(nome); return Object.keys(IND_RE).find(k => t && IND_RE[k].test(t)) || ''; };
 const numG = (icone, nome, valor, sub = '', tom = '') => `<div class="g-num${tom ? ' ' + tom : ''}"><span class="g-num-ic" aria-hidden="true">${ic(icone)}</span><span class="g-num-n">${nome}</span><b>${valor}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
 function telaGraficos() {
+  if (S.cotacoes === undefined && !S.cotacoesPedido) carregarCotacoes();
   const u = S.ui, d = S.d, temInv = d.investimentos.length > 0 || bensOn();
   const olho = `<button class="icbtn" data-a="olho" aria-label="${S.oculto ? 'Mostrar' : 'Esconder'} valores">${ic(S.oculto ? 'eyeOff' : 'eye')}</button>`;
   let html = cabecalho(MAIS_TELAS.graficos, olho, false, 'lateral');
@@ -7198,6 +7285,10 @@ function telaGraficos() {
         C.evolucao = sec('evolucao', 'trend', 'Evolução do patrimônio', v.html + grafEvolucao(g), v.tom);  // 1.166.0: sem a Divisão (fica no Investimentos)
       }
     }
+    if (S.cotacoes && S.cotacoes.tem && S.cotacoes.cota) {
+      const b3Html = `<div class="g-cota-item"><div class="g-cota-nome"><b>Cotações da B3 (brapi.dev)</b><small>${S.cotacoes.papeis ? plural(S.cotacoes.papeis, 'investimento com código', 'investimentos com código') : 'Chave ativa'}</small></div>${cotaBrapiHtml(S.cotacoes.cota)}</div>`;
+      C.cotas = `<section class="card inv-sec g-sec" id="g-cotas"><div class="rot">${rotIc('trend')}<span class="rot-t">Cotas das integrações</span></div>${b3Html}</section>`;
+    }
     return html + cartoesGraficos(C);
   });
 }
@@ -7210,7 +7301,8 @@ function telaGraficos() {
 const GRAF_CARTOES = [['resumo', 'layers', 'Resumo'], ['renda', 'percent', 'Renda comprometida'], ['subiu', 'trend', 'O que mais subiu no mês'],
   ['subiu3', 'trend', 'O que mais subiu em 3 meses'],
   ['sobra', 'wallet', 'Quanto sobrou'], ['horas', 'clock', 'Horas × previsão'], ['cartoes', 'card', 'Cartões'],
-  ['fluxo', 'chart', 'Fluxo de caixa mensal'], ['saldo', 'wallet', 'Saldo em caixa'], ['evolucao', 'trend', 'Evolução do patrimônio']];
+  ['fluxo', 'chart', 'Fluxo de caixa mensal'], ['saldo', 'wallet', 'Saldo em caixa'], ['evolucao', 'trend', 'Evolução do patrimônio'],
+  ['cotas', 'trend', 'Cotas das integrações']];
 const GRAF_IDS = GRAF_CARTOES.map(c => c[0]);
 // 1.177.0 (o dono: «no agora do inventaria e gerencia, colocar ordem dos cards, igual tem no cronologia, resolvia»): os cartões
 // do Agora que mudam de ordem, o calc.AGORA_CARTOES (o placar, o Procurar e o Resumo ficam fixos no alto); a ordem e os
@@ -7465,7 +7557,9 @@ function abrirEscolhaNovo() {
       <button class="op" data-a="aporte-novo"><span class="op-ic apo">${ic('wallet')}</span><span class="op-t"><b>Aporte</b><span>Compromisso de aplicar nos seus investimentos</span></span>${ic('chev', 'chev')}</button>
       <button class="op" data-a="ia" data-v="caixa"><span class="op-ic">${ic('ia')}</span><span class="op-t"><b>Ler com IA</b><span>Fatura em PDF, print, foto de papel ou texto do WhatsApp</span></span>${ic('chev', 'chev')}</button>
       <button class="op" data-a="novo-inv"><span class="op-ic neutro">${ic('wallet')}</span><span class="op-t"><b>Investimento</b><span>CDB, Tesouro, poupança, ações</span></span>${ic('chev', 'chev')}</button>
-      ${S.d.investimentos.length ? `<button class="op" data-a="ia-saldos" data-v=""><span class="op-ic">${ic('ia')}</span><span class="op-t"><b>Atualizar saldos</b><span>Lista com o valor de agora de cada investimento; a IA calcula os aportes</span></span>${ic('chev', 'chev')}</button>` : ''}
+      ${S.d.investimentos.length ? `<button class="op" data-a="ia-saldos" data-v=""><span class="op-ic">${ic('ia')}</span><span class="op-t"><b>Atualizar investimentos</b><span>Lista com o valor de agora de cada investimento; a IA calcula os aportes</span></span>${ic('chev', 'chev')}</button>` : ''}
+      <button class="op" data-a="ben-novo"><span class="op-ic ok">${ic('gift')}</span><span class="op-t"><b>Benefício</b><span>Crédito, vantagem, seguro ou milhas de um plano, conta ou cartão</span></span>${ic('chev', 'chev')}</button>
+      <button class="op" data-a="meta-nova"><span class="op-ic neutro">${ic('trend')}</span><span class="op-t"><b>Oportunidade</b><span>O que falta para ganhar mais: investindo, gastando ou mudando de plano</span></span>${ic('chev', 'chev')}</button>
     </div>`,
   }));
 }
@@ -7738,7 +7832,7 @@ function tilesIA(modo) {
   const t = (inicio, icone, txt, nota) => `<button type="button" class="imp-tile" data-a="ia-de" data-v="${modo}" data-ini="${inicio}">${ic(icone)}<span>${txt}${nota ? `<small>${nota}</small>` : ''}</span></button>`;
   return `<div class="campo imp-campo" data-modo="${modo}"><div class="lbl">Trazer de mensagem ou imagem</div>
     <div class="imp-tiles${voz ? ' quatro' : ''}">${t('texto', 'clipboard-paste', 'Colar mensagem')}${t('arquivo', modo === 'caixa' ? 'receipt' : 'image', pdf ? 'Escolher fotos ou PDF' : 'Escolher fotos')}${t('camera', 'scan', 'Digitalizar com\u00a0IA', camOk() ? '' : 'Precisa de endereço seguro')}${voz ? t('voz', 'mic', 'Falar') : ''}</div>
-    ${modo === 'invest' && S.d.investimentos.length && !(F && F.id) ? `<button type="button" class="link imp-saldos" data-a="ia-saldos" data-sobre="1" data-v="${esc(F && F.titular === 'terceiros' ? F.terceiro || '' : '')}">${ic('ia', 'ic-s')}Atualizar saldos de vários</button>` : ''}</div>`;
+    ${modo === 'invest' && S.d.investimentos.length && !(F && F.id) ? `<button type="button" class="link imp-saldos" data-a="ia-saldos" data-sobre="1" data-v="${esc(F && F.titular === 'terceiros' ? F.terceiro || '' : '')}">${ic('ia', 'ic-s')}Atualizar vários investimentos</button>` : ''}</div>`;
 }
 
 // 1.143.1 (o dono: "se a despesa é de luz e tá configurado para sincronizar automaticamente, aqui deve bloquear o valor"):
@@ -8829,7 +8923,7 @@ function entradaSaldos(aviso) {
   const s = IAS, arq = s.arquivo;
   const de = s.pessoa === 'meu' ? 'seus investimentos' : s.pessoa ? `os investimentos de ${esc(s.pessoa)}` : 'os investimentos de cada um';
   return {
-    titulo: s.pessoa && s.pessoa !== 'meu' ? `Atualizar saldos de ${esc(s.pessoa)}` : 'Atualizar saldos',
+    titulo: s.pessoa && s.pessoa !== 'meu' ? `Atualizar investimentos de ${esc(s.pessoa)}` : 'Atualizar investimentos',
     corpo: `${aviso}<p class="da-intro" style="margin:0 0 14px">O valor de agora de cada investimento. O aporte é a diferença para o valor de hoje.</p>
       <div class="campo"><div class="lbl">De quem são</div><div class="chips" style="margin:0">${donosSaldos().map(([k, n]) =>
         `<button class="chip${s.pessoa === k ? ' on' : ''}" data-a="ias-pessoa" data-v="${esc(k)}">${ic(k === 'varios' ? 'users' : 'user', 'ic-s')}${esc(n)}</button>`).join('')}</div></div>
@@ -10191,6 +10285,15 @@ function energiaAcao(corpo, ok) {
   return enPedido = api.energiaMudar(corpo).then(r => { S.energia = r; S.luzFixo = r.ligado ? r.fixo || '' : ''; for (const k of Object.keys(corpo)) delete (S.enRasc || {})[k === 'buscar_preco' ? 'preco' : k]; if (ok) toast(r.erro || ok); if (!DEMO) return api.state().then(d => { S.d = normalizar(d); }); })
     .catch(e => { toast(e.message || 'Não deu certo.'); }).then(() => { S.enBuscando = false; render(); });
 }
+function cotaBrapiHtml(cota) {
+  if (!cota || !cota.limite) return '';
+  const u = Math.max(0, Number(cota.usadas) || 0);
+  const lim = Math.max(1, Number(cota.limite) || 15000);
+  const rest = Math.max(0, Number(cota.restam != null ? cota.restam : lim - u) || 0);
+  const pct = Math.min(100, Math.round((u * 100) / lim));
+  const tom = pct >= 90 || rest === 0 ? ' erro' : pct >= 70 ? ' aviso' : '';
+  return `<div class="api-cota${tom}"><div class="api-cota-top"><span class="api-cota-k">Usado neste mês</span><b class="api-cota-v">${u.toLocaleString('pt-BR')} de ${lim.toLocaleString('pt-BR')} consultas</b><span class="api-cota-r">restam ${rest.toLocaleString('pt-BR')}</span></div><div class="api-cota-bar" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`;
+}
 function cardCotacoes() {
   if (S.cotacoes === undefined) carregarCotacoes();
   const C = S.cotacoes;
@@ -10203,7 +10306,9 @@ function cardCotacoes() {
     <button class="btn out" data-a="cot-salvar" style="margin-top:12px">${ic('check')}Salvar e testar</button>`;
   else {
     const quando = C.atualizado_em ? 'atualizado em ' + fData(pData(String(C.atualizado_em).slice(0, 10))) : 'ainda não atualizou';
+    const cotaHtml = cotaBrapiHtml(C.cota);
     corpo = `<div class="status${C.erro ? ' manual' : ''}" id="cot-status">Chave ${esc(C.fim)} · ${C.papeis ? (C.papeis === 1 ? '1 investimento com código' : C.papeis + ' investimentos com código') + ' · ' + quando : 'nenhum investimento com código ainda'}${C.erro ? '<br>' + esc(C.erro) : ''}</div>
+      ${cotaHtml}
       <div class="inv-acoes" style="margin-top:12px"><button class="btn out" data-a="cot-atualizar"${C.papeis ? '' : ' disabled'}>${ic('refresh')}Atualizar agora</button>
         <button class="btn perigo" data-a="cot-apagar">${ic('trash')}Tirar a chave</button></div>`;
   }
@@ -10213,7 +10318,7 @@ function cardCotacoes() {
 }
 function carregarCotacoes() {
   if (S.cotacoesPedido) return;
-  S.cotacoesPedido = api.cotacoes().then(r => r, () => null).then(r => { S.cotacoes = r || { tem: false, fim: '', papeis: 0 }; S.cotacoesPedido = null; if (S.ui.maisTela === 'config') render(); });
+  S.cotacoesPedido = api.cotacoes().then(r => r, () => null).then(r => { S.cotacoes = r || { tem: false, fim: '', papeis: 0 }; S.cotacoesPedido = null; if (S.ui.maisTela === 'config' || S.ui.maisTela === 'graficos') render(); });
 }
 function cotacoesAcao(corpo, ok) {
   return api.cotacoesMudar(corpo).then(r => { S.cotacoes = r; if (r.tem) S.cotRasc = ''; toast(r.erro || ok); if (!DEMO) return api.state().then(d => { S.d = normalizar(d); }); })
@@ -12262,7 +12367,7 @@ function maisIntegracoes() {
 }
 
 /* --------- Uso da IA (igual ao do InventarIA): hoje, 7 dias e o mês, gráfico por dia e as últimas chamadas */
-const USO_TIPO = { beneficios: 'Ler benefícios', milhas: 'Ler milhas', ofertas: 'Ler ofertas de investimento', promocoes: 'Promoções de assinaturas', caixa: 'Ler lançamentos', invest: 'Ler investimentos', holerite: 'Ler recibo de pagamento', precos: 'Conferir preço de assinatura', fala: 'Falar', ler: 'Ler com IA', saldos: 'Atualizar saldos', chat: 'Conversa', whatsapp: 'Conversa no CorrerIA' };
+const USO_TIPO = { beneficios: 'Ler benefícios', milhas: 'Ler milhas', ofertas: 'Ler ofertas de investimento', promocoes: 'Promoções de assinaturas', caixa: 'Ler lançamentos', invest: 'Ler investimentos', holerite: 'Ler recibo de pagamento', precos: 'Conferir preço de assinatura', fala: 'Falar', ler: 'Ler com IA', saldos: 'Atualizar investimentos', chat: 'Conversa', whatsapp: 'Conversa no CorrerIA' };
 const USO_RES = { ok: '', cota: 'recusado pelo limite', erro: 'erro' };  // 1.171.0: «cota» vira «limite»
 const DIA_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const milTokens = n => { n = +n || 0; return n >= 1e6 ? `${(n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : n >= 1000 ? `${Math.round(n / 1000)} mil` : String(Math.round(n)); };

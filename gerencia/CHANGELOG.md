@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.180.3
+
+- **Padrão de faixa de alerta e alerta retrátil (`PADROES.md`)**: avisos soltos (`.aviso-fixo` e `.aviso-fixo.alerta`) atualizados para a faixa de alerta arredondada da família (âmbar suave com borda fina; vermelho suave nos alertas de erro/IA), além do componente retrátil `.aviso-det`.
+
 ## 1.180.2
 
 - **Atualizar investimentos**: renomeado **Atualizar saldos** para **Atualizar investimentos** no menu **Adicionar**, na janela de atualização, na Carteira de terceiros, no link do **Novo investimento** (**Atualizar vários investimentos**) e no **Uso da IA**.
