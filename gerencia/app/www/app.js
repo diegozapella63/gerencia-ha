@@ -3714,6 +3714,8 @@ function abrirEscolhaNovo() {
       <button class="op" data-a="ia" data-v="caixa"><span class="op-ic">${ic('ia')}</span><span class="op-t"><b>Ler com IA</b><span>Fatura em PDF, print, foto de papel ou texto do WhatsApp</span></span>${ic('chev', 'chev')}</button>
       <button class="op" data-a="novo-inv"><span class="op-ic neutro">${ic('wallet')}</span><span class="op-t"><b>Investimento</b><span>CDB, Tesouro, poupança, ações</span></span>${ic('chev', 'chev')}</button>
       ${S.d.investimentos.length ? `<button class="op" data-a="ia-saldos" data-v=""><span class="op-ic">${ic('ia')}</span><span class="op-t"><b>Atualizar saldos</b><span>Lista com o valor de agora de cada investimento; a IA calcula os aportes</span></span>${ic('chev', 'chev')}</button>` : ''}
+      <button class="op" data-a="ben-novo"><span class="op-ic ok">${ic('gift')}</span><span class="op-t"><b>Benefício</b><span>Crédito, vantagem, seguro ou milhas de um plano, conta ou cartão</span></span>${ic('chev', 'chev')}</button>
+      <button class="op" data-a="meta-nova"><span class="op-ic neutro">${ic('trend')}</span><span class="op-t"><b>Oportunidade</b><span>O que falta para ganhar mais: investindo, gastando ou mudando de plano</span></span>${ic('chev', 'chev')}</button>
     </div>`,
   }));
 }

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.180.1
+
+- **Adicionar**: incluídas as opções **Benefício** e **Oportunidade** direto no menu principal de **Adicionar** (além da tela **Mais › Benefícios**).
+
 ## 1.180.0
 
 - **Cotas das integrações (B3 / brapi.dev) nos Gráficos e no CorrerIA**:
