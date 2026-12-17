@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.179.1
+
+- **Cotações da B3 (`GE1`)**: a contagem de uso mensal da brapi.dev agora aparece na faixa colorida com barra de progresso no padrão dos outros apps da família.
+
 ## 1.179.0
 
 - **Cotações (brapi.dev)**: o cartão em **Configurações › Integrações** mostra quantas consultas da cota mensal (15.000 consultas/mês) já foram usadas neste mês.

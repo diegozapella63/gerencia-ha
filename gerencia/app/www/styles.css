@@ -2523,3 +2523,29 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .grip:active { cursor: grabbing; }
 .ord-linha.arrastando { position: relative; z-index: 5; background: var(--card); border-radius: 12px; box-shadow: 0 10px 28px rgba(0, 0, 0, .18); }
 .ord-linha.abrindo { transition: transform .16s ease; }
+
+/* 1.179.1 (GE1): faixa colorida de uso da cota no padrão dos outros apps */
+.api-cota {
+  margin: 10px 0 0; padding: 10px 12px; border-radius: 12px;
+  background: color-mix(in srgb, var(--good) 11%, var(--card-2));
+  border: 1px solid color-mix(in srgb, var(--good) 32%, transparent);
+  display: flex; flex-direction: column; gap: 7px;
+}
+.api-cota.aviso {
+  background: color-mix(in srgb, var(--terc) 12%, var(--card-2));
+  border-color: color-mix(in srgb, var(--terc) 38%, transparent);
+}
+.api-cota.erro {
+  background: color-mix(in srgb, var(--danger) 12%, var(--card-2));
+  border-color: color-mix(in srgb, var(--danger) 38%, transparent);
+}
+.api-cota-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13.5px; }
+.api-cota-k { color: var(--text-2); }
+.api-cota-v { font-weight: 600; color: var(--text); }
+.api-cota-r { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--good); }
+.api-cota.aviso .api-cota-r { color: var(--terc); }
+.api-cota.erro .api-cota-r { color: var(--danger); }
+.api-cota-bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.api-cota-bar i { display: block; height: 100%; border-radius: 999px; background: var(--good); }
+.api-cota.aviso .api-cota-bar i { background: var(--terc); }
+.api-cota.erro .api-cota-bar i { background: var(--danger); }

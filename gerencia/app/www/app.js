@@ -6431,8 +6431,17 @@ function cardCotacoes() {
     <button class="btn out" data-a="cot-salvar" style="margin-top:12px">${ic('check')}Salvar e testar</button>`;
   else {
     const quando = C.atualizado_em ? 'atualizado em ' + fData(pData(String(C.atualizado_em).slice(0, 10))) : 'ainda não atualizou';
+    let cotaHtml = '';
+    if (C.cota && C.cota.limite) {
+      const u = Math.max(0, Number(C.cota.usadas) || 0);
+      const lim = Math.max(1, Number(C.cota.limite) || 15000);
+      const rest = Math.max(0, Number(C.cota.restam != null ? C.cota.restam : lim - u) || 0);
+      const pct = Math.min(100, Math.round((u * 100) / lim));
+      const tom = pct >= 90 || rest === 0 ? ' erro' : pct >= 70 ? ' aviso' : '';
+      cotaHtml = `<div class="api-cota${tom}"><div class="api-cota-top"><span class="api-cota-k">Usado neste mês</span><b class="api-cota-v">${u.toLocaleString('pt-BR')} de ${lim.toLocaleString('pt-BR')} consultas</b><span class="api-cota-r">restam ${rest.toLocaleString('pt-BR')}</span></div><div class="api-cota-bar" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`;
+    }
     corpo = `<div class="status${C.erro ? ' manual' : ''}" id="cot-status">Chave ${esc(C.fim)} · ${C.papeis ? (C.papeis === 1 ? '1 investimento com código' : C.papeis + ' investimentos com código') + ' · ' + quando : 'nenhum investimento com código ainda'}${C.erro ? '<br>' + esc(C.erro) : ''}</div>
-      ${C.cota ? `<p class="nota" style="margin:8px 0 0">Usado neste mês: ${C.cota.usadas.toLocaleString('pt-BR')} de ${C.cota.limite.toLocaleString('pt-BR')} consultas (restam ${C.cota.restam.toLocaleString('pt-BR')}).</p>` : ''}
+      ${cotaHtml}
       <div class="inv-acoes" style="margin-top:12px"><button class="btn out" data-a="cot-atualizar"${C.papeis ? '' : ' disabled'}>${ic('refresh')}Atualizar agora</button>
         <button class="btn perigo" data-a="cot-apagar">${ic('trash')}Tirar a chave</button></div>`;
   }
