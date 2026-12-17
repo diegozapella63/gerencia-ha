@@ -1451,19 +1451,33 @@ function cardCaixaInicio() {
   const ym = compHoje(), r = resumoMes(ym), falta = r.sobra < -0.004;
   pedirPrevisao();
   const faixa = compOn() ? `<small class="comp-faixa">${faixaComp(ym)}</small>` : '';
-  // 1.177.0 (o dono: «essa info é bem importante no agora do gerencia, então deixa ela mais caprichada, com cara de valores, mais
-  // bonita»): como um extrato, o Entrou e o Saiu em números grandes, cada um com o seu ícone e o que ainda vem embaixo, e o
-  // Sobrou de total, maior, num quadro verde (vermelho, se ficou negativo); fechado, o Sobrou ao lado do nome. Os números são os
-  // do Caixa (o resumoMes)
-  const linha = (k, icone, nome, v, sub) => `<div class="cxv-l ${k}"><span class="cxv-ic" aria-hidden="true">${ic(icone)}</span>
-      <span class="cxv-k">${nome}</span><b class="cxv-v">${v}</b>${sub ? `<small class="cxv-s">${sub}</small>` : ''}</div>`;
-  // 1.157.0 (o dono, com o print do Caixa de dezembro: "espaçamento desnecessário ali no gasto previsto e saldo hoje, inclusive em
-  // telas grandes ele cabe um do lado do outro, um na esquerda e outro na direita"): as duas linhas no .cx-card-pes
+  const entTot = Math.max(0, (+r.entrou || 0) + (+r.aEntrar || 0));
+  const saiTot = Math.max(0, (+r.saiu || 0) + (+r.aSair || 0));
+  const teto = Math.max(entTot, saiTot, 1);
+  const wPct = v => Math.max(0, Math.min(100, Math.round((Math.max(0, +v || 0) / teto) * 1000) / 10));
+  const entJa = wPct(r.entrou), entVem = Math.min(100 - entJa, wPct(r.aEntrar));
+  const saiJa = wPct(r.saiu), saiVem = Math.min(100 - saiJa, wPct(r.aSair));
+  // anel visual de saúde do mês (sobre o total previsto de entradas; se não há entradas, mostra 0%)
+  const pctLivre = entTot > 0 ? Math.max(0, Math.min(100, Math.round(((entTot - saiTot) / entTot) * 100))) : (saiTot > 0 ? 0 : 100);
+  const pctGasto = entTot > 0 ? Math.min(100, Math.round((saiTot / entTot) * 100)) : (saiTot > 0 ? 100 : 0);
+  const circ = 157.08;
+  const dash = Math.round(((pctLivre / 100) * circ) * 10) / 10;
+  const ringCor = falta || r.previsto < -0.004 ? 'var(--danger)' : pctLivre < 20 ? 'var(--terc)' : 'var(--good)';
+  const ringHtml = (entTot > 0 || saiTot > 0)
+    ? `<div class="cxv-ring" aria-hidden="true"><svg viewBox="0 0 64 64"><circle class="cxv-rt" cx="32" cy="32" r="25"/><circle class="cxv-rf" cx="32" cy="32" r="25" style="stroke:${ringCor};stroke-dasharray:${dash} ${circ}"/></svg><div class="cxv-rn"><b>${pctLivre}%</b><span>livre</span></div></div>`
+    : '';
+  const barra = (ja, vem) => `<div class="cxv-bar" aria-hidden="true"><i class="ja" style="width:${ja}%"></i><i class="vem" style="width:${vem}%"></i></div>`;
+  const linha = (k, icone, nome, v, sub, extra = '') => `<div class="cxv-l ${k}"><span class="cxv-ic" aria-hidden="true">${ic(icone)}</span>
+      <span class="cxv-k">${nome}</span><b class="cxv-v">${v}</b>${sub ? `<small class="cxv-s">${sub}</small>` : ''}${extra}</div>`;
+  const balHtml = (entTot > 0 || saiTot > 0)
+    ? `<div class="cxv-bal"><div class="cxv-bal-top"><span>Comprometido <b>${pctGasto}%</b></span><span>Livre <b>${pctLivre}%</b></span></div>
+        <div class="cxv-bal-track" aria-hidden="true"><i class="sai" style="width:${pctGasto}%"></i><i class="sob" style="width:${Math.max(0, 100 - pctGasto)}%"></i></div></div>`
+    : '';
   return `<div class="card cx-card cx-valores${falta ? ' falta' : ''}"><div class="rot">${rotIc('fluxo', falta ? 'falta' : 'sobra')}<span class="rot-t">Caixa de ${MESES_LONGOS[+ym.slice(5) - 1]}${faixa}</span>
       <b class="cx-rv">${brlG(r.sobra)}</b></div>
-    <div class="cxv">${linha('ent', 'plus', 'Entrou', brl(r.entrou, 0), r.aEntrar ? `+ ${brl(r.aEntrar, 0)} a receber` : '')}
-      ${linha('sai', 'minus', 'Saiu', brl(r.saiu, 0), r.aSair ? `+ ${brl(r.aSair, 0)} a pagar` : '')}
-      ${linha('sob', 'wallet', 'Sobrou', brlG(r.sobra), `previsto ${brlG(r.previsto)}`)}</div>
+    <div class="cxv">${linha('ent', 'plus', 'Entrou', brl(r.entrou, 0), r.aEntrar ? `+ ${brl(r.aEntrar, 0)} a receber` : '', barra(entJa, entVem))}
+      ${linha('sai', 'minus', 'Saiu', brl(r.saiu, 0), r.aSair ? `+ ${brl(r.aSair, 0)} a pagar` : '', barra(saiJa, saiVem))}
+      ${linha('sob', 'wallet', 'Sobrou', brlG(r.sobra), `previsto ${brlG(r.previsto)}`, ringHtml)}${balHtml}</div>
     <div class="cx-card-pes">${linhaPrevisao()}<button class="cx-card-pe cx-saldo-pe" data-a="tab" data-v="caixa"><span>Saldo hoje <b>${brl(saldoCaixa(), 0)}</b> · ${compOn() ? 'em ' + diaMes(fimComp(ym)) : 'fim do mês'} <b>${brl(saldoPrevisto(ym), 0)}</b></span>${ic('chev', 'chev')}</button></div></div>`;
 }
 function avisosCaixa(h) {
@@ -3383,6 +3397,7 @@ const IND_NOMES = [['', 'Automático'], ['mercado', 'Mercado'], ['farmacia', 'Fa
 const indicadorPeloNome = nome => { const t = semAcento(nome); return Object.keys(IND_RE).find(k => t && IND_RE[k].test(t)) || ''; };
 const numG = (icone, nome, valor, sub = '', tom = '') => `<div class="g-num${tom ? ' ' + tom : ''}"><span class="g-num-ic" aria-hidden="true">${ic(icone)}</span><span class="g-num-n">${nome}</span><b>${valor}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
 function telaGraficos() {
+  if (S.cotacoes === undefined && !S.cotacoesPedido) carregarCotacoes();
   const u = S.ui, d = S.d, temInv = d.investimentos.length > 0 || bensOn();
   const olho = `<button class="icbtn" data-a="olho" aria-label="${S.oculto ? 'Mostrar' : 'Esconder'} valores">${ic(S.oculto ? 'eyeOff' : 'eye')}</button>`;
   let html = cabecalho(MAIS_TELAS.graficos, olho, false, 'lateral');
@@ -3426,6 +3441,10 @@ function telaGraficos() {
         C.evolucao = sec('evolucao', 'trend', 'Evolução do patrimônio', v.html + grafEvolucao(g), v.tom);  // 1.166.0: sem a Divisão (fica no Investimentos)
       }
     }
+    if (S.cotacoes && S.cotacoes.tem && S.cotacoes.cota) {
+      const b3Html = `<div class="g-cota-item"><div class="g-cota-nome"><b>Cotações da B3 (brapi.dev)</b><small>${S.cotacoes.papeis ? plural(S.cotacoes.papeis, 'investimento com código', 'investimentos com código') : 'Chave ativa'}</small></div>${cotaBrapiHtml(S.cotacoes.cota)}</div>`;
+      C.cotas = `<section class="card inv-sec g-sec" id="g-cotas"><div class="rot">${rotIc('trend')}<span class="rot-t">Cotas das integrações</span></div>${b3Html}</section>`;
+    }
     return html + cartoesGraficos(C);
   });
 }
@@ -3438,7 +3457,8 @@ function telaGraficos() {
 const GRAF_CARTOES = [['resumo', 'layers', 'Resumo'], ['renda', 'percent', 'Renda comprometida'], ['subiu', 'trend', 'O que mais subiu no mês'],
   ['subiu3', 'trend', 'O que mais subiu em 3 meses'],
   ['sobra', 'wallet', 'Quanto sobrou'], ['horas', 'clock', 'Horas × previsão'], ['cartoes', 'card', 'Cartões'],
-  ['fluxo', 'chart', 'Fluxo de caixa mensal'], ['saldo', 'wallet', 'Saldo em caixa'], ['evolucao', 'trend', 'Evolução do patrimônio']];
+  ['fluxo', 'chart', 'Fluxo de caixa mensal'], ['saldo', 'wallet', 'Saldo em caixa'], ['evolucao', 'trend', 'Evolução do patrimônio'],
+  ['cotas', 'trend', 'Cotas das integrações']];
 const GRAF_IDS = GRAF_CARTOES.map(c => c[0]);
 // 1.177.0 (o dono: «no agora do inventaria e gerencia, colocar ordem dos cards, igual tem no cronologia, resolvia»): os cartões
 // do Agora que mudam de ordem, o calc.AGORA_CARTOES (o placar, o Procurar e o Resumo ficam fixos no alto); a ordem e os
@@ -6419,6 +6439,15 @@ function energiaAcao(corpo, ok) {
   return enPedido = api.energiaMudar(corpo).then(r => { S.energia = r; S.luzFixo = r.ligado ? r.fixo || '' : ''; for (const k of Object.keys(corpo)) delete (S.enRasc || {})[k === 'buscar_preco' ? 'preco' : k]; if (ok) toast(r.erro || ok); if (!DEMO) return api.state().then(d => { S.d = normalizar(d); }); })
     .catch(e => { toast(e.message || 'Não deu certo.'); }).then(() => { S.enBuscando = false; render(); });
 }
+function cotaBrapiHtml(cota) {
+  if (!cota || !cota.limite) return '';
+  const u = Math.max(0, Number(cota.usadas) || 0);
+  const lim = Math.max(1, Number(cota.limite) || 15000);
+  const rest = Math.max(0, Number(cota.restam != null ? cota.restam : lim - u) || 0);
+  const pct = Math.min(100, Math.round((u * 100) / lim));
+  const tom = pct >= 90 || rest === 0 ? ' erro' : pct >= 70 ? ' aviso' : '';
+  return `<div class="api-cota${tom}"><div class="api-cota-top"><span class="api-cota-k">Usado neste mês</span><b class="api-cota-v">${u.toLocaleString('pt-BR')} de ${lim.toLocaleString('pt-BR')} consultas</b><span class="api-cota-r">restam ${rest.toLocaleString('pt-BR')}</span></div><div class="api-cota-bar" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`;
+}
 function cardCotacoes() {
   if (S.cotacoes === undefined) carregarCotacoes();
   const C = S.cotacoes;
@@ -6431,15 +6460,7 @@ function cardCotacoes() {
     <button class="btn out" data-a="cot-salvar" style="margin-top:12px">${ic('check')}Salvar e testar</button>`;
   else {
     const quando = C.atualizado_em ? 'atualizado em ' + fData(pData(String(C.atualizado_em).slice(0, 10))) : 'ainda não atualizou';
-    let cotaHtml = '';
-    if (C.cota && C.cota.limite) {
-      const u = Math.max(0, Number(C.cota.usadas) || 0);
-      const lim = Math.max(1, Number(C.cota.limite) || 15000);
-      const rest = Math.max(0, Number(C.cota.restam != null ? C.cota.restam : lim - u) || 0);
-      const pct = Math.min(100, Math.round((u * 100) / lim));
-      const tom = pct >= 90 || rest === 0 ? ' erro' : pct >= 70 ? ' aviso' : '';
-      cotaHtml = `<div class="api-cota${tom}"><div class="api-cota-top"><span class="api-cota-k">Usado neste mês</span><b class="api-cota-v">${u.toLocaleString('pt-BR')} de ${lim.toLocaleString('pt-BR')} consultas</b><span class="api-cota-r">restam ${rest.toLocaleString('pt-BR')}</span></div><div class="api-cota-bar" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`;
-    }
+    const cotaHtml = cotaBrapiHtml(C.cota);
     corpo = `<div class="status${C.erro ? ' manual' : ''}" id="cot-status">Chave ${esc(C.fim)} · ${C.papeis ? (C.papeis === 1 ? '1 investimento com código' : C.papeis + ' investimentos com código') + ' · ' + quando : 'nenhum investimento com código ainda'}${C.erro ? '<br>' + esc(C.erro) : ''}</div>
       ${cotaHtml}
       <div class="inv-acoes" style="margin-top:12px"><button class="btn out" data-a="cot-atualizar"${C.papeis ? '' : ' disabled'}>${ic('refresh')}Atualizar agora</button>
@@ -6451,7 +6472,7 @@ function cardCotacoes() {
 }
 function carregarCotacoes() {
   if (S.cotacoesPedido) return;
-  S.cotacoesPedido = api.cotacoes().then(r => r, () => null).then(r => { S.cotacoes = r || { tem: false, fim: '', papeis: 0 }; S.cotacoesPedido = null; if (S.ui.maisTela === 'config') render(); });
+  S.cotacoesPedido = api.cotacoes().then(r => r, () => null).then(r => { S.cotacoes = r || { tem: false, fim: '', papeis: 0 }; S.cotacoesPedido = null; if (S.ui.maisTela === 'config' || S.ui.maisTela === 'graficos') render(); });
 }
 function cotacoesAcao(corpo, ok) {
   return api.cotacoesMudar(corpo).then(r => { S.cotacoes = r; if (r.tem) S.cotRasc = ''; toast(r.erro || ok); if (!DEMO) return api.state().then(d => { S.d = normalizar(d); }); })

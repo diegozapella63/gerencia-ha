@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.180.0
+
+- **Cotas das integrações (B3 / brapi.dev) nos Gráficos e no CorrerIA**:
+  - Novo cartão **Cotas das integrações** nos **Gráficos** (e na **Ordem dos cartões**) mostrando o uso mensal das **Cotações da B3 (brapi.dev)** na faixa colorida com barra de progresso.
+  - Corrigida a ferramenta `cotas` do servidor (`est.get("tem")` em vez de `tem_token`) para que o **CorrerIA** passe a exibir as **Cotações da B3 (brapi.dev)** no quadro, nos gráficos e no chat.
+- **Agora › Caixa do mês mais visual e gráfico**: destaque superior do **Sobrou** com anel gráfico de percentual livre, cartões lado a lado para **Entrou** e **Saiu** com barras proporcionais (realizado × previsto) e barra comparativa **Comprometido × Livre** do mês.
+
 ## 1.179.1
 
 - **Cotações da B3 (`GE1`)**: a contagem de uso mensal da brapi.dev agora aparece na faixa colorida com barra de progresso no padrão dos outros apps da família.

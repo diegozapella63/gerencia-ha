@@ -703,24 +703,53 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .cx-valores .cx-rv { color: var(--good); font: 700 21px/1 var(--font-d); white-space: nowrap; }
 .cx-valores.falta .cx-rv { color: var(--danger); }
 .cx-valores:not(.fechada) .cx-rv { display: none; }
-.cxv { padding: 0 18px 12px; }
-.cxv-l { --vc: var(--text); display: grid; grid-template-columns: 40px minmax(56px, 1fr) minmax(0, max-content); grid-template-areas: "ic k v" "ic s s";
-  align-items: center; gap: 2px 12px; padding: 12px 0; min-width: 0; }
-.cxv-l + .cxv-l { border-top: 1px solid var(--line); }
+.cxv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 4px 18px 14px; }
+.cxv-l { --vc: var(--text); display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-areas: "ic k v" "ic s s" "bar bar bar";
+  align-items: center; gap: 3px 10px; padding: 13px 14px; min-width: 0; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--vc) 24%, var(--line));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--vc) 8%, var(--card)), var(--card)); }
 .cxv-l.ent { --vc: var(--entra); }
 .cxv-l.sai { --vc: var(--sai); }
-.cxv-ic { grid-area: ic; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
+.cxv-ic { grid-area: ic; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px;
   background: color-mix(in srgb, var(--vc) 16%, transparent); color: var(--vc); }
-.cxv-ic .ic { width: 20px; height: 20px; }
-.cxv-k { grid-area: k; min-width: 0; font: 600 12px/1.2 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.cxv-ic .ic { width: 19px; height: 19px; }
+.cxv-k { grid-area: k; min-width: 0; font: 600 12px/1.2 var(--font); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
 .cxv-s { grid-area: s; min-width: 0; font-size: 13px; line-height: 1.25; color: var(--muted); }
 .cxv-v { grid-area: v; min-width: 0; overflow: hidden; text-align: right; font: 700 26px/1.1 var(--font-d); color: var(--vc);
   white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cxv-l.sob { --vc: var(--good); margin-top: 6px; padding: 12px 14px 12px 12px; border: 1px solid color-mix(in srgb, var(--vc) 42%, var(--line));
-  border-radius: 14px; background: linear-gradient(160deg, color-mix(in srgb, var(--vc) 17%, var(--card)), color-mix(in srgb, var(--vc) 5%, var(--card))); }
+.cxv-bar { grid-area: bar; display: flex; gap: 2px; height: 7px; margin-top: 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--vc) 12%, var(--line)); overflow: hidden; }
+.cxv-bar i { display: block; height: 100%; border-radius: 999px; }
+.cxv-bar i.ja { background: var(--vc); }
+.cxv-bar i.vem { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--vc) 55%, transparent) 0 4px, color-mix(in srgb, var(--vc) 22%, transparent) 4px 8px); }
+.cxv-l.sob { --vc: var(--good); grid-column: 1 / -1; order: -1;
+  grid-template-columns: 42px minmax(0, 1fr) auto auto; grid-template-areas: "ic k v ring" "ic s v ring";
+  padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--vc) 42%, var(--line));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--vc) 18%, var(--card)), color-mix(in srgb, var(--vc) 5%, var(--card))); }
 .cx-valores.falta .cxv-l.sob { --vc: var(--danger); }
+.cxv-l.sob .cxv-ic { width: 42px; height: 42px; }
 .cxv-l.sob .cxv-k { color: var(--vc); }
-.cxv-l.sob .cxv-v { font-size: 32px; }
+.cxv-l.sob .cxv-v { font-size: 34px; align-self: center; }
+.cxv-ring { grid-area: ring; position: relative; width: 56px; height: 56px; flex: none; margin-left: 6px; }
+.cxv-ring svg { width: 56px; height: 56px; transform: rotate(-90deg); display: block; }
+.cxv-rt { fill: none; stroke: color-mix(in srgb, var(--vc) 16%, var(--line)); stroke-width: 6; }
+.cxv-rf { fill: none; stroke-width: 6; stroke-linecap: round; }
+.cxv-rn { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.cxv-rn b { font: 700 13px/1 var(--font-d); color: var(--text); font-variant-numeric: tabular-nums; }
+.cxv-rn span { font-size: 9.5px; color: var(--muted); margin-top: 2px; }
+.cxv-bal { grid-column: 1 / -1; display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--card-2); border: 1px solid var(--line); }
+.cxv-bal-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--muted); }
+.cxv-bal-top b { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+.cxv-bal-track { display: flex; gap: 3px; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.cxv-bal-track i { display: block; height: 100%; border-radius: 999px; }
+.cxv-bal-track i.sai { background: var(--sai); }
+.cxv-bal-track i.sob { background: var(--good); }
+.cx-valores.falta .cxv-bal-track i.sob { background: var(--danger); }
+@media (max-width: 560px) {
+  .cxv { grid-template-columns: 1fr; }
+  .cxv-l.sob { grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-areas: "ic k v" "ic s v"; }
+  .cxv-ring { display: none; }
+}
 .cx-valores .cx-card-pes { border-top: 1px solid var(--line); }
 .cx-saldo { display: flex; align-items: center; gap: 12px; margin: 0 2px 16px; }
 .cx-saldo > div { flex: 1; min-width: 0; }
@@ -2549,3 +2578,8 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .api-cota-bar i { display: block; height: 100%; border-radius: 999px; background: var(--good); }
 .api-cota.aviso .api-cota-bar i { background: var(--terc); }
 .api-cota.erro .api-cota-bar i { background: var(--danger); }
+.g-cota-item { display: grid; gap: 6px; }
+.g-cota-nome { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
+.g-cota-nome b { font-size: 15px; color: var(--text); }
+.g-cota-nome small { font-size: 13px; color: var(--muted); }
+.g-cota-item .api-cota { margin-top: 2px; }

@@ -190,6 +190,20 @@ class TestFerramentas(Base):
             S.usar_ferramenta({"nome": "investimentos", "argumentos": {}, "cliente": "Claude"})
         self.assertEqual(idos, [S.cotacoes_sem_erro])
 
+    def test_ferramenta_cotas_expoe_b3_para_correria(self):
+        sem = json.loads(S.usar_ferramenta({"nome": "cotas", "argumentos": {}, "cliente": "CorrerIA"})["texto"])
+        self.assertEqual(sem, {"app": "GerencIA", "apis": []})
+        S.cotacoes_mudar({"token": CHAVE})
+        com = json.loads(S.usar_ferramenta({"nome": "cotas", "argumentos": {}, "cliente": "CorrerIA"})["texto"])
+        self.assertEqual(com["app"], "GerencIA")
+        self.assertEqual(len(com["apis"]), 1)
+        api_b3 = com["apis"][0]
+        self.assertIn("B3", api_b3["nome"])
+        self.assertEqual(api_b3["periodo"], "mes")
+        self.assertGreaterEqual(api_b3["usadas"], 1)
+        self.assertEqual(api_b3["limite"], S.BRAPI_LIMITE_MES)
+        self.assertEqual(api_b3["restam"], S.BRAPI_LIMITE_MES - api_b3["usadas"])
+
 
 if __name__ == "__main__":
     unittest.main()

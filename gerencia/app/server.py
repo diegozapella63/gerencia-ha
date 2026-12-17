@@ -5725,9 +5725,9 @@ def usar_ferramenta(corpo):
     if nome == "cotas":
         apis = []
         est = cotacoes_estado()
-        if est.get("tem_token"):
-            c = est.get("cota") or _brapi_cota()
-            apis.append({"nome": "brapi.dev", "periodo": "mes", "usadas": c["usadas"], "limite": c["limite"], "restam": c["restam"], "real": False})
+        if est.get("tem"):
+            c = est.get("cota") or _brapi_cota(_brapi_ler())
+            apis.append({"nome": "Cotações da B3 (brapi.dev)", "periodo": "mes", "usadas": c["usadas"], "limite": c["limite"], "restam": c["restam"], "real": False})
         return {"texto": json.dumps({"app": "GerencIA", "apis": apis}, ensure_ascii=False, separators=(",", ":"))}
     if nome == "oportunidades":
         d = ler()
