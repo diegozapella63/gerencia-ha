@@ -55,7 +55,7 @@ with sync_playwright() as p:
     # Início › Adicionar ainda tem Ler com IA
     pg.click('#nav [data-v="inicio"]'); pg.wait_for_timeout(300)
     pg.click('#nav [data-a="novo"]'); pg.wait_for_timeout(400)
-    igual([x.split('\n')[0] for x in pg.locator('.escolhas .op').all_inner_texts()], ['Despesa', 'Recebimento', 'Aporte', 'Ler com IA', 'Investimento', 'Atualizar saldos', 'Benefício', 'Oportunidade'], 'Início › Adicionar')
+    igual([x.split('\n')[0] for x in pg.locator('.escolhas .op').all_inner_texts()], ['Despesa', 'Recebimento', 'Aporte', 'Ler com IA', 'Investimento', 'Atualizar investimentos', 'Benefício', 'Oportunidade'], 'Início › Adicionar')
     pg.click('.folha-cab [data-a="fechar"]'); pg.wait_for_timeout(400)
     # computador: 1.177.0 (o dono: "tirar esse botão ler com ia no gerencia, ele já aparece no adicionar"): o Ler com IA
     # saiu do alto; 1.111.0 (o PADROES.md, «O alto das telas»): o Conversar e o Falar

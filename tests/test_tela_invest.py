@@ -1648,7 +1648,7 @@ class TestComoODonoGosta(_TelaInvest):
 
     def test_ia_desligada_some_do_invest(self):
         self.invest(base(bancos=BANCOS, investimentos=INVS), ui={"filtro": "terc", "pessoa": "Carla"})
-        self.assertEqual(self.texto("#app .ia-saldos-btn"), "Atualizar saldos de Carla com IA", "com a IA ligada")
+        self.assertEqual(self.texto("#app .ia-saldos-btn"), "Atualizar investimentos de Carla com IA", "com a IA ligada")
         self.clicar('#nav [data-a="novo"]')
         self.assertEqual(self.textos(".folha .imp-tile")[:2], ["Colar mensagem", "Escolher fotos"])
         sem_ia = {"corrigir": True, "ia": False}

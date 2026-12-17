@@ -3676,7 +3676,7 @@ def ia_ler(corpo):
             instr += "\n" + PEDIDO_CURTO
         if com_anexo and len(arquivos) > 1:
             instr += "\nAs imagens anexadas são páginas do mesmo documento, em ordem: leia todas e não repita o que aparecer em duas."
-        payload = {"task_name": "GerencIA: " + ("atualizar saldos" if saldos else "ler " + {"caixa": "lançamentos", "holerite": "recibo de pagamento", "auto": "lançamentos e investimentos"}.get(modo, "investimentos")),
+        payload = {"task_name": "GerencIA: " + ("atualizar investimentos" if saldos else "ler " + {"caixa": "lançamentos", "holerite": "recibo de pagamento", "auto": "lançamentos e investimentos"}.get(modo, "investimentos")),
                    "instructions": instr}
         e = ia_ent(d, "fotos" if com_anexo else "conversa")
         if e:

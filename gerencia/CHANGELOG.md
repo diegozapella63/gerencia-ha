@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.180.2
+
+- **Atualizar investimentos**: renomeado **Atualizar saldos** para **Atualizar investimentos** no menu **Adicionar**, na janela de atualização, na Carteira de terceiros, no link do **Novo investimento** (**Atualizar vários investimentos**) e no **Uso da IA**.
+
 ## 1.180.1
 
 - **Adicionar**: incluídas as opções **Benefício** e **Oportunidade** direto no menu principal de **Adicionar** (além da tela **Mais › Benefícios**).

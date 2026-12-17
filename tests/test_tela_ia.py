@@ -478,7 +478,7 @@ class TestQuadrinhos(TelaIA):
         self.novo_investimento()
         self.assertEqual(self.folha(), "Novo investimento")
         self.assertEqual(self.quadrinhos(), ["Colar mensagem", "Escolher fotos", "Digitalizar com IA", "Falar"])
-        self.assertEqual(_limpo(self.texto("#folhas .imp-saldos")), "Atualizar saldos de vários")
+        self.assertEqual(_limpo(self.texto("#folhas .imp-saldos")), "Atualizar vários investimentos")
 
     def test_colar_mensagem_abre_so_o_campo_da_mensagem(self):
         self.abrir(base(bancos=BANCOS))
@@ -1018,7 +1018,7 @@ class TestAtualizarSaldos(TelaIA):
     def test_adicionar_abre_com_de_quem_sao_a_escolher(self):
         self.abrir(self.DADOS)
         self.abrir_saldos()
-        self.assertEqual(self.folha(), "Atualizar saldos")
+        self.assertEqual(self.folha(), "Atualizar investimentos")
         self.assertEqual(self.textos('#folhas [data-a="ias-pessoa"]'), ["Vários", "Meus", "Beto", "Carla"])
         self.assertEqual(self.texto('#folhas [data-a="ias-pessoa"].on'), "Vários")
         self.assertEqual(_limpo(self.texto('#folhas [data-a="ia-ler"]')), "Ler os saldos")
@@ -1057,9 +1057,9 @@ class TestAtualizarSaldos(TelaIA):
         self.ir("investimentos")
         self.clicar('#app [data-a="filtro"][data-v="terc"]')
         self.clicar('#app [data-a="pessoa-f"][data-v="Carla"]')
-        self.assertEqual(_limpo(self.texto("#app .ia-saldos-btn")), "Atualizar saldos de Carla com IA")
+        self.assertEqual(_limpo(self.texto("#app .ia-saldos-btn")), "Atualizar investimentos de Carla com IA")
         self.clicar("#app .ia-saldos-btn")
-        self.assertEqual(self.folha(), "Atualizar saldos de Carla")
+        self.assertEqual(self.folha(), "Atualizar investimentos de Carla")
         self.assertEqual(self.texto('#folhas [data-a="ias-pessoa"].on'), "Carla")
 
     def test_saldo_sem_investimento_igual_vira_novo_da_pessoa(self):

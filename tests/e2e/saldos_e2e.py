@@ -35,9 +35,9 @@ with sync_playwright() as p:
     # Carteira > Terceiros > pessoa
     pg.click('[data-a="filtro"][data-v="terc"]'); pg.wait_for_timeout(300)
     if pg.locator(f'[data-a="pessoa-f"][data-v="{pessoa}"]').count(): pg.click(f'[data-a="pessoa-f"][data-v="{pessoa}"]'); pg.wait_for_timeout(300)
-    igual(pg.inner_text('.ia-saldos-btn'), f'Atualizar saldos de {pessoa} com IA', 'botão com o nome da pessoa')
+    igual(pg.inner_text('.ia-saldos-btn'), f'Atualizar investimentos de {pessoa} com IA', 'botão com o nome da pessoa')
     pg.click('.ia-saldos-btn'); pg.wait_for_timeout(400)
-    igual(pg.inner_text('.folha-cab h2'), f'Atualizar saldos de {pessoa}', 'janela da pessoa')
+    igual(pg.inner_text('.folha-cab h2'), f'Atualizar investimentos de {pessoa}', 'janela da pessoa')
     igual(pg.inner_text('[data-a="ias-pessoa"].on'), pessoa, 'a pessoa já marcada')
     pg.screenshot(path=f'{SP}/shots/saldos-entrada.png')
     pg.fill('#ia-txt', texto); pg.wait_for_timeout(100)
