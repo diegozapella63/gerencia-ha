@@ -1498,12 +1498,14 @@ class TestCardsDaIAEmMais(TelaIA):
         self.assertEqual(partes, ["uso-tiles", "uso-chart", "uso-dias", "uso-cap", "Custo pelo C", "uso-tiles", "uso-agrupar", "uso-custo",
                                   "uso-onde", "uso-ult"])
         self.assertEqual(self.js("[...document.querySelectorAll('#uso-ia .uso-tile.din')].map(t => t.innerText.replace(/\\s+/g, ' ').trim())"),
-                         ["HOJE US$ 0 menos de 1 centavo", "7 DIAS US$ 0,09", "ESTE MÊS US$ 0,25"])
+                         ["Hoje US$ 0 menos de 1 centavo", "7 dias US$ 0,09", "Este mês US$ 0,25"])
+        # 1.185.0 (o PADROES.md, «Proibido» 1): o nome do quadro como se escreve, em 13px cinza, sem as maiúsculas espaçadas
+        self.assertEqual(self.js("(s => [s.textTransform, s.letterSpacing, s.fontSize, s.fontWeight])(getComputedStyle(document.querySelector('#uso-ia .uso-tile .uk')))"), ["none", "normal", "13px", "400"])
         linhas = [_limpo(x) for x in self.textos("#uso-ia .uso-custo li")]
         self.assertEqual(len(linhas), 2)
         self.assertTrue(linhas[0].endswith("US$ 0,25 27 mil tokens") and linhas[1].endswith("menos de US$ 0,01 2 mil tokens"), linhas)
         # 1.183.0 (o dono: "tem que aparecer App: XXX"; "tudo que chama a IA precisa ter um nome claro do que é")
-        self.assertEqual(self.textos("#uso-ia .uso-custo li b"), ["GerencIA: Ler arquivo com IA", "GerencIA: Conversa"])
+        self.assertEqual(self.textos("#uso-ia .uso-custo li b"), ["GerencIA: Ler arquivo com IA", "GerencIA: Conversa por chat"])
         vaos = self.js("""(() => { const q = s => document.querySelector(s), cs = s => getComputedStyle(q(s)), secs = document.querySelectorAll('#uso-ia .uso-sec');
           return [cs('#uso-ia .uso-sec').marginTop, cs('#uso-ia .uso-sec').marginBottom, cs('#uso-ia .uso-sec').fontWeight, !!q('#uso-ia .uso-sec svg'),
                   cs('#uso-ia .uso-tile.din .v').fontSize, cs('#uso-ia .uso-tile.din .v').whiteSpace, cs('#uso-ia .uso-ult').marginTop,
@@ -1514,13 +1516,13 @@ class TestCardsDaIAEmMais(TelaIA):
         self.assertEqual(self.textos("#uso-ia .uso-agrupar .agrupar-seg button"), ["Tipo e IA", "Tipo", "IA"])
         self.js("""(T.S.uso.month.custo_tipos = { ler: { usd: 0.3, tokens: 30000, chamadas: 5, ias: { claude: { usd: 0.2, tokens: 20000, chamadas: 3 }, gemini: { usd: 0.1, tokens: 10000, chamadas: 2 } } },
           chat: { usd: 0.05, tokens: 5000, chamadas: 2, ias: { gemini: { usd: 0.04, tokens: 4000, chamadas: 1 } } } }, T.render(), true)""")
-        self.assertEqual(self.textos("#uso-ia .uso-custo li b"), ["GerencIA: Ler arquivo com IA (Claude)", "GerencIA: Ler arquivo com IA (Gemini)", "GerencIA: Conversa (Gemini)", "GerencIA: Conversa"])
+        self.assertEqual(self.textos("#uso-ia .uso-custo li b"), ["GerencIA: Ler arquivo com IA (Claude)", "GerencIA: Ler arquivo com IA (Gemini)", "GerencIA: Conversa por chat (Gemini)", "GerencIA: Conversa por chat"])
         self.assertEqual(_limpo(self.textos("#uso-ia .uso-custo li .t")[0]), "20 mil tokens · 3 pedidos")
         self.clicar('#uso-ia [data-a="uso-por"][data-v="ia"]')
         self.assertEqual(self.textos("#uso-ia .uso-custo li b"), ["Claude pelo CorrerIA", "Gemini pelo CorrerIA", "IA não anotada"])
         self.assertEqual(_limpo(self.textos("#uso-ia .uso-custo li .t")[1]), "14 mil tokens · 3 pedidos", "o Gemini dos dois tipos somado")
         self.clicar('#uso-ia [data-a="uso-por"][data-v="tipo"]')
-        self.assertEqual(self.textos("#uso-ia .uso-custo li b"), ["GerencIA: Ler arquivo com IA", "GerencIA: Conversa"])
+        self.assertEqual(self.textos("#uso-ia .uso-custo li b"), ["GerencIA: Ler arquivo com IA", "GerencIA: Conversa por chat"])
         self.assertEqual(self.js("JSON.parse(localStorage.getItem('gerencia.agrupar') || '{}').uso"), "tipo", "o aparelho lembra")
         self.clicar('#uso-ia .uso-agrupar .agrupar-l')
         self.assertEqual(_limpo(self.texto("#uso-ia .uso-agrupar .agrupar-val")), "· Tipo", "fechado, o escolhido ao lado")

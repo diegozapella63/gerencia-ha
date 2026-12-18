@@ -55,6 +55,8 @@ CONFERE = """() => {
 
 class TestIcones(Tela):
     def conferir(self, onde):
+        # 1.185.0: o que não cabe, o semcorte.js resolve nos quadros seguintes (sem o ícone em cima do texto); aqui, na hora
+        self.pg.evaluate("() => window.semCorte && window.semCorte.conferir(document)")
         self.assertEqual(self.pg.evaluate(CONFERE), [], onde)
 
     def dados(self):

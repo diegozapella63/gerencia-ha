@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.185.0
+
+- **Gráficos**: o cartão novo **Uso da IA**, como o do CorrerIA. Em cima, o custo do mês com a previsão até o fim do mês, os tokens com quantos pedidos e o custo de hoje com o dos 7 dias. Embaixo, o **Custo por tipo**, o **Claude e Gemini** e o **Tokens por tipo**, com o nome inteiro de cada tipo. Só aparece com custo no mês, e entra na **Ordem dos cartões**.
+- **Uso da IA › Agrupar por › IA**: o custo dos dias antes da 1.184.0 vai para o Claude ou o Gemini quando o dia usou só uma das duas. Antes, tudo aparecia como **IA não anotada**.
+- **Gráficos › Filtros**: os nomes **Período do caixa** e **De quem é o patrimônio** ficaram como os outros nomes de campo, cada um com o seu ícone. Os botões do período têm o ícone ao lado do nome, iguais aos do De quem, e o cartão tem o mesmo espaço embaixo que dos lados.
+- **Botões de escolha**, em todo o app: a mesma letra, a mesma borda e o ícone sempre ao lado do nome, também nas fileiras de quatro ou mais (o Período do caixa, o Horizonte, os filtros do Caixa). Antes, o ícone ia para cima do nome, com a letra menor. As fileiras que rolam de lado têm os mesmos cantos e a marcada na cor do app.
+- **Uso da IA**: o nome de cada quadro (Hoje, 7 dias, Este mês) aparece como se escreve, sem as letras maiúsculas, e vai para a linha de baixo quando não cabe.
+- **Uso da IA**: o tipo **Conversa** agora se chama **Conversa por chat**, aqui e no Uso da IA do CorrerIA, como nos outros apps.
+
 ## 1.184.1
 
 - **Benefícios e Para ganhar mais**: o nome **Vários de uma vez** tem de novo o espaço até os botões **Todos** e **Os que faltam**, nos três cartões.

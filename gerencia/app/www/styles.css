@@ -260,32 +260,38 @@ svg { display: block; }
    cheia na cor do app. Nunca a barra cinza com a escolhida em branco. */
 .seg { display: flex; gap: 8px; margin-bottom: 14px; }
 .seg button {
-  flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0;
-  padding: 10px 14px; border: 1px solid var(--line-2); border-radius: 12px; color: var(--text-2); font: 500 15px/1.2 var(--font); white-space: nowrap;
+  flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0;
+  padding: 10px 14px; border: 1.5px solid var(--line-2); border-radius: var(--r-ctl); color: var(--text-2); font: 500 14px/1.2 var(--font); white-space: nowrap;
 }
 .seg button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 /* 1.139.0 (o dono, com o print do De onde vem e do Tipo: "e esses botões tortos? o que já combinamos?"; o PADROES.md,
    «Escolhas em botões»: do mesmo tamanho, lado a lado): cada botão com a mesma largura, não a do texto (as abas, não) */
-.seg:where(:not(.bc-abas)) > button { flex: 1 1 0; gap: 5px; padding-left: 6px; padding-right: 6px; }
+.seg:where(:not(.bc-abas)) > button { flex: 1 1 0; gap: 6px; padding-left: 6px; padding-right: 6px; }
+/* 1.185.0 (o PADROES.md, «Botão de escolha»: 500 14px, borda 1.5px, o ícone de 17 px ao lado do texto, 6 px de vão) */
+.seg:where(:not(.bc-abas)) > button > svg, .chip > svg.ic-s { flex: none; width: 17px; height: 17px; }
 .seg button small { font-size: 13px; font-weight: 500; opacity: .75; }
 
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 .chips.rola { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 14px; padding: 0 16px; scrollbar-width: none; }
 .chips.rola::-webkit-scrollbar { display: none; }
 .chip {
-  display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 999px;
-  border: 1px solid var(--line-2); color: var(--text-2); font: 500 14px/1.3 var(--font); white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: var(--r-ctl);
+  border: 1.5px solid var(--line-2); color: var(--text-2); font: 500 14px/1.2 var(--font); white-space: nowrap;
 }
-.chip.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+/* 1.185.0 (o PADROES.md, «Escolha fora do desenho»: nada de pílula nem da marcada na cor do texto): as que rolam também com os
+   cantos dos controles e a marcada na cor do app, como as outras */
+.chip.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
 /* escolhas em botões do mesmo tamanho, em colunas e com o texto no meio, como no EconomIA, no ResolvIA e no CronologIA
    (as fileiras que rolam para o lado continuam em pílulas); as curtas ficam três ou quatro por linha */
 .chips:not(.rola) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5em), 1fr)); gap: 8px; }
-.chips:not(.rola) > .chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chips:not(.rola) > .chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .chips.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .chips.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .chips.c5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .campos-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.chips:not(.rola) > .chip { justify-content: center; min-width: 0; min-height: 44px; padding: 8px 10px; border-radius: 12px; text-align: center; white-space: normal; line-height: 1.2; overflow-wrap: anywhere; }
+/* 1.185.0: numa linha, como o .seg; o que não cabe, o semcorte.js resolve (quebra entre as palavras na mesma altura, a letra
+   até 80%, depois sem os ícones); antes, a quebra em qualquer letra deixava o Horizonte com 98 px num celular */
+.chips:not(.rola) > .chip { justify-content: center; min-width: 0; min-height: 44px; padding: 8px 10px; border-radius: 12px; text-align: center; white-space: nowrap; overflow: hidden; line-height: 1.2; }
 .chips.c3 > .chip, .chips.c4 > .chip, .chips.c5 > .chip { padding-left: 6px; padding-right: 6px; }
 .chip .bol { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 .chip.add { border-style: dashed; color: var(--accent-text); }
@@ -828,7 +834,7 @@ details summary { list-style-position: inside; }
 .bc-abas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 12px 0 6px; }
 .bc-abas button { position: relative; }
 .bc-ponto { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
-.seg.mini button { padding: 9px 10px; font-size: 14px; }
+.seg.mini button { padding: 0 10px; font-size: 14px; } /* 1.185.0: sem o respiro de cima e de baixo, como o .seg: o nome em duas linhas cabe nos 50 px */
 /* 1.127.2 (o PADROES.md, «Abas»: abas não são escolhas em botões): as abas de cada pessoa do banco são a barra do CorrerIA,
    o fundo cinza e a escolhida um tom acima, sem a cor do app */
 .seg.bc-abas { gap: 2px; padding: 4px; min-height: var(--altura); align-items: center; border: 1px solid var(--line); border-radius: 14px; background: var(--card-2); }
@@ -1153,8 +1159,7 @@ details summary { list-style-position: inside; }
 
 /* tema: três botões iguais com o ícone em cima */
 .seg.temas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; margin: 2px 0 2px; }
-.seg.temas button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 66px; padding: 10px 4px 9px; font-size: 15px; }
-.seg.temas button .ic { width: 22px; height: 22px; }
+.seg.temas button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 4px 9px; }
 .seg.temas button.on .ic { color: var(--accent-text); }
 
 /* cor do app: etiquetas com nome */
@@ -1193,9 +1198,11 @@ details summary { list-style-position: inside; }
 /* uso da IA */
 .uso-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 2px 0 14px; }
 .uso-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: 12px; background: var(--card-2); border: 1px solid var(--line); }
-.uso-tile .uk { font: 600 12px/1.2 var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 1.185.0 (o PADROES.md, «Proibido» 1 e 3; o OdisseIA já fazia assim): o nome do quadro em 13px cinza, como se escreve, sem as
+   maiúsculas espaçadas, e em duas linhas quando não cabe (nunca «…»); a linha de baixo em 13px, sem o meio pixel */
+.uso-tile .uk { font: 400 13px/1.3 var(--font); color: var(--muted); overflow-wrap: anywhere; }
 .uso-tile .v { font: 700 30px/1.05 var(--font-d); color: var(--text); font-variant-numeric: tabular-nums; }
-.uso-tile .s { font-size: 12.5px; line-height: 1.3; color: var(--muted); }
+.uso-tile .s { font-size: 13px; line-height: 1.3; color: var(--muted); }
 .uso-tile .s.alerta { color: var(--danger); font-weight: 600; }
 .uso-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; align-items: end; height: 118px; padding-top: 6px; border-bottom: 1px solid var(--line); }
 .uso-bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; padding: 0 4px; border-radius: 4px; -webkit-tap-highlight-color: transparent; }
@@ -1209,6 +1216,8 @@ details summary { list-style-position: inside; }
    parte do Uso da IA com o título dela e o seu vão, o custo em quadros e a lista do mês em linhas, como no CorrerIA */
 .uso-sec { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; font-weight: 600; color: var(--text); }
 .uso-tile.din .v { font-size: 20px; white-space: nowrap; }
+/* 1.185.0: num celular estreito (até 380 px), os três quadros um embaixo do outro: lado a lado, o «US$ 0,76» não cabia */
+@media (max-width: 380px) { .uso-tiles { grid-template-columns: minmax(0, 1fr); } }
 .uso-custo { list-style: none; margin: -2px 0 0; padding: 0; }
 /* 1.184.0: o Agrupar por do custo, num cartão como o alto das listas */
 .alto-lista.uso-agrupar { margin: 12px 0 10px; padding: 4px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
@@ -1218,6 +1227,32 @@ details summary { list-style-position: inside; }
 .uso-custo li b { min-width: 0; color: var(--text); font-weight: 600; }
 .uso-custo li .v { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 .uso-custo li .t { grid-column: 1 / -1; font-size: 13px; }
+/* 1.185.0 (o dono: "na tela de gráficos do gerencia também ter o uso da IA igual você tá fazendo no inventaria e correria"): o
+   cartão Uso da IA dos Gráficos, o do CorrerIA 1.152.2: os três quadros do Uso da IA (o nome e o número nunca cortados), os
+   dois blocos meio a meio (numa tela estreita, um embaixo do outro) e o Tokens por tipo sozinho embaixo, na largura do cartão
+   (o dono: "tokens por tipo deixa sozinho abaixo dos dois para não cortar os nomes"); os nomes quebram em duas linhas, nunca
+   «…». Só na cor do tema: as barras e o Claude na cor do app, o Gemini mais claro e a IA não anotada na cor das linhas */
+#g-uso_ia .iag-ts { margin: 2px 0 16px; }
+.iag-graf { display: flex; flex-wrap: wrap; gap: 18px 28px; }
+.iag-graf > .iag-b { flex: 1 1 260px; min-width: 0; }
+.iag-graf > .iag-larga { flex-basis: 100%; }
+/* as linhas de uma lista nas mesmas colunas (subgrid): o nome com o que precisa (numa tela estreita, em duas linhas), as
+   barras do mesmo tamanho e o valor no fim; «NFC-e/NF-e» não quebra no hífen */
+ul.iag-barras { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(8em, max-content) minmax(40px, 1fr) auto; gap: 8px 10px; }
+ul.iag-barras > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; font-size: 14px; }
+.iag-n { min-width: 0; overflow-wrap: break-word; }
+.iag-n .iag-nq { white-space: nowrap; }
+.iag-v { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.iag-bar { display: block; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.iag-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.iag-div { display: flex; gap: 2px; height: 14px; border-radius: 4px; overflow: hidden; }
+.iag-div > i, ul.iag-leg i { background: var(--accent); }
+.iag-div > i.iag-gem, ul.iag-leg i.iag-gem { background: color-mix(in srgb, var(--accent) 40%, var(--card)); }
+.iag-div > i.iag-o, ul.iag-leg i.iag-o { background: var(--line-2); }
+ul.iag-leg { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+ul.iag-leg > li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+ul.iag-leg > li > span { min-width: 0; overflow-wrap: anywhere; }
+ul.iag-leg i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
 #uso-ia .uso-nota { margin: 10px 0 0; line-height: 1.45; }
 #uso-ia .uso-nota + .uso-nota { margin-top: 4px; }
 .uso-ult { margin: 10px 0 6px; }
@@ -1828,10 +1863,10 @@ input[readonly] { opacity: .8; }
 .ben-id-pe { display: flex; justify-content: flex-end; padding: 4px 0 11px; }
 .ben-box > .ben-row:has(+ .ben-id-pe) { border-bottom: 0; }  /* a linha fina só entre os benefícios */
 .ben-lote { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
-.ben-lote > .lbl, .ben-achados-l { display: flex; align-items: center; gap: 8px; }
+.ben-lote > .lbl, .ben-achados-l, .g-fil-g > .lbl, .iag-b > .lbl { display: flex; align-items: center; gap: 8px; }
 /* 1.184.1 (o dono: "arrumar espaçamento desse cara… entre o label e os botões, parece que os 3 estão assim"): sem a ajuda que saiu
    na 1.181.0, o nome ficou colado nos botões; agora com o espaço e a letra do nome de um campo */
-.ben-lote > .lbl { margin-bottom: 8px; color: var(--text-2); font: 500 14px/1.3 var(--font); }
+.ben-lote > .lbl, .g-fil-g > .lbl, .iag-b > .lbl { margin-bottom: 8px; color: var(--text-2); font: 500 14px/1.3 var(--font); }
 .ben-lote > .ajuda { margin: 7px 0 10px; }
 .ben-lote-job { margin-top: 14px; }
 .ben-lote-job p { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-2); font-size: 14px; }
@@ -1919,8 +1954,8 @@ input[readonly] { opacity: .8; }
 .seg button { padding-top: 0; padding-bottom: 0; }
 .mais-abas { min-height: var(--altura); }
 /* o Tema: os três do mesmo jeito dos outros botões de escolha, com o ícone ao lado (no celular estreito, só o nome) */
-.seg.temas button { flex-direction: row; gap: 7px; min-height: 0; padding: 0 6px; }
-.seg.temas button .ic { width: 18px; height: 18px; flex: none; }
+.seg.temas button { flex-direction: row; gap: 6px; min-height: 0; padding: 0 6px; }
+.seg.temas button .ic { width: 17px; height: 17px; flex: none; }
 @media (max-width: 380px) { .seg.temas button .ic { display: none; } }
 @media (min-width: 1000px) { .top-acts .btn { min-height: var(--altura); } }
 /* 1.127.0 (o dono, com o print do alto: "os botoes tem tamanhos diferentes (altura diferente)"): no computador, todo botão
@@ -1987,33 +2022,13 @@ input[readonly] { opacity: .8; }
 .mes-nome { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .mes-nome .ic-s { color: var(--accent-text); }
 .chips:not(.rola) > .chip .ic-s { flex: none; }
-.chips.c4 > .chip:has(> .ic-s), .chips.c5 > .chip:has(> .ic-s) { flex-direction: column; gap: 2px; padding: 3px 4px; font-size: 13.5px; line-height: 1.15; text-align: center; }
-/* 1.127.0: o Horizonte (1 ano… Outro), agora sempre à vista na Evolução, com os 50 px da família, como as barras de 4+ escolhas */
-.chips.c4 > .chip > .ic-s, .chips.c5 > .chip > .ic-s { width: 16px; height: 16px; }
-/* 1.127.1: num celular estreito (360 px ou menos), as cinco do Horizonte sem o ícone: com ele, «2 anos» ia a duas linhas e a 57 px */
-@media (max-width: 360px) { .chips.c5 > .chip:has(> .ic-s) { padding: 3px 2px; } .chips.c5 > .chip > .ic-s { display: none; } }
-/* 1.148.0: no cartão do Horizonte, dentro da Evolução, há menos lugar: sem o ícone até 430 px (como o semcorte.js faz, o ícone sai primeiro) */
-@media (max-width: 430px) { .hz-card .chips.c5 > .chip:has(> .ic-s) { padding: 3px 2px; } .hz-card .chips.c5 > .chip > .ic-s { display: none; } }
+/* 1.185.0 (o dono, com o print do Período do caixa: "titulos fora de padrão esse periodo do caixa horrivel"; o PADROES.md,
+   «Proibido» 2): saíram as regras que punham o ícone em cima do texto, em 13.5px, nas fileiras de 4 escolhas ou mais (e de 3
+   ou 2 num celular estreito) e as que tiravam o ícone do Horizonte até 360 e 430 px. O ícone fica ao lado, em 14px; sem lugar,
+   o semcorte.js quebra o nome entre as palavras, diminui a letra da fileira até 80% e, só então, tira os ícones da fileira */
 /* três escolhas lado a lado (Toda semana, A cada 15 dias, Todo mês): o ícone ao lado e o texto em até duas linhas, para caber */
-#op-dicas .op-freq button { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 5px; padding: 4px 6px; font-size: 14px; line-height: 1.15; white-space: normal; text-align: left; }
-#op-dicas .op-freq button > .ic-s { flex: none; width: 16px; height: 16px; }
-/* as escolhas lado a lado com ícone: com quatro ou mais (ou três num celular estreito), o ícone em cima do texto, para caber */
-.seg:not(.bc-abas):has(> button:nth-child(4)) > button:has(> svg) { flex-direction: column; gap: 2px; padding: 3px 4px; font-size: 13.5px; line-height: 1.15; }
-.seg:has(> button:nth-child(4)) > button > svg { flex: none; width: 16px; height: 16px; }
-@media (max-width: 360px) {
-  .seg:not(.bc-abas):has(> button:nth-child(3)) > button:has(> svg):not(:has(> small)) { flex-direction: column; gap: 2px; padding: 3px 4px; font-size: 13.5px; line-height: 1.15; }
-  .seg:has(> button:nth-child(3)) > button:not(:has(> small)) > svg { flex: none; width: 16px; height: 16px; }
-  .seg:not(:has(> button:nth-child(3))) > button:has(> svg) { white-space: normal; line-height: 1.15; padding: 3px 6px; gap: 5px; font-size: 14px; }
-  .seg > button:has(> small) { gap: 4px; padding-left: 4px; padding-right: 4px; }
-  .seg > button:has(> small) > svg { flex: none; width: 15px; height: 15px; }
-  /* 1.139.0: com os botões do mesmo tamanho, no celular estreito: duas escolhas com ícone também com o ícone em cima; a
-     contagem (Terceiros 0) sem o ícone; quatro escolhas com menos vão entre elas */
-  .seg:not(.bc-abas):not(:has(> button:nth-child(3))) > button:has(> svg) { flex-direction: column; gap: 2px; padding: 3px 4px; font-size: 13.5px; white-space: nowrap; }
-  .seg:not(:has(> button:nth-child(3))) > button > svg { flex: none; width: 16px; height: 16px; }
-  .seg > button:has(> small) > svg { display: none; }
-  .seg:not(.bc-abas):has(> button:nth-child(4)) { gap: 4px; }
-  .seg:not(.bc-abas):has(> button:nth-child(4)) > button { padding-left: 2px; padding-right: 2px; }
-}
+#op-dicas .op-freq button { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px; padding: 4px 6px; font-size: 14px; line-height: 1.2; white-space: normal; text-align: left; }
+#op-dicas .op-freq button > .ic-s { flex: none; width: 17px; height: 17px; }
 /* 1.163.0 (o dono, com o print do Adicionar e abrir outro e do Adicionar sem os ícones: "Cadê os ícones no botão adicionar?
    Todo. Botões devem ter ícone"): os botões do pé da janela com o ícone também no celular estreito (antes, até 360 px, sem
    ele); o nome que não cabe vai em duas linhas justas, dentro dos 50 px (onde nem assim cabe, o semcorte.js diminui a letra
@@ -2025,7 +2040,7 @@ input[readonly] { opacity: .8; }
 .folha-pe .btn.so-ic > .ic { display: inline-block; margin: 0; }
 /* os títulos das linhas com campo (IA usada pelo app, Horário, Quem recebe…) com o ícone antes */
 .campo label:has(> .ic-s), .campo .lbl:has(> .ic-s), .ctrl > .lbl:has(> .ic-s), label.lbl:has(> .ic-s) { display: flex; align-items: center; gap: 8px; }
-.campo label > .ic-s, .campo .lbl > .ic-s, .ctrl > .lbl > .ic-s, label.lbl > .ic-s { color: var(--accent-text); flex: none; }
+.campo label > .ic-s, .campo .lbl > .ic-s, .ctrl > .lbl > .ic-s, label.lbl > .ic-s, .ben-lote > .lbl > .ic-s, .g-fil-g > .lbl > .ic-s, .iag-b > .lbl > .ic-s { color: var(--accent-text); flex: none; }
 
 /* Sensores no Home Assistant (1.72.0, como no ResolvIA): Criar sensores e, num quadro embaixo, cada sensor numa linha */
 .sub-box.sensor-list { padding: 4px 14px; display: grid; }
@@ -2480,8 +2495,17 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
    um cartão por número (o PADROES.md, «Os números do resumo»: o ícone num quadrado de 30 px e o nome em cima, o número
    embaixo e a linha pequena em cinza) e, no computador, os gráficos em mosaico (o mosaicoG do app.js) */
 .card.g-sec { margin-bottom: 18px; }
-.g-filtros .sub-lbl:first-child { margin-top: 4px; }
+/* 1.185.0 (o dono, com o print do Filtros: "titulos fora de padrão esse periodo do caixa horrivel, espaçamentos errados no fim
+   do card ali, revisar."): cada grupo com o nome de um campo (o .lbl do Vários de uma vez, a regra dele acima), 16 px entre os
+   dois; o Período com os botões do De quem (o .seg: o ícone ao lado do nome, a mesma altura e a mesma letra), quatro numa
+   linha e, no celular, dois; e, aberto, 16 px do último botão até a borda de baixo, como dos lados */
 .g-filtros .seg { margin: 0; }
+.g-filtros .filtros-corpo { gap: 16px; }
+.g-fil-g { min-width: 0; }
+.seg.g-per { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.seg.g-per > button { min-height: var(--altura); } /* em duas linhas, cada botão com os 50 px (a altura do .seg é a da fileira) */
+@media (max-width: 560px) { .seg.g-per { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.card.alto-lista.g-filtros > .agrupar.filtros:not(.fechado):last-child { margin-bottom: 0; padding-bottom: 12px; }
 .g-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
 .g-num { min-width: 0; display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 6px 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card-2); }
 .g-num-ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }

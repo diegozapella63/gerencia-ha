@@ -18,6 +18,7 @@ class TestAlturas(Tela):
     maxDiff = None
     def fora(self, onde, dentro="body", vazio=False):
         """Os controles visíveis (de dentro de `dentro`) que não têm a altura da família."""
+        self.pg.evaluate("() => window.semCorte && window.semCorte.conferir(document)")  # 1.185.0: depois de o semcorte.js resolver o que não cabe
         hs = self.pg.evaluate(MEDIR, ", ".join(f"{dentro} {c.strip()}" for c in CONTROLES.split(",")))
         self.assertTrue(hs or vazio, f"{onde}: achou os controles")
         return [x for x in hs if x[0] != ALTURA]

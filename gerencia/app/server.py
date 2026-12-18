@@ -52,7 +52,7 @@ import cambio  # noqa: E402
 import energia  # noqa: E402
 import central_ia  # noqa: E402
 
-VERSAO = "1.184.1"
+VERSAO = "1.185.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -2320,6 +2320,16 @@ def ia_do_pedido(entidade):
     return "claude" if ("claude" in e or "anthropic" in e) else "gemini" if ("gemini" in e or "google" in e) else ""
 
 
+def ia_do_dia(dia):
+    """1.185.0 (o dono, com o print do InventarIA: "no inventaria aparece só ia não anotada no agrupar por IA, isso já
+    arrumamos?"): a IA do custo que ficou sem ela num dia (os pedidos de antes da 1.184.0, que não anotavam a IA). Só os
+    pedidos ao CorrerIA têm custo (a tarefa do Home Assistant nunca tem), e o dia guarda quais entidades usou: se usou só uma
+    IA do CorrerIA, o custo é dela; as duas, ou nenhuma, fica sem a IA (sem adivinhar)."""
+    ents = (dia.get("entities") if isinstance(dia, dict) else None) or {}
+    ias = {ia_do_pedido(e) for e, n in ents.items() if n and (central_ia.eh_central(e) or e in central_ia.IAS.values())} - {""}
+    return ias.pop() if len(ias) == 1 else ""
+
+
 def registrar_uso(tipo, entidade, chars_in, chars_out, imagens, segundos, resultado, erro="", uso=None):
     """uso (1.169.0, o Claude e o Gemini pelo CorrerIA): {entrada, saida, custo_usd, precos_de?}, os tokens de verdade e o
     custo estimado lá (1.173.0: com o mês da tabela de preços do CorrerIA, guardado no dia); sem ele, os tokens são
@@ -2398,17 +2408,27 @@ def resumo_uso():
 
     mes = [k for k in dias if k[:7] == hoje[:7]]
     custo_tipos = {}
+
+    def somar_ia(y, ia, usd, tokens, chamadas):
+        z = y["ias"].setdefault(ia, {"usd": 0, "tokens": 0, "chamadas": 0})
+        z["usd"], z["tokens"], z["chamadas"] = round(z["usd"] + usd, 6), z["tokens"] + tokens, z["chamadas"] + chamadas
+
     for k in mes:
-        for t, c in ((dias.get(k) or {}).get("custo_tipos") or {}).items():
+        dia = dias.get(k) or {}
+        for t, c in (dia.get("custo_tipos") or {}).items():
             y = custo_tipos.setdefault(t, {"usd": 0, "tokens": 0, "chamadas": 0, "ias": {}})
-            y["usd"], y["tokens"] = round(y["usd"] + float(c.get("usd") or 0), 6), y["tokens"] + int(c.get("tokens") or 0)
-            y["chamadas"] += int(c.get("chamadas") or 0)  # 1.184.0: e os pedidos e as IAs, para o Agrupar por
+            usd, tokens, chamadas = float(c.get("usd") or 0), int(c.get("tokens") or 0), int(c.get("chamadas") or 0)
+            y["usd"], y["tokens"] = round(y["usd"] + usd, 6), y["tokens"] + tokens
+            y["chamadas"] += chamadas  # 1.184.0: e os pedidos e as IAs, para o Agrupar por
             for ia, x in (c.get("ias") or {}).items():
                 if isinstance(x, dict):
-                    z = y["ias"].setdefault(ia, {"usd": 0, "tokens": 0, "chamadas": 0})
-                    z["usd"] = round(z["usd"] + float(x.get("usd") or 0), 6)
-                    z["tokens"] += int(x.get("tokens") or 0)
-                    z["chamadas"] += int(x.get("chamadas") or 0)
+                    xu, xt, xc = float(x.get("usd") or 0), int(x.get("tokens") or 0), int(x.get("chamadas") or 0)
+                    somar_ia(y, ia, xu, xt, xc)
+                    usd, tokens, chamadas = usd - xu, tokens - xt, chamadas - xc
+            # 1.185.0: o que ficou sem a IA no dia vai para a única IA do CorrerIA que o dia usou (ia_do_dia)
+            ia = ia_do_dia(dia) if usd > 0.0000005 or tokens > 0 else ""
+            if ia:
+                somar_ia(y, ia, max(0.0, usd), max(0, tokens), max(0, chamadas))
     # 1.173.0 (o dono: «Pode colocar o mês»): o mês da tabela de preços do último dia deste mês que trouxe um, para a nota
     # do custo
     pd = [dias[k]["precos_de"] for k in sorted(mes) if isinstance(dias.get(k), dict) and isinstance(dias[k].get("precos_de"), str)]
@@ -4260,11 +4280,11 @@ def chat_enviar(corpo, usuario=None):
     elif arquivos:
         instr = chat.instrucoes(d, historico, corpo.get("tela"), corpo.get("aba"), usuario, anexos=len(arquivos), bens=bens_estado(d), extras=chat_extras(d))
         try:
-            bruto = ia_tarefa(d, "chat", "GerencIA: Conversa", instr, arquivos, timeout=180)
+            bruto = ia_tarefa(d, "chat", "GerencIA: Conversa por chat", instr, arquivos, timeout=180)
         except ErroHA as e:
             raise ValueError(str(e))
     else:
-        payload = {"task_name": "GerencIA: Conversa",
+        payload = {"task_name": "GerencIA: Conversa por chat",
                    "instructions": chat.instrucoes(d, historico, corpo.get("tela"), corpo.get("aba"), usuario, bens=bens_estado(d), extras=chat_extras(d))}
         ent = ia_ent(d)
         if ent:

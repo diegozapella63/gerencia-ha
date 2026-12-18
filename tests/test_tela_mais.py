@@ -2437,6 +2437,8 @@ class TestMenuMais(TelaMais):
         self.clicar("#filtros-relob")
         for w in (390, 320):
             self.pg.set_viewport_size({"width": w, "height": 700})
+            self.pg.wait_for_timeout(200)
+            self.pg.evaluate("() => window.semCorte && window.semCorte.conferir(document)")  # 1.185.0: o semcorte.js confere de novo quando a largura muda
             self.assertLessEqual(self.js("document.documentElement.scrollWidth"), w, "o Mostrar cabe")
             self.assertLessEqual(self.js("(b => b.scrollWidth - b.clientWidth)(document.querySelector('#app .rel-ob [data-v=oportunidades] span'))"), 0, "o Oportunidades cabe no botão")
         self.pg.set_viewport_size({"width": self.LARGURA, "height": self.ALTURA})

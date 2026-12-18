@@ -17,7 +17,7 @@ class TestOrdemDosCartoes(unittest.TestCase):
         self.assertEqual(calc.ordem_graficos(aj["graficos_ordem"]), IDS)
         self.assertEqual(calc.graficos_a_mostrar(aj), IDS)
         self.assertEqual(calc.graficos_a_mostrar(None), IDS, "sem ajustes, a ordem de sempre")
-        self.assertEqual(IDS, ["resumo", "renda", "subiu", "subiu3", "sobra", "horas", "cartoes", "fluxo", "saldo", "evolucao", "cotas"], "a ordem de hoje da aba (1.180.0: com o cotas)")
+        self.assertEqual(IDS, ["resumo", "renda", "subiu", "subiu3", "sobra", "horas", "cartoes", "fluxo", "saldo", "evolucao", "cotas", "uso_ia"], "a ordem de hoje da aba (1.180.0: com o cotas; 1.185.0: com o uso_ia)")
         self.assertEqual(S.casa_nova()["ajustes"]["graficos_ordem"], [], "uma casa nova também")
 
     def test_a_ordem_e_os_escondidos_salvos(self):
@@ -26,7 +26,7 @@ class TestOrdemDosCartoes(unittest.TestCase):
         S.salvar(S.normalizar(d))
         aj = S.ler()["ajustes"]
         self.assertEqual((aj["graficos_ordem"], aj["graficos_ocultos"]), (["fluxo", "resumo"], ["subiu"]))
-        self.assertEqual(calc.graficos_a_mostrar(aj), ["fluxo", "resumo", "renda", "subiu3", "sobra", "horas", "cartoes", "saldo", "evolucao", "cotas"],
+        self.assertEqual(calc.graficos_a_mostrar(aj), ["fluxo", "resumo", "renda", "subiu3", "sobra", "horas", "cartoes", "saldo", "evolucao", "cotas", "uso_ia"],
                          "os guardados primeiro, os outros na ordem de sempre, sem o escondido")
 
     def test_ids_desconhecidos_e_repetidos_saem(self):
@@ -48,7 +48,7 @@ class TestOrdemDosCartoes(unittest.TestCase):
     def test_um_cartao_novo_vai_para_o_fim_ligado(self):
         todos = IDS + ["novo"]
         aj = {"graficos_ordem": ["saldo", "resumo"], "graficos_ocultos": ["renda"]}
-        self.assertEqual(calc.ordem_graficos(aj["graficos_ordem"], todos), ["saldo", "resumo", "renda", "subiu", "subiu3", "sobra", "horas", "cartoes", "fluxo", "evolucao", "cotas", "novo"])
+        self.assertEqual(calc.ordem_graficos(aj["graficos_ordem"], todos), ["saldo", "resumo", "renda", "subiu", "subiu3", "sobra", "horas", "cartoes", "fluxo", "evolucao", "cotas", "uso_ia", "novo"])
         self.assertEqual(calc.graficos_a_mostrar(aj, todos)[-1], "novo", "no fim e à vista")
         self.assertNotIn("renda", calc.graficos_a_mostrar(aj, todos))
 

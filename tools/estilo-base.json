@@ -18,7 +18,7 @@
    "letra|0.9em": 1,
    "letra|11.5px": 1,
    "letra|11px": 2,
-   "letra|12.5px": 9,
+   "letra|12.5px": 8,
    "letra|14.5px": 2,
    "letra|15.5px": 2,
    "letra|17px": 11,
@@ -36,7 +36,7 @@
    "letra|66px": 1,
    "letra|9.5px": 1,
    "letra|min(116px,": 1,
-   "maiúsculas|uppercase": 12
+   "maiúsculas|uppercase": 11
   }
  }
 }

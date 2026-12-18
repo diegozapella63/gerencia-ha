@@ -56,7 +56,9 @@ class TestSemCorte(Tela):
         # 1.163.0: primeiro a linha de baixo e a letra menor (uma palavra sozinha só cabe assim), até 80%; o ícone sai só
         # depois disso, e a fileira inteira fica igual
         self.assertTrue(all("sc-quebra" in f[1] and f[2] and 16.8 <= float(f[2][:-2]) < 21 for f in fileira), f"a letra menor, até 80%: {fileira}")
-        self.assertTrue(all("sc-sem-ic" not in f[1] or f[2] == "16.80px" for f in fileira), f"sem o ícone só com a letra em 80%: {fileira}")
+        # 1.185.0: o style.fontSize vem como «16.8px» (o navegador tira o zero); sem o ícone em cima do texto num celular estreito
+        # (o PADROES.md, «Proibido» 2), a fileira de dois chega ao passo 3 (sem os ícones), sempre com a letra em 80%
+        self.assertTrue(all("sc-sem-ic" not in f[1] or abs(float(f[2][:-2]) - 16.8) < 0.01 for f in fileira), f"sem o ícone só com a letra em 80%: {fileira}")
         self.assertEqual(len({(f[1], f[2]) for f in fileira}), 1, f"a fileira igual: {fileira}")
         # a letra volta ao normal: com a largura de novo, tudo volta ao de sempre
         self.pg.evaluate(NORMAL)

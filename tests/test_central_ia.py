@@ -262,6 +262,48 @@ class TestModulo(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------------------------------------------
+class TestIADoDia(unittest.TestCase):
+    """1.185.0 (o dono, com o print do InventarIA: "no inventaria aparece só ia não anotada no agrupar por IA, isso já
+    arrumamos?"): os dias de antes da 1.184.0 não anotavam a IA de cada pedido. O dia guarda as entidades que usou: se só usou
+    uma IA do CorrerIA (as únicas com custo), o custo que ficou sem a IA é dela; com as duas, ou nenhuma, fica «IA não
+    anotada»; o que já tinha a IA não conta duas vezes."""
+
+    def resumo(self, dias):
+        import tempfile
+        d = tempfile.mkdtemp()
+        arq = os.path.join(d, "uso_ia.json")
+        with open(arq, "w", encoding="utf-8") as f:
+            json.dump({"days": dias}, f)
+        with mock.patch.object(S, "USO_ARQ", arq):
+            return S.resumo_uso()["month"]["custo_tipos"]
+
+    def outro_dia(self):
+        hoje = S.uso_dia()
+        return hoje, (f"{hoje[:7]}-28" if hoje.endswith("-01") else f"{hoje[:7]}-01")
+
+    def test_um_dia_so_com_o_gemini_fica_do_gemini(self):
+        hoje, outro = self.outro_dia()
+        t = self.resumo({outro: {"calls": 5, "custo_usd": 0.3, "entities": {"correria.gemini": 3, "ai_task.claude_da_casa": 2},
+                                 "custo_tipos": {"caixa": {"usd": 0.3, "tokens": 9000}}}})
+        self.assertEqual(t, {"caixa": {"usd": 0.3, "tokens": 9000, "chamadas": 0, "ias": {"gemini": {"usd": 0.3, "tokens": 9000, "chamadas": 0}}}},
+                         "o custo do dia vai para o Gemini; a tarefa do Home Assistant (sem custo) não conta, mesmo com claude no nome")
+        self.assertEqual(S.ia_do_dia({"entities": {"Claude pelo CorrerIA": 1, "correria.gemini": 0}}), "claude", "pelo nome também; a de zero não conta")
+        self.assertEqual([S.ia_do_dia(x) for x in (None, {}, "x", {"entities": None}, {"entities": {"ai_task.google_ai_task": 3}})], ["", "", "", "", ""])
+
+    def test_um_dia_com_as_duas_fica_sem_a_ia(self):
+        hoje, outro = self.outro_dia()
+        t = self.resumo({hoje: {"calls": 2, "custo_usd": 0.2, "entities": {"correria.gemini": 1, "correria.claude": 1}, "custo_tipos": {"chat": {"usd": 0.2, "tokens": 2000}}},
+                         outro: {"calls": 1, "custo_usd": 0.1, "custo_tipos": {"chat": {"usd": 0.1, "tokens": 1000}}}})
+        self.assertEqual(t, {"chat": {"usd": 0.3, "tokens": 3000, "chamadas": 0, "ias": {}}}, "as duas, ou dia sem as entidades: «IA não anotada»")
+
+    def test_o_que_ja_tem_a_ia_nao_conta_duas_vezes(self):
+        t = self.resumo({S.uso_dia(): {"calls": 4, "custo_usd": 0.7, "entities": {"correria.claude": 4},
+                                       "custo_tipos": {"ler": {"usd": 0.5, "tokens": 5000, "chamadas": 3, "ias": {"claude": {"usd": 0.4, "tokens": 4000, "chamadas": 3}}},
+                                                       "caixa": {"usd": 0.2, "tokens": 800, "chamadas": 1, "ias": {"claude": {"usd": 0.2, "tokens": 800, "chamadas": 1}}}}}})
+        self.assertEqual(t["ler"]["ias"], {"claude": {"usd": 0.5, "tokens": 5000, "chamadas": 3}}, "só o que faltava vai para o Claude")
+        self.assertEqual(t["caixa"]["ias"], {"claude": {"usd": 0.2, "tokens": 800, "chamadas": 1}}, "o que já tinha a IA fica como está")
+
+
 class ComCorreria(unittest.TestCase):
     """O server.py de verdade, sem a IA simulada: um Home Assistant de mentira (com uma tarefa de IA) e o CorrerIA de mentira."""
 

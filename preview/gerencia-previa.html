@@ -267,32 +267,38 @@ svg { display: block; }
    cheia na cor do app. Nunca a barra cinza com a escolhida em branco. */
 .seg { display: flex; gap: 8px; margin-bottom: 14px; }
 .seg button {
-  flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0;
-  padding: 10px 14px; border: 1px solid var(--line-2); border-radius: 12px; color: var(--text-2); font: 500 15px/1.2 var(--font); white-space: nowrap;
+  flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0;
+  padding: 10px 14px; border: 1.5px solid var(--line-2); border-radius: var(--r-ctl); color: var(--text-2); font: 500 14px/1.2 var(--font); white-space: nowrap;
 }
 .seg button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 /* 1.139.0 (o dono, com o print do De onde vem e do Tipo: "e esses botões tortos? o que já combinamos?"; o PADROES.md,
    «Escolhas em botões»: do mesmo tamanho, lado a lado): cada botão com a mesma largura, não a do texto (as abas, não) */
-.seg:where(:not(.bc-abas)) > button { flex: 1 1 0; gap: 5px; padding-left: 6px; padding-right: 6px; }
+.seg:where(:not(.bc-abas)) > button { flex: 1 1 0; gap: 6px; padding-left: 6px; padding-right: 6px; }
+/* 1.185.0 (o PADROES.md, «Botão de escolha»: 500 14px, borda 1.5px, o ícone de 17 px ao lado do texto, 6 px de vão) */
+.seg:where(:not(.bc-abas)) > button > svg, .chip > svg.ic-s { flex: none; width: 17px; height: 17px; }
 .seg button small { font-size: 13px; font-weight: 500; opacity: .75; }
 
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 .chips.rola { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 14px; padding: 0 16px; scrollbar-width: none; }
 .chips.rola::-webkit-scrollbar { display: none; }
 .chip {
-  display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 999px;
-  border: 1px solid var(--line-2); color: var(--text-2); font: 500 14px/1.3 var(--font); white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: var(--r-ctl);
+  border: 1.5px solid var(--line-2); color: var(--text-2); font: 500 14px/1.2 var(--font); white-space: nowrap;
 }
-.chip.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+/* 1.185.0 (o PADROES.md, «Escolha fora do desenho»: nada de pílula nem da marcada na cor do texto): as que rolam também com os
+   cantos dos controles e a marcada na cor do app, como as outras */
+.chip.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
 /* escolhas em botões do mesmo tamanho, em colunas e com o texto no meio, como no EconomIA, no ResolvIA e no CronologIA
    (as fileiras que rolam para o lado continuam em pílulas); as curtas ficam três ou quatro por linha */
 .chips:not(.rola) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5em), 1fr)); gap: 8px; }
-.chips:not(.rola) > .chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chips:not(.rola) > .chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .chips.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .chips.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .chips.c5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .campos-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.chips:not(.rola) > .chip { justify-content: center; min-width: 0; min-height: 44px; padding: 8px 10px; border-radius: 12px; text-align: center; white-space: normal; line-height: 1.2; overflow-wrap: anywhere; }
+/* 1.185.0: numa linha, como o .seg; o que não cabe, o semcorte.js resolve (quebra entre as palavras na mesma altura, a letra
+   até 80%, depois sem os ícones); antes, a quebra em qualquer letra deixava o Horizonte com 98 px num celular */
+.chips:not(.rola) > .chip { justify-content: center; min-width: 0; min-height: 44px; padding: 8px 10px; border-radius: 12px; text-align: center; white-space: nowrap; overflow: hidden; line-height: 1.2; }
 .chips.c3 > .chip, .chips.c4 > .chip, .chips.c5 > .chip { padding-left: 6px; padding-right: 6px; }
 .chip .bol { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 .chip.add { border-style: dashed; color: var(--accent-text); }
@@ -398,6 +404,8 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
   padding: 14px max(10px, env(safe-area-inset-right, 0px)) 12px max(20px, env(safe-area-inset-left, 0px));
 }
 .folha-cab h2 { flex: 1; margin: 0; font: 600 22px/1.15 var(--font-d); }
+/* 1.182.0: o ‹ Voltar da janela do CorrerIA, antes do título, encostado na borda como o X do outro lado */
+.folha-cab > .folha-volta { flex: none; margin-left: -12px; }
 .folha-cab h2 { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .folha-ic { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 9px; background: color-mix(in srgb, var(--accent) 17%, transparent); color: var(--accent-text); }
 .folha-ic .ic { width: 18px; height: 18px; }
@@ -833,7 +841,7 @@ details summary { list-style-position: inside; }
 .bc-abas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 12px 0 6px; }
 .bc-abas button { position: relative; }
 .bc-ponto { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
-.seg.mini button { padding: 9px 10px; font-size: 14px; }
+.seg.mini button { padding: 0 10px; font-size: 14px; } /* 1.185.0: sem o respiro de cima e de baixo, como o .seg: o nome em duas linhas cabe nos 50 px */
 /* 1.127.2 (o PADROES.md, «Abas»: abas não são escolhas em botões): as abas de cada pessoa do banco são a barra do CorrerIA,
    o fundo cinza e a escolhida um tom acima, sem a cor do app */
 .seg.bc-abas { gap: 2px; padding: 4px; min-height: var(--altura); align-items: center; border: 1px solid var(--line); border-radius: 14px; background: var(--card-2); }
@@ -858,6 +866,9 @@ details summary { list-style-position: inside; }
 .aviso-det .av-lista { list-style: none; margin: 0; padding: 0 13px 10px; border-top: 1px solid color-mix(in srgb, var(--terc) 18%, transparent); display: flex; flex-direction: column; }
 .aviso-det .av-lista li { padding: 7px 0; font-size: 13.5px; color: var(--text); border-top: 1px solid color-mix(in srgb, var(--terc) 14%, transparent); }
 .aviso-det .av-lista li:first-child { border-top: 0; padding-top: 9px; }
+.aviso-det > summary svg.ic-s { width: 18px; height: 18px; flex: none; }
+.aviso-det .av-corpo { padding: 0 13px 12px; border-top: 1px solid color-mix(in srgb, var(--terc) 18%, transparent); }
+.aviso-det .av-corpo .ben-sub { margin: 10px 0 0; padding-left: 0; }  /* na faixa, sem o recuo (a faixa já é a moldura) */
 .pref.grande input { font-size: 28px; padding: 10px 8px; }
 .mini-form { margin-top: 12px; padding: 14px; border: 1px dashed var(--line-2); border-radius: 14px; }
 .conta-ed { border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
@@ -1155,8 +1166,7 @@ details summary { list-style-position: inside; }
 
 /* tema: três botões iguais com o ícone em cima */
 .seg.temas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; margin: 2px 0 2px; }
-.seg.temas button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 66px; padding: 10px 4px 9px; font-size: 15px; }
-.seg.temas button .ic { width: 22px; height: 22px; }
+.seg.temas button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 4px 9px; }
 .seg.temas button.on .ic { color: var(--accent-text); }
 
 /* cor do app: etiquetas com nome */
@@ -1195,9 +1205,11 @@ details summary { list-style-position: inside; }
 /* uso da IA */
 .uso-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 2px 0 14px; }
 .uso-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: 12px; background: var(--card-2); border: 1px solid var(--line); }
-.uso-tile .uk { font: 600 12px/1.2 var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 1.185.0 (o PADROES.md, «Proibido» 1 e 3; o OdisseIA já fazia assim): o nome do quadro em 13px cinza, como se escreve, sem as
+   maiúsculas espaçadas, e em duas linhas quando não cabe (nunca «…»); a linha de baixo em 13px, sem o meio pixel */
+.uso-tile .uk { font: 400 13px/1.3 var(--font); color: var(--muted); overflow-wrap: anywhere; }
 .uso-tile .v { font: 700 30px/1.05 var(--font-d); color: var(--text); font-variant-numeric: tabular-nums; }
-.uso-tile .s { font-size: 12.5px; line-height: 1.3; color: var(--muted); }
+.uso-tile .s { font-size: 13px; line-height: 1.3; color: var(--muted); }
 .uso-tile .s.alerta { color: var(--danger); font-weight: 600; }
 .uso-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; align-items: end; height: 118px; padding-top: 6px; border-bottom: 1px solid var(--line); }
 .uso-bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; padding: 0 4px; border-radius: 4px; -webkit-tap-highlight-color: transparent; }
@@ -1210,22 +1222,51 @@ details summary { list-style-position: inside; }
 /* 1.171.0 (o dono: "organizar isso aqui, olha a zona"; "gostei, pode seguir assim no uso da ia para todos os apps"): cada
    parte do Uso da IA com o título dela e o seu vão, o custo em quadros e a lista do mês em linhas, como no CorrerIA */
 .uso-sec { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; font-weight: 600; color: var(--text); }
-.uso-tipos { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .uso-tile.din .v { font-size: 20px; white-space: nowrap; }
+/* 1.185.0: num celular estreito (até 380 px), os três quadros um embaixo do outro: lado a lado, o «US$ 0,76» não cabia */
+@media (max-width: 380px) { .uso-tiles { grid-template-columns: minmax(0, 1fr); } }
 .uso-custo { list-style: none; margin: -2px 0 0; padding: 0; }
+/* 1.184.0: o Agrupar por do custo, num cartão como o alto das listas */
+.alto-lista.uso-agrupar { margin: 12px 0 10px; padding: 4px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.alto-lista.uso-agrupar > .agrupar { margin: 0; }
+.alto-lista.uso-agrupar > .agrupar:not(.fechado) { padding-bottom: 12px; }
 .uso-custo li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
 .uso-custo li b { min-width: 0; color: var(--text); font-weight: 600; }
 .uso-custo li .v { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 .uso-custo li .t { grid-column: 1 / -1; font-size: 13px; }
+/* 1.185.0 (o dono: "na tela de gráficos do gerencia também ter o uso da IA igual você tá fazendo no inventaria e correria"): o
+   cartão Uso da IA dos Gráficos, o do CorrerIA 1.152.2: os três quadros do Uso da IA (o nome e o número nunca cortados), os
+   dois blocos meio a meio (numa tela estreita, um embaixo do outro) e o Tokens por tipo sozinho embaixo, na largura do cartão
+   (o dono: "tokens por tipo deixa sozinho abaixo dos dois para não cortar os nomes"); os nomes quebram em duas linhas, nunca
+   «…». Só na cor do tema: as barras e o Claude na cor do app, o Gemini mais claro e a IA não anotada na cor das linhas */
+#g-uso_ia .iag-ts { margin: 2px 0 16px; }
+.iag-graf { display: flex; flex-wrap: wrap; gap: 18px 28px; }
+.iag-graf > .iag-b { flex: 1 1 260px; min-width: 0; }
+.iag-graf > .iag-larga { flex-basis: 100%; }
+/* as linhas de uma lista nas mesmas colunas (subgrid): o nome com o que precisa (numa tela estreita, em duas linhas), as
+   barras do mesmo tamanho e o valor no fim; «NFC-e/NF-e» não quebra no hífen */
+ul.iag-barras { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(8em, max-content) minmax(40px, 1fr) auto; gap: 8px 10px; }
+ul.iag-barras > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; font-size: 14px; }
+.iag-n { min-width: 0; overflow-wrap: break-word; }
+.iag-n .iag-nq { white-space: nowrap; }
+.iag-v { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.iag-bar { display: block; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.iag-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.iag-div { display: flex; gap: 2px; height: 14px; border-radius: 4px; overflow: hidden; }
+.iag-div > i, ul.iag-leg i { background: var(--accent); }
+.iag-div > i.iag-gem, ul.iag-leg i.iag-gem { background: color-mix(in srgb, var(--accent) 40%, var(--card)); }
+.iag-div > i.iag-o, ul.iag-leg i.iag-o { background: var(--line-2); }
+ul.iag-leg { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+ul.iag-leg > li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+ul.iag-leg > li > span { min-width: 0; overflow-wrap: anywhere; }
+ul.iag-leg i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
 #uso-ia .uso-nota { margin: 10px 0 0; line-height: 1.45; }
 #uso-ia .uso-nota + .uso-nota { margin-top: 4px; }
-.uso-tipos li { padding: 3px 9px; border: 1px solid var(--line); border-radius: 7px; font-size: 13px; color: var(--muted); }
-.uso-tipos b { color: var(--text); font-weight: 600; }
 .uso-ult { margin: 10px 0 6px; }
-.uso-ult summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--accent-text); font-weight: 600; cursor: pointer; list-style: none; }
-.uso-ult summary::-webkit-details-marker { display: none; }
-.uso-ult summary > .ic-s:first-child { transition: transform .15s; }
-.uso-ult[open] summary > .ic-s:first-child { transform: rotate(90deg); }
+:is(.uso-ult, .uso-onde) summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--accent-text); font-weight: 600; cursor: pointer; list-style: none; }
+:is(.uso-ult, .uso-onde) summary::-webkit-details-marker { display: none; }
+:is(.uso-ult, .uso-onde) summary > .ic-s:first-child { transition: transform .15s; }
+:is(.uso-ult, .uso-onde)[open] summary > .ic-s:first-child { transform: rotate(90deg); }
 .uso-ult ul { list-style: none; margin: 4px 0 0; padding: 0; }
 .uso-ult li { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
 .uso-ult li b { color: var(--text); font-weight: 600; }
@@ -1233,7 +1274,7 @@ details summary { list-style-position: inside; }
 .uso-ult li .t { flex-basis: 100%; font-size: 13px; }
 .uso-ult li .uso-motivo { flex-basis: 100%; font-size: 13px; line-height: 1.35; color: var(--danger); overflow-wrap: anywhere; }
 .card .nota a { color: var(--accent-text); }
-@media (prefers-reduced-motion: reduce) { .uso-bar i, .uso-ult summary .ic-s { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .uso-bar i, :is(.uso-ult, .uso-onde) summary .ic-s { transition: none; } }
 
 /* Investimento cadastrado: Aplicar mais (aporte que soma ao valor de hoje) */
 .inv-aplicar { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin: 0 0 20px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
@@ -1784,6 +1825,7 @@ input[readonly] { opacity: .8; }
   .ben-box .ben-row { flex-wrap: wrap; row-gap: 6px; }
   .ben-box .ben-t { flex-basis: 100%; }
   .ben-box .ben-v { margin-left: auto; }
+  .ben-box .achado-row > :last-child { margin-left: auto; }  /* 1.181.0: o Descartar do Para conferir à direita */
 }
 .ben-grupo-cab b { font: 600 16px/1.2 var(--font-d); color: var(--text); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ben-acabou { font: 600 12px/1 var(--font); font-style: normal; color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); border-radius: 999px; padding: 4px 8px; }
@@ -1828,7 +1870,10 @@ input[readonly] { opacity: .8; }
 .ben-id-pe { display: flex; justify-content: flex-end; padding: 4px 0 11px; }
 .ben-box > .ben-row:has(+ .ben-id-pe) { border-bottom: 0; }  /* a linha fina só entre os benefícios */
 .ben-lote { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
-.ben-lote > .lbl, .ben-achados-l { display: flex; align-items: center; gap: 8px; }
+.ben-lote > .lbl, .ben-achados-l, .g-fil-g > .lbl, .iag-b > .lbl { display: flex; align-items: center; gap: 8px; }
+/* 1.184.1 (o dono: "arrumar espaçamento desse cara… entre o label e os botões, parece que os 3 estão assim"): sem a ajuda que saiu
+   na 1.181.0, o nome ficou colado nos botões; agora com o espaço e a letra do nome de um campo */
+.ben-lote > .lbl, .g-fil-g > .lbl, .iag-b > .lbl { margin-bottom: 8px; color: var(--text-2); font: 500 14px/1.3 var(--font); }
 .ben-lote > .ajuda { margin: 7px 0 10px; }
 .ben-lote-job { margin-top: 14px; }
 .ben-lote-job p { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-2); font-size: 14px; }
@@ -1916,8 +1961,8 @@ input[readonly] { opacity: .8; }
 .seg button { padding-top: 0; padding-bottom: 0; }
 .mais-abas { min-height: var(--altura); }
 /* o Tema: os três do mesmo jeito dos outros botões de escolha, com o ícone ao lado (no celular estreito, só o nome) */
-.seg.temas button { flex-direction: row; gap: 7px; min-height: 0; padding: 0 6px; }
-.seg.temas button .ic { width: 18px; height: 18px; flex: none; }
+.seg.temas button { flex-direction: row; gap: 6px; min-height: 0; padding: 0 6px; }
+.seg.temas button .ic { width: 17px; height: 17px; flex: none; }
 @media (max-width: 380px) { .seg.temas button .ic { display: none; } }
 @media (min-width: 1000px) { .top-acts .btn { min-height: var(--altura); } }
 /* 1.127.0 (o dono, com o print do alto: "os botoes tem tamanhos diferentes (altura diferente)"): no computador, todo botão
@@ -1984,33 +2029,13 @@ input[readonly] { opacity: .8; }
 .mes-nome { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .mes-nome .ic-s { color: var(--accent-text); }
 .chips:not(.rola) > .chip .ic-s { flex: none; }
-.chips.c4 > .chip:has(> .ic-s), .chips.c5 > .chip:has(> .ic-s) { flex-direction: column; gap: 2px; padding: 3px 4px; font-size: 13.5px; line-height: 1.15; text-align: center; }
-/* 1.127.0: o Horizonte (1 ano… Outro), agora sempre à vista na Evolução, com os 50 px da família, como as barras de 4+ escolhas */
-.chips.c4 > .chip > .ic-s, .chips.c5 > .chip > .ic-s { width: 16px; height: 16px; }
-/* 1.127.1: num celular estreito (360 px ou menos), as cinco do Horizonte sem o ícone: com ele, «2 anos» ia a duas linhas e a 57 px */
-@media (max-width: 360px) { .chips.c5 > .chip:has(> .ic-s) { padding: 3px 2px; } .chips.c5 > .chip > .ic-s { display: none; } }
-/* 1.148.0: no cartão do Horizonte, dentro da Evolução, há menos lugar: sem o ícone até 430 px (como o semcorte.js faz, o ícone sai primeiro) */
-@media (max-width: 430px) { .hz-card .chips.c5 > .chip:has(> .ic-s) { padding: 3px 2px; } .hz-card .chips.c5 > .chip > .ic-s { display: none; } }
+/* 1.185.0 (o dono, com o print do Período do caixa: "titulos fora de padrão esse periodo do caixa horrivel"; o PADROES.md,
+   «Proibido» 2): saíram as regras que punham o ícone em cima do texto, em 13.5px, nas fileiras de 4 escolhas ou mais (e de 3
+   ou 2 num celular estreito) e as que tiravam o ícone do Horizonte até 360 e 430 px. O ícone fica ao lado, em 14px; sem lugar,
+   o semcorte.js quebra o nome entre as palavras, diminui a letra da fileira até 80% e, só então, tira os ícones da fileira */
 /* três escolhas lado a lado (Toda semana, A cada 15 dias, Todo mês): o ícone ao lado e o texto em até duas linhas, para caber */
-#op-dicas .op-freq button { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 5px; padding: 4px 6px; font-size: 14px; line-height: 1.15; white-space: normal; text-align: left; }
-#op-dicas .op-freq button > .ic-s { flex: none; width: 16px; height: 16px; }
-/* as escolhas lado a lado com ícone: com quatro ou mais (ou três num celular estreito), o ícone em cima do texto, para caber */
-.seg:not(.bc-abas):has(> button:nth-child(4)) > button:has(> svg) { flex-direction: column; gap: 2px; padding: 3px 4px; font-size: 13.5px; line-height: 1.15; }
-.seg:has(> button:nth-child(4)) > button > svg { flex: none; width: 16px; height: 16px; }
-@media (max-width: 360px) {
-  .seg:not(.bc-abas):has(> button:nth-child(3)) > button:has(> svg):not(:has(> small)) { flex-direction: column; gap: 2px; padding: 3px 4px; font-size: 13.5px; line-height: 1.15; }
-  .seg:has(> button:nth-child(3)) > button:not(:has(> small)) > svg { flex: none; width: 16px; height: 16px; }
-  .seg:not(:has(> button:nth-child(3))) > button:has(> svg) { white-space: normal; line-height: 1.15; padding: 3px 6px; gap: 5px; font-size: 14px; }
-  .seg > button:has(> small) { gap: 4px; padding-left: 4px; padding-right: 4px; }
-  .seg > button:has(> small) > svg { flex: none; width: 15px; height: 15px; }
-  /* 1.139.0: com os botões do mesmo tamanho, no celular estreito: duas escolhas com ícone também com o ícone em cima; a
-     contagem (Terceiros 0) sem o ícone; quatro escolhas com menos vão entre elas */
-  .seg:not(.bc-abas):not(:has(> button:nth-child(3))) > button:has(> svg) { flex-direction: column; gap: 2px; padding: 3px 4px; font-size: 13.5px; white-space: nowrap; }
-  .seg:not(:has(> button:nth-child(3))) > button > svg { flex: none; width: 16px; height: 16px; }
-  .seg > button:has(> small) > svg { display: none; }
-  .seg:not(.bc-abas):has(> button:nth-child(4)) { gap: 4px; }
-  .seg:not(.bc-abas):has(> button:nth-child(4)) > button { padding-left: 2px; padding-right: 2px; }
-}
+#op-dicas .op-freq button { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px; padding: 4px 6px; font-size: 14px; line-height: 1.2; white-space: normal; text-align: left; }
+#op-dicas .op-freq button > .ic-s { flex: none; width: 17px; height: 17px; }
 /* 1.163.0 (o dono, com o print do Adicionar e abrir outro e do Adicionar sem os ícones: "Cadê os ícones no botão adicionar?
    Todo. Botões devem ter ícone"): os botões do pé da janela com o ícone também no celular estreito (antes, até 360 px, sem
    ele); o nome que não cabe vai em duas linhas justas, dentro dos 50 px (onde nem assim cabe, o semcorte.js diminui a letra
@@ -2022,7 +2047,7 @@ input[readonly] { opacity: .8; }
 .folha-pe .btn.so-ic > .ic { display: inline-block; margin: 0; }
 /* os títulos das linhas com campo (IA usada pelo app, Horário, Quem recebe…) com o ícone antes */
 .campo label:has(> .ic-s), .campo .lbl:has(> .ic-s), .ctrl > .lbl:has(> .ic-s), label.lbl:has(> .ic-s) { display: flex; align-items: center; gap: 8px; }
-.campo label > .ic-s, .campo .lbl > .ic-s, .ctrl > .lbl > .ic-s, label.lbl > .ic-s { color: var(--accent-text); flex: none; }
+.campo label > .ic-s, .campo .lbl > .ic-s, .ctrl > .lbl > .ic-s, label.lbl > .ic-s, .ben-lote > .lbl > .ic-s, .g-fil-g > .lbl > .ic-s, .iag-b > .lbl > .ic-s { color: var(--accent-text); flex: none; }
 
 /* Sensores no Home Assistant (1.72.0, como no ResolvIA): Criar sensores e, num quadro embaixo, cada sensor numa linha */
 .sub-box.sensor-list { padding: 4px 14px; display: grid; }
@@ -2477,8 +2502,17 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
    um cartão por número (o PADROES.md, «Os números do resumo»: o ícone num quadrado de 30 px e o nome em cima, o número
    embaixo e a linha pequena em cinza) e, no computador, os gráficos em mosaico (o mosaicoG do app.js) */
 .card.g-sec { margin-bottom: 18px; }
-.g-filtros .sub-lbl:first-child { margin-top: 4px; }
+/* 1.185.0 (o dono, com o print do Filtros: "titulos fora de padrão esse periodo do caixa horrivel, espaçamentos errados no fim
+   do card ali, revisar."): cada grupo com o nome de um campo (o .lbl do Vários de uma vez, a regra dele acima), 16 px entre os
+   dois; o Período com os botões do De quem (o .seg: o ícone ao lado do nome, a mesma altura e a mesma letra), quatro numa
+   linha e, no celular, dois; e, aberto, 16 px do último botão até a borda de baixo, como dos lados */
 .g-filtros .seg { margin: 0; }
+.g-filtros .filtros-corpo { gap: 16px; }
+.g-fil-g { min-width: 0; }
+.seg.g-per { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.seg.g-per > button { min-height: var(--altura); } /* em duas linhas, cada botão com os 50 px (a altura do .seg é a da fileira) */
+@media (max-width: 560px) { .seg.g-per { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.card.alto-lista.g-filtros > .agrupar.filtros:not(.fechado):last-child { margin-bottom: 0; padding-bottom: 12px; }
 .g-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
 .g-num { min-width: 0; display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 6px 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card-2); }
 .g-num-ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
@@ -2602,6 +2636,9 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .g-cota-nome b { font-size: 15px; color: var(--text); }
 .g-cota-nome small { font-size: 13px; color: var(--muted); }
 .g-cota-item .api-cota { margin-top: 2px; }
+/* 1.152.0 (CorrerIA), 1.184.0 (GerencIA), 1.206.0 (InventarIA): a dobra Onde ver o consumo e o saldo, com o título como o dos Últimos pedidos */
+.uso-onde { margin: 10px 0 0; }
+.uso-onde .uso-nota:first-of-type { margin-top: 4px; }
 
 </style>
 <main id="app" aria-live="polite"></main>
@@ -3859,7 +3896,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.180.3';
+const VERSAO = '1.185.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -6703,11 +6740,12 @@ function serieFluxo() {
   });
 }
 // os períodos do fluxo (o Caixa › Fluxo e os Gráficos): [o nome do escolhido, os botões]
-function periodosFluxo() {
+// seg (1.185.0, os Gráficos): os botões do De quem (o .seg, o ícone ao lado do nome), dois por linha no celular
+function periodosFluxo(seg = false) {
   const u = S.ui, outroOn = u.cxPeriodo === 'outro';
   const per = [['passado', '12 atrás'], ['meio', '6 + 6'], ['futuro', '12 à frente'], ['outro', outroOn ? rotPeriodo(...mesesFluxo()) : 'Outro']];
-  return [(per.find(p => p[0] === u.cxPeriodo) || per[1])[1], `<div class="chips c4">${per.map(([k, n]) =>
-    `<button class="chip${u.cxPeriodo === k ? ' on' : ''}" data-a="cx-periodo" data-v="${k}"${k === 'outro' ? ' aria-label="Outro período"' : ''}>${ic(k === 'outro' ? 'sliders' : 'calendar', 'ic-s')}${n}</button>`).join('')}</div>`];
+  const bt = ([k, n]) => `<button class="${seg ? '' : 'chip'}${u.cxPeriodo === k ? (seg ? 'on' : ' on') : ''}" data-a="cx-periodo" data-v="${k}"${k === 'outro' ? ' aria-label="Outro período"' : ''}>${ic(k === 'outro' ? 'sliders' : 'calendar', 'ic-s')}${n}</button>`;
+  return [(per.find(p => p[0] === u.cxPeriodo) || per[1])[1], seg ? `<div class="seg g-per">${per.map(bt).join('')}</div>` : `<div class="chips c4">${per.map(bt).join('')}</div>`];
 }
 function caixaFluxo() {
   const serie = serieFluxo();
@@ -7248,10 +7286,14 @@ function telaGraficos() {
   if (!temCaixa() && !d.investimentos.length) return html + '<div class="vazio">Os gráficos aparecem com o primeiro lançamento no Caixa ou o primeiro investimento.</div>';
   const serie = serieFluxo();
   CACHE.fluxo = serie;
-  const [perNome, chipsPer] = periodosFluxo();
+  const [perNome, chipsPer] = periodosFluxo(true);
   const quem = QUEM_G.find(q => q[0] === u.filtro) || QUEM_G[0];
-  const fil = (temCaixa() ? `<div class="sub-lbl">Período do caixa</div>${chipsPer}` : '')
-    + (temInv ? `<div class="sub-lbl">De quem, no patrimônio</div><div class="seg">${QUEM_G.map(([k, n, i]) => `<button class="${quem[0] === k ? 'on' : ''}" data-a="filtro" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div>` : '');
+  // 1.185.0 (o dono, com o print do Filtros: "titulos fora de padrão esse periodo do caixa horrivel, espaçamentos errados no
+  // fim do card ali, revisar."): cada grupo com o nome de um campo (o ícone e o nome, como o Vários de uma vez), os dois com
+  // os mesmos botões (o ícone ao lado do nome) e o vão de baixo igual ao dos lados
+  const grupo = (icone, nome, corpo) => `<div class="g-fil-g" role="group" aria-label="${nome}"><div class="lbl">${ic(icone, 'ic-s')}${nome}</div>${corpo}</div>`;
+  const fil = (temCaixa() ? grupo('calendar', 'Período do caixa', chipsPer) : '')
+    + (temInv ? grupo('wallet', 'De quem é o patrimônio', `<div class="seg">${QUEM_G.map(([k, n, i]) => `<button class="${quem[0] === k ? 'on' : ''}" data-a="filtro" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div>`) : '');
   // 1.161.0 (o dono, com o print dos Gráficos: "abrir e fechar tudo acima dos filtros, que é o padrão dos outros apps"): a
   // linha fina do Abrir tudo antes do cartão do Filtros
   html += '<div class="dobrar-linha g-dobrar"><button type="button" class="dobrar-tudo" data-cabecas="#app .card.g-sec > .rot" data-escopo="#app" hidden></button></div>';
@@ -7289,6 +7331,8 @@ function telaGraficos() {
       const b3Html = `<div class="g-cota-item"><div class="g-cota-nome"><b>Cotações da B3 (brapi.dev)</b><small>${S.cotacoes.papeis ? plural(S.cotacoes.papeis, 'investimento com código', 'investimentos com código') : 'Chave ativa'}</small></div>${cotaBrapiHtml(S.cotacoes.cota)}</div>`;
       C.cotas = `<section class="card inv-sec g-sec" id="g-cotas"><div class="rot">${rotIc('trend')}<span class="rot-t">Cotas das integrações</span></div>${b3Html}</section>`;
     }
+    const usoH = cardUsoIAG(S.uso);  // 1.185.0: o Uso da IA, só com custo neste mês
+    if (usoH) C.uso_ia = usoH;
     return html + cartoesGraficos(C);
   });
 }
@@ -7302,7 +7346,7 @@ const GRAF_CARTOES = [['resumo', 'layers', 'Resumo'], ['renda', 'percent', 'Rend
   ['subiu3', 'trend', 'O que mais subiu em 3 meses'],
   ['sobra', 'wallet', 'Quanto sobrou'], ['horas', 'clock', 'Horas × previsão'], ['cartoes', 'card', 'Cartões'],
   ['fluxo', 'chart', 'Fluxo de caixa mensal'], ['saldo', 'wallet', 'Saldo em caixa'], ['evolucao', 'trend', 'Evolução do patrimônio'],
-  ['cotas', 'trend', 'Cotas das integrações']];
+  ['cotas', 'trend', 'Cotas das integrações'], ['uso_ia', 'ia', 'Uso da IA']];
 const GRAF_IDS = GRAF_CARTOES.map(c => c[0]);
 // 1.177.0 (o dono: «no agora do inventaria e gerencia, colocar ordem dos cards, igual tem no cronologia, resolvia»): os cartões
 // do Agora que mudam de ordem, o calc.AGORA_CARTOES (o placar, o Procurar e o Resumo ficam fixos no alto); a ordem e os
@@ -7345,7 +7389,7 @@ function cartoesGraficos(C) {
   let h = '', mos = '';
   const fecha = () => { if (mos) h += `<div class="g-pares g-cartoes">${mos}</div>`; mos = ''; };
   for (const id of graficosAMostrar(S.d.ajustes).filter(x => C[x])) {
-    if (id === 'resumo') { fecha(); h += C[id]; } else mos += C[id];
+    if (id === 'resumo' || id === 'uso_ia') { fecha(); h += C[id]; } else mos += C[id];  // 1.185.0: o Uso da IA também na largura toda
   }
   fecha();
   return (h || '<div class="vazio">Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.</div>')
@@ -11449,14 +11493,12 @@ function loteComecar(corpo) {
 function blocoLote(grupo) {
   if (!iaOn() || !origensLote(grupo).length) return '';
   const l = (S.loteBen || {}).lote, anda = !!(l && l.andando), aqui = anda && (l.grupo === grupo || l.grupo === 'todos');
-  const ajuda = { cartoes: 'A IA procura o que cada cartão dá, um por um.', metas: 'A IA procura o que cada conta e cada fixo pede para você ganhar mais, um por um.' }[grupo]
-    || 'A IA procura o que cada fixo e cada conta sem cartão dá, um por um.';
   const job = aqui ? `<div class="ben-lote-job" aria-live="polite"><p><span class="giro mini"></span><span>${esc(l.atual ? `Procurando ${l.atual}…` : 'Começando…')} ${l.feitos} de ${l.total}</span></p>
       <span class="ben-barra" role="progressbar" aria-label="Andamento" aria-valuemin="0" aria-valuemax="${l.total}" aria-valuenow="${l.feitos}"><i style="width:${(l.total ? l.feitos / l.total * 100 : 0).toFixed(1)}%"></i></span>
       <button class="btn out" data-a="lote-parar">${ic('x')}Parar</button></div>` : '';
+  // 1.181.0 (o dono, com o print da frase: "pode tirar essa info de todos os pontos"): sem a ajuda do «A IA procura… um por um»
+  // e o link do Procurar sozinho (fica em Mais › Opções)
   return `${achadosHtml(grupo)}<div class="ben-lote" data-grupo="${grupo}"><div class="lbl">${ic('ia', 'ic-s')}Vários de uma vez</div>
-    <p class="ajuda">${ajuda} O que ela achar fica aqui para conferir.
-      <button class="link-in" data-a="tab" data-v="mais" data-ancora="op-ben">${S.d.ajustes.ben_auto === true ? `Procura sozinha a cada ${BEN_DIAS.includes(S.d.ajustes.ben_dias) ? S.d.ajustes.ben_dias : 30} dias.` : 'Procurar sozinho'}</button></p>
     <div class="btns-2"><button class="btn out" data-a="lote-todos" data-v="${grupo}"${anda ? ' disabled' : ''}>${ic('list-checks')}Todos</button><button class="btn out" data-a="lote-faltam" data-v="${grupo}"${anda ? ' disabled' : ''}>${ic('ia')}Os que faltam</button></div>
     ${job}</div>`;
 }
@@ -11472,8 +11514,12 @@ function achadosHtml(grupo) {
     return `<div class="ben-row achado-row"><button class="ben-t" data-a="achado-ver" data-v="${esc(o)}"><b>${esc(nomeOrigem(o) || r.nome || 'Sem nome')}</b><span>${esc('Achou ' + (sub || 'nada'))}</span></button>
       ${botaoRedondo('achado-tirar', 'x', 'Descartar', `data-v="${esc(o)}"`)}</div>`;
   }).join('');
-  return `<div class="lbl ben-achados-l">${ic('check', 'ic-s')}Para conferir (${ks.length})</div>${caixaBen(linhas)}`;
+  // 1.181.0 (o dono, com o print: "deixar essa opção retraivel, conforme os padrões dos apps"): a faixa de alerta retrátil
+  // (PADROES.md), aberta de início (o que a IA achou fica à vista), com a contagem na pílula; o aparelho lembra
+  return `<details class="aviso-det ben-achados"${store.get('achados-aberto', true) ? ' open' : ''}><summary>${ic('alert', 'ic-s')}<span class="av-t">Para conferir</span><span class="av-n">${ks.length}</span><svg class="av-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+    <div class="av-corpo">${caixaBen(linhas)}</div></details>`;
 }
+document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('details.ben-achados')) store.set('achados-aberto', e.target.open); }, true);
 function conferirAchado(o) {
   const r = ((S.loteBen || {}).achados || {})[o];
   if (!r) return;
@@ -12367,7 +12413,8 @@ function maisIntegracoes() {
 }
 
 /* --------- Uso da IA (igual ao do InventarIA): hoje, 7 dias e o mês, gráfico por dia e as últimas chamadas */
-const USO_TIPO = { beneficios: 'Ler benefícios', milhas: 'Ler milhas', ofertas: 'Ler ofertas de investimento', promocoes: 'Promoções de assinaturas', caixa: 'Ler lançamentos', invest: 'Ler investimentos', holerite: 'Ler recibo de pagamento', precos: 'Conferir preço de assinatura', fala: 'Falar', ler: 'Ler com IA', saldos: 'Atualizar investimentos', chat: 'Conversa', whatsapp: 'Conversa no CorrerIA' };
+// 1.183.0 (o dono: "tudo que chama a IA precisa ter um nome claro do que é"; "vale para todos os apps"): cada tipo diz o que é
+const USO_TIPO = { beneficios: 'Ler benefícios', energia: 'Preço da energia (kWh)', milhas: 'Ler milhas', ofertas: 'Ler ofertas de investimento', promocoes: 'Promoções de assinaturas', caixa: 'Ler lançamentos', invest: 'Ler investimentos', holerite: 'Ler recibo de pagamento', precos: 'Conferir preço de assinatura', fala: 'Falar os lançamentos', ler: 'Ler arquivo com IA', saldos: 'Atualizar investimentos', chat: 'Conversa por chat', whatsapp: 'Conversa no CorrerIA' };
 const USO_RES = { ok: '', cota: 'recusado pelo limite', erro: 'erro' };  // 1.171.0: «cota» vira «limite»
 const DIA_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const milTokens = n => { n = +n || 0; return n >= 1e6 ? `${(n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : n >= 1000 ? `${Math.round(n / 1000)} mil` : String(Math.round(n)); };
@@ -12405,7 +12452,7 @@ function provedoresIA(u) {
   const todas = emUso.every(id => IA_CENTRAL[id]) ? emUso : [...emUso, ...((u && u.recent) || []).map(c => c.entity)];
   const central = todas.some(id => IA_CENTRAL[id]) ? '<p class="nota uso-nota">Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.</p>' : '';
   const ids = todas.filter(id => !IA_CENTRAL[id]);
-  if (!ids.length) return central;
+  if (!ids.length) return ondeVer(central);
   const de = id => { const e = ents.find(x => x.id === id); return e ? `${e.id} ${e.nome}` : (id || ''); };
   const acha = t => PROVEDORES_IA.filter(([re]) => re.test(String(t).toLowerCase()));
   let achados = acha(ids.map(de).join(' '));
@@ -12413,22 +12460,57 @@ function provedoresIA(u) {
     const todos = new Set(ents.flatMap(e => acha(`${e.id} ${e.nome}`)));
     if (todos.size === 1) achados = [...todos];
   }
-  return central + achados.map(([, nota]) => `<p class="nota uso-nota">${nota()}</p>`).join('');
+  return ondeVer(central + achados.map(([, nota]) => `<p class="nota uso-nota">${nota()}</p>`).join(''));
 }
+// 1.184.0 (o dono: "coloca isso dentro de uma sessão de informação retrátil para não aparecer sempre sem necessidade"): as notas de onde ver o consumo numa dobra, fechada de início
+const ondeVer = notas => (notas ? `<details class="uso-onde"${S.usoOndeAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('info', 'ic-s')}Onde ver o consumo e o saldo</summary>${notas}</details>` : '');
 // 1.171.0 (o dono: "organizar isso aqui, olha a zona"): o custo dos pedidos pelo CorrerIA em três quadros, como os de cima,
 // e a lista do mês por tipo, como o custoUso do CorrerIA; sem custo, nada
 const usdCurto = n => n > 0 && n < 0.01 ? 'menos de US$ 0,01' : 'US$ ' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
-// 1.173.0 (o dono: «Pode colocar o mês»): «com os preços de novembro de 2026», o mês da tabela de preços do CorrerIA
-const precosDe = p => /^\d{4}-(0[1-9]|1[0-2])$/.test(p || '') ? ` com os preços de ${nomeMes(p)}` : '';
+// 1.183.0 (o dono: "A lista é deste mês. O CorrerIA estima o custo… pode tirar isso de todos os apps"; "tem que aparecer
+// App: XXX"): sem a nota embaixo, e cada linha com o nome do app, como no CorrerIA
+// 1.184.0 (o dono, com o print do Custo pelo CorrerIA: "as opções de agrupar que ficaram excelentes no correria também precisam estar aqui, porque aqui também temos uso de IA específicos no app, claro que aqui onde for por App não precisa"): as linhas do mês, uma por tipo e IA (os pedidos de antes, sem a IA, ficam como «IA não anotada»), e o
+// Agrupar por do CorrerIA sem o App (já é o próprio app): Tipo e IA, Tipo ou IA
+const USO_IA_NOME = { claude: 'Claude', gemini: 'Gemini' };
+function linhasCustoUso(tipos, nomeTipo, por) {
+  const g = {};
+  const somar = (k, ia, usd, tokens, chamadas) => {
+    const nome = por === 'ia' ? (USO_IA_NOME[ia] ? `${USO_IA_NOME[ia]} pelo CorrerIA` : 'IA não anotada')
+      : por === 'tipo' || !ia ? nomeTipo(k) : `${nomeTipo(k)} (${USO_IA_NOME[ia] || ia})`;
+    const x = g[nome] || (g[nome] = { nome, usd: 0, tokens: 0, chamadas: 0 });
+    x.usd += usd; x.tokens += tokens; x.chamadas += chamadas;
+  };
+  for (const [k, t] of tipos) {
+    let u = +t.usd || 0, tk = +t.tokens || 0, ch = +t.chamadas || 0;
+    for (const [ia, x] of Object.entries(t.ias || {})) {
+      somar(k, ia, +x.usd || 0, +x.tokens || 0, +x.chamadas || 0);
+      u -= +x.usd || 0; tk -= +x.tokens || 0; ch -= +x.chamadas || 0;
+    }
+    if (u > 0.0000005 || tk > 0) somar(k, '', Math.max(0, u), Math.max(0, tk), Math.max(0, ch));
+  }
+  return Object.values(g).sort((a, b) => b.usd - a.usd);
+}
+const USO_AGRUPAR = [['linha', 'Tipo e IA', 'list-checks'], ['tipo', 'Tipo', 'layers'], ['ia', 'IA', 'ia']];
+const pedidosUso = n => (n > 0 ? ` · ${n} ${n === 1 ? 'pedido' : 'pedidos'}` : '');
+// 1.184.0: o Agrupar por do custo fica no mesmo lugar da tela ao trocar (o dono, no CorrerIA: "quando clico no agrupar por
+// ele fica mudando o scroll da tela e sobe pra cima")
+function semPularUso(fazer) {
+  const el = () => document.querySelector('#uso-ia .uso-agrupar'), a = el(), y0 = a ? a.getBoundingClientRect().top : null;
+  fazer();
+  const b = el();
+  if (y0 != null && b) { const d = Math.round(b.getBoundingClientRect().top - y0); if (Math.abs(d) >= 2) window.scrollBy(0, d); }
+}
 function custoUso(u) {
   const v = [u.today, u.week, u.month].map(t => (t && t.custo_usd) || 0);
   if (!v.some(n => n > 0)) return '';
   const quadro = (k, n) => `<div class="uso-tile din"><span class="uk">${k}</span>${n > 0 && n < 0.01 ? '<span class="v">US$ 0</span><span class="s">menos de 1 centavo</span>' : `<span class="v">${usdCurto(n)}</span>`}</div>`;
-  const tipos = Object.entries((u.month && u.month.custo_tipos) || {}).sort((a, b) => b[1].usd - a[1].usd);
+  const tipos = Object.entries((u.month && u.month.custo_tipos) || {});
+  const guardado = store.get('agrupar', {}).uso, por = USO_AGRUPAR.some(([k]) => k === guardado) ? guardado : 'linha';
+  const linhas = linhasCustoUso(tipos, k => `GerencIA: ${USO_TIPO[k] || k}`, por);
   return `<div class="uso-sec">${ic('wallet', 'ic-s')}Custo pelo CorrerIA</div>
     <div class="uso-tiles">${quadro('Hoje', v[0])}${quadro('7 dias', v[1])}${quadro('Este mês', v[2])}</div>
-    ${tipos.length ? `<ul class="uso-custo" aria-label="Custo neste mês">${tipos.map(([k, t]) => `<li><b>${esc(USO_TIPO[k] || k)}</b><span class="v">${usdCurto(t.usd)}</span><span class="t">${milTokens(t.tokens)} tokens</span></li>`).join('')}</ul>
-    <p class="nota uso-nota custo-nota">A lista é deste mês. O CorrerIA estima o custo${precosDe(u.month && u.month.precos_de)}.</p>` : ''}`;
+    ${tipos.length ? `<div class="alto-lista uso-agrupar">${agruparHtml('uso', USO_AGRUPAR, por, k => `data-a="uso-por" data-v="${k}"`)}</div>` : ''}
+    ${linhas.length ? `<ul class="uso-custo" aria-label="Custo neste mês">${linhas.map(x => `<li><b>${esc(x.nome)}</b><span class="v">${usdCurto(x.usd)}</span><span class="t">${milTokens(x.tokens)} tokens${pedidosUso(x.chamadas)}</span></li>`).join('')}</ul>` : ''}`;
 }
 function cardUsoIA() {
   const u = S.uso;
@@ -12449,7 +12531,6 @@ function cardUsoIA() {
       return `<button class="uso-bar" data-a="uso-dia" data-v="${esc(x.day)}" aria-pressed="${x.day === S.usoSel}" aria-label="${esc(lab)}" title="${esc(lab)}"><i style="height:${h}%"></i></button>`;
     }).join('');
     const sel = u.days.find(x => x.day === S.usoSel);
-    const tipos = Object.entries(u.week.kinds || {}).sort((a, b) => b[1] - a[1]);
     const recentes = (u.recent || []).map(c => {
       const res = USO_RES[c.result] ?? c.result;
       return `<li><b>${esc(USO_TIPO[c.kind] || c.kind)}</b><span>${esc(nomeIA(c.entity))}</span>${res ? `<span class="r-erro">${esc(res)}</span>` : ''}
@@ -12459,7 +12540,7 @@ function cardUsoIA() {
       <div class="uso-chart" role="group" aria-label="Pedidos à IA nos últimos 7 dias">${barras}</div>
       <div class="uso-dias" aria-hidden="true">${u.days.map(x => `<span>${x.day === hojeK ? 'hoje' : diaSem(x.day)}</span>`).join('')}</div>
       <p class="uso-cap" aria-live="polite">${diaLongo(sel.day)}: <b>${plural(sel.calls || 0, 'pedido', 'pedidos')}</b>${sel.errors ? `, ${sel.errors} com erro` : ''}${sel.quota ? `, ${sel.quota} ${sel.quota > 1 ? 'recusados' : 'recusado'} pelo limite` : ''}.</p>
-      ${tipos.length ? `<div class="uso-sec">${ic('layers', 'ic-s')}Em 7 dias</div><ul class="uso-tipos" aria-label="Nos últimos 7 dias">${tipos.map(([k, n]) => `<li>${esc(USO_TIPO[k] || k)} <b>${n}</b></li>`).join('')}</ul>` : ''}
+      ${/* 1.184.0: sem o Em 7 dias (o dono: "agora que tem o agrupar que mostra token e número de pedidos, isso aqui me pareceu desnecessário… tirar fora esse em 7 dias de todos os apps") */ ''}
       ${custoUso(u)}
       ${provedoresIA(u)}
       <details class="uso-ult"${S.usoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos pedidos${(u.recent || []).length ? ` (${u.recent.length})` : ''}</summary><ul>${recentes || '<li>Nenhum pedido.</li>'}</ul></details>`;
@@ -12473,6 +12554,42 @@ function cardUsoIA() {
   return `<section class="card" id="uso-ia">${maisCab('chart-column', 'Uso da IA')}
     ${maisLead('Quantas vezes o app usou a IA, dia a dia.')}
     ${corpo}</section>`;
+}
+
+/* 1.185.0 (o dono: "na tela de gráficos do gerencia também ter o uso da IA igual você tá fazendo no inventaria e correria"): o
+   cartão Uso da IA dos Gráficos, o do CorrerIA 1.152.2 (o cardUsoIAG) e o do InventarIA 1.207.0. Em cima, o custo do mês (com
+   a previsão até o fim do mês), os tokens com os pedidos ao CorrerIA e o de hoje (com os 7 dias); embaixo, meio a meio (numa
+   tela estreita, um embaixo do outro), o Custo por tipo (no lugar do Custo por app do CorrerIA: aqui é um app só) e o Claude e
+   o Gemini; o Tokens por tipo sozinho embaixo dos dois, na largura do cartão, com o nome inteiro (o dono, no CorrerIA: "tokens
+   por tipo deixa sozinho abaixo dos dois para não cortar os nomes"). Os nomes são os do custo do Uso da IA («GerencIA: …»
+   e o Agrupar por › IA); as cores, só as do tema. Sem custo neste mês (ou com a IA desligada), sem o cartão. Os números são os do
+   Uso da IA (S.uso, o /api/ia/uso), lidos ao abrir os Gráficos (no render). */
+function cardUsoIAG(u) {
+  const m = u && u.month, tipos = Object.entries((m && m.custo_tipos) || {});
+  if (!iaOn() || !m || !(+m.custo_usd > 0) || !tipos.length) return '';
+  const agora = new Date(), nDias = new Date(agora.getFullYear(), agora.getMonth() + 1, 0).getDate();
+  const tokens = tipos.reduce((s, [, t]) => s + (+t.tokens || 0), 0);
+  // os pedidos ao CorrerIA neste mês (as entidades dele, também pelo nome)
+  const central = e => !!IA_CENTRAL[e] || Object.values(IA_CENTRAL).includes(e);
+  const pedidos = Object.entries(m.entities || {}).reduce((s, [e, n]) => s + (central(e) ? +n || 0 : 0), 0);
+  const tile = (k, v, s) => `<div class="uso-tile din"><span class="uk">${k}</span><span class="v">${esc(v).replace('US$ ', () => 'US$&nbsp;')}</span><span class="s">${s.replace(/US\$ /g, () => 'US$&nbsp;')}</span></div>`;
+  const soma = val => Object.entries(tipos.reduce((g, [k, t]) => { const n = `GerencIA: ${USO_TIPO[k] || k}`; g[n] = (g[n] || 0) + val(t); return g; }, {}))
+    .filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const barra = (n, max) => `<span class="iag-bar" aria-hidden="true"><i style="width:${max > 0 ? Math.max(n > 0 ? 3 : 0, Math.round(n / max * 100)) : 0}%"></i></span>`;
+  const nomeIAG = k => esc(k).replace(/\S*-\S*/g, w => `<span class="iag-nq">${w}</span>`);  // o que tem hífen fica inteiro
+  const barras = (rot, lin, fmt) => `<ul class="iag-barras" aria-label="${rot}">${lin.map(([k, v]) => `<li><span class="iag-n">${nomeIAG(k)}</span>${barra(v, lin[0][1])}<span class="iag-v">${fmt(v)}</span></li>`).join('')}</ul>`;
+  // cada bloco com o título de um grupo dentro do cartão (o .lbl com o ícone, como o do Filtros)
+  const bloco = (icone, titulo, corpo, cls = '') => `<div class="iag-b${cls}"><div class="lbl">${ic(icone, 'ic-s')}${titulo}</div>${corpo}</div>`;
+  const porIA = linhasCustoUso(tipos, k => k, 'ia').filter(x => x.usd > 0), totIA = porIA.reduce((s, x) => s + x.usd, 0) || 1;
+  const corIA = n => (n.startsWith('Claude') ? 'iag-c' : n.startsWith('Gemini') ? 'iag-gem' : 'iag-o');
+  const mes = +m.custo_usd || 0;
+  return cxSec('uso_ia', 'ia', 'Uso da IA', `<div class="uso-tiles iag-ts">${tile('Custo do mês', usdCurto(mes), `previsão: ${usdCurto(mes / agora.getDate() * nDias)}`)}${tile('Tokens do mês', milTokens(tokens), plural(pedidos, 'pedido', 'pedidos'))}${tile('Hoje', usdCurto(+(u.today && u.today.custo_usd) || 0), `7 dias: ${usdCurto(+(u.week && u.week.custo_usd) || 0)}`)}</div>
+    <div class="iag-graf">
+      ${bloco('wallet', 'Custo por tipo', barras('Custo por tipo', soma(t => +t.usd || 0), usdCurto))}
+      ${bloco('ia', 'Claude e Gemini', `<div class="iag-div" aria-hidden="true">${porIA.map(x => `<i class="${corIA(x.nome)}" style="flex:${Math.max(1, Math.round(x.usd / totIA * 100))}"></i>`).join('')}</div>
+        <ul class="iag-leg">${porIA.map(x => `<li><i class="${corIA(x.nome)}" aria-hidden="true"></i><span>${esc(x.nome)} · ${usdCurto(x.usd)} (${Math.round(x.usd / totIA * 100)}%)</span></li>`).join('')}</ul>`)}
+      ${bloco('chart', 'Tokens por tipo', barras('Tokens por tipo', soma(t => +t.tokens || 0), milTokens), ' iag-larga')}
+    </div>`, '', false, 'g-');
 }
 
 /* --------- Dados */
@@ -12739,7 +12856,13 @@ function pintarFolha(scrollPara) {
   el.classList.toggle('folha-chat', FOLHA.montar === montarChat);  // 1.111.0: no computador, a Conversa na lateral
   const veu = $('#folhas .veu');
   if (veu) veu.classList.toggle('chat-veu', FOLHA.montar === montarChat);
-  el.innerHTML = `<div class="folha-cab"><h2><span class="folha-ic" aria-hidden="true">${ic(f.icone || iconeFolha(f.titulo))}</span><span class="folha-tt">${f.titulo}</span></h2>${f.cab || ''}<button class="icbtn" data-a="fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>
+  // 1.182.0 (o dono, com o print do Lançar horas aberto pelo Adicionar do CorrerIA: "o botão voltar daqui deveria voltar a tela anterior do adicionar"): na
+  // janela que o CorrerIA abre, o ‹ Voltar antes do título (como no ResolvIA e na Nota fiscal do InventarIA), fora do Tab:
+  // fecha como o X (com a pergunta, se mudou algo) e o CorrerIA volta ao menu do Adicionar. Só na primeira: a sub-janela
+  // volta para ela pelo X
+  const voltaJan = JANELA && JAN.tipo && !PILHA.length
+    ? `<button class="icbtn folha-volta" data-a="folha-voltar" tabindex="-1" aria-label="Voltar" title="Voltar">${ic('back')}</button>` : '';
+  el.innerHTML = `<div class="folha-cab">${voltaJan}<h2><span class="folha-ic" aria-hidden="true">${ic(f.icone || iconeFolha(f.titulo))}</span><span class="folha-tt">${f.titulo}</span></h2>${f.cab || ''}<button class="icbtn" data-a="fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>
     <div class="folha-corpo">${f.corpo}</div>${f.pe ? `<div class="folha-pe">${f.pe}</div>` : ''}`;
   // 1.155.0 (o dono: "em telas maiores essas telas de adicionar de todos os apps poderiam ter largura pelo menos o dobro
   // maior, até para ter mais espaço para os botões"): a janela com campos (adicionar, editar) fica larga no computador; as
@@ -13676,6 +13799,13 @@ function render() {
     api.iaUso().then(u => { S.uso = u; }).catch(() => { if (!S.uso) S.uso = { today: null, days: [] }; })
       .finally(() => { S.usoPedido = false; S.usoEm = Date.now(); if (S.ui.tab === 'mais') render(); });
   }
+  // 1.185.0: o Uso da IA dos Gráficos lê o mesmo uso (de novo depois de 30 s); desenha de novo só se o cartão mudou
+  if (maisTela() === 'graficos' && iaOn() && !S.usoPedido && (!S.uso || Date.now() - (S.usoEm || 0) > 30000)) {
+    S.usoPedido = true;
+    const antes = cardUsoIAG(S.uso);
+    api.iaUso().then(u => { S.uso = u; }).catch(() => { if (!S.uso) S.uso = { today: null, days: [] }; })
+      .finally(() => { S.usoPedido = false; S.usoEm = Date.now(); if (maisTela() === 'graficos' && cardUsoIAG(S.uso) !== antes) render(); });
+  }
   if (maisTela() === 'config' && (maisAba() === 'dados' || temBusca('config')) && S.backups == null && !S.bkPedido) {
     S.bkPedido = true;
     api.backups().then(b => { S.backups = b; }).catch(() => { S.backups = []; }).finally(() => { S.bkPedido = false; if (S.ui.tab === 'mais') render(); });
@@ -13806,7 +13936,8 @@ document.addEventListener('click', ev => {
     case 'cx-agrupar': store.set('agrupar', { ...store.get('agrupar', {}), caixa: v }); render(); break;
     case 'inv-agrupar': store.set('agrupar', { ...store.get('agrupar', {}), invest: v }); render(); break;
     case 'inv-grupo': { const f = new Set(store.get('inv-grupos', [])); f.has(v) ? f.delete(v) : f.add(v); store.set('inv-grupos', [...f]); render(); break; }
-    case 'agrupar-dobra': { const f = store.get('agrupar-fechado', {}); f[v] = !f[v]; store.set('agrupar-fechado', f); render(); break; }
+    case 'uso-por': { const g = store.get('agrupar', {}); g.uso = v; store.set('agrupar', g); semPularUso(render); break; }  // 1.184.0
+    case 'agrupar-dobra': { if (v === 'uso') { const f = store.get('agrupar-fechado', {}); f.uso = !f.uso; store.set('agrupar-fechado', f); semPularUso(render); break; } const f = store.get('agrupar-fechado', {}); f[v] = !f[v]; store.set('agrupar-fechado', f); render(); break; }
     case 'filtros-dobra': { const f = store.get('filtros-fechado', {}); f[v] = !f[v]; store.set('filtros-fechado', f); render(); break; }
     case 'cx-grupo': { const f = new Set(store.get('cx-grupos', [])); f.has(v) ? f.delete(v) : f.add(v); store.set('cx-grupos', [...f]); render(); break; }
     case 'cx-periodo': if (v === 'outro') abrirPeriodo(); else { S.ui.cxPeriodo = v; salvarUI(); render(); } break;
@@ -14145,6 +14276,7 @@ document.addEventListener('click', ev => {
         acao: () => api.restaurar(v).then(d => { S.d = normalizar(d); render(); toast('Versão restaurada'); }).catch(e => toast(e.message)) });
       break;
     case 'fechar': if (!guardaFolha()) fecharFolha(false, true); break;  // 1.110.0: com mudança, pergunta antes
+    case 'folha-voltar': if (!guardaFolha()) fecharFolha(false, true); break;  // 1.182.0: o ‹ da janela do CorrerIA, como o X
     case 'sair-ficar': sairDaPergunta(); break;
     case 'sair-nada': break;
     case 'sair-descartar': sairDaPergunta('descartar'); break;
@@ -14845,6 +14977,7 @@ const NOVOS = {
   banco: [() => abrirBanco(null), ['bancos']],
   beneficio: [() => abrirBeneficio(null), ['beneficios']],
   oportunidade: [() => abrirMeta(null), ['metas']],
+  categoria: [() => abrirCategoria(null, 'despesa'), ['categorias']],  // 1.181.0
   horas: [() => abrirHoras(null), ['horas']],  // 1.150.0: só com o salário por hora pronto (o servidor também só oferece assim)
 };
 const temNovo = t => Object.prototype.hasOwnProperty.call(NOVOS, t) && (t !== 'horas' || estadoHoras().pronto);
@@ -14923,7 +15056,11 @@ document.addEventListener('dobrartudo-todas', (e) => { S.cfgTodas = !!e.detail.l
 if (window.semCorte) window.semCorte.observar(document, { botoes: '.seg > button, .btn, .chip' });
 if (window.abaNova) window.abaNova.ligar(document); // 1.113.0: a tela numa aba nova pelo botão do meio do mouse
 // 1.171.0: os Últimos pedidos abertos continuam abertos quando a tela se desenha de novo (como o S.usoAberto do CorrerIA)
-document.addEventListener('toggle', ev => { if (ev.target.classList && ev.target.classList.contains('uso-ult')) S.usoAberto = ev.target.open; }, true);
+document.addEventListener('toggle', ev => {
+  if (!ev.target.classList) return;
+  if (ev.target.classList.contains('uso-onde')) S.usoOndeAberto = ev.target.open;  // 1.184.0
+  else if (ev.target.classList.contains('uso-ult')) S.usoAberto = ev.target.open;
+}, true);
 if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#folhas .folha, .sair-caixa', grupos: '.chips, .seg, .imp-tiles, .escolhas, .cores, [role=radiogroup], [role=group]', adicionar: JANELA ? '' : '#nav [data-a="novo"]' });  // 1.121.0: na janela do CorrerIA, sem o F2
 // 1.171.0 (o dono: "se eu aperto f3 ele abre o conversa, mas quando aperto f3 de novo ele não fecha a conversa, ajustar,
 // para todos os apps"): o teclas.js (igual em todos os apps) abre pelo Conversar e, com uma janela aberta, deixa a tecla

@@ -401,7 +401,7 @@ class TestEnviarIAReal(unittest.TestCase):
         S.chat_enviar({"texto": "oi", "tela": "Investimentos\nCDB Azul", "aba": "investimentos"}, "Ana Souza")
         S.chat_enviar({"texto": "e agora?"})
         p = self.pedido()
-        self.assertEqual((p["task_name"], p["entity_id"]), ("GerencIA: Conversa", "ai_task.minha"))
+        self.assertEqual((p["task_name"], p["entity_id"]), ("GerencIA: Conversa por chat", "ai_task.minha"))
         self.assertIn("Pessoa: oi\nIA: Lanço a feira. [propôs lançar (1): ainda sem confirmar]\nPessoa: e agora?", p["instructions"])
 
     def test_resposta_so_texto(self):
@@ -427,7 +427,7 @@ class TestEnviarIAReal(unittest.TestCase):
         S.chat_enviar({"texto": "o que é isto?", "anexos": [{"nome": "recibo.jpg", "b64": jpg}]})
         S.chat_enviar({"texto": "e agora?"})
         p = json.loads([x for x in self.ha.pedidos if x[1].startswith("/services/ai_task/generate_data")][-2][3])
-        self.assertEqual((p["task_name"], len(p["attachments"]), p["attachments"][0]["media_content_type"]), ("GerencIA: Conversa", 1, "image/jpeg"))
+        self.assertEqual((p["task_name"], len(p["attachments"]), p["attachments"][0]["media_content_type"]), ("GerencIA: Conversa por chat", 1, "image/jpeg"))
         self.assertIn("a pessoa mandou 1 arquivo (foto ou PDF)", p["instructions"])
         self.assertIn("Pessoa: [mandou recibo.jpg] o que é isto?", self.pedido()["instructions"], "o nome fica na conversa")
         self.assertNotIn("attachments", self.pedido(), "a próxima vai sem o arquivo")

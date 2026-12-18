@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.184.1';
+const VERSAO = '1.185.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -2859,11 +2859,12 @@ function serieFluxo() {
   });
 }
 // os períodos do fluxo (o Caixa › Fluxo e os Gráficos): [o nome do escolhido, os botões]
-function periodosFluxo() {
+// seg (1.185.0, os Gráficos): os botões do De quem (o .seg, o ícone ao lado do nome), dois por linha no celular
+function periodosFluxo(seg = false) {
   const u = S.ui, outroOn = u.cxPeriodo === 'outro';
   const per = [['passado', '12 atrás'], ['meio', '6 + 6'], ['futuro', '12 à frente'], ['outro', outroOn ? rotPeriodo(...mesesFluxo()) : 'Outro']];
-  return [(per.find(p => p[0] === u.cxPeriodo) || per[1])[1], `<div class="chips c4">${per.map(([k, n]) =>
-    `<button class="chip${u.cxPeriodo === k ? ' on' : ''}" data-a="cx-periodo" data-v="${k}"${k === 'outro' ? ' aria-label="Outro período"' : ''}>${ic(k === 'outro' ? 'sliders' : 'calendar', 'ic-s')}${n}</button>`).join('')}</div>`];
+  const bt = ([k, n]) => `<button class="${seg ? '' : 'chip'}${u.cxPeriodo === k ? (seg ? 'on' : ' on') : ''}" data-a="cx-periodo" data-v="${k}"${k === 'outro' ? ' aria-label="Outro período"' : ''}>${ic(k === 'outro' ? 'sliders' : 'calendar', 'ic-s')}${n}</button>`;
+  return [(per.find(p => p[0] === u.cxPeriodo) || per[1])[1], seg ? `<div class="seg g-per">${per.map(bt).join('')}</div>` : `<div class="chips c4">${per.map(bt).join('')}</div>`];
 }
 function caixaFluxo() {
   const serie = serieFluxo();
@@ -3404,10 +3405,14 @@ function telaGraficos() {
   if (!temCaixa() && !d.investimentos.length) return html + '<div class="vazio">Os gráficos aparecem com o primeiro lançamento no Caixa ou o primeiro investimento.</div>';
   const serie = serieFluxo();
   CACHE.fluxo = serie;
-  const [perNome, chipsPer] = periodosFluxo();
+  const [perNome, chipsPer] = periodosFluxo(true);
   const quem = QUEM_G.find(q => q[0] === u.filtro) || QUEM_G[0];
-  const fil = (temCaixa() ? `<div class="sub-lbl">Período do caixa</div>${chipsPer}` : '')
-    + (temInv ? `<div class="sub-lbl">De quem, no patrimônio</div><div class="seg">${QUEM_G.map(([k, n, i]) => `<button class="${quem[0] === k ? 'on' : ''}" data-a="filtro" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div>` : '');
+  // 1.185.0 (o dono, com o print do Filtros: "titulos fora de padrão esse periodo do caixa horrivel, espaçamentos errados no
+  // fim do card ali, revisar."): cada grupo com o nome de um campo (o ícone e o nome, como o Vários de uma vez), os dois com
+  // os mesmos botões (o ícone ao lado do nome) e o vão de baixo igual ao dos lados
+  const grupo = (icone, nome, corpo) => `<div class="g-fil-g" role="group" aria-label="${nome}"><div class="lbl">${ic(icone, 'ic-s')}${nome}</div>${corpo}</div>`;
+  const fil = (temCaixa() ? grupo('calendar', 'Período do caixa', chipsPer) : '')
+    + (temInv ? grupo('wallet', 'De quem é o patrimônio', `<div class="seg">${QUEM_G.map(([k, n, i]) => `<button class="${quem[0] === k ? 'on' : ''}" data-a="filtro" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div>`) : '');
   // 1.161.0 (o dono, com o print dos Gráficos: "abrir e fechar tudo acima dos filtros, que é o padrão dos outros apps"): a
   // linha fina do Abrir tudo antes do cartão do Filtros
   html += '<div class="dobrar-linha g-dobrar"><button type="button" class="dobrar-tudo" data-cabecas="#app .card.g-sec > .rot" data-escopo="#app" hidden></button></div>';
@@ -3445,6 +3450,8 @@ function telaGraficos() {
       const b3Html = `<div class="g-cota-item"><div class="g-cota-nome"><b>Cotações da B3 (brapi.dev)</b><small>${S.cotacoes.papeis ? plural(S.cotacoes.papeis, 'investimento com código', 'investimentos com código') : 'Chave ativa'}</small></div>${cotaBrapiHtml(S.cotacoes.cota)}</div>`;
       C.cotas = `<section class="card inv-sec g-sec" id="g-cotas"><div class="rot">${rotIc('trend')}<span class="rot-t">Cotas das integrações</span></div>${b3Html}</section>`;
     }
+    const usoH = cardUsoIAG(S.uso);  // 1.185.0: o Uso da IA, só com custo neste mês
+    if (usoH) C.uso_ia = usoH;
     return html + cartoesGraficos(C);
   });
 }
@@ -3458,7 +3465,7 @@ const GRAF_CARTOES = [['resumo', 'layers', 'Resumo'], ['renda', 'percent', 'Rend
   ['subiu3', 'trend', 'O que mais subiu em 3 meses'],
   ['sobra', 'wallet', 'Quanto sobrou'], ['horas', 'clock', 'Horas × previsão'], ['cartoes', 'card', 'Cartões'],
   ['fluxo', 'chart', 'Fluxo de caixa mensal'], ['saldo', 'wallet', 'Saldo em caixa'], ['evolucao', 'trend', 'Evolução do patrimônio'],
-  ['cotas', 'trend', 'Cotas das integrações']];
+  ['cotas', 'trend', 'Cotas das integrações'], ['uso_ia', 'ia', 'Uso da IA']];
 const GRAF_IDS = GRAF_CARTOES.map(c => c[0]);
 // 1.177.0 (o dono: «no agora do inventaria e gerencia, colocar ordem dos cards, igual tem no cronologia, resolvia»): os cartões
 // do Agora que mudam de ordem, o calc.AGORA_CARTOES (o placar, o Procurar e o Resumo ficam fixos no alto); a ordem e os
@@ -3501,7 +3508,7 @@ function cartoesGraficos(C) {
   let h = '', mos = '';
   const fecha = () => { if (mos) h += `<div class="g-pares g-cartoes">${mos}</div>`; mos = ''; };
   for (const id of graficosAMostrar(S.d.ajustes).filter(x => C[x])) {
-    if (id === 'resumo') { fecha(); h += C[id]; } else mos += C[id];
+    if (id === 'resumo' || id === 'uso_ia') { fecha(); h += C[id]; } else mos += C[id];  // 1.185.0: o Uso da IA também na largura toda
   }
   fecha();
   return (h || '<div class="vazio">Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.</div>')
@@ -8526,7 +8533,7 @@ function maisIntegracoes() {
 
 /* --------- Uso da IA (igual ao do InventarIA): hoje, 7 dias e o mês, gráfico por dia e as últimas chamadas */
 // 1.183.0 (o dono: "tudo que chama a IA precisa ter um nome claro do que é"; "vale para todos os apps"): cada tipo diz o que é
-const USO_TIPO = { beneficios: 'Ler benefícios', energia: 'Preço da energia (kWh)', milhas: 'Ler milhas', ofertas: 'Ler ofertas de investimento', promocoes: 'Promoções de assinaturas', caixa: 'Ler lançamentos', invest: 'Ler investimentos', holerite: 'Ler recibo de pagamento', precos: 'Conferir preço de assinatura', fala: 'Falar os lançamentos', ler: 'Ler arquivo com IA', saldos: 'Atualizar investimentos', chat: 'Conversa', whatsapp: 'Conversa no CorrerIA' };
+const USO_TIPO = { beneficios: 'Ler benefícios', energia: 'Preço da energia (kWh)', milhas: 'Ler milhas', ofertas: 'Ler ofertas de investimento', promocoes: 'Promoções de assinaturas', caixa: 'Ler lançamentos', invest: 'Ler investimentos', holerite: 'Ler recibo de pagamento', precos: 'Conferir preço de assinatura', fala: 'Falar os lançamentos', ler: 'Ler arquivo com IA', saldos: 'Atualizar investimentos', chat: 'Conversa por chat', whatsapp: 'Conversa no CorrerIA' };
 const USO_RES = { ok: '', cota: 'recusado pelo limite', erro: 'erro' };  // 1.171.0: «cota» vira «limite»
 const DIA_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const milTokens = n => { n = +n || 0; return n >= 1e6 ? `${(n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : n >= 1000 ? `${Math.round(n / 1000)} mil` : String(Math.round(n)); };
@@ -8666,6 +8673,42 @@ function cardUsoIA() {
   return `<section class="card" id="uso-ia">${maisCab('chart-column', 'Uso da IA')}
     ${maisLead('Quantas vezes o app usou a IA, dia a dia.')}
     ${corpo}</section>`;
+}
+
+/* 1.185.0 (o dono: "na tela de gráficos do gerencia também ter o uso da IA igual você tá fazendo no inventaria e correria"): o
+   cartão Uso da IA dos Gráficos, o do CorrerIA 1.152.2 (o cardUsoIAG) e o do InventarIA 1.207.0. Em cima, o custo do mês (com
+   a previsão até o fim do mês), os tokens com os pedidos ao CorrerIA e o de hoje (com os 7 dias); embaixo, meio a meio (numa
+   tela estreita, um embaixo do outro), o Custo por tipo (no lugar do Custo por app do CorrerIA: aqui é um app só) e o Claude e
+   o Gemini; o Tokens por tipo sozinho embaixo dos dois, na largura do cartão, com o nome inteiro (o dono, no CorrerIA: "tokens
+   por tipo deixa sozinho abaixo dos dois para não cortar os nomes"). Os nomes são os do custo do Uso da IA («GerencIA: …»
+   e o Agrupar por › IA); as cores, só as do tema. Sem custo neste mês (ou com a IA desligada), sem o cartão. Os números são os do
+   Uso da IA (S.uso, o /api/ia/uso), lidos ao abrir os Gráficos (no render). */
+function cardUsoIAG(u) {
+  const m = u && u.month, tipos = Object.entries((m && m.custo_tipos) || {});
+  if (!iaOn() || !m || !(+m.custo_usd > 0) || !tipos.length) return '';
+  const agora = new Date(), nDias = new Date(agora.getFullYear(), agora.getMonth() + 1, 0).getDate();
+  const tokens = tipos.reduce((s, [, t]) => s + (+t.tokens || 0), 0);
+  // os pedidos ao CorrerIA neste mês (as entidades dele, também pelo nome)
+  const central = e => !!IA_CENTRAL[e] || Object.values(IA_CENTRAL).includes(e);
+  const pedidos = Object.entries(m.entities || {}).reduce((s, [e, n]) => s + (central(e) ? +n || 0 : 0), 0);
+  const tile = (k, v, s) => `<div class="uso-tile din"><span class="uk">${k}</span><span class="v">${esc(v).replace('US$ ', () => 'US$&nbsp;')}</span><span class="s">${s.replace(/US\$ /g, () => 'US$&nbsp;')}</span></div>`;
+  const soma = val => Object.entries(tipos.reduce((g, [k, t]) => { const n = `GerencIA: ${USO_TIPO[k] || k}`; g[n] = (g[n] || 0) + val(t); return g; }, {}))
+    .filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const barra = (n, max) => `<span class="iag-bar" aria-hidden="true"><i style="width:${max > 0 ? Math.max(n > 0 ? 3 : 0, Math.round(n / max * 100)) : 0}%"></i></span>`;
+  const nomeIAG = k => esc(k).replace(/\S*-\S*/g, w => `<span class="iag-nq">${w}</span>`);  // o que tem hífen fica inteiro
+  const barras = (rot, lin, fmt) => `<ul class="iag-barras" aria-label="${rot}">${lin.map(([k, v]) => `<li><span class="iag-n">${nomeIAG(k)}</span>${barra(v, lin[0][1])}<span class="iag-v">${fmt(v)}</span></li>`).join('')}</ul>`;
+  // cada bloco com o título de um grupo dentro do cartão (o .lbl com o ícone, como o do Filtros)
+  const bloco = (icone, titulo, corpo, cls = '') => `<div class="iag-b${cls}"><div class="lbl">${ic(icone, 'ic-s')}${titulo}</div>${corpo}</div>`;
+  const porIA = linhasCustoUso(tipos, k => k, 'ia').filter(x => x.usd > 0), totIA = porIA.reduce((s, x) => s + x.usd, 0) || 1;
+  const corIA = n => (n.startsWith('Claude') ? 'iag-c' : n.startsWith('Gemini') ? 'iag-gem' : 'iag-o');
+  const mes = +m.custo_usd || 0;
+  return cxSec('uso_ia', 'ia', 'Uso da IA', `<div class="uso-tiles iag-ts">${tile('Custo do mês', usdCurto(mes), `previsão: ${usdCurto(mes / agora.getDate() * nDias)}`)}${tile('Tokens do mês', milTokens(tokens), plural(pedidos, 'pedido', 'pedidos'))}${tile('Hoje', usdCurto(+(u.today && u.today.custo_usd) || 0), `7 dias: ${usdCurto(+(u.week && u.week.custo_usd) || 0)}`)}</div>
+    <div class="iag-graf">
+      ${bloco('wallet', 'Custo por tipo', barras('Custo por tipo', soma(t => +t.usd || 0), usdCurto))}
+      ${bloco('ia', 'Claude e Gemini', `<div class="iag-div" aria-hidden="true">${porIA.map(x => `<i class="${corIA(x.nome)}" style="flex:${Math.max(1, Math.round(x.usd / totIA * 100))}"></i>`).join('')}</div>
+        <ul class="iag-leg">${porIA.map(x => `<li><i class="${corIA(x.nome)}" aria-hidden="true"></i><span>${esc(x.nome)} · ${usdCurto(x.usd)} (${Math.round(x.usd / totIA * 100)}%)</span></li>`).join('')}</ul>`)}
+      ${bloco('chart', 'Tokens por tipo', barras('Tokens por tipo', soma(t => +t.tokens || 0), milTokens), ' iag-larga')}
+    </div>`, '', false, 'g-');
 }
 
 /* --------- Dados */
@@ -9874,6 +9917,13 @@ function render() {
     S.usoPedido = true;
     api.iaUso().then(u => { S.uso = u; }).catch(() => { if (!S.uso) S.uso = { today: null, days: [] }; })
       .finally(() => { S.usoPedido = false; S.usoEm = Date.now(); if (S.ui.tab === 'mais') render(); });
+  }
+  // 1.185.0: o Uso da IA dos Gráficos lê o mesmo uso (de novo depois de 30 s); desenha de novo só se o cartão mudou
+  if (maisTela() === 'graficos' && iaOn() && !S.usoPedido && (!S.uso || Date.now() - (S.usoEm || 0) > 30000)) {
+    S.usoPedido = true;
+    const antes = cardUsoIAG(S.uso);
+    api.iaUso().then(u => { S.uso = u; }).catch(() => { if (!S.uso) S.uso = { today: null, days: [] }; })
+      .finally(() => { S.usoPedido = false; S.usoEm = Date.now(); if (maisTela() === 'graficos' && cardUsoIAG(S.uso) !== antes) render(); });
   }
   if (maisTela() === 'config' && (maisAba() === 'dados' || temBusca('config')) && S.backups == null && !S.bkPedido) {
     S.bkPedido = true;

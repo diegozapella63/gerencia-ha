@@ -150,6 +150,49 @@ BANCOS = [
         {"id": "k-beto", "pessoa": "Beto", "cartao": True, "fechamento": 25, "vencimento": 5}]},
     {"id": "b-verde", "nome": "Banco Verde", "cor": "#4CD3A5", "contas": [{"id": "k-verde", "pessoa": "Ana", "cartao": False, "fechamento": 1, "vencimento": 10}]},
 ]
+
+# 1.185.0: a régua, os vãos e a largura da skill padroes-tela (medidas.md), para os testes de tela: REGUA % (novo, referência)
+# devolve [] quando o elemento novo tem as medidas da referência do mesmo papel; VAOS % (cartão, título, conteúdo) devolve
+# {titulo, cima, baixo}; LARGURA, com a janela em 390 e 320 px, {passa: False, fora: [], cortados: []}
+REGUA = """((novo, ref) => {
+  const acha = (s, r = document) => { const e = r.querySelector(s); if (e) return e;
+    for (const h of r.querySelectorAll('*')) if (h.shadowRoot) { const x = acha(s, h.shadowRoot); if (x) return x; }
+    return null; };
+  const P = ['font-size', 'font-weight', 'line-height', 'font-family', 'text-transform', 'letter-spacing', 'padding-top',
+    'padding-bottom', 'border-top-width', 'border-top-left-radius', 'column-gap', 'flex-direction'];
+  const med = (e) => { const c = getComputedStyle(e), o = {}; for (const p of P) o[p] = c.getPropertyValue(p);
+    o.altura = Math.round(e.getBoundingClientRect().height); const i = e.querySelector('svg');
+    o.icone = i ? Math.round(i.getBoundingClientRect().width) : 0; return o; };
+  const a = acha(novo), b = acha(ref);
+  if (!a || !b) return ['não achei ' + (a ? ref : novo)];
+  const A = med(a), B = med(b);
+  return Object.keys(A).filter(k => A[k] !== B[k]).map(k => `${k}: ${A[k]} ≠ ${B[k]} (referência)`);
+})(%r, %r)"""
+VAOS = """((cartao, titulo, conteudo) => {
+  const acha = (s, r = document) => { const e = r.querySelector(s); if (e) return e;
+    for (const h of r.querySelectorAll('*')) if (h.shadowRoot) { const x = acha(s, h.shadowRoot); if (x) return x; }
+    return null; };
+  const c = acha(cartao), R = c.getBoundingClientRect(), vis = (e) => e.getClientRects().length > 0;
+  const folhas = [...c.querySelectorAll('*')].filter(e => vis(e) && getComputedStyle(e).visibility !== 'hidden'
+    && (e.matches('button, input, select, textarea, svg, img') || ![...e.children].some(vis)));
+  const topo = Math.min(...folhas.map(e => e.getBoundingClientRect().top));
+  const fim = Math.max(...folhas.map(e => e.getBoundingClientRect().bottom));
+  const t = titulo && acha(titulo, c), k = conteudo && acha(conteudo, c);
+  return { titulo: t && k ? Math.round(k.getBoundingClientRect().top - t.getBoundingClientRect().bottom) : null,
+    cima: Math.round(topo - R.top), baixo: Math.round(R.bottom - fim) };
+})(%r, %r, %r)"""
+LARGURA = """(() => {
+  const W = document.documentElement.clientWidth, fora = [], cortados = [];
+  const rola = (e) => { for (let p = e.parentElement; p; p = p.parentElement || p.getRootNode().host)
+    if (/(auto|scroll|hidden)/.test(getComputedStyle(p).overflowX)) return true; return false; };
+  const anda = (r) => { for (const e of r.querySelectorAll('*')) {
+    if (e.shadowRoot) anda(e.shadowRoot);
+    if (!e.getClientRects().length) continue;
+    if (e.getBoundingClientRect().right > W + 1 && !rola(e)) fora.push(e.className || e.tagName);
+    if (e.matches('button, .btn') && e.scrollWidth > e.clientWidth + 1) cortados.push(e.textContent.trim().slice(0, 30)); } };
+  anda(document);
+  return { passa: document.documentElement.scrollWidth > W, fora: fora.slice(0, 10), cortados };
+})()"""
 
 _ABRIR = """async (a) => {
   const T = window.GERENCIA_TESTE;
