@@ -99,8 +99,8 @@ class TestOrdemDosCartoes(_Ordem):
         ordem = ["resumo", "evolucao", "renda", "subiu", "subiu3", "sobra", "fluxo", "saldo"]
         self.assertEqual(self.linhas(), ordem)
         self.assertEqual(self.ids(), ordem, "a aba já na ordem nova")
-        self.assertEqual(self.dados()["ajustes"]["graficos_ordem"], ["resumo", "evolucao", "renda", "subiu", "subiu3", "sobra", "horas", "cartoes", "fluxo", "saldo"],
-                         "a ordem inteira nos ajustes; as Horas e os Cartões, que a casa não tem, ficam no lugar deles")
+        self.assertEqual(self.dados()["ajustes"]["graficos_ordem"], ["resumo", "evolucao", "renda", "subiu", "subiu3", "sobra", "horas", "cartoes", "fluxo", "saldo", "cotas"],
+                         "a ordem inteira nos ajustes; as Horas, os Cartões e as Cotas, que a casa não tem, ficam no lugar deles")
         self.assertFalse(self.voltar_ordem()[0], "fora da ordem de sempre, o Voltar à ordem de sempre vale")
         self.arrastar("resumo", "subiu")  # para baixo
         ordem = ["evolucao", "renda", "subiu", "resumo", "subiu3", "sobra", "fluxo", "saldo"]
