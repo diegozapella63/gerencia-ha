@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.184.0
+
+- **Uso da IA do CorrerIA**: os pedidos do GerencIA aparecem lá com nomes que dizem o que geraram, sem o nome do banco ou do site: **Pesquisar promoções de assinatura na internet**, **Ler ofertas de investimento de um site**, **Conferir preço de assinatura**, **Preço da energia (kWh)**.
+- **Uso da IA**: o custo ganhou o **Agrupar por**, como no CorrerIA: **Tipo e IA** (cada tipo com a IA que usou, Claude ou Gemini), **Tipo** ou **IA**. Cada linha diz quantos pedidos foram.
+- **Uso da IA**: saiu a lista **Em 7 dias**. O custo e os Últimos pedidos já mostram o que gastou.
+- **Uso da IA**: as notas de onde ver o consumo e o saldo ficam recolhidas em **Onde ver o consumo e o saldo**.
+
 ## 1.183.0
 
 - **Uso da IA**: cada linha do custo diz que é do GerencIA («GerencIA: Conversa») e todo pedido à IA tem um nome que diz o que é: **Preço da energia (kWh)**, **Falar os lançamentos**, **Ler arquivo com IA**.

@@ -563,7 +563,7 @@ class TestServidor(unittest.TestCase):
         d["ajustes"]["ia_entidade"] = "ai_task.casa"
         lida = S.ler_pagina_promo(P.POR_ID["paramount"], d, {"planos": [{"plano": "Essencial", "mensal": 24.9}]})
         self.assertEqual((lida["status"], lida["via"], len(lida["promocoes"])), ("ok", "busca", 1))
-        self.assertEqual((pedidos[0][0], pedidos[0][1]["task_name"], pedidos[0][1]["entity_id"]), ("promocoes", "GerencIA: busca de Paramount+", "ai_task.casa"),
+        self.assertEqual((pedidos[0][0], pedidos[0][1]["task_name"], pedidos[0][1]["entity_id"]), ("promocoes", "GerencIA: Pesquisar promoções de assinatura na internet", "ai_task.casa"),
                          "a de pesquisar vazia: a de conversar")
         d["ajustes"]["ia_pesquisa"] = "ai_task.pesquisa"  # 1.76.0: a busca na web vai pela IA Para pesquisar na internet
         S.ler_pagina_promo(P.POR_ID["paramount"], d, {"planos": [{"plano": "Essencial", "mensal": 24.9}]})
@@ -625,7 +625,7 @@ class TestServidor(unittest.TestCase):
         lidas = {"disney": {"planos": [{"plano": "Padrão", "mensal": 29.9}, "x"]}}
         r = S.promo_parceiros([P.POR_ID["disney"], P.POR_ID["netflix"]], d, lidas)
         self.assertEqual((r["status"], [(x["servico"], x["normal"]) for x in r["promocoes"]]), ("ok", [("netflix", 0), ("disney", 29.9)]))
-        self.assertEqual((pedidos[0][1]["task_name"], pedidos[0][1]["entity_id"]), ("GerencIA: promoções de parceiros", "ai_task.pesquisa"))
+        self.assertEqual((pedidos[0][1]["task_name"], pedidos[0][1]["entity_id"]), ("GerencIA: Pesquisar promoções de parceiros na internet", "ai_task.pesquisa"))
         self.assertIn("Disney+, Netflix.", pedidos[0][1]["instructions"])
         d["ajustes"]["ia_pesquisa"] = ""
         resposta["v"] = '{"erro": "sem_busca"}'
@@ -669,7 +669,7 @@ class TestServidor(unittest.TestCase):
         d["ajustes"]["ia_entidade"] = "ai_task.casa"
         lida = S.ler_pagina_promo(P.POR_ID["netflix"], d)
         self.assertEqual((lida["status"], len(lida["promocoes"])), ("ok", 1))
-        self.assertEqual((pedidos[0][0], pedidos[0][1]["task_name"], pedidos[0][1]["entity_id"]), ("promocoes", "GerencIA: promoções de Netflix", "ai_task.casa"))
+        self.assertEqual((pedidos[0][0], pedidos[0][1]["task_name"], pedidos[0][1]["entity_id"]), ("promocoes", "GerencIA: Ler promoções de assinatura de um site", "ai_task.casa"))
         Trocar(self, ia_chamar=lambda *a, **k: {})
         self.assertEqual(S.ler_pagina_promo(P.POR_ID["netflix"], d)["status"], "erro_ia", "a IA sem resposta")
         Trocar(self, ia_disponivel=lambda d: False)

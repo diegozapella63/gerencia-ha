@@ -131,8 +131,10 @@ with sync_playwright() as p:
     pg.reload(); pg.wait_for_timeout(1000)
     igual(pg.inner_text('.cab h1'), 'Configurações', 'recarregar volta em Configurações')
     pg.click('[data-a="mais-aba"][data-v="integracoes"]'); pg.wait_for_timeout(1000)
-    tipos = pg.locator('.uso-tipos li').all_inner_texts()
-    sim('Falar 1' in tipos and 'Ler lançamentos 1' in tipos, 'Uso da IA na tela: Falar e Ler lançamentos', tipos)
+    # 1.184.0 (o dono: "tirar fora esse em 7 dias de todos os apps"): sem a lista dos tipos; os dois pedidos nos Últimos pedidos
+    igual(pg.locator('.uso-tipos').count(), 0, 'Uso da IA na tela: sem o Em 7 dias')
+    ult = pg.locator('#uso-ia details.uso-ult').text_content() or ''
+    sim('Falar os lançamentos' in ult and 'Ler lançamentos' in ult, 'Uso da IA na tela: Falar e Ler lançamentos nos Últimos pedidos', ult[:200])
     # tablet: volta às abas de baixo
     pg.set_viewport_size({'width': 900, 'height': 860}); pg.wait_for_timeout(300)
     igual((pg.locator('#lado').is_visible(), pg.locator('#nav').is_visible(), pg.locator('.top-acts').is_visible()), (False, True, False), 'a 900 px: abas de baixo, sem barra lateral nem ações no alto')

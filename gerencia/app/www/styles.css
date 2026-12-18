@@ -1208,22 +1208,23 @@ details summary { list-style-position: inside; }
 /* 1.171.0 (o dono: "organizar isso aqui, olha a zona"; "gostei, pode seguir assim no uso da ia para todos os apps"): cada
    parte do Uso da IA com o título dela e o seu vão, o custo em quadros e a lista do mês em linhas, como no CorrerIA */
 .uso-sec { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; font-weight: 600; color: var(--text); }
-.uso-tipos { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .uso-tile.din .v { font-size: 20px; white-space: nowrap; }
 .uso-custo { list-style: none; margin: -2px 0 0; padding: 0; }
+/* 1.184.0: o Agrupar por do custo, num cartão como o alto das listas */
+.alto-lista.uso-agrupar { margin: 12px 0 10px; padding: 4px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.alto-lista.uso-agrupar > .agrupar { margin: 0; }
+.alto-lista.uso-agrupar > .agrupar:not(.fechado) { padding-bottom: 12px; }
 .uso-custo li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
 .uso-custo li b { min-width: 0; color: var(--text); font-weight: 600; }
 .uso-custo li .v { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 .uso-custo li .t { grid-column: 1 / -1; font-size: 13px; }
 #uso-ia .uso-nota { margin: 10px 0 0; line-height: 1.45; }
 #uso-ia .uso-nota + .uso-nota { margin-top: 4px; }
-.uso-tipos li { padding: 3px 9px; border: 1px solid var(--line); border-radius: 7px; font-size: 13px; color: var(--muted); }
-.uso-tipos b { color: var(--text); font-weight: 600; }
 .uso-ult { margin: 10px 0 6px; }
-.uso-ult summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--accent-text); font-weight: 600; cursor: pointer; list-style: none; }
-.uso-ult summary::-webkit-details-marker { display: none; }
-.uso-ult summary > .ic-s:first-child { transition: transform .15s; }
-.uso-ult[open] summary > .ic-s:first-child { transform: rotate(90deg); }
+:is(.uso-ult, .uso-onde) summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--accent-text); font-weight: 600; cursor: pointer; list-style: none; }
+:is(.uso-ult, .uso-onde) summary::-webkit-details-marker { display: none; }
+:is(.uso-ult, .uso-onde) summary > .ic-s:first-child { transition: transform .15s; }
+:is(.uso-ult, .uso-onde)[open] summary > .ic-s:first-child { transform: rotate(90deg); }
 .uso-ult ul { list-style: none; margin: 4px 0 0; padding: 0; }
 .uso-ult li { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
 .uso-ult li b { color: var(--text); font-weight: 600; }
@@ -1231,7 +1232,7 @@ details summary { list-style-position: inside; }
 .uso-ult li .t { flex-basis: 100%; font-size: 13px; }
 .uso-ult li .uso-motivo { flex-basis: 100%; font-size: 13px; line-height: 1.35; color: var(--danger); overflow-wrap: anywhere; }
 .card .nota a { color: var(--accent-text); }
-@media (prefers-reduced-motion: reduce) { .uso-bar i, .uso-ult summary .ic-s { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .uso-bar i, :is(.uso-ult, .uso-onde) summary .ic-s { transition: none; } }
 
 /* Investimento cadastrado: Aplicar mais (aporte que soma ao valor de hoje) */
 .inv-aplicar { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin: 0 0 20px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
@@ -2601,3 +2602,6 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .g-cota-nome b { font-size: 15px; color: var(--text); }
 .g-cota-nome small { font-size: 13px; color: var(--muted); }
 .g-cota-item .api-cota { margin-top: 2px; }
+/* 1.152.0 (CorrerIA), 1.184.0 (GerencIA), 1.206.0 (InventarIA): a dobra Onde ver o consumo e o saldo, com o título como o dos Últimos pedidos */
+.uso-onde { margin: 10px 0 0; }
+.uso-onde .uso-nota:first-of-type { margin-top: 4px; }

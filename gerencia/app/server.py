@@ -52,7 +52,7 @@ import cambio  # noqa: E402
 import energia  # noqa: E402
 import central_ia  # noqa: E402
 
-VERSAO = "1.183.0"
+VERSAO = "1.184.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -2313,6 +2313,13 @@ def e_cota(msg):
     return "429" in t or "quota" in t or "resource_exhausted" in t or "rate limit" in t
 
 
+
+def ia_do_pedido(entidade):
+    """1.184.0: de qual IA foi o pedido (o Agrupar por IA do custo), pelo nome da entidade: claude, gemini ou vazio."""
+    e = str(entidade or "").lower()
+    return "claude" if ("claude" in e or "anthropic" in e) else "gemini" if ("gemini" in e or "google" in e) else ""
+
+
 def registrar_uso(tipo, entidade, chars_in, chars_out, imagens, segundos, resultado, erro="", uso=None):
     """uso (1.169.0, o Claude e o Gemini pelo CorrerIA): {entrada, saida, custo_usd, precos_de?}, os tokens de verdade e o
     custo estimado lá (1.173.0: com o mês da tabela de preços do CorrerIA, guardado no dia); sem ele, os tokens são
@@ -2339,6 +2346,12 @@ def registrar_uso(tipo, entidade, chars_in, chars_out, imagens, segundos, result
             # Uso da IA (como a do CorrerIA)
             ct = dd.setdefault("custo_tipos", {}).setdefault(tipo, {"usd": 0, "tokens": 0})
             ct["usd"], ct["tokens"] = round(ct["usd"] + custo, 6), ct["tokens"] + tokens
+            # 1.184.0 (o dono, com o print do Custo pelo CorrerIA: "as opções de agrupar que ficaram excelentes no correria também precisam estar aqui, porque aqui também temos uso de IA específicos no app, claro que aqui onde for por App não precisa"): quantos pedidos e de qual IA (o Agrupar por do custo)
+            ct["chamadas"] = int(ct.get("chamadas") or 0) + 1
+            ia = ia_do_pedido(entidade)
+            if ia:
+                x = ct.setdefault("ias", {}).setdefault(ia, {"usd": 0, "tokens": 0, "chamadas": 0})
+                x["usd"], x["tokens"], x["chamadas"] = round(x["usd"] + custo, 6), x["tokens"] + tokens, x["chamadas"] + 1
         if uso and uso.get("precos_de"):  # 1.173.0 (o dono: «Pode colocar o mês»): o mês da tabela de preços do CorrerIA
             dd["precos_de"] = uso["precos_de"]
         nome = entidade or "padrão do Home Assistant"
@@ -2387,8 +2400,15 @@ def resumo_uso():
     custo_tipos = {}
     for k in mes:
         for t, c in ((dias.get(k) or {}).get("custo_tipos") or {}).items():
-            y = custo_tipos.setdefault(t, {"usd": 0, "tokens": 0})
+            y = custo_tipos.setdefault(t, {"usd": 0, "tokens": 0, "chamadas": 0, "ias": {}})
             y["usd"], y["tokens"] = round(y["usd"] + float(c.get("usd") or 0), 6), y["tokens"] + int(c.get("tokens") or 0)
+            y["chamadas"] += int(c.get("chamadas") or 0)  # 1.184.0: e os pedidos e as IAs, para o Agrupar por
+            for ia, x in (c.get("ias") or {}).items():
+                if isinstance(x, dict):
+                    z = y["ias"].setdefault(ia, {"usd": 0, "tokens": 0, "chamadas": 0})
+                    z["usd"] = round(z["usd"] + float(x.get("usd") or 0), 6)
+                    z["tokens"] += int(x.get("tokens") or 0)
+                    z["chamadas"] += int(x.get("chamadas") or 0)
     # 1.173.0 (o dono: «Pode colocar o mês»): o mês da tabela de preços do último dia deste mês que trouxe um, para a nota
     # do custo
     pd = [dias[k]["precos_de"] for k in sorted(mes) if isinstance(dias.get(k), dict) and isinstance(dias[k].get("precos_de"), str)]
@@ -3324,7 +3344,7 @@ def energia_buscar_preco(onde):
         dados = {"preco_kwh": 0.98, "sem_impostos": 0.76, "distribuidora": "Distribuidora Exemplo", "bandeira": "verde",
                  "como": "0,76 com os impostos de exemplo", "fonte": "https://exemplo.invalid/tarifas"}
     else:
-        payload = {"task_name": "GerencIA: preço do kWh", "instructions": PEDIDO_TARIFA.format(onde=onde)}
+        payload = {"task_name": "GerencIA: Preço da energia (kWh)", "instructions": PEDIDO_TARIFA.format(onde=onde)}
         pesq = ia_pesquisar(d, payload)  # 1.173.0: pelo CorrerIA, com o pesquisar
         try:
             dados = extrair_json(((ia_chamar("energia", payload, 0, pesquisar=pesq) or {}).get("service_response") or {}).get("data"))
@@ -4240,11 +4260,11 @@ def chat_enviar(corpo, usuario=None):
     elif arquivos:
         instr = chat.instrucoes(d, historico, corpo.get("tela"), corpo.get("aba"), usuario, anexos=len(arquivos), bens=bens_estado(d), extras=chat_extras(d))
         try:
-            bruto = ia_tarefa(d, "chat", "GerencIA: conversa", instr, arquivos, timeout=180)
+            bruto = ia_tarefa(d, "chat", "GerencIA: Conversa", instr, arquivos, timeout=180)
         except ErroHA as e:
             raise ValueError(str(e))
     else:
-        payload = {"task_name": "GerencIA: conversa",
+        payload = {"task_name": "GerencIA: Conversa",
                    "instructions": chat.instrucoes(d, historico, corpo.get("tela"), corpo.get("aba"), usuario, bens=bens_estado(d), extras=chat_extras(d))}
         ent = ia_ent(d)
         if ent:
@@ -4370,7 +4390,7 @@ def conferir_fonte(serv, d):
             dados = DICAS_SIMULADAS.get(serv["id"], {"planos": []})
             registrar_uso("precos", "ai_task.simulada", len(trechos), 400, 0, 0.6, "ok")
         else:
-            dados = ia_gerar(d, f"GerencIA: preços de {serv['curto']}", assinaturas.prompt(serv, trechos))
+            dados = ia_gerar(d, "GerencIA: Conferir preço de assinatura", assinaturas.prompt(serv, trechos))
         planos, recusados = assinaturas.limpar_planos(extrair_json(dados), texto)
     except (ErroHA, ValueError) as e:
         log("Dicas: IA em", serv["id"], e)
@@ -4749,7 +4769,7 @@ def ler_pagina_ofertas(url, d):
             dados = oportunidades.simuladas(texto)
             registrar_uso("ofertas", "ai_task.simulada", len(trechos), 400, 0, 0.5, "ok")
         else:
-            payload = {"task_name": f"GerencIA: ofertas de {oportunidades.dominio(url)}", "instructions": oportunidades.prompt_ofertas(url, trechos)}
+            payload = {"task_name": "GerencIA: Ler ofertas de investimento de um site", "instructions": oportunidades.prompt_ofertas(url, trechos)}
             if ia_ent(d):
                 payload["entity_id"] = ia_ent(d)
             dados = ((ia_chamar("ofertas", payload, 0) or {}).get("service_response") or {}).get("data")
@@ -4785,7 +4805,7 @@ def buscar_ofertas(d, bancos, velho=None):
                 dados = '{"erro": "sem_busca"}'
             registrar_uso("ofertas", "ai_task.simulada", 600, 400, 0, 0.5, "ok")
         else:
-            payload = {"task_name": "GerencIA: ofertas na internet", "instructions": oportunidades.prompt_busca(bancos)}
+            payload = {"task_name": "GerencIA: Pesquisar ofertas de investimento na internet", "instructions": oportunidades.prompt_busca(bancos)}
             pesq = ia_pesquisar(d, payload)  # 1.173.0: pelo CorrerIA, com o pesquisar
             dados = ((ia_chamar("ofertas", payload, 0, pesquisar=pesq) or {}).get("service_response") or {}).get("data")
         parsed = extrair_json(dados) if dados is not None else None
@@ -5127,7 +5147,7 @@ def ler_pagina_promo(serv, d, velho=None):
             dados = promocoes.simulados(texto)
             registrar_uso("promocoes", "ai_task.simulada", len(trechos), 300, 0, 0.5, "ok")
         else:
-            payload = {"task_name": f"GerencIA: promoções de {serv['nome']}", "instructions": promocoes.prompt(serv, trechos)}
+            payload = {"task_name": "GerencIA: Ler promoções de assinatura de um site", "instructions": promocoes.prompt(serv, trechos)}
             if ia_ent(d):
                 payload["entity_id"] = ia_ent(d)
             dados = ((ia_chamar("promocoes", payload, 0) or {}).get("service_response") or {}).get("data")
@@ -5157,7 +5177,7 @@ def promo_busca(serv, d, base, velho, motivo):
                 dados = '{"erro": "sem_busca"}'
             registrar_uso("promocoes", "ai_task.simulada", 400, 300, 0, 0.5, "ok")
         else:
-            payload = {"task_name": f"GerencIA: busca de {serv['nome']}", "instructions": promocoes.prompt_busca(serv)}
+            payload = {"task_name": "GerencIA: Pesquisar promoções de assinatura na internet", "instructions": promocoes.prompt_busca(serv)}
             pesq = ia_pesquisar(d, payload)  # 1.76.0: a busca na web vai pela IA Para pesquisar na internet (1.173.0: e o CorrerIA)
             dados = ((ia_chamar("promocoes", payload, 0, pesquisar=pesq) or {}).get("service_response") or {}).get("data")
         parsed = extrair_json(dados) if dados is not None else None
@@ -5196,7 +5216,7 @@ def promo_parceiros(dentro, d, lidas, velho=None):
                 dados = '{"erro": "sem_busca"}'
             registrar_uso("promocoes", "ai_task.simulada", 600, 400, 0, 0.5, "ok")
         else:
-            payload = {"task_name": "GerencIA: promoções de parceiros", "instructions": promocoes.prompt_parceiros(dentro)}
+            payload = {"task_name": "GerencIA: Pesquisar promoções de parceiros na internet", "instructions": promocoes.prompt_parceiros(dentro)}
             pesq = ia_pesquisar(d, payload)  # 1.173.0: pelo CorrerIA, com o pesquisar
             dados = ((ia_chamar("promocoes", payload, 0, pesquisar=pesq) or {}).get("service_response") or {}).get("data")
         parsed = extrair_json(dados) if dados is not None else None

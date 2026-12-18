@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.183.0';
+const VERSAO = '1.184.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -8564,7 +8564,7 @@ function provedoresIA(u) {
   const todas = emUso.every(id => IA_CENTRAL[id]) ? emUso : [...emUso, ...((u && u.recent) || []).map(c => c.entity)];
   const central = todas.some(id => IA_CENTRAL[id]) ? '<p class="nota uso-nota">Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.</p>' : '';
   const ids = todas.filter(id => !IA_CENTRAL[id]);
-  if (!ids.length) return central;
+  if (!ids.length) return ondeVer(central);
   const de = id => { const e = ents.find(x => x.id === id); return e ? `${e.id} ${e.nome}` : (id || ''); };
   const acha = t => PROVEDORES_IA.filter(([re]) => re.test(String(t).toLowerCase()));
   let achados = acha(ids.map(de).join(' '));
@@ -8572,21 +8572,57 @@ function provedoresIA(u) {
     const todos = new Set(ents.flatMap(e => acha(`${e.id} ${e.nome}`)));
     if (todos.size === 1) achados = [...todos];
   }
-  return central + achados.map(([, nota]) => `<p class="nota uso-nota">${nota()}</p>`).join('');
+  return ondeVer(central + achados.map(([, nota]) => `<p class="nota uso-nota">${nota()}</p>`).join(''));
 }
+// 1.184.0 (o dono: "coloca isso dentro de uma sessão de informação retrátil para não aparecer sempre sem necessidade"): as notas de onde ver o consumo numa dobra, fechada de início
+const ondeVer = notas => (notas ? `<details class="uso-onde"${S.usoOndeAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('info', 'ic-s')}Onde ver o consumo e o saldo</summary>${notas}</details>` : '');
 // 1.171.0 (o dono: "organizar isso aqui, olha a zona"): o custo dos pedidos pelo CorrerIA em três quadros, como os de cima,
 // e a lista do mês por tipo, como o custoUso do CorrerIA; sem custo, nada
 const usdCurto = n => n > 0 && n < 0.01 ? 'menos de US$ 0,01' : 'US$ ' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
 // 1.183.0 (o dono: "A lista é deste mês. O CorrerIA estima o custo… pode tirar isso de todos os apps"; "tem que aparecer
 // App: XXX"): sem a nota embaixo, e cada linha com o nome do app, como no CorrerIA
+// 1.184.0 (o dono, com o print do Custo pelo CorrerIA: "as opções de agrupar que ficaram excelentes no correria também precisam estar aqui, porque aqui também temos uso de IA específicos no app, claro que aqui onde for por App não precisa"): as linhas do mês, uma por tipo e IA (os pedidos de antes, sem a IA, ficam como «IA não anotada»), e o
+// Agrupar por do CorrerIA sem o App (já é o próprio app): Tipo e IA, Tipo ou IA
+const USO_IA_NOME = { claude: 'Claude', gemini: 'Gemini' };
+function linhasCustoUso(tipos, nomeTipo, por) {
+  const g = {};
+  const somar = (k, ia, usd, tokens, chamadas) => {
+    const nome = por === 'ia' ? (USO_IA_NOME[ia] ? `${USO_IA_NOME[ia]} pelo CorrerIA` : 'IA não anotada')
+      : por === 'tipo' || !ia ? nomeTipo(k) : `${nomeTipo(k)} (${USO_IA_NOME[ia] || ia})`;
+    const x = g[nome] || (g[nome] = { nome, usd: 0, tokens: 0, chamadas: 0 });
+    x.usd += usd; x.tokens += tokens; x.chamadas += chamadas;
+  };
+  for (const [k, t] of tipos) {
+    let u = +t.usd || 0, tk = +t.tokens || 0, ch = +t.chamadas || 0;
+    for (const [ia, x] of Object.entries(t.ias || {})) {
+      somar(k, ia, +x.usd || 0, +x.tokens || 0, +x.chamadas || 0);
+      u -= +x.usd || 0; tk -= +x.tokens || 0; ch -= +x.chamadas || 0;
+    }
+    if (u > 0.0000005 || tk > 0) somar(k, '', Math.max(0, u), Math.max(0, tk), Math.max(0, ch));
+  }
+  return Object.values(g).sort((a, b) => b.usd - a.usd);
+}
+const USO_AGRUPAR = [['linha', 'Tipo e IA', 'list-checks'], ['tipo', 'Tipo', 'layers'], ['ia', 'IA', 'ia']];
+const pedidosUso = n => (n > 0 ? ` · ${n} ${n === 1 ? 'pedido' : 'pedidos'}` : '');
+// 1.184.0: o Agrupar por do custo fica no mesmo lugar da tela ao trocar (o dono, no CorrerIA: "quando clico no agrupar por
+// ele fica mudando o scroll da tela e sobe pra cima")
+function semPularUso(fazer) {
+  const el = () => document.querySelector('#uso-ia .uso-agrupar'), a = el(), y0 = a ? a.getBoundingClientRect().top : null;
+  fazer();
+  const b = el();
+  if (y0 != null && b) { const d = Math.round(b.getBoundingClientRect().top - y0); if (Math.abs(d) >= 2) window.scrollBy(0, d); }
+}
 function custoUso(u) {
   const v = [u.today, u.week, u.month].map(t => (t && t.custo_usd) || 0);
   if (!v.some(n => n > 0)) return '';
   const quadro = (k, n) => `<div class="uso-tile din"><span class="uk">${k}</span>${n > 0 && n < 0.01 ? '<span class="v">US$ 0</span><span class="s">menos de 1 centavo</span>' : `<span class="v">${usdCurto(n)}</span>`}</div>`;
-  const tipos = Object.entries((u.month && u.month.custo_tipos) || {}).sort((a, b) => b[1].usd - a[1].usd);
+  const tipos = Object.entries((u.month && u.month.custo_tipos) || {});
+  const guardado = store.get('agrupar', {}).uso, por = USO_AGRUPAR.some(([k]) => k === guardado) ? guardado : 'linha';
+  const linhas = linhasCustoUso(tipos, k => `GerencIA: ${USO_TIPO[k] || k}`, por);
   return `<div class="uso-sec">${ic('wallet', 'ic-s')}Custo pelo CorrerIA</div>
     <div class="uso-tiles">${quadro('Hoje', v[0])}${quadro('7 dias', v[1])}${quadro('Este mês', v[2])}</div>
-    ${tipos.length ? `<ul class="uso-custo" aria-label="Custo neste mês">${tipos.map(([k, t]) => `<li><b>GerencIA: ${esc(USO_TIPO[k] || k)}</b><span class="v">${usdCurto(t.usd)}</span><span class="t">${milTokens(t.tokens)} tokens</span></li>`).join('')}</ul>` : ''}`;
+    ${tipos.length ? `<div class="alto-lista uso-agrupar">${agruparHtml('uso', USO_AGRUPAR, por, k => `data-a="uso-por" data-v="${k}"`)}</div>` : ''}
+    ${linhas.length ? `<ul class="uso-custo" aria-label="Custo neste mês">${linhas.map(x => `<li><b>${esc(x.nome)}</b><span class="v">${usdCurto(x.usd)}</span><span class="t">${milTokens(x.tokens)} tokens${pedidosUso(x.chamadas)}</span></li>`).join('')}</ul>` : ''}`;
 }
 function cardUsoIA() {
   const u = S.uso;
@@ -8607,7 +8643,6 @@ function cardUsoIA() {
       return `<button class="uso-bar" data-a="uso-dia" data-v="${esc(x.day)}" aria-pressed="${x.day === S.usoSel}" aria-label="${esc(lab)}" title="${esc(lab)}"><i style="height:${h}%"></i></button>`;
     }).join('');
     const sel = u.days.find(x => x.day === S.usoSel);
-    const tipos = Object.entries(u.week.kinds || {}).sort((a, b) => b[1] - a[1]);
     const recentes = (u.recent || []).map(c => {
       const res = USO_RES[c.result] ?? c.result;
       return `<li><b>${esc(USO_TIPO[c.kind] || c.kind)}</b><span>${esc(nomeIA(c.entity))}</span>${res ? `<span class="r-erro">${esc(res)}</span>` : ''}
@@ -8617,7 +8652,7 @@ function cardUsoIA() {
       <div class="uso-chart" role="group" aria-label="Pedidos à IA nos últimos 7 dias">${barras}</div>
       <div class="uso-dias" aria-hidden="true">${u.days.map(x => `<span>${x.day === hojeK ? 'hoje' : diaSem(x.day)}</span>`).join('')}</div>
       <p class="uso-cap" aria-live="polite">${diaLongo(sel.day)}: <b>${plural(sel.calls || 0, 'pedido', 'pedidos')}</b>${sel.errors ? `, ${sel.errors} com erro` : ''}${sel.quota ? `, ${sel.quota} ${sel.quota > 1 ? 'recusados' : 'recusado'} pelo limite` : ''}.</p>
-      ${tipos.length ? `<div class="uso-sec">${ic('layers', 'ic-s')}Em 7 dias</div><ul class="uso-tipos" aria-label="Nos últimos 7 dias">${tipos.map(([k, n]) => `<li>${esc(USO_TIPO[k] || k)} <b>${n}</b></li>`).join('')}</ul>` : ''}
+      ${/* 1.184.0: sem o Em 7 dias (o dono: "agora que tem o agrupar que mostra token e número de pedidos, isso aqui me pareceu desnecessário… tirar fora esse em 7 dias de todos os apps") */ ''}
       ${custoUso(u)}
       ${provedoresIA(u)}
       <details class="uso-ult"${S.usoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos pedidos${(u.recent || []).length ? ` (${u.recent.length})` : ''}</summary><ul>${recentes || '<li>Nenhum pedido.</li>'}</ul></details>`;
@@ -9970,7 +10005,8 @@ document.addEventListener('click', ev => {
     case 'cx-agrupar': store.set('agrupar', { ...store.get('agrupar', {}), caixa: v }); render(); break;
     case 'inv-agrupar': store.set('agrupar', { ...store.get('agrupar', {}), invest: v }); render(); break;
     case 'inv-grupo': { const f = new Set(store.get('inv-grupos', [])); f.has(v) ? f.delete(v) : f.add(v); store.set('inv-grupos', [...f]); render(); break; }
-    case 'agrupar-dobra': { const f = store.get('agrupar-fechado', {}); f[v] = !f[v]; store.set('agrupar-fechado', f); render(); break; }
+    case 'uso-por': { const g = store.get('agrupar', {}); g.uso = v; store.set('agrupar', g); semPularUso(render); break; }  // 1.184.0
+    case 'agrupar-dobra': { if (v === 'uso') { const f = store.get('agrupar-fechado', {}); f.uso = !f.uso; store.set('agrupar-fechado', f); semPularUso(render); break; } const f = store.get('agrupar-fechado', {}); f[v] = !f[v]; store.set('agrupar-fechado', f); render(); break; }
     case 'filtros-dobra': { const f = store.get('filtros-fechado', {}); f[v] = !f[v]; store.set('filtros-fechado', f); render(); break; }
     case 'cx-grupo': { const f = new Set(store.get('cx-grupos', [])); f.has(v) ? f.delete(v) : f.add(v); store.set('cx-grupos', [...f]); render(); break; }
     case 'cx-periodo': if (v === 'outro') abrirPeriodo(); else { S.ui.cxPeriodo = v; salvarUI(); render(); } break;
@@ -11089,7 +11125,11 @@ document.addEventListener('dobrartudo-todas', (e) => { S.cfgTodas = !!e.detail.l
 if (window.semCorte) window.semCorte.observar(document, { botoes: '.seg > button, .btn, .chip' });
 if (window.abaNova) window.abaNova.ligar(document); // 1.113.0: a tela numa aba nova pelo botão do meio do mouse
 // 1.171.0: os Últimos pedidos abertos continuam abertos quando a tela se desenha de novo (como o S.usoAberto do CorrerIA)
-document.addEventListener('toggle', ev => { if (ev.target.classList && ev.target.classList.contains('uso-ult')) S.usoAberto = ev.target.open; }, true);
+document.addEventListener('toggle', ev => {
+  if (!ev.target.classList) return;
+  if (ev.target.classList.contains('uso-onde')) S.usoOndeAberto = ev.target.open;  // 1.184.0
+  else if (ev.target.classList.contains('uso-ult')) S.usoAberto = ev.target.open;
+}, true);
 if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#folhas .folha, .sair-caixa', grupos: '.chips, .seg, .imp-tiles, .escolhas, .cores, [role=radiogroup], [role=group]', adicionar: JANELA ? '' : '#nav [data-a="novo"]' });  // 1.121.0: na janela do CorrerIA, sem o F2
 // 1.171.0 (o dono: "se eu aperto f3 ele abre o conversa, mas quando aperto f3 de novo ele não fecha a conversa, ajustar,
 // para todos os apps"): o teclas.js (igual em todos os apps) abre pelo Conversar e, com uma janela aberta, deixa a tecla

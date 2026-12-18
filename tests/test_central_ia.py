@@ -376,7 +376,7 @@ class TestNoServidor(ComCorreria):
         self.cr.responder = lambda c: (200, {"data": {"preco_kwh": 0.98, "fonte": "https://exemplo.invalid/t"}, "uso": USO}, {})
         with mock.patch.object(S, "_energia_gravar", lambda c: None):
             S.energia_buscar_preco("Campinas, SP")
-        self.assertEqual((self.cr.pedidos[-1][2]["task_name"], self.cr.pedidos[-1][2].get("pesquisar")), ("GerencIA: preço do kWh", True))
+        self.assertEqual((self.cr.pedidos[-1][2]["task_name"], self.cr.pedidos[-1][2].get("pesquisar")), ("GerencIA: Preço da energia (kWh)", True))
         self.assertEqual(self.pedidos_ha(), [], "nada pelo Home Assistant")
         # a de conversar e sem ler fotos: sem o pesquisar
         self.cr.responder = lambda c: (200, {"data": {"resposta": "ok"}, "uso": USO}, {})
@@ -501,11 +501,15 @@ class TestNoServidor(ComCorreria):
             with mock.patch.object(S, "USO_ARQ", arq), mock.patch.object(S, "publicar_uso_sensor", lambda: None):
                 self.assertEqual(S.resumo_uso()["month"]["custo_tipos"], {}, "vazio")
                 S.registrar_uso("ler", "correria.claude", 0, 0, 0, 1.0, "ok", uso={"entrada": 100, "saida": 20, "custo_usd": 0.01})
-                self.assertEqual(S.resumo_uso()["month"]["custo_tipos"], {"ler": {"usd": 0.01, "tokens": 120}}, "um")
+                self.assertEqual(S.resumo_uso()["month"]["custo_tipos"], {"ler": {"usd": 0.01, "tokens": 120, "chamadas": 1, "ias": {"claude": {"usd": 0.01, "tokens": 120, "chamadas": 1}}}}, "um")
                 S.registrar_uso("ler", "correria.claude", 0, 0, 0, 1.0, "ok", uso={"entrada": 50, "saida": 30, "custo_usd": 0.02})
                 S.registrar_uso("chat", "correria.gemini", 0, 0, 0, 1.0, "ok", uso={"entrada": 10, "saida": 5, "custo_usd": 0.001})
                 S.registrar_uso("chat", "ai_task.x", 400, 40, 0, 1.0, "ok")
-                self.assertEqual(S.resumo_uso()["month"]["custo_tipos"], {"ler": {"usd": 0.03, "tokens": 200}, "chat": {"usd": 0.001, "tokens": 15}}, "vários")
+                # 1.184.0: com quantos pedidos e de qual IA (o Agrupar por do custo)
+                self.assertEqual(S.resumo_uso()["month"]["custo_tipos"], {
+                    "ler": {"usd": 0.03, "tokens": 200, "chamadas": 2, "ias": {"claude": {"usd": 0.03, "tokens": 200, "chamadas": 2}}},
+                    "chat": {"usd": 0.001, "tokens": 15, "chamadas": 1, "ias": {"gemini": {"usd": 0.001, "tokens": 15, "chamadas": 1}}}}, "vários")
+                self.assertEqual([S.ia_do_pedido(x) for x in ("correria.claude", "ai_task.google_ai_task", "", None, "ai_task.openai")], ["claude", "gemini", "", "", ""])
 
     def test_uso_da_ia_com_os_tokens_e_o_custo(self):
         self.ajustar(correria=True, ia_entidade="correria.claude")
