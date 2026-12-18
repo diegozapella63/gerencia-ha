@@ -853,7 +853,7 @@ details summary { list-style-position: inside; }
 .aviso-det .av-lista li:first-child { border-top: 0; padding-top: 9px; }
 .aviso-det > summary svg.ic-s { width: 18px; height: 18px; flex: none; }
 .aviso-det .av-corpo { padding: 0 13px 12px; border-top: 1px solid color-mix(in srgb, var(--terc) 18%, transparent); }
-.aviso-det .av-corpo .ben-sub { margin: 10px 0 0; }
+.aviso-det .av-corpo .ben-sub { margin: 10px 0 0; padding-left: 0; }  /* na faixa, sem o recuo (a faixa já é a moldura) */
 .pref.grande input { font-size: 28px; padding: 10px 8px; }
 .mini-form { margin-top: 12px; padding: 14px; border: 1px dashed var(--line-2); border-radius: 14px; }
 .conta-ed { border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
@@ -1780,6 +1780,7 @@ input[readonly] { opacity: .8; }
   .ben-box .ben-row { flex-wrap: wrap; row-gap: 6px; }
   .ben-box .ben-t { flex-basis: 100%; }
   .ben-box .ben-v { margin-left: auto; }
+  .ben-box .achado-row > :last-child { margin-left: auto; }  /* 1.181.0: o Descartar do Para conferir à direita */
 }
 .ben-grupo-cab b { font: 600 16px/1.2 var(--font-d); color: var(--text); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ben-acabou { font: 600 12px/1 var(--font); font-style: normal; color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); border-radius: 999px; padding: 4px 8px; }

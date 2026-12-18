@@ -38,7 +38,8 @@ window.ordem = (m, origem) => document.getElementById('q').contentWindow.postMes
 </script></body></html>"""
 
 TITULOS = {"despesa": "Nova despesa", "receita": "Novo recebimento", "aporte": "Novo aporte", "investimento": "Novo investimento",
-           "fixo": "Nova despesa", "banco": "Novo banco", "beneficio": "Novo benefício", "oportunidade": "Nova oportunidade"}
+           "fixo": "Nova despesa", "banco": "Novo banco", "beneficio": "Novo benefício", "oportunidade": "Nova oportunidade",
+           "categoria": "Nova categoria"}  # 1.181.0
 
 
 @unittest.skipUnless(sync_playwright, "precisa do playwright")

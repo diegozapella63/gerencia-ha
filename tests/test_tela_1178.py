@@ -36,7 +36,8 @@ class TestTodosNaLarguraToda(TelaBen):
                 self.assertAlmostEqual(b[1][1], d, delta=1, msg=f"{w} {c}: o Os que faltam na borda direita")
                 self.assertAlmostEqual(b[0][4], b[1][4], delta=1, msg=f"{w} {c}: do mesmo tamanho")
                 self.assertEqual(b[0][2], b[1][2], f"{w} {c}: lado a lado")
-                self.assertAlmostEqual(self.pg.evaluate(CAIXA, f"{c} .ben-lote > .ajuda")[0][4], d - e, delta=1, msg="como o texto de cima")
+                # 1.181.0 (o dono: "pode tirar essa info de todos os pontos"): sem o texto de cima
+                self.assertEqual(self.pg.locator(f"{c} .ben-lote > .ajuda").count(), 0, (w, c))
                 # os dois de contorno, na cor normal (o PADROES.md, «Todos ou os que faltam»)
                 self.assertEqual(self.js(f"[...document.querySelectorAll('{c} .ben-lote > .btns-2 .btn')].map(b => [getComputedStyle(b).backgroundColor, getComputedStyle(b).color]).map(String).filter((v, i, a) => a.indexOf(v) === i).length"), 1)
 
