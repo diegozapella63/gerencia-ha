@@ -7605,14 +7605,12 @@ function loteComecar(corpo) {
 function blocoLote(grupo) {
   if (!iaOn() || !origensLote(grupo).length) return '';
   const l = (S.loteBen || {}).lote, anda = !!(l && l.andando), aqui = anda && (l.grupo === grupo || l.grupo === 'todos');
-  const ajuda = { cartoes: 'A IA procura o que cada cartão dá, um por um.', metas: 'A IA procura o que cada conta e cada fixo pede para você ganhar mais, um por um.' }[grupo]
-    || 'A IA procura o que cada fixo e cada conta sem cartão dá, um por um.';
   const job = aqui ? `<div class="ben-lote-job" aria-live="polite"><p><span class="giro mini"></span><span>${esc(l.atual ? `Procurando ${l.atual}…` : 'Começando…')} ${l.feitos} de ${l.total}</span></p>
       <span class="ben-barra" role="progressbar" aria-label="Andamento" aria-valuemin="0" aria-valuemax="${l.total}" aria-valuenow="${l.feitos}"><i style="width:${(l.total ? l.feitos / l.total * 100 : 0).toFixed(1)}%"></i></span>
       <button class="btn out" data-a="lote-parar">${ic('x')}Parar</button></div>` : '';
+  // 1.181.0 (o dono, com o print da frase: "pode tirar essa info de todos os pontos"): sem a ajuda do «A IA procura… um por um»
+  // e o link do Procurar sozinho (fica em Mais › Opções)
   return `${achadosHtml(grupo)}<div class="ben-lote" data-grupo="${grupo}"><div class="lbl">${ic('ia', 'ic-s')}Vários de uma vez</div>
-    <p class="ajuda">${ajuda} O que ela achar fica aqui para conferir.
-      <button class="link-in" data-a="tab" data-v="mais" data-ancora="op-ben">${S.d.ajustes.ben_auto === true ? `Procura sozinha a cada ${BEN_DIAS.includes(S.d.ajustes.ben_dias) ? S.d.ajustes.ben_dias : 30} dias.` : 'Procurar sozinho'}</button></p>
     <div class="btns-2"><button class="btn out" data-a="lote-todos" data-v="${grupo}"${anda ? ' disabled' : ''}>${ic('list-checks')}Todos</button><button class="btn out" data-a="lote-faltam" data-v="${grupo}"${anda ? ' disabled' : ''}>${ic('ia')}Os que faltam</button></div>
     ${job}</div>`;
 }
@@ -7628,8 +7626,12 @@ function achadosHtml(grupo) {
     return `<div class="ben-row achado-row"><button class="ben-t" data-a="achado-ver" data-v="${esc(o)}"><b>${esc(nomeOrigem(o) || r.nome || 'Sem nome')}</b><span>${esc('Achou ' + (sub || 'nada'))}</span></button>
       ${botaoRedondo('achado-tirar', 'x', 'Descartar', `data-v="${esc(o)}"`)}</div>`;
   }).join('');
-  return `<div class="lbl ben-achados-l">${ic('check', 'ic-s')}Para conferir (${ks.length})</div>${caixaBen(linhas)}`;
+  // 1.181.0 (o dono, com o print: "deixar essa opção retraivel, conforme os padrões dos apps"): a faixa de alerta retrátil
+  // (PADROES.md), aberta de início (o que a IA achou fica à vista), com a contagem na pílula; o aparelho lembra
+  return `<details class="aviso-det ben-achados"${store.get('achados-aberto', true) ? ' open' : ''}><summary>${ic('alert', 'ic-s')}<span class="av-t">Para conferir</span><span class="av-n">${ks.length}</span><svg class="av-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+    <div class="av-corpo">${caixaBen(linhas)}</div></details>`;
 }
+document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('details.ben-achados')) store.set('achados-aberto', e.target.open); }, true);
 function conferirAchado(o) {
   const r = ((S.loteBen || {}).achados || {})[o];
   if (!r) return;
@@ -11001,6 +11003,7 @@ const NOVOS = {
   banco: [() => abrirBanco(null), ['bancos']],
   beneficio: [() => abrirBeneficio(null), ['beneficios']],
   oportunidade: [() => abrirMeta(null), ['metas']],
+  categoria: [() => abrirCategoria(null, 'despesa'), ['categorias']],  // 1.181.0
   horas: [() => abrirHoras(null), ['horas']],  // 1.150.0: só com o salário por hora pronto (o servidor também só oferece assim)
 };
 const temNovo = t => Object.prototype.hasOwnProperty.call(NOVOS, t) && (t !== 'horas' || estadoHoras().pronto);

@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.181.0
+
+- **Benefícios**: o **Para conferir**, com o que a IA achou, virou uma faixa que abre e fecha, com a contagem ao lado. O aparelho lembra se você deixou aberta ou fechada.
+- **Vários de uma vez**: saiu a frase de ajuda («A IA procura… um por um…» e o link do Procurar sozinho). O Procurar sozinho continua em Mais › Opções.
+- **Adicionar do CorrerIA**: nova opção **Categoria**.
+
 ## 1.180.3
 
 - **Padrão de faixa de alerta e alerta retrátil (`PADROES.md`)**: avisos soltos (`.aviso-fixo` e `.aviso-fixo.alerta`) atualizados para a faixa de alerta arredondada da família (âmbar suave com borda fina; vermelho suave nos alertas de erro/IA), além do componente retrátil `.aviso-det`.

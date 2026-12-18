@@ -411,7 +411,9 @@ class TestLerComIA(TelaBen):
         self.assertTrue(self.pg.is_disabled('#beneficios [data-a="lote-faltam"]'), "um lote por vez")
         self.pg.wait_for_selector("#ben-cartoes .achado-row", timeout=10000)
         self.assertEqual(self.textos("#ben-cartoes .achado-row .ben-t b"), ["Banco Azul · Beto"], "só o Beto faltava")
-        self.assertEqual(self.texto("#ben-cartoes .ben-achados-l"), "Para conferir (1)")
+        # 1.181.0 (o dono: "deixar essa opção retraivel, conforme os padrões dos apps"): a faixa retrátil, com a contagem
+        self.assertEqual((self.texto("#ben-cartoes .ben-achados .av-t"), self.texto("#ben-cartoes .ben-achados .av-n")), ("Para conferir", "1"))
+        self.assertTrue(self.js("document.querySelector('#ben-cartoes details.ben-achados').open"), "aberta de início")
         self.assertEqual(self.conta("#beneficios .achado-row"), 0, "o achado do cartão fica no cartão dele")
         self.clicar('#ben-cartoes .achado-row [data-a="achado-ver"]')
         self.assertEqual(self.folha(), "Benefícios encontrados")
@@ -423,9 +425,15 @@ class TestLerComIA(TelaBen):
         self.clicar('#ben-cartoes [data-a="lote-todos"]')
         self.pg.wait_for_selector('#ben-cartoes .achado-row [data-v="conta:k-ana"]', timeout=10000)
         self.pg.wait_for_selector('#ben-cartoes .achado-row [data-v="conta:k-beto"]', timeout=10000)
-        self.assertEqual(self.texto("#ben-cartoes .ben-achados-l"), "Para conferir (2)")
-        self.assertTrue(self.js("""(() => { const a = document.querySelector('#ben-cartoes .ben-achados-l'), l = document.querySelector('#ben-cartoes .ben-lote');
+        self.assertEqual(self.texto("#ben-cartoes .ben-achados .av-n"), "2")
+        self.assertTrue(self.js("""(() => { const a = document.querySelector('#ben-cartoes .ben-achados'), l = document.querySelector('#ben-cartoes .ben-lote');
             return !!(a.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING); })()"""), "o Para conferir acima do Vários de uma vez")
+        # fechada, o aparelho lembra
+        self.clicar("#ben-cartoes .ben-achados > summary")
+        self.pg.wait_for_function("!document.querySelector('#ben-cartoes details.ben-achados').open")
+        self.assertFalse(self.js("JSON.parse(localStorage.getItem('gerencia.achados-aberto'))"))
+        self.clicar("#ben-cartoes .ben-achados > summary")
+        self.pg.wait_for_function("document.querySelector('#ben-cartoes details.ben-achados').open")
         for _ in range(2):
             self.clicar('#ben-cartoes .achado-row [data-a="achado-tirar"]')
             self.assertEqual(self.esperar_aviso("Descartado"), "Descartado")
@@ -444,14 +452,15 @@ class TestLerComIA(TelaBen):
         self.assertEqual(self.textos("#metas .ben-lote > .btns-2 .btn"), ["Todos", "Os que faltam"])
         self.assertEqual(self.js("[...document.querySelectorAll('#metas .ben-lote > .btns-2 .btn')].map(b => b.className)"), ["btn out", "btn out"])
         self.assertEqual(self.js("document.querySelector('#metas').lastElementChild.className"), "ben-lote", "no fim do cartão")
-        self.assertIn("pede para você ganhar mais", self.texto("#metas .ben-lote .ajuda"))
+        # 1.181.0 (o dono: "pode tirar essa info de todos os pontos"): sem a ajuda do «A IA procura… um por um»
+        self.assertEqual(self.conta(".ben-lote .ajuda"), 0)
         self.clicar('#metas [data-a="lote-faltam"]')
         self.pg.wait_for_selector("#metas .ben-lote-job", timeout=5000)
         self.pg.wait_for_function("!document.querySelector('#metas .ben-lote-job')", timeout=15000)
         nomes = self.textos("#metas .achado-row .ben-t b")
         self.assertIn("Banco Azul · Ana", nomes, "a Ana tem benefício, mas não tem oportunidade")
         self.assertNotIn("Banco Azul · Beto", nomes, "o Beto já tem oportunidade")
-        self.assertEqual(self.texto("#metas .ben-achados-l"), f"Para conferir ({len(nomes)})")
+        self.assertEqual(self.texto("#metas .ben-achados .av-n"), str(len(nomes)))
         self.clicar('#metas [data-a="lote-faltam"]')
         self.assertEqual(self.esperar_aviso("Todos"), "Todos já têm oportunidades.")
         self.clicar('#metas [data-a="lote-todos"]')

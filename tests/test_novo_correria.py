@@ -15,7 +15,7 @@ S = importar_servidor()
 
 NOVOS = [("despesa", "Despesa", "receipt"), ("receita", "Recebimento", "banknote"), ("aporte", "Aporte", "piggy-bank"),
          ("investimento", "Investimento", "trending-up"), ("fixo", "Fixo", "repeat"), ("banco", "Banco", "landmark"),
-         ("beneficio", "Benefício", "gift"), ("oportunidade", "Oportunidade", "target")]
+         ("beneficio", "Benefício", "gift"), ("oportunidade", "Oportunidade", "target"), ("categoria", "Categoria", "layers")]
 TELA_ANA = "/api/hassio_ingress/AnaCasa_123-xyz"
 TELA_NOVA = "/api/hassio_ingress/BetoCasa_987-abc"
 

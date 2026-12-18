@@ -5599,7 +5599,9 @@ RE_INGRESS = re.compile(r"/api/hassio_ingress/[A-Za-z0-9_-]{8,128}")
 NOVOS = [{"tipo": "despesa", "nome": "Despesa", "ic": "receipt"}, {"tipo": "receita", "nome": "Recebimento", "ic": "banknote"},
          {"tipo": "aporte", "nome": "Aporte", "ic": "piggy-bank"}, {"tipo": "investimento", "nome": "Investimento", "ic": "trending-up"},
          {"tipo": "fixo", "nome": "Fixo", "ic": "repeat"}, {"tipo": "banco", "nome": "Banco", "ic": "landmark"},
-         {"tipo": "beneficio", "nome": "Benefício", "ic": "gift"}, {"tipo": "oportunidade", "nome": "Oportunidade", "ic": "target"}]
+         {"tipo": "beneficio", "nome": "Benefício", "ic": "gift"}, {"tipo": "oportunidade", "nome": "Oportunidade", "ic": "target"},
+         # 1.181.0 (o dono: "no correria da parte do gerencia ter a opção de adicionar categorias"): a Nova categoria (de gasto)
+         {"tipo": "categoria", "nome": "Categoria", "ic": "layers"}]
 NOVO_HORAS = {"tipo": "horas", "nome": "Horas trabalhadas", "ic": "clock"}  # 1.150.0: só com o Salário por hora ligado
 
 

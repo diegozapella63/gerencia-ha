@@ -851,6 +851,9 @@ details summary { list-style-position: inside; }
 .aviso-det .av-lista { list-style: none; margin: 0; padding: 0 13px 10px; border-top: 1px solid color-mix(in srgb, var(--terc) 18%, transparent); display: flex; flex-direction: column; }
 .aviso-det .av-lista li { padding: 7px 0; font-size: 13.5px; color: var(--text); border-top: 1px solid color-mix(in srgb, var(--terc) 14%, transparent); }
 .aviso-det .av-lista li:first-child { border-top: 0; padding-top: 9px; }
+.aviso-det > summary svg.ic-s { width: 18px; height: 18px; flex: none; }
+.aviso-det .av-corpo { padding: 0 13px 12px; border-top: 1px solid color-mix(in srgb, var(--terc) 18%, transparent); }
+.aviso-det .av-corpo .ben-sub { margin: 10px 0 0; }
 .pref.grande input { font-size: 28px; padding: 10px 8px; }
 .mini-form { margin-top: 12px; padding: 14px; border: 1px dashed var(--line-2); border-radius: 14px; }
 .conta-ed { border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
