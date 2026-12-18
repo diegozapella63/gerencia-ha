@@ -441,13 +441,18 @@ class TestEvolucao(_TelaInvest):
     def test_horizonte_outro_fora_de_1_a_50_nao_muda(self):
         self.invest(base(bancos=BANCOS, investimentos=[PRE]), ui={"sec": "evolucao", "gAnos": 5})
         self.clicar('#app [data-a="g-anos-outro"]')
-        for v in ("0", "51", "", "-3"):
+        for v in ("0", "51", "", "abc"):  # 1.186.0: campo de texto; o que não é dígito sai ao digitar
             with self.subTest(v=v):
                 self.pg.fill("#hz-anos", v)
                 self.clicar('.folha [data-a="g-anos-ok"]')
                 self.assertEqual(self.aviso(), "Escolha de 1 a 50 anos.")
                 self.assertEqual(self.folha(), "Horizonte da projeção", "a janela fica aberta")
                 self.assertEqual(self.js("T.S.ui.gAnos"), 5)
+        # 1.186.0 (o PADROES.md, «Proibido» 5): campo de texto, sem as setas do navegador; o que não é dígito sai ao digitar
+        self.assertEqual(self.js("(e => [e.type, e.inputMode])(document.querySelector('#hz-anos'))"), ["text", "numeric"])
+        self.pg.fill("#hz-anos", "")
+        self.pg.type("#hz-anos", "-3a")
+        self.assertEqual(self.pg.input_value("#hz-anos"), "3")
 
     def test_descontar_imposto_de_renda(self):
         """CDB de 10.000 a 12% por 1 ano: 1.200 de rendimento, 17,5% de IR (mais de 360 dias) = 10.990. LCI é isenta: 11.200."""

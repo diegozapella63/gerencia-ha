@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.185.0';
+const VERSAO = '1.186.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -1758,7 +1758,7 @@ function abrirHorizonte() {
   abrirFolha(() => ({
     titulo: 'Horizonte da projeção',
     corpo: `<div class="campo"><div class="lbl">Atalhos</div><div class="chips c3" style="margin:0">${pre.map(a => `<button class="chip${S.ui.gAnos === a ? ' on' : ''}" data-a="g-anos-pre" data-v="${a}">${ic('calendar', 'ic-s')}${a} anos</button>`).join('')}</div></div>
-      <div class="campo"><label class="lbl" for="hz-anos">Anos</label><input id="hz-anos" class="inp" type="number" inputmode="numeric" min="1" max="${HZ_MAX}" step="1" value="${HZ_FIXOS.includes(S.ui.gAnos) ? 20 : S.ui.gAnos}"><div class="ajuda">De 1 a ${HZ_MAX} anos.</div></div>`,
+      <div class="campo"><label class="lbl" for="hz-anos">Anos</label><input id="hz-anos" class="inp" inputmode="numeric" maxlength="3" autocomplete="off" value="${HZ_FIXOS.includes(S.ui.gAnos) ? 20 : S.ui.gAnos}"><div class="ajuda">De 1 a ${HZ_MAX} anos.</div></div>`,
     pe: `<button class="btn pri larga" data-a="g-anos-ok">${ic('trend')}Ver a projeção</button>`,
   }));
 }
@@ -2825,8 +2825,8 @@ function abrirPeriodo() {
     // 1.145.0 (o dono: "meses para trás e meses para frente no mesmo 'expandir'"): um campo Meses só, com os dois e a ajuda
     corpo: `<div class="campo"><div class="lbl">Atalhos</div><div class="chips c3" style="margin:0">${pre.map(([a, f]) => `<button class="chip${S.ui.cxPeriodo === 'outro' && a === a0 && f === f0 ? ' on' : ''}" data-a="cx-per-pre" data-v="${a},${f}">${ic('calendar', 'ic-s')}${rotPeriodo(a, f)}</button>`).join('')}</div></div>
       <div class="campo per-meses" data-junta><div class="lbl">Meses</div><div class="duo">
-        <div class="pref"><input id="per-atras" class="inp" type="number" inputmode="numeric" min="0" max="${PER_MAX}" step="1" value="${a0}" aria-label="Meses para trás"><span>para trás</span></div>
-        <div class="pref"><input id="per-frente" class="inp" type="number" inputmode="numeric" min="0" max="${PER_MAX}" step="1" value="${f0}" aria-label="Meses à frente"><span>à frente</span></div></div>
+        <div class="pref"><input id="per-atras" class="inp" inputmode="numeric" maxlength="3" autocomplete="off" value="${a0}" aria-label="Meses para trás"><span>para trás</span></div>
+        <div class="pref"><input id="per-frente" class="inp" inputmode="numeric" maxlength="3" autocomplete="off" value="${f0}" aria-label="Meses à frente"><span>à frente</span></div></div>
         <div class="ajuda">Para trás conta o mês atual. Até ${PER_MAX} de cada lado.</div></div>`,
     pe: `<button class="btn pri larga" data-a="cx-per-ok">${ic('fluxo')}Ver no fluxo</button>`,
   }));
@@ -3923,11 +3923,11 @@ function cardSalarioHora() {
   let corpo = linhaChave('hora_on', c.ligado, 'Atualizar o fixo pelas horas', 'O salário de cada mês fica com o valor das horas até ser recebido.');
   if (c.ligado) {
     const v = c.fixo;
-    const fixo = recs.length ? `<div class="campo">${tituloLinha('repeat', 'Fixo (o salário)')}<select class="inp" id="hr-fixo" data-hora="fixo" aria-label="Fixo do salário" style="margin-top:8px">
+    const fixo = recs.length ? `<div class="campo">${tituloLinha('repeat', 'Fixo (o salário)')}<select class="inp" id="hr-fixo" data-hora="fixo" aria-label="Fixo do salário">
         <option value=""${recs.some(r => r.id === v) ? '' : ' selected'}>Escolha</option>${recs.map(r => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.descricao || 'Recebimento')} · todo dia ${+r.dia || 1}</option>`).join('')}</select></div>`
       : `<p class="nota">Cadastre o salário como um recebimento fixo, em Caixa › Fixos, para escolher aqui.</p>`;
-    corpo += subOpcoes(`${fixo}<div class="hr-2"><div class="campo">${tituloLinha('wallet', 'Valor da hora')}<div class="pref" style="margin-top:8px"><span>R$</span><input id="hr-valor" data-hora="valor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${c.valor ? NF2.format(c.valor) : ''}" aria-label="Valor da hora"></div></div>
-        <div class="campo">${tituloLinha('calendar', 'Estimativa')}<div class="pref" style="margin-top:8px"><input id="hr-mes" data-hora="mes" inputmode="decimal" autocomplete="off" placeholder="${HORAS_EST}" value="${fmtH(c.estimativa)}" aria-label="Estimativa de horas do mês"><span>h</span></div></div></div>`);
+    corpo += subOpcoes(`${fixo}<div class="hr-2"><div class="campo">${tituloLinha('wallet', 'Valor da hora')}<div class="pref"><span>R$</span><input id="hr-valor" data-hora="valor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${c.valor ? NF2.format(c.valor) : ''}" aria-label="Valor da hora"></div></div>
+        <div class="campo">${tituloLinha('calendar', 'Estimativa')}<div class="pref"><input id="hr-mes" data-hora="mes" inputmode="decimal" autocomplete="off" placeholder="${HORAS_EST}" value="${fmtH(c.estimativa)}" aria-label="Estimativa de horas do mês"><span>h</span></div></div></div>`);
     // 1.157.0 (o dono, com o print das horas e do Recebido? nas Configurações: "nao faz sentido aparecer isso na config, config
     // serve somente para configurar mesmo"): as horas do mês, a previsão e o Recebido? ficam no Agora e no Caixa
   }
@@ -5884,7 +5884,7 @@ function secaoDescontos(f) {
   const l = lfComo(f);
   let h = `<div class="campo dobra-c desc-sec" data-dobra="lf-descontos"${vazio ? ' data-fechado' : ''}>
     <div class="lbl">${ic('percent', 'ic-s campo-ic')}Descontos na fonte<span class="fl-val" id="lf-desc-val">· ${esc(descValTxt(f))}</span></div>
-    <div class="desc-box"><div class="desc-cab"><div class="sub-lbl">Impostos</div>
+    <div class="desc-box"><div class="desc-cab"><div class="sub-lbl">${ic('receipt', 'ic-s')}Impostos</div>
     <button class="btn peq out" data-a="lf-ler-recibo"${f.lendoRecibo ? ' disabled' : ''}>${f.lendoRecibo ? '<span class="giro mini"></span>Lendo…' : ic('ia', 'ic-s') + 'Ler recibo com IA'}</button></div>`;
   h += f.descontos.map((x, i) => `<div class="desc-ed2">
     <input class="inp" data-lfd="descricao" data-i="${i}" value="${esc(x.descricao)}" placeholder="Ex.: INSS" aria-label="Nome do imposto" autocomplete="off">
@@ -5896,9 +5896,9 @@ function secaoDescontos(f) {
   h += `<div class="chips" style="margin:6px 0 0">${DESC_RAPIDOS.map(([n], k) => [n, k]).filter(([n]) => n === 'Outro imposto' || !f.descontos.some(x => semAcento(x.descricao) === semAcento(n))).map(([n, k]) =>
     `<button class="chip add" data-a="lf-desc-add" data-v="${k}">${ic('plus', 'ic-s')}${n}</button>`).join('')}</div>`;
   h += `<div class="ajuda">Porcentagem do bruto, lançada em Impostos e taxas.</div>`;
-  h += `<div class="sub-lbl">Outros descontos ligados</div>`;
+  h += `<div class="sub-lbl">${ic('repeat', 'ic-s')}Outros descontos ligados</div>`;
   if (lig.length) {
-    h += lig.map(o => `<div class="lig-l">${o.existe ? ic('repeat', 'ic-s') : `<input type="checkbox" data-lfn="${o.i}"${o.sel ? ' checked' : ''} aria-label="Criar ${esc(o.descricao)}">`}
+    h += lig.map(o => `<div class="lig-l">${o.existe ? ic('repeat', 'ic-s') : `<label class="lig-mk"><input type="checkbox" data-lfn="${o.i}"${o.sel ? ' checked' : ''} aria-label="Criar ${esc(o.descricao)}"><span class="mk" aria-hidden="true">${ic('check')}</span></label>`}
       <span>${esc(o.descricao)}${o.existe ? (o.atualiza ? ' · valor do recibo neste mês' : '') : f.recorrencia || f.repete === 'mensal' || f.repete === 'anual' ? ' · nova despesa fixa ligada' : ' · despesa no mesmo dia'}</span><b>− ${brl(o.valor)}</b></div>`).join('');
   }
   h += `<div class="ajuda">${f.recorrencia || f.repete === 'mensal'
@@ -6407,11 +6407,11 @@ function cardEnergia() {
     const T = E.tarifa, R = S.enRasc || {};  // o que está sendo escrito e ainda não foi guardado não some num redesenho
     corpo = `<div class="linha-sw"><div>${tituloLinha('zap', 'Atualizar o fixo pelo consumo')}<span>A conta de luz do mês acompanha o seu consumo até ser paga.</span></div>
         <button class="sw${E.ligado ? ' on' : ''}" data-a="en-ligar" role="switch" aria-checked="${!!E.ligado}" aria-label="Atualizar o fixo pelo consumo"></button></div>
-      ${subOpcoes(`<div class="campo">${tituloLinha('repeat', 'Fixo (a conta de luz)')}<select class="inp" id="en-fixo" data-en="fixo" aria-label="Fixo da conta de luz" style="margin-top:8px">${op(fixosDeLuz(E.fixo), E.fixo, 'Escolha')}</select></div>
-        <div class="campo">${tituloLinha('zap', 'Medidor de energia')}<select class="inp" id="en-sensor" data-en="sensor" aria-label="Medidor de energia" style="margin-top:8px">${op(E.medidores || [], E.sensor, (E.medidores || []).length ? 'Escolha' : 'Nenhum medidor no Home Assistant')}</select></div>
-        <div class="en-2"><div class="campo">${tituloLinha('wallet', 'Preço do kWh')}<input class="inp" id="en-preco" data-en="preco" inputmode="decimal" autocomplete="off" placeholder="Ex.: 0,95" value="${esc(R.preco != null ? R.preco : E.preco ? String(E.preco).replace('.', ',') : '')}" aria-label="Preço do kWh" style="margin-top:8px"></div>
-          <div class="campo">${tituloLinha('percent', 'A mais (%)')}<input class="inp" id="en-extra" data-en="extra" inputmode="decimal" autocomplete="off" placeholder="Ex.: 20" value="${esc(R.extra != null ? R.extra : E.extra ? String(E.extra).replace('.', ',') : '')}" aria-label="Percentual a mais" style="margin-top:8px"></div></div>
-        ${iaOn() ? `<div class="campo">${tituloLinha('home', 'Cidade ou distribuidora')}<input class="inp" id="en-onde" autocomplete="off" placeholder="Ex.: Campinas, SP" value="${esc(R.onde != null ? R.onde : E.onde || '')}" aria-label="Cidade ou distribuidora" style="margin-top:8px"></div>
+      ${subOpcoes(`<div class="campo">${tituloLinha('repeat', 'Fixo (a conta de luz)')}<select class="inp" id="en-fixo" data-en="fixo" aria-label="Fixo da conta de luz">${op(fixosDeLuz(E.fixo), E.fixo, 'Escolha')}</select></div>
+        <div class="campo">${tituloLinha('zap', 'Medidor de energia')}<select class="inp" id="en-sensor" data-en="sensor" aria-label="Medidor de energia">${op(E.medidores || [], E.sensor, (E.medidores || []).length ? 'Escolha' : 'Nenhum medidor no Home Assistant')}</select></div>
+        <div class="en-2"><div class="campo">${tituloLinha('wallet', 'Preço do kWh')}<input class="inp" id="en-preco" data-en="preco" inputmode="decimal" autocomplete="off" placeholder="Ex.: 0,95" value="${esc(R.preco != null ? R.preco : E.preco ? String(E.preco).replace('.', ',') : '')}" aria-label="Preço do kWh"></div>
+          <div class="campo">${tituloLinha('percent', 'A mais (%)')}<input class="inp" id="en-extra" data-en="extra" inputmode="decimal" autocomplete="off" placeholder="Ex.: 20" value="${esc(R.extra != null ? R.extra : E.extra ? String(E.extra).replace('.', ',') : '')}" aria-label="Percentual a mais"></div></div>
+        ${iaOn() ? `<div class="campo">${tituloLinha('home', 'Cidade ou distribuidora')}<input class="inp" id="en-onde" autocomplete="off" placeholder="Ex.: Campinas, SP" value="${esc(R.onde != null ? R.onde : E.onde || '')}" aria-label="Cidade ou distribuidora"></div>
           <button class="btn out" data-a="en-buscar"${S.enBuscando ? ' disabled' : ''}>${ic('ia')}${S.enBuscando ? 'Buscando…' : 'Buscar o preço com IA'}</button>
           ${T ? `<p class="nota" id="en-tarifa">${esc([T.distribuidora, T.bandeira ? 'bandeira ' + T.bandeira : '', T.como].filter(Boolean).join(' · '))}${T.fonte ? ' · ' + site(T.fonte, 'fonte') : ''}. Confira com a sua conta.</p>` : ''}
           ${opcoesPrecoLuz()}`
@@ -6431,7 +6431,7 @@ function cardEnergia() {
 const EN_CADA = [[0, 'Nunca'], [7, '7 dias'], [15, '15 dias'], [30, '30 dias']];
 function opcoesPrecoLuz() {
   const a = S.d.ajustes, cada = EN_CADA.some(([n]) => n === a.en_cada) ? a.en_cada : 0;
-  let h = `<div class="campo en-cada">${tituloLinha('refresh', 'Buscar o preço a cada')}<div class="seg mini" role="radiogroup" aria-label="Buscar o preço a cada" style="margin-top:8px">${EN_CADA.map(([n, t]) =>
+  let h = `<div class="campo en-cada">${tituloLinha('refresh', 'Buscar o preço a cada')}<div class="seg mini" role="radiogroup" aria-label="Buscar o preço a cada">${EN_CADA.map(([n, t]) =>
     `<button class="${n === cada ? 'on' : ''}" role="radio" aria-checked="${n === cada}" data-a="en-cada" data-v="${n}">${ic(n ? 'calendar' : 'x', 'ic-s')}${t}</button>`).join('')}</div></div>`;
   if (cada) {
     h += linhaChave('en_aviso', a.en_aviso === true, 'Avisar no celular', 'Avisa quando o preço do kWh muda.');
@@ -6643,6 +6643,8 @@ function sugMostrar(inp) {
 }
 document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('input[data-sug], textarea[data-sug]')) sugMostrar(e.target); });
 document.addEventListener('input', e => { if (e.target.matches && e.target.matches('input[data-sug], textarea[data-sug]')) sugMostrar(e.target); });
+// 1.186.0 (o PADROES.md, «Proibido» 5): os campos de número são de texto; o que não é dígito sai ao digitar
+document.addEventListener('input', e => { if (e.target.matches && e.target.matches('#hz-anos, #per-atras, #per-frente')) { const d = e.target.value.replace(/\D/g, ''); if (d !== e.target.value) e.target.value = d; } });
 document.addEventListener('focusout', e => { if (SUG && e.target === SUG.inp) setTimeout(() => { if (SUG && document.activeElement !== SUG.inp) sugFechar(); }, 120); });
 // o toque na sugestão não tira o foco do campo (pointerdown), e o campo recebe o valor como se fosse digitado
 document.addEventListener('pointerdown', e => {
@@ -7332,7 +7334,7 @@ function opcoesBen() {
     const hora = a.ben_hora || '10:00', horas = Array.from({ length: 48 }, (_, k) => `${String(k >> 1).padStart(2, '0')}:${k % 2 ? '30' : '00'}`);
     if (!horas.includes(hora)) horas.push(hora), horas.sort();
     h += subOpcoes(`<div class="campo"><label for="ben-hora">${ic('clock', 'ic-s')}Horário</label><select id="ben-hora" class="inp" data-ben-hora>${horas.map(x => `<option value="${x}"${x === hora ? ' selected' : ''}>${x}</option>`).join('')}</select></div>
-      <div class="campo ben-dias">${tituloLinha('repeat', 'A cada')}<div class="seg mini" role="radiogroup" aria-label="Procurar a cada" style="margin-top:8px">${BEN_DIAS.map(n =>
+      <div class="campo ben-dias">${tituloLinha('repeat', 'A cada')}<div class="seg mini" role="radiogroup" aria-label="Procurar a cada">${BEN_DIAS.map(n =>
         `<button class="${n === dias ? 'on' : ''}" role="radio" aria-checked="${n === dias}" data-a="ben-dias" data-v="${n}">${ic('calendar', 'ic-s')}${n} dias</button>`).join('')}</div></div>
       ${quemRecebe('ben_para', true, 'beneficios')}`);
   }
@@ -8788,11 +8790,11 @@ function opcoesFecha() {
   let sub = '';
   if (modo === 'dia') {
     const d = fechaCfg().dia;
-    sub = `<div class="campo">${tituloLinha('calendar', 'Dia')}<select class="inp" id="comp-dia" data-comp="dia" aria-label="Dia em que o mês fecha" style="margin-top:8px">${
+    sub = `<div class="campo">${tituloLinha('calendar', 'Dia')}<select class="inp" id="comp-dia" data-comp="dia" aria-label="Dia em que o mês fecha">${
       Array.from({ length: 28 }, (_, k) => k + 1).map(n => `<option value="${n}"${n === d ? ' selected' : ''}>Dia ${n}</option>`).join('')}</select></div>`;
   } else {
     const recs = recebimentosFixos(), v = a.mes_fixo || '';
-    sub = recs.length ? `<div class="campo">${tituloLinha('repeat', 'Recebimento')}<select class="inp" id="comp-rec" data-comp="fixo" aria-label="Recebimento do salário" style="margin-top:8px">
+    sub = recs.length ? `<div class="campo">${tituloLinha('repeat', 'Recebimento')}<select class="inp" id="comp-rec" data-comp="fixo" aria-label="Recebimento do salário">
         <option value=""${recs.some(r => r.id === v) ? '' : ' selected'}>Escolha</option>${recs.map(r => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.descricao || 'Recebimento')} · todo dia ${+r.dia || 1}</option>`).join('')}</select></div>`
       : `<p class="nota">Cadastre o salário como um recebimento fixo (Caixa › Fixos) para escolher aqui.</p>`;
   }
@@ -9181,7 +9183,7 @@ window.addEventListener('popstate', () => {
 function confirmar({ titulo, texto, botao, perigo, acao }) {
   abrirFolha(() => ({
     titulo,
-    corpo: `<p style="margin:0;font-size:17px;color:var(--text-2)">${texto}</p>`,
+    corpo: `<p class="conf-txt">${texto}</p>`,
     pe: `<button class="btn" data-a="fechar">${ic('x')}Cancelar</button><button class="btn ${perigo ? 'perigo' : 'pri'}" data-a="confirmar">${ic(perigo ? 'trash' : 'check')}${botao}</button>`,
   }), null, !!FOLHA);
   FOLHA.confirmar = acao;
@@ -9435,7 +9437,7 @@ function montarFormInv() {
       `<button class="chip${f.tipo === t.id ? ' on' : ''}" data-a="f-tipo" data-v="${t.id}">${ic(TIPO_IC[t.id] || 'wallet', 'ic-s')}${t.nome}</button>`).join('')}</div></div>
     <div class="campo"><label for="f-valor">Valor atual</label>
         <div class="pref${err('valor')}"><span>R$</span><input id="f-valor" data-f="valor" aria-required="true" inputmode="numeric" value="${f.valor ? NF2.format(f.valor) : ''}" placeholder="0,00"${f.tipo === 'bens' && f.dividir ? ' readonly aria-readonly="true" title="A soma das categorias"' : ''}></div>
-        ${msg('valor')}<div class="ajuda" id="aj-valor" style="font-size:14.5px"></div></div>
+        ${msg('valor')}<div class="ajuda" id="aj-valor"></div></div>
     ${campoData('f-data', 'Valor em', f.data_valor, 'data-f="data_valor"', { tipo: 'passado', max: iso(hoje()) })}
     ${f.tipo === 'acoes' ? camposPapel(f, msg('ticker')) : ''}
     ${f.tipo === 'bens' ? camposBens(f) : ''}
@@ -9541,7 +9543,7 @@ function abrirIndice(k) {
   abrirFolha(() => ({
     titulo: n,
     corpo: `<div class="campo"><label for="i-v">Valor</label><div class="pref"><input id="i-v" inputmode="decimal" value="${String(S.d.indices[k]).replace('.', ',')}"><span>${suf}</span></div>
-      <div class="ajuda" style="color:var(--muted);font-size:14.5px;margin-top:8px">Mudar à mão desliga a atualização pelo Banco Central.</div></div>`,
+      <div class="ajuda">Mudar à mão desliga a atualização pelo Banco Central.</div></div>`,
     pe: `<button class="btn pri" data-a="i-salvar" data-v="${k}">${ic('check')}Salvar</button>`,
   }));
 }

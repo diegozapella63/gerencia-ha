@@ -1516,7 +1516,8 @@ class TestFluxo(Caixa):
     def test_outro_com_periodo_invalido_avisa_e_nao_muda(self):
         self.fluxo([rec("l1", "Salário", 5000, "2026-11-01", True)])
         self.clicar('[data-a="cx-periodo"][data-v="outro"]')
-        casos = (("0", "1", "Escolha pelo menos 2 meses."), ("61", "0", "Até 60 meses de cada lado."), ("-1", "12", "Use números de 0 a 60."))
+        # 1.186.0: os campos são de texto e o que não é dígito sai ao digitar: «-1» e «x» viram «1» e nada (1 mês só)
+        casos = (("0", "1", "Escolha pelo menos 2 meses."), ("61", "0", "Até 60 meses de cada lado."), ("-1", "x", "Escolha pelo menos 2 meses."))
         for atras, frente, msg in casos:
             with self.subTest(atras=atras, frente=frente):
                 self.pg.fill('#per-atras', atras)

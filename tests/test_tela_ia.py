@@ -1130,6 +1130,15 @@ class TestReciboDePagamento(TelaIA):
         self.abrir(base(bancos=BANCOS))
         self.ler_recibo(fixo=True)
         self.assertEqual([_limpo(t) for t in self.textos("#folhas .lig-l")], ["Plano de saúde · nova despesa fixa ligada − R$ 250,00"])
+        # 1.186.0 (o PADROES.md, «Proibido» 6): o círculo de marcar itens (26 px, a caixa invisível por cima), marcado na cor do app;
+        # e os títulos Impostos e Outros descontos ligados com o ícone, sem as maiúsculas espaçadas, como o nome de um campo
+        mk = self.js("""(() => { const w = document.querySelector('#folhas .lig-l .lig-mk'), m = w.querySelector('.mk'), i = w.querySelector('input'), r = m.getBoundingClientRect();
+          const t = document.createElement('span'); t.style.color = 'var(--accent)'; w.append(t); const a = getComputedStyle(t).color; t.remove();
+          return [Math.round(r.width), Math.round(r.height), getComputedStyle(m).borderTopLeftRadius, getComputedStyle(i).opacity, i.checked, getComputedStyle(m).backgroundColor === a]; })()""")
+        self.assertEqual(mk, [26, 26, "50%", "0", True, True])
+        self.assertEqual([_limpo(t) for t in self.textos("#folhas .sub-lbl")], ["Impostos", "Outros descontos ligados"])
+        self.assertEqual(self.js("[...document.querySelectorAll('#folhas .sub-lbl')].map(e => (s => [s.textTransform, s.fontSize, s.fontWeight, e.querySelectorAll('svg').length].join(' '))(getComputedStyle(e)))"),
+                         ["none 14px 500 1"] * 2)
         self.clicar('#folhas [data-a="lf-salvar"]:not([data-mais])')
         recs = self.dados()["recorrencias"]
         sal = next(r for r in recs if r["tipo"] == "receita")

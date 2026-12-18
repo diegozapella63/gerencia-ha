@@ -429,7 +429,10 @@ class TestAcoes(TelaChat):
         self.abrir()
         self.abrir_chat()
         self.enviar("gastei 45 no mercado")
-        self.assertEqual(self.texto(".ch-acao-t"), "LANÇAR", "o título do cartão (em maiúsculas pelo estilo)")
+        self.assertEqual(self.texto(".ch-acao-t"), "Lançar", "o título do cartão")
+        # 1.186.0 (o PADROES.md, «Proibido» 1): o título de um grupo, como se escreve, sem as maiúsculas espaçadas
+        self.assertEqual(self.js("(s => [s.textTransform, s.letterSpacing, s.fontSize, s.fontWeight])(getComputedStyle(document.querySelector('.ch-acao-t')))"),
+                         ["none", "normal", "14px", "500"])
         self.assertIn("Mercado", self.texto(".ch-acao"))
         self.assertIn("hoje · Mercado", self.texto(".ch-acao"))
         self.confirmar()
@@ -533,7 +536,7 @@ class TestAcoes(TelaChat):
             return { mensagens: JSON.parse(JSON.stringify(T.CHAT_DEMO)) }; }, true)""")
         self.addCleanup(lambda: self.js("(T.api.chatEnviar = T.api.__c, true)"))
         self.enviar("paguei a fatura do azul")
-        self.assertEqual(self.texto(".ch-acao-t"), "PAGAR FATURA")
+        self.assertEqual(self.texto(".ch-acao-t"), "Pagar fatura")
         self.confirmar()
         self.assertTrue(next(x for x in self.dados()["lancamentos"] if x["id"] == "k1")["pago"])
         self.assertEqual(self.aviso(), "Fatura paga")

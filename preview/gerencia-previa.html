@@ -569,11 +569,11 @@ details summary { cursor: pointer; font-weight: 600; }
 .venc-bar small { font: 600 12px/1 var(--font); color: var(--text-2); white-space: nowrap; }
 .venc-chart.sel .venc-bar[aria-pressed="false"] i { background: color-mix(in srgb, var(--muted) 45%, transparent); }
 .venc-bar:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; border-radius: 4px; }
-.venc-eixo { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding-top: 6px; font-size: 12.5px; color: var(--muted); text-align: center; white-space: nowrap; }
+.venc-eixo { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding-top: 6px; font-size: 12px; color: var(--muted); text-align: center; white-space: nowrap; }
 .venc-eixo .hoje { color: var(--text); font-weight: 700; }
 /* muitas colunas: mais juntas e nomes menores (o ajustarTextos diminui mais, se não couber) */
 .venc-chart.denso, .venc-eixo.denso { gap: 2px; }
-.venc-eixo.denso { font-size: 11.5px; }
+.venc-eixo.denso { font-size: 12px; } /* 1.186.0: o ajustarTextos diminui o que não cabe */
 .venc-lista { margin-top: 10px; }
 .venc-it { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; width: 100%; padding: 11px 2px; border-bottom: 1px solid var(--line); text-align: left; }
 .venc-it:last-child { border-bottom: 0; }
@@ -657,7 +657,7 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .cx-resumo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--card); border: 1px solid var(--line); border-radius: 18px; margin-bottom: 12px; }
 .cx-resumo > div { padding: 12px 12px 11px; min-width: 0; }
 .cx-resumo > div + div { border-left: 1px solid var(--line); }
-.cx-resumo span { display: block; font: 600 12px/1.2 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.cx-resumo span { display: block; font: 400 13px/1.3 var(--font); color: var(--muted); } /* 1.186.0: como o nome dos quadros do Uso da IA */
 .cx-resumo b { display: block; font: 600 19px/1.15 var(--font-d); margin-top: 4px; white-space: nowrap; }
 .cx-resumo small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; } /* 1.147.0: quebra a linha, nunca «…» (o «a pagar» cortava) */
 /* 1.149.0 (o dono: "Criar um card bonito com a previsão para o final do mês, se sobrar dinheiro uma cor, se faltar outra"):
@@ -673,7 +673,7 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .fim-mes .fim-rv { color: var(--fc); font: 700 21px/1 var(--font-d); white-space: nowrap; }
 .fim-mes:not(.fechada) .fim-rv { display: none; }
 .fim-hero { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 2px 0 16px; }
-.fim-diz { font: 600 13px/1.2 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--fc); }
+.fim-diz { font: 500 14px/1.3 var(--font); color: var(--fc); } /* 1.186.0: como se escreve, sem as maiúsculas espaçadas */
 .fim-v { font: 700 clamp(40px, 12vw, 54px)/1.02 var(--font-d); color: var(--fc); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .fim-q { font-size: 14px; color: var(--muted); }
 /* 1.170.0: o caixa que fica negativo no mês, uma linha com o sinal de ruim (a cor do .g-txt.ruim): no Fim do mês do Agora e no
@@ -728,7 +728,7 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .cxv-ic { grid-area: ic; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px;
   background: color-mix(in srgb, var(--vc) 16%, transparent); color: var(--vc); }
 .cxv-ic .ic { width: 19px; height: 19px; }
-.cxv-k { grid-area: k; min-width: 0; font: 600 12px/1.2 var(--font); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.cxv-k { grid-area: k; min-width: 0; font: 500 14px/1.3 var(--font); color: var(--muted); } /* 1.186.0: sem as maiúsculas espaçadas */
 .cxv-s { grid-area: s; min-width: 0; font-size: 13px; line-height: 1.25; color: var(--muted); }
 .cxv-v { grid-area: v; min-width: 0; overflow: hidden; text-align: right; font: 700 26px/1.1 var(--font-d); color: var(--vc);
   white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -753,7 +753,7 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .cxv-rn b { font: 700 13px/1 var(--font-d); color: var(--text); font-variant-numeric: tabular-nums; }
 .cxv-rn span { font-size: 9.5px; color: var(--muted); margin-top: 2px; }
 .cxv-bal { grid-column: 1 / -1; display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--card-2); border: 1px solid var(--line); }
-.cxv-bal-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--muted); }
+.cxv-bal-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); }
 .cxv-bal-top b { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
 .cxv-bal-track { display: flex; gap: 3px; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .cxv-bal-track i { display: block; height: 100%; border-radius: 999px; }
@@ -860,7 +860,7 @@ details summary { list-style-position: inside; }
 .aviso-det > summary { display: flex; align-items: center; gap: 8px; padding: 11px 13px; cursor: pointer; list-style: none; font: 650 14px/1.35 var(--font); color: var(--terc); -webkit-tap-highlight-color: transparent; }
 .aviso-det > summary::-webkit-details-marker { display: none; }
 .aviso-det > summary .av-t { flex: 1 1 auto; min-width: 0; }
-.aviso-det > summary .av-n { font-size: 12.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--terc) 14%, transparent); color: var(--terc); white-space: nowrap; }
+.aviso-det > summary .av-n { font-size: 13px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--terc) 14%, transparent); color: var(--terc); white-space: nowrap; }
 .aviso-det > summary .av-ch { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
 .aviso-det[open] > summary .av-ch { transform: rotate(180deg); }
 .aviso-det .av-lista { list-style: none; margin: 0; padding: 0 13px 10px; border-top: 1px solid color-mix(in srgb, var(--terc) 18%, transparent); display: flex; flex-direction: column; }
@@ -944,7 +944,7 @@ details summary { list-style-position: inside; }
 .ia-saldos-res { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; padding: 12px 14px; margin: 0 0 12px; border-radius: 14px; background: var(--card-2); }
 .ia-saldos-res span { color: var(--text-2); }
 .ia-saldos-res b { font: 600 20px/1.1 var(--font-d); margin-left: 4px; }
-.ia-saldos-res small { flex-basis: 100%; color: var(--muted); font-size: 12.5px; }
+.ia-saldos-res small { flex-basis: 100%; color: var(--muted); font-size: 13px; }
 .ia-saldos-btn { margin: 0 0 14px; }
 .imp-saldos { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; text-align: left; }
 .btn[disabled] { opacity: .45; pointer-events: none; }
@@ -1037,7 +1037,9 @@ details summary { list-style-position: inside; }
 .desc-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
 .desc-cab .sub-lbl { margin: 0; }
 @media (max-width: 380px) { .desc-box { margin-left: 0; padding: 12px; } }
-.sub-lbl { font: 600 12px/1.2 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 14px 0 8px; }
+/* 1.186.0 (o PADROES.md, «Proibido» 1): o título de um grupo dentro do cartão, com o ícone, sem as maiúsculas espaçadas */
+.sub-lbl { display: flex; align-items: center; gap: 8px; font: 500 14px/1.3 var(--font); color: var(--text-2); margin: 14px 0 8px; }
+.sub-lbl > .ic-s { flex: none; color: var(--accent-text); }
 .parte-l { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 8px; }
 .parte-l .pref { margin: 0; }
 .desc-ed { padding: 10px 12px; margin-bottom: 8px; }
@@ -1078,7 +1080,13 @@ details summary { list-style-position: inside; }
 .lig-l span { flex: 1; min-width: 0; }
 .lig-l b { font: 600 16px/1 var(--font-d); color: var(--sai); white-space: nowrap; }
 .lig-l .ic-s { color: var(--muted); flex: none; }
-.lig-l input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+/* 1.186.0 (o PADROES.md, «Proibido» 6: a caixinha quadrada do navegador): o círculo de marcar itens, com a caixa invisível por cima */
+.lig-mk { position: relative; display: grid; place-items: center; flex: none; width: 26px; height: 26px; cursor: pointer; }
+.lig-mk > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.lig-mk > .mk { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line-2); background: var(--card); color: transparent; pointer-events: none; }
+.lig-mk > .mk .ic { width: 15px; height: 15px; stroke-width: 3; }
+.lig-mk > input:checked + .mk { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.lig-mk > input:focus-visible + .mk { outline: 3px solid var(--accent); outline-offset: 2px; }
 .vinc-st { display: flex; align-items: center; gap: 6px; margin: 0; min-height: 50px; color: var(--text-2); font-size: 15px; }
 .vinc-st .ic-s { color: var(--accent-text); flex: none; }
 
@@ -1119,7 +1127,7 @@ details summary { list-style-position: inside; }
 .mais-abas .ic-s { width: 17px; height: 17px; }
 @media (max-width: 600px) { .mais-abas .ic-s { display: none; } }
 /* 1.127.2 (o dono: "Padronizar em todos os apps da tela de config o padrão ali do correria"): os mesmos espaços do CorrerIA */
-@media (max-width: 400px) { .mais-abas button { padding: 0 6px; font-size: 14.5px; } }
+@media (max-width: 400px) { .mais-abas button { padding: 0 6px; font-size: 14px; } }
 @media (max-width: 360px) { .mais-abas { gap: 0; padding: 3px; } .mais-abas button { padding: 0 4px; font-size: 13.5px; } }
 .mais-painel.abas { min-height: calc(100dvh - 160px); }
 .mais-head { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; }
@@ -1152,7 +1160,7 @@ details summary { list-style-position: inside; }
 .sb-oque { margin: 0; color: var(--muted); font: 600 13px/1.4 var(--font); letter-spacing: .14em; text-transform: uppercase; }
 @media (max-width: 360px) { .sb-oque { font-size: 11px; letter-spacing: .06em; } }
 .sb-lema { margin: 14px 0 0; color: var(--text); font-size: 16px; font-style: italic; }
-.sb-txt { margin: 0; color: var(--text); font-size: 15.5px; line-height: 1.55; }
+.sb-txt { margin: 0; color: var(--text); font-size: 16px; line-height: 1.55; }
 .sb-apps { list-style: none; margin: 0; padding: 0; }
 .sb-app { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 0; color: inherit; text-decoration: none; border-top: 1px solid var(--line); }
 .sb-apps > li:first-child > .sb-app { border-top: 0; }
@@ -1193,7 +1201,7 @@ details summary { list-style-position: inside; }
 .opts .ot b > .ic-s { flex: none; color: var(--accent-text); }
 .opts .ot b:has(> .ic-s) + span { padding-left: 26px; }
 .opts .ot { flex: 1; min-width: 220px; }
-.opts .ot b { display: block; font-weight: 600; font-size: 15.5px; }
+.opts .ot b { display: block; font-weight: 600; font-size: 15px; } /* 1.186.0: o nome da opção, 600 15px */
 .opts .ot span { display: block; margin-top: 2px; font-size: 13.5px; line-height: 1.4; color: var(--muted); }
 .opts .btn { flex: none; }
 .bk-lista { margin-top: 14px; border-top: 1px solid var(--line); }
@@ -1216,7 +1224,7 @@ details summary { list-style-position: inside; }
 .uso-bar i { display: block; width: 100%; max-width: 24px; min-height: 2px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--muted) 45%, transparent); transition: background .15s; }
 .uso-bar[aria-pressed="true"] i { background: var(--accent); }
 .uso-bar:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
-.uso-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding-top: 5px; font-size: 12.5px; color: var(--muted); text-align: center; }
+.uso-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding-top: 5px; font-size: 12px; color: var(--muted); text-align: center; }
 .uso-cap { margin: 0; padding: 8px 0 10px; min-height: 1.5em; font-size: 14px; color: var(--muted); }
 .uso-cap b { color: var(--text); font-weight: 600; }
 /* 1.171.0 (o dono: "organizar isso aqui, olha a zona"; "gostei, pode seguir assim no uso da ia para todos os apps"): cada
@@ -1382,7 +1390,7 @@ ul.iag-leg i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
 .voz-estado { font: 600 21px/1.2 var(--font-d); margin-top: 6px; }
 .voz-tempo { color: var(--muted); font-variant-numeric: tabular-nums; }
 .voz-dica { margin: 0; max-width: 34ch; color: var(--muted); font-size: 14px; line-height: 1.45; }
-.ouvido { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--card-2); font-size: 14.5px; line-height: 1.4; }
+.ouvido { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--card-2); font-size: 15px; line-height: 1.4; }
 .ouvido .ic-s { flex: none; margin-top: 2px; color: var(--accent-text); }
 
 /* ---------- computador (1000 px ou mais), como no ResolvIA, no CronologIA e no InventarIA:
@@ -1576,7 +1584,7 @@ button.side-brand.marca { display: block; width: 100%; }
 .seg.tx-dir { margin: 0; gap: 6px; }
 .seg.tx-dir button { flex: 1 1 0; width: 84px; padding: 9px 6px; font-size: 14px; }
 .bens-tx > span:first-child { min-width: 0; }
-.bens-tx small { display: block; color: var(--muted); font-size: 12.5px; }
+.bens-tx small { display: block; color: var(--muted); font-size: 13px; }
 .pref.mini { width: 88px; flex: none; padding: 0 10px; min-height: 42px; }
 .pref.mini input { width: 100%; text-align: right; padding: 8px 4px; font-size: 16px; }
 .bens-l { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -1593,7 +1601,7 @@ input[readonly] { opacity: .8; }
 .inv.inv-ro { border-style: dashed; background: color-mix(in srgb, var(--c4) 5%, var(--card)); }
 .bens-evo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 10px; }
 .bens-evo div { background: var(--card-2); border-radius: 12px; padding: 10px 12px; min-width: 0; }
-.bens-evo span { display: block; color: var(--muted); font-size: 12.5px; }
+.bens-evo span { display: block; color: var(--muted); font-size: 13px; }
 .bens-evo b { display: block; font: 600 17px/1.2 var(--font-d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- conversar com a IA (o balão ao lado do microfone) */
@@ -1615,7 +1623,7 @@ input[readonly] { opacity: .8; }
 .ch-pensando span:nth-child(3) { animation-delay: .3s; }
 @keyframes ch-ponto { 0%, 60%, 100% { opacity: .3; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
 .ch-acao { border: 1px solid var(--line-2); border-radius: var(--r-card); background: var(--card); padding: 12px 14px; }
-.ch-acao-t { margin: 0 0 6px; font: 600 13px/1.2 var(--font); letter-spacing: .04em; text-transform: uppercase; color: var(--text-2); }
+.ch-acao-t { margin: 0 0 8px; font: 500 14px/1.3 var(--font); color: var(--text-2); } /* 1.186.0: o título de grupo, 8 px até a lista */
 .ch-itens { list-style: none; margin: 0; padding: 0; }
 .ch-itens li { display: flex; align-items: baseline; gap: 10px; padding: 6px 0; }
 .ch-itens li + li { border-top: 1px solid var(--line); }
@@ -2025,6 +2033,7 @@ input[readonly] { opacity: .8; }
 
 /* 1.71.0 (padrão da família): todo botão com texto tem ícone; os que não são .btn alinham o ícone com o texto */
 .chip, .link, .link-in, #toast .toast-a, .cam-pronto { display: inline-flex; align-items: center; gap: 6px; }
+.conf-txt { margin: 0; color: var(--text-2); font-size: 16px; line-height: 1.45; } /* 1.186.0: o texto do confirmar(), no corpo de 16px */
 .link-in .ic-s, .link .ic-s { width: 16px; height: 16px; }
 .mes-nome { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .mes-nome .ic-s { color: var(--accent-text); }
@@ -2311,6 +2320,7 @@ header.cab { margin-bottom: 14px; }
 @media (min-width: 1000px) { header.cab { margin-bottom: 18px; } }
 /* 1.127.0 (o dono: "texto e icone na mesma linha"): o ícone e o nome de um campo na mesma linha */
 .campo > b:has(> svg) { display: flex; align-items: center; gap: 8px; }
+.campo > b:has(> svg) + :is(select, input, .pref, .seg) { margin-top: 8px; } /* 1.186.0: no lugar do style="margin-top:8px" */
 /* 1.127.0: a Carteira, a Evolução e a Divisão são seções; os gráficos dentro delas, sem outro cartão em volta */
 .inv-busca-linha > .inv-busca { flex: 1; min-width: 0; margin: 0; }
 .card.inv-sec { margin-bottom: 14px; }
@@ -2425,7 +2435,7 @@ header.cab::after {
 .hr-card .hr-rv { color: var(--hc); font: 700 21px/1 var(--font-d); white-space: nowrap; }
 .hr-card:not(.fechada) .hr-rv { display: none; }
 .hr-hero { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 2px 0 14px; }
-.hr-k { font: 600 13px/1.2 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--hc); }
+.hr-k { font: 500 14px/1.3 var(--font); color: var(--hc); } /* 1.186.0: como o .fim-diz, sem as maiúsculas espaçadas */
 .hr-v { font: 700 clamp(38px, 11vw, 50px)/1.02 var(--font-d); color: var(--hc); font-variant-numeric: tabular-nums; }
 .hr-q { font-size: 14px; color: var(--muted); }
 .hr-q b { color: var(--text); font-weight: 600; }
@@ -2519,7 +2529,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .g-num-ic .ic { width: 18px; height: 18px; }
 .g-num-n { min-width: 0; font: 600 14px/1.2 var(--font); color: var(--text); }
 .g-num > b { grid-column: 1 / -1; min-width: 0; font: 700 24px/1.1 var(--font-d); overflow-wrap: anywhere; }
-.g-num > small { grid-column: 1 / -1; min-width: 0; font-size: 12.5px; line-height: 1.3; color: var(--muted); }
+.g-num > small { grid-column: 1 / -1; min-width: 0; font-size: 13px; line-height: 1.3; color: var(--muted); }
 @media (min-width: 1000px) {
   .g-nums { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
   /* 1.160.1 (o dono: "deixar os cards sempre alinhados igual fizemos no ronda… eles sempre 'encerram' junto"): as
@@ -3896,7 +3906,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.185.0';
+const VERSAO = '1.186.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -5639,7 +5649,7 @@ function abrirHorizonte() {
   abrirFolha(() => ({
     titulo: 'Horizonte da projeção',
     corpo: `<div class="campo"><div class="lbl">Atalhos</div><div class="chips c3" style="margin:0">${pre.map(a => `<button class="chip${S.ui.gAnos === a ? ' on' : ''}" data-a="g-anos-pre" data-v="${a}">${ic('calendar', 'ic-s')}${a} anos</button>`).join('')}</div></div>
-      <div class="campo"><label class="lbl" for="hz-anos">Anos</label><input id="hz-anos" class="inp" type="number" inputmode="numeric" min="1" max="${HZ_MAX}" step="1" value="${HZ_FIXOS.includes(S.ui.gAnos) ? 20 : S.ui.gAnos}"><div class="ajuda">De 1 a ${HZ_MAX} anos.</div></div>`,
+      <div class="campo"><label class="lbl" for="hz-anos">Anos</label><input id="hz-anos" class="inp" inputmode="numeric" maxlength="3" autocomplete="off" value="${HZ_FIXOS.includes(S.ui.gAnos) ? 20 : S.ui.gAnos}"><div class="ajuda">De 1 a ${HZ_MAX} anos.</div></div>`,
     pe: `<button class="btn pri larga" data-a="g-anos-ok">${ic('trend')}Ver a projeção</button>`,
   }));
 }
@@ -6706,8 +6716,8 @@ function abrirPeriodo() {
     // 1.145.0 (o dono: "meses para trás e meses para frente no mesmo 'expandir'"): um campo Meses só, com os dois e a ajuda
     corpo: `<div class="campo"><div class="lbl">Atalhos</div><div class="chips c3" style="margin:0">${pre.map(([a, f]) => `<button class="chip${S.ui.cxPeriodo === 'outro' && a === a0 && f === f0 ? ' on' : ''}" data-a="cx-per-pre" data-v="${a},${f}">${ic('calendar', 'ic-s')}${rotPeriodo(a, f)}</button>`).join('')}</div></div>
       <div class="campo per-meses" data-junta><div class="lbl">Meses</div><div class="duo">
-        <div class="pref"><input id="per-atras" class="inp" type="number" inputmode="numeric" min="0" max="${PER_MAX}" step="1" value="${a0}" aria-label="Meses para trás"><span>para trás</span></div>
-        <div class="pref"><input id="per-frente" class="inp" type="number" inputmode="numeric" min="0" max="${PER_MAX}" step="1" value="${f0}" aria-label="Meses à frente"><span>à frente</span></div></div>
+        <div class="pref"><input id="per-atras" class="inp" inputmode="numeric" maxlength="3" autocomplete="off" value="${a0}" aria-label="Meses para trás"><span>para trás</span></div>
+        <div class="pref"><input id="per-frente" class="inp" inputmode="numeric" maxlength="3" autocomplete="off" value="${f0}" aria-label="Meses à frente"><span>à frente</span></div></div>
         <div class="ajuda">Para trás conta o mês atual. Até ${PER_MAX} de cada lado.</div></div>`,
     pe: `<button class="btn pri larga" data-a="cx-per-ok">${ic('fluxo')}Ver no fluxo</button>`,
   }));
@@ -7804,11 +7814,11 @@ function cardSalarioHora() {
   let corpo = linhaChave('hora_on', c.ligado, 'Atualizar o fixo pelas horas', 'O salário de cada mês fica com o valor das horas até ser recebido.');
   if (c.ligado) {
     const v = c.fixo;
-    const fixo = recs.length ? `<div class="campo">${tituloLinha('repeat', 'Fixo (o salário)')}<select class="inp" id="hr-fixo" data-hora="fixo" aria-label="Fixo do salário" style="margin-top:8px">
+    const fixo = recs.length ? `<div class="campo">${tituloLinha('repeat', 'Fixo (o salário)')}<select class="inp" id="hr-fixo" data-hora="fixo" aria-label="Fixo do salário">
         <option value=""${recs.some(r => r.id === v) ? '' : ' selected'}>Escolha</option>${recs.map(r => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.descricao || 'Recebimento')} · todo dia ${+r.dia || 1}</option>`).join('')}</select></div>`
       : `<p class="nota">Cadastre o salário como um recebimento fixo, em Caixa › Fixos, para escolher aqui.</p>`;
-    corpo += subOpcoes(`${fixo}<div class="hr-2"><div class="campo">${tituloLinha('wallet', 'Valor da hora')}<div class="pref" style="margin-top:8px"><span>R$</span><input id="hr-valor" data-hora="valor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${c.valor ? NF2.format(c.valor) : ''}" aria-label="Valor da hora"></div></div>
-        <div class="campo">${tituloLinha('calendar', 'Estimativa')}<div class="pref" style="margin-top:8px"><input id="hr-mes" data-hora="mes" inputmode="decimal" autocomplete="off" placeholder="${HORAS_EST}" value="${fmtH(c.estimativa)}" aria-label="Estimativa de horas do mês"><span>h</span></div></div></div>`);
+    corpo += subOpcoes(`${fixo}<div class="hr-2"><div class="campo">${tituloLinha('wallet', 'Valor da hora')}<div class="pref"><span>R$</span><input id="hr-valor" data-hora="valor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${c.valor ? NF2.format(c.valor) : ''}" aria-label="Valor da hora"></div></div>
+        <div class="campo">${tituloLinha('calendar', 'Estimativa')}<div class="pref"><input id="hr-mes" data-hora="mes" inputmode="decimal" autocomplete="off" placeholder="${HORAS_EST}" value="${fmtH(c.estimativa)}" aria-label="Estimativa de horas do mês"><span>h</span></div></div></div>`);
     // 1.157.0 (o dono, com o print das horas e do Recebido? nas Configurações: "nao faz sentido aparecer isso na config, config
     // serve somente para configurar mesmo"): as horas do mês, a previsão e o Recebido? ficam no Agora e no Caixa
   }
@@ -9765,7 +9775,7 @@ function secaoDescontos(f) {
   const l = lfComo(f);
   let h = `<div class="campo dobra-c desc-sec" data-dobra="lf-descontos"${vazio ? ' data-fechado' : ''}>
     <div class="lbl">${ic('percent', 'ic-s campo-ic')}Descontos na fonte<span class="fl-val" id="lf-desc-val">· ${esc(descValTxt(f))}</span></div>
-    <div class="desc-box"><div class="desc-cab"><div class="sub-lbl">Impostos</div>
+    <div class="desc-box"><div class="desc-cab"><div class="sub-lbl">${ic('receipt', 'ic-s')}Impostos</div>
     <button class="btn peq out" data-a="lf-ler-recibo"${f.lendoRecibo ? ' disabled' : ''}>${f.lendoRecibo ? '<span class="giro mini"></span>Lendo…' : ic('ia', 'ic-s') + 'Ler recibo com IA'}</button></div>`;
   h += f.descontos.map((x, i) => `<div class="desc-ed2">
     <input class="inp" data-lfd="descricao" data-i="${i}" value="${esc(x.descricao)}" placeholder="Ex.: INSS" aria-label="Nome do imposto" autocomplete="off">
@@ -9777,9 +9787,9 @@ function secaoDescontos(f) {
   h += `<div class="chips" style="margin:6px 0 0">${DESC_RAPIDOS.map(([n], k) => [n, k]).filter(([n]) => n === 'Outro imposto' || !f.descontos.some(x => semAcento(x.descricao) === semAcento(n))).map(([n, k]) =>
     `<button class="chip add" data-a="lf-desc-add" data-v="${k}">${ic('plus', 'ic-s')}${n}</button>`).join('')}</div>`;
   h += `<div class="ajuda">Porcentagem do bruto, lançada em Impostos e taxas.</div>`;
-  h += `<div class="sub-lbl">Outros descontos ligados</div>`;
+  h += `<div class="sub-lbl">${ic('repeat', 'ic-s')}Outros descontos ligados</div>`;
   if (lig.length) {
-    h += lig.map(o => `<div class="lig-l">${o.existe ? ic('repeat', 'ic-s') : `<input type="checkbox" data-lfn="${o.i}"${o.sel ? ' checked' : ''} aria-label="Criar ${esc(o.descricao)}">`}
+    h += lig.map(o => `<div class="lig-l">${o.existe ? ic('repeat', 'ic-s') : `<label class="lig-mk"><input type="checkbox" data-lfn="${o.i}"${o.sel ? ' checked' : ''} aria-label="Criar ${esc(o.descricao)}"><span class="mk" aria-hidden="true">${ic('check')}</span></label>`}
       <span>${esc(o.descricao)}${o.existe ? (o.atualiza ? ' · valor do recibo neste mês' : '') : f.recorrencia || f.repete === 'mensal' || f.repete === 'anual' ? ' · nova despesa fixa ligada' : ' · despesa no mesmo dia'}</span><b>− ${brl(o.valor)}</b></div>`).join('');
   }
   h += `<div class="ajuda">${f.recorrencia || f.repete === 'mensal'
@@ -10288,11 +10298,11 @@ function cardEnergia() {
     const T = E.tarifa, R = S.enRasc || {};  // o que está sendo escrito e ainda não foi guardado não some num redesenho
     corpo = `<div class="linha-sw"><div>${tituloLinha('zap', 'Atualizar o fixo pelo consumo')}<span>A conta de luz do mês acompanha o seu consumo até ser paga.</span></div>
         <button class="sw${E.ligado ? ' on' : ''}" data-a="en-ligar" role="switch" aria-checked="${!!E.ligado}" aria-label="Atualizar o fixo pelo consumo"></button></div>
-      ${subOpcoes(`<div class="campo">${tituloLinha('repeat', 'Fixo (a conta de luz)')}<select class="inp" id="en-fixo" data-en="fixo" aria-label="Fixo da conta de luz" style="margin-top:8px">${op(fixosDeLuz(E.fixo), E.fixo, 'Escolha')}</select></div>
-        <div class="campo">${tituloLinha('zap', 'Medidor de energia')}<select class="inp" id="en-sensor" data-en="sensor" aria-label="Medidor de energia" style="margin-top:8px">${op(E.medidores || [], E.sensor, (E.medidores || []).length ? 'Escolha' : 'Nenhum medidor no Home Assistant')}</select></div>
-        <div class="en-2"><div class="campo">${tituloLinha('wallet', 'Preço do kWh')}<input class="inp" id="en-preco" data-en="preco" inputmode="decimal" autocomplete="off" placeholder="Ex.: 0,95" value="${esc(R.preco != null ? R.preco : E.preco ? String(E.preco).replace('.', ',') : '')}" aria-label="Preço do kWh" style="margin-top:8px"></div>
-          <div class="campo">${tituloLinha('percent', 'A mais (%)')}<input class="inp" id="en-extra" data-en="extra" inputmode="decimal" autocomplete="off" placeholder="Ex.: 20" value="${esc(R.extra != null ? R.extra : E.extra ? String(E.extra).replace('.', ',') : '')}" aria-label="Percentual a mais" style="margin-top:8px"></div></div>
-        ${iaOn() ? `<div class="campo">${tituloLinha('home', 'Cidade ou distribuidora')}<input class="inp" id="en-onde" autocomplete="off" placeholder="Ex.: Campinas, SP" value="${esc(R.onde != null ? R.onde : E.onde || '')}" aria-label="Cidade ou distribuidora" style="margin-top:8px"></div>
+      ${subOpcoes(`<div class="campo">${tituloLinha('repeat', 'Fixo (a conta de luz)')}<select class="inp" id="en-fixo" data-en="fixo" aria-label="Fixo da conta de luz">${op(fixosDeLuz(E.fixo), E.fixo, 'Escolha')}</select></div>
+        <div class="campo">${tituloLinha('zap', 'Medidor de energia')}<select class="inp" id="en-sensor" data-en="sensor" aria-label="Medidor de energia">${op(E.medidores || [], E.sensor, (E.medidores || []).length ? 'Escolha' : 'Nenhum medidor no Home Assistant')}</select></div>
+        <div class="en-2"><div class="campo">${tituloLinha('wallet', 'Preço do kWh')}<input class="inp" id="en-preco" data-en="preco" inputmode="decimal" autocomplete="off" placeholder="Ex.: 0,95" value="${esc(R.preco != null ? R.preco : E.preco ? String(E.preco).replace('.', ',') : '')}" aria-label="Preço do kWh"></div>
+          <div class="campo">${tituloLinha('percent', 'A mais (%)')}<input class="inp" id="en-extra" data-en="extra" inputmode="decimal" autocomplete="off" placeholder="Ex.: 20" value="${esc(R.extra != null ? R.extra : E.extra ? String(E.extra).replace('.', ',') : '')}" aria-label="Percentual a mais"></div></div>
+        ${iaOn() ? `<div class="campo">${tituloLinha('home', 'Cidade ou distribuidora')}<input class="inp" id="en-onde" autocomplete="off" placeholder="Ex.: Campinas, SP" value="${esc(R.onde != null ? R.onde : E.onde || '')}" aria-label="Cidade ou distribuidora"></div>
           <button class="btn out" data-a="en-buscar"${S.enBuscando ? ' disabled' : ''}>${ic('ia')}${S.enBuscando ? 'Buscando…' : 'Buscar o preço com IA'}</button>
           ${T ? `<p class="nota" id="en-tarifa">${esc([T.distribuidora, T.bandeira ? 'bandeira ' + T.bandeira : '', T.como].filter(Boolean).join(' · '))}${T.fonte ? ' · ' + site(T.fonte, 'fonte') : ''}. Confira com a sua conta.</p>` : ''}
           ${opcoesPrecoLuz()}`
@@ -10312,7 +10322,7 @@ function cardEnergia() {
 const EN_CADA = [[0, 'Nunca'], [7, '7 dias'], [15, '15 dias'], [30, '30 dias']];
 function opcoesPrecoLuz() {
   const a = S.d.ajustes, cada = EN_CADA.some(([n]) => n === a.en_cada) ? a.en_cada : 0;
-  let h = `<div class="campo en-cada">${tituloLinha('refresh', 'Buscar o preço a cada')}<div class="seg mini" role="radiogroup" aria-label="Buscar o preço a cada" style="margin-top:8px">${EN_CADA.map(([n, t]) =>
+  let h = `<div class="campo en-cada">${tituloLinha('refresh', 'Buscar o preço a cada')}<div class="seg mini" role="radiogroup" aria-label="Buscar o preço a cada">${EN_CADA.map(([n, t]) =>
     `<button class="${n === cada ? 'on' : ''}" role="radio" aria-checked="${n === cada}" data-a="en-cada" data-v="${n}">${ic(n ? 'calendar' : 'x', 'ic-s')}${t}</button>`).join('')}</div></div>`;
   if (cada) {
     h += linhaChave('en_aviso', a.en_aviso === true, 'Avisar no celular', 'Avisa quando o preço do kWh muda.');
@@ -10524,6 +10534,8 @@ function sugMostrar(inp) {
 }
 document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('input[data-sug], textarea[data-sug]')) sugMostrar(e.target); });
 document.addEventListener('input', e => { if (e.target.matches && e.target.matches('input[data-sug], textarea[data-sug]')) sugMostrar(e.target); });
+// 1.186.0 (o PADROES.md, «Proibido» 5): os campos de número são de texto; o que não é dígito sai ao digitar
+document.addEventListener('input', e => { if (e.target.matches && e.target.matches('#hz-anos, #per-atras, #per-frente')) { const d = e.target.value.replace(/\D/g, ''); if (d !== e.target.value) e.target.value = d; } });
 document.addEventListener('focusout', e => { if (SUG && e.target === SUG.inp) setTimeout(() => { if (SUG && document.activeElement !== SUG.inp) sugFechar(); }, 120); });
 // o toque na sugestão não tira o foco do campo (pointerdown), e o campo recebe o valor como se fosse digitado
 document.addEventListener('pointerdown', e => {
@@ -11213,7 +11225,7 @@ function opcoesBen() {
     const hora = a.ben_hora || '10:00', horas = Array.from({ length: 48 }, (_, k) => `${String(k >> 1).padStart(2, '0')}:${k % 2 ? '30' : '00'}`);
     if (!horas.includes(hora)) horas.push(hora), horas.sort();
     h += subOpcoes(`<div class="campo"><label for="ben-hora">${ic('clock', 'ic-s')}Horário</label><select id="ben-hora" class="inp" data-ben-hora>${horas.map(x => `<option value="${x}"${x === hora ? ' selected' : ''}>${x}</option>`).join('')}</select></div>
-      <div class="campo ben-dias">${tituloLinha('repeat', 'A cada')}<div class="seg mini" role="radiogroup" aria-label="Procurar a cada" style="margin-top:8px">${BEN_DIAS.map(n =>
+      <div class="campo ben-dias">${tituloLinha('repeat', 'A cada')}<div class="seg mini" role="radiogroup" aria-label="Procurar a cada">${BEN_DIAS.map(n =>
         `<button class="${n === dias ? 'on' : ''}" role="radio" aria-checked="${n === dias}" data-a="ben-dias" data-v="${n}">${ic('calendar', 'ic-s')}${n} dias</button>`).join('')}</div></div>
       ${quemRecebe('ben_para', true, 'beneficios')}`);
   }
@@ -12669,11 +12681,11 @@ function opcoesFecha() {
   let sub = '';
   if (modo === 'dia') {
     const d = fechaCfg().dia;
-    sub = `<div class="campo">${tituloLinha('calendar', 'Dia')}<select class="inp" id="comp-dia" data-comp="dia" aria-label="Dia em que o mês fecha" style="margin-top:8px">${
+    sub = `<div class="campo">${tituloLinha('calendar', 'Dia')}<select class="inp" id="comp-dia" data-comp="dia" aria-label="Dia em que o mês fecha">${
       Array.from({ length: 28 }, (_, k) => k + 1).map(n => `<option value="${n}"${n === d ? ' selected' : ''}>Dia ${n}</option>`).join('')}</select></div>`;
   } else {
     const recs = recebimentosFixos(), v = a.mes_fixo || '';
-    sub = recs.length ? `<div class="campo">${tituloLinha('repeat', 'Recebimento')}<select class="inp" id="comp-rec" data-comp="fixo" aria-label="Recebimento do salário" style="margin-top:8px">
+    sub = recs.length ? `<div class="campo">${tituloLinha('repeat', 'Recebimento')}<select class="inp" id="comp-rec" data-comp="fixo" aria-label="Recebimento do salário">
         <option value=""${recs.some(r => r.id === v) ? '' : ' selected'}>Escolha</option>${recs.map(r => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.descricao || 'Recebimento')} · todo dia ${+r.dia || 1}</option>`).join('')}</select></div>`
       : `<p class="nota">Cadastre o salário como um recebimento fixo (Caixa › Fixos) para escolher aqui.</p>`;
   }
@@ -13062,7 +13074,7 @@ window.addEventListener('popstate', () => {
 function confirmar({ titulo, texto, botao, perigo, acao }) {
   abrirFolha(() => ({
     titulo,
-    corpo: `<p style="margin:0;font-size:17px;color:var(--text-2)">${texto}</p>`,
+    corpo: `<p class="conf-txt">${texto}</p>`,
     pe: `<button class="btn" data-a="fechar">${ic('x')}Cancelar</button><button class="btn ${perigo ? 'perigo' : 'pri'}" data-a="confirmar">${ic(perigo ? 'trash' : 'check')}${botao}</button>`,
   }), null, !!FOLHA);
   FOLHA.confirmar = acao;
@@ -13316,7 +13328,7 @@ function montarFormInv() {
       `<button class="chip${f.tipo === t.id ? ' on' : ''}" data-a="f-tipo" data-v="${t.id}">${ic(TIPO_IC[t.id] || 'wallet', 'ic-s')}${t.nome}</button>`).join('')}</div></div>
     <div class="campo"><label for="f-valor">Valor atual</label>
         <div class="pref${err('valor')}"><span>R$</span><input id="f-valor" data-f="valor" aria-required="true" inputmode="numeric" value="${f.valor ? NF2.format(f.valor) : ''}" placeholder="0,00"${f.tipo === 'bens' && f.dividir ? ' readonly aria-readonly="true" title="A soma das categorias"' : ''}></div>
-        ${msg('valor')}<div class="ajuda" id="aj-valor" style="font-size:14.5px"></div></div>
+        ${msg('valor')}<div class="ajuda" id="aj-valor"></div></div>
     ${campoData('f-data', 'Valor em', f.data_valor, 'data-f="data_valor"', { tipo: 'passado', max: iso(hoje()) })}
     ${f.tipo === 'acoes' ? camposPapel(f, msg('ticker')) : ''}
     ${f.tipo === 'bens' ? camposBens(f) : ''}
@@ -13422,7 +13434,7 @@ function abrirIndice(k) {
   abrirFolha(() => ({
     titulo: n,
     corpo: `<div class="campo"><label for="i-v">Valor</label><div class="pref"><input id="i-v" inputmode="decimal" value="${String(S.d.indices[k]).replace('.', ',')}"><span>${suf}</span></div>
-      <div class="ajuda" style="color:var(--muted);font-size:14.5px;margin-top:8px">Mudar à mão desliga a atualização pelo Banco Central.</div></div>`,
+      <div class="ajuda">Mudar à mão desliga a atualização pelo Banco Central.</div></div>`,
     pe: `<button class="btn pri" data-a="i-salvar" data-v="${k}">${ic('check')}Salvar</button>`,
   }));
 }

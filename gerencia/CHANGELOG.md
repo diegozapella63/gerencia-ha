@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.186.0
+
+- **Títulos**: o resumo do Caixa, o Fim do mês, as linhas do cartão do Caixa, as Horas, o cartão de ação da Conversa e os grupos do Descontos na fonte aparecem como se escrevem, sem as letras maiúsculas. Os grupos do Descontos na fonte ganharam o ícone.
+- **Descontos ligados**: para marcar o que criar, o círculo das listas, no lugar da caixinha quadrada.
+- **Anos do Horizonte e Meses do Período**: o campo não mostra mais as setinhas; o que não é número sai ao digitar.
+- **Configurações**: o nome de cada opção no mesmo tamanho dos outros apps; e as letras de vários textos pequenos no tamanho certo.
+
 ## 1.185.0
 
 - **Gráficos**: o cartão novo **Uso da IA**, como o do CorrerIA. Em cima, o custo do mês com a previsão até o fim do mês, os tokens com quantos pedidos e o custo de hoje com o dos 7 dias. Embaixo, o **Custo por tipo**, o **Claude e Gemini** e o **Tokens por tipo**, com o nome inteiro de cada tipo. Só aparece com custo no mês, e entra na **Ordem dos cartões**.

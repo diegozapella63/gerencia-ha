@@ -334,6 +334,11 @@ class TestJanelas1145(_TelaInvest):
         self.assertTrue(self.js("document.querySelector('.folha .per-meses').classList.contains('fechado') || !document.querySelector('#per-atras').offsetParent"), "fecha pelo título")
         self.assertEqual(self.texto('.folha .per-meses .fl-val').strip(), "· 24 para trás, 0 à frente", "fechado, os dois ao lado do título")
         self.clicar('.folha .per-meses > [aria-expanded]')
+        # 1.186.0 (o PADROES.md, «Proibido» 5): campos de texto, sem as setas do navegador; o que não é dígito sai ao digitar
+        self.assertEqual(self.js("[...document.querySelectorAll('#per-atras, #per-frente')].map(e => [e.type, e.inputMode, e.className])"), [['text', 'numeric', 'inp']] * 2)
+        self.pg.fill('#per-atras', '')
+        self.pg.type('#per-atras', '1a2')
+        self.assertEqual(self.pg.input_value('#per-atras'), '12')
         self.pg.fill('#per-atras', '12')
         self.pg.fill('#per-frente', '12')
         self.pg.press('#per-frente', 'Enter')

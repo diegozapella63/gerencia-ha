@@ -562,11 +562,11 @@ details summary { cursor: pointer; font-weight: 600; }
 .venc-bar small { font: 600 12px/1 var(--font); color: var(--text-2); white-space: nowrap; }
 .venc-chart.sel .venc-bar[aria-pressed="false"] i { background: color-mix(in srgb, var(--muted) 45%, transparent); }
 .venc-bar:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; border-radius: 4px; }
-.venc-eixo { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding-top: 6px; font-size: 12.5px; color: var(--muted); text-align: center; white-space: nowrap; }
+.venc-eixo { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding-top: 6px; font-size: 12px; color: var(--muted); text-align: center; white-space: nowrap; }
 .venc-eixo .hoje { color: var(--text); font-weight: 700; }
 /* muitas colunas: mais juntas e nomes menores (o ajustarTextos diminui mais, se não couber) */
 .venc-chart.denso, .venc-eixo.denso { gap: 2px; }
-.venc-eixo.denso { font-size: 11.5px; }
+.venc-eixo.denso { font-size: 12px; } /* 1.186.0: o ajustarTextos diminui o que não cabe */
 .venc-lista { margin-top: 10px; }
 .venc-it { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; width: 100%; padding: 11px 2px; border-bottom: 1px solid var(--line); text-align: left; }
 .venc-it:last-child { border-bottom: 0; }
@@ -650,7 +650,7 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .cx-resumo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--card); border: 1px solid var(--line); border-radius: 18px; margin-bottom: 12px; }
 .cx-resumo > div { padding: 12px 12px 11px; min-width: 0; }
 .cx-resumo > div + div { border-left: 1px solid var(--line); }
-.cx-resumo span { display: block; font: 600 12px/1.2 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.cx-resumo span { display: block; font: 400 13px/1.3 var(--font); color: var(--muted); } /* 1.186.0: como o nome dos quadros do Uso da IA */
 .cx-resumo b { display: block; font: 600 19px/1.15 var(--font-d); margin-top: 4px; white-space: nowrap; }
 .cx-resumo small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; } /* 1.147.0: quebra a linha, nunca «…» (o «a pagar» cortava) */
 /* 1.149.0 (o dono: "Criar um card bonito com a previsão para o final do mês, se sobrar dinheiro uma cor, se faltar outra"):
@@ -666,7 +666,7 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .fim-mes .fim-rv { color: var(--fc); font: 700 21px/1 var(--font-d); white-space: nowrap; }
 .fim-mes:not(.fechada) .fim-rv { display: none; }
 .fim-hero { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 2px 0 16px; }
-.fim-diz { font: 600 13px/1.2 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--fc); }
+.fim-diz { font: 500 14px/1.3 var(--font); color: var(--fc); } /* 1.186.0: como se escreve, sem as maiúsculas espaçadas */
 .fim-v { font: 700 clamp(40px, 12vw, 54px)/1.02 var(--font-d); color: var(--fc); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .fim-q { font-size: 14px; color: var(--muted); }
 /* 1.170.0: o caixa que fica negativo no mês, uma linha com o sinal de ruim (a cor do .g-txt.ruim): no Fim do mês do Agora e no
@@ -721,7 +721,7 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .cxv-ic { grid-area: ic; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px;
   background: color-mix(in srgb, var(--vc) 16%, transparent); color: var(--vc); }
 .cxv-ic .ic { width: 19px; height: 19px; }
-.cxv-k { grid-area: k; min-width: 0; font: 600 12px/1.2 var(--font); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.cxv-k { grid-area: k; min-width: 0; font: 500 14px/1.3 var(--font); color: var(--muted); } /* 1.186.0: sem as maiúsculas espaçadas */
 .cxv-s { grid-area: s; min-width: 0; font-size: 13px; line-height: 1.25; color: var(--muted); }
 .cxv-v { grid-area: v; min-width: 0; overflow: hidden; text-align: right; font: 700 26px/1.1 var(--font-d); color: var(--vc);
   white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -746,7 +746,7 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .cxv-rn b { font: 700 13px/1 var(--font-d); color: var(--text); font-variant-numeric: tabular-nums; }
 .cxv-rn span { font-size: 9.5px; color: var(--muted); margin-top: 2px; }
 .cxv-bal { grid-column: 1 / -1; display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--card-2); border: 1px solid var(--line); }
-.cxv-bal-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--muted); }
+.cxv-bal-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); }
 .cxv-bal-top b { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
 .cxv-bal-track { display: flex; gap: 3px; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .cxv-bal-track i { display: block; height: 100%; border-radius: 999px; }
@@ -853,7 +853,7 @@ details summary { list-style-position: inside; }
 .aviso-det > summary { display: flex; align-items: center; gap: 8px; padding: 11px 13px; cursor: pointer; list-style: none; font: 650 14px/1.35 var(--font); color: var(--terc); -webkit-tap-highlight-color: transparent; }
 .aviso-det > summary::-webkit-details-marker { display: none; }
 .aviso-det > summary .av-t { flex: 1 1 auto; min-width: 0; }
-.aviso-det > summary .av-n { font-size: 12.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--terc) 14%, transparent); color: var(--terc); white-space: nowrap; }
+.aviso-det > summary .av-n { font-size: 13px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--terc) 14%, transparent); color: var(--terc); white-space: nowrap; }
 .aviso-det > summary .av-ch { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
 .aviso-det[open] > summary .av-ch { transform: rotate(180deg); }
 .aviso-det .av-lista { list-style: none; margin: 0; padding: 0 13px 10px; border-top: 1px solid color-mix(in srgb, var(--terc) 18%, transparent); display: flex; flex-direction: column; }
@@ -937,7 +937,7 @@ details summary { list-style-position: inside; }
 .ia-saldos-res { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; padding: 12px 14px; margin: 0 0 12px; border-radius: 14px; background: var(--card-2); }
 .ia-saldos-res span { color: var(--text-2); }
 .ia-saldos-res b { font: 600 20px/1.1 var(--font-d); margin-left: 4px; }
-.ia-saldos-res small { flex-basis: 100%; color: var(--muted); font-size: 12.5px; }
+.ia-saldos-res small { flex-basis: 100%; color: var(--muted); font-size: 13px; }
 .ia-saldos-btn { margin: 0 0 14px; }
 .imp-saldos { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; text-align: left; }
 .btn[disabled] { opacity: .45; pointer-events: none; }
@@ -1030,7 +1030,9 @@ details summary { list-style-position: inside; }
 .desc-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
 .desc-cab .sub-lbl { margin: 0; }
 @media (max-width: 380px) { .desc-box { margin-left: 0; padding: 12px; } }
-.sub-lbl { font: 600 12px/1.2 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 14px 0 8px; }
+/* 1.186.0 (o PADROES.md, «Proibido» 1): o título de um grupo dentro do cartão, com o ícone, sem as maiúsculas espaçadas */
+.sub-lbl { display: flex; align-items: center; gap: 8px; font: 500 14px/1.3 var(--font); color: var(--text-2); margin: 14px 0 8px; }
+.sub-lbl > .ic-s { flex: none; color: var(--accent-text); }
 .parte-l { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 8px; }
 .parte-l .pref { margin: 0; }
 .desc-ed { padding: 10px 12px; margin-bottom: 8px; }
@@ -1071,7 +1073,13 @@ details summary { list-style-position: inside; }
 .lig-l span { flex: 1; min-width: 0; }
 .lig-l b { font: 600 16px/1 var(--font-d); color: var(--sai); white-space: nowrap; }
 .lig-l .ic-s { color: var(--muted); flex: none; }
-.lig-l input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+/* 1.186.0 (o PADROES.md, «Proibido» 6: a caixinha quadrada do navegador): o círculo de marcar itens, com a caixa invisível por cima */
+.lig-mk { position: relative; display: grid; place-items: center; flex: none; width: 26px; height: 26px; cursor: pointer; }
+.lig-mk > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.lig-mk > .mk { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line-2); background: var(--card); color: transparent; pointer-events: none; }
+.lig-mk > .mk .ic { width: 15px; height: 15px; stroke-width: 3; }
+.lig-mk > input:checked + .mk { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.lig-mk > input:focus-visible + .mk { outline: 3px solid var(--accent); outline-offset: 2px; }
 .vinc-st { display: flex; align-items: center; gap: 6px; margin: 0; min-height: 50px; color: var(--text-2); font-size: 15px; }
 .vinc-st .ic-s { color: var(--accent-text); flex: none; }
 
@@ -1112,7 +1120,7 @@ details summary { list-style-position: inside; }
 .mais-abas .ic-s { width: 17px; height: 17px; }
 @media (max-width: 600px) { .mais-abas .ic-s { display: none; } }
 /* 1.127.2 (o dono: "Padronizar em todos os apps da tela de config o padrão ali do correria"): os mesmos espaços do CorrerIA */
-@media (max-width: 400px) { .mais-abas button { padding: 0 6px; font-size: 14.5px; } }
+@media (max-width: 400px) { .mais-abas button { padding: 0 6px; font-size: 14px; } }
 @media (max-width: 360px) { .mais-abas { gap: 0; padding: 3px; } .mais-abas button { padding: 0 4px; font-size: 13.5px; } }
 .mais-painel.abas { min-height: calc(100dvh - 160px); }
 .mais-head { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; }
@@ -1145,7 +1153,7 @@ details summary { list-style-position: inside; }
 .sb-oque { margin: 0; color: var(--muted); font: 600 13px/1.4 var(--font); letter-spacing: .14em; text-transform: uppercase; }
 @media (max-width: 360px) { .sb-oque { font-size: 11px; letter-spacing: .06em; } }
 .sb-lema { margin: 14px 0 0; color: var(--text); font-size: 16px; font-style: italic; }
-.sb-txt { margin: 0; color: var(--text); font-size: 15.5px; line-height: 1.55; }
+.sb-txt { margin: 0; color: var(--text); font-size: 16px; line-height: 1.55; }
 .sb-apps { list-style: none; margin: 0; padding: 0; }
 .sb-app { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 0; color: inherit; text-decoration: none; border-top: 1px solid var(--line); }
 .sb-apps > li:first-child > .sb-app { border-top: 0; }
@@ -1186,7 +1194,7 @@ details summary { list-style-position: inside; }
 .opts .ot b > .ic-s { flex: none; color: var(--accent-text); }
 .opts .ot b:has(> .ic-s) + span { padding-left: 26px; }
 .opts .ot { flex: 1; min-width: 220px; }
-.opts .ot b { display: block; font-weight: 600; font-size: 15.5px; }
+.opts .ot b { display: block; font-weight: 600; font-size: 15px; } /* 1.186.0: o nome da opção, 600 15px */
 .opts .ot span { display: block; margin-top: 2px; font-size: 13.5px; line-height: 1.4; color: var(--muted); }
 .opts .btn { flex: none; }
 .bk-lista { margin-top: 14px; border-top: 1px solid var(--line); }
@@ -1209,7 +1217,7 @@ details summary { list-style-position: inside; }
 .uso-bar i { display: block; width: 100%; max-width: 24px; min-height: 2px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--muted) 45%, transparent); transition: background .15s; }
 .uso-bar[aria-pressed="true"] i { background: var(--accent); }
 .uso-bar:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
-.uso-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding-top: 5px; font-size: 12.5px; color: var(--muted); text-align: center; }
+.uso-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding-top: 5px; font-size: 12px; color: var(--muted); text-align: center; }
 .uso-cap { margin: 0; padding: 8px 0 10px; min-height: 1.5em; font-size: 14px; color: var(--muted); }
 .uso-cap b { color: var(--text); font-weight: 600; }
 /* 1.171.0 (o dono: "organizar isso aqui, olha a zona"; "gostei, pode seguir assim no uso da ia para todos os apps"): cada
@@ -1375,7 +1383,7 @@ ul.iag-leg i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
 .voz-estado { font: 600 21px/1.2 var(--font-d); margin-top: 6px; }
 .voz-tempo { color: var(--muted); font-variant-numeric: tabular-nums; }
 .voz-dica { margin: 0; max-width: 34ch; color: var(--muted); font-size: 14px; line-height: 1.45; }
-.ouvido { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--card-2); font-size: 14.5px; line-height: 1.4; }
+.ouvido { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--card-2); font-size: 15px; line-height: 1.4; }
 .ouvido .ic-s { flex: none; margin-top: 2px; color: var(--accent-text); }
 
 /* ---------- computador (1000 px ou mais), como no ResolvIA, no CronologIA e no InventarIA:
@@ -1569,7 +1577,7 @@ button.side-brand.marca { display: block; width: 100%; }
 .seg.tx-dir { margin: 0; gap: 6px; }
 .seg.tx-dir button { flex: 1 1 0; width: 84px; padding: 9px 6px; font-size: 14px; }
 .bens-tx > span:first-child { min-width: 0; }
-.bens-tx small { display: block; color: var(--muted); font-size: 12.5px; }
+.bens-tx small { display: block; color: var(--muted); font-size: 13px; }
 .pref.mini { width: 88px; flex: none; padding: 0 10px; min-height: 42px; }
 .pref.mini input { width: 100%; text-align: right; padding: 8px 4px; font-size: 16px; }
 .bens-l { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -1586,7 +1594,7 @@ input[readonly] { opacity: .8; }
 .inv.inv-ro { border-style: dashed; background: color-mix(in srgb, var(--c4) 5%, var(--card)); }
 .bens-evo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 10px; }
 .bens-evo div { background: var(--card-2); border-radius: 12px; padding: 10px 12px; min-width: 0; }
-.bens-evo span { display: block; color: var(--muted); font-size: 12.5px; }
+.bens-evo span { display: block; color: var(--muted); font-size: 13px; }
 .bens-evo b { display: block; font: 600 17px/1.2 var(--font-d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- conversar com a IA (o balão ao lado do microfone) */
@@ -1608,7 +1616,7 @@ input[readonly] { opacity: .8; }
 .ch-pensando span:nth-child(3) { animation-delay: .3s; }
 @keyframes ch-ponto { 0%, 60%, 100% { opacity: .3; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
 .ch-acao { border: 1px solid var(--line-2); border-radius: var(--r-card); background: var(--card); padding: 12px 14px; }
-.ch-acao-t { margin: 0 0 6px; font: 600 13px/1.2 var(--font); letter-spacing: .04em; text-transform: uppercase; color: var(--text-2); }
+.ch-acao-t { margin: 0 0 8px; font: 500 14px/1.3 var(--font); color: var(--text-2); } /* 1.186.0: o título de grupo, 8 px até a lista */
 .ch-itens { list-style: none; margin: 0; padding: 0; }
 .ch-itens li { display: flex; align-items: baseline; gap: 10px; padding: 6px 0; }
 .ch-itens li + li { border-top: 1px solid var(--line); }
@@ -2018,6 +2026,7 @@ input[readonly] { opacity: .8; }
 
 /* 1.71.0 (padrão da família): todo botão com texto tem ícone; os que não são .btn alinham o ícone com o texto */
 .chip, .link, .link-in, #toast .toast-a, .cam-pronto { display: inline-flex; align-items: center; gap: 6px; }
+.conf-txt { margin: 0; color: var(--text-2); font-size: 16px; line-height: 1.45; } /* 1.186.0: o texto do confirmar(), no corpo de 16px */
 .link-in .ic-s, .link .ic-s { width: 16px; height: 16px; }
 .mes-nome { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .mes-nome .ic-s { color: var(--accent-text); }
@@ -2304,6 +2313,7 @@ header.cab { margin-bottom: 14px; }
 @media (min-width: 1000px) { header.cab { margin-bottom: 18px; } }
 /* 1.127.0 (o dono: "texto e icone na mesma linha"): o ícone e o nome de um campo na mesma linha */
 .campo > b:has(> svg) { display: flex; align-items: center; gap: 8px; }
+.campo > b:has(> svg) + :is(select, input, .pref, .seg) { margin-top: 8px; } /* 1.186.0: no lugar do style="margin-top:8px" */
 /* 1.127.0: a Carteira, a Evolução e a Divisão são seções; os gráficos dentro delas, sem outro cartão em volta */
 .inv-busca-linha > .inv-busca { flex: 1; min-width: 0; margin: 0; }
 .card.inv-sec { margin-bottom: 14px; }
@@ -2418,7 +2428,7 @@ header.cab::after {
 .hr-card .hr-rv { color: var(--hc); font: 700 21px/1 var(--font-d); white-space: nowrap; }
 .hr-card:not(.fechada) .hr-rv { display: none; }
 .hr-hero { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 2px 0 14px; }
-.hr-k { font: 600 13px/1.2 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--hc); }
+.hr-k { font: 500 14px/1.3 var(--font); color: var(--hc); } /* 1.186.0: como o .fim-diz, sem as maiúsculas espaçadas */
 .hr-v { font: 700 clamp(38px, 11vw, 50px)/1.02 var(--font-d); color: var(--hc); font-variant-numeric: tabular-nums; }
 .hr-q { font-size: 14px; color: var(--muted); }
 .hr-q b { color: var(--text); font-weight: 600; }
@@ -2512,7 +2522,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .g-num-ic .ic { width: 18px; height: 18px; }
 .g-num-n { min-width: 0; font: 600 14px/1.2 var(--font); color: var(--text); }
 .g-num > b { grid-column: 1 / -1; min-width: 0; font: 700 24px/1.1 var(--font-d); overflow-wrap: anywhere; }
-.g-num > small { grid-column: 1 / -1; min-width: 0; font-size: 12.5px; line-height: 1.3; color: var(--muted); }
+.g-num > small { grid-column: 1 / -1; min-width: 0; font-size: 13px; line-height: 1.3; color: var(--muted); }
 @media (min-width: 1000px) {
   .g-nums { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
   /* 1.160.1 (o dono: "deixar os cards sempre alinhados igual fizemos no ronda… eles sempre 'encerram' junto"): as

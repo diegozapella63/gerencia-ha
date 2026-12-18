@@ -300,7 +300,7 @@ class TestInicio(TelaMais):
           const c = getComputedStyle(e).color; e.remove(); return getComputedStyle(document.querySelector(sel)).color === c; }"""
         for invs in ([], INVS):
             self.abrir(base(bancos=BANCOS, investimentos=invs, lancamentos=LANC))
-            self.assertEqual(self.texto("#fim-mes .fim-hero"), "VAI SOBRAR\nR$ 3.610\nFaltam 28 dias", "entra 5.000, sai 1.200 e 190 a pagar")
+            self.assertEqual(self.texto("#fim-mes .fim-hero"), "Vai sobrar\nR$ 3.610\nFaltam 28 dias", "entra 5.000, sai 1.200 e 190 a pagar")
             self.assertEqual(self.texto("#fim-mes .rot-t"), "Fim de novembro")
             self.assertEqual(self.textos("#fim-mes .fim-bk"), ["Entra\nR$ 5.000", "Sai\nR$ 1.390"])
             self.assertEqual(self.textos("#fim-mes .fim-b small"), ["R$ 5.000 já entrou", "R$ 1.200 já saiu · R$ 190 a pagar"])
@@ -316,7 +316,7 @@ class TestInicio(TelaMais):
         self.assertEqual(larg, [100, 0, 24, 4, 0], "a escala é o maior: o que entra (5.000); sai 1.200 e 190")
         # com o dia a dia que ainda deve vir (o servidor), falta: o vermelho e a seta para baixo
         self.js("(T.S.previsaoRev = T.S.d.rev, T.S.previsao = a, T.render())", {"mes": "2026-11", "previsto": 5590, "media": 3000, "dia_a_dia": 4000})
-        self.assertEqual(self.texto("#fim-mes .fim-hero"), "VAI FALTAR\nR$ 390\nFaltam 28 dias")
+        self.assertEqual(self.texto("#fim-mes .fim-hero"), "Vai faltar\nR$ 390\nFaltam 28 dias")
         self.assertEqual(self.textos("#fim-mes .fim-bk")[1], "Sai\nR$ 5.390")
         self.assertEqual(self.textos("#fim-mes .fim-b small")[1], "R$ 1.200 já saiu · R$ 190 a pagar · R$ 4.000 do dia a dia")
         self.assertTrue(self.js("document.querySelector('#fim-mes').classList.contains('falta')"))
