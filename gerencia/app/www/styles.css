@@ -391,6 +391,8 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
   padding: 14px max(10px, env(safe-area-inset-right, 0px)) 12px max(20px, env(safe-area-inset-left, 0px));
 }
 .folha-cab h2 { flex: 1; margin: 0; font: 600 22px/1.15 var(--font-d); }
+/* 1.182.0: o ‹ Voltar da janela do CorrerIA, antes do título, encostado na borda como o X do outro lado */
+.folha-cab > .folha-volta { flex: none; margin-left: -12px; }
 .folha-cab h2 { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .folha-ic { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 9px; background: color-mix(in srgb, var(--accent) 17%, transparent); color: var(--accent-text); }
 .folha-ic .ic { width: 18px; height: 18px; }

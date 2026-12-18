@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.181.0';
+const VERSAO = '1.182.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -8897,7 +8897,13 @@ function pintarFolha(scrollPara) {
   el.classList.toggle('folha-chat', FOLHA.montar === montarChat);  // 1.111.0: no computador, a Conversa na lateral
   const veu = $('#folhas .veu');
   if (veu) veu.classList.toggle('chat-veu', FOLHA.montar === montarChat);
-  el.innerHTML = `<div class="folha-cab"><h2><span class="folha-ic" aria-hidden="true">${ic(f.icone || iconeFolha(f.titulo))}</span><span class="folha-tt">${f.titulo}</span></h2>${f.cab || ''}<button class="icbtn" data-a="fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>
+  // 1.182.0 (o dono, com o print do Lançar horas aberto pelo Adicionar do CorrerIA: "o botão voltar daqui deveria voltar a tela anterior do adicionar"): na
+  // janela que o CorrerIA abre, o ‹ Voltar antes do título (como no ResolvIA e na Nota fiscal do InventarIA), fora do Tab:
+  // fecha como o X (com a pergunta, se mudou algo) e o CorrerIA volta ao menu do Adicionar. Só na primeira: a sub-janela
+  // volta para ela pelo X
+  const voltaJan = JANELA && JAN.tipo && !PILHA.length
+    ? `<button class="icbtn folha-volta" data-a="folha-voltar" tabindex="-1" aria-label="Voltar" title="Voltar">${ic('back')}</button>` : '';
+  el.innerHTML = `<div class="folha-cab">${voltaJan}<h2><span class="folha-ic" aria-hidden="true">${ic(f.icone || iconeFolha(f.titulo))}</span><span class="folha-tt">${f.titulo}</span></h2>${f.cab || ''}<button class="icbtn" data-a="fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>
     <div class="folha-corpo">${f.corpo}</div>${f.pe ? `<div class="folha-pe">${f.pe}</div>` : ''}`;
   // 1.155.0 (o dono: "em telas maiores essas telas de adicionar de todos os apps poderiam ter largura pelo menos o dobro
   // maior, até para ter mais espaço para os botões"): a janela com campos (adicionar, editar) fica larga no computador; as
@@ -10303,6 +10309,7 @@ document.addEventListener('click', ev => {
         acao: () => api.restaurar(v).then(d => { S.d = normalizar(d); render(); toast('Versão restaurada'); }).catch(e => toast(e.message)) });
       break;
     case 'fechar': if (!guardaFolha()) fecharFolha(false, true); break;  // 1.110.0: com mudança, pergunta antes
+    case 'folha-voltar': if (!guardaFolha()) fecharFolha(false, true); break;  // 1.182.0: o ‹ da janela do CorrerIA, como o X
     case 'sair-ficar': sairDaPergunta(); break;
     case 'sair-nada': break;
     case 'sair-descartar': sairDaPergunta('descartar'); break;

@@ -157,6 +157,39 @@ class TestJanelaDoCorreria(unittest.TestCase):
         self.assertEqual(self.avisos()[-1], {"novo": "fechou", "tipo": "despesa"})
         self.assertFalse(any(x["descricao"] == "Padaria do Beto" for x in self.dados()["lancamentos"]), "nada salvo")
 
+    def test_1_182_o_voltar_do_alto_volta_ao_adicionar(self):
+        """1.182.0 (o dono, com o print do Lançar horas aberto pelo Adicionar do CorrerIA: "o botão voltar daqui deveria voltar
+        a tela anterior do adicionar"): a janela do CorrerIA com o ‹ Voltar antes do título, fora do Tab; sem mudança, avisa
+        fechou (o CorrerIA volta ao menu); com mudança, a pergunta antes; a sub-janela não tem o ‹."""
+        self.abrir("?novo=despesa&janela=1")
+        cab = self.fr.evaluate("""() => [...document.querySelector('#folhas .folha-cab').children].map((e) => e.tagName === 'H2' ? 'h2'
+            : (e.getAttribute('aria-label') || e.className))""")
+        self.assertEqual(cab[0], "Voltar", "o ‹ primeiro, antes do título")
+        self.assertEqual(cab[1], "h2")
+        self.assertEqual(cab[-1], "Fechar")
+        b = self.fr.locator('.folha-cab [data-a="folha-voltar"]')
+        self.assertEqual(b.get_attribute("tabindex"), "-1", "fora do Tab")
+        caixa = self.fr.evaluate("() => { const r = document.querySelector('.folha-volta').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), r.left >= 0]; }")
+        self.assertEqual(caixa, [44, 44, True], "44 px, dentro da tela")
+        self.fr.locator(".imp-tile").first.click()
+        self.assertNotEqual(self.titulo(), "Nova despesa", "a sub-janela abre por cima")
+        self.assertEqual(self.fr.locator('.folha-cab [data-a="folha-voltar"]').count(), 0, "a sub-janela sem o ‹: o X volta para a de baixo")
+        self.ordem()
+        self.assertEqual(self.titulo(), "Nova despesa")
+        b.click()
+        self.esperar_aviso("fechou")
+        self.assertEqual(self.avisos(), [{"novo": "pronto", "tipo": "despesa"}, {"novo": "fechou", "tipo": "despesa"}])
+        self.assertIsNone(self.titulo())
+        # com mudança: a pergunta «Salvar as mudanças?»; o Descartar fecha sem salvar
+        self.abrir("?novo=despesa&janela=1")
+        self.fr.locator("#lf-desc").fill("Mercado da Ana")
+        self.fr.locator('.folha-cab [data-a="folha-voltar"]').click()
+        self.assertTrue(self.visivel(".sair-caixa"), "a pergunta antes de voltar")
+        self.assertEqual([a["novo"] for a in self.avisos()], ["pronto"])
+        self.fr.locator('.sair-caixa [data-a="sair-descartar"]').click()
+        self.esperar_aviso("fechou")
+        self.assertFalse(any(x["descricao"] == "Mercado da Ana" for x in self.dados()["lancamentos"]), "nada salvo")
+
     def test_o_x_e_o_descartar_avisam_fechou(self):
         self.abrir("?novo=banco&janela=1")
         self.fr.locator('.folha-cab [data-a="fechar"]').click()

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.182.0
+
+- **Adicionar do CorrerIA**: a janela que abre (Lançar horas, Nova despesa e as outras) ganhou o **‹ Voltar** antes do título. Ele volta para o menu do Adicionar sem salvar. Se você mudou algo, pergunta antes.
+
 ## 1.181.0
 
 - **Benefícios**: o **Para conferir**, com o que a IA achou, virou uma faixa que abre e fecha, com a contagem ao lado. O aparelho lembra se você deixou aberta ou fechada.
