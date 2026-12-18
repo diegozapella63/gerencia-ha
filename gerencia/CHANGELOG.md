@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.186.1
+
+- **Caixas de seleção**: o nome de cada grupo de opções (por exemplo, os grupos de contas e cartões) aparece sem letras maiúsculas, no mesmo tamanho dos títulos dos campos dos outros apps.
+
 ## 1.186.0
 
 - **Títulos**: o resumo do Caixa, o Fim do mês, as linhas do cartão do Caixa, as Horas, o cartão de ação da Conversa e os grupos do Descontos na fonte aparecem como se escrevem, sem as letras maiúsculas. Os grupos do Descontos na fonte ganharam o ícone.
