@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.184.1
+
+- **Benefícios e Para ganhar mais**: o nome **Vários de uma vez** tem de novo o espaço até os botões **Todos** e **Os que faltam**, nos três cartões.
+
 ## 1.184.0
 
 - **Uso da IA do CorrerIA**: os pedidos do GerencIA aparecem lá com nomes que dizem o que geraram, sem o nome do banco ou do site: **Pesquisar promoções de assinatura na internet**, **Ler ofertas de investimento de um site**, **Conferir preço de assinatura**, **Preço da energia (kWh)**.

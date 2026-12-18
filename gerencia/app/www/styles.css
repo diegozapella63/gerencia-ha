@@ -1829,6 +1829,9 @@ input[readonly] { opacity: .8; }
 .ben-box > .ben-row:has(+ .ben-id-pe) { border-bottom: 0; }  /* a linha fina só entre os benefícios */
 .ben-lote { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
 .ben-lote > .lbl, .ben-achados-l { display: flex; align-items: center; gap: 8px; }
+/* 1.184.1 (o dono: "arrumar espaçamento desse cara… entre o label e os botões, parece que os 3 estão assim"): sem a ajuda que saiu
+   na 1.181.0, o nome ficou colado nos botões; agora com o espaço e a letra do nome de um campo */
+.ben-lote > .lbl { margin-bottom: 8px; color: var(--text-2); font: 500 14px/1.3 var(--font); }
 .ben-lote > .ajuda { margin: 7px 0 10px; }
 .ben-lote-job { margin-top: 14px; }
 .ben-lote-job p { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-2); font-size: 14px; }

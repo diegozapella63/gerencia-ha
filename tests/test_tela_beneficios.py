@@ -91,6 +91,8 @@ class TestLista(TelaBen):
         # 1.157.0: no título do cartão, à direita (numa tela estreita, só o ícone: o nome no aria-label)
         b = "#beneficios > .mais-head > .dobrar-tudo.dt-rot"
         self.pg.wait_for_selector(b + ":not([hidden])")
+        # 1.184.1: o nome vem logo depois de o botão aparecer (na bateria inteira, às vezes ainda None)
+        self.pg.wait_for_function("(document.querySelector('#beneficios .dt-rot') || {}).ariaLabel === 'Fechar tudo'", timeout=5000)
         self.assertEqual(self.pg.get_attribute(b, "aria-label"), "Fechar tudo")
         self.assertEqual(self.js("getComputedStyle(document.querySelector('#beneficios .painel-lead')).maxWidth"), "none")
         self.clicar(b)
@@ -404,6 +406,9 @@ class TestLerComIA(TelaBen):
         self.assertEqual(self.texto("#beneficios .ben-lote > .lbl"), "Vários de uma vez", "nos Gerais também")
         for c in ("#ben-cartoes", "#beneficios"):
             self.assertEqual(self.textos(f"{c} .ben-lote > .btns-2 .btn"), ["Todos", "Os que faltam"], c)
+            # 1.184.1 (o dono: "arrumar espaçamento… entre o label e os botões"): 8 px entre o nome e os botões
+            vao = self.js(f"(() => {{ const l = document.querySelector('{c} .ben-lote > .lbl'), b = document.querySelector('{c} .ben-lote > .btns-2'); return Math.round(b.getBoundingClientRect().top - l.getBoundingClientRect().bottom); }})()")
+            self.assertEqual(vao, 8, c)
             self.assertEqual(self.js(f"[...document.querySelectorAll('{c} .ben-lote > .btns-2 .btn')].map(b => b.className)"), ["btn out", "btn out"], c)
         self.assertEqual(self.conta('[data-a="lote-escolher"]'), 0, "sem o Escolher quais")
         self.clicar('#ben-cartoes [data-a="lote-faltam"]')
