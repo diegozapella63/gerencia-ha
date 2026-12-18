@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.183.0
+
+- **Uso da IA**: cada linha do custo diz que é do GerencIA («GerencIA: Conversa») e todo pedido à IA tem um nome que diz o que é: **Preço da energia (kWh)**, **Falar os lançamentos**, **Ler arquivo com IA**.
+- **Uso da IA**: saiu a frase «A lista é deste mês. O CorrerIA estima o custo…» embaixo do custo.
+- **Nota fiscal do InventarIA**: o GerencIA manda a cor do banco e da categoria, para o InventarIA mostrar.
+
 ## 1.182.0
 
 - **Adicionar do CorrerIA**: a janela que abre (Lançar horas, Nova despesa e as outras) ganhou o **‹ Voltar** antes do título. Ele volta para o menu do Adicionar sem salvar. Se você mudou algo, pergunta antes.

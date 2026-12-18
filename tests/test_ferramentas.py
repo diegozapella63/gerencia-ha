@@ -128,6 +128,16 @@ class TestLeitura(unittest.TestCase):
         c = json_de("cadastros", {}, d)
         self.assertEqual(c["contas"], [{"id": "cc", "nome": "Banco Azul · Ana", "banco": "Banco Azul", "pessoa": "Ana", "cartao_de_debito": True,
                                         "cartao_de_credito": {"fecha_dia": 5, "vence_dia": 10}}])
+        # 1.183.0 (o dono: "as categorias (e acho que até os bancos tem cores) porque não usar elas aqui"): a cor do banco na
+        # conta e no banco, e a da categoria, quando há
+        d["bancos"][0]["cor"] = "#62B5FF"
+        d.setdefault("categorias", []).append({"id": "cat-exemplo", "nome": "Feira", "tipo": "despesa", "cor": "#8BD45F"})
+        cc = json_de("cadastros", {}, d)
+        self.assertEqual(cc["contas"][0]["cor"], "#62B5FF")
+        self.assertEqual(cc["bancos"][0]["cor"], "#62B5FF")
+        self.assertEqual(next(x for x in cc["categorias"] if x["id"] == "cat-exemplo")["cor"], "#8BD45F")
+        del d["bancos"][0]["cor"]
+        d["categorias"].pop()
         d["bancos"][0]["contas"][0]["debito"] = False
         self.assertFalse(json_de("cadastros", {}, d)["contas"][0]["cartao_de_debito"], "1.57.0: sem cartão de débito")
         del d["bancos"][0]["contas"][0]["debito"]

@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.182.0';
+const VERSAO = '1.183.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -8525,7 +8525,8 @@ function maisIntegracoes() {
 }
 
 /* --------- Uso da IA (igual ao do InventarIA): hoje, 7 dias e o mês, gráfico por dia e as últimas chamadas */
-const USO_TIPO = { beneficios: 'Ler benefícios', milhas: 'Ler milhas', ofertas: 'Ler ofertas de investimento', promocoes: 'Promoções de assinaturas', caixa: 'Ler lançamentos', invest: 'Ler investimentos', holerite: 'Ler recibo de pagamento', precos: 'Conferir preço de assinatura', fala: 'Falar', ler: 'Ler com IA', saldos: 'Atualizar investimentos', chat: 'Conversa', whatsapp: 'Conversa no CorrerIA' };
+// 1.183.0 (o dono: "tudo que chama a IA precisa ter um nome claro do que é"; "vale para todos os apps"): cada tipo diz o que é
+const USO_TIPO = { beneficios: 'Ler benefícios', energia: 'Preço da energia (kWh)', milhas: 'Ler milhas', ofertas: 'Ler ofertas de investimento', promocoes: 'Promoções de assinaturas', caixa: 'Ler lançamentos', invest: 'Ler investimentos', holerite: 'Ler recibo de pagamento', precos: 'Conferir preço de assinatura', fala: 'Falar os lançamentos', ler: 'Ler arquivo com IA', saldos: 'Atualizar investimentos', chat: 'Conversa', whatsapp: 'Conversa no CorrerIA' };
 const USO_RES = { ok: '', cota: 'recusado pelo limite', erro: 'erro' };  // 1.171.0: «cota» vira «limite»
 const DIA_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const milTokens = n => { n = +n || 0; return n >= 1e6 ? `${(n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : n >= 1000 ? `${Math.round(n / 1000)} mil` : String(Math.round(n)); };
@@ -8576,8 +8577,8 @@ function provedoresIA(u) {
 // 1.171.0 (o dono: "organizar isso aqui, olha a zona"): o custo dos pedidos pelo CorrerIA em três quadros, como os de cima,
 // e a lista do mês por tipo, como o custoUso do CorrerIA; sem custo, nada
 const usdCurto = n => n > 0 && n < 0.01 ? 'menos de US$ 0,01' : 'US$ ' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
-// 1.173.0 (o dono: «Pode colocar o mês»): «com os preços de novembro de 2026», o mês da tabela de preços do CorrerIA
-const precosDe = p => /^\d{4}-(0[1-9]|1[0-2])$/.test(p || '') ? ` com os preços de ${nomeMes(p)}` : '';
+// 1.183.0 (o dono: "A lista é deste mês. O CorrerIA estima o custo… pode tirar isso de todos os apps"; "tem que aparecer
+// App: XXX"): sem a nota embaixo, e cada linha com o nome do app, como no CorrerIA
 function custoUso(u) {
   const v = [u.today, u.week, u.month].map(t => (t && t.custo_usd) || 0);
   if (!v.some(n => n > 0)) return '';
@@ -8585,8 +8586,7 @@ function custoUso(u) {
   const tipos = Object.entries((u.month && u.month.custo_tipos) || {}).sort((a, b) => b[1].usd - a[1].usd);
   return `<div class="uso-sec">${ic('wallet', 'ic-s')}Custo pelo CorrerIA</div>
     <div class="uso-tiles">${quadro('Hoje', v[0])}${quadro('7 dias', v[1])}${quadro('Este mês', v[2])}</div>
-    ${tipos.length ? `<ul class="uso-custo" aria-label="Custo neste mês">${tipos.map(([k, t]) => `<li><b>${esc(USO_TIPO[k] || k)}</b><span class="v">${usdCurto(t.usd)}</span><span class="t">${milTokens(t.tokens)} tokens</span></li>`).join('')}</ul>
-    <p class="nota uso-nota custo-nota">A lista é deste mês. O CorrerIA estima o custo${precosDe(u.month && u.month.precos_de)}.</p>` : ''}`;
+    ${tipos.length ? `<ul class="uso-custo" aria-label="Custo neste mês">${tipos.map(([k, t]) => `<li><b>GerencIA: ${esc(USO_TIPO[k] || k)}</b><span class="v">${usdCurto(t.usd)}</span><span class="t">${milTokens(t.tokens)} tokens</span></li>`).join('')}</ul>` : ''}`;
 }
 function cardUsoIA() {
   const u = S.uso;

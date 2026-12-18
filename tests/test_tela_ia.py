@@ -1492,26 +1492,25 @@ class TestCardsDaIAEmMais(TelaIA):
         partes = self.js("""[...document.querySelectorAll('#uso-ia :is(.uso-tiles, .uso-chart, .uso-dias, .uso-cap, .uso-sec, .uso-tipos, .uso-custo, .uso-nota, .uso-ult)')]
           .map(e => e.classList[0] === 'uso-sec' || e.classList.contains('uso-nota') ? e.textContent.trim().slice(0, 12) : e.classList[0])""")
         self.assertEqual(partes, ["uso-tiles", "uso-chart", "uso-dias", "uso-cap", "Em 7 dias", "uso-tipos", "Custo pelo C", "uso-tiles", "uso-custo",
-                                  "A lista é de", "Gemini: veja", "uso-ult"])
+                                  "Gemini: veja", "uso-ult"])
         self.assertEqual(self.js("[...document.querySelectorAll('#uso-ia .uso-tile.din')].map(t => t.innerText.replace(/\\s+/g, ' ').trim())"),
                          ["HOJE US$ 0 menos de 1 centavo", "7 DIAS US$ 0,09", "ESTE MÊS US$ 0,25"])
         linhas = [_limpo(x) for x in self.textos("#uso-ia .uso-custo li")]
         self.assertEqual(len(linhas), 2)
         self.assertTrue(linhas[0].endswith("US$ 0,25 27 mil tokens") and linhas[1].endswith("menos de US$ 0,01 2 mil tokens"), linhas)
+        # 1.183.0 (o dono: "tem que aparecer App: XXX"; "tudo que chama a IA precisa ter um nome claro do que é")
+        self.assertEqual(self.textos("#uso-ia .uso-custo li b"), ["GerencIA: Ler arquivo com IA", "GerencIA: Conversa"])
         vaos = self.js("""(() => { const q = s => document.querySelector(s), cs = s => getComputedStyle(q(s)), secs = document.querySelectorAll('#uso-ia .uso-sec');
           return [cs('#uso-ia .uso-sec').marginTop, cs('#uso-ia .uso-sec').marginBottom, cs('#uso-ia .uso-sec').fontWeight, !!q('#uso-ia .uso-sec svg'),
                   Math.round(secs[1].getBoundingClientRect().top - q('#uso-ia .uso-tipos').getBoundingClientRect().bottom),
                   cs('#uso-ia .uso-tile.din .v').fontSize, cs('#uso-ia .uso-tile.din .v').whiteSpace, cs('#uso-ia .uso-ult').marginTop,
                   getComputedStyle(q('#uso-ia .uso-custo li')).display, getComputedStyle(q('#uso-ia .uso-custo li')).paddingTop]; })()""")
         self.assertEqual(vaos, ["16px", "8px", "600", True, 16, "20px", "nowrap", "10px", "grid", "8px"])
-        # 1.173.0 (o dono: «Pode colocar o mês»): a nota do custo com o mês da tabela de preços do CorrerIA; sem ele (ou um
-        # que não é mês), a de antes
-        self.assertEqual(self.texto("#uso-ia .custo-nota"), "A lista é deste mês. O CorrerIA estima o custo.")
-        for ruim in ("2026-13", "novembro", 202611, "2026-1"):
-            self.js("(T.S.uso.month.precos_de = a, T.render(), true)", ruim)
-            self.assertEqual(self.texto("#uso-ia .custo-nota"), "A lista é deste mês. O CorrerIA estima o custo.", ruim)
+        # 1.183.0 (o dono: "A lista é deste mês. O CorrerIA estima o custo… pode tirar isso de todos os apps"): sem a nota,
+        # nem com o mês dos preços
         self.js("(T.S.uso.month.precos_de = '2026-11', T.render(), true)")
-        self.assertEqual(self.texto("#uso-ia .custo-nota"), "A lista é deste mês. O CorrerIA estima o custo com os preços de novembro de 2026.")
+        self.assertEqual(self.js("document.querySelectorAll('#uso-ia .custo-nota').length"), 0)
+        self.assertNotIn("estima o custo", self.texto("#uso-ia"))
         self.pg.set_viewport_size({"width": 390, "height": 1400})
         try:
             self.pg.locator("#uso-ia").screenshot(path=os.path.join(os.environ.get("GERENCIA_SHOTS") or tempfile.gettempdir(), "uso-ia-390.png"))
@@ -1551,7 +1550,7 @@ class TestCardsDaIAEmMais(TelaIA):
         self.abrir(base(bancos=BANCOS))
         self.integracoes()
         self.assertEqual([_limpo(t) for t in self.textos("#uso-ia .uso-tipos li")],
-                         ["Ler lançamentos 6", "Conferir preço de assinatura 4", "Falar 2", "Ler recibo de pagamento 2", "Ler investimentos 2"])
+                         ["Ler lançamentos 6", "Conferir preço de assinatura 4", "Falar os lançamentos 2", "Ler recibo de pagamento 2", "Ler investimentos 2"])
 
 
 if __name__ == "__main__":

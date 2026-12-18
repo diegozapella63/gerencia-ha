@@ -1004,8 +1004,14 @@ def _investimentos(d, hoje, bens=None):
 
 def _cadastros(d):
     contas = []
+    # 1.183.0 (o dono, com o print da Nota fiscal do InventarIA: "as categorias (e acho que até os bancos tem cores) porque não
+    # usar elas aqui igual fizemos nos outros apps?"): a cor do banco em cada conta, a da categoria e a do banco, para quem
+    # escolhe por aqui (o InventarIA pelo CorrerIA) mostrar o pontinho na cor
+    cor_banco = {b.get("id"): b.get("cor") for b in d.get("bancos", []) if isinstance(b, dict) and b.get("cor")}
     for k, c in calc.mapa_contas(d).items():
         it = {"id": k, "nome": calc.nome_conta(c), "banco": c.get("banco_nome", "")}
+        if cor_banco.get(c.get("banco")):
+            it["cor"] = cor_banco[c.get("banco")]
         if c.get("pessoa"):
             it["pessoa"] = c["pessoa"]
         it["cartao_de_debito"] = c.get("debito") is not False
@@ -1039,8 +1045,10 @@ def _cadastros(d):
             it["categoria"] = _nome_cat(d, r["categoria"])
         fixos.append(it)
     terceiros = sorted({i.get("terceiro") for i in d.get("investimentos", []) if i.get("titular") == "terceiros" and i.get("terceiro")})
-    return _json({"contas": contas, "categorias": [{"id": c.get("id"), "nome": c.get("nome", ""), "tipo": c.get("tipo", "despesa")} for c in d.get("categorias", [])],
-                  "bancos": [{"id": b.get("id"), "nome": b.get("nome", ""), **({"codigo": b["codigo"]} if b.get("codigo") else {})} for b in d.get("bancos", [])], "fixos": fixos,
+    return _json({"contas": contas, "categorias": [{"id": c.get("id"), "nome": c.get("nome", ""), "tipo": c.get("tipo", "despesa"), **({"cor": c["cor"]} if c.get("cor") else {})}
+                                                 for c in d.get("categorias", [])],
+                  "bancos": [{"id": b.get("id"), "nome": b.get("nome", ""), **({"codigo": b["codigo"]} if b.get("codigo") else {}),
+                              **({"cor": b["cor"]} if b.get("cor") else {})} for b in d.get("bancos", [])], "fixos": fixos,
                   "pessoas_terceiros": terceiros, "tipos_investimento": {k: v[0] for k, v in TIPOS_INV.items()}, "rendimentos": INDEXADORES})
 
 
