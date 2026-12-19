@@ -2,6 +2,7 @@
 ResolvIA: conferir no horário escolhido, os celulares de cada pessoa da casa (pelo aparelho do app Home Assistant,
 não pelo nome do rastreador), quem recebe, cada dica avisada uma vez, Testar e o que muda com tudo desligado.
 O Home Assistant é de mentira; pessoas, aparelhos e valores inventados (Ana, Beto)."""
+import json
 import os
 import unittest
 from datetime import date, datetime
@@ -360,6 +361,16 @@ class TestQuemRecebeETestar(unittest.TestCase):
                                                     {"id": "person.beto", "nome": "Beto", "celular": False, "eu": False}])
         self.assertFalse(any(p["eu"] for p in S.pessoas_aviso(None)))
 
+    def test_pessoas_com_a_cor_da_cronologia(self):
+        """1.187.0: a `cor` de cada pessoa vem do `pessoas` do integracao.json da CronologIA, achada pelo nome (o inteiro ou,
+        senão, o primeiro nome que só uma tem); sem achar, sem cor."""
+        arq = os.path.join(os.path.dirname(os.environ["GERENCIA_DATA"]), "cronologia-avisos.json")
+        with open(arq, "w", encoding="utf-8") as f:
+            json.dump({"app": "cronologia", "pessoas": [{"nome": "Ana Souza", "pet": False, "cor": "rosa"}, {"nome": "Rex", "pet": True, "cor": "ouro"}]}, f)
+        self.addCleanup(os.remove, arq)
+        Trocar(self, CRONOLOGIA_ARQ=arq)
+        self.assertEqual([p.get("cor") for p in S.pessoas_aviso("u-ana")], ["rosa", None])
+
     def test_fora_do_home_assistant(self):
         Trocar(self, TOKEN=None)
         with self.assertRaises(S.ErroHA):
@@ -429,6 +440,16 @@ class TestRotas(unittest.TestCase):
     def test_testar_fora_do_home_assistant(self):
         st, _, r = self.s.post("/api/avisos/testar", {})
         self.assertEqual((st, r["erro"]), (400, "Fora do Home Assistant não dá para avisar no celular."))
+
+    def test_state_com_as_cores_das_pessoas(self):
+        """1.187.0: o state leva o `pessoas` da CronologIA (nome e cor), para a tela achar o dono de um investimento pelo nome;
+        sem o arquivo, a lista vazia."""
+        arq = os.path.join(self.s.raiz, "cronologia.json")
+        self.assertEqual(self.s.get("/api/state")[2]["pessoas_cor"], [])
+        with open(arq, "w", encoding="utf-8") as f:
+            json.dump({"app": "cronologia", "pessoas": [{"nome": "Beto Souza", "pet": False, "cor": "azul"}, {"nome": "Rex", "pet": True, "cor": "ouro"}]}, f)
+        self.addCleanup(os.remove, arq)
+        self.assertEqual(self.s.get("/api/state")[2]["pessoas_cor"], [{"nome": "Beto Souza", "cor": "azul"}, {"nome": "Rex", "cor": "ouro"}])
 
 
 if __name__ == "__main__":

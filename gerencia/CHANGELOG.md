@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.187.0
+
+- **Cor das pessoas**: cada pessoa aparece na cor que tem na CronologIA: no **Quem recebe** dos avisos, no filtro por pessoa dos investimentos de terceiros, no **De quem são** do Atualizar investimentos, na barra lateral (De terceiros) e no grupo **Quem é**. O botão ganha o pontinho na cor e, escolhido, o fundo clarinho nessa cor. Quem não está na CronologIA fica como antes.
+
 ## 1.186.1
 
 - **Caixas de seleção**: o nome de cada grupo de opções (por exemplo, os grupos de contas e cartões) aparece sem letras maiúsculas, no mesmo tamanho dos títulos dos campos dos outros apps.

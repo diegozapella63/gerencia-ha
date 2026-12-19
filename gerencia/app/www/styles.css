@@ -293,7 +293,11 @@ svg { display: block; }
    até 80%, depois sem os ícones); antes, a quebra em qualquer letra deixava o Horizonte com 98 px num celular */
 .chips:not(.rola) > .chip { justify-content: center; min-width: 0; min-height: 44px; padding: 8px 10px; border-radius: 12px; text-align: center; white-space: nowrap; overflow: hidden; line-height: 1.2; }
 .chips.c3 > .chip, .chips.c4 > .chip, .chips.c5 > .chip { padding-left: 6px; padding-right: 6px; }
-.chip .bol { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.chip .bol, .quem-p .bol { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none; }
+/* 1.187.0 (o PADROES.md, «O tema prevalece»): a pessoa com a cor da CronologIA, marcada, no fundo com 18% da cor e a borda na
+   cor, não na cor do app */
+.chip.pcor.on, .chips:not(.rola) > .chip.pcor.on { background: color-mix(in srgb, var(--c) 18%, transparent); border-color: var(--c); color: var(--text); }
+.quem-p.pcor.on { background: color-mix(in srgb, var(--c) 18%, var(--card-2)); border-color: var(--c); }
 .chip.add { border-style: dashed; color: var(--accent-text); }
 
 .btn {

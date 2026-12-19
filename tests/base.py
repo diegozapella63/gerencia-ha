@@ -242,6 +242,7 @@ def importar_servidor():
         os.makedirs(os.environ[k], exist_ok=True)
     casa_que_ja_usava(os.environ["GERENCIA_DATA"])
     os.environ["GERENCIA_INVENTARIO"] = os.path.join(raiz, "inventario-nao-existe.json")
+    os.environ["GERENCIA_CRONOLOGIA"] = os.path.join(raiz, "cronologia-nao-existe.json")  # 1.187.0: as cores das pessoas
     os.environ["GERENCIA_IA_MOCK"] = "1"
     os.environ["GERENCIA_DEV"] = "1"
     # o Tesouro Direto (a tabela e os dados abertos) num endereço que não responde: nada sai para a internet
@@ -281,6 +282,7 @@ class Servidor:
         e.update({"GERENCIA_DEV": "1", "GERENCIA_IA_MOCK": "1", "GERENCIA_PORTA": str(self.porta), "GERENCIA_DATA": self.dirs["data"],
                   "GERENCIA_SHARE": self.dirs["share"], "GERENCIA_MEDIA": self.dirs["media"], "GERENCIA_DOLAR": "5.0",
                   "GERENCIA_INVENTARIO": os.path.join(self.raiz, "inventario.json"), "GERENCIA_URL_INTERNA": f"http://127.0.0.1:{self.porta}",
+                  "GERENCIA_CRONOLOGIA": os.path.join(self.raiz, "cronologia.json"),  # 1.187.0: as cores das pessoas (a CronologIA)
                   # o Banco Central fica num endereço que não responde: os índices são os de partida
                   "GERENCIA_BCB": "http://127.0.0.1:9/serie/{s}",
                   # o Tesouro Direto também: os testes que precisam dele passam o endereço de um servidor de mentira

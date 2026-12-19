@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.186.1';
+const VERSAO = '1.187.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -464,6 +464,22 @@ const idxDe = id => IDX.find(x => x.id === id) || IDX[0];
 const bancoDe = id => S.d.bancos.find(b => b.id === id);
 const dono = inv => inv.titular === 'terceiros' ? ((inv.terceiro || '').trim() || 'Terceiros') : 'Meu';
 const pessoas = () => [...new Set(S.d.investimentos.filter(i => i.titular === 'terceiros').map(dono))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+// 1.187.0 (o dono: "também termos cores para as pessoas e pets e os botões se entenderem nessas cores em todos os apps"): a cor
+// de uma pessoa é a da CronologIA (o `pessoas` de lá, que vem no state: S.pessoasCor), achada pelo nome como no pessoas_cor.py
+// (o inteiro sem acento nem maiúsculas; senão, o primeiro nome que só uma tem); sem achar, nenhuma (o botão fica como os outros)
+const CORES_ID = ['vermelho', 'coral', 'laranja', 'ouro', 'verde', 'menta', 'turquesa', 'azul', 'indigo', 'lilas', 'rosa', 'grafite'];
+const hexDaCor = id => { const i = CORES_ID.indexOf(id); return i < 0 ? '' : CORES_APP[i][1]; };
+const dobrarNome = s => semAcento(s).split(/\s+/).filter(Boolean).join(' ');
+const corDaPessoa = nome => {
+  const n = dobrarNome(nome), L = S.pessoasCor || [];
+  if (!n) return '';
+  const igual = L.find(p => dobrarNome(p.nome) === n);
+  if (igual) return hexDaCor(igual.cor);
+  const achou = L.filter(p => dobrarNome(p.nome).split(' ')[0] === n.split(' ')[0]);
+  return achou.length === 1 ? hexDaCor(achou[0].cor) : '';
+};
+// o botão de uma pessoa pelo nome: com cor, o pontinho na cor dela e, marcado, o fundo clarinho nessa cor (.pcor.on)
+const chipPessoa = (nome, on, attrs) => { const c = corDaPessoa(nome); return `<button class="chip${on ? ' on' : ''}${c ? ' pcor' : ''}"${attrs}${c ? ` style="--c:${c}"` : ''}>${c ? '<span class="bol"></span>' : ic('user', 'ic-s')}${esc(nome)}</button>`; };
 function aliquota(ir, dias) {
   if (ir === 'reg') return dias <= 180 ? 0.225 : dias <= 360 ? 0.2 : dias <= 720 ? 0.175 : 0.15;
   if (ir === '15') return 0.15;
@@ -1606,7 +1622,7 @@ function telaInvest() {
   const ps = pessoas();
   if (u.filtro === 'terc' && ps.length > 1) {
     fil += `<div class="chips fil-chips"><button class="chip${!u.pessoa ? ' on' : ''}" data-a="pessoa-f" data-v="">${ic('users', 'ic-s')}Todas as pessoas</button>
-      ${ps.map(p => `<button class="chip${u.pessoa === p ? ' on' : ''}" data-a="pessoa-f" data-v="${esc(p)}">${ic('user', 'ic-s')}${esc(p)}</button>`).join('')}</div>`;
+      ${ps.map(p => chipPessoa(p, u.pessoa === p, ` data-a="pessoa-f" data-v="${esc(p)}"`)).join('')}</div>`;
   }
   const usados = [...new Set(d.investimentos.map(i => i.banco || ''))];
   if (usados.length > 1) {
@@ -1935,7 +1951,7 @@ function grupos(lista, agrup) {
   for (const i of lista) {
     let k, nome, cor;
     if (agrup === 'banco') { const b = bancoDe(i.banco); k = i.banco || '-'; nome = b?.nome || 'Sem banco'; cor = corOk(b?.cor) || 'var(--c0)'; }
-    else if (agrup === 'dono') { k = dono(i); nome = k === 'Meu' ? 'Seu' : k; cor = k === 'Meu' ? 'var(--accent)' : `var(--c${(ps.indexOf(k) % 7) + 2})`; }
+    else if (agrup === 'dono') { k = dono(i); nome = k === 'Meu' ? 'Seu' : k; cor = k === 'Meu' ? 'var(--accent)' : corDaPessoa(k) || `var(--c${(ps.indexOf(k) % 7) + 2})`; }
     else if (agrup === 'tipo') { const ti = TIPOS.findIndex(t => t.id === i.tipo); k = i.tipo || 'outro'; nome = tipoDe(i.tipo).nome; cor = ti >= 0 && ti < 8 ? `var(--c${ti + 1})` : 'var(--c0)'; }
     else { k = i.liquidez === 'diaria' ? 'diaria' : 'venc'; nome = k === 'diaria' ? 'Liquidez diária' : 'Só no vencimento'; cor = k === 'diaria' ? 'var(--c1)' : 'var(--c2)'; }
     const g = m.get(k) || { k, nome, cor, v: 0, n: 0, mes: 0, perde: 0 };
@@ -5089,7 +5105,7 @@ function entradaSaldos(aviso) {
     titulo: s.pessoa && s.pessoa !== 'meu' ? `Atualizar investimentos de ${esc(s.pessoa)}` : 'Atualizar investimentos',
     corpo: `${aviso}<p class="da-intro" style="margin:0 0 14px">O valor de agora de cada investimento. O aporte é a diferença para o valor de hoje.</p>
       <div class="campo"><div class="lbl">De quem são</div><div class="chips" style="margin:0">${donosSaldos().map(([k, n]) =>
-        `<button class="chip${s.pessoa === k ? ' on' : ''}" data-a="ias-pessoa" data-v="${esc(k)}">${ic(k === 'varios' ? 'users' : 'user', 'ic-s')}${esc(n)}</button>`).join('')}</div></div>
+        k && k !== 'meu' ? chipPessoa(n, s.pessoa === k, ` data-a="ias-pessoa" data-v="${esc(k)}"`) : `<button class="chip${s.pessoa === k ? ' on' : ''}" data-a="ias-pessoa" data-v="${esc(k)}">${ic(k === 'varios' ? 'users' : 'user', 'ic-s')}${esc(n)}</button>`).join('')}</div></div>
       ${campoArq('Fotos ou PDF', arq, arq ? prevArquivo(arq) : `<button class="btn larga" data-a="ia-arq">${ic('image')}Escolher fotos ou PDF</button>${botaoCam()}`)}
       <div class="campo"><label for="ia-txt">Ou cole a lista</label>
         <textarea id="ia-txt" class="inp" data-ias="texto" rows="6" placeholder="Ex.:&#10;Nubank, valor atualizado, R$ 500&#10;Serasa, valor atualizado, R$ 600">${esc(s.texto)}</textarea>
@@ -8866,7 +8882,7 @@ function quemRecebe(chave = 'dicas_para', testar = true, tipo = '') {
   else if (!P || !P.pessoas) h += `<p class="nota">${esc((P && P.erro) || 'Não consegui ver as pessoas da casa.')}</p>`;
   else if (!P.pessoas.length) h += `<p class="nota">Nenhuma pessoa da casa no Home Assistant.</p>`;
   else {
-    h += `<div class="quem">${P.pessoas.map(p => `<button class="quem-p${para.has(p.id) ? ' on' : ''}${p.celular ? '' : ' sem'}" data-a="aviso-pessoa" data-k="${chave}" data-v="${esc(p.id)}" aria-pressed="${para.has(p.id)}">${ic('user', 'ic-s')}<b>${esc(p.nome)}</b>${p.celular ? '' : '<span>sem celular</span>'}</button>`).join('')}</div>`;
+    h += `<div class="quem">${P.pessoas.map(p => `<button class="quem-p${para.has(p.id) ? ' on' : ''}${p.celular ? '' : ' sem'}${hexDaCor(p.cor) ? ' pcor' : ''}" data-a="aviso-pessoa" data-k="${chave}" data-v="${esc(p.id)}" aria-pressed="${para.has(p.id)}"${hexDaCor(p.cor) ? ` style="--c:${hexDaCor(p.cor)}"` : ''}>${hexDaCor(p.cor) ? '<span class="bol"></span>' : ic('user', 'ic-s')}<b>${esc(p.nome)}</b>${p.celular ? '' : '<span>sem celular</span>'}</button>`).join('')}</div>`;
     const sem = P.pessoas.filter(p => para.has(p.id) && !p.celular).map(p => p.nome);
     if (sem.length) h += `<p class="nota">Sem celular para ${esc(juntarE(sem))}: ligue o celular à pessoa no Home Assistant.</p>`;
   }
@@ -9654,7 +9670,7 @@ function pintarLado() {
     h += `<div class="side-h"><span>De terceiros</span><small>${ps.length}</small></div><div class="side-lista">${ps.map(p => {
       const v = d.investimentos.filter(i => i.titular === 'terceiros' && dono(i) === p).reduce((s2, i) => s2 + valorHoje(i), 0);
       const on = naCarteira && u.filtro === 'terc' && u.pessoa === p && !u.banco;
-      return `<button class="side-item" data-a="pessoa" data-v="${esc(p)}" data-caminho="/pessoa/${esc(encodeURIComponent(p))}"${on ? ' aria-current="page"' : ''}><span class="side-tile terc">${esc(p.slice(0, 1).toUpperCase())}</span><span class="sl-nome">${esc(p)}</span><span class="sl-num">${compacto(v)}</span></button>`;
+      return `<button class="side-item" data-a="pessoa" data-v="${esc(p)}" data-caminho="/pessoa/${esc(encodeURIComponent(p))}"${on ? ' aria-current="page"' : ''}><span class="side-tile${corDaPessoa(p) ? '' : ' terc'}"${corDaPessoa(p) ? ` style="--c:${corDaPessoa(p)}"` : ''}>${esc(p.slice(0, 1).toUpperCase())}</span><span class="sl-nome">${esc(p)}</span><span class="sl-num">${compacto(v)}</span></button>`;
     }).join('')}</div>`;
   }
   h += `<p class="side-foot">GerencIA ${VERSAO}${DEMO ? ' · prévia' : ''}</p>`;
@@ -11028,6 +11044,7 @@ async function iniciar() {
     S.atalho = st.atalho || null;
     S.luzFixo = st.energia_auto || '';
     definirFeriados(st.feriados);  // 1.165.0: os da BrasilAPI
+    S.pessoasCor = Array.isArray(st.pessoas_cor) ? st.pessoas_cor : [];  // 1.187.0: as cores das pessoas (CronologIA)
     S.d = normalizar(st);
   } catch (e) {
     $('#app').classList.add('falhou');  // 1.121.0: na janela do CorrerIA também

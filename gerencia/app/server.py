@@ -51,11 +51,14 @@ import cotacoes  # noqa: E402
 import cambio  # noqa: E402
 import energia  # noqa: E402
 import central_ia  # noqa: E402
+import pessoas_cor  # noqa: E402
 
-VERSAO = "1.186.1"
+VERSAO = "1.187.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
+# 1.187.0: as cores das pessoas e dos pets moram na CronologIA (o `pessoas` do integracao.json de lá)
+CRONOLOGIA_ARQ = os.environ.get("GERENCIA_CRONOLOGIA", "/share/cronologia/integracao.json")
 WWW = os.path.join(os.path.dirname(os.path.abspath(__file__)), "www")
 ARQ = os.path.join(DATA_DIR, "gerencia.json")
 VERSOES = os.path.join(DATA_DIR, "versoes")
@@ -4647,8 +4650,9 @@ def pessoas_aviso(user_id=None):
     """Quem pode receber o aviso: [{"id", "nome", "celular": tem celular, "eu": é quem está usando o app}]."""
     if not TOKEN:
         raise ErroHA("Fora do Home Assistant não dá para avisar no celular.")
-    return [{"id": p["id"], "nome": p["nome"], "celular": bool(p["celulares"]), "eu": bool(user_id) and p["user_id"] == user_id}
-            for p in AVISOS.pessoas(forcar=True)]
+    cores = pessoas_cor.ler(CRONOLOGIA_ARQ)  # 1.187.0: a cor de cada pessoa, a da CronologIA achada pelo nome; sem achar, sem cor
+    return [dict({"id": p["id"], "nome": p["nome"], "celular": bool(p["celulares"]), "eu": bool(user_id) and p["user_id"] == user_id},
+                 **({"cor": c} if (c := pessoas_cor.cor_de(p["nome"], cores)) else {})) for p in AVISOS.pessoas(forcar=True)]
 
 
 def testar_aviso(user_id, tipo="dicas"):
@@ -6255,6 +6259,8 @@ class Handler(BaseHTTPRequestHandler):
                 d["atalho"] = avisos.endereco_app()  # o caminho do app no Home Assistant, para o Atalho no celular
                 d["energia_auto"] = energia_auto()
                 d["feriados"] = brasilapi.feriados_para_tela()  # 1.165.0: os da BrasilAPI; o ano que falta, a tela calcula
+                # 1.187.0: as pessoas e os pets da CronologIA com a cor de cada um; a tela acha o dono de um investimento pelo nome
+                d["pessoas_cor"] = [{"nome": p["nome"], "cor": p["cor"]} for p in pessoas_cor.ler(CRONOLOGIA_ARQ)]
                 return self.enviar(200, d)
             if p == "/api/rev":
                 return self.enviar(200, {"rev": ler()["rev"], "integracao_ultimo": CONEXAO.ultimo, "correria_ultimo": CORRERIA.ultimo,
