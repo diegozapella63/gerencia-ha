@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.188.0';
+const VERSAO = '1.188.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -1844,10 +1844,12 @@ function niceStep(x) {
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
 }
 
+// 1.188.0 (a revisão dos padrões: "os gráficos passam do cartão em 320 px"): a largura do gráfico é a que o cartão tem, com
+// 200 px no mínimo (antes, 280: a 320 px de tela, o cartão tem uns 262 e o desenho passava da borda)
 function desenharEvolucao() {
   const el = $('#ch-evo');
   if (!el || !CACHE.proj) return;
-  const W = Math.max(280, el.clientWidth), H = 236, pl = 50, pr = 10, pt = 22, pb = 26;
+  const W = Math.max(200, el.clientWidth), H = 236, pl = 50, pr = 10, pt = 22, pb = 26;
   const proj = CACHE.proj.pts;
   const anos = S.ui.gAnos;
   const t0 = proj[0].t;
@@ -2948,7 +2950,7 @@ function desenharFluxo() {
   const el = $('#ch-fluxo');
   const serie = CACHE.fluxo;
   if (!el || !serie) return;
-  const W = Math.max(280, el.clientWidth), H = 230, pl = 46, pr = 6, pt = 10, pb = 24;
+  const W = Math.max(200, el.clientWidth), H = 230, pl = 46, pr = 6, pt = 10, pb = 24;
   const max = Math.max(1, ...serie.map(m => Math.max(m.ent, m.sai + m.apo + m.est)));
   const step = niceStep(max / 2), top = Math.ceil(max / step) * step;
   const zero = pt + (H - pt - pb) / 2;
@@ -3056,7 +3058,7 @@ function desenharSaldo() {
   const el = $('#ch-saldo');
   const serie = CACHE.fluxo;
   if (!el || !serie) return;
-  const W = Math.max(280, el.clientWidth), H = 190, pl = 46, pr = 10, pt = 12, pb = 24;
+  const W = Math.max(200, el.clientWidth), H = 190, pl = 46, pr = 10, pt = 12, pb = 24;
   const vals = serie.map(m => m.saldo);
   let lo = Math.min(0, ...vals), hi = Math.max(...vals, 1);
   const step = niceStep((hi - lo) / 4 || 1);

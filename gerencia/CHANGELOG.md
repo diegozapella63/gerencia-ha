@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.188.1
+
+- **Gráficos**: no celular estreito, os gráficos de Entradas e saídas, Saldo e Evolução cabem dentro do cartão.
+
 ## 1.188.0
 
 - **Cartões fechados**: todos com a mesma altura, a mesma dos outros apps, com o título no meio. O quadrado do ícone do título ficou do tamanho do dos outros apps. Antes, os que têm um valor embaixo do título ficavam mais altos.
