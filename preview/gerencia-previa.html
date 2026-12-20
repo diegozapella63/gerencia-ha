@@ -2191,8 +2191,11 @@ input[readonly] { opacity: .8; }
   .inv-filtros > .seg > button:last-child:nth-child(odd), .seg.tipo-seg > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
   /* 1.188.0: três escolhas que não cabem numa linha ficam uma embaixo da outra (em duas colunas, seriam 2 e 1, de larguras
      diferentes), cada uma com 50 px, com o ícone e a letra de sempre */
-  .inv-filtros > .seg:has(> button:nth-child(3):last-child), .seg.tipo-seg:has(> button:nth-child(3):last-child), .seg.op-freq { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .seg.op-freq > button { min-height: var(--altura); }
+  /* 1.188.1: também o Como da Nova oportunidade e do Novo benefício (Investindo, Gastando, Outro plano): no GitHub, com as
+     letras do Linux, a 320 px não cabiam e a letra caía para 13 px */
+  .inv-filtros > .seg:has(> button:nth-child(3):last-child), .seg.tipo-seg:has(> button:nth-child(3):last-child), .seg.op-freq,
+  .seg.mini:has(> button:is([data-a="fmeta-seg"], [data-a="fben-seg"]):nth-child(3):last-child) { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .seg.op-freq > button, .seg.mini:has(> button:is([data-a="fmeta-seg"], [data-a="fben-seg"]):nth-child(3):last-child) > button { min-height: var(--altura); }
   .seg.agrupar-seg:has(> button:nth-child(5):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .seg.agrupar-seg:has(> button:nth-child(5):last-child) > button, .seg.agrupar-seg:has(> button:nth-child(5):last-child) > button:nth-child(n+4) { grid-column: auto; }
   .seg.agrupar-seg:has(> button:nth-child(5):last-child) > button:last-child { grid-column: 1 / -1; }
@@ -4004,7 +4007,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.188.1';
+const VERSAO = '1.188.2';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];

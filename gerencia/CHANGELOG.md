@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.188.2
+
+- **Nova oportunidade e Novo benefício**: num celular estreito, as opções do **Como** (Investindo, Gastando, Outro plano) ficam uma embaixo da outra, com a letra de sempre.
+
 ## 1.188.1
 
 - **Gráficos**: no celular estreito, os gráficos de Entradas e saídas, Saldo e Evolução cabem dentro do cartão.
