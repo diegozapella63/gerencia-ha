@@ -432,6 +432,22 @@ class TestRelatorio(unittest.TestCase):
         r = S.dados_relatorio_graficos(S.ler())
         self.assertEqual([n for n, _ in r["resumo"]], ["Saldo em caixa", "Gastos em dezembro", "Renda comprometida", "Quanto sobrou", "Uso do limite"][:len(r["resumo"])])
 
+    def test_apontamento_de_horas_com_a_opcao(self):
+        # 1.189.0 (o dono: "Apontamento de horas podem aparecer no relatório mediante opção"): só com horas=1
+        d = dados()
+        d["ajustes"]["hora_on"] = True
+        hj = date.today()
+        d["horas"] = [{"id": "ha", "data": hj.isoformat(), "horas": 9, "ini": "07:30", "fim": "17:30", "pausa": 60, "obs": "Projeto Azul"}]
+        S.salvar(d, versao=False)
+        sem = S.gerar_relatorio_graficos(S.ler(), "claro", parte=True).decode()
+        self.assertNotIn("Horas de ", sem, "desligada de início")
+        com = S.gerar_relatorio_graficos(S.ler(), "claro", parte=True, com_horas=True).decode()
+        self.assertIn("</span>Horas de ", com)
+        self.assertIn("<td>07:30 às 17:30 (60 min de pausa)</td><td class=n>9 h</td><td>Projeto Azul</td>", com)
+        tx = [t for pg in ler_pdf(S.gerar_relatorio_graficos_pdf(S.ler(), None, com_horas=True)) for t in pg]
+        self.assertTrue(any(t.startswith("Horas de ") for t in tx) and "9 h" in tx and any(t.startswith("Total: 9 h") for t in tx), tx[-12:])
+        self.assertFalse(any(t.startswith("Horas de ") for t in ler_pdf(S.gerar_relatorio_graficos_pdf(S.ler()))[-1]))
+
     def test_sem_nada_e_muitos_cartoes(self):
         S.salvar(S.vazio(), versao=False)
         self.assertIn("Os gráficos aparecem com o primeiro lançamento", S.gerar_relatorio_graficos(S.ler()).decode())

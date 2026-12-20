@@ -1,5 +1,18 @@
 # Mudanças
 
+## 1.188.0
+
+- **Cartões fechados**: todos com a mesma altura, a mesma dos outros apps, com o título no meio. O quadrado do ícone do título ficou do tamanho do dos outros apps. Antes, os que têm um valor embaixo do título ficavam mais altos.
+- **Lançar horas**: com o **Início**, o **Fim** e a **Pausa**, as horas saem sozinhas. Exemplo: das 07:30 às 17:30 com 1 h de pausa dá 9 h. O horário fica guardado com as horas.
+- **Relatório › Financeiro**: com o **Salário por hora** ligado, a chave **Apontamento de horas** põe as horas do mês passado e do mês de hoje, dia a dia, no relatório e no PDF. Ela começa desligada.
+- **Botões de escolha no celular**: quando quatro ou mais opções não cabem numa linha, elas vão para duas colunas, com o ícone e a letra de sempre. Três opções que não cabem, como em **De quanto em quanto tempo**, ficam uma embaixo da outra. Antes, a letra diminuía e o ícone sumia.
+- **Novo recebimento e Novo gasto**: saiu o botão **+ Categoria** da escolha da categoria. A categoria nova é criada em **Mais › Categorias**.
+- **Editar banco**: o **Nível da conta**, o **Próximo nível** e o nível do **Cartão** aparecem em botões, um campo embaixo do outro, com **Nenhum** e **Outro**. No celular, os botões **Outro adicional** e **Outra pessoa** ocupam a largura toda.
+- **Abas com ícone também no celular**: as abas **Conta**, **Cartões** e **Global** do banco e as de Mais.
+- Saiu o **(opcional)** dos nomes dos campos.
+- **Benefícios no computador**: os **Benefícios Gerais** e os **Benefícios de Cartões** ficam cada um numa linha, com os grupos em duas colunas.
+- **Barra lateral**: os valores dos bancos e de terceiros com o **R$**.
+
 ## 1.187.0
 
 - **Cor das pessoas**: cada pessoa aparece na cor que tem na CronologIA: no **Quem recebe** dos avisos, no filtro por pessoa dos investimentos de terceiros, no **De quem são** do Atualizar investimentos, na barra lateral (De terceiros) e no grupo **Quem é**. O botão ganha o pontinho na cor e, escolhido, o fundo clarinho nessa cor. Quem não está na CronologIA fica como antes.

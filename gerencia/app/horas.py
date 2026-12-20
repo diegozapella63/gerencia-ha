@@ -28,6 +28,7 @@ MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "a
 OBS_RE = re.compile(r"(?:^| · )?Horas: .*$")
 _HM_RE = re.compile(r"(\d{1,3})\s*(?:h|:)\s*(\d{1,2})?\s*(?:min|m)?")
 _DATA_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_HORA_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")  # 1.189.0: o Início e o Fim
 
 
 def horas_de(v):
@@ -86,6 +87,10 @@ def limpar_lances(lista):
         if h is None or not isinstance(x.get("id"), str) or not x["id"]:
             continue
         o = {"id": x["id"][:40], "data": x["data"], "horas": h}
+        # 1.189.0: o horário de onde as horas saíram (o Início, o Fim e a Pausa, em minutos), quando vem inteiro
+        ini, fim, pausa = str(x.get("ini") or ""), str(x.get("fim") or ""), x.get("pausa")
+        if _HORA_RE.match(ini) and _HORA_RE.match(fim) and isinstance(pausa, int) and not isinstance(pausa, bool) and 0 <= pausa <= 600:
+            o.update(ini=ini, fim=fim, pausa=pausa)
         obs = " ".join(str(x.get("obs") or "").split())[:MAX_OBS]
         if obs:
             o["obs"] = obs
@@ -154,6 +159,35 @@ def estado(d, hoje=None):
 
 def nome_mes(ym):
     return MESES[int(ym[5:7]) - 1]
+
+
+DIAS_CURTOS = ("seg", "ter", "qua", "qui", "sex", "sáb", "dom")
+
+
+def apontamento(d, hoje):
+    """1.189.0 (o dono: "Apontamento de horas podem aparecer no relatório mediante opção"): as horas lançadas do mês
+    passado e do mês de hoje, dia a dia, para o Relatório › Financeiro. Cada mês: o nome, as linhas (o dia, o horário, as
+    horas e a observação), o total e o que dá no salário. Sem o Salário por hora ligado, nada."""
+    c = config(d)
+    if not c["ligado"]:
+        return []
+    atual = f"{hoje.year:04d}-{hoje.month:02d}"
+    antes = f"{hoje.year - (hoje.month == 1):04d}-{12 if hoje.month == 1 else hoje.month - 1:02d}"
+    out = []
+    for ym in (antes, atual):
+        xs = sorted((x for x in lances(d) if str(x.get("data") or "")[:7] == ym), key=lambda x: (str(x.get("data")), str(x.get("ini") or "")))
+        if not xs:
+            continue
+        linhas = []
+        for x in xs:
+            dt = calc.parse_data(x["data"])
+            dia = f"{DIAS_CURTOS[dt.weekday()]}, {dt.day:02d}/{dt.month:02d}" if dt else str(x["data"])
+            hor = f"{x['ini']} às {x['fim']}" + (f" ({x['pausa']} min de pausa)" if x.get("pausa") else "") if x.get("ini") else ""
+            linhas.append((dia, hor, fmt_h(calc.num(x.get("horas"))) + " h", str(x.get("obs") or "")))
+        tot = do_mes(d, ym)
+        out.append({"mes": f"{nome_mes(ym)} de {ym[:4]}", "linhas": linhas, "total": fmt_h(tot) + " h",
+                    "salario": calc.fmt_brl(calc._r2(tot * c["valor"]), 0) if c["valor"] else ""})
+    return out
 
 
 def _dias(n):

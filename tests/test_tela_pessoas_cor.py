@@ -66,6 +66,9 @@ class TestPessoasCor(Tela):
                 if largura == 1280:  # a barra lateral: o quadrinho do Beto na cor dele, o da Carla como antes
                     self.assertEqual(self.js("[...document.querySelectorAll('.side-item[data-a=\"pessoa\"] .side-tile')].map(t => [t.textContent, t.classList.contains('terc'), t.style.getPropertyValue('--c')])"),
                                      [["B", False, "#62B5FF"], ["C", True, ""]])
+                    # 1.188.0 (o dono: "faltou o R$ da moeda aqui"): os valores da barra lateral com o R$
+                    nums = self.js("[...document.querySelectorAll('.side-item .sl-num')].map(e => e.textContent)")
+                    self.assertTrue(nums and all(n.startswith("R$ ") for n in nums), nums)
                 self.foto(f"pessoas-cor-filtro-{largura}.png")
 
     def test_grupos_por_dono(self):

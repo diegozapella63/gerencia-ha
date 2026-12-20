@@ -81,6 +81,27 @@ class TestAjustesELances(unittest.TestCase):
         muitos = [lance("2026-12-01", 1, f"i{k}") for k in range(horas.MAX_LANCES + 3)]
         self.assertEqual(horas.limpar_lances(muitos)[0]["id"], "i3", "ficam as últimas")
 
+    def test_o_horario_das_horas(self):
+        # 1.189.0 (o dono: "comecei 07h30, parei 17h30, 1h de almoço, o tempo você já aponta nele"): o Início, o Fim e a Pausa
+        ok = dict(lance("2026-12-01", 9), ini="07:30", fim="17:30", pausa=60)
+        self.assertEqual(horas.limpar_lances([ok])[0], {"id": "h2026-12-01", "data": "2026-12-01", "horas": 9, "ini": "07:30", "fim": "17:30", "pausa": 60})
+        for ruim in ({"ini": "7:30", "fim": "17:30", "pausa": 60}, {"ini": "07:30", "fim": "24:00", "pausa": 60},
+                     {"ini": "07:30", "fim": "17:30", "pausa": "60"}, {"ini": "07:30", "fim": "17:30", "pausa": True},
+                     {"ini": "07:30", "fim": "17:30", "pausa": 601}, {"ini": "07:30", "pausa": 0}):
+            self.assertNotIn("ini", horas.limpar_lances([dict(lance("2026-12-01", 9), **ruim)])[0], ruim)
+
+    def test_apontamento_do_relatorio(self):
+        d = casa()
+        d["horas"] = [dict(lance("2026-12-02", 9, "a"), ini="07:30", fim="17:30", pausa=60, obs="Projeto Azul"), lance("2026-12-01", 4, "b"),
+                      lance("2026-11-28", 6, "c"), lance("2026-10-10", 8, "d")]
+        ap = horas.apontamento(d, date(2026, 12, 10))
+        self.assertEqual([m["mes"] for m in ap], ["novembro de 2026", "dezembro de 2026"], "o mês passado e o de hoje")
+        self.assertEqual(ap[1]["linhas"], [("ter, 01/12", "", "4 h", ""), ("qua, 02/12", "07:30 às 17:30 (60 min de pausa)", "9 h", "Projeto Azul")])
+        self.assertEqual((ap[1]["total"], ap[1]["salario"]), ("13 h", calc.fmt_brl(650, 0)))
+        self.assertEqual(horas.apontamento(casa(hora_on=False), date(2026, 12, 10)), [], "sem o Salário por hora, nada")
+        self.assertEqual([m["mes"] for m in horas.apontamento(d, date(2027, 1, 5))], ["dezembro de 2026"], "em janeiro, o dezembro")
+        self.assertEqual(horas.apontamento(casa(hora_valor=0) | {"horas": d["horas"]}, date(2026, 12, 10))[1]["salario"], "")
+
 
 class TestMes(unittest.TestCase):
     def test_sem_horas_a_estimativa(self):

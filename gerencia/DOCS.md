@@ -477,7 +477,9 @@ Para quem recebe pelas horas trabalhadas. Funciona como a Conta de luz: em **Mai
 
 O cartão fica só com essas configurações. Para dizer que o salário entrou, use o ✓ dele no Caixa, como em qualquer recebimento.
 
-As horas de um mês viram o salário do mês seguinte: as de novembro entram no salário que cai em dezembro. No **Agora**, o cartão **Horas** (logo antes do Fim do mês) mostra a previsão do mês, quanto ela dá no salário e quando ele entra. **Lançar horas** pede as horas do dia (8, 7,5 ou 7:30), o dia (até hoje) e uma observação; embaixo, já mostra como o mês fica com elas. **Ver horas** lista as linhas de cada mês, com o total e a média; um toque numa linha muda ou apaga.
+As horas de um mês viram o salário do mês seguinte: as de novembro entram no salário que cai em dezembro. No **Agora**, o cartão **Horas** (logo antes do Fim do mês) mostra a previsão do mês, quanto ela dá no salário e quando ele entra. **Lançar horas** pede as horas do dia (8, 7,5 ou 7:30), o dia (até hoje) e uma observação; com o **Início**, o **Fim** e a **Pausa** (sem pausa, 30 min, 1 h ou 1h30), as horas saem sozinhas: das 07:30 às 17:30 com 1 h de pausa dá 9 h; embaixo, já mostra como o mês fica com elas. **Ver horas** lista as linhas de cada mês, com o total e a média; um toque numa linha muda ou apaga.
+
+Em **Mais › Relatório › Financeiro**, a chave **Apontamento de horas** (desligada de início) põe as horas do mês passado e do mês de hoje, dia a dia, com o total e o que dá no salário, no relatório e no PDF.
 
 A previsão usa a média por dia útil: as horas lançadas divididas pelos dias úteis que já passaram (de segunda a sexta, sem os feriados nacionais; hoje só conta se já tem horas), vezes os dias úteis do mês. Lançou 75 horas em 10 dias úteis num mês de 22? São 7,5 h por dia e 165 h no mês. Antes da primeira hora do mês, vale a estimativa.
 

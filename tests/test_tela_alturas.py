@@ -10,8 +10,11 @@ from tests.test_tela_datas import INV
 
 ALTURA = 50
 CONTROLES = ".btn, .chip, .inp, select, .pref, .seg, .mais-abas, .quem-p"
+# 1.187.1: uma escolha em botões em duas linhas (no celular, quando não cabe numa com 14 px) conta cada botão: 50 px cada linha
 MEDIR = """(sel) => [...document.querySelectorAll(sel)].filter(e => e.offsetParent && e.getBoundingClientRect().width > 4 && (e.textContent.trim() || e.matches('input, select, .pref')))
-  .map(e => [e.offsetHeight, (e.className || e.tagName) + ' ' + e.textContent.replace(/\\s+/g, ' ').trim().slice(0, 30)])"""
+  .flatMap(e => { const bs = e.matches('.seg') ? [...e.children].filter(b => b.offsetParent) : [];
+    const duas = new Set(bs.map(b => Math.round(b.getBoundingClientRect().top))).size > 1;
+    return (duas ? bs : [e]).map(x => [x.offsetHeight, (x.className || x.tagName) + ' ' + x.textContent.replace(/\\s+/g, ' ').trim().slice(0, 30)]); })"""
 
 
 class TestAlturas(Tela):

@@ -139,6 +139,29 @@ class TestSalarioPorHora(Tela):
         self.clicar('.folha-pe [data-a="horas-apagar"]')
         self.assertEqual(self.js("T.S.d.horas.map(x => x.data)"), ["2026-10-31"])
 
+    def test_1_189_as_horas_pelo_horario(self):
+        # o dono: "comecei 07h30, parei 17h30, 1h de almoço, o tempo você já aponta nele"
+        self.abrir(ligado())
+        self.ir("inicio")
+        self.clicar('#horas [data-a="horas-nova"]')
+        self.assertEqual(self.js("[...document.querySelectorAll('.hf-pausa button')].map(b => [b.textContent.trim(), b.classList.contains('on'), !!b.querySelector('svg')])"),
+                         [["Sem pausa", False, True], ["30 min", False, True], ["1 h", True, True], ["1h30", False, True]])
+        self.digitar("#hf-ini", "0730")
+        self.digitar("#hf-fim", "17:30")
+        self.assertEqual(self.pg.input_value("#hf-horas"), "9", "das 07:30 às 17:30, menos 1 h")
+        self.clicar('.hf-pausa [data-v="30"]')
+        self.assertEqual(self.pg.input_value("#hf-horas"), "9,5")
+        self.clicar('[data-a="horas-salvar"]:not([data-mais])')
+        self.assertEqual(self.js("T.S.d.horas.map(x => [x.horas, x.ini, x.fim, x.pausa])"), [[9.5, "07:30", "17:30", 30]])
+        self.clicar('#horas [data-a="horas-nova"]')
+        self.clicar('.hf-pausa [data-v="0"]')
+        self.digitar("#hf-ini", "22:00")
+        self.digitar("#hf-fim", "6h")
+        self.assertEqual(self.pg.input_value("#hf-horas"), "8", "passando da meia-noite")
+        self.digitar("#hf-horas", "7")
+        self.clicar('[data-a="horas-salvar"]:not([data-mais])')
+        self.assertEqual(self.js("T.S.d.horas.map(x => [x.horas, x.ini || ''])")[-1], [7, ""], "as horas à mão: sem o horário")
+
     def test_o_salario_fica_travado(self):
         self.abrir(ligado())
         lid = self.js("(T.aplicarHoras(T.S.d), T.S.d.lancamentos.find(l => l.competencia === '2026-12').id)")

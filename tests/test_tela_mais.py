@@ -491,14 +491,14 @@ class TestMaisBancos(TelaMais):
         self.clicar('.banco-row[data-id="b-azul"]')
         self.assertEqual(self.textos('.folha .conta-ed >> nth=0 >> .bc-abas button'), ["Conta", "Cartões", "Global"])
         self.assertEqual(self.textos('.folha .conta-ed >> nth=0 >> .bc-abas button.on'), ["Conta"], "abre na Conta")
-        conteudo = lambda: self.js("""[...document.querySelectorAll('.folha .conta-ed')[0].querySelectorAll('[data-fbcs], [data-a^="bc-"]:not([data-a="bc-aba"]):not([data-a="bc-rm"]), [data-a="ben-identificar"]')]
-            .map(e => e.dataset.fbcs || e.dataset.a + (e.dataset.k ? ':' + e.dataset.k : ''))""")  # noqa: E731
+        conteudo = lambda: self.js("""[...document.querySelectorAll('.folha .conta-ed')[0].querySelectorAll('[data-nivel], [data-a^="bc-"]:not([data-a="bc-aba"]):not([data-a="bc-rm"]):not([data-a="bc-nivel"]), [data-a="ben-identificar"]')]
+            .map(e => e.dataset.nivel || e.dataset.a + (e.dataset.k ? ':' + e.dataset.k : ''))""")  # noqa: E731
         self.assertEqual(conteudo(), ["nivel", "meta_nivel", "ben-identificar"], "Conta: o nível, o próximo nível e os benefícios")
         self.aba("cartoes")
         self.assertEqual(conteudo(), ["bc-debito", "bc-cartao", "cartao_nivel", "bc-adic"], "Cartões: débito, crédito (com o nível e o limite) e o adicional")
         # 1.77.0: o débito e o crédito cada um no seu grupo; o que é do crédito (fecha, vence, nível, limite, adicional) dentro do dele
         grupos = """[...document.querySelectorAll('.folha .conta-ed')[0].querySelectorAll('.bc-grupo')].map(g => [g.dataset.grupo,
-            [...g.querySelectorAll('.bc-op [data-fbc], .bc-op [data-fbcs], .bc-op [data-a^="bc-"]')].map(e => e.dataset.fbc || e.dataset.fbcs || e.dataset.a)])"""
+            [...g.querySelectorAll('.bc-op [data-fbc], .bc-op [data-nivel], .bc-op [data-a^="bc-"]:not([data-a="bc-nivel"])')].map(e => e.dataset.fbc || e.dataset.nivel || e.dataset.a)])"""
         self.assertEqual(self.js(grupos), [["debito", []], ["credito", ["fechamento", "vencimento", "cartao_nivel", "limite", "bc-adic"]]])
         bx = self.js("[...document.querySelectorAll('.folha .conta-ed')[0].querySelectorAll('.bc-grupo')].map(g => { const r = g.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom)]; })")
         self.assertTrue(bx[0][:2] == bx[1][:2] and bx[1][2] > bx[0][3], f"os dois grupos da mesma largura, um embaixo do outro ({bx})")
@@ -672,18 +672,22 @@ class TestMaisBancos(TelaMais):
         self.abrir_bancos(base(bancos=BANCOS, investimentos=INVS))
         self.clicar('.banco-row[data-id="b-azul"]')
         self.assertEqual(self.texto('.folha .nivel-meta[data-meta="0"]'), "Você tem R$ 10.000 investidos aqui.")
-        # (era um campo de texto com a lista do celular, fora do visual do app; agora é a caixa de seleção do app)
+        # 1.188.0 (o dono: "Combobox meio feio, deixa nos padrões mostrando as opções direto na tela"): os níveis em botões
+        nv = lambda k, v: f'.folha [data-a="bc-nivel"][data-k="{k}"][data-i="0"][data-v="{v}"]'  # noqa: E731
+        self.assertEqual(self.conta(".folha .conta-ed select"), 0, "sem caixa de seleção")
         self.aba("cartoes")
-        self.assertEqual(self.js("document.querySelector('[data-fbcs=\"cartao_nivel\"][data-i=\"0\"]').tagName"), "SELECT")
+        self.assertEqual(self.conta(".folha .conta-ed select"), 0)
         self.aba("conta")
         self.assertEqual(self.conta(".folha datalist#dl-niveis"), 0)
-        self.assertEqual(self.js("[...document.querySelector('[data-fbcs=\"nivel\"][data-i=\"0\"]').options].map(o => o.textContent)")[:3], ["Nenhum", "Black", "Platinum"])
-        self.pg.select_option('[data-fbcs="nivel"][data-i="0"]', "One")
+        self.assertEqual(self.textos('.folha [data-nivel="nivel"][data-i="0"] .chip')[:3], ["Nenhum", "Black", "Platinum"])
+        self.assertEqual(self.textos('.folha [data-nivel="nivel"][data-i="0"] .chip.on'), ["Nenhum"])
+        self.assertEqual(self.js("[...document.querySelectorAll('.folha [data-nivel=\"nivel\"][data-i=\"0\"] .chip')].every(b => b.querySelector('svg'))"), True, "cada botão com o ícone")
+        self.clicar(nv("nivel", "One"))
         self.aba("cartoes")
-        self.pg.select_option('[data-fbcs="cartao_nivel"][data-i="0"]', "Gold")
+        self.clicar(nv("cartao_nivel", "Gold"))
         self.aba("conta")
-        # Outro…: vira texto para escrever um nível fora da lista
-        self.pg.select_option('[data-fbcs="meta_nivel"][data-i="0"]', "__outro")
+        # Outro: vira texto para escrever um nível fora da lista
+        self.clicar(nv("meta_nivel", "__outro"))
         self.pg.wait_for_function("() => document.activeElement && document.activeElement.dataset.fbc === 'meta_nivel'")
         self.preencher('[data-fbc="meta_nivel"][data-i="0"]', "Black Plus")
         self.preencher('[data-fbc="meta_valor"][data-i="0"]', "25.000")
@@ -695,7 +699,7 @@ class TestMaisBancos(TelaMais):
         self.assertNotIn("_outro", c, "o Outro… não é gravado")
         # aberto de novo, o nível escrito entra na lista
         self.clicar('.banco-row[data-id="b-azul"]')
-        self.assertEqual(self.js("document.querySelector('[data-fbcs=\"meta_nivel\"][data-i=\"0\"]').value"), "Black Plus")
+        self.assertEqual(self.textos('.folha [data-nivel="meta_nivel"][data-i="0"] .chip.on'), ["Black Plus"])
         self.voltar()
         self.assertNotIn("nivel", self.banco("b-azul")["contas"][1], "o vazio não é gravado")
         self.assertEqual(self.linha(".banco-row", "Banco Azul"), "B Banco Azul", "1.141.1: na lista, só o nome")
@@ -712,7 +716,7 @@ class TestMaisBancos(TelaMais):
         self.clicar('.banco-row[data-id="b-azul"]')
         ordem = self.js("""(() => { const card = document.querySelector('.folha .conta-ed');
             const pos = el => [...card.querySelectorAll('*')].indexOf(el);
-            return [pos(card.querySelector('[data-fbcs="nivel"]')), pos(card.querySelector('[data-fbcs="meta_nivel"]')), pos(card.querySelector('[data-fbc="meta_valor"]'))]; })()""")
+            return [pos(card.querySelector('[data-nivel="nivel"]')), pos(card.querySelector('[data-nivel="meta_nivel"]')), pos(card.querySelector('[data-fbc="meta_valor"]'))]; })()""")
         self.assertEqual(ordem, sorted(ordem), "nível, próximo nível e pede investido (o cartão, na aba Cartões)")
         self.aba("cartoes")
         self.preencher('[data-fbc="limite"][data-i="0"]', "5.000")
@@ -2409,6 +2413,22 @@ class TestMenuMais(TelaMais):
         self.assertEqual(self.js("document.getElementById('rel-corpo').shadowRoot.querySelector('p').textContent"), "Na prévia, o relatório não abre.")
         self.clicar("#app .uplink")
         self.assertTrue(self.no_menu(), "o ‹ Mais volta ao menu")
+
+    def test_1_189_apontamento_de_horas_no_financeiro(self):
+        # o dono: "Apontamento de horas podem aparecer no relatório mediante opção"
+        d = base(bancos=BANCOS)
+        self.abrir(d, ui={"tab": "mais", "relAba": "graficos"})
+        self.clicar('#app .menu-row[data-v="relatorio"]')
+        self.assertEqual(self.js("document.querySelectorAll('#app [data-a=relgr-horas]').length"), 0, "sem o Salário por hora, sem a chave")
+        d["ajustes"]["hora_on"] = True
+        self.abrir(d, ui={"tab": "mais", "relAba": "graficos"})
+        self.clicar('#app .menu-row[data-v="relatorio"]')
+        self.assertEqual(self.js("document.querySelector('#app [data-a=relgr-horas]').getAttribute('aria-checked')"), "false", "desligada de início")
+        self.assertEqual(self.js("document.querySelector('#app .rel-tools a').getAttribute('href')"), "relatorio-graficos.pdf")
+        self.assertIn("Apontamento de horas", self.texto("#app .rel-horas"))
+        self.clicar('#app [data-a="relgr-horas"]')
+        self.assertEqual(self.js("document.querySelector('#app [data-a=relgr-horas]').getAttribute('aria-checked')"), "true")
+        self.assertEqual(self.js("document.querySelector('#app .rel-tools a').getAttribute('href')"), "relatorio-graficos.pdf?horas=1", "o PDF com as horas")
 
     def test_1_143_relatorio_de_oportunidades_e_uma_tela_do_mais(self):
         """1.143.0 (o dono: "dom mesmo jeito que temos o relatório de patrimonio, quero um relatório de oportunidades e

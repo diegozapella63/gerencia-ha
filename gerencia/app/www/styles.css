@@ -209,11 +209,12 @@ svg { display: block; }
 /* the header of a card: an icon tile, the title, a number on the right (like the CronologIA and the ResolvIA) */
 .rot:has(.rot-ic) { justify-content: flex-start; align-items: center; gap: 12px; }
 .rot .rot-t { flex: 1; min-width: 0; }
+/* 1.188.0: o quadrado do PADROES.md e dos outros apps, 38 px, cantos 11, ícone 20 px (antes, 44, 14 e 22) */
 .rot-ic {
-  width: 44px; height: 44px; border-radius: 14px; flex: none; display: grid; place-items: center;
+  width: 38px; height: 38px; border-radius: 11px; flex: none; display: grid; place-items: center;
   background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-text);
 }
-.rot-ic .ic { width: 22px; height: 22px; }
+.rot-ic .ic { width: 20px; height: 20px; }
 .rot-ic.terc { background: color-mix(in srgb, var(--terc) 18%, transparent); color: var(--terc); }
 .rot-ic.aviso { background: color-mix(in srgb, var(--terc) 18%, transparent); color: var(--terc); }
 .rot-ic.bom { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
@@ -421,6 +422,9 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
 
 .campo { margin-bottom: 18px; }
 .campo > label, .campo > .lbl { display: block; color: var(--text-2); font: 500 14px/1.3 var(--font); margin-bottom: 7px; }
+/* 1.188.0 (o dono, com o print do Novo benefício: "Textos se comendo tudo"): os nomes de dentro de uma dupla (o Saldo e o
+   Nível, o Pede e o Você tem, o Conta) no mesmo padrão do nome do campo */
+.campo .duo > div > label, .campo .duo > div > .lbl { display: block; color: var(--text-2); font: 500 14px/1.3 var(--font); margin-bottom: 7px; }
 .ajuda { color: var(--muted); font-size: 13px; margin-top: 7px; }
 .ajuda.msg-ia { color: var(--danger); margin: 8px 0 0; }
 /* Atalho no celular: os passos e o caminho com o Copiar ao lado */
@@ -846,7 +850,6 @@ details summary { list-style-position: inside; }
 .seg.bc-abas button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
 :root[data-theme="dark"] .seg.bc-abas button.on { background: color-mix(in srgb, var(--card) 84%, var(--text)); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .seg.bc-abas button.on { background: color-mix(in srgb, var(--card) 84%, var(--text)); } }
-@media (max-width: 600px) { .seg.bc-abas .ic-s { display: none; } }
 @media (max-width: 360px) { .seg.bc-abas { gap: 0; padding: 3px; } .seg.bc-abas button { padding: 0 4px; font-size: 13.5px; } }
 /* 1.180.3 (PADROES.md: Faixa de alerta e alerta retrátil) */
 .aviso-fixo { display: flex; gap: 10px; align-items: flex-start; background: color-mix(in srgb, var(--terc) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--terc) 32%, transparent); border-radius: 12px; padding: 11px 13px; margin-bottom: 16px; font-size: 14px; font-weight: 500; color: var(--text); }
@@ -871,7 +874,7 @@ details summary { list-style-position: inside; }
 .conta-ed { border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
 .conta-l { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; }
 .conta-l .inp { flex: 1; }
-.conta-ed .linha-sw b { font-size: 15px; }
+.conta-ed .linha-sw b { font-size: 15px; font-weight: 500; }
 /* 1.62.0: a moeda de cada cartão global, logo embaixo do interruptor */
 .conta-ed .bc-moeda-l { margin-top: 6px; }
 .conta-ed .seg.bc-moeda { margin: 6px 0 4px; }
@@ -1006,7 +1009,6 @@ details summary { list-style-position: inside; }
 @media (max-width: 360px) {  /* num celular bem estreito, menos recuo, para as escolhas caberem */
   .sub-op { padding-left: 10px; }
   .sub-box { padding: 10px; }
-  #op-dicas .sub-box .op-freq button { padding: 4px 3px; gap: 3px; font-size: 13px; }
 }
 .ass-row { display: flex; align-items: flex-start; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .ass-row .ini { width: 40px; height: 40px; border-radius: 12px; font-size: 18px; }
@@ -1122,7 +1124,6 @@ details summary { list-style-position: inside; }
 :root[data-theme="dark"] .mais-abas button.on { background: color-mix(in srgb, var(--card) 84%, var(--text)); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mais-abas button.on { background: color-mix(in srgb, var(--card) 84%, var(--text)); } }
 .mais-abas .ic-s { width: 17px; height: 17px; }
-@media (max-width: 600px) { .mais-abas .ic-s { display: none; } }
 /* 1.127.2 (o dono: "Padronizar em todos os apps da tela de config o padrão ali do correria"): os mesmos espaços do CorrerIA */
 @media (max-width: 400px) { .mais-abas button { padding: 0 6px; font-size: 14px; } }
 @media (max-width: 360px) { .mais-abas { gap: 0; padding: 3px; } .mais-abas button { padding: 0 4px; font-size: 13.5px; } }
@@ -1803,6 +1804,11 @@ input[readonly] { opacity: .8; }
 .op-hora-l select.inp, .op-hora-l .pref.mini.op-dias { width: 100%; min-height: 50px; }
 .pref.mini.larga.op-dias { width: auto; min-height: 50px; }  /* do tamanho do Horário */
 .nivel-l { margin-top: 10px; }
+/* 1.188.0 (o dono, com o print do Editar banco: "Combobox meio feio, deixa nos padrões mostrando as opções direto na
+   tela"): o Nível da conta, o Próximo nível, o Pede investido e o Cartão um embaixo do outro, os níveis em botões */
+.nivel-c { margin-top: 14px; }
+.nivel-c > .lbl { margin-bottom: 8px; }
+.chips.niveis { margin: 0; }
 .nivel-l .inp { width: 100%; }
 .nivel-meta { margin: 8px 0 0; }
 .op-ganho { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
@@ -1929,6 +1935,9 @@ input[readonly] { opacity: .8; }
 .adic-l { display: flex; align-items: center; gap: 6px; }
 .adic-l > .pref { flex: 1; min-width: 0; }
 .chip.add.adic-add { margin-top: 10px; }
+/* 1.188.0 (o dono, com o print do Editar banco: "Outro adicional e pessoa na largura inteira em celular"): no celular, o
+   botão de pôr mais um (fora de uma grade de escolhas) ocupa a largura toda */
+@media (max-width: 600px) { :not(.chips) > .chip.add { display: flex; width: 100%; justify-content: center; } }
 .ajuda.limite-disp:empty, .ajuda.nivel-meta:empty, .ajuda.banco-cod:empty { display: none; }
 /* 1.174.0: os bancos comuns no Novo banco, embaixo do Nome */
 .chips.banco-sug { margin: 10px 0 0; }
@@ -2155,8 +2164,32 @@ input[readonly] { opacity: .8; }
 .seg.agrupar-seg { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); margin: 0; }
 .seg.agrupar-seg button { min-height: 42px; padding: 8px 6px; }
 .seg.agrupar-seg button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 440px) { .seg.agrupar-seg[style*="--n:4"] button .ic-s { display: none; } }
-@media (max-width: 380px) { .seg.agrupar-seg button .ic-s { display: none; } }
+@media (max-width: 380px) { .seg.agrupar-seg[style*="--n:3"] button .ic-s { display: none; } }
+/* 1.187.1 (o dono: "é raio de fonte que uma hora tá de um tamanho, do nada no botão de baixo de outro"; a skill padroes-tela:
+   as escolhas em 500 14px e a grade numa linha só quando cabe): no celular, as escolhas que não cabem numa linha com 14 px vão
+   para duas linhas, com o ícone, em vez de o semcorte.js diminuir a letra (o Agrupar por do Investimentos ficava com uns
+   11 px). Quatro opções em 2 × 2 e cinco em 3 + 2; com 360 px ou menos, as três de nomes longos em 2 + 1 e as cinco em
+   2 + 2 + 1. A última sozinha ocupa a linha toda (sem vão no fim); cada botão com os 50 px, como numa linha só. Saiu o
+   13 px do De quanto em quanto tempo das Dicas a 360 px (em 2 + 1, cabe em 14 px). */
+@media (max-width: 600px) {
+  .seg.mini:not(.bc-abas):has(> button:nth-child(4):last-child), .seg.agrupar-seg:has(> button:nth-child(4):last-child), .chips.c4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .seg.agrupar-seg:has(> button:nth-child(5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .seg.agrupar-seg:has(> button:nth-child(5):last-child) > button { grid-column: span 2; }
+  .seg.agrupar-seg:has(> button:nth-child(5):last-child) > button:nth-child(n+4) { grid-column: span 3; }
+  .seg.mini:not(.bc-abas):has(> button:nth-child(4):last-child) > button, .seg.agrupar-seg:has(> button:nth-child(4)) > button { min-height: var(--altura); }
+}
+@media (max-width: 360px) {
+  .inv-filtros > .seg, .seg.tipo-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .inv-filtros > .seg > button, .seg.tipo-seg > button { min-height: var(--altura); }
+  .inv-filtros > .seg > button:last-child:nth-child(odd), .seg.tipo-seg > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  /* 1.188.0: três escolhas que não cabem numa linha ficam uma embaixo da outra (em duas colunas, seriam 2 e 1, de larguras
+     diferentes), cada uma com 50 px, com o ícone e a letra de sempre */
+  .inv-filtros > .seg:has(> button:nth-child(3):last-child), .seg.tipo-seg:has(> button:nth-child(3):last-child), .seg.op-freq { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .seg.op-freq > button { min-height: var(--altura); }
+  .seg.agrupar-seg:has(> button:nth-child(5):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .seg.agrupar-seg:has(> button:nth-child(5):last-child) > button, .seg.agrupar-seg:has(> button:nth-child(5):last-child) > button:nth-child(n+4) { grid-column: auto; }
+  .seg.agrupar-seg:has(> button:nth-child(5):last-child) > button:last-child { grid-column: 1 / -1; }
+}
 .cx-grupo { margin: 0 0 6px; }
 /* 1.178.0 (o dono, com o print do Atrasados e o do ResolvIA: «está sem bordas no gerencia e o padrão é ter bordas»): cada grupo
    do Caixa é um cartão do app (o fundo, a borda, os cantos e o respiro do .card), 18 px entre um e outro; dentro, as linhas sem
@@ -2442,6 +2475,10 @@ header.cab::after {
 .hr-nums b { font-variant-numeric: tabular-nums; }
 .hr-bts { margin-top: 2px; }
 .hr-pref input { font-variant-numeric: tabular-nums; }
+/* 1.189.0: o Horário das horas (Início, Fim e Pausa) */
+.hf-horario .pref input { font-variant-numeric: tabular-nums; }
+.hf-horario .hf-pausa-l { margin-top: 14px; }
+.hf-horario .seg.hf-pausa { margin: 0; }
 .hr-prev { margin-top: 4px; }
 .hv-nav { margin: 0 0 12px; }
 .hv-lista { display: flex; flex-direction: column; }
@@ -2646,3 +2683,10 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 /* 1.152.0 (CorrerIA), 1.184.0 (GerencIA), 1.206.0 (InventarIA): a dobra Onde ver o consumo e o saldo, com o título como o dos Últimos pedidos */
 .uso-onde { margin: 10px 0 0; }
 .uso-onde .uso-nota:first-of-type { margin-top: 4px; }
+/* 1.188.0 (o dono, com os prints da CronologIA: "Cards fora do tamanho padrão, revisar todos os apps, os cards devem ter uma
+   altura padrão em TODOS os APPS"): fechado, todo cartão com título tem a mesma altura nos 8 apps, 78 px por dentro, com o
+   título no meio; antes, de 80 a 92 px, conforme a linha de baixo do título. O respiro de cima é o do cartão aberto, para o
+   título não sair do lugar ao fechar: 20 + o título com 38 + 20 (no .flush, 18 + 38 + 22) */
+.card.dobra.fechada { padding-top: 20px !important; padding-bottom: 20px !important; }
+.card.flush.dobra.fechada { padding-top: 18px !important; padding-bottom: 22px !important; }
+.card.dobra.fechada > .mais-head, .card.dobra.fechada > .rot { box-sizing: border-box; display: flex; align-items: center; min-height: 38px; margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }

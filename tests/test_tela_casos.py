@@ -308,17 +308,6 @@ class TestToquesDiretos(Casos):
         self.assertEqual(self.js("[T.LF.tipo, T.LF.repete]"), ["despesa", "mensal"])
         self.tocar("lf-conta", v="k-verde")
         self.assertEqual(self.js("[T.LF.conta, T.LF.cartao]"), ["k-verde", False], "uma conta sem cartão: sem o cartão")
-        self.tocar("lf-cat-nova")
-        self.assertTrue(self.js("!!T.LF.novaCat"))
-        self.tocar("lf-cat-cor", v="#e5484d")
-        self.tocar("lf-cat-ok")
-        self.assertEqual(self.aviso(), "Dê um nome para a categoria.")
-        self.js("(T.LF.novaCat.nome = ' Pet ', true)")
-        self.tocar("lf-cat-ok")
-        self.assertEqual(self.js("[T.LF.catsNovas.at(-1).nome, T.LF.catsNovas.at(-1).cor, T.LF.categoria === T.LF.catsNovas.at(-1).id]"), ["Pet", "#e5484d", True])
-        self.tocar("lf-cat-nova")
-        self.tocar("lf-cat-nova")  # de novo: fecha
-        self.assertIsNone(self.js("T.LF.novaCat"))
         self.js("T.fecharFolha(true)")
 
     def test_novo_investimento(self):
@@ -1387,11 +1376,10 @@ class TestDigitarEmCadaCampo(Casos):
         self.assertEqual(self.digitar({"lf": "valor"}, "2500"), "25,00")
         self.digitar({"lf": "valor"}, "")
         self.assertEqual(self.digitar({"lf": "vezes"}, "1a2b3c4"), "123")
-        self.js("(T.LF.novaCat = { nome: '' }, true)")
-        self.digitar({"lf": "novaCat"}, "Pet")
+        # 1.188.0: sem a categoria nova aqui (o dono: "Tira o nova categoria daqui")
         self.digitar({"lf": "data"}, "2026-11-03")
         self.digitar({"lf": "obs"}, "nota")
-        self.assertEqual(self.js("[T.LF.novaCat.nome, T.LF.data, T.LF.obs]"), ["Pet", "2026-11-03", "nota"])
+        self.assertEqual(self.js("[T.LF.data, T.LF.obs]"), ["2026-11-03", "nota"])
         self.js("T.fecharFolha(true)")
         self.js("(T.abrirLancamento(null, { tipo: 'despesa' }), true)")
         self.esperar()
@@ -2423,9 +2411,8 @@ class TestToquesDiretos4(TestToquesDiretos):
         self.js("T.fecharFolha(true)")
         self.js("T.abrirBanco('b-azul')")
         self.esperar()
-        self.digitar({"fbcs": "nivel", "i": "9"}, "Gold")  # uma conta que não há: nada
-        self.js("""(() => { const m = document.createElement('div'); m.className = 'nivel-meta'; m.dataset.meta = '0'; document.getElementById('folhas').appendChild(m); return true; })()""")
-        self.digitar({"fbcs": "meta_nivel", "i": "0"}, "Black")
+        self.tocar("bc-nivel", k="nivel", i="9", v="Gold")  # uma conta que não há: nada
+        self.tocar("bc-nivel", k="meta_nivel", i="0", v="Black")
         self.assertEqual(self.js("T.FB.contas[0].meta_nivel"), "Black")
         self.js("T.fecharFolha(true)")
         self.js("T.abrirLancamento(null, { tipo: 'receita' })")

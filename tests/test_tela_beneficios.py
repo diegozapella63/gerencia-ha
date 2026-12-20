@@ -497,7 +497,7 @@ class TestLerComIA(TelaBen):
         self.assertEqual(self.esperar_aviso("cadastrados"), "3 benefícios cadastrados" + (f", no lugar dos {velhos} de antes" if velhos > 1 else ", no lugar do de antes" if velhos else "") + "; próximo nível: Ouro")
         self.assertEqual(sorted(b["nome"] for b in self.dados()["beneficios"] if b["origem"] == "conta:k-ana"), ["Cashback", "Sala VIP", "Seguro viagem"], "só os de agora")
         self.assertEqual(self.folha(), "Editar banco")
-        self.assertEqual(self.pg.input_value('.folha [data-fbcs="meta_nivel"][data-i="0"]'), "Ouro", "Próximo nível já em Editar banco")
+        self.assertEqual(self.texto('.folha [data-a="bc-nivel"][data-k="meta_nivel"][data-i="0"].on'), "Ouro", "Próximo nível já em Editar banco")
         self.assertEqual(self.pg.input_value('.folha [data-fbc="meta_valor"][data-i="0"]'), "250.000")
         ana = next(c for c in self.dados()["bancos"][0]["contas"] if c["id"] == "k-ana")
         self.assertEqual((ana["meta_nivel"], ana["meta_valor"]), ("Ouro", 250000), "e salvo")

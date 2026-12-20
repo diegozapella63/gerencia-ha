@@ -266,19 +266,14 @@ class TestNovoLancamento(Caixa):
         self.clicar('.folha [data-a="lf-conta"][data-v="k-beto"]')
         self.assertEqual(self.textos('.folha [data-a="lf-cartao"]'), ["Débito ou Pix", "Cartão de crédito"], "a do Beto tem")
 
-    def test_categoria_nova_criada_no_formulario(self):
+    def test_categoria_sem_o_botao_de_nova(self):
+        """1.188.0 (o dono, com o print do Novo recebimento: "Tira o nova categoria daqui"): a grade de categorias da
+        janela só tem as categorias; a nova é criada em Mais › Categorias."""
         self.caixa()
         self.nova()
-        self.digitar('#lf-valor', '30000')
-        self.clicar('.folha [data-a="lf-cat-nova"]')
-        self.preencher('.folha [data-lf="novaCat"]', 'Viagens')
-        self.clicar('.folha [data-a="lf-cat-ok"]')
-        self.assertEqual(self.marcados('[data-a="lf-set"][data-k="categoria"]'), ["Viagens"], "a categoria nova já fica escolhida")
-        self.salvar()
-        d = self.dados()
-        nova = [c for c in d["categorias"] if c["nome"] == "Viagens"]
-        self.assertEqual([c["tipo"] for c in nova], ["despesa"], "uma categoria de gasto, criada uma vez")
-        self.assertEqual(d["lancamentos"][0]["categoria"], nova[0]["id"])
+        self.assertEqual(self.conta('.folha .chip.add'), 0, "sem o + Categoria")
+        self.assertEqual(self.conta('.folha [data-a="lf-cat-nova"]'), 0)
+        self.assertGreater(self.conta('.folha [data-a="lf-set"][data-k="categoria"]'), 0, "as categorias continuam")
 
     def test_novo_aporte_nasce_a_aplicar_e_todo_mes(self):
         self.abrir(base(bancos=BANCOS))

@@ -118,7 +118,7 @@ class TestInvestimento(TelaDatas):
 
     def test_vencimento_longe_pelos_meses_e_sem_data(self):
         self.editar()
-        self.assertEqual(self.texto("#f-venc-l"), "Vencimento (opcional)")
+        self.assertEqual(self.texto("#f-venc-l"), "Vencimento", "1.188.0: sem o (opcional)")
         at = self.atalhos("f-venc")
         self.assertEqual((at[-2], at[-1]), (["15 mar 2028", "", True], ["Sem data", "", False]), "o vencimento de antes e o Sem data")
         self.clicar(f'{self.campo("f-venc")} [data-a="dc-cal"]')

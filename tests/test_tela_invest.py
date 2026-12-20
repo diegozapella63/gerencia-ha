@@ -1645,7 +1645,14 @@ class TestComoODonoGosta(_TelaInvest):
             with self.subTest(sel):
                 cx = caixa(sel)
                 self.assertGreater(len(cx), 1)
-                self.assertEqual(len({(t, h) for t, h, _ in cx}), 1, f"na mesma linha e da mesma altura ({cx})")
+                if self.js("!!document.querySelector('#app .chips.c5.sc-duas')") and sel.endswith(".chip"):
+                    # 1.188.0: no celular, os cinco não cabem numa linha com o ícone e a letra de sempre: duas colunas iguais,
+                    # o último sozinho na linha (o semcorte.js)
+                    self.assertEqual(len({h for _, h, _ in cx}), 1, f"da mesma altura ({cx})")
+                    self.assertEqual(len({t for t, _, _ in cx}), 3, f"em três linhas ({cx})")
+                    cx = cx[:-1]
+                else:
+                    self.assertEqual(len({(t, h) for t, h, _ in cx}), 1, f"na mesma linha e da mesma altura ({cx})")
                 self.assertLessEqual(max(w for *_, w in cx) - min(w for *_, w in cx), 1, f"da mesma largura ({cx})")
         self.clicar('#nav [data-a="novo"]')
         cx = caixa(".folha .folha-pe .btn")

@@ -128,18 +128,20 @@ class TestDuasColunas(TelaMais):
         xs = self.colunas("#fixos > .banco-row")
         self.assertEqual(xs, [min(xs), max(xs), min(xs)], "sozinho: as linhas em duas colunas")
 
-    def test_beneficios_em_pares(self):
+    def test_beneficios_cada_um_numa_linha(self):
+        """1.188.0 (o dono, com o print do computador: "deixe cada um em uma linha e os beneficios deixa em 2 colunas para
+        melhor aproveitamento"): os Benefícios Gerais e os de Cartões cada um na largura toda, os grupos em duas colunas."""
         self.abrir(base(bancos=BANCOS, recorrencias=[GASTOS[2]], beneficios=BENEFICIOS), ui=MAIS("beneficios"))
         ids = [c["id"] for c in self.caixas("#app .mais-painel > section.card")]
         self.assertEqual(ids[:2], ["beneficios", "ben-cartoes"])
-        self.lado_a_lado("#beneficios", "#ben-cartoes")
-        self.assertEqual(len(set(self.colunas("#beneficios > .ben-grupo"))), 1, "no de meia largura, os grupos numa coluna")
+        self.largura_toda("#beneficios")
+        self.largura_toda("#ben-cartoes")
+        xs = self.colunas("#beneficios > .ben-grupo")
+        self.assertEqual(len(set(xs)), 2, "na largura toda, os grupos em duas colunas")
         fora = self.js("""[...document.querySelectorAll('#app .mais-painel .btn')].filter(e => e.getClientRects().length).filter(e => {
             const r = e.getBoundingClientRect(), c = e.closest('.card').getBoundingClientRect(); return r.left < c.left || r.right > c.right; })
             .map(e => e.textContent.trim())""")
-        self.assertEqual(fora, [], "os botões (o Todos e o Os que faltam) cabem no cartão de meia largura")
-        if len(ids) % 2:
-            self.largura_toda("#" + ids[-1])
+        self.assertEqual(fora, [], "os botões (o Todos e o Os que faltam) cabem no cartão")
         # a busca que deixa só os Benefícios Gerais: na largura toda, os grupos em duas colunas com a linha fina entre elas
         self.preencher('#app input[data-busca="mais-beneficios"]', "cashback")
         self.assertEqual([c["id"] for c in self.caixas("#app .mais-painel > section.card")], ["beneficios"])

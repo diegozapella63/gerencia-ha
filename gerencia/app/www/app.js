@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.187.0';
+const VERSAO = '1.188.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -159,6 +159,8 @@ const NF1 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFr
 const pct1 = v => NF1.format(v);
 const brlS = (v, c = 2) => (v < -0.005 ? '−' : '') + brl(Math.abs(v), c);
 const compacto = v => S.oculto ? '•••' : NFC.format(v);
+// 1.188.0 (o dono, com o print da barra lateral: "faltou o R$ da moeda aqui"): o dinheiro curto com o R$
+const brlLado = v => S.oculto ? '•••' : 'R$ ' + NFC.format(v);
 // dinheiro digitado: "100.000", "100000", "1.234,56" ou "1234,5"
 const numDinheiro = t => { const s = String(t ?? '').trim().replace(/[\sR$]/g, ''); if (!s) return NaN; return parseFloat(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '') : s); };
 const parseNum = t => { const s = String(t ?? '').trim().replace(/\s/g, ''); if (!s) return NaN; return parseFloat(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); };
@@ -241,6 +243,7 @@ const P = {
   send: '<path d="M5 12h13M13 6l6 6-6 6"/>',
   // Mais › Sobre (Lucide, como no CronologIA)
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  coffee: '<path d="M10 2v2"/><path d="M14 2v2"/><path d="M6 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/>', // 1.189.0: a Pausa das horas
   hourglass: '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
   'calendar-days': '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>',
   'list-checks': '<path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/>',
@@ -1078,16 +1081,24 @@ function telaRelatorioOB() {
   </div><div id="rel-corpo" class="rel-corpo"></div>`;
 }
 // 1.166.0: Mais › Relatório › Gráficos, os mesmos dos Gráficos (o servidor desenha pelo graficos.py): o Baixar PDF e a parte
-const REL_GR = { chave: null, html: '', escolhas: null };
+const REL_GR = { chave: null, html: '', escolhas: null, horas: false };
 const relGrQuery = parte => {
   const q = new URLSearchParams();
+  if (REL_GR.horas && horasCfg().ligado) q.set('horas', '1');  // 1.189.0
   if (parte) q.set('tema', document.documentElement.dataset.theme === 'light' ? 'claro' : 'escuro'), q.set('parte', '1');
   return q.toString();
 };
+/* 1.189.0 (o dono: "Apontamento de horas podem aparecer no relatório mediante opção"): com o Salário por hora ligado, o
+   Filtros com a chave Apontamento de horas (desligada de início): as horas do mês passado e do mês de hoje, dia a dia, no
+   fim da parte e do PDF */
 function telaRelatorioGraf() {
-  const e = REL_GR.escolhas || { pdf: 'graficos.pdf' };
-  return `<div class="rel-tools rel-so-pdf">
-    <a class="btn pri" data-a="rel-pdf" href="relatorio-graficos.pdf" download="${esc(e.pdf)}">${ic('download', 'ic-s')}Baixar PDF</a>
+  const e = REL_GR.escolhas || { pdf: 'graficos.pdf' }, h = horasCfg().ligado;
+  const pdf = `<a class="btn pri" data-a="rel-pdf" href="relatorio-graficos.pdf${h && REL_GR.horas ? '?horas=1' : ''}" download="${esc(e.pdf)}">${ic('download', 'ic-s')}Baixar PDF</a>`;
+  if (!h) return `<div class="rel-tools rel-so-pdf">${pdf}</div><div id="rel-corpo" class="rel-corpo"></div>`;
+  const corpo = `<div class="linha-sw rel-det rel-horas"><div>${tituloLinha('clock', 'Apontamento de horas')}<span>As horas lançadas, dia a dia, no relatório e no PDF.</span></div><button class="sw${REL_GR.horas ? ' on' : ''}" data-a="relgr-horas" role="switch" aria-checked="${REL_GR.horas}" aria-label="Apontamento de horas"></button></div>`;
+  return `<div class="rel-tools">
+    <div class="card alto-lista">${filtrosHtml('relgr', REL_GR.horas ? 'Com as horas' : 'Sem as horas', corpo)}</div>
+    ${pdf}
   </div><div id="rel-corpo" class="rel-corpo"></div>`;
 }
 // depois de cada render: o #rel-corpo é novo, então a parte vai de novo para ele; pede ao servidor quando a escolha muda
@@ -3859,8 +3870,34 @@ function abrirHoras(id, ym, sobre) {
   const x = id ? listaHoras().find(y => y.id === id) : null;
   if (id && !x) { toast('Essa linha de horas não existe mais.'); return; }
   const hj = iso(hoje()), data = x ? x.data : ym && ym < hj.slice(0, 7) ? dataNoMes(ym, 31) : hj;
-  HF = { id: x ? x.id : null, horas: x ? fmtH(x.horas) : '', data, obs: x ? x.obs || '' : '', erro: '' };
+  HF = { id: x ? x.id : null, horas: x ? fmtH(x.horas) : '', data, obs: x ? x.obs || '' : '', erro: '',
+    ini: x && x.ini || '', fim: x && x.fim || '', pausa: x && x.pausa != null ? x.pausa : 60 };
   abrirFolha(montarHoras, () => { HF = null; }, sobre);
+}
+/* 1.189.0 (o dono: "horas trabalhadas podem ser calculadas com hora início e com pausa almoço — exemplo: comecei 07h30,
+   parei 17h30, 1h de almoço, o tempo você já aponta nele"): com o Início e o Fim, as Horas saem do horário menos a pausa
+   (o Fim antes do Início passa da meia-noite). «7:30», «7h30», «0730» e «7» valem. */
+const PAUSAS = [[0, 'Sem pausa', 'x'], [30, '30 min', 'coffee'], [60, '1 h', 'coffee'], [90, '1h30', 'coffee']];
+function minDe(v) {
+  const m = /^(\d{1,2})(?:[:h]?(\d{2}))?h?$/.exec(String(v || '').trim().toLowerCase().replace(/\s/g, ''));
+  if (!m) return null;
+  const h = +m[1], mi = +(m[2] || 0);
+  return h < 24 && mi < 60 ? h * 60 + mi : null;
+}
+const hhmm = n => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+function horasDoHorario(f) {
+  const a = minDe(f.ini), b = minDe(f.fim);
+  if (a == null || b == null) return null;
+  const d = (b > a ? b - a : b - a + 1440) - (+f.pausa || 0);
+  return d > 0 ? round2(d / 60) : null;
+}
+// o Horas segue o horário, sem desenhar a folha de novo (o cursor fica no campo)
+function seguirHorario() {
+  const n = horasDoHorario(HF);
+  if (n == null) return;
+  HF.horas = fmtH(n);
+  const el = $('#hf-horas');
+  if (el && document.activeElement !== el) el.value = HF.horas;
 }
 function previaHoras() {
   const f = HF, n = horasDe(f.horas), ym = ymDe(f.data);
@@ -3877,6 +3914,12 @@ function montarHoras() {
   const f = HF, p = previaHoras();
   const corpo = `<div class="campo"><label for="hf-horas">${ic('clock', 'ic-s')}Horas</label><div class="pref grande hr-pref${f.erro ? ' erro' : ''}"><input id="hf-horas" data-hf="horas" aria-required="true" inputmode="decimal" autocomplete="off" placeholder="8" value="${esc(f.horas)}"><span>h</span></div>
       ${f.erro ? `<div class="msg-erro">${esc(f.erro)}</div>` : '<div class="ajuda">Como 8, 7,5 ou 7:30.</div>'}</div>
+    <div class="campo hf-horario"><div class="lbl">${ic('clock', 'ic-s')}Horário</div><div class="duo">
+      <div class="pref"><span>Início</span><input id="hf-ini" data-hf="ini" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="07:30" value="${esc(f.ini)}" aria-label="Início"></div>
+      <div class="pref"><span>Fim</span><input id="hf-fim" data-hf="fim" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="17:30" value="${esc(f.fim)}" aria-label="Fim"></div></div>
+      <div class="lbl hf-pausa-l">${ic('coffee', 'ic-s')}Pausa</div>
+      <div class="seg mini hf-pausa" role="radiogroup" aria-label="Pausa">${PAUSAS.map(([v, t, i]) => `<button type="button" class="${+f.pausa === v ? 'on' : ''}" role="radio" aria-checked="${+f.pausa === v}" data-a="hf-pausa" data-v="${v}">${ic(i, 'ic-s')}${t}</button>`).join('')}</div>
+      <div class="ajuda">Com o início e o fim, as horas saem sozinhas.</div></div>
     ${campoData('hf-data', `${ic('calendar', 'ic-s')}Dia`, f.data, 'data-hf="data"', { tipo: 'passado', max: iso(hoje()) })}
     <div class="campo"><label for="hf-obs">${ic('edit', 'ic-s')}Observação</label><textarea id="hf-obs" class="inp grow" rows="1" data-hf="obs" maxlength="200" placeholder="Ex.: projeto, cliente">${esc(f.obs)}</textarea></div>
     <p class="comp-ex hr-prev" id="hf-prev"${p ? '' : ' hidden'}>${ic('clock', 'ic-s')}<span>${p}</span></p>`;
@@ -3888,14 +3931,16 @@ function salvarHoras(eOutro) {
   if (n == null) { f.erro = 'Coloque as horas, como 8, 7,5 ou 7:30.'; pintarFolha(); return; }
   if (!pData(f.data) || f.data > iso(hoje())) { f.erro = 'Escolha um dia até hoje.'; pintarFolha(); return; }
   const obs = String(f.obs || '').replace(/\s+/g, ' ').trim().slice(0, 200), id = f.id;
+  // 1.189.0: o horário fica junto, para a próxima edição (só quando as horas são as dele)
+  const a = minDe(f.ini), b = minDe(f.fim), hor = a != null && b != null && horasDoHorario(f) === n ? { ini: hhmm(a), fim: hhmm(b), pausa: +f.pausa || 0 } : {};
   persistir(d => {
     d.horas = listaHoras(d);
-    const o = Object.assign({ id: id || uid(), data: f.data, horas: n }, obs ? { obs } : {}), i = id ? d.horas.findIndex(y => y.id === id) : -1;
+    const o = Object.assign({ id: id || uid(), data: f.data, horas: n }, hor, obs ? { obs } : {}), i = id ? d.horas.findIndex(y => y.id === id) : -1;
     if (i >= 0) d.horas[i] = o; else d.horas.push(o);
   }, id ? 'Horas salvas' : outro ? ADICIONADO : `${fmtH(n)} h lançadas`, true).then(ok => {
     if (!ok) return;
     if (!outro) { fecharFolha(false, true); return; }
-    HF = { id: null, horas: '', data: f.data, obs: f.obs, erro: '' };  // 1.163.0: as próximas no mesmo dia e com a mesma observação
+    HF = { id: null, horas: '', data: f.data, obs: f.obs, erro: '', ini: '', fim: '', pausa: f.pausa };  // 1.163.0: as próximas no mesmo dia e com a mesma observação
     depoisDoOutro('#hf-horas');
   });
 }
@@ -3970,7 +4015,7 @@ function abrirLancamento(id, preset) {
     LF = { id: l.id, virtual: !!l.virtual, recorrencia: l.recorrencia || null, competencia: l.competencia || null, grupo: l.grupo || null,
       parcela: l.parcela || null, ajuste: !!l.ajuste, tipo: l.tipo, valor: +l.valor || 0, descricao: l.descricao || '', categoria: l.categoria || '',
       data: l.data, pago: !!l.pago, pagoMexido: true, conta: l.conta || '', cartao: !!l.cartao, obs: l.obs || '', obsAberta: !!l.obs,
-      repete: 'nao', vezes: 12, erros: {}, novaCat: null, catsNovas: [],
+      repete: 'nao', vezes: 12, erros: {}, catsNovas: [],
       partes: clone(l.partes || []), descontos: clone(l.descontos || []), descAberto: String(id).startsWith('d:'), recibo: null, lendoRecibo: false,
       vinculo: l.vinculo || '', ligadosNovos: [], aporte: ehAporte(l), pagoOrig: !!l.pago, valorOrig: +l.valor || 0,
       investimento: l.investimento || (l.recorrencia && recPorId().get(l.recorrencia)?.investimento) || '',
@@ -3979,7 +4024,7 @@ function abrirLancamento(id, preset) {
   } else {
     const tipo = preset?.tipo || 'despesa';
     LF = Object.assign({ id: null, tipo, valor: 0, descricao: '', categoria: '', data: iso(hoje()), pago: true, pagoMexido: false,
-      obs: '', obsAberta: false, repete: 'nao', vezes: 10, erros: {}, novaCat: null, catsNovas: [],
+      obs: '', obsAberta: false, repete: 'nao', vezes: 10, erros: {}, catsNovas: [],
       partes: [], descontos: [], descAberto: false, recibo: null, lendoRecibo: false, vinculo: '', ligadosNovos: [], pagoOrig: false, investimento: '', fds: '' }, ultimaConta(tipo), preset || {});
   }
   abrirFolha(montarFormLanc);
@@ -4088,13 +4133,9 @@ function montarFormLanc() {
     <datalist id="dl-desc">${sugest.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>`;
   if (!f.ajuste && !apo) {
     c += `<div class="campo"><div class="lbl">Categoria</div><div class="chips" style="margin:0">${cats.map(k =>
-      `<button class="chip${f.categoria === k.id ? ' on' : ''}" data-a="lf-set" data-k="categoria" data-v="${k.id}" style="--c:${corOk(k.cor) || '#B5B9C2'}"><span class="bol"></span>${esc(k.nome)}</button>`).join('')}
-      <button class="chip add" data-a="lf-cat-nova">${ic('plus', 'ic-s')}Categoria</button></div>`;
-    if (f.novaCat) {
-      c += `<div class="mini-form"><input class="inp" data-lf="novaCat" value="${esc(f.novaCat.nome)}" placeholder="Nome da categoria" autocomplete="off">
-        <div class="cores p" style="margin:12px 0">${PALETA.map(cr => `<button class="cor${corNaPaleta(f.novaCat.cor) === cr ? ' on' : ''}" style="--c:${cr}" data-a="lf-cat-cor" data-v="${cr}" aria-label="Cor ${nomeCor(cr)}"></button>`).join('')}</div>
-        <button class="btn out peq" data-a="lf-cat-ok">${ic('check', 'ic-s')}Usar esta categoria</button></div>`;
-    }
+      `<button class="chip${f.categoria === k.id ? ' on' : ''}" data-a="lf-set" data-k="categoria" data-v="${k.id}" style="--c:${corOk(k.cor) || '#B5B9C2'}"><span class="bol"></span>${esc(k.nome)}</button>`).join('')}</div>`;
+    // 1.188.0 (o dono, com o print do Novo recebimento: "Tira o nova categoria daqui"): sem o + Categoria; a categoria
+    // nova é criada em Mais › Categorias
     c += `</div>`;
   }
   // 1.158.1 (o dono, com o print do Novo recebimento: "deve aparecer abaixo da categoria e nao acima"): os Descontos na fonte
@@ -5583,7 +5624,7 @@ function revisarItemHTML() {
         <div class="campo"><label for="iae-idx">Rendimento</label><select id="iae-idx" class="inp" data-iae="indexador">${IDX.filter(x => !x.oculto || x.id === r.indexador).map(x => `<option value="${x.id}"${x.id === r.indexador ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></div></div>
       ${ix.taxa ? `<div class="campo"><label for="iae-taxa">Taxa (${esc(ix.suf)})</label><input id="iae-taxa" class="inp" data-iae="taxa" inputmode="decimal" value="${r.taxa || r.taxa === 0 ? String(r.taxa).replace('.', ',') : ''}" placeholder="${ix.ph}"></div>` : ''}
       <div class="campo"><div class="lbl">Liquidez</div><div class="seg mini" style="margin:0"><button class="${r.liquidez === 'diaria' ? 'on' : ''}" data-a="iae-liq" data-v="diaria">${ic('calendar-days')}Diária</button><button class="${r.liquidez !== 'diaria' ? 'on' : ''}" data-a="iae-liq" data-v="vencimento">${ic('calendar')}No vencimento</button></div></div>
-      ${campoData('iae-venc', 'Vencimento <span class="opc">(opcional)</span>', r.vencimento || '', 'data-iae="vencimento"', { opcional: true })}`;
+      ${campoData('iae-venc', 'Vencimento', r.vencimento || '', 'data-iae="vencimento"', { opcional: true })}`;
   return { titulo: ex ? `Revisar ${esc(ex.nome)}` : 'Revisar investimento novo', corpo,
     pe: `<button class="btn" data-a="iae-voltar">${ic('back')}Voltar</button><button class="btn pri" data-a="iae-ok">${ic('check')}Pronto</button>` };
 }
@@ -6679,9 +6720,12 @@ document.addEventListener('pointerdown', e => {
 function campoNivel(c, i, k, rotulo) {
   const v = String(c[k] || '');
   if ((c._outro || {})[k]) return `<input class="inp" data-fbc="${k}" data-i="${i}" value="${esc(v)}" placeholder="Escreva o nível" autocomplete="off" maxlength="30" aria-label="${rotulo}">`;
+  // 1.188.0 (o dono, com o print do Editar banco: "Combobox meio feio, deixa nos padrões mostrando as opções direto na
+  // tela"): os níveis em botões, com o Nenhum e o Outro
   const ops = !v || NIVEIS_SUG.includes(v) ? NIVEIS_SUG : [v, ...NIVEIS_SUG];
-  return `<select class="inp" data-fbcs="${k}" data-i="${i}" aria-label="${rotulo}"><option value=""${v ? '' : ' selected'}>Nenhum</option>
-    ${ops.map(n => `<option value="${esc(n)}"${n === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="__outro">Outro…</option></select>`;
+  const icn = k === 'cartao_nivel' ? 'card' : 'gift';
+  const bt = (val, nome, icone) => `<button type="button" class="chip${val === v ? ' on' : ''}" role="radio" aria-checked="${val === v}" data-a="bc-nivel" data-k="${k}" data-i="${i}" data-v="${esc(val)}">${ic(icone, 'ic-s')}${esc(nome)}</button>`;
+  return `<div class="chips c2 niveis" role="radiogroup" aria-label="${rotulo}" data-nivel="${k}" data-i="${i}">${bt('', 'Nenhum', 'x')}${ops.map(n => bt(n, n, icn)).join('')}${bt('__outro', 'Outro', 'pencil')}</div>`;
 }
 
 // um endereço de e-mail (ou um domínio) longo quebra a linha depois do @ e dos pontos, sem sair do botão
@@ -6754,17 +6798,17 @@ function abrirBanco(id, nome, sobre) {
             <div class="conta-l"><input class="inp" data-fbc="pessoa" data-i="${i}" value="${esc(c.pessoa || '')}" placeholder="Nome, ex.: Ana" data-sug="dl-pessoas" autocomplete="off" aria-label="Nome da pessoa">
               ${FB.contas.length > 1 ? `<button class="icbtn" data-a="bc-rm" data-i="${i}" tabindex="-1" aria-label="Tirar esta pessoa">${ic('trash', 'ic-s')}</button>` : ''}</div>
             ${abasConta(c, i)}
-            ${(c._aba || 'conta') === 'conta' ? `<div class="duo nivel-l"><div><div class="lbl">Nível da conta</div>${campoNivel(c, i, 'nivel', 'Nível da conta')}</div><div></div></div>
-            <div class="duo nivel-l"><div><div class="lbl">Próximo nível</div>${campoNivel(c, i, 'meta_nivel', 'Próximo nível')}</div>
-              <div><div class="lbl">Pede investido</div><div class="pref"><span>R$</span><input inputmode="decimal" data-fbc="meta_valor" data-i="${i}" value="${typeof c.meta_valor === 'number' ? NF0.format(c.meta_valor) : esc(c.meta_valor || '')}" placeholder="0"></div></div></div>
+            ${(c._aba || 'conta') === 'conta' ? `<div class="nivel-c"><div class="lbl">Nível da conta</div>${campoNivel(c, i, 'nivel', 'Nível da conta')}</div>
+            <div class="nivel-c"><div class="lbl">Próximo nível</div>${campoNivel(c, i, 'meta_nivel', 'Próximo nível')}</div>
+            <div class="nivel-c"><div class="lbl">Pede investido</div><div class="pref"><span>R$</span><input inputmode="decimal" data-fbc="meta_valor" data-i="${i}" value="${typeof c.meta_valor === 'number' ? NF0.format(c.meta_valor) : esc(c.meta_valor || '')}" placeholder="0" aria-label="Pede investido"></div></div>
             <p class="ajuda nivel-meta" data-meta="${i}">${textoMeta(c, FB.id)}</p>
             ${botaoBenConta(c)}` : ''}
             ${c._aba === 'cartoes' ? `${grupoCartao('debito', `<div class="linha-sw"><div>${tituloLinha('card', 'Tem cartão de débito?')}</div><button class="sw${c.debito !== false ? ' on' : ''}" data-a="bc-debito" data-i="${i}" aria-label="Tem cartão de débito"></button></div>`)}
             ${grupoCartao('credito', `<div class="linha-sw"><div>${tituloLinha('card', 'Tem cartão de crédito?')}</div><button class="sw${c.cartao ? ' on' : ''}" data-a="bc-cartao" data-i="${i}" aria-label="Tem cartão de crédito"></button></div>`,
             c.cartao ? `<div class="duo"><div><div class="lbl">Fecha dia</div><div class="pref"><input inputmode="numeric" data-fbc="fechamento" data-i="${i}" value="${c.fechamento || ''}" placeholder="3"></div></div>
               <div><div class="lbl">Vence dia</div><div class="pref"><input inputmode="numeric" data-fbc="vencimento" data-i="${i}" value="${c.vencimento || ''}" placeholder="10"></div></div></div>
-            <div class="duo nivel-l"><div><div class="lbl">Cartão</div>${campoNivel(c, i, 'cartao_nivel', 'Nível do cartão')}</div>
-              <div><div class="lbl">Limite</div><div class="pref"><span>R$</span><input inputmode="decimal" data-fbc="limite" data-i="${i}" value="${typeof c.limite === 'number' ? NF0.format(c.limite) : esc(c.limite || '')}" placeholder="0" aria-label="Limite do cartão"></div></div></div>
+            <div class="nivel-c"><div class="lbl">Cartão</div>${campoNivel(c, i, 'cartao_nivel', 'Nível do cartão')}</div>
+            <div class="duo nivel-l"><div><div class="lbl">Limite</div><div class="pref"><span>R$</span><input inputmode="decimal" data-fbc="limite" data-i="${i}" value="${typeof c.limite === 'number' ? NF0.format(c.limite) : esc(c.limite || '')}" placeholder="0" aria-label="Limite do cartão"></div></div></div>
             <p class="ajuda limite-disp" data-lim="${i}">${textoLimite(c)}</p>
             <div class="linha-sw"><div>${tituloLinha('users', 'Tem cartão adicional?')}</div><button class="sw${(c.adicionais || []).length ? ' on' : ''}" data-a="bc-adic" data-i="${i}" aria-label="Tem cartão adicional"></button></div>
             ${(c.adicionais || []).length ? subOpcoes(`${c.adicionais.map((a, j) => `<div class="adic-item"><div class="duo nivel-l adic"><div><div class="lbl">Para quem</div><input class="inp" data-fba="pessoa" data-i="${i}" data-j="${j}" value="${esc(a.pessoa || '')}" placeholder="Nome, ex.: Beto" data-sug="dl-pessoas" autocomplete="off" aria-label="Para quem é o adicional"></div>
@@ -6777,9 +6821,9 @@ function abrirBanco(id, nome, sobre) {
           </div>`).join('')}
           <button class="chip add" data-a="bc-add">${ic('plus', 'ic-s')}Outra pessoa</button>
           <datalist id="dl-pessoas">${pessoasContas().map(p => `<option value="${esc(p)}">`).join('')}</datalist></div>
-        <div class="campo dobra-c" data-dobra="banco-obs"><div class="lbl">Observação <span style="color:var(--muted);font-weight:400">(opcional)</span>${(FB.obs || '').trim() ? `<span class="fl-val">· ${esc(FB.obs.trim().split('\n')[0])}</span>` : ''}</div>
+        <div class="campo dobra-c" data-dobra="banco-obs"><div class="lbl">Observação${(FB.obs || '').trim() ? `<span class="fl-val">· ${esc(FB.obs.trim().split('\n')[0])}</span>` : ''}</div>
           <textarea id="b-obs" class="inp grow" rows="1" data-fb="obs" placeholder="Agência, conta, gerente…" autocomplete="off" aria-label="Observação">${esc(FB.obs || '')}</textarea></div>
-        ${iaOn() ? `<div class="campo dobra-c" data-dobra="banco-ofertas"><div class="lbl">Página de ofertas <span style="color:var(--muted);font-weight:400">(opcional)</span>${(FB.ofertas || '').trim() ? `<span class="fl-val">· ${esc(dominioUrl(FB.ofertas.trim()))}</span>` : ''}</div>
+        ${iaOn() ? `<div class="campo dobra-c" data-dobra="banco-ofertas"><div class="lbl">Página de ofertas${(FB.ofertas || '').trim() ? `<span class="fl-val">· ${esc(dominioUrl(FB.ofertas.trim()))}</span>` : ''}</div>
           <input id="b-ofertas" class="inp${FB.erroOf ? ' erro' : ''}" data-fb="ofertas" aria-label="Página de ofertas" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(FB.ofertas || '')}"
             placeholder="${paginaPronta(FB.nome) ? 'Automática: ' + esc(dominioUrl(paginaPronta(FB.nome))) : 'https://…'}">
           ${FB.erroOf ? `<div class="msg-erro">${FB.erroOf}</div>` : '<p class="ajuda">As taxas desta página entram nas Oportunidades.</p>'}</div>` : ''}
@@ -6982,7 +7026,9 @@ function telaMais() {
   } else if (tela === 'beneficios') {
     const n = d.beneficios.length;
     status = ['', n ? plural(n, 'benefício', 'benefícios') : 'Nenhum benefício'];
-    corpo = `<div class="mais-painel g-duas">${maisBeneficios()}</div>`;
+    // 1.188.0 (o dono, com o print do computador: "deixe cada um em uma linha e os beneficios deixa em 2 colunas para melhor
+    // aproveitamento"): os Benefícios Gerais e os de Cartões cada um na sua linha, os grupos de dentro em duas colunas
+    corpo = `<div class="mais-painel g-duas g-linhas">${maisBeneficios()}</div>`;
   } else if (tela === 'graficos') {  // 1.159.0
     return telaGraficos();
   } else if (tela === 'relatorio') { // 1.120.0: o relatório é uma tela do app; 1.130.3: com o título, como as outras, e o
@@ -7808,7 +7854,7 @@ function abrirMeta(id) {
         ${f.tipo === 'plano' ? `<div class="campo"><div class="lbl" id="fmeta-origem-l">Qual assinatura<span class="fl-val">· ${esc(f.origem ? origemBeneficio({ origem: f.origem }).nome : 'Nenhuma')}</span></div>${selectFixos(f.origem, 'fmeta-origem', 'Qual assinatura')}</div>`
           : `<div class="campo"><div class="lbl" id="fmeta-origem-l">Qual conta</div>${chipsContas(f.origem, 'fmeta-origem')}</div>`}
         ${f.tipo !== 'plano' && conta && cartoesDaConta(conta).length ? `<div class="campo"><div class="lbl" id="fmeta-cartoes-l">Quais cartões</div>${chipsCartoes(f, conta)}</div>` : ''}
-        ${f.tipo === 'plano' ? `<div class="campo"><label for="fmeta-plano">Plano <span class="opc">(opcional)</span></label><input id="fmeta-plano" class="inp" data-fmeta="plano" value="${esc(f.plano || '')}" placeholder="Ex.: 2 TB" autocomplete="off"></div>` : ''}
+        ${f.tipo === 'plano' ? `<div class="campo"><label for="fmeta-plano">Plano</label><input id="fmeta-plano" class="inp" data-fmeta="plano" value="${esc(f.plano || '')}" placeholder="Ex.: 2 TB" autocomplete="off"></div>` : ''}
         <div class="campo"><label for="fmeta-valor">${rot}</label><div class="duo">
           <div class="pref${f.erro === 'valor' ? ' erro' : ''}"><span>R$</span><input id="fmeta-valor" inputmode="decimal" data-fmeta="valor" aria-required="true" value="${esc(typeof f.valor === 'number' ? NF2.format(f.valor).replace(/,00$/, '') : String(f.valor ?? ''))}" placeholder="${f.tipo === 'investido' ? '50.000' : f.tipo === 'gasto' ? '3.000' : '120'}"></div>
           ${f.tipo === 'investido' ? '<div></div>' : seg('periodo', [['mes', 'Por mês'], ['ano', 'Por ano']])}</div>
@@ -7965,16 +8011,16 @@ function corpoMilhas(f, seg, tipo = '') {
       <div><div class="lbl">Conta</div>${seg('prox_unidade', [['milhas', 'Milhas'], ['trechos', 'Trechos']])}</div></div>
       <div class="duo"><div><label for="fben-pede">Pede</label>${inp('fben-pede', 'prox_pede', f.prox_pede, '25.000', ' data-rot="pede"')}</div><div><label for="fben-tem">Você tem</label>${inp('fben-tem', 'prox_tem', f.prox_tem, '3.200', ' data-rot="tem"')}</div></div>
       ${p ? `<div class="ajuda" id="fmil-st">${p.ja ? 'Já dá para o ' + esc(p.nivel) + '.' : `Faltam ${esc(NF0.format(p.falta))} ${p.unidade} qualificáveis para o ${esc(p.nivel)}.`}</div>` : ''}</div>
-    <div class="campo"><label for="fben-venc">Milhas que vencem <span class="opc">(opcional)</span></label>${inp('fben-venc', 'venc_qtd', f.venc_qtd, '2.000')}</div>
+    <div class="campo"><label for="fben-venc">Milhas que vencem</label>${inp('fben-venc', 'venc_qtd', f.venc_qtd, '2.000')}</div>
     ${campoData('fben-venc-data', 'Vencem em', f.venc_data || '', 'data-fben="venc_data"', { opcional: true })}
     ${(f.vencem_mais || []).length ? `<div class="chips mil-lotes">${f.vencem_mais.map((v, k) => `<button type="button" class="chip" data-a="fmil-lote-rm" data-v="${k}" aria-label="Tirar ${esc(NF0.format(v.qtd))} em ${esc(fData(pData(v.data)))}">${esc(NF0.format(v.qtd))} em ${esc(fData(pData(v.data)))}${ic('x', 'ic-s')}</button>`).join('')}</div>` : ''}
     <div class="campo"><div class="lbl">Cartão que acumula</div>${chipsContas(f.origem, 'fben-origem', k => !!k.cartao, true)}</div>
-    <div class="campo"><label for="fben-url">Página do programa <span class="opc">(opcional)</span></label><input id="fben-url" class="inp" type="url" inputmode="url" data-fben="url" value="${esc(f.url || '')}" placeholder="https://…" autocomplete="off"></div>
+    <div class="campo"><label for="fben-url">Página do programa</label><input id="fben-url" class="inp" type="url" inputmode="url" data-fben="url" value="${esc(f.url || '')}" placeholder="https://…" autocomplete="off"></div>
     ${lista('Do seu nível', (f.vantagens || []).map(v => `<li>${esc(v.nome)}</li>`))}
     ${lista('Para trocar', (f.resgates || []).toSorted((a, c) => a.milhas - c.milhas).map(r => `<li class="${r.milhas <= m.saldo ? 'da' : ''}"><span>${esc(r.nome)}</span><b>${esc(NF0.format(r.milhas))}</b>
       <small>${r.milhas <= m.saldo ? 'já dá' : 'faltam ' + esc(NF0.format(r.milhas - m.saldo))}</small></li>`))}
     ${lista('Como trocar', (f.como || []).map(t => `<li>${esc(t)}</li>`))}
-    <div class="campo"><label for="fben-obs">Observação <span style="color:var(--muted);font-weight:400">(opcional)</span></label><textarea id="fben-obs" class="inp grow" rows="1" data-fben="obs" placeholder="Ex.: 2 pontos por dólar no cartão" autocomplete="off">${esc(f.obs || '')}</textarea></div>
+    <div class="campo"><label for="fben-obs">Observação</label><textarea id="fben-obs" class="inp grow" rows="1" data-fben="obs" placeholder="Ex.: 2 pontos por dólar no cartão" autocomplete="off">${esc(f.obs || '')}</textarea></div>
     ${resg.length ? `<div class="campo"><div class="lbl">Resgates depois do saldo</div>${resg.map(u => `<div class="ben-uso"><span>${fData(pData(u.data))}</span><b>${esc(NF0.format(+u.qtd || 0))}</b><button class="icbtn" data-a="fben-uso-rm" data-v="${esc(u.id)}" aria-label="Tirar este resgate">${ic('x', 'ic-s')}</button></div>`).join('')}</div>` : ''}`;
 }
 // sobre: aberto por cima de outra janela (a lista dos benefícios de uma conta, em Editar banco), volta para ela
@@ -8023,8 +8069,8 @@ function abrirBeneficio(id, sobre = false, ini = null) {
             ${f.tipo === 'saldo' ? seg('moeda', [['BRL', 'Reais'], ['USD', 'Dólares']]) : '<div></div>'}</div></div>
           <div class="campo"><div class="lbl">Renova</div>${seg('renova', [['mes', 'Todo mês'], ['ano', 'Todo ano'], ['nunca', 'Não renova']])}</div>` : ''}
         ${campoData('fben-desde', conta && f.renova !== 'nunca' ? 'Renova a partir de' : 'Desde', f.desde || '', 'data-fben="desde"', { tipo: 'livre' })}
-        ${campoData('fben-validade', 'Vale até <span class="opc">(opcional)</span>', f.validade || '', 'data-fben="validade"', { opcional: true })}
-        <div class="campo"><label for="fben-obs">Observação <span style="color:var(--muted);font-weight:400">(opcional)</span></label><textarea id="fben-obs" class="inp grow" rows="1" data-fben="obs" placeholder="Ex.: com 1 acompanhante" autocomplete="off">${esc(f.obs || '')}</textarea></div>
+        ${campoData('fben-validade', 'Vale até', f.validade || '', 'data-fben="validade"', { opcional: true })}
+        <div class="campo"><label for="fben-obs">Observação</label><textarea id="fben-obs" class="inp grow" rows="1" data-fben="obs" placeholder="Ex.: com 1 acompanhante" autocomplete="off">${esc(f.obs || '')}</textarea></div>
         ${campoSobreBen(f)}
         ${f.id && conta ? `<div class="campo ben-usos"${usos.length ? '' : ' data-sem-dobra'}><div class="lbl">Usos deste período<span class="fl-val fl-fixo">· ${esc(qtdBen(f, c.usado))} de ${esc(qtdBen(f, +f.total || 0))}</span></div>${usos.length ? caixaBen(usos.map(u => `<div class="ben-uso"><span>${fData(pData(u.data))}</span><b>${esc(qtdBen(f, +u.qtd || 0))}</b><button class="icbtn" data-a="fben-uso-rm" data-v="${esc(u.id)}" tabindex="-1" aria-label="Tirar este uso">${ic('x', 'ic-s')}</button></div>`).join('')) : ''}</div>` : ''}${/* 1.178.1 (o dono: "Nenhum uso ainda. tira essa info"): sem usos, só o título com o «· 0 de N», sem a frase e sem fechar */ ''}
         ${botaoExplicar(f)}`,
@@ -8046,8 +8092,8 @@ function abrirVerBeneficios(origem) {
 // 1.75.0: o que é o benefício (para que serve) e o site oficial; Explicar com IA (botaoExplicar) preenche os dois
 function campoSobreBen(f) {
   const site = /^https:\/\/\S+$/.test(String(f.url || '').trim()) ? String(f.url).trim() : '';
-  return `<div class="campo"><label for="fben-desc">O que é <span style="color:var(--muted);font-weight:400">(opcional)</span></label><textarea id="fben-desc" class="inp grow" rows="2" data-fben="descricao" placeholder="Para que serve, como usar" autocomplete="off">${esc(f.descricao || '')}</textarea></div>
-    <div class="campo"><label for="fben-site">Site <span style="color:var(--muted);font-weight:400">(opcional)</span></label><input id="fben-site" class="inp" data-fben="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(f.url || '')}" placeholder="https://…">
+  return `<div class="campo"><label for="fben-desc">O que é</label><textarea id="fben-desc" class="inp grow" rows="2" data-fben="descricao" placeholder="Para que serve, como usar" autocomplete="off">${esc(f.descricao || '')}</textarea></div>
+    <div class="campo"><label for="fben-site">Site</label><input id="fben-site" class="inp" data-fben="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(f.url || '')}" placeholder="https://…">
       ${site ? `<a class="link ben-site" href="${esc(site)}" target="_blank" rel="noopener">${ic('external-link', 'ic-s')}Abrir ${esc(dominioUrl(site))}</a>` : ''}</div>`;
 }
 // 1.138.0 (o dono: "colocar a parte da IA abaixo e o uso em uma opção retraível"): o Explicar com IA no fim da janela
@@ -9409,7 +9455,7 @@ function camposPapel(f, erro) {
     ? `${esc(t)} a ${brl(c.preco)}: o valor acompanha a cotação.` : 'O valor acompanha a cotação, com a chave posta em Configurações › Integrações › Cotações da B3.')
     : 'Com o código e a quantidade, o valor se atualiza sozinho pela cotação.';
   return `<div class="campo papel" id="f-papel"><div class="papel-2">
-      <div><label for="f-ticker">Código na bolsa <span class="opc">(opcional)</span></label><input id="f-ticker" class="inp" data-f="ticker" value="${esc(f.ticker || '')}" placeholder="Ex.: PETR4" autocomplete="off" autocapitalize="characters" maxlength="8"></div>
+      <div><label for="f-ticker">Código na bolsa</label><input id="f-ticker" class="inp" data-f="ticker" value="${esc(f.ticker || '')}" placeholder="Ex.: PETR4" autocomplete="off" autocapitalize="characters" maxlength="8"></div>
       <div><label for="f-qtd">Quantidade</label><input id="f-qtd" class="inp" data-f="qtd" inputmode="decimal" value="${f.qtd ? String(f.qtd).replace('.', ',') : ''}" placeholder="0" autocomplete="off"></div></div>
     ${erro || ''}<div class="ajuda" id="aj-papel">${dica}</div></div>`;
 }
@@ -9464,7 +9510,7 @@ function montarFormInv() {
     <div class="campo"${oculto}><div class="lbl">Liquidez</div><div class="seg" style="margin:0">
       <button class="${f.liquidez === 'diaria' ? 'on' : ''}" data-a="f-set" data-k="liquidez" data-v="diaria">${ic('calendar-days')}Diária</button>
       <button class="${f.liquidez !== 'diaria' ? 'on' : ''}" data-a="f-set" data-k="liquidez" data-v="vencimento">${ic('calendar')}No vencimento</button></div></div>
-    ${oculto ? '' : campoData('f-venc', 'Vencimento <span class="opc">(opcional)</span>', f.vencimento || '', 'data-f="vencimento"', { opcional: true, dobra: 'inv-venc' })}
+    ${oculto ? '' : campoData('f-venc', 'Vencimento', f.vencimento || '', 'data-f="vencimento"', { opcional: true, dobra: 'inv-venc' })}
     ${fotosFormHTML()}
     <div class="campo">${botaoObs(f, 'f-obs')}
       ${f.obsAberta ? `<textarea class="inp" data-f="obs" rows="3" style="margin-top:10px;resize:vertical" placeholder="Algo para lembrar sobre este investimento">${esc(f.obs)}</textarea>` : ''}</div>`;
@@ -9662,7 +9708,7 @@ function pintarLado() {
   if (bancos.length) {
     h += `<div class="side-h"><span>Bancos</span><small>${bancos.length}</small></div><div class="side-lista">${bancos.map(([id, v]) => {
       const b = bancoDe(id), on = naCarteira && u.banco === (id || '-') && u.filtro === 'todos';
-      return `<button class="side-item" data-a="lado-banco" data-v="${esc(id || '-')}" data-caminho="/banco/${encodeURIComponent(id || '-')}"${on ? ' aria-current="page"' : ''}><span class="side-tile" style="--c:${corOk(b?.cor) || 'var(--c0)'}">${esc((b?.nome || '?').slice(0, 1).toUpperCase())}</span><span class="sl-nome">${esc(b?.nome || 'Sem banco')}</span><span class="sl-num">${compacto(v)}</span></button>`;
+      return `<button class="side-item" data-a="lado-banco" data-v="${esc(id || '-')}" data-caminho="/banco/${encodeURIComponent(id || '-')}"${on ? ' aria-current="page"' : ''}><span class="side-tile" style="--c:${corOk(b?.cor) || 'var(--c0)'}">${esc((b?.nome || '?').slice(0, 1).toUpperCase())}</span><span class="sl-nome">${esc(b?.nome || 'Sem banco')}</span><span class="sl-num">${brlLado(v)}</span></button>`;
     }).join('')}</div>`;
   }
   const ps = pessoas();
@@ -9670,7 +9716,7 @@ function pintarLado() {
     h += `<div class="side-h"><span>De terceiros</span><small>${ps.length}</small></div><div class="side-lista">${ps.map(p => {
       const v = d.investimentos.filter(i => i.titular === 'terceiros' && dono(i) === p).reduce((s2, i) => s2 + valorHoje(i), 0);
       const on = naCarteira && u.filtro === 'terc' && u.pessoa === p && !u.banco;
-      return `<button class="side-item" data-a="pessoa" data-v="${esc(p)}" data-caminho="/pessoa/${esc(encodeURIComponent(p))}"${on ? ' aria-current="page"' : ''}><span class="side-tile${corDaPessoa(p) ? '' : ' terc'}"${corDaPessoa(p) ? ` style="--c:${corDaPessoa(p)}"` : ''}>${esc(p.slice(0, 1).toUpperCase())}</span><span class="sl-nome">${esc(p)}</span><span class="sl-num">${compacto(v)}</span></button>`;
+      return `<button class="side-item" data-a="pessoa" data-v="${esc(p)}" data-caminho="/pessoa/${esc(encodeURIComponent(p))}"${on ? ' aria-current="page"' : ''}><span class="side-tile${corDaPessoa(p) ? '' : ' terc'}"${corDaPessoa(p) ? ` style="--c:${corDaPessoa(p)}"` : ''}>${esc(p.slice(0, 1).toUpperCase())}</span><span class="sl-nome">${esc(p)}</span><span class="sl-num">${brlLado(v)}</span></button>`;
     }).join('')}</div>`;
   }
   h += `<p class="side-foot">GerencIA ${VERSAO}${DEMO ? ' · prévia' : ''}</p>`;
@@ -10188,14 +10234,6 @@ document.addEventListener('click', ev => {
     case 'lf-desc-modo': trocarModoDesc(+el.dataset.i, v); break;
     case 'lf-ler-recibo': lerRecibo(); break;
     case 'desc-abrir': S.ui.descAberto = S.ui.descAberto === v ? null : v; render(); break;
-    case 'lf-cat-nova': LF.novaCat = LF.novaCat ? null : { nome: '', cor: CORES_BANCO.find(c => !S.d.categorias.some(x => x.cor === c)) || CORES_BANCO[0] }; pintarFolha(); break;
-    case 'lf-cat-cor': LF.novaCat.cor = v; pintarFolha(); break;
-    case 'lf-cat-ok': {
-      const nome = (LF.novaCat?.nome || '').trim();
-      if (!nome) { toast('Dê um nome para a categoria.'); break; }
-      const c = { id: 'c-' + uid(), nome, tipo: LF.tipo, cor: LF.novaCat.cor };
-      LF.catsNovas.push(c); LF.categoria = c.id; LF.novaCat = null; pintarFolha(); break;
-    }
     case 'lf-salvar': salvarLanc(v, !!el.dataset.mais); break;
     case 'lf-duplicar': LF = Object.assign({}, LF, { id: null, virtual: false, recorrencia: null, competencia: null, grupo: null, parcela: null, repete: 'nao', pagoMexido: false, duplicando: true }); pintarFolha(); break;
     case 'lf-excluir': excluirLanc(); break;
@@ -10379,6 +10417,7 @@ document.addEventListener('click', ev => {
     case 'horas-ver': abrirVerHoras(); break;
     case 'horas-salvar': salvarHoras(!!el.dataset.mais); break;
     case 'horas-apagar': apagarHoras(); break;
+    case 'hf-pausa': if (HF) { HF.pausa = +v || 0; seguirHorario(); pintarFolha(); } break;
     case 'hv-mes': if (HV) { const n = addYm(HV.ym, +v || 0); if (n <= ymHoje()) { HV.ym = n; pintarFolha(); } } break;
     case 'bens': abrirFolha(montarBens); break;
     case 'bens-atualizar': S.bens = null; render(); if (FOLHA) pintarFolha(); carregarBens(true); break;
@@ -10400,6 +10439,7 @@ document.addEventListener('click', ev => {
     case 'graficos': irPara('mais', null, 'graficos'); break;  // 1.159.0  // 1.120.0: a tela do relatório
     case 'rel-quem': REL.quem = v; render(); break;
     case 'rel-det': REL.detalhar = !REL.detalhar; render(); break;
+    case 'relgr-horas': REL_GR.horas = !REL_GR.horas; render(); break;  // 1.189.0
     case 'relob-mostrar': REL_OB.mostrar = v; render(); break;  // 1.143.0
     case 'rel-aba': S.ui.relAba = ['ob', 'graficos'].includes(v) ? v : 'patrimonio'; salvarUI(); render(); break;  // 1.145.0; 1.166.0: Gráficos
     case 'rel-pdf': baixarPdfRelatorio(ev, el); break;
@@ -10535,6 +10575,21 @@ document.addEventListener('click', ev => {
     case 'bc-global-adic': { const c = FB.contas[+el.dataset.i], k = el.dataset.k || 'credito_global_adicional'; c[k] = !c[k]; pintarFolha(); break; }
     case 'bc-debito': { const c = FB.contas[+el.dataset.i]; if (c.debito === false) delete c.debito; else c.debito = false; pintarFolha(); break; }
     case 'bc-adic': { const c = FB.contas[+el.dataset.i]; c.adicionais = (c.adicionais || []).length ? [] : [{ id: 'a-' + uid(), pessoa: '', limite: '' }]; pintarFolha(); break; }
+    case 'bc-nivel': {
+      const k = el.dataset.k, i = el.dataset.i, c = FB && FB.contas[+i];
+      if (!c) break;
+      if (el.dataset.v === '__outro') {
+        // Outro: o campo vira texto, para escrever o nível
+        c._outro = Object.assign({}, c._outro, { [k]: true });
+        c[k] = '';
+        pintarFolha();
+        setTimeout(() => { const t = $(`[data-fbc="${k}"][data-i="${i}"]`); if (t) t.focus(); }, 60);
+        break;
+      }
+      c[k] = el.dataset.v;
+      pintarFolha();
+      break;
+    }
     case 'bc-adic-add': { const c = FB.contas[+el.dataset.i]; (c.adicionais = c.adicionais || []).push({ id: 'a-' + uid(), pessoa: '', limite: '' }); pintarFolha(); break; }
     case 'bc-adic-rm': { const c = FB.contas[+el.dataset.i]; c.adicionais.splice(+el.dataset.j, 1); pintarFolha(); break; }
     case 'bc-adic-mesmo': { const a = FB.contas[+el.dataset.i].adicionais[+el.dataset.j]; a.mesmo_limite = !a.mesmo_limite; pintarFolha(); break; }
@@ -10686,6 +10741,7 @@ document.addEventListener('input', ev => {
   }
   if (el.dataset.hf && HF) {
     HF[el.dataset.hf] = el.value;
+    if (el.dataset.hf === 'ini' || el.dataset.hf === 'fim') seguirHorario();
     if (HF.erro) { HF.erro = ''; const m = $('#folhas .msg-erro'); if (m) m.outerHTML = '<div class="ajuda">Como 8, 7,5 ou 7:30.</div>'; }
     const pv = $('#hf-prev'), t = previaHoras();
     if (pv) { pv.hidden = !t; pv.querySelector('span').innerHTML = t; }
@@ -10760,7 +10816,6 @@ document.addEventListener('input', ev => {
       if (LF.descontos.length) atualizarDescontosVivo();
       if (LF.repete === 'parcelado') pintarFolhaDepois();
     } else if (k === 'vezes') { LF.vezes = el.value.replace(/\D/g, '').slice(0, 3); el.value = LF.vezes; pintarFolhaDepois(); }
-    else if (k === 'novaCat') LF.novaCat.nome = el.value;
     else if (k === 'descricao') {
       LF.descricao = el.value;
       // 1.98.0: enquanto a pessoa não escolhe, a categoria segue o que a casa costuma dar a essa descrição (catAuto); a conta, a do igual
