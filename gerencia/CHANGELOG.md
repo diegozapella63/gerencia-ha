@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.189.0
+
+- **Uso da IA** (Configurações › Integrações): no computador, o cartão ocupa a largura toda. O histórico fica à esquerda, e os **Últimos pedidos** à direita, já abertos.
+
 ## 1.188.2
 
 - **Nova oportunidade e Novo benefício**: num celular estreito, as opções do **Como** (Investindo, Gastando, Outro plano) ficam uma embaixo da outra, com a letra de sempre.

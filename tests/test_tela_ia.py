@@ -1374,8 +1374,22 @@ class TestCardsDaIAEmMais(TelaIA):
                          [["Google AI Studio", "https://aistudio.google.com/", "_blank"], ["Claude Console", "https://platform.claude.com/usage", "_blank"],
                           ["Billing", "https://platform.claude.com/settings/billing", "_blank"]])
         self.assertRegex(_limpo(self.texto("#uso-ia .uso-ult summary")), r"^Últimos pedidos \(\d+\)$")
-        self.assertEqual(self.js("(d => [d.previousElementSibling.className, d.nextElementSibling])(document.querySelector('#uso-ia details.uso-ult'))"),
-                         ["uso-onde", None], "os Últimos pedidos por último, depois das notas")
+        # 1.189.0: o histórico numa coluna (.uso-hist) e os Últimos pedidos na outra (.uso-cons)
+        self.assertEqual(self.js("(d => [d.parentElement.className, d.parentElement.previousElementSibling.className, d.parentElement.previousElementSibling.lastElementChild.className, d.nextElementSibling])(document.querySelector('#uso-ia details.uso-ult'))"),
+                         ["uso-cons", "uso-hist", "uso-onde", None], "os Últimos pedidos por último, depois das notas")
+        # 1.189.0 (o dono: "Uso da IA nas configurações deixar em uma linha só ela inteira separando histórico e consultas em 2
+        # colunas"): no computador, o cartão na largura toda, o histórico à esquerda e os Últimos pedidos à direita, abertos
+        LAY = """(() => { const c = document.querySelector('#uso-ia'), g = c.parentElement.getBoundingClientRect(), b = c.getBoundingClientRect();
+          const h = c.querySelector('.uso-hist').getBoundingClientRect(), u = c.querySelector('.uso-cons').getBoundingClientRect();
+          return [Math.round(b.width - g.width), Math.round(u.left - h.right), Math.round(h.top - u.top), Math.abs(h.width - u.width) <= 1, c.querySelector('.uso-ult').open]; })()"""
+        self.assertFalse(self.js(LAY)[4], "no celular, os Últimos pedidos fechados, embaixo do histórico")
+        self.pg.set_viewport_size({"width": 1366, "height": 860})
+        try:
+            self.js("(T.S.usoAberto = undefined, T.render(), true)")
+            self.assertEqual(self.js(LAY), [0, 18, 0, True, True], "computador: o Uso da IA na largura toda, em duas colunas, os Últimos pedidos abertos")
+        finally:
+            self.pg.set_viewport_size({"width": self.LARGURA, "height": self.ALTURA})
+            self.js("(T.S.usoAberto = false, T.render(), true)")
         resumo = self.js("""(s => { const i = s.querySelectorAll('svg'); return [getComputedStyle(s).display, i.length, i[1].innerHTML.includes('M12 7v5l3 2')]; })(document.querySelector('#uso-ia .uso-ult summary'))""")
         self.assertEqual(resumo, ["inline-flex", 2, True], "a seta e o relógio, como no CorrerIA")
         self.assertFalse(self.js("document.documentElement.scrollWidth > innerWidth"), "nada sai da tela")

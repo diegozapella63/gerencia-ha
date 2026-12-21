@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.188.2';
+const VERSAO = '1.189.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -8721,14 +8721,18 @@ function cardUsoIA() {
       return `<li><b>${esc(USO_TIPO[c.kind] || c.kind)}</b><span>${esc(nomeIA(c.entity))}</span>${res ? `<span class="r-erro">${esc(res)}</span>` : ''}
         <span class="t">${esc(String(c.seconds).replace('.', ','))} s · ≈ ${milTokens(c.tokens)} tokens${c.images ? ` · ${plural(c.images, 'anexo', 'anexos')}` : ''}${c.custo_usd > 0 ? ` · ${usd(c.custo_usd)}` : ''} · ${esc(quandoCurto(c.at))}</span>${c.error ? `<span class="uso-motivo">${esc(c.error)}</span>` : ''}</li>`;
     }).join('');
-    corpo = `<div class="uso-tiles">${tile('Hoje', u.today)}${tile('7 dias', u.week)}${tile('Este mês', u.month)}</div>
+    // 1.189.0 (o dono: "Uso da IA nas configurações deixar em uma linha só ela inteira separando histórico e consultas em 2
+    // colunas para melhor organização, vale para todos os apps"): no computador, o cartão na largura toda das Configurações,
+    // o histórico (os números, as barras, o custo e as notas) à esquerda e os Últimos pedidos à direita, abertos de início
+    const ultAberto = S.usoAberto ?? matchMedia('(min-width: 1000px)').matches;
+    corpo = `<div class="uso-cols"><div class="uso-hist"><div class="uso-tiles">${tile('Hoje', u.today)}${tile('7 dias', u.week)}${tile('Este mês', u.month)}</div>
       <div class="uso-chart" role="group" aria-label="Pedidos à IA nos últimos 7 dias">${barras}</div>
       <div class="uso-dias" aria-hidden="true">${u.days.map(x => `<span>${x.day === hojeK ? 'hoje' : diaSem(x.day)}</span>`).join('')}</div>
       <p class="uso-cap" aria-live="polite">${diaLongo(sel.day)}: <b>${plural(sel.calls || 0, 'pedido', 'pedidos')}</b>${sel.errors ? `, ${sel.errors} com erro` : ''}${sel.quota ? `, ${sel.quota} ${sel.quota > 1 ? 'recusados' : 'recusado'} pelo limite` : ''}.</p>
       ${/* 1.184.0: sem o Em 7 dias (o dono: "agora que tem o agrupar que mostra token e número de pedidos, isso aqui me pareceu desnecessário… tirar fora esse em 7 dias de todos os apps") */ ''}
       ${custoUso(u)}
-      ${provedoresIA(u)}
-      <details class="uso-ult"${S.usoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos pedidos${(u.recent || []).length ? ` (${u.recent.length})` : ''}</summary><ul>${recentes || '<li>Nenhum pedido.</li>'}</ul></details>`;
+      ${provedoresIA(u)}</div>
+      <div class="uso-cons"><details class="uso-ult"${ultAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos pedidos${(u.recent || []).length ? ` (${u.recent.length})` : ''}</summary><ul>${recentes || '<li>Nenhum pedido.</li>'}</ul></details></div></div>`;
     // 1.171.0 (o dono, com o print do Uso da IA do CorrerIA: "organizar isso aqui, olha a zona"; "gostei, pode seguir assim no
     // uso da ia para todos os apps"): como o cardUso do CorrerIA, cada parte com o título dela e o seu vão: os números, as
     // barras com o dia embaixo, Em 7 dias com os tipos, o Custo pelo CorrerIA (só com custo), as notas e os Últimos pedidos

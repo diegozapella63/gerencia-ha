@@ -2578,6 +2578,12 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .g-pares > * { margin: 0; }
   .g-pares > .card.fechada { align-self: start; }
   .g-pares.mos-um > * { grid-column: 1 / -1; }
+  /* 1.189.0 (o dono: "Uso da IA … em uma linha só ela inteira separando histórico e consultas em 2 colunas"): o Uso da IA na
+     largura toda; dentro, o histórico à esquerda e os Últimos pedidos à direita, com o vão de 18 px das colunas */
+  .g-pares > #uso-ia { grid-column: 1 / -1; }
+  .uso-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+  .uso-cons .uso-ult { margin: 0; }
+  .uso-cons .uso-ult summary { padding-top: 0; }
   /* 1.160.0: no cartão de meia largura, os dois botões do Backup dividem a linha (até 280 px cada) e o botão de uma linha de
      opção (o Baixar CSV) que desce para a linha de baixo fica à direita */
   .g-pares .btns-2.bk-acoes { grid-template-columns: repeat(2, minmax(0, 280px)); }
