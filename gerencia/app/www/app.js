@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.190.0';
+const VERSAO = '1.191.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -107,7 +107,7 @@ function taxaBem(k) {
 const INDICES_PADRAO = { cdi: 13.65, selic: 13.75, ipca: 4.58, tr: 0.17, auto: true, fonte: 'padrao', atualizado_em: null, datas: {}, erro: null };
 const AJUSTES_PADRAO = { tema: 'auto', cor: '#62B5FF', cor_dia: true, corrigir: true, sensores: false, sensores_v: 2, ia_entidade: '', ia_fotos: '', ia_pesquisa: '', voz_motor: '', bens: true, bens_taxas: {}, dicas_fora: [], integracao: true, ia: true, dicas: true, prever_dia: true,
   op_cdi: null, op_pre: null, op_ipca: null, op_aviso: false, op_para: [], op_hora: '10:00', op_dias: 1, op_simular: 10000,
-  mes_fecha: 'ultimo', mes_dia: 10, mes_fixo: '', hora_on: false, hora_fixo: '', hora_valor: 0, hora_mes: 160, en_cada: 0, en_aviso: false, en_para: [],
+  mes_fecha: 'ultimo', mes_dia: 10, mes_fixo: '', hora_on: false, hora_fixo: '', hora_valor: 0, hora_mes: 160, hora_aviso: false, hora_aviso_hora: '18:00', hora_aviso_dias: [1, 2, 3, 4, 5], hora_aviso_para: [], en_cada: 0, en_aviso: false, en_para: [],
   ben_auto: false, ben_dias: 30, ben_hora: '10:00', ben_para: [], oportunidades: true, graficos_ordem: [], graficos_ocultos: [], agora_ordem: [], agora_ocultos: [] };
 
 /* ------------------------------------------------------------------ util */
@@ -3993,10 +3993,29 @@ function cardSalarioHora() {
         <div class="campo">${tituloLinha('calendar', 'Estimativa')}<div class="pref"><input id="hr-mes" data-hora="mes" inputmode="decimal" autocomplete="off" placeholder="${HORAS_EST}" value="${fmtH(c.estimativa)}" aria-label="Estimativa de horas do mês"><span>h</span></div></div></div>`);
     // 1.157.0 (o dono, com o print das horas e do Recebido? nas Configurações: "nao faz sentido aparecer isso na config, config
     // serve somente para configurar mesmo"): as horas do mês, a previsão e o Recebido? ficam no Agora e no Caixa
+    // 1.191.0 (o dono: "criar configuração de alerta de notificação de apontamento de horas do dia Selecionando quem recebe
+    // data e hora, enfim o padrão de notificação que já temos"): o Avisar no celular, como o das oportunidades: o Horário,
+    // os Dias, Quem recebe e o Testar
+    const aviso = S.d.ajustes.hora_aviso === true;
+    corpo += linhaChave('hora_aviso', aviso, 'Avisar no celular', 'Lembra de lançar as horas nos dias e no horário escolhidos, se ainda faltam.');
+    if (aviso) corpo += subOpcoes(avisoHoras());
   }
   return `<section class="card" id="salario-hora">${maisCab('clock', 'Salário por hora')}
     ${maisLead('As horas que você lança viram o valor de um recebimento fixo.')}
     ${corpo}</section>`;
+}
+const DIAS_NOME = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+function avisoHoras() {
+  const a = S.d.ajustes, hora = a.hora_aviso_hora || '18:00', dias = new Set(a.hora_aviso_dias || [1, 2, 3, 4, 5]);
+  // o horário numa caixa de seleção do app (de meia em meia hora), como o das oportunidades
+  const horas = Array.from({ length: 48 }, (_, k) => `${String(k >> 1).padStart(2, '0')}:${k % 2 ? '30' : '00'}`);
+  if (!horas.includes(hora)) horas.push(hora), horas.sort();
+  // os dias como os da CronologIA: a letra no celular; no computador, as 3 letras (o cartão tem meia largura e «Domingo» não
+  // cabe em um sétimo dele); fica pelo menos um
+  return `<div class="campo"><label for="hr-aviso-hora">${ic('clock', 'ic-s')}Horário</label><select id="hr-aviso-hora" class="inp" data-hora-aviso-hora>${horas.map(x => `<option value="${x}"${x === hora ? ' selected' : ''}>${x}</option>`).join('')}</select></div>
+    <div class="campo"><div class="lbl" id="hr-aviso-dias">${ic('calendar', 'ic-s')}Dias</div><div class="wdp-row" role="group" aria-labelledby="hr-aviso-dias">${DIAS_NOME.map((n, i) =>
+      `<button type="button" class="wdp${dias.has(i) ? ' on' : ''}" data-a="hora-aviso-dia" data-v="${i}" aria-pressed="${dias.has(i)}" aria-label="${n}"><span class="wdp-l" aria-hidden="true">${'DSTQQSS'[i]}</span><span class="wdp-n">${n.slice(0, 3)}</span></button>`).join('')}</div></div>
+    ${quemRecebe('hora_aviso_para', true, 'horas')}`;
 }
 function salvarCampoHora(el) {
   const k = el.dataset.hora;
@@ -6941,10 +6960,10 @@ const maisCab = (icone, titulo, aside = '', extra = '') => `<div class="mais-hea
 const dobrarRot = (cabecas, escopo) => `<button type="button" class="dobrar-tudo dt-rot" data-cabecas="${cabecas}" data-escopo="${escopo}" data-min="1" hidden></button>`;
 const maisLead = t => `<p class="painel-lead">${t}</p>`;
 const chave = (k, on, rotulo, acao = 'ajuste') => `<button class="sw${on ? ' on' : ''}" data-a="${acao}" data-k="${k}" role="switch" aria-checked="${on}" aria-label="${esc(rotulo)}"></button>`;
-const DESLIGADAS_PADRAO = new Set(['dicas_aviso', 'email', 'email_aviso', 'correria', 'op_aviso', 'hora_on', 'en_aviso', 'ben_auto']);
+const DESLIGADAS_PADRAO = new Set(['dicas_aviso', 'email', 'email_aviso', 'correria', 'op_aviso', 'hora_on', 'en_aviso', 'ben_auto', 'hora_aviso']);
 // 1.71.0 (padrão da família): toda linha com título tem um ícone pequeno antes dele
 const ICONE_LINHA = { 'ias-guardar': 'lock', ia: 'ia', email: 'mail', op_aviso: 'send', en_aviso: 'send', sensores: 'chart-column', cor_dia: 'calendar', dicas: 'percent',
-  prever_dia: 'fluxo', corrigir: 'refresh', dicas_auto: 'clock', dicas_aviso: 'send', email_aviso: 'send', oportunidades: 'target', bens: 'sofa', correria: 'zap', integracao: 'calendar-days', hora_on: 'clock', ben_auto: 'ia' };
+  prever_dia: 'fluxo', corrigir: 'refresh', dicas_auto: 'clock', dicas_aviso: 'send', email_aviso: 'send', oportunidades: 'target', bens: 'sofa', correria: 'zap', integracao: 'calendar-days', hora_on: 'clock', ben_auto: 'ia', hora_aviso: 'send' };
 const tituloLinha = (icone, titulo) => `<b>${ic(icone, 'ic-s')}${titulo}</b>`;
 const linhaChave = (k, on, titulo, texto, acao) => `<div class="linha-sw"><div>${tituloLinha(ICONE_LINHA[k] || 'toggle-right', titulo)}<span>${texto}</span></div>${chave(k, on, titulo, acao)}</div>`;
 const TAG_SW = 'M8 0h20a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8L0 13V7z', FURO_SW = 'M9.7 10a2.7 2.7 0 1 0-5.4 0a2.7 2.7 0 1 0 5.4 0z';
@@ -10167,7 +10186,7 @@ document.addEventListener('click', ev => {
     case 'dicas-freq': persistir(d => { d.ajustes.dicas_freq = v; }); break;
     case 'en-cada': persistir(d => { d.ajustes.en_cada = Number(v) || 0; }); break;
     case 'ben-dias': persistir(d => { d.ajustes.ben_dias = BEN_DIAS.includes(Number(v)) ? Number(v) : 30; }, `A cada ${v} dias`); break;
-    case 'aviso-pessoa': { const k = ['email_para', 'op_para', 'en_para', 'ben_para'].includes(el.dataset.k) ? el.dataset.k : 'dicas_para'; persistir(d => { const p = new Set(d.ajustes[k] || []); if (p.has(v)) p.delete(v); else p.add(v); d.ajustes[k] = [...p]; }); break; }
+    case 'aviso-pessoa': { const k = ['email_para', 'op_para', 'en_para', 'ben_para', 'hora_aviso_para'].includes(el.dataset.k) ? el.dataset.k : 'dicas_para'; persistir(d => { const p = new Set(d.ajustes[k] || []); if (p.has(v)) p.delete(v); else p.add(v); d.ajustes[k] = [...p]; }); break; }
     case 'email-abrir': abrirEmail(v); break;
     case 'email-ignorar': { const id = IAS && IAS.email; fecharFolha(); if (id) emailAcao('ignorar', id, 'Fatura ignorada'); break; }
     case 'email-ler': emailAcao('ler', v, 'Lendo com IA'); break;
@@ -10408,7 +10427,7 @@ document.addEventListener('click', ev => {
         if (k === 'email' || k === 'correria') { S.emails = undefined; carregarEmails(k === 'email'); }
         if (k === 'correria') { S.ia = null; render(); }  // 1.169.0: o Claude e o Gemini do CorrerIA vêm e vão nas caixas das IAs
         // ligou o aviso sem ninguém escolhido: começa com quem está usando o app
-        const para = { dicas_aviso: 'dicas_para', email_aviso: 'email_para', op_aviso: 'op_para', en_aviso: 'en_para', ben_auto: 'ben_para' }[k];
+        const para = { dicas_aviso: 'dicas_para', email_aviso: 'email_para', op_aviso: 'op_para', en_aviso: 'en_para', ben_auto: 'ben_para', hora_aviso: 'hora_aviso_para' }[k];
         if (para && nv && !(S.d.ajustes[para] || []).length) carregarPessoasAviso().then(r => {
           const eu = r && r.pessoas && r.pessoas.find(p => p.eu);
           if (eu && !(S.d.ajustes[para] || []).length) persistir(d => { d.ajustes[para] = [eu.id]; });
@@ -10418,6 +10437,13 @@ document.addEventListener('click', ev => {
       break;
     }
     case 'banco': abrirBanco(id); break;
+    case 'hora-aviso-dia': {  // 1.191.0: os dias do aviso das horas; fica pelo menos um
+      const i = +v, ds = new Set(S.d.ajustes.hora_aviso_dias || [1, 2, 3, 4, 5]);
+      if (ds.has(i) && ds.size === 1) { toast('Escolha pelo menos um dia.'); break; }
+      if (ds.has(i)) ds.delete(i); else ds.add(i);
+      persistir(d => { d.ajustes.hora_aviso_dias = [...ds].sort((x, y) => x - y); }, 'Dias salvos');
+      break;
+    }
     case 'horas-nova': abrirHoras(null, v || null, !!(FOLHA && FOLHA.montar === montarVerHoras)); break;
     case 'horas-editar': abrirHoras(id, null, !!(FOLHA && FOLHA.montar === montarVerHoras)); break;
     case 'horas-ver': abrirVerHoras(); break;
@@ -10928,6 +10954,7 @@ document.addEventListener('change', ev => {
     if (n !== (S.d.ajustes.op_dias || 1)) persistir(d => { d.ajustes.op_dias = n; }, n === 1 ? 'Todo dia' : `A cada ${n} dias`);
     return;
   }
+  if (el.matches('[data-hora-aviso-hora]')) { const v = el.value; if (/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) persistir(d => { d.ajustes.hora_aviso_hora = v; }, 'Horário salvo'); return; }
   if (el.matches('[data-op-hora]')) { const v = el.value; if (/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) persistir(d => { d.ajustes.op_hora = v; }, 'Horário salvo'); return; }
   if (el.matches('[data-ben-hora]')) { const v = el.value; if (/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) persistir(d => { d.ajustes.ben_hora = v; }, 'Horário salvo'); return; }
   if (el.dataset.ajusteSel) {
@@ -11138,6 +11165,7 @@ function irRotaHA() {
   // 1.61.0: o toque num aviso do GerencIA no Agora do CronologIA: os Avisos do Início ou os Benefícios
   else if (r === '/agora') { if (FOLHA) fecharFolha(); irPara('inicio'); }
   else if (r === '/beneficios') { if (FOLHA) fecharFolha(); irPara('mais', null, 'beneficios'); }
+  else if (r === '/horas') { if (FOLHA) fecharFolha(); abrirHoras(null, null, false); }  // 1.191.0: o aviso das horas do dia
   else if (r === '/promocoes') { if (FOLHA) fecharFolha(); irPara('mais', 'metas', 'beneficios'); }  // 1.64.0: o aviso no celular
   // 1.113.0: as telas da barra lateral (a aba nova do botão do meio do mouse)
   else if (['/caixa', '/investimentos', '/mais'].includes(r)) { if (FOLHA) fecharFolha(); irPara(r.slice(1)); }

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.191.0
+
+- **Salário por hora › Avisar no celular**: lembra de lançar as horas do dia, no horário e nos dias escolhidos, se ainda faltam. Com Quem recebe e Testar no meu celular, como os outros avisos. O toque no aviso abre o Horas trabalhadas.
+
 ## 1.190.0
 
 - Acabamento: os espaços de todas as telas vêm das medidas do padrão. Nada muda de lugar.

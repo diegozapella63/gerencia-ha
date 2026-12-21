@@ -62,7 +62,8 @@ class TestAjustesELances(unittest.TestCase):
         self.assertEqual(horas.config({}), {"ligado": False, "fixo": "", "valor": 0, "estimativa": 160})
         aj = {"hora_on": "sim", "hora_fixo": 3, "hora_valor": -1, "hora_mes": 800}
         horas.limpar_ajustes(aj)
-        self.assertEqual(aj, {"hora_on": False, "hora_fixo": "", "hora_valor": 0, "hora_mes": 160})
+        self.assertEqual(aj, {"hora_on": False, "hora_fixo": "", "hora_valor": 0, "hora_mes": 160,  # 1.191.0: e o aviso das horas
+                              "hora_aviso": False, "hora_aviso_hora": "18:00", "hora_aviso_dias": [1, 2, 3, 4, 5]})
         aj = {"hora_on": True, "hora_fixo": "r" * 50, "hora_valor": 52.555, "hora_mes": 180}
         horas.limpar_ajustes(aj)
         self.assertEqual((aj["hora_fixo"], aj["hora_valor"], aj["hora_mes"]), ("r" * 40, 52.56, 180))

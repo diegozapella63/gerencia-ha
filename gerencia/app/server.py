@@ -53,7 +53,7 @@ import energia  # noqa: E402
 import central_ia  # noqa: E402
 import pessoas_cor  # noqa: E402
 
-VERSAO = "1.190.0"
+VERSAO = "1.191.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -125,6 +125,7 @@ AJUSTES_PADRAO = {"tema": "auto", "cor": "#62B5FF", "cor_dia": True, "corrigir":
                   # dia em que o salário entra (calc.fecha_cfg); e o Salário por hora (horas.py)
                   "mes_fecha": "ultimo", "mes_dia": calc.FECHA_DIA_PADRAO, "mes_fixo": "",
                   "hora_on": False, "hora_fixo": "", "hora_valor": 0, "hora_mes": horas.ESTIMATIVA_PADRAO,
+                  "hora_aviso": False, "hora_aviso_hora": horas.AVISO_HORA, "hora_aviso_dias": list(horas.AVISO_DIAS), "hora_aviso_para": [],
                   # 1.158.0: a Conta de luz busca o preço do kWh sozinha a cada en_cada dias (0: nunca) e avisa quem está em
                   # en_para quando ele muda
                   "en_cada": 0, "en_aviso": False, "en_para": [],
@@ -246,6 +247,8 @@ def normalizar(d):
     aj["op_simular"] = round(float(sim), 2) if isinstance(sim, (int, float)) and not isinstance(sim, bool) and 100 <= sim <= 1e8 else 10000
     para = aj.get("op_para") if isinstance(aj.get("op_para"), list) else []
     aj["op_para"] = list(dict.fromkeys(p for p in para if isinstance(p, str) and avisos.PESSOA_RE.match(p)))[:20]
+    para = aj.get("hora_aviso_para") if isinstance(aj.get("hora_aviso_para"), list) else []  # 1.191.0: o aviso das horas do dia
+    aj["hora_aviso_para"] = list(dict.fromkeys(p for p in para if isinstance(p, str) and avisos.PESSOA_RE.match(p)))[:20]
     # 1.158.0: o preço do kWh sozinho e o aviso dele
     aj["en_cada"] = aj.get("en_cada") if aj.get("en_cada") in EN_CADA and not isinstance(aj.get("en_cada"), bool) else 0
     aj["en_aviso"] = aj.get("en_aviso") is True
@@ -4707,6 +4710,11 @@ def testar_aviso(user_id, tipo="dicas"):
                              caminho="/beneficios"):
             raise ValueError("O Home Assistant não entregou o aviso.")
         return {"enviados": len(eu["celulares"])}
+    if tipo == "horas":  # 1.191.0: o das horas do dia
+        if not AVISOS.enviar(eu["celulares"], avisos.texto_horas(), "gerencia-horas-teste", grupo="gerencia-horas", canal="Horas do dia",
+                             caminho="/horas"):
+            raise ValueError("O Home Assistant não entregou o aviso.")
+        return {"enviados": len(eu["celulares"])}
     if tipo == "email":
         it = next((x for x in reversed(emails_ler()["itens"]) if x.get("estado") == "conferir"), None)
         texto = (avisos.texto_faturas([{"de": emails.nome_remetente(it.get("de")), "resumo": _resumo_fatura(it)}]) if it else
@@ -5100,9 +5108,44 @@ def rotina_oport():
                 iniciar_oport(avisar=True, esperar=True)
             promos_vez(d)  # 1.64.2: as assinaturas em promoção no mesmo horário (e a cada tantos dias)
             ben_auto_vez(d)  # 1.164.0: o Procurar sozinho dos benefícios
+            horas_aviso_vez(d)  # 1.191.0: o aviso para lançar as horas do dia
         except Exception as e:  # noqa: BLE001
             log("Oportunidades:", e)
         time.sleep(60)
+
+
+# 1.191.0 (o dono: "criar configuração de alerta de notificação de apontamento de horas do dia Selecionando quem recebe data e
+# hora, enfim o padrão de notificação que já temos"): com o Salário por hora ligado, nos dias e no horário escolhidos, se as
+# horas de hoje ainda não foram lançadas, o aviso vai para os celulares de Quem recebe; uma vez por dia.
+HORAS_AVISO_ARQ = os.path.join(DATA_DIR, "horas_aviso.json")
+
+
+def horas_aviso_vez(d, agora=None):
+    """Devolve quantos celulares receberam. O dia fica anotado mesmo com as horas já lançadas (não avisa mais hoje)."""
+    aj = d["ajustes"]
+    agora = agora or datetime.now()
+    if aj.get("hora_on") is not True or aj.get("hora_aviso") is not True or not aj.get("hora_aviso_para"):
+        return 0
+    if not horas.hora_de_avisar(aj, agora):
+        return 0
+    hoje = agora.date().isoformat()
+    try:
+        anotado = ler_json(HORAS_AVISO_ARQ)
+    except (OSError, ValueError):  # ainda sem o arquivo (nunca avisou) ou estragado: avisa de novo
+        anotado = {}
+    if isinstance(anotado, dict) and anotado.get("dia") == hoje:
+        return 0
+    enviados = 0
+    if horas.falta_hoje(d, hoje):
+        try:
+            alvos = _celulares_de(aj["hora_aviso_para"])
+        except Exception as e:  # noqa: BLE001
+            log("Aviso das horas: não consegui ver as pessoas da casa:", e)
+            return 0  # tenta de novo na próxima volta
+        enviados = AVISOS.enviar(alvos, avisos.texto_horas(), "gerencia-horas", grupo="gerencia-horas", canal="Horas do dia",
+                                 caminho="/horas") if alvos else 0
+    gravar_arquivo(HORAS_AVISO_ARQ, json.dumps({"dia": hoje}))
+    return enviados
 
 
 # ---------------------------------------------------------------- assinaturas em promoção (Mais › Benefícios › Oportunidades)
@@ -6487,7 +6530,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.enviar(200, {"senhas": senha_apagar(str(self.corpo_json().get("id") or ""))})
             if p == "/api/avisos/testar":
                 tipo = self.corpo_json().get("tipo")
-                tipo = tipo if tipo in ("email", "energia", "beneficios") else "dicas"
+                tipo = tipo if tipo in ("email", "energia", "beneficios", "horas") else "dicas"
                 return self.enviar(200, testar_aviso(self.headers.get("X-Remote-User-Id"), tipo))
             if p == "/api/oportunidades/conferir":
                 if not oport_on():

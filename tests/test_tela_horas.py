@@ -62,6 +62,55 @@ class TestSalarioPorHora(Tela):
         self.pg.select_option("#hr-fixo", "")
         self.esperar()
 
+    def test_1_191_avisar_no_celular(self):
+        """1.191.0 (o dono: "criar configuração de alerta de notificação de apontamento de horas do dia Selecionando quem recebe
+        data e hora, enfim o padrão de notificação que já temos"): o Avisar no celular do Salário por hora, como o das
+        oportunidades: o Horário, os Dias (os da CronologIA), Quem recebe e o Testar."""
+        self.abrir(ligado())
+        self.ir_mais("config", "integracoes")
+        self.assertEqual(self.pg.locator("#hr-aviso-hora").count(), 0, "desligado: só a chave")
+        self.assertIn("Lembra de lançar as horas nos dias e no horário escolhidos, se ainda faltam.", self.pg.inner_text("#salario-hora"))
+        self.clicar('#salario-hora [data-k="hora_aviso"]')
+        self.assertTrue(self.js("T.S.d.ajustes.hora_aviso"))
+        self.assertEqual(self.pg.input_value("#hr-aviso-hora"), "18:00")
+        on = "[...document.querySelectorAll('#salario-hora .wdp')].map(b => b.getAttribute('aria-pressed') === 'true')"
+        self.assertEqual(self.js(on), [False, True, True, True, True, True, False], "de segunda a sexta")
+        self.assertEqual(self.js("[...document.querySelectorAll('#salario-hora .wdp')].map(b => b.innerText.trim())"), list("DSTQQSS"), "a letra no celular")
+        self.assertEqual(self.js("[...document.querySelectorAll('#salario-hora .wdp')].map(b => b.getAttribute('aria-label'))"),
+                         ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"])
+        self.assertEqual(self.pg.locator('#salario-hora [data-a="aviso-testar"][data-v="horas"]').count(), 1, "o Testar no meu celular")
+        self.assertIn("Quem recebe", self.pg.inner_text("#salario-hora"))
+        # as medidas: o título a 7 px dos botões, os 7 com 50 px e da mesma largura, a escolha do padrão
+        med = self.js("""(() => { const l = document.getElementById('hr-aviso-dias').getBoundingClientRect(), row = document.querySelector('#salario-hora .wdp-row').getBoundingClientRect();
+          const bs = [...document.querySelectorAll('#salario-hora .wdp')], r = bs.map(b => b.getBoundingClientRect()), c = getComputedStyle(bs[1]), d = getComputedStyle(bs[0]);
+          return [Math.round(row.top - l.bottom), [...new Set(r.map(x => Math.round(x.height)))], Math.round(Math.max(...r.map(x => x.width)) - Math.min(...r.map(x => x.width))),
+                  c.fontSize, c.fontWeight, d.fontWeight, d.borderTopWidth === getComputedStyle(document.getElementById('hr-aviso-hora')).borderTopWidth, Math.round(row.right - document.getElementById('hr-aviso-hora').getBoundingClientRect().right)]; })()""")
+        self.assertEqual(med, [7, [50], 0, "14px", "600", "500", True, 0])
+        self.clicar('#salario-hora .wdp[data-v="6"]')
+        self.assertEqual(self.js("T.S.d.ajustes.hora_aviso_dias"), [1, 2, 3, 4, 5, 6])
+        self.assertIn("Dias salvos", self.pg.inner_text("#toast"))
+        self.pg.select_option("#hr-aviso-hora", "07:30")
+        self.esperar()
+        self.assertEqual(self.js("T.S.d.ajustes.hora_aviso_hora"), "07:30")
+        for v in (2, 3, 4, 5, 6):
+            self.clicar(f'#salario-hora .wdp[data-v="{v}"]')
+        self.assertEqual(self.js("T.S.d.ajustes.hora_aviso_dias"), [1])
+        self.clicar('#salario-hora .wdp[data-v="1"]')
+        self.assertEqual(self.js("T.S.d.ajustes.hora_aviso_dias"), [1], "fica pelo menos um")
+        self.assertIn("Escolha pelo menos um dia.", self.pg.inner_text("#toast"))
+        self.pg.set_viewport_size({"width": 320, "height": 800})
+        self.esperar()
+        self.assertFalse(self.js("document.documentElement.scrollWidth > innerWidth"), "a 320 px, nada sai da tela")
+        self.pg.set_viewport_size({"width": 1280, "height": 800})
+        self.esperar()
+        self.assertEqual(self.js("[...document.querySelectorAll('#salario-hora .wdp')].map(b => b.innerText.trim())"),
+                         ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"], "as 3 letras no computador")
+        self.assertFalse(self.js("[...document.querySelectorAll('#salario-hora .wdp')].some(b => b.scrollWidth > b.clientWidth)"), "nenhum nome cortado")
+        self.pg.set_viewport_size({"width": 390, "height": 844})
+        self.esperar()
+        self.clicar('#salario-hora [data-k="hora_on"]')
+        self.assertEqual(self.pg.locator("#hr-aviso-hora, #salario-hora [data-k='hora_aviso']").count(), 0, "sem o salário por hora, sem o aviso")
+
     def test_1_157_so_o_que_se_configura(self):
         # o dono, com o print das horas e do Recebido? nas Configurações: "nao faz sentido aparecer isso na config, config serve
         # somente para configurar mesmo"

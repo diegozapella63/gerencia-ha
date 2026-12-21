@@ -24,6 +24,8 @@ MAX_MES = 744.0  # a estimativa do mês
 MAX_LANCES = 5000
 MAX_OBS = 200
 ESTIMATIVA_PADRAO = 160
+AVISO_HORA = "18:00"  # 1.191.0: o aviso das horas do dia
+AVISO_DIAS = (1, 2, 3, 4, 5)  # os dias da semana como na tela (0 domingo … 6 sábado): de segunda a sexta
 MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
 OBS_RE = re.compile(r"(?:^| · )?Horas: .*$")
 _HM_RE = re.compile(r"(\d{1,3})\s*(?:h|:)\s*(\d{1,2})?\s*(?:min|m)?")
@@ -75,6 +77,25 @@ def limpar_ajustes(aj):
     aj["hora_valor"] = calc._r2(float(v)) if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= MAX_VALOR else 0
     e = aj.get("hora_mes")
     aj["hora_mes"] = calc._r2(float(e)) if isinstance(e, (int, float)) and not isinstance(e, bool) and 0 <= e <= MAX_MES else ESTIMATIVA_PADRAO
+    aj["hora_aviso"] = aj.get("hora_aviso") is True
+    h = aj.get("hora_aviso_hora")
+    aj["hora_aviso_hora"] = h if isinstance(h, str) and _HORA_RE.match(h) else AVISO_HORA
+    ds = aj.get("hora_aviso_dias")
+    ds = sorted({x for x in ds if isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= 6}) if isinstance(ds, list) else []
+    aj["hora_aviso_dias"] = ds or list(AVISO_DIAS)
+
+
+def hora_de_avisar(aj, agora):
+    """1.191.0: hoje é um dos dias escolhidos e já passou do horário do aviso das horas?"""
+    if (agora.weekday() + 1) % 7 not in (aj.get("hora_aviso_dias") or AVISO_DIAS):
+        return False
+    h, m = (int(x) for x in str(aj.get("hora_aviso_hora") or AVISO_HORA).split(":"))
+    return (agora.hour, agora.minute) >= (h, m)
+
+
+def falta_hoje(d, hoje):
+    """1.191.0: nenhuma linha de horas com a data de hoje (AAAA-MM-DD)?"""
+    return not any(isinstance(x, dict) and x.get("data") == hoje for x in d.get("horas") or [])
 
 
 def limpar_lances(lista):

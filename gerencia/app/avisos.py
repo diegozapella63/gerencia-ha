@@ -124,6 +124,11 @@ def texto_beneficios(linhas, n):
             "message": "\n".join(corpo)}
 
 
+def texto_horas():
+    """1.191.0: o aviso para lançar as horas do dia (o toque abre o Horas trabalhadas)."""
+    return {"title": "🕒 Horas de hoje", "message": "Faltam as horas de hoje. Toque para lançar."}
+
+
 APP_AVISO, ICONE_AVISO = "GerencIA", "mdi:wallet-outline"
 
 

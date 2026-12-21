@@ -2736,3 +2736,14 @@ textarea.inp.obs-txt { margin-top: 10px; resize: vertical; }
 .novo-banco .cores.nb-cores { margin: 12px 0; }
 /* a coluna Imediato mais larga nos Vencimentos: o número de colunas vem do --cols, as medidas ficam aqui */
 :is(.venc-chart, .venc-eixo)[style*="--cols"] { grid-template-columns: minmax(56px, 1fr) repeat(var(--cols), minmax(0, 1fr)); }
+
+/* 1.191.0: os dias do aviso das horas, como os da CronologIA (.wdp): os 7 na largura do campo, do mesmo tamanho, com a
+   altura e os cantos das escolhas em botões; a letra no celular e as 3 letras no computador */
+.wdp-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.wdp { width: 100%; min-width: 0; height: var(--altura); padding: 0 2px; border: 1.5px solid var(--line-2); border-radius: var(--r-ctl); background: none; color: var(--text-2); font: 500 14px/1.2 var(--font); cursor: pointer; }
+.wdp.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.wdp-n { display: none; }
+@media (min-width: 1000px) {
+  .wdp-l { display: none; }
+  .wdp-n { display: inline; }
+}

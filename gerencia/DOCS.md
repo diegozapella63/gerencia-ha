@@ -475,6 +475,8 @@ Em **Buscar o preço a cada**, escolha de quanto em quanto tempo o app faz essa 
 
 Para quem recebe pelas horas trabalhadas. Funciona como a Conta de luz: em **Mais › Configurações › Integrações › Salário por hora**, logo depois da Conta de luz, ligue **Atualizar o fixo pelas horas** e escolha o **Fixo (o salário)**, o recebimento fixo a que as horas ficam ligadas (cadastrado em Caixa › Fixos), o **Valor da hora** e a **Estimativa** de horas do mês (160 de início; por exemplo, 200).
 
+**Avisar no celular** (no mesmo cartão, com o Atualizar o fixo pelas horas ligado): lembra de lançar as horas do dia. Escolha o **Horário**, os **Dias** da semana (de segunda a sexta, de início) e **Quem recebe**. No horário, se as horas de hoje ainda não foram lançadas, o aviso chega uma vez; o toque abre o Horas trabalhadas. **Testar no meu celular** manda o aviso agora para o seu celular.
+
 O cartão fica só com essas configurações. Para dizer que o salário entrou, use o ✓ dele no Caixa, como em qualquer recebimento.
 
 As horas de um mês viram o salário do mês seguinte: as de novembro entram no salário que cai em dezembro. No **Agora**, o cartão **Horas** (logo antes do Fim do mês) mostra a previsão do mês, quanto ela dá no salário e quando ele entra. **Lançar horas** pede as horas do dia (8, 7,5 ou 7:30), o dia (até hoje) e uma observação; com o **Início**, o **Fim** e a **Pausa** (sem pausa, 30 min, 1 h ou 1h30), as horas saem sozinhas: das 07:30 às 17:30 com 1 h de pausa dá 9 h; embaixo, já mostra como o mês fica com elas. **Ver horas** lista as linhas de cada mês, com o total e a média; um toque numa linha muda ou apaga.
