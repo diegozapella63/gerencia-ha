@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.190.0
+
+- Acabamento: os espaços de todas as telas vêm das medidas do padrão. Nada muda de lugar.
+
 ## 1.189.0
 
 - **Uso da IA** (Configurações › Integrações): no computador, o cartão ocupa a largura toda. O histórico fica à esquerda, e os **Últimos pedidos** à direita, já abertos.

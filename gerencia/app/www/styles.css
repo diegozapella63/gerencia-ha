@@ -2699,3 +2699,40 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .card.dobra.fechada { padding-top: 20px !important; padding-bottom: 20px !important; }
 .card.flush.dobra.fechada { padding-top: 18px !important; padding-bottom: 22px !important; }
 .card.dobra.fechada > .mais-head, .card.dobra.fechada > .rot { box-sizing: border-box; display: flex; align-items: center; min-height: 38px; margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+
+/* 1.190.0 (o dono: "pode ajustar" os espaços escritos direto na tela): os style="…px" da marcação viraram classes, com o
+   mesmo vão de antes; no fim do arquivo e com duas classes, para ganhar das regras de contexto como o style ganhava */
+.rel-aviso { color: var(--mut, #888); margin: 16px 0; }
+.card.tab-ano { margin-top: 16px; }
+.ajuda.ap-vazio { margin: 0 0 10px; }
+.btns-2.ap-acoes { margin-top: 10px; }
+.graf-card.inv-graf { padding: 18px 18px 8px; }
+.stat-duo.no-graf { margin: 0 0 10px; }
+.stat-duo.rente { margin: 0 0 14px; }
+.graf-card .comp-lista { margin-top: 8px; }
+.sep.sep-fluxo { margin: 14px 6px; }
+.linha-sw.sw-fluxo { margin: 0 6px; }
+p.conf-txt { margin: 0 0 4px; color: var(--text-2); }
+.duo.duo-vezes { margin-top: 10px; }
+textarea.inp.obs-txt { margin-top: 10px; resize: vertical; }
+.ajuda.colar { margin: 10px 0 0; }
+.btn.larga.em-baixo { margin-top: 8px; }
+.da-intro.curta { margin: 0 0 14px; }
+.da-intro.junta { margin: 0 0 8px; }
+.seg.mini.sob, .chips.sob { margin: 10px 0 0; }
+.chips.desc-rapidos { margin: 6px 0 0; }
+.linha-sw.parc-sw { margin-bottom: 16px; }
+.linha-sw.idx-sw { margin-bottom: 12px; }
+.ajuda.topo { margin: 0 0 8px; }
+.nota.solta, #op-dicas .nota.solta { margin: 12px 0 0; }
+.nota.cola { margin: 4px 0 0; }
+.nota.antes { margin: 0 0 12px; }
+.btn.pe, .inv-acoes.pe { margin-top: 12px; }
+.btn.pe-banco { margin-top: 14px; }
+.btn.pe-status { margin-top: 6px; }
+.campo .origem-esc { margin-top: 10px; }
+.seg.dono-seg { margin-bottom: 10px; }
+.novo-banco { margin-top: 12px; padding: 14px; border: 1px dashed var(--line-2); border-radius: 16px; }
+.novo-banco .cores.nb-cores { margin: 12px 0; }
+/* a coluna Imediato mais larga nos Vencimentos: o número de colunas vem do --cols, as medidas ficam aqui */
+:is(.venc-chart, .venc-eixo)[style*="--cols"] { grid-template-columns: minmax(56px, 1fr) repeat(var(--cols), minmax(0, 1fr)); }
