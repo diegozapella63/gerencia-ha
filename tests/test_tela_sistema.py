@@ -64,7 +64,8 @@ SERVIDOR = r"""
     'POST api/chat': c => [200, { mensagens: [{ id: 'm1', papel: 'eu', texto: c.texto, fala: !!c.fala }, { id: 'm2', papel: 'ia', texto: 'Anotado.' }] }],
     'POST api/chat/acao': () => [200, { mensagens: [] }],
     'POST api/chat/limpar': () => [200, { mensagens: [] }],
-    'GET api/rev': () => [200, { rev: srv.d.rev, integracao_ultimo: srv.ultimo }],
+    'POST api/dados/entendi': () => { srv.d.dados = {}; return [200, { ok: true, dados: {} }]; },
+    'GET api/rev': () => [200, { rev: srv.d.rev, dados: srv.d.dados || {}, integracao_ultimo: srv.ultimo }],
   };
   const corpoDe = b => {
     if (b == null) return null;
@@ -78,7 +79,8 @@ SERVIDOR = r"""
     const corpo = corpoDe(op.body);
     srv.pedidos.push({ metodo, rota, corpo, cabecalhos: op.headers || {}, cache: op.cache || '' });
     const responder = () => {
-      const r = srv.resp[chave];
+      const r = srv.resp[chave] || srv.resp['*'];
+      if (r && r.cai) throw new TypeError('Failed to fetch');  // sem rede, o erro do navegador
       const [status, json] = r ? [r.status || 200, r.corpo] : padrao[chave] ? padrao[chave](corpo) : [404, { erro: 'Rota não existe: ' + chave }];
       const txt = json === undefined ? '' : typeof json === 'string' ? json : JSON.stringify(json);
       return new Response(txt, { status, headers: { 'Content-Type': typeof json === 'string' ? 'text/html' : 'application/json' } });
@@ -2038,6 +2040,136 @@ class TestCasosDeCanto(TelaSistema):
         self.assertEqual(self.conta('#exportar [data-a="relatorio"]'), 0, "o relatório saiu de Exportar: tem a sua linha no menu")
         self.clicar('#exportar [data-a="demo-arq"]')
         self.assertEqual(self.esperar_aviso("arquivos"), "Na prévia os arquivos não são baixados.")
+
+
+class TestSemConexao1192(TelaServidor):
+    """1.192.0 (a revisão final, FA-C01 e FA-X08): o pedido que não chega ao servidor diz o que houve, em português, com onde tocar, e
+    o que falhou se refaz sozinho quando a conexão volta. (Antes, «Não consegui salvar. Failed to fetch».)"""
+    SEM = "Sem conexão com o Home Assistant. Tente de novo."
+
+    def cair(self, sim=True):
+        self.js("(a ? (window.__srv.resp['*'] = { cai: true }) : delete window.__srv.resp['*'], true)", sim)
+
+    def test_gravar_sem_rede(self):
+        self.abrir(base())
+        self.cair()
+        self.js("(T.persistir(d => { d.ajustes.cor = 'coral'; }, 'Salvo'), true)")
+        self.assertEqual(self.esperar_aviso("conexão"), self.SEM, "sem o «Não consegui salvar.» antes e sem inglês")
+        self.assertNotEqual(self.js("T.S.d.ajustes.cor"), "coral", "o que não gravou não fica na tela")
+        self.cair(False)
+        self.js("(T.persistir(d => { d.ajustes.cor = 'coral'; }, 'Salvo'), true)")
+        self.assertEqual(self.esperar_aviso("Salvo"), "Salvo")
+
+    def test_a_mesma_frase_em_cada_pedido(self):
+        self.abrir(base(), ui={"tab": "mais", "maisTela": "config", "maisAba": "dados"})
+        self.cair()
+        for chamada in ("T.api.state()", "T.api.save({ rev: 1 })", "T.api.importar(new File(['{}'], 'x.json'))", "T.api.chatEnviar({ texto: 'oi' })"):
+            self.assertEqual(self.js(f"{chamada}.then(() => null, e => [e.message, e.semRede])"), [self.SEM, True], chamada)
+        self.clicar('#backup [data-a="backup"]')
+        self.assertEqual(self.esperar_aviso("conexão"), self.SEM)
+        self.js("(T.S.backups = null, T.S.bkErro = '', true)")
+        self.clicar('#backup [data-a="ver-backups"]')
+        self.pg.wait_for_function("document.querySelector('#folhas .msg-erro')")
+        self.assertEqual(self.texto("#folhas .msg-erro"), self.SEM, "e não «Nenhum backup»")
+
+    def test_o_app_parado_ou_reiniciando(self):
+        """O Home Assistant responde 502, com um texto dele, enquanto o GerencIA reinicia (a atualização)."""
+        self.abrir(base())
+        self.responder("PUT api/state", 502, "502: Bad Gateway")
+        self.js("(T.persistir(d => { d.ajustes.cor = 'coral'; }, 'Salvo'), true)")
+        self.assertEqual(self.esperar_aviso("respondeu"), "O GerencIA não respondeu. Espere um pouco e tente de novo.")
+        self.responder("PUT api/state", 503, {"erro": "Disco cheio"})
+        self.js("(T.persistir(d => { d.ajustes.cor = 'coral'; }, 'Salvo'), true)")
+        self.assertEqual(self.esperar_aviso("Disco"), "Não consegui salvar. Disco cheio", "o erro do GerencIA continua o dele")
+
+    def test_abrir_sem_rede_e_carregar_na_volta(self):
+        erros = []
+        pg = self.nova_pagina(erros, "if (window.name !== 'caiu') { window.name = 'caiu'; window.__srvInicio = { '*': { cai: true } }; }")
+        self.addCleanup(pg.close)
+        pg.wait_for_function("document.querySelector('#app .vazio')")
+        self.assertEqual([x for x in pg.inner_text("#app .vazio").split("\n") if x.strip()], ["Sem conexão com o Home Assistant.", "Tentar de novo"])
+        self.assertIn("out", pg.get_attribute("#app .vazio button", "class").split())
+        with pg.expect_navigation():  # a rede voltou: carrega sozinho
+            pg.evaluate("(delete window.__srv.resp['*'], window.dispatchEvent(new Event('online')))")
+        pg.wait_for_function(PRONTO)
+        self.assertEqual((pg.evaluate("window.GERENCIA_TESTE.S.usuario"), erros), ("Ana", []))
+
+    def test_o_relatorio_tem_onde_tocar_e_abre_sozinho(self):
+        folha = '<style>p{margin:0}</style><p id="parte">O relatório</p>'
+        self.abrir(base())
+        self.cair()
+        self.js("(T.irPara('mais', null, 'relatorio'), true)")
+        self.pg.wait_for_function("document.querySelector('#rel-corpo .vazio')")
+        self.assertEqual([x for x in self.texto("#rel-corpo").split("\n") if x.strip()], ["Sem conexão com o Home Assistant.", "Tentar de novo"])
+        self.assertTrue(self.js("(e => e.offsetWidth > 0 && e.offsetHeight >= 44)(document.querySelector('#rel-corpo button'))"), "o botão aparece")
+        self.pg.wait_for_timeout(300)
+        self.assertEqual(len(self.pedidos("relatorio")), 1, "um pedido, e não um atrás do outro")
+        self.js("(T.render(), true)")
+        self.assertEqual(len(self.pedidos("relatorio")), 1)
+        self.clicar('#rel-corpo [data-a="rel-de-novo"]')
+        self.pg.wait_for_function("window.__srv.pedidos.filter(p => p.rota === 'relatorio').length === 2")
+        self.pg.wait_for_function("document.querySelector('#rel-corpo .vazio')")
+        self.cair(False)
+        self.responder("GET relatorio", 200, folha)
+        self.js("(window.dispatchEvent(new Event('online')), true)")
+        self.pg.wait_for_function("(e => e.shadowRoot.querySelector('#parte') && !e.querySelector('.vazio'))(document.getElementById('rel-corpo'))")
+        # outro erro: diz que não abriu, com o mesmo botão, e não fica pedindo sozinho
+        self.responder("GET relatorio-graficos", 500, {"erro": "KeyError"})
+        self.js("(T.S.ui.relAba = 'graficos', T.render(), true)")
+        self.pg.wait_for_function("document.querySelector('#rel-corpo .vazio')")
+        self.assertEqual([x for x in self.texto("#rel-corpo").split("\n") if x.strip()], ["Não consegui abrir o relatório.", "Tentar de novo"])
+
+
+class TestDadosQueNaoAbriram1192(TelaServidor):
+    """1.192.0 (a revisão final, FA-X24): o cartão do alto do Agora quando o arquivo dos dados estragou."""
+
+    def com(self, dados, **mais):
+        self.abrir(base(**mais))
+        self.js("(window.__srv.d.dados = a, T.S.d.dados = JSON.parse(JSON.stringify(a)), T.S.ui.tab = 'inicio', T.render(), true)", dados)
+        self.addCleanup(lambda: self.js("(delete window.__srv.d.dados, T.S.d.dados = {}, true)"))
+
+    def test_voltou_a_uma_versao(self):
+        self.com({"voltou": "2026-10-31T22:10:00"}, investimentos=[CDB])
+        self.assertEqual(self.limpo("#dados-aviso"), "Os dados não abriram O arquivo dos dados estragou. Voltei à versão de 31/10/2026, 22:10. "
+                                                     "O que mudou depois dela se perdeu. Entendi Ver versões")
+        self.assertTrue(self.js("document.querySelector('#app .card').id === 'dados-aviso'"), "o primeiro cartão do Agora")
+        self.assertEqual(self.textos("#dados-aviso .btn.out"), ["Entendi", "Ver versões"])
+        self.clicar('#dados-aviso [data-a="versoes"]')
+        self.assertIn("Versões anteriores", self.folha_texto())
+        self.js("(T.fecharFolha(), true)")
+        self.clicar('#dados-aviso [data-a="dados-entendi"]')
+        self.pg.wait_for_function("!document.querySelector('#dados-aviso')")
+        self.assertEqual(self.pedidos("api/dados/entendi"), [["POST", "api/dados/entendi"]])
+
+    def test_o_entendi_de_um_aparelho_vale_para_os_outros(self):
+        self.com({"voltou": "2026-10-31T22:10:00"})
+        self.js("(window.__srv.d.dados = {}, window.__srv.aCada20s(), true)")
+        self.pg.wait_for_function("!document.querySelector('#dados-aviso')")
+
+    def test_sem_versao_boa(self):
+        self.com({"nao_abriu": True}, bancos=[], categorias=[])
+        self.assertEqual(self.limpo("#app").split("Agora ")[1], "Os dados não abriram Não consegui abrir os dados guardados. Nada foi apagado. "
+                                                                 "Restaure um backup ou importe um arquivo. Ver backups", "sem o Vamos começar")
+        self.assertEqual(self.conta("#app .placar"), 0)
+        self.js("(T.irPara('mais', null, 'config'), T.S.ui.maisAba = 'dados', T.render(), true)")
+        self.assertEqual(self.limpo("#nao-abriu"), "Os dados não abriram Não consegui abrir os dados guardados. Nada foi apagado. Restaure um backup ou "
+                                                   "importe um arquivo. Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma cópia vazia.")
+        self.assertEqual(self.textos("#app .btn[disabled]"), ["Baixar CSV", "Baixar CSV", "Baixar JSON", "Baixar ZIP", "Criar backup"])
+        self.assertEqual(self.conta("#exportar a"), 0, "nenhum link baixa a casa vazia")
+        self.assertEqual(self.conta('#app .btn:not([disabled])[data-a="ver-backups"]'), 1)
+        nao = "Não consegui abrir os dados guardados, e nada foi gravado. Restaure um backup ou importe um arquivo em Mais › Configurações › Dados."
+        self.responder("PUT api/state", 400, {"erro": nao, "codigo": "nao_abriu"})
+        self.js("(T.persistir(d => { d.ajustes.cor = 'coral'; }, 'Salvo'), true)")
+        self.assertEqual(self.esperar_aviso("abrir os dados"), nao)
+
+    def test_a_pagina_abre_no_agora(self):
+        erros = []
+        inicio = json.dumps({"GET api/state": {"status": 200, "corpo": {"rev": 1, "dados": {"nao_abriu": True}}}})
+        pg = self.nova_pagina(erros, f"localStorage.setItem('gerencia.ui', JSON.stringify({{ tab: 'caixa' }})); window.__srvInicio = {inicio};")
+        self.addCleanup(lambda: (pg.evaluate("localStorage.clear()"), pg.close()))
+        pg.wait_for_function("document.querySelector('#dados-aviso')")
+        self.assertEqual((pg.evaluate("window.GERENCIA_TESTE.S.ui.tab"), erros), ("inicio", []))
+
 
 
 if __name__ == "__main__":

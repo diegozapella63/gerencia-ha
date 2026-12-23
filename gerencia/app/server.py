@@ -5,6 +5,7 @@ Dados em /data/gerencia.json, versões em /data/versoes, backups em /share/geren
 """
 import base64
 import csv
+import filecmp
 import gzip
 import html
 import io
@@ -321,13 +322,28 @@ def numero_de_fora(v, campo="valor"):
     return x
 
 
+# O arquivo dos dados que existe e não abre (o cartão com defeito, a luz que caiu). 1.192.0 (a revisão final): a cópia dele fica ao
+# lado (gerencia.json.ruim-<quando>, que nada apaga) e a versão anterior mais nova que abre vira os dados de agora; o VOLTOU_ARQ
+# guarda de quando ela é, para o cartão do Agora, até alguém da casa tocar em Entendi. Sem nenhuma que abra, ler() dá a casa
+# vazia, nada é gravado por cima até importar, restaurar ou começar do zero, os outros apps recebem o erro (e não «nenhuma
+# conta»), e o integracao.json, o correria.json e os sensores ficam como estavam.
+VOLTOU_ARQ = os.path.join(DATA_DIR, "voltou.json")
+NAO_ABRIU = ("Não consegui abrir os dados guardados, e nada foi gravado. Restaure um backup ou importe um arquivo em "
+             "Mais › Configurações › Dados.")
+NAO_ABRIU_FORA = "Os dados do GerencIA não abriram. No GerencIA, restaure um backup em Mais › Configurações › Dados."
+
+
 class ErroDados(ValueError):
-    """O gerencia.json existe e não abriu: nada é gravado por cima dele."""
+    """O gerencia.json existe, não abriu e nenhuma versão anterior abre: nada é gravado por cima dele."""
+    codigo = "nao_abriu"
+
+    def __init__(self, msg=NAO_ABRIU):
+        super().__init__(msg)
 
 
-# a última leitura do gerencia.json: o erro, quando ele existe e não abriu (None: abriu, ou não existe), e o arquivo ruim
-# que já tem a cópia ao lado ((mtime, tamanho))
-_ARQ_RUIM = {"erro": None, "copia": None}
+# a última leitura do gerencia.json: o erro, quando ele existe e não abriu (None: abriu, voltou à versão de antes ou não existe),
+# o arquivo ruim que já tem a cópia ao lado e o que já foi procurado nas versões (cada um pela data e pelo tamanho)
+_ARQ_RUIM = {"erro": None, "copia": None, "procurado": None}
 # 1.192.0: o que está pago no gerencia.json (o calc.pagos_de), da última leitura ou gravação: quem grava leu antes, com a TRAVA, e
 # o calc.carimbar_pagos vê aqui o que mudou
 _ARQ_PAGOS = {}
@@ -339,18 +355,87 @@ def _lembrar_pagos(d):
 
 
 def _arquivo_ruim(e):
-    """O gerencia.json existe e não abriu (um erro do cartão, o arquivo cortado): anota, para ninguém gravar a casa vazia
-    por cima dele, e guarda uma cópia ao lado (gerencia.json.ruim-<quando>), uma vez para cada arquivo ruim."""
+    """O gerencia.json existe e não abriu: anota, para ninguém gravar a casa vazia por cima dele, e guarda uma cópia ao lado,
+    uma vez para cada arquivo ruim (também depois de reiniciar). Devolve se a cópia está lá."""
     _ARQ_RUIM["erro"] = str(e) or type(e).__name__
     try:
         st = os.stat(ARQ)
-        if _ARQ_RUIM["copia"] != (st.st_mtime, st.st_size):
-            destino = f"{ARQ}.ruim-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
-            shutil.copy2(ARQ, destino)
-            _ARQ_RUIM["copia"] = (st.st_mtime, st.st_size)
-            log("Erro lendo dados:", e, "· a cópia ficou em", destino, "· nada é gravado por cima até ele abrir")
+        marca = (st.st_mtime_ns, st.st_size)
+        if _ARQ_RUIM["copia"] != marca:
+            pasta, comeco = os.path.dirname(ARQ) or ".", os.path.basename(ARQ) + ".ruim-"
+            if not any(filecmp.cmp(os.path.join(pasta, f), ARQ, shallow=False) for f in os.listdir(pasta) if f.startswith(comeco)):
+                destino = f"{ARQ}.ruim-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
+                shutil.copy2(ARQ, destino)
+                log("Erro lendo dados:", e, "· a cópia ficou em", destino)
+            _ARQ_RUIM["copia"] = marca
+        return True
     except OSError as e2:
         log("Erro lendo dados:", e, "· sem a cópia:", e2)
+        return False
+
+
+def _abrir_dados(caminho):
+    """O gerencia.json, ou uma versão dele, como está gravado. ValueError: cortado, vazio ou de outra coisa."""
+    bruto = ler_json(caminho)
+    if not isinstance(bruto, dict):
+        raise ValueError("o arquivo não tem os dados do GerencIA")
+    return bruto
+
+
+def _voltar_versao():
+    """Com o gerencia.json que não abre: a versão anterior mais nova que abre, já gravada no lugar dele, ou None. A revisão nova
+    é maior que a de qualquer página aberta (os segundos de agora): a do arquivo ruim não se sabe."""
+    st = os.stat(ARQ)
+    marca = (st.st_mtime_ns, st.st_size)
+    if _ARQ_RUIM["procurado"] == marca:
+        return None
+    for v in listar_versoes():
+        try:
+            bruto = _abrir_dados(os.path.join(VERSOES, v["nome"]))
+            if not isinstance(bruto.get("investimentos"), list):
+                continue
+            bruto["rev"] = int(time.time())
+            gravar_arquivo(VOLTOU_ARQ, json.dumps({"em": v["quando"], "versao": v["nome"]}))
+            gravar_arquivo(ARQ, json.dumps(bruto, ensure_ascii=False, indent=1))
+        except (OSError, ValueError) as e:
+            log("Não consegui voltar à versão", v["nome"], e)
+            continue
+        log("Os dados voltaram à versão", v["nome"])
+        return bruto
+    _ARQ_RUIM["procurado"] = marca
+    log("Nenhuma versão anterior abre: nada é gravado por cima até importar, restaurar ou começar do zero")
+    return None
+
+
+def dados_aviso():
+    """O que a tela conta do arquivo que não abriu, no alto do Agora: {nao_abriu}, {voltou: de quando é a versão} ou {}."""
+    if _ARQ_RUIM["erro"]:
+        return {"nao_abriu": True}
+    try:
+        v = ler_json(VOLTOU_ARQ)
+    except (OSError, ValueError):
+        return {}
+    return {"voltou": str(v["em"])} if isinstance(v, dict) and v.get("em") else {}
+
+
+def com_aviso(d):
+    """Os dados como vão para a tela, com o aviso do arquivo que não abriu."""
+    return dict(d, dados=dados_aviso())
+
+
+def esquecer_volta():
+    """O Entendi do cartão, ou os dados que vieram de outro lugar (importar, restaurar, começar do zero)."""
+    _sem_temporario(VOLTOU_ARQ)
+
+
+def ler_certo():
+    """Os dados, ou o ErroDados quando eles não abriram: para quem guardaria ou contaria a casa vazia no lugar da de verdade (o
+    Exportar, o Criar backup, a Conversa, os outros apps)."""
+    with TRAVA:
+        d = ler()
+        if _ARQ_RUIM["erro"]:
+            raise ErroDados()
+        return d
 
 
 def ler():
@@ -360,12 +445,14 @@ def ler():
             _ARQ_PAGOS.clear()
             return casa_nova()
         try:
-            bruto = ler_json(ARQ)
-            if not isinstance(bruto, dict):
-                raise ValueError("o arquivo não tem os dados do GerencIA")
-        except (OSError, ValueError) as e:
+            bruto = _abrir_dados(ARQ)
+        except OSError as e:  # o cartão não leu desta vez: não é um arquivo estragado
             _arquivo_ruim(e)
             return vazio()
+        except ValueError as e:
+            bruto = _voltar_versao() if _arquivo_ruim(e) else None
+            if bruto is None:
+                return vazio()
         _ARQ_RUIM["erro"] = None
         d = normalizar(bruto)
         calc.faturas_antigas(d)
@@ -448,9 +535,9 @@ def gravar_arquivo(caminho, conteudo):
 def guardar_versao(motivo="auto", forcar=False):
     """Copia o arquivo atual para /data/versoes (no máximo a cada 10 min, salvo se forçado). Ficam as MAX_VERSOES últimas
     automáticas e, à parte, as MAX_VERSOES últimas de antes de uma mudança: uma automática nunca tira a de antes (a revisão
-    completa de 9/12)."""
+    completa de 9/12). O que não abre não vira versão: já tem a cópia ao lado, e tiraria uma boa."""
     global _ultima_versao
-    if not os.path.exists(ARQ):
+    if not os.path.exists(ARQ) or _ARQ_RUIM["erro"]:
         return None
     if not forcar and time.time() - _ultima_versao < INTERVALO_VERSAO:
         return None
@@ -484,8 +571,7 @@ def salvar(d, versao=True, motivo="auto", por_cima=False):
     a casa vazia por cima; por_cima: o Importar e o Restaurar, que trazem os dados de outro lugar (o ruim tem a cópia)."""
     with TRAVA:
         if _ARQ_RUIM["erro"] and not por_cima and os.path.exists(ARQ):
-            raise ErroDados("Não consegui abrir os dados guardados, e nada foi gravado. Restaure uma versão anterior "
-                            "ou um backup em Mais › Configurações › Dados.")
+            raise ErroDados()
         os.makedirs(DATA_DIR, exist_ok=True)
         if versao:
             guardar_versao(motivo)
@@ -496,6 +582,8 @@ def salvar(d, versao=True, motivo="auto", por_cima=False):
             calc.carimbar_pagos(d, _ARQ_PAGOS)
         gravar_arquivo(ARQ, json.dumps(d, ensure_ascii=False, indent=1))
         _ARQ_RUIM["erro"] = None
+        if por_cima:
+            esquecer_volta()
         _lembrar_pagos(d)
     publicar_sensores_async(d)
     return d
@@ -733,6 +821,8 @@ def laco_sensores():
 
 
 def _publicar_na_vez(d, vez):
+    if _ARQ_RUIM["erro"]:
+        return  # os dados não abriram: os sensores ficam com os últimos valores, e não zerados
     with _sensores_trava:  # uma publicação de cada vez: o _sensores (as faturas, o ligado) não se atropela
         if vez < _sensores["publicada"]:
             return  # uma gravação mais nova já publicou
@@ -2251,7 +2341,7 @@ def importar(corpo, nome):
         raise ValueError(NAO_E_BACKUP)
     with TRAVA:
         atual = ler()
-        antes = publicado(atual)
+        antes = publicado_antes(atual)
         guardar_versao("antes-de-importar", forcar=True)
         d = normalizar(novo)
         d["rev"] = atual["rev"] + 1
@@ -4303,7 +4393,7 @@ CHAT_MAX_ARQ = 6
 
 
 def chat_enviar(corpo, usuario=None):
-    d = ler()
+    d = ler_certo()
     if not ia_ligada(d):
         raise ValueError("A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações.")
     texto = str(corpo.get("texto") or "").strip()[:chat.MAX_TEXTO]
@@ -5120,12 +5210,14 @@ def rotina_oport():
     o que passou."""
     while True:
         try:
-            d = ler()
+            d = ler_certo()
             if oport_on(d) and d["ajustes"]["op_aviso"] and hora_do_aviso_oport(d) and dia_do_aviso_oport(d, oport_ler().get("dia")):
                 iniciar_oport(avisar=True, esperar=True)
             promos_vez(d)  # 1.64.2: as assinaturas em promoção no mesmo horário (e a cada tantos dias)
             ben_auto_vez(d)  # 1.164.0: o Procurar sozinho dos benefícios
             horas_aviso_vez(d)  # 1.191.0: o aviso para lançar as horas do dia
+        except ErroDados:
+            pass
         except Exception as e:  # noqa: BLE001
             log("Oportunidades:", e)
         time.sleep(60)
@@ -5663,6 +5755,8 @@ def publicar_integracao(_d=None):
     """O integracao.json com o que está gravado agora (_d, de quem chama, não vale: pode ser de antes)."""
     with TRAVA:
         d = ler()
+        if _ARQ_RUIM["erro"]:
+            return  # 1.192.0: os dados não abriram; o arquivo fica como estava
         dep = depreciacao(d)
         # 1.102.0: recebimentos: o InventarIA lança ali o que recebeu numa venda (tipo receita, pago)
         CONEXAO.publicar(integracao_ligada(d), dict({"recebimentos": "/api/integracao/nova"}, **({"depreciacao": dep} if dep is not None else {})))
@@ -5678,6 +5772,13 @@ def correria_conversa(d=None):
     """A conversa com a IA daqui (fotos e PDFs pelo WhatsApp): a opção e a IA ligadas."""
     d = d or ler()
     return correria_ligada(d) and ia_ligada(d)
+
+
+def ligada(conexao, opcao):
+    """A opção de uma conexão com outro app. Com os dados que não abriram, quem diz é o arquivo dela na pasta share, que só existe
+    com ela ligada: o outro app recebe o erro dos dados, e não «desligado»."""
+    on = opcao()
+    return os.path.exists(conexao.arq_share) if _ARQ_RUIM["erro"] else on
 
 
 def recursos(d):
@@ -5698,10 +5799,16 @@ def publicado(d):
     return integracao_ligada(d), depreciacao(d), correria_estado(d)
 
 
+def publicado_antes(d):
+    """O publicado de antes de trocar os dados; None com os que não abriram (não se sabe: publica de novo)."""
+    return None if _ARQ_RUIM["erro"] else publicado(d)
+
+
 def publicar_se_mudou(antes, d):
     """Depois de gravar (o Salvar da tela, o Importar, o Restaurar): o integracao.json e o correria.json de novo, se o que
     vai neles mudou (antes, o Importar e o Restaurar esperavam a rotina, até 15 minutos)."""
     agora = publicado(d)
+    antes = antes or (None, None, None)
     if agora[:2] != antes[:2]:
         publicar_integracao(d)
     if agora[2] != antes[2]:
@@ -5773,7 +5880,9 @@ def anotar_tela(cabecalhos):
 def publicar_correria(_d=None):
     """O correria.json com o que está gravado agora (_d, de quem chama, não vale: pode ser de antes)."""
     with TRAVA:
-        _publicar_correria(ler())
+        d = ler()
+        if not _ARQ_RUIM["erro"]:  # 1.192.0: com os dados que não abriram, o arquivo fica como estava
+            _publicar_correria(d)
 
 
 def _publicar_correria(d):
@@ -5794,11 +5903,11 @@ def _publicar_correria(d):
 
 def fazer_backup():
     """O Backup na pasta share (Mais › Configurações › Dados): o .zip de agora em share/gerencia."""
-    nome = nome_arquivo("zip")
+    nome, d = nome_arquivo("zip"), ler_certo()
     try:
         os.makedirs(SHARE_DIR, exist_ok=True)
         with open(os.path.join(SHARE_DIR, nome), "wb") as f:
-            f.write(gerar_zip(ler()))
+            f.write(gerar_zip(d))
     except OSError as e:  # 1.171.0: a pasta share cheia ou fora (antes, o erro do sistema na tela)
         log("Backup: não gravou na pasta share", e)
         raise ValueError(SEM_SHARE) from e
@@ -5842,6 +5951,9 @@ def usar_ferramenta(corpo):
     nome = str(corpo.get("nome") or "")
     pessoa = corpo.get("pessoa") if isinstance(corpo.get("pessoa"), dict) else {}
     cliente = str(corpo.get("cliente") or "CorrerIA")[:40]
+    ler()
+    if _ARQ_RUIM["erro"]:  # 1.192.0: a casa vazia responderia «nenhuma conta»
+        raise ferramentas.ErroFerramenta(NAO_ABRIU_FORA)
     if nome == "agora":  # 1.106.0: o Agora do CorrerIA pede a cada minuto: não conta como uso
         d, hoje = ler(), date.today()
         return {"texto": ferramentas.texto_agora(d, hoje, integracao.avisos(d, emails_pendentes(d), hoje, promos_recentes(d, hoje)),
@@ -6105,9 +6217,9 @@ def ler_arquivos_correria(lista, o_que="lancamentos"):
 def conversa_correria(corpo):
     """Uma pergunta que veio pelo WhatsApp (o CorrerIA manda a conversa daquela pessoa): só a resposta, sem ações e sem
     mexer na conversa do app. Com um anexo (foto ou PDF), lê com a IA e o que achar fica para conferir no Início."""
+    d = ler_certo()
     if arquivos_correria(corpo):
         return conversa_anexo(corpo)
-    d = ler()
     texto = str(corpo.get("texto") or "").strip()[:chat.MAX_TEXTO]
     if not texto:
         raise ValueError("Escreva uma mensagem.")
@@ -6226,13 +6338,13 @@ class Handler(BaseHTTPRequestHandler):
         if self.caminho() in ("/api/integracao/conversa", "/api/integracao/ferramentas"):
             # o CorrerIA (WhatsApp, Claude e Gemini), com a chave de share/gerencia/correria.json
             conversa = self.caminho().endswith("conversa")
-            if (correria_conversa() if conversa else correria_ligada()) and CORRERIA.autorizado(self.headers, marcar=conversa):
+            if ligada(CORRERIA, correria_conversa if conversa else correria_ligada) and CORRERIA.autorizado(self.headers, marcar=conversa):
                 return True
             self.enviar(401, {"erro": "Chave inválida ou CorrerIA desligado no GerencIA."})
             return False
         if self.caminho().startswith("/api/integracao/"):
             # Outros apps do Home Assistant (CronologIA) chegam pela rede interna, com a chave de share/gerencia.
-            if integracao_ligada() and CONEXAO.autorizado(self.headers):
+            if ligada(CONEXAO, integracao_ligada) and CONEXAO.autorizado(self.headers):
                 return True
             self.enviar(401, {"erro": "Chave inválida ou conexão com outros apps desligada no GerencIA."})
             return False
@@ -6345,9 +6457,9 @@ class Handler(BaseHTTPRequestHandler):
                 d["feriados"] = brasilapi.feriados_para_tela()  # 1.165.0: os da BrasilAPI; o ano que falta, a tela calcula
                 # 1.187.0: as pessoas e os pets da CronologIA com a cor de cada um; a tela acha o dono de um investimento pelo nome
                 d["pessoas_cor"] = [{"nome": p["nome"], "cor": p["cor"]} for p in pessoas_cor.ler(CRONOLOGIA_ARQ)]
-                return self.enviar(200, d)
+                return self.enviar(200, com_aviso(d))
             if p == "/api/rev":
-                return self.enviar(200, {"rev": ler()["rev"], "integracao_ultimo": CONEXAO.ultimo, "correria_ultimo": CORRERIA.ultimo,
+                return self.enviar(200, {"rev": ler()["rev"], "dados": dados_aviso(), "integracao_ultimo": CONEXAO.ultimo, "correria_ultimo": CORRERIA.ultimo,
                                          "correria_uso": CORRERIA_USO["ultimo"], "emails": emails_carimbo(),
                                          "energia_auto": energia_auto()})
             if p == "/api/integracao/ferramentas":
@@ -6357,16 +6469,16 @@ class Handler(BaseHTTPRequestHandler):
                 hoje = date.today()
                 de = date.fromisoformat(q.get("de", [(hoje - timedelta(days=31)).isoformat()])[0])
                 ate = date.fromisoformat(q.get("ate", [(hoje + timedelta(days=62)).isoformat()])[0])
-                d = ler()
+                d = ler_certo()
                 return self.enviar(200, dict(integracao.listar(d, de, ate, hoje), versao=VERSAO, painel=avisos.endereco_app(),
                                              avisos=integracao.avisos(d, emails_pendentes(d), hoje, promos_recentes(d, hoje))))
             if p == "/api/export/json":
-                return self.baixar(json.dumps(ler(), ensure_ascii=False, indent=1).encode(),
+                return self.baixar(json.dumps(ler_certo(), ensure_ascii=False, indent=1).encode(),
                                    "application/json", nome_arquivo("json"))
             if p == "/api/export/csv":
-                return self.baixar(gerar_csv(ler()), "text/csv; charset=utf-8", nome_arquivo("csv"))
+                return self.baixar(gerar_csv(ler_certo()), "text/csv; charset=utf-8", nome_arquivo("csv"))
             if p == "/api/export/lancamentos":
-                return self.baixar(gerar_csv_lancamentos(ler()), "text/csv; charset=utf-8", "lancamentos-" + nome_arquivo("csv")[9:])
+                return self.baixar(gerar_csv_lancamentos(ler_certo()), "text/csv; charset=utf-8", "lancamentos-" + nome_arquivo("csv")[9:])
             if p.startswith("/fotos/"):
                 nome = p[7:]
                 arq = os.path.join(FOTOS, nome)
@@ -6421,7 +6533,7 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/bens":
                 return self.enviar(200, bens_estado(ler()))
             if p == "/api/export/zip":
-                return self.baixar(gerar_zip(ler()), "application/zip", nome_arquivo("zip"))
+                return self.baixar(gerar_zip(ler_certo()), "application/zip", nome_arquivo("zip"))
             if p == "/api/versoes":
                 return self.enviar(200, listar_versoes())
             if p == "/relatorio.pdf":
@@ -6450,6 +6562,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.baixar(corpo, "text/html; charset=utf-8", nome_arquivo("html"))
                 return self.enviar(200, corpo, "text/html; charset=utf-8")
             return self.estatico(p)
+        except ErroDados as e:
+            return self.sem_dados(p, e)
         except ValueError as e:  # pedido inválido (um período ou uma data ruim): 400, não erro do app
             return self.enviar(400, {"erro": str(e)})
         except Exception as e:  # noqa: BLE001
@@ -6475,6 +6589,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.enviar(304, b"", tipo, extra)
         return self.enviar(200, corpo, tipo, {"Cache-Control": cache, "ETag": etag})
 
+    def sem_dados(self, p, e):
+        """Os dados não abriram (ErroDados). Para os outros apps, 503: o CronologIA fica com as contas que já tinha."""
+        if p.startswith("/api/integracao/"):
+            return self.enviar(503, {"erro": NAO_ABRIU_FORA})
+        return self.enviar(400, {"erro": str(e), "codigo": e.codigo})
+
     # ---- PUT/POST
     def do_PUT(self):
         if not self.permitido():
@@ -6486,6 +6606,8 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/indices":
                 return self.put_indices(self.corpo_json())
             return self.enviar(404, {"erro": "não encontrado"})
+        except ErroDados as e:
+            return self.sem_dados(p, e)
         except ValueError as e:
             return self.enviar(400, {"erro": str(e)})
         except Exception as e:  # noqa: BLE001
@@ -6498,7 +6620,10 @@ class Handler(BaseHTTPRequestHandler):
         p = self.caminho()
         try:
             if p == "/api/indices/atualizar":
-                return self.enviar(200, atualizar_indices())
+                return self.enviar(200, com_aviso(atualizar_indices()))
+            if p == "/api/dados/entendi":  # 1.192.0: o cartão da versão que voltou sai para a casa toda
+                esquecer_volta()
+                return self.enviar(200, {"ok": True, "dados": dados_aviso()})
             if p == "/api/backup":
                 return self.post_backup()
             if p == "/api/fotos":
@@ -6575,10 +6700,10 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/chat/limpar":
                 return self.enviar(200, {"mensagens": CHAT.limpar()})
             if p == "/api/backups/restaurar":
-                return self.enviar(200, restaurar_backup(self.corpo_json().get("nome", "")))
+                return self.enviar(200, com_aviso(restaurar_backup(self.corpo_json().get("nome", ""))))
             if p == "/api/importar":
                 d = importar(self.corpo(GRANDE_IMPORTAR), self.headers.get("X-Nome-Arquivo"))
-                return self.enviar(200, d)
+                return self.enviar(200, com_aviso(d))
             if p == "/api/versoes/restaurar":
                 return self.restaurar(self.corpo_json().get("nome", ""))
             if p in ("/api/integracao/pagar", "/api/integracao/desfazer", "/api/integracao/nova"):
@@ -6590,6 +6715,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.enviar(404, {"erro": "não encontrado"})
         except LookupError as e:
             return self.enviar(404, {"erro": str(e)})
+        except ErroDados as e:
+            return self.sem_dados(p, e)
         except (ValueError, zipfile.BadZipFile) as e:  # com o código, quando há (senha_pdf: a tela pede a senha do PDF)
             return self.enviar(400, {"erro": str(e), **({"codigo": e.codigo} if getattr(e, "codigo", None) else {})})
         except Exception as e:  # noqa: BLE001
@@ -6598,7 +6725,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def post_integracao(self, acao, corpo):
         with TRAVA:
-            d = ler()
+            d = ler_certo()
             if acao == "nova":
                 novo = integracao.nova(d, corpo)
             else:
@@ -6621,8 +6748,8 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, OverflowError):
                 raise ValueError("rev inválida.") from None
             if rev != atual["rev"]:
-                return self.enviar(409, atual)
-            antes = publicado(atual)
+                return self.enviar(409, com_aviso(atual))
+            antes = publicado_antes(atual)
             for k in CAMPOS_USUARIO:
                 if k in corpo:
                     atual[k] = corpo[k]
@@ -6643,7 +6770,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 salvar(d)
         publicar_se_mudou(antes, d)
-        return self.enviar(200, d)
+        return self.enviar(200, com_aviso(d))
 
     def put_indices(self, corpo):
         with TRAVA:
@@ -6667,7 +6794,7 @@ class Handler(BaseHTTPRequestHandler):
                 ind["atualizado_em"] = agora_iso()
                 ind["erro"] = None
             salvar(d, versao=False)
-        return self.enviar(200, d)
+        return self.enviar(200, com_aviso(d))
 
     def post_backup(self):
         return self.enviar(200, fazer_backup())
@@ -6682,13 +6809,14 @@ class Handler(BaseHTTPRequestHandler):
             antiga = normalizar(json.load(f))
         with TRAVA:
             atual = ler()
-            antes = publicado(atual)
+            antes = publicado_antes(atual)
             guardar_versao("antes-de-restaurar", forcar=True)
             antiga["rev"] = atual["rev"] + 1
-            antiga["indices"] = atual["indices"]
+            if antes is not None:  # os dados não abriram: ficam os índices da versão
+                antiga["indices"] = atual["indices"]
             salvar(antiga, versao=False, por_cima=True)
         publicar_se_mudou(antes, antiga)
-        return self.enviar(200, antiga)
+        return self.enviar(200, com_aviso(antiga))
 
 
 def listar_versoes():
@@ -7187,7 +7315,7 @@ def rotina():
     """Atualiza índices (a cada 12 h), grava o ponto do dia e republica os sensores a cada 15 min."""
     while True:
         try:
-            d = ler()
+            d = ler_certo()  # 1.192.0: com os dados que não abriram, nada (o limpar_fotos apagaria as fotos da casa)
             ind = d["indices"]
             precisa = ind.get("auto", True) and (
                 not ind.get("atualizado_em")
@@ -7219,6 +7347,8 @@ def rotina():
             publicar_uso_sensor()  # zera na virada do dia e volta depois que o Home Assistant reinicia
             uso_registrar(d)  # 1.166.0: o uso do limite dos cartões no mês
             brasilapi_atualizar()  # 1.165.0: os feriados e os bancos
+        except ErroDados:
+            pass  # já está no registro
         except Exception as e:  # noqa: BLE001
             log("Rotina:", e)
         time.sleep(15 * 60)

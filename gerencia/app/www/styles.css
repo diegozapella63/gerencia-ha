@@ -983,21 +983,21 @@ details summary { list-style-position: inside; }
   .mais-painel .card > .btn:not(.peq), .mais-painel .sub-box > .btn:not(.peq), .mais-painel .opts .btn, .mais-painel .dica-btns .btn { width: 250px; flex: none; }
 }
 /* 1.107.0: Criar backup e Ver backups lado a lado, do mesmo tamanho (a linha toda no celular; 250 px cada no computador) */
-.mais-painel .btns-2.bk-acoes .btn { min-height: var(--altura); font-size: 15px; border-radius: var(--r-ctl, 12px); justify-content: center; white-space: nowrap; padding: 8px 10px; }
+.mais-painel .btns-2.bk-acoes .btn, .dados-aviso .btns-2 .btn { min-height: var(--altura); font-size: 15px; border-radius: var(--r-ctl, 12px); justify-content: center; white-space: nowrap; padding: 8px 10px; }
 /* 1.163.0 (o dono: "Botões devem ter ícone"): no celular estreito, o ícone fica e o nome que não cabe vai em duas linhas
    justas, dentro dos 50 px */
 @media (max-width: 359px) { .mais-painel .btns-2.bk-acoes .btn { white-space: normal; line-height: 1.12; padding-top: 3px; padding-bottom: 3px; text-wrap: balance; } }
-@media (min-width: 600px) { .mais-painel .btns-2.bk-acoes { grid-template-columns: repeat(2, 250px); } }
+@media (min-width: 600px) { .mais-painel .btns-2.bk-acoes, .dados-aviso .btns-2 { grid-template-columns: repeat(2, 250px); } }
 /* 1.111.0 (o PADROES.md; o dono: "em nova linha mas à direita, gostei, faz assim"; "segue o padrão do adicionar na memória"):
    no computador, os botões numa linha embaixo do texto, à direita, com 280 px */
 @media (min-width: 1000px) {
-  .mais-painel .card > .btn:not(.peq), .mais-painel .sub-box > .btn:not(.peq) { display: flex; width: 280px; margin-left: auto; }
+  .mais-painel .card > .btn:not(.peq), .mais-painel .sub-box > .btn:not(.peq), .dados-aviso > .btn { display: flex; width: 280px; margin-left: auto; }
   /* 1.127.1 (o dono, com o print das Faturas por e-mail: "testar no meu celular o botão não deveria ser a largura como é nos outros apps?"): o Testar no meu celular na largura do quadro, como nos outros apps */
   .mais-painel .sub-box > .btn.op-testar { width: 100%; margin-left: 0; }
   .mais-painel .opts .btn { width: 280px; }
   .mais-painel .dica-btns { justify-content: flex-end; }
   .mais-painel .dica-btns .btn { width: 280px; }
-  .mais-painel .btns-2.bk-acoes { grid-template-columns: repeat(2, 280px); justify-content: end; }
+  .mais-painel .btns-2.bk-acoes, .dados-aviso .btns-2 { grid-template-columns: repeat(2, 280px); justify-content: end; }
 }
 /* 1.71.0: as sub-opções (o Horário e o A cada do Conferir sozinho, o Quem recebe e o Testar do Avisar no celular) num
    quadro recuado logo abaixo da chave, para ver de qual opção são (o mesmo do Apps detectados do InventarIA) */

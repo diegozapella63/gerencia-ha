@@ -1257,5 +1257,34 @@ class TestRotina(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(S.SHARE_DIR, "integracao.json")), "a conexão com outros apps publicada")
 
 
+class TestRotinaComOsDadosEstragados(unittest.TestCase):
+    def test_1_192_as_fotos_nao_somem(self):
+        """1.192.0: com os dados que não abriram, a casa parece vazia, e a limpeza das fotos que ninguém usa apagaria todas."""
+        for f in os.listdir(S.VERSOES) if os.path.isdir(S.VERSOES) else []:
+            os.remove(os.path.join(S.VERSOES, f))
+        self.addCleanup(lambda: S.salvar(dados(), versao=False, por_cima=True))
+        os.makedirs(S.FOTOS, exist_ok=True)
+        foto = os.path.join(S.FOTOS, "20260101-101010-abcdef.jpg")
+        with open(foto, "wb") as f:
+            f.write(b"\xff\xd8" + b"0" * 300)
+        os.utime(foto, (time.time() - 90 * 86400,) * 2)
+        self.addCleanup(lambda: os.path.exists(foto) and os.remove(foto))
+        S.gravar_arquivo(S.ARQ, '{"investimentos": [{"fotos": ["20260101-101010-abcdef.jpg"')
+
+        class Para(Exception):
+            pass
+
+        def dormir(_):
+            raise Para()
+
+        Trocar(self, time=type("T", (), {"sleep": staticmethod(dormir), "time": staticmethod(time.time)}))
+        for laco in (S.rotina, S.rotina_oport):
+            with self.assertRaises(Para):
+                laco()
+        self.assertTrue(os.path.exists(foto))
+        self.assertEqual(S.dados_aviso(), {"nao_abriu": True})
+
+
+
 if __name__ == "__main__":
     unittest.main()

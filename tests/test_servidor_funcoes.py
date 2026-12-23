@@ -94,7 +94,13 @@ class TestDados(unittest.TestCase):
         vs = S.listar_versoes()
         self.assertTrue(vs and all("nome" in v for v in vs))
 
+    def sem_versoes(self):
+        """Nenhuma versão anterior: o gerencia.json que não abre não tem para onde voltar."""
+        for f in os.listdir(S.VERSOES) if os.path.isdir(S.VERSOES) else []:
+            os.remove(os.path.join(S.VERSOES, f))
+
     def test_ler_arquivo_ruim(self):
+        self.sem_versoes()
         S.gravar_arquivo(S.ARQ, "{quebrado")
         self.assertEqual(S.ler(), S.vazio())
         os.remove(S.ARQ)
@@ -103,9 +109,10 @@ class TestDados(unittest.TestCase):
 
     def test_arquivo_que_nao_abre_nao_e_apagado(self):
         """Um erro de leitura (o arquivo cortado, o cartão) dava a casa vazia, e quem gravava depois (a tela, os índices do
-        Banco Central, sem versão) apagava tudo. Agora ninguém grava por cima: uma cópia fica ao lado e o Importar e o
-        Restaurar, que trazem os dados de outro lugar, continuam valendo."""
+        Banco Central, sem versão) apagava tudo. Agora, sem uma versão que abra (1.192.0: com ela, o app volta sozinho), ninguém
+        grava por cima: uma cópia fica ao lado e o Importar e o Restaurar, que trazem os dados de outro lugar, continuam valendo."""
         self.addCleanup(casa_que_ja_usava, S.DATA_DIR)
+        self.sem_versoes()
         ruins = lambda: sorted(f for f in os.listdir(S.DATA_DIR) if f.startswith("gerencia.json.ruim-"))  # noqa: E731
         for f in ruins():
             os.remove(os.path.join(S.DATA_DIR, f))

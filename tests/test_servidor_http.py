@@ -5,6 +5,8 @@ import io
 import json
 import os
 import re
+import shutil
+import time
 import unittest
 import zipfile
 
@@ -238,6 +240,7 @@ class TestHTTP(unittest.TestCase):
         self.estado(categorias=[{"id": "c1", "nome": "Antes", "tipo": "despesa"}])
         pasta = self.s.dirs["data"]
         arq = os.path.join(pasta, "gerencia.json")
+        shutil.rmtree(os.path.join(pasta, "versoes"))  # 1.192.0: com uma versão que abre, o app voltaria a ela sozinho
         with open(arq, "w", encoding="utf-8") as f:
             f.write('{"lancamentos": [')
         d = self.s.get("/api/state")[2]
@@ -535,6 +538,126 @@ class TestConexaoComOCronologIA(unittest.TestCase):
             d["ajustes"]["integracao"] = True
             self.s.put("/api/state", d)
         self.assertTrue(os.path.exists(os.path.join(self.s.dirs["share"], "integracao.json")), "religou: volta o arquivo")
+
+
+class TestDadosEstragados1192(unittest.TestCase):
+    """1.192.0 (a revisão final, FA-X24): o gerencia.json que existe e não abre. O app volta sozinho à versão anterior mais nova que
+    abre e conta; sem nenhuma, nada é gravado por cima, e os outros apps recebem o erro em vez de uma casa vazia."""
+
+    def setUp(self):
+        self.s = Servidor()
+        self.addCleanup(self.s.parar)
+        self.pasta = self.s.dirs["data"]
+        self.arq = os.path.join(self.pasta, "gerencia.json")
+
+    def gravar(self, **mudar):
+        d = dict(self.s.get("/api/state")[2], **mudar)
+        st, _, novo = self.s.put("/api/state", d)
+        self.assertEqual(st, 200, novo)
+        return novo
+
+    def versao(self, nome, conteudo):
+        os.makedirs(os.path.join(self.pasta, "versoes"), exist_ok=True)
+        with open(os.path.join(self.pasta, "versoes", nome), "w", encoding="utf-8") as f:
+            f.write(conteudo if isinstance(conteudo, str) else json.dumps(conteudo))
+
+    def estragar(self, conteudo='{"rev": 7, "lancamentos": ['):
+        with open(self.arq, "w", encoding="utf-8") as f:
+            f.write(conteudo)
+
+    def ruins(self):
+        return sorted(f for f in os.listdir(self.pasta) if f.startswith("gerencia.json.ruim-"))
+
+    def casa(self, nome):
+        return {"rev": 3, "investimentos": [], "lancamentos": [{"id": "l1", "tipo": "despesa", "descricao": nome, "valor": 45.9,
+                                                                "data": "2026-12-20", "categoria": "c-mercado", "pago": True}]}
+
+    def test_volta_sozinho_a_versao_mais_nova_que_abre(self):
+        self.gravar(categorias=[{"id": "c1", "nome": "Uma", "tipo": "despesa"}])
+        shutil.rmtree(os.path.join(self.pasta, "versoes"), ignore_errors=True)
+        self.versao("gerencia-20261220-080000-auto.json", self.casa("De domingo"))
+        self.versao("gerencia-20261222-221000-auto.json", self.casa("De ontem"))
+        self.versao("gerencia-20261223-090000-antes-de-importar.json", '{"rev": 9, "lanc')  # a mais nova também não abre
+        self.versao("gerencia-20261223-091000-auto.json", '{"rev": 9}')  # abre, mas não é a casa
+        for conteudo in ('{"rev": 7, "lancamentos": [', "", "\x00" * 40, "[1, 2]"):
+            with self.subTest(conteudo=conteudo[:20]):
+                antes = len(self.ruins())
+                self.estragar(conteudo)
+                d = self.s.get("/api/state")[2]
+                self.assertEqual([l["descricao"] for l in d["lancamentos"]], ["De ontem"])
+                self.assertEqual(d["dados"], {"voltou": "2026-12-22T22:10:00"})
+                self.assertGreater(d["rev"], time.time() - 60, "maior que a de qualquer página aberta")
+                with open(self.arq, encoding="utf-8") as f:
+                    self.assertEqual(json.load(f)["lancamentos"][0]["descricao"], "De ontem", "já gravada como os dados de agora")
+                self.assertEqual(len(self.ruins()), antes + 1)
+                with open(os.path.join(self.pasta, self.ruins()[-1]), encoding="utf-8") as f:
+                    self.assertIn(f.read(), ('{"rev": 7, "lancamentos": [', "", "\x00" * 40, "[1, 2]"), "o que não abria fica ao lado")
+                time.sleep(1.05)  # a cópia leva o segundo no nome
+        self.assertEqual(self.s.get("/api/rev")[2]["dados"], {"voltou": "2026-12-22T22:10:00"})
+        # gravar de novo funciona, e o aviso fica até alguém tocar em Entendi
+        self.assertEqual(self.gravar(categorias=[{"id": "c2", "nome": "Outra", "tipo": "despesa"}])["dados"], {"voltou": "2026-12-22T22:10:00"})
+        self.assertEqual(self.s.post("/api/dados/entendi", {})[2], {"ok": True, "dados": {}})
+        self.assertEqual((self.s.get("/api/state")[2]["dados"], self.s.get("/api/rev")[2]["dados"]), ({}, {}))
+        self.assertEqual(len(self.ruins()), 4, "nada apaga as cópias")
+
+    def test_o_aviso_vale_depois_de_reiniciar_e_sai_quando_os_dados_sao_trocados(self):
+        shutil.rmtree(os.path.join(self.pasta, "versoes"), ignore_errors=True)
+        self.versao("gerencia-20261222-221000-auto.json", self.casa("De ontem"))
+        self.estragar()
+        self.s.get("/api/state")
+        self.assertTrue(os.path.exists(os.path.join(self.pasta, "voltou.json")), "num arquivo à parte")
+        st, _, d = self.s.post("/api/versoes/restaurar", {"nome": "gerencia-20261222-221000-auto.json"})
+        self.assertEqual((st, d["dados"]), (200, {}), "quem restaurou já escolheu")
+        self.assertFalse(os.path.exists(os.path.join(self.pasta, "voltou.json")))
+
+    def test_sem_versao_boa_nada_e_gravado_por_cima(self):
+        d = self.gravar(ajustes=dict(self.s.get("/api/state")[2]["ajustes"], correria=True, integracao=True),
+                        lancamentos=self.casa("Mercado")["lancamentos"])
+        share = self.s.dirs["share"]
+        with open(os.path.join(share, "correria.json"), encoding="utf-8") as f:
+            chave_correria = json.load(f)["chave"]
+        with open(os.path.join(share, "integracao.json"), encoding="utf-8") as f:
+            chave = json.load(f)["chave"]
+        shutil.rmtree(os.path.join(self.pasta, "versoes"), ignore_errors=True)
+        self.versao("gerencia-20261222-221000-auto.json", "{")
+        self.estragar()
+        vazio = self.s.get("/api/state")[2]
+        self.assertEqual((vazio["lancamentos"], vazio["dados"]), ([], {"nao_abriu": True}))
+        self.assertEqual(self.s.get("/api/rev")[2]["dados"], {"nao_abriu": True})
+        nao = "Não consegui abrir os dados guardados, e nada foi gravado. Restaure um backup ou importe um arquivo em Mais › Configurações › Dados."
+        st, _, r = self.s.put("/api/state", dict(vazio, categorias=[]))
+        self.assertEqual((st, r), (400, {"erro": nao, "codigo": "nao_abriu"}))
+        for rota in ("json", "csv", "lancamentos", "zip"):
+            self.assertEqual(self.s.get("/api/export/" + rota)[::2], (400, {"erro": nao, "codigo": "nao_abriu"}), rota)
+        self.assertEqual(self.s.post("/api/backup", {})[::2], (400, {"erro": nao, "codigo": "nao_abriu"}), "o backup guardaria a casa vazia")
+        self.assertEqual(self.s.post("/api/chat", {"texto": "Quanto gastei?"})[0], 400)
+        # os outros apps: o erro, e não «nenhuma conta»; os arquivos deles ficam
+        fora = "Os dados do GerencIA não abriram. No GerencIA, restaure um backup em Mais › Configurações › Dados."
+        cab = {"Authorization": "Bearer " + chave, "X-App": "CronologIA"}
+        self.assertEqual(self.s.get("/api/integracao/contas", cabecalhos=cab)[::2], (503, {"erro": fora}))
+        for acao in ("pagar", "desfazer", "nova"):
+            self.assertEqual(self.s.post("/api/integracao/" + acao, {"id": "l1"}, cabecalhos=cab)[::2], (503, {"erro": fora}), acao)
+        st, _, r = self.s.post("/api/integracao/ferramentas", {"nome": "resumo", "argumentos": {}}, cabecalhos={"Authorization": "Bearer " + chave_correria})
+        self.assertEqual((st, r["erro"]), (400, fora), "a IA de fora lê o porquê")
+        self.assertEqual(sorted(f for f in os.listdir(share) if f.endswith(".json")), ["correria.json", "integracao.json"])
+        with open(self.arq, encoding="utf-8") as f:
+            self.assertEqual(f.read(), '{"rev": 7, "lancamentos": [', "o arquivo fica como estava")
+        self.assertEqual(len(self.ruins()), 1, "uma cópia só, por mais que se leia")
+        # importar traz a casa de volta, e tudo funciona de novo
+        st, _, novo = self.s.pedir("POST", "/api/importar", json.dumps(d).encode(), {"X-Nome-Arquivo": "dados.json"})
+        self.assertEqual((st, novo["dados"], [l["descricao"] for l in novo["lancamentos"]]), (200, {}, ["Mercado"]))
+        self.assertEqual(self.s.get("/api/integracao/contas", cabecalhos=cab)[0], 200)
+        self.assertEqual(self.gravar(categorias=[{"id": "c9", "nome": "Depois", "tipo": "despesa"}])["dados"], {})
+
+    def test_o_estragado_nao_vira_versao(self):
+        """O Importar e o Restaurar guardam a versão de antes: a do arquivo que não abre tiraria uma boa das três que ficam."""
+        shutil.rmtree(os.path.join(self.pasta, "versoes"), ignore_errors=True)
+        self.estragar()
+        self.s.get("/api/state")
+        self.s.pedir("POST", "/api/importar", json.dumps(self.casa("Importada")).encode(), {"X-Nome-Arquivo": "dados.json"})
+        self.assertEqual(self.s.get("/api/versoes")[2], [])
+        self.assertEqual(os.listdir(os.path.join(self.pasta, "versoes")) if os.path.isdir(os.path.join(self.pasta, "versoes")) else [], [])
+
 
 
 if __name__ == "__main__":

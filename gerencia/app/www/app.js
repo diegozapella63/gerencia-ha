@@ -421,6 +421,7 @@ function normalizar(d) {
     indices: Object.assign({}, INDICES_PADRAO, d.indices || {}),
     ajustes: Object.assign({}, AJUSTES_PADRAO, d.ajustes || {}),
     historico: Array.isArray(d.historico) ? d.historico : [],
+    dados: d.dados || {},  // 1.192.0: o arquivo dos dados que não abriu ({voltou} ou {nao_abriu}, do servidor)
   };
 }
 
@@ -598,6 +599,37 @@ function gerarExemplo() {
 }
 
 /* ------------------------------------------------------------------ API */
+/* 1.192.0 (a revisão final, FA-C01): todo pedido ao servidor sai daqui. Sem rede, o fetch dá um erro do navegador, em inglês
+   («Failed to fetch»), e com o app parado ou reiniciando o Home Assistant responde 502: a pessoa lê o que houve e o que fazer.
+   semRede: a tela que não carregou diz só o começo (curto), com o Tentar de novo, e carrega sozinha na volta (o quandoVoltar) */
+const FORA_DO_AR = { rede: ['Sem conexão com o Home Assistant.', 'Tente de novo.'], app: ['O GerencIA não respondeu.', 'Espere um pouco e tente de novo.'] };
+const foraDoAr = k => Object.assign(new Error(FORA_DO_AR[k].join(' ')), { semRede: true, curto: FORA_DO_AR[k][0] });
+async function pedir(url, op) {
+  let r;
+  try { r = await fetch(url, op); } catch (e) { throw e && e.name === 'AbortError' ? e : foraDoAr('rede'); }
+  if ([502, 503, 504].includes(r.status) && !/json/.test(r.headers.get('Content-Type') || '')) throw foraDoAr('app');
+  return r;
+}
+// o que não deu certo (antes) e o porquê; sem conexão ou com os dados que não abriram, a frase do porquê já diz tudo
+const naoDeu = (antes, e) => e && (e.semRede || e.codigo === 'nao_abriu') ? e.message : antes + ' ' + ((e && e.message) || '');
+// o que falhou sem conexão se refaz sozinho: a cada 5 segundos, com a tela à vista, e quando o aparelho diz que a rede voltou
+const SEM_REDE = { fazer: new Map(), t: null };
+function quandoVoltar(nome, fazer) {
+  SEM_REDE.fazer.set(nome, fazer);
+  if (!SEM_REDE.t) SEM_REDE.t = setInterval(conferirVolta, 5000);
+}
+function conferirVolta() {
+  if (document.hidden || !SEM_REDE.fazer.size) return;
+  pedir('api/rev', { cache: 'no-store' }).then(r => {
+    if (!r.ok) return;
+    const fazer = [...SEM_REDE.fazer.values()];
+    SEM_REDE.fazer.clear(); clearInterval(SEM_REDE.t); SEM_REDE.t = null;
+    fazer.forEach(f => f());
+  }).catch(() => {});
+}
+window.addEventListener('online', conferirVolta);
+document.addEventListener('visibilitychange', conferirVolta);
+const falhaHtml = (texto, acao) => `<div class="vazio">${esc(texto)}<br><br><button type="button" class="btn out" ${acao}>${ic('refresh')}Tentar de novo</button></div>`;
 async function jsonOk(r) {
   if (r.ok) return r.json();
   let msg = `Erro ${r.status}`, codigo = '';
@@ -605,67 +637,68 @@ async function jsonOk(r) {
   throw Object.assign(new Error(msg), { codigo });
 }
 const apiServidor = {
-  state: () => fetch('api/state', { cache: 'no-store' }).then(jsonOk),
-  previsao: () => fetch('api/previsao', { cache: 'no-store', priority: 'low' }).then(jsonOk),
-  cambio: () => fetch('api/cambio', { cache: 'no-store', priority: 'low' }).then(jsonOk),
-  bancosLista: () => fetch('api/bancos/lista', { priority: 'low' }).then(jsonOk),
-  energia: () => fetch('api/energia', { cache: 'no-store', priority: 'low' }).then(jsonOk),
-  energiaMudar: c => fetch('api/energia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) }).then(jsonOk),
-  cotacoes: () => fetch('api/cotacoes', { cache: 'no-store', priority: 'low' }).then(jsonOk),
-  cotacoesMudar: c => fetch('api/cotacoes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) }).then(jsonOk),
+  state: () => pedir('api/state', { cache: 'no-store' }).then(jsonOk),
+  previsao: () => pedir('api/previsao', { cache: 'no-store', priority: 'low' }).then(jsonOk),
+  cambio: () => pedir('api/cambio', { cache: 'no-store', priority: 'low' }).then(jsonOk),
+  bancosLista: () => pedir('api/bancos/lista', { priority: 'low' }).then(jsonOk),
+  energia: () => pedir('api/energia', { cache: 'no-store', priority: 'low' }).then(jsonOk),
+  energiaMudar: c => pedir('api/energia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) }).then(jsonOk),
+  cotacoes: () => pedir('api/cotacoes', { cache: 'no-store', priority: 'low' }).then(jsonOk),
+  cotacoesMudar: c => pedir('api/cotacoes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) }).then(jsonOk),
   async save(corpo) {
-    const r = await fetch('api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+    const r = await pedir('api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
     if (r.status === 409) { const e = new Error('conflito'); e.conflito = true; e.d = await r.json(); throw e; }
     return jsonOk(r);
   },
-  indices: v => fetch('api/indices', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) }).then(jsonOk),
-  atualizarIndices: () => fetch('api/indices/atualizar', { method: 'POST' }).then(jsonOk),
-  backup: () => fetch('api/backup', { method: 'POST' }).then(jsonOk),
-  importar: f => fetch('api/importar', { method: 'POST', headers: { 'X-Nome-Arquivo': encodeURIComponent(f.name) }, body: f }).then(jsonOk),
-  versoes: () => fetch('api/versoes', { cache: 'no-store' }).then(jsonOk),
-  restaurar: nome => fetch('api/versoes/restaurar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome }) }).then(jsonOk),
-  foto: jpg => fetch('api/fotos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jpg }) }).then(jsonOk),
-  iaStatus: () => fetch('api/ia/status', { cache: 'no-store' }).then(jsonOk),
-  iaLer: corpo => fetch('api/ia/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk).finally(() => { S.usoEm = 0; }),
-  beneficiosExplicar: corpo => fetch('api/beneficios/explicar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk).finally(() => { S.usoEm = 0; }),
-  beneficiosLer: corpo => fetch('api/beneficios/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk).finally(() => { S.usoEm = 0; }),
+  indices: v => pedir('api/indices', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) }).then(jsonOk),
+  atualizarIndices: () => pedir('api/indices/atualizar', { method: 'POST' }).then(jsonOk),
+  backup: () => pedir('api/backup', { method: 'POST' }).then(jsonOk),
+  importar: f => pedir('api/importar', { method: 'POST', headers: { 'X-Nome-Arquivo': encodeURIComponent(f.name) }, body: f }).then(jsonOk),
+  versoes: () => pedir('api/versoes', { cache: 'no-store' }).then(jsonOk),
+  restaurar: nome => pedir('api/versoes/restaurar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome }) }).then(jsonOk),
+  foto: jpg => pedir('api/fotos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jpg }) }).then(jsonOk),
+  iaStatus: () => pedir('api/ia/status', { cache: 'no-store' }).then(jsonOk),
+  iaLer: corpo => pedir('api/ia/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk).finally(() => { S.usoEm = 0; }),
+  beneficiosExplicar: corpo => pedir('api/beneficios/explicar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk).finally(() => { S.usoEm = 0; }),
+  beneficiosLer: corpo => pedir('api/beneficios/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk).finally(() => { S.usoEm = 0; }),
   // 1.161.0: o Procurar de todos (Benefícios de Cartões e Benefícios Gerais) e o que ele achou para conferir
-  beneficiosLote: () => fetch('api/beneficios/lote', { cache: 'no-store' }).then(jsonOk),
-  beneficiosLoteComecar: corpo => fetch('api/beneficios/lote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk),
-  beneficiosLoteParar: () => fetch('api/beneficios/lote/parar', { method: 'POST' }).then(jsonOk),
-  beneficiosAchadoTirar: origem => fetch('api/beneficios/achados/tirar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ origem }) }).then(jsonOk),
-  milhasLer: corpo => fetch('api/milhas/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk).finally(() => { S.usoEm = 0; }),
-  dicas: () => fetch('api/dicas', { cache: 'no-store' }).then(jsonOk),
-  bens: () => fetch('api/bens', { cache: 'no-store' }).then(jsonOk),
-  usoCartoes: () => fetch('api/graficos/uso', { cache: 'no-store' }).then(jsonOk),  // 1.166.0
-  bensAtualizar: () => fetch('api/bens/atualizar', { method: 'POST' }).then(jsonOk),
-  iaUso: () => fetch('api/ia/uso', { cache: 'no-store' }).then(jsonOk),
-  vozStatus: () => fetch('api/voz/status', { cache: 'no-store' }).then(jsonOk),
-  memoria: () => fetch('api/memoria-ia', { cache: 'no-store' }).then(jsonOk),
-  memoriaMudar: c => fetch('api/memoria-ia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) }).then(jsonOk),
-  vozTexto: pcm => fetch('api/voz', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm }).then(jsonOk),
-  backups: () => fetch('api/backups', { cache: 'no-store' }).then(jsonOk),
-  restaurarBackup: nome => fetch('api/backups/restaurar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome }) }).then(jsonOk),
-  dicasConferir: () => fetch('api/dicas/conferir', { method: 'POST' }).then(jsonOk),
-  oportunidades: () => fetch('api/oportunidades', { cache: 'no-store' }).then(jsonOk),
-  oportConferir: forcar => fetch('api/oportunidades/conferir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ forcar: forcar !== false }) }).then(jsonOk),
-  oportTestar: () => fetch('api/oportunidades/testar', { method: 'POST' }).then(jsonOk),
-  promocoes: () => fetch('api/promocoes', { cache: 'no-store' }).then(jsonOk),
-  promosConferir: () => fetch('api/promocoes/conferir', { method: 'POST' }).then(jsonOk),
-  avisoPessoas: () => fetch('api/avisos/pessoas', { cache: 'no-store' }).then(jsonOk),
-  senhas: () => fetch('api/senhas', { cache: 'no-store' }).then(jsonOk),
-  senhaNova: (nome, senha) => fetch('api/senhas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome, senha }) }).then(jsonOk),
-  senhaApagar: id => fetch('api/senhas/apagar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).then(jsonOk),
-  avisoTestar: (tipo = '') => fetch('api/avisos/testar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(tipo ? { tipo } : {}) }).then(jsonOk),
-  emails: forcar => fetch('api/emails' + (forcar ? '?forcar=1' : ''), { cache: 'no-store' }).then(jsonOk),
-  emailPdf: id => fetch('api/emails/pdf?id=' + encodeURIComponent(id), { cache: 'no-store' }).then(jsonOk),
-  emailAcao: (acao, id) => fetch('api/emails/' + acao, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).then(jsonOk),
-  emailResto: (id, resto) => fetch('api/emails/resto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ id }, resto)) }).then(jsonOk),
-  emailProcurar: () => fetch('api/emails/procurar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(jsonOk),
-  chat: () => fetch('api/chat', { cache: 'no-store' }).then(jsonOk),
-  chatEnviar: corpo => fetch('api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk).finally(() => { S.usoEm = 0; }),
-  chatAcao: (id, grupo, estado) => fetch('api/chat/acao', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, grupo, estado }) }).then(jsonOk),
-  chatLimpar: () => fetch('api/chat/limpar', { method: 'POST' }).then(jsonOk),
+  beneficiosLote: () => pedir('api/beneficios/lote', { cache: 'no-store' }).then(jsonOk),
+  beneficiosLoteComecar: corpo => pedir('api/beneficios/lote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk),
+  beneficiosLoteParar: () => pedir('api/beneficios/lote/parar', { method: 'POST' }).then(jsonOk),
+  beneficiosAchadoTirar: origem => pedir('api/beneficios/achados/tirar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ origem }) }).then(jsonOk),
+  milhasLer: corpo => pedir('api/milhas/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk).finally(() => { S.usoEm = 0; }),
+  dicas: () => pedir('api/dicas', { cache: 'no-store' }).then(jsonOk),
+  bens: () => pedir('api/bens', { cache: 'no-store' }).then(jsonOk),
+  usoCartoes: () => pedir('api/graficos/uso', { cache: 'no-store' }).then(jsonOk),  // 1.166.0
+  bensAtualizar: () => pedir('api/bens/atualizar', { method: 'POST' }).then(jsonOk),
+  iaUso: () => pedir('api/ia/uso', { cache: 'no-store' }).then(jsonOk),
+  vozStatus: () => pedir('api/voz/status', { cache: 'no-store' }).then(jsonOk),
+  memoria: () => pedir('api/memoria-ia', { cache: 'no-store' }).then(jsonOk),
+  memoriaMudar: c => pedir('api/memoria-ia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) }).then(jsonOk),
+  vozTexto: pcm => pedir('api/voz', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm }).then(jsonOk),
+  backups: () => pedir('api/backups', { cache: 'no-store' }).then(jsonOk),
+  restaurarBackup: nome => pedir('api/backups/restaurar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome }) }).then(jsonOk),
+  dicasConferir: () => pedir('api/dicas/conferir', { method: 'POST' }).then(jsonOk),
+  oportunidades: () => pedir('api/oportunidades', { cache: 'no-store' }).then(jsonOk),
+  oportConferir: forcar => pedir('api/oportunidades/conferir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ forcar: forcar !== false }) }).then(jsonOk),
+  oportTestar: () => pedir('api/oportunidades/testar', { method: 'POST' }).then(jsonOk),
+  promocoes: () => pedir('api/promocoes', { cache: 'no-store' }).then(jsonOk),
+  promosConferir: () => pedir('api/promocoes/conferir', { method: 'POST' }).then(jsonOk),
+  avisoPessoas: () => pedir('api/avisos/pessoas', { cache: 'no-store' }).then(jsonOk),
+  senhas: () => pedir('api/senhas', { cache: 'no-store' }).then(jsonOk),
+  senhaNova: (nome, senha) => pedir('api/senhas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome, senha }) }).then(jsonOk),
+  senhaApagar: id => pedir('api/senhas/apagar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).then(jsonOk),
+  avisoTestar: (tipo = '') => pedir('api/avisos/testar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(tipo ? { tipo } : {}) }).then(jsonOk),
+  emails: forcar => pedir('api/emails' + (forcar ? '?forcar=1' : ''), { cache: 'no-store' }).then(jsonOk),
+  emailPdf: id => pedir('api/emails/pdf?id=' + encodeURIComponent(id), { cache: 'no-store' }).then(jsonOk),
+  emailAcao: (acao, id) => pedir('api/emails/' + acao, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).then(jsonOk),
+  emailResto: (id, resto) => pedir('api/emails/resto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ id }, resto)) }).then(jsonOk),
+  emailProcurar: () => pedir('api/emails/procurar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(jsonOk),
+  chat: () => pedir('api/chat', { cache: 'no-store' }).then(jsonOk),
+  chatEnviar: corpo => pedir('api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk).finally(() => { S.usoEm = 0; }),
+  chatAcao: (id, grupo, estado) => pedir('api/chat/acao', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, grupo, estado }) }).then(jsonOk),
+  chatLimpar: () => pedir('api/chat/limpar', { method: 'POST' }).then(jsonOk),
+  dadosEntendi: () => pedir('api/dados/entendi', { method: 'POST' }).then(jsonOk),
 };
 function apiDemo() {
   let d = null;
@@ -981,7 +1014,7 @@ function persistir(mut, ok, desfazer) {
       return true;
     } catch (e) {
       if (e.conflito) { S.d = normalizar(e.d); render(); toast('Os dados mudaram em outro aparelho. Confira e tente de novo.'); }
-      else toast('Não consegui salvar. ' + (e.message || ''));
+      else toast(naoDeu('Não consegui salvar.', e));
       return false;
     }
   });
@@ -1125,22 +1158,34 @@ const abasRelatorio = () => abasHtml(REL_ABAS, relAba(), 'rel-aba', 'Relatórios
 // R: a escolha e a parte de um relatório; aba: a do Relatório; url: a página do servidor; mudou: as escolhas novas pedem a tela de novo
 function pintarParteRel(R, aba, url, query, mudou) {
   const el = document.getElementById('rel-corpo'), aqui = maisTela() === 'relatorio' && relAba() === aba;
-  if (!aqui || !el) { if (!aqui) R.chave = null; return; }
+  if (!aqui || !el) { if (!aqui) { R.chave = null; R.falhou = ''; } return; }
   const raiz = el.shadowRoot || el.attachShadow({ mode: 'open' });
   if (DEMO) { raiz.innerHTML = REL_AVISO('Na prévia, o relatório não abre.'); return; }
   const chave = query(true);
   if (R.chave !== chave) {
-    R.chave = chave;
+    R.chave = chave; R.falhou = '';
     if (!R.html) R.html = REL_AVISO('Abrindo o relatório…');
-    fetch(url + '?' + chave).then(r => (r.ok ? r.text() : Promise.reject(new Error(r.status)))).then(t => {
+    pedir(url + '?' + chave).then(r => (r.ok ? r.text() : Promise.reject(new Error(r.status)))).then(t => {
       if (R.chave !== chave) return;
       const antes = R.escolhas;
       R.html = t;
       R.escolhas = dadosDaParte(t);
       if (R.escolhas && mudou(antes, R.escolhas)) render(); else pintarParteRel(R, aba, url, query, mudou);
-    }).catch(() => { if (R.chave !== chave) return; R.chave = null; R.html = REL_AVISO('Não deu para abrir o relatório. Tente de novo.'); pintarParteRel(R, aba, url, query, mudou); });
+    }).catch(e => {
+      if (R.chave !== chave) return;
+      R.html = ''; R.falhou = e.semRede ? e.curto : 'Não consegui abrir o relatório.';
+      if (e.semRede) quandoVoltar('relatorio', relDeNovo);
+      pintarParteRel(R, aba, url, query, mudou);
+    });
   }
+  // 1.192.0 (FA-X08): o que não abriu tem onde tocar; fora do shadow, na página, para o botão ser o de sempre
+  if (R.falhou) { raiz.innerHTML = '<slot></slot>'; el.innerHTML = falhaHtml(R.falhou, 'data-a="rel-de-novo"'); return; }
+  if (el.firstChild) el.innerHTML = '';
   if (raiz.innerHTML !== R.html) raiz.innerHTML = R.html;
+}
+function relDeNovo() {
+  for (const R of [REL, REL_OB, REL_GR]) if (R.falhou) { R.chave = null; R.falhou = ''; }
+  pintarRelatorio();
 }
 // o Baixar PDF pela página do Home Assistant (o app do Android só baixa o que ela pede); na prévia, o aviso
 function baixarPdfRelatorio(ev, a) {
@@ -1263,7 +1308,7 @@ function telaInicio() {
   const h = hoje();
   const t = totais();
   const olho = `<button class="icbtn" data-a="olho" aria-label="${S.oculto ? 'Mostrar' : 'Esconder'} valores">${ic(S.oculto ? 'eyeOff' : 'eye')}</button>`;
-  let html = cabecalho('Agora', olho);
+  let html = cabecalho('Agora', olho) + cardDadosAviso();
   if (d.exemplo) html += avisoExemplo();
   // 1.177.0 (o dono: «colocar o botão procurar acima do resumo, igual fizemos nos outros apps, talvez até o abrir e fechar tudo
   // logo acima dele do procurar, bem igual dos apps»; «no agora do inventaria e gerencia, colocar ordem dos cards»): o alto fixo,
@@ -1542,8 +1587,21 @@ function avisoExemplo() {
     <div><button class="btn perigo peq" data-a="apagar-exemplo">${ic('trash', 'ic-s')}Apagar exemplo</button></div></div>`;
 }
 
+/* 1.192.0 (a revisão final, FA-X24): o arquivo dos dados estragou. O app voltou sozinho à última versão que abre (o cartão fica até
+   alguém da casa tocar em Entendi) ou, sem nenhuma, não grava nada por cima até restaurar, importar ou começar do zero. */
+const NAO_ABRIU = 'Não consegui abrir os dados guardados. Nada foi apagado. Restaure um backup ou importe um arquivo.';
+function cardDadosAviso() {
+  const a = S.d.dados, q = a.voltou ? new Date(a.voltou) : null;
+  if (!a.nao_abriu && (!q || isNaN(q))) return '';
+  return `<section class="card dados-aviso" id="dados-aviso"><div class="rot">${rotIc('alert', 'aviso')}<span class="rot-t">Os dados não abriram</span></div>
+    ${maisLead(a.nao_abriu ? NAO_ABRIU : `O arquivo dos dados estragou. Voltei à versão de ${fData(q)}, ${q.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. O que mudou depois dela se perdeu.`)}
+    ${a.nao_abriu ? `<button class="btn out" data-a="ver-backups">${ic('archive-restore')}Ver backups</button>`
+    : `<div class="btns-2"><button class="btn out" data-a="dados-entendi">${ic('check')}Entendi</button><button class="btn out" data-a="versoes">${ic('archive-restore')}Ver versões</button></div>`}</section>`;
+}
+
 function telaBoasVindas() {
-  return `${cabecalho('Agora')}
+  if (S.d.dados.nao_abriu) return cabecalho('Agora') + cardDadosAviso();
+  return `${cabecalho('Agora')}${cardDadosAviso()}
     ${placar({ cab: 'Bem-vindo', data: fData(hoje()), valor: 'GERENCIA', palavra: true, rotulo: 'GerencIA', texto: 'Seu dinheiro, seus investimentos e quanto eles vão render.' })}
     <div class="comeco"><h2>Vamos começar</h2>
     <p>Comece pelo que entra e sai todo mês e pelos seus investimentos.</p>
@@ -4903,7 +4961,7 @@ function abrirChat() {
   abrirFolha(montarChat, () => { pararDitado(); CH = null; });
   const s = CH;
   api.chat().then(r => { if (CH !== s) return; s.msgs = r.mensagens || []; pintarFolha(1e9); focarChat(); })
-    .catch(e => { if (CH !== s) return; s.msgs = []; s.erro = 'Não consegui abrir a conversa. ' + (e.message || ''); pintarFolha(); });
+    .catch(e => { if (CH !== s) return; s.msgs = []; s.erro = naoDeu('Não consegui abrir a conversa.', e); pintarFolha(); });
 }
 // no celular o teclado só abre quando a pessoa toca no campo (senão cobre a conversa)
 function focarChat() { requestAnimationFrame(() => { const t = $('#ch-txt'); if (t && !matchMedia('(pointer: coarse)').matches) t.focus(); }); }
@@ -5399,7 +5457,7 @@ async function iaLer() {
     if (!IAS) return;
     // PDF com senha: a folha pede a senha (e oferece guardar para as próximas faturas)
     if (e.codigo === 'senha_pdf') { s.pedeSenha = true; s.etapa = 'entrada'; s.erro = e.message; pintarFolha(); setTimeout(() => { const i = $('#ia-senha'); if (i) i.focus(); }, 60); return; }
-    s.etapa = 'entrada'; s.erro = 'Não consegui ler. ' + e.message; pintarFolha();
+    s.etapa = 'entrada'; s.erro = naoDeu('Não consegui ler.', e); pintarFolha();
   }
 }
 // o que a IA leu vai para a conferência (também a fatura que chegou por e-mail e já foi lida no servidor)
@@ -6108,7 +6166,7 @@ async function lerRecibo() {
     if (!(h.total_creditos > 0) && !(h.creditos || []).length) { toast('A IA não achou o valor bruto nesse arquivo.'); return; }
     aplicarRecibo(h);
     toast('Recibo lido. Confira antes de salvar.');
-  } catch (e) { toast('Não consegui ler o recibo. ' + e.message); }
+  } catch (e) { toast(naoDeu('Não consegui ler o recibo.', e)); }
   finally { if (LF) { LF.lendoRecibo = false; pintarFolha(); } }
 }
 function criarLigados(d, f, rid, rec) {
@@ -8873,10 +8931,14 @@ function cardUsoIAG(u) {
 /* --------- Dados */
 function maisDados() {
   // Exportar como no InventarIA, no ResolvIA e no CronologIA: uma linha por arquivo, o que ele tem e o botão
-  const exp = (fmt, icone, titulo, texto, rotulo) => `<li><div class="ot">${tituloLinha(icone, titulo)}<span>${texto}</span></div>${DEMO
-    ? `<button class="btn peq" data-a="demo-arq">${ic('download', 'ic-s')}${rotulo}</button>`
+  // 1.192.0: com os dados que não abriram, o Exportar e o Criar backup guardariam a casa vazia: desligados, com o porquê em cima
+  const ruim = S.d.dados.nao_abriu;
+  const exp = (fmt, icone, titulo, texto, rotulo) => `<li><div class="ot">${tituloLinha(icone, titulo)}<span>${texto}</span></div>${DEMO || ruim
+    ? `<button class="btn peq" data-a="demo-arq"${ruim ? ' disabled' : ''}>${ic('download', 'ic-s')}${rotulo}</button>`
     : `<a class="btn peq" href="api/export/${fmt}" download>${ic('download', 'ic-s')}${rotulo}</a>`}</li>`;
-  return `<section class="card" id="exportar">${maisCab('download', 'Exportar')}
+  return `${ruim ? `<section class="card" id="nao-abriu">${maisCab('alert', 'Os dados não abriram')}
+      ${maisLead(NAO_ABRIU)}${maisLead('Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma cópia vazia.')}</section>
+    ` : ''}<section class="card" id="exportar">${maisCab('download', 'Exportar')}
             <ul class="opts">
         ${exp('lancamentos', 'receipt', 'Lançamentos (CSV)', 'Um lançamento por linha, para Excel ou Google Planilhas.', 'Baixar CSV')}
         ${exp('csv', 'trend', 'Investimentos (CSV)', 'Um investimento por linha.', 'Baixar CSV')}
@@ -8885,7 +8947,7 @@ function maisDados() {
       </ul></section>
     <section class="card" id="backup">${maisCab('archive', 'Backup na pasta share')}
       ${maisLead('Cópia completa em <code>share/gerencia</code>. Os backups do Home Assistant também incluem o GerencIA.')}
-      <div class="btns-2 bk-acoes"><button class="btn pri" data-a="backup">${ic('archive')}Criar backup</button><button class="btn" data-a="ver-backups">${ic('archive-restore')}Ver backups</button></div></section>
+      <div class="btns-2 bk-acoes"><button class="btn pri" data-a="backup"${ruim ? ' disabled' : ''}>${ic('archive')}Criar backup</button><button class="btn" data-a="ver-backups">${ic('archive-restore')}Ver backups</button></div></section>
     <section class="card" id="importar">${maisCab('upload', 'Importar')}
       ${maisLead('Um .zip ou .json exportado pelo GerencIA. Antes, o app guarda uma cópia do que existe hoje.')}
       <button class="btn" data-a="importar">${ic('upload')}Escolher arquivo</button></section>
@@ -9706,12 +9768,18 @@ function abrirIndice(k) {
 }
 
 /* --------- backups (1.107.0, PADROES.md: "o restaurar backup deve estar dentro de um botão de backups, igual o ver versões") */
+// a lista para a janela, um pedido de cada vez; o que não veio (sem conexão) fica escrito nela, e não «Nenhum backup»
+function pedirBackups() {
+  if (S.backups != null || S.bkPedido) return;
+  S.bkPedido = true; S.bkErro = '';
+  api.backups().then(b => { S.backups = b; }, e => { S.bkErro = e.message; }).then(() => { S.bkPedido = false; if (FOLHA) pintarFolha(); });
+}
 function abrirBackups() {
   abrirFolha(() => {
     const bks = S.backups;
     return {
       titulo: 'Backups', icone: 'archive',
-      corpo: !DEMO && bks == null ? '<p style="color:var(--muted)">Carregando…</p>'
+      corpo: !DEMO && bks == null ? (S.bkErro ? `<p class="msg-erro">${esc(S.bkErro)}</p>` : '<p style="color:var(--muted)">Carregando…</p>')
         : !(bks || []).length ? '<p style="color:var(--muted)">Nenhum backup. Toque em Criar backup.</p>'
           : bks.slice(0, 10).map(b => {
             const dt = new Date(b.quando);
@@ -9720,10 +9788,7 @@ function abrirBackups() {
           }).join(''),
     };
   });
-  if (!DEMO && S.backups == null && !S.bkPedido) {
-    S.bkPedido = true;
-    api.backups().then(b => { S.backups = b; }).catch(() => { S.backups = []; }).finally(() => { S.bkPedido = false; if (FOLHA) pintarFolha(); });
-  }
+  if (!DEMO) pedirBackups();
 }
 
 /* --------- versões */
@@ -10084,10 +10149,7 @@ function render() {
     api.iaUso().then(u => { S.uso = u; }).catch(() => { if (!S.uso) S.uso = { today: null, days: [] }; })
       .finally(() => { S.usoPedido = false; S.usoEm = Date.now(); if (maisTela() === 'graficos' && cardUsoIAG(S.uso) !== antes) render(); });
   }
-  if (maisTela() === 'config' && (maisAba() === 'dados' || temBusca('config')) && S.backups == null && !S.bkPedido) {
-    S.bkPedido = true;
-    api.backups().then(b => { S.backups = b; }).catch(() => { S.backups = []; }).finally(() => { S.bkPedido = false; if (S.ui.tab === 'mais') render(); });
-  }
+  if (maisTela() === 'config' && (maisAba() === 'dados' || temBusca('config')) && !S.bkErro) pedirBackups();
   if (foco) { const el = $(`[data-ui="${foco}"]`); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) { /* ok */ } } }
   aplicarBuscas();  // 1.110.0
   focoInvest();  // 1.127.0
@@ -10231,7 +10293,7 @@ document.addEventListener('click', ev => {
     case 'uso-dia': S.usoSel = v; render(); break;
     case 'bk-restaurar':
       confirmar({ titulo: 'Restaurar backup?', texto: `Os dados de agora são trocados pelos do backup <b>${esc(v)}</b>. Antes, o app guarda uma cópia do que existe hoje em Versões anteriores.`, botao: 'Restaurar',
-        acao: () => api.restaurarBackup(v).then(d => { S.d = normalizar(d); if (FOLHA) fecharFolha(); render(); toast('Backup restaurado'); }).catch(e => toast('Não consegui restaurar. ' + e.message)) });
+        acao: () => api.restaurarBackup(v).then(d => { S.d = normalizar(d); if (FOLHA) fecharFolha(); render(); toast('Backup restaurado'); }).catch(e => toast(naoDeu('Não consegui restaurar.', e))) });
       break;
     // 1.156.0: os Gastos e os Recebimentos por categoria juntos na tela; a parte tocada guarda de qual dos dois é (data-t)
     case 'cx-sel': { const k = `${el.dataset.t || 'despesa'}:${v}`; S.ui.cxSel = S.ui.cxSel === k ? null : k; render(); break; }
@@ -10363,7 +10425,7 @@ document.addEventListener('click', ev => {
     case 'ch-ok': confirmarAcaoChat(id, el.dataset.g); break;
     case 'ch-editar': editarAcaoChat(id, el.dataset.g); break;
     case 'ch-nova':
-      if (CH) api.chatLimpar().then(r => { if (CH) { Object.assign(CH, { msgs: r.mensagens || [], erro: '' }); pintarFolha(); } }).catch(e => toast('Não consegui começar uma nova conversa. ' + (e.message || '')));
+      if (CH) api.chatLimpar().then(r => { if (CH) { Object.assign(CH, { msgs: r.mensagens || [], erro: '' }); pintarFolha(); } }).catch(e => toast(naoDeu('Não consegui começar uma nova conversa.', e)));
       break;
     case 'fala-ok': terminarFala(); break;
     case 'ia': if (!iaOn()) { toast('A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações.'); break; } abrirIA(v); break;
@@ -10427,7 +10489,7 @@ document.addEventListener('click', ev => {
     case 'f-foto-add':
       escolherArquivo('image/*').then(async file => {
         if (!file) return;
-        try { const n = await enviarFoto(file); F.fotos = [...(F.fotos || []), n]; pintarFolha(); } catch (e) { toast('Não consegui enviar a imagem. ' + e.message); }
+        try { const n = await enviarFoto(file); F.fotos = [...(F.fotos || []), n]; pintarFolha(); } catch (e) { toast(naoDeu('Não consegui enviar a imagem.', e)); }
       });
       break;
     case 'f-foto-rm': F.fotos = (F.fotos || []).filter(n => n !== v); pintarFolha(); break;
@@ -10535,7 +10597,7 @@ document.addEventListener('click', ev => {
     case 'indices-atualizar':
       el.disabled = true; el.innerHTML = `${ic('refresh')}Buscando…`;
       api.atualizarIndices().then(d => { S.d = normalizar(d); render(); toast(S.d.indices.erro ? 'Banco Central não respondeu. Mantive os valores.' : 'Índices atualizados'); })
-        .catch(e => { toast('Não consegui atualizar. ' + e.message); render(); });
+        .catch(e => { toast(naoDeu('Não consegui atualizar.', e)); render(); });
       break;
     case 'relatorio': irPara('mais', null, 'relatorio'); break;
     case 'graficos': irPara('mais', null, 'graficos'); break;  // 1.159.0  // 1.120.0: a tela do relatório
@@ -10546,9 +10608,11 @@ document.addEventListener('click', ev => {
     case 'rel-aba': S.ui.relAba = ['ob', 'graficos'].includes(v) ? v : 'patrimonio'; salvarUI(); render(); break;  // 1.145.0; 1.166.0: Gráficos
     case 'rel-pdf': baixarPdfRelatorio(ev, el); break;
     case 'demo-arq': toast('Na prévia os arquivos não são baixados.'); break;
-    case 'backup': api.backup().then(r => { toast(`Backup salvo em ${r.pasta}/${r.arquivo}`); S.backups = null; render(); }).catch(e => toast('Não consegui criar o backup. ' + e.message)); break;
+    case 'backup': api.backup().then(r => { toast(`Backup salvo em ${r.pasta}/${r.arquivo}`); S.backups = null; render(); }).catch(e => toast(naoDeu('Não consegui criar o backup.', e))); break;
     case 'importar': $('#arquivo').click(); break;
     case 'versoes': abrirVersoes(); break;
+    case 'dados-entendi': api.dadosEntendi().then(() => { S.d.dados = {}; render(); }).catch(e => toast(e.message)); break;
+    case 'rel-de-novo': relDeNovo(); break;
     case 'ver-backups': abrirBackups(); break;
     case 'restaurar':
       confirmar({ titulo: 'Restaurar esta versão?', texto: 'Os dados de agora são trocados por essa versão. Uma cópia de hoje fica guardada.', botao: 'Restaurar',
@@ -11072,7 +11136,7 @@ $('#arquivo').addEventListener('change', ev => {
   if (!f) return;
   confirmar({
     titulo: 'Importar arquivo?', texto: `Os dados de agora são trocados pelos de <b>${esc(f.name)}</b>. Antes, o app guarda uma cópia do que existe hoje.`, botao: 'Importar',
-    acao: () => api.importar(f).then(d => { S.d = normalizar(d); irPara('inicio'); toast('Dados importados'); }).catch(e => toast('Não consegui importar. ' + e.message)),
+    acao: () => api.importar(f).then(d => { S.d = normalizar(d); irPara('inicio'); toast('Dados importados'); }).catch(e => toast(naoDeu('Não consegui importar.', e))),
   });
 });
 
@@ -11180,13 +11244,13 @@ function cardOutrosApps(a) {
 // Mudanças feitas por outro app (Paguei no CronologIA) aparecem sem precisar recarregar.
 if (!DEMO) setInterval(() => {
   if (document.hidden || FOLHA || !S.d) return;
-  fetch('api/rev', { cache: 'no-store' }).then(jsonOk).then(r => {
+  pedir('api/rev', { cache: 'no-store' }).then(jsonOk).then(r => {
     S.integracaoUltimo = r.integracao_ultimo || null;
     S.correriaUltimo = r.correria_ultimo || null;
     S.correriaUso = r.correria_uso || null;
     S.luzFixo = r.energia_auto || '';
     if (pendentesOn() && r.emails !== S.emailsCarimbo) { S.emailsCarimbo = r.emails; carregarEmails(); }  // chegou fatura por e-mail ou foto pelo WhatsApp
-    if (r.rev !== S.d.rev && !FOLHA) return api.state().then(d => { S.d = normalizar(d); render(); });
+    if ((r.rev !== S.d.rev || JSON.stringify(r.dados || {}) !== JSON.stringify(S.d.dados)) && !FOLHA) return api.state().then(d => { S.d = normalizar(d); render(); });
   }).catch(() => {});
 }, 20000);
 
@@ -11204,9 +11268,12 @@ async function iniciar() {
     definirFeriados(st.feriados);  // 1.165.0: os da BrasilAPI
     S.pessoasCor = Array.isArray(st.pessoas_cor) ? st.pessoas_cor : [];  // 1.187.0: as cores das pessoas (CronologIA)
     S.d = normalizar(st);
+    if (Object.keys(S.d.dados).length) S.ui.tab = 'inicio';  // 1.192.0: o cartão dos dados que não abriram fica no Agora
   } catch (e) {
     $('#app').classList.add('falhou');  // 1.121.0: na janela do CorrerIA também
-    $('#app').innerHTML = `<div class="vazio">Não consegui abrir os dados.<br>${esc(e.message)}<br><br><button class="btn" data-recarregar>${ic('refresh')}Tentar de novo</button></div>`;
+    $('#app').innerHTML = e.semRede ? falhaHtml(e.curto, 'data-recarregar')
+      : `<div class="vazio">Não consegui abrir os dados.<br>${esc(e.message)}<br><br><button class="btn out" data-recarregar>${ic('refresh')}Tentar de novo</button></div>`;
+    if (e.semRede) quandoVoltar('abrir', () => location.reload());
     $('#app [data-recarregar]').addEventListener('click', () => location.reload());  // sem onclick: a CSP só roda os scripts do app
     return;
   }
