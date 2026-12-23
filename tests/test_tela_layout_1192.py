@@ -22,6 +22,8 @@ LANC = [dict(id="l-merc", tipo="despesa", descricao="Mercado do bairro", valor=8
         dict(id="l-ap", tipo="aporte", descricao="Aporte no CDB Azul", valor=200, data="2026-11-01", pago=True, conta="k-ana", investimento="i-cdb")]
 FIXOS = [dict(id="r-sal", tipo="receita", descricao="Salário", valor=5000, dia=5, inicio="2026-01", conta="k-verde", categoria="c-salario"),
          dict(id="r-luz", tipo="despesa", descricao="Luz", valor=150, dia=10, inicio="2026-01", conta="k-verde", categoria="c-contas")]
+BENS = {"ok": True, "hoje": 34728, "registrado": 40000, "perde_ano": 4330, "n": 34, "versao": "1.17.0",
+        "categorias": [{"id": "moveis", "nome": "Móveis", "taxa": 10, "hoje": 34728, "registrado": 40000, "n": 34}], "comodos": []}
 
 # o contraste do texto de cada elemento à vista (o fundo é a soma dos que ele tem por baixo; em cima de um degradê, fica de fora):
 # os que ficam abaixo de 4,5 (3 na letra grande), menos os botões desligados
@@ -400,7 +402,7 @@ class TestNoCelularEstreito(_Telas):
           return [...document.querySelectorAll('#email-de, #mem-texto, #sn-senha')].filter(e => e.getClientRects().length).map(e => { const s = getComputedStyle(e); c.font = s.font;
             return [e.id, c.measureText(e.placeholder).width <= e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) + 1]; }); })()"""
         self.abrir(self.casa(ajustes={"ia": True, "email": True}))
-        for w in (390, 320):
+        for w in (390, 320, 1000, 1280):  # a 1000 px o cartão tem a largura do celular
             with self.subTest(largura=w):
                 self.largura(w, 844)
                 self.em(tab="mais", maisTela="config", maisAba="integracoes")
@@ -410,6 +412,99 @@ class TestNoCelularEstreito(_Telas):
                 self.assertIn(["sn-senha", True], self.js(corta))
                 self.js("(T.fecharFolha(true), true)")
                 self.pg.wait_for_function("!document.querySelector('#sn-senha')")
+
+    def test_no_cartao_estreito_de_1000_px_nada_passa_da_borda(self):
+        """A 1000 px, o cartão das Integrações é mais estreito que o do celular: os dias com a letra só, e a lista que não cabe com «…»."""
+        self.abrir(self.casa(ajustes={"ia": True, "hora_on": True, "hora_valor": 50, "hora_fixo": "r-sal", "hora_aviso": True}))
+        for w, dias in ((1000, list("DSTQQSS")), (1280, ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]), (390, list("DSTQQSS"))):
+            with self.subTest(largura=w):
+                self.largura(w)
+                self.em(tab="mais", maisTela="config", maisAba="integracoes")
+                self.pg.wait_for_selector(".wdp")
+                self.assertEqual(self.js("[...document.querySelectorAll('.wdp')].map(b => b.innerText.trim())"), dias)
+                self.assertEqual(self.js("[...document.querySelectorAll('.wdp')].filter(b => { const s = [...b.children].find(x => x.getClientRects().length).getBoundingClientRect(), r = b.getBoundingClientRect(); "
+                                         "return s.left < r.left + 1 || s.right > r.right - 1; }).length"), 0, "a letra dentro do botão")
+        self.assertEqual(self.js("[...new Set([...document.querySelectorAll('select.inp')].map(s => getComputedStyle(s).textOverflow))]"), ["ellipsis"])
+
+    def test_o_nome_das_12_cores_inteiro(self):
+        """A 1000 px, o cartão da Cor do app é estreito: quatro por linha, como no celular (o «Vermelho» saía cortado)."""
+        self.abrir(self.casa())
+        for w, colunas in ((1000, 4), (1280, 6), (390, 4), (320, 4)):
+            with self.subTest(largura=w):
+                self.largura(w)
+                self.em(tab="mais", maisTela="config", maisAba="aparencia")
+                self.pg.wait_for_selector("#cor .tsw")
+                self.assertEqual(self.js("getComputedStyle(document.querySelector('#cor .tag-cores')).gridTemplateColumns.split(' ').length"), colunas)
+                self.assertEqual(self.js("[...document.querySelectorAll('#cor .tsw')].filter(b => { const s = b.querySelector('span').getBoundingClientRect(), r = b.getBoundingClientRect(); "
+                                         "return s.left < r.left - .5 || s.right > r.right + .5; }).map(b => b.textContent.trim())"), [])
+
+    def test_os_milhoes_nao_passam_por_cima_do_do_lado(self):
+        """Os três embaixo do placar, num painel de 280 px (1000 px de tela) ou de 254 (320): com 16 milhões, e com o nome comprido
+        («Investimentos», sem os bens), nenhum nome ou valor encosta no do lado nem sai do painel; a letra fica em 12 px ou mais."""
+        ruim = """(() => { const p = document.querySelector('.placar').getBoundingClientRect(), txt = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+          const c = [...document.querySelectorAll('.placar-cols > div')].map(d => { const a = txt(d.querySelector('span')), b = d.querySelector('b').classList.contains('acento') ? d.querySelector('b').getBoundingClientRect() : txt(d.querySelector('b'));
+            return { l: Math.min(a.left, b.left), r: Math.max(a.right, b.right) }; });
+          return { colunas: c.length, encosta: c.slice(1).some((x, i) => x.l < c[i].r + 6), sai: c.some(x => x.r > p.right - 10 || x.l < p.left + 10),
+            pequena: [...document.querySelectorAll('.placar-cols b')].some(b => parseFloat(getComputedStyle(b).fontSize) < 12) }; })()"""
+        certo = {"colunas": 3, "encosta": False, "sai": False, "pequena": False}
+        iguais = "[...new Set([...document.querySelectorAll('.placar-cols > div')].map(e => Math.round(e.getBoundingClientRect().width)))].length"
+        for nome, valor, bens in (("milhões e bens", 16120872, BENS), ("milhões", 16120872, None), ("o de sempre e bens", 100017, BENS), ("o de sempre", 100017, None)):
+            self.abrir(self.casa(investimentos=[dict(CDB, valor=valor)]), bens=bens)
+            for w in (1000, 1280, 390, 320):
+                with self.subTest(caso=nome, largura=w):
+                    self.largura(w)
+                    self.em(tab="inicio")
+                    self.pg.wait_for_selector(".placar-cols b")
+                    self.assertIn("Bens" if bens else "Bancos", self.js("document.querySelector('.placar-cols').textContent"))
+                    self.assertEqual(self.js(ruim), certo)
+                    if w == 1280:  # com espaço, os três da mesma largura e a letra de sempre
+                        self.assertEqual(self.js(iguais), 1)
+                        self.assertEqual(self.js("getComputedStyle(document.querySelector('.placar-cols b')).fontSize"), "20px")
+
+    def test_no_caixa_do_mes_o_valor_nao_cobre_o_nome(self):
+        """«Faltou R$ 49.081» a 320 px, e com milhões: o nome inteiro, com espaço até o valor, e o valor inteiro dentro do quadro."""
+        ruim = """[...document.querySelectorAll('.cx-card .cxv-l')].map(l => { const t = s => { const r = document.createRange(); r.selectNodeContents(l.querySelector(s)); return r.getBoundingClientRect(); };
+          const k = t('.cxv-k'), v = t('.cxv-v'), q = l.getBoundingClientRect(), lado = v.top < k.bottom && k.top < v.bottom;
+          return [l.className.replace('cxv-l ', ''), lado && v.left < k.right + 4, v.right > q.right - 8 || k.left < q.left, parseFloat(getComputedStyle(l.querySelector('.cxv-v')).fontSize) < 14]; }).filter(x => x[1] || x[2] || x[3])"""
+        for saiu in (900, 60881, 1260881):
+            self.abrir(self.casa(lancamentos=[dict(LANC[0], valor=saiu), dict(LANC[4], valor=11800, data="2026-11-01", pago=True), LANC[1]]))
+            for w in (320, 360, 390, 1000, 1280):
+                with self.subTest(saiu=saiu, largura=w):
+                    self.largura(w)
+                    self.em(tab="inicio")
+                    self.pg.wait_for_selector(".cx-card .cxv-v")
+                    self.assertEqual(self.js(ruim), [])
+
+    def test_o_escolhido_comprido_do_filtros_e_a_carteira_com_milhoes(self):
+        """A 320 px, «· De terceiros · Todos os bancos» empurrava a seta para fora do cartão, e R$ 16 milhões cobriam a «Carteira»."""
+        self.abrir(self.casa(investimentos=[dict(CDB, valor=16120872), TES, dict(CX, valor=8000)]))
+        self.addCleanup(lambda: self.js("(localStorage.removeItem('gerencia.filtros-fechado'), true)"))
+        for w in (320, 390, 1000):
+            with self.subTest(largura=w):
+                self.largura(w)
+                self.js("(localStorage.setItem('gerencia.filtros-fechado', JSON.stringify({ invest: true })), true)")
+                self.em(tab="investimentos", filtro="terc", pessoa=None, banco=None)
+                self.pg.wait_for_selector("#filtros-invest .agrupar-val")
+                self.assertEqual(self.texto("#filtros-invest .agrupar-val"), "· De terceiros · Todos os bancos")
+                cartao, botoes = self.caixas("#app .card.alto-lista")[0], self.caixas("#app .alto-lista .agrupar-l")
+                self.assertTrue(all(b["right"] <= cartao["right"] - 10 for b in botoes), (cartao, botoes))
+                self.assertEqual(self.js("document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"), False)
+                self.em(filtro="todos")
+                self.pg.wait_for_selector("#inv-carteira > .rot > b")
+                self.assertEqual(self.js("""(() => { const t = s => { const r = document.createRange(); r.selectNodeContents(document.querySelector('#inv-carteira > .rot > ' + s)); return r.getBoundingClientRect(); };
+                  const n = t('.rot-t'), v = t('b'), c = document.querySelector('#inv-carteira').getBoundingClientRect(); return [v.left > n.right + 4, v.right < c.right - 30]; })()"""), [True, True])
+
+    def test_o_assunto_e_a_data_do_email_inteiros(self):
+        """O «Precisa da senha» do lado levava a data para trás do «…» no celular estreito."""
+        self.js("(window.__em = T.api.emails, T.api.emails = async () => (a), T.S.emails = undefined, true)", {"ligado": True, "conectada": True, "contas": [], "procura": {}, "itens": [
+            {"id": "e00000000001", "de": "Banco Verde", "endereco": "fatura@bancoverde.com.br", "assunto": "Fatura 2", "arquivo": "f.pdf", "data": "2026-11-01", "estado": "senha"}]})
+        self.addCleanup(lambda: self.js("(T.api.emails = window.__em, T.S.emails = undefined, true)"))
+        self.abrir(self.casa(ajustes={"ia": True, "email": True}))
+        self.largura(320, 844)
+        self.em(tab="mais", maisTela="config", maisAba="integracoes")
+        self.pg.wait_for_selector("#email .email-l small")
+        self.assertEqual(self.texto("#email .email-l small"), "Fatura 2 · 01/11")
+        self.assertTrue(self.js("(e => e.scrollWidth <= e.clientWidth && getComputedStyle(e).whiteSpace === 'normal')(document.querySelector('#email .email-l small'))"), "quebra a linha, sem cortar")
 
     def test_quem_vai_receber_com_o_sem_celular_embaixo(self):
         self.js("(window.__ap = T.api.avisoPessoas, T.api.avisoPessoas = async () => (a), T.S.avisoPessoas = undefined, T.S.avisoPedido = null, true)",

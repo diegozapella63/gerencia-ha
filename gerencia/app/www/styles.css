@@ -171,11 +171,14 @@ svg { display: block; }
   60% { transform: perspective(240px) rotateX(12deg); opacity: 1; }
   100% { transform: none; opacity: 1; }
 }
-.placar-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 14px; border-top: 1px solid color-mix(in srgb, var(--pk) 20%, transparent); }
+/* os três da mesma largura; o que não cabe (1.192.0: a 1000 px, os milhões passavam por cima do valor do lado) fica com a largura que
+   precisa, o nome com as letras mais juntas no painel estreito, e a letra dos três valores encolhe se ainda faltar (o ajustarTextos) */
+.placar-cols { container-type: inline-size; display: grid; grid-template-columns: repeat(3, minmax(max-content, 1fr)); margin-top: 14px; border-top: 1px solid color-mix(in srgb, var(--pk) 20%, transparent); }
 .placar-cols > div { padding: 11px 6px 2px; min-width: 0; }
 .placar-cols > div + div { border-left: 1px solid color-mix(in srgb, var(--pk) 20%, transparent); padding-left: 11px; }
 .placar-cols span { display: block; font: 600 12px/1.2 var(--font); letter-spacing: .1em; text-transform: uppercase; color: color-mix(in srgb, var(--pk) 68%, transparent); }
 .placar-cols b { display: block; margin-top: 4px; font: 700 20px/1.1 var(--font-d); white-space: nowrap; color: var(--pk); }
+@container (max-width: 299px) { .placar-cols span { letter-spacing: .03em; } }
 /* Por mês num selo escuro, como um placar aceso */
 .placar-cols b.acento { display: inline-block; padding: 2px 7px; border-radius: 6px; background: var(--pk); color: var(--accent); }
 .placar-txt { margin: 12px 6px 2px; color: color-mix(in srgb, var(--pk) 78%, transparent); font-size: 15px; }
@@ -733,7 +736,9 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .cx-valores.falta .cx-rv { color: var(--danger); }
 .cx-valores:not(.fechada) .cx-rv { display: none; }
 .cxv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 4px 18px 14px; }
-.cxv-l { --vc: var(--text); display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-areas: "ic k v" "ic s s" "bar bar bar";
+/* 1.192.0: o nome sempre inteiro; quando os dois não cabem, é o valor que cede (o ajustarTextos encolhe a letra dele). A 320 px, as
+   dezenas de milhar cobriam o fim do «Faltou» */
+.cxv-l { --vc: var(--text); display: grid; grid-template-columns: 38px minmax(min-content, 1fr) minmax(0, auto); grid-template-areas: "ic k v" "ic s s" "bar bar bar";
   align-items: center; gap: 3px 10px; padding: 13px 14px; min-width: 0; border-radius: 14px;
   border: 1px solid color-mix(in srgb, var(--vc) 24%, var(--line));
   background: linear-gradient(155deg, color-mix(in srgb, var(--vc) 8%, var(--card)), var(--card)); }
@@ -752,7 +757,7 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .cxv-bar i.ja { background: var(--vc); }
 .cxv-bar i.vem { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--vc) 55%, transparent) 0 4px, color-mix(in srgb, var(--vc) 22%, transparent) 4px 8px); }
 .cxv-l.sob { --vc: var(--good); grid-column: 1 / -1; order: -1;
-  grid-template-columns: 42px minmax(0, 1fr) auto auto; grid-template-areas: "ic k v ring" "ic s v ring";
+  grid-template-columns: 42px minmax(min-content, 1fr) minmax(0, auto) auto; grid-template-areas: "ic k v ring" "ic s v ring";
   padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--vc) 42%, var(--line));
   background: linear-gradient(155deg, color-mix(in srgb, var(--vc) 18%, var(--card)), color-mix(in srgb, var(--vc) 5%, var(--card))); }
 .cx-valores.falta .cxv-l.sob { --vc: var(--danger); }
@@ -785,13 +790,13 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
   }
   @container (max-width: 380px) {  /* mais estreito ainda, como no celular: um embaixo do outro e sem o anel (o Livre está na linha de baixo) */
     .cxv { grid-template-columns: 1fr; }
-    .cxv-l.sob { grid-template-columns: 42px minmax(0, 1fr) auto; grid-template-areas: "ic k v" "ic s v"; }
+    .cxv-l.sob { grid-template-columns: 42px minmax(min-content, 1fr) minmax(0, auto); grid-template-areas: "ic k v" "ic s v"; }
     .cxv-ring { display: none; }
   }
 }
 @media (max-width: 560px) {
   .cxv { grid-template-columns: 1fr; }
-  .cxv-l.sob { grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-areas: "ic k v" "ic s v"; }
+  .cxv-l.sob { grid-template-columns: 38px minmax(min-content, 1fr) minmax(0, auto); grid-template-areas: "ic k v" "ic s v"; }
   .cxv-ring { display: none; }
 }
 @container (max-width: 330px) { .cxv-l.sob { grid-template-areas: "ic k v" "ic s s"; } }  /* a 320 px, a previsão na linha dela */
@@ -1231,6 +1236,9 @@ details summary { list-style-position: inside; }
 /* a escolha de uma cor (a do app, a da categoria, a do banco): etiquetas com nome */
 .tag-cores { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: 0 -6px; }
 @media (max-width: 520px) { .tag-cores { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* 1.192.0: também num cartão estreito do computador (a 1000 px, o nome «Vermelho» saía cortado) */
+:is(.card, .campo, .novo-banco):has(> .tag-cores) { container-type: inline-size; }
+@container (max-width: 359px) { .tag-cores { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .tsw { --sw-bg: var(--card); position: relative; display: grid; justify-items: center; gap: 4px; padding: 8px 2px 7px; border-radius: 10px; background: var(--sw-bg); min-width: 0; -webkit-tap-highlight-color: transparent; }
 .tsw svg { width: 48px; height: 36px; overflow: visible; }
 .tsw .sw-fill { fill: var(--a); fill-rule: evenodd; stroke: color-mix(in srgb, var(--a) 80%, #000); stroke-width: 1; }
@@ -1808,16 +1816,16 @@ input[readonly] { opacity: .8; }
 .email-procurar + .ajuda { margin: 8px 0 16px; }
 .email-de { margin: 0 0 10px; }
 .email-de .chip { gap: 6px; }
-.email-add { display: flex; gap: 10px; }
-.email-add .inp { flex: 1; min-width: 0; }
-.email-add .btn { flex: none; }
-@media (max-width: 480px) { .email-add { flex-wrap: wrap; } .email-add .inp, .email-add .btn { flex: 1 1 100%; } }  /* 1.192.0: o endereço cabe no campo */
+/* 1.192.0: o endereço cabe no campo; num cartão estreito (o celular, meio cartão a 1000 px), o botão desce e fica na largura toda */
+.email-add { display: flex; flex-wrap: wrap; gap: 10px; }
+.email-add .inp { flex: 999 1 200px; min-width: 0; }
+.email-add .btn { flex: 1 0 auto; }
 .emails { display: flex; flex-direction: column; }
 .email-l { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .email-l:first-child { border-top: 0; padding-top: 2px; }
 .email-l span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.email-l b, .email-l small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .email-l b { font-weight: 600; }
+.email-l b, .email-l small { overflow-wrap: anywhere; }  /* 1.192.0: o assunto e a data inteiros (o «…» levava a data) */
 .email-l small { color: var(--muted); font-size: 13px; }
 .email-st { flex: none; font-style: normal; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--card-2); color: var(--text-2); }
 .email-st.st-conferir, .email-st.st-lendo { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-text); }
@@ -2031,6 +2039,7 @@ input[readonly] { opacity: .8; }
 .chip, .chips:not(.rola) > .chip { min-height: var(--altura); }
 .chips.rola > .chip { padding: 0 16px; }
 .inp, select.inp, .pref, .pref.mini { min-height: var(--altura); }
+select.inp { text-overflow: ellipsis; }  /* 1.192.0: a escolha que não cabe acaba em «…», e não no meio da letra */
 .seg { min-height: var(--altura); align-items: stretch; }
 .seg button { padding-top: 0; padding-bottom: 0; }
 .mais-abas { min-height: var(--altura); }
@@ -2215,7 +2224,8 @@ input[readonly] { opacity: .8; }
    escolhido ao lado), as escolhas numa barra só, do mesmo tamanho; os grupos com o ícone, o nome, quantos e a soma */
 /* 1.93.0 (PADROES.md, "O alto das listas"): a linha igual nos apps: 40 px, o ícone de 18 px na cor do app, o nome em 15 px,
    peso 500, na cor do texto; fechado, o escolhido em cinza; a seta no fim */
-.agrupar { display: grid; gap: 4px; margin: 0 0 8px; }
+/* (1.192.0: a coluna pode encolher: a 320 px, o escolhido comprido empurrava a seta e saía do cartão, em vez de acabar em «…») */
+.agrupar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0 0 8px; }
 /* 1.115.0 (PADROES.md, «O alto das listas»): o Filtros (e o Agrupar por) num cartão, com o que abre dentro dele */
 .card.alto-lista { padding: 4px 16px; margin-bottom: 14px; }
 .card.alto-lista > .agrupar:last-child { margin-bottom: 4px; }
@@ -2423,7 +2433,8 @@ header.cab { margin-bottom: 14px; }
 /* 1.127.0: a Carteira, a Evolução e a Divisão são seções; os gráficos dentro delas, sem outro cartão em volta */
 .inv-busca-linha > .inv-busca { flex: 1; min-width: 0; margin: 0; }
 .card.inv-sec { margin-bottom: 14px; }
-.card.inv-sec > .rot > b { margin-left: auto; font: 600 19px/1 var(--font-d); white-space: nowrap; }
+.card.inv-sec > .rot > b { margin-left: auto; min-width: 0; font: 600 19px/1 var(--font-d); white-space: nowrap; }
+.card.inv-sec > .rot > .rot-t { min-width: min-content; } /* 1.192.0: a 320 px, os milhões cobriam a «Carteira»: o nome inteiro, e o valor encolhe (o ajustarTextos) */
 .card.inv-sec > .card.alto-lista { margin: 4px 0 14px; } /* 1.148.0: o Horizonte e o Agrupar por, o cartão do filtro no alto da seção */
 .card.inv-sec .graf-card { border: 0; padding: 4px 0 0; margin-bottom: 8px; background: none; }
 /* a Ver tabela por ano dentro da seção: sem o cartão de dentro (o recuo duplo fazia a tabela rolar para o lado) */
@@ -2813,14 +2824,18 @@ textarea.inp.obs-txt { margin-top: 10px; resize: vertical; }
 :is(.venc-chart, .venc-eixo)[style*="--cols"] { grid-template-columns: minmax(56px, 1fr) repeat(var(--cols), minmax(0, 1fr)); }
 
 /* 1.191.0: os dias do aviso das horas, como os da CronologIA (.wdp): os 7 na largura do campo, do mesmo tamanho, com a
-   altura e os cantos das escolhas em botões; a letra no celular e as 3 letras no computador */
+   altura e os cantos das escolhas em botões; a letra no celular e, no computador, as 3 letras quando cabem (1.192.0: a 1000 px o
+   cartão é estreito, e elas passavam da borda) */
 .wdp-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .wdp { width: 100%; min-width: 0; height: var(--altura); padding: 0 2px; border: 1.5px solid var(--line-2); border-radius: var(--r-ctl); background: none; color: var(--text-2); font: 500 14px/1.2 var(--font); cursor: pointer; }
 .wdp.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .wdp-n { display: none; }
+.campo:has(> .wdp-row) { container-type: inline-size; }
 @media (min-width: 1000px) {
-  .wdp-l { display: none; }
-  .wdp-n { display: inline; }
+  @container (min-width: 290px) {
+    .wdp-l { display: none; }
+    .wdp-n { display: inline; }
+  }
 }
 
 /* 1.192.0 (PADROES.md: o respiro do cartão é igual em cima e embaixo): o que vem por último num cartão fica sem a margem e sem o

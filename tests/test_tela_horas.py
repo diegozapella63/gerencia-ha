@@ -139,7 +139,7 @@ class TestSalarioPorHora(Tela):
                 self.assertTrue(antes, "as Horas antes do Fim do mês")
                 if w > 1000:
                     self.assertEqual(topo, 0, "lado a lado, na mesma altura")
-                    self.assertTrue(20 <= lado <= 60, f"as Horas à esquerda, o Fim do mês à direita ({lado} px entre eles)")
+                    self.assertEqual(lado, 18, "as Horas à esquerda, o Fim do mês à direita, com os 18 px de todo cartão")
                     self.assertEqual(altura, 0, "os dois com a altura do maior")
                 else:
                     self.assertTrue(0 <= vao <= 24, f"no celular, logo embaixo ({vao} px)")

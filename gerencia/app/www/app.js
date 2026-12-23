@@ -4270,8 +4270,8 @@ function avisoHoras() {
   // o horário numa caixa de seleção do app (de meia em meia hora), como o das oportunidades
   const horas = Array.from({ length: 48 }, (_, k) => `${String(k >> 1).padStart(2, '0')}:${k % 2 ? '30' : '00'}`);
   if (!horas.includes(hora)) horas.push(hora), horas.sort();
-  // os dias como os da CronologIA: a letra no celular; no computador, as 3 letras (o cartão tem meia largura e «Domingo» não
-  // cabe em um sétimo dele); fica pelo menos um
+  // os dias como os da CronologIA: a letra no celular; no computador, as 3 letras, quando cabem (o cartão tem meia largura e
+  // «Domingo» não cabe em um sétimo dele); fica pelo menos um
   return `<div class="campo"><label for="hr-aviso-hora">${ic('clock', 'ic-s')}Horário</label><select id="hr-aviso-hora" class="inp" data-hora-aviso-hora>${horas.map(x => `<option value="${x}"${x === hora ? ' selected' : ''}>${x}</option>`).join('')}</select></div>
     <div class="campo"><div class="lbl" id="hr-aviso-dias">${ic('calendar', 'ic-s')}Dias</div><div class="wdp-row" role="group" aria-labelledby="hr-aviso-dias">${DIAS_NOME.map((n, i) =>
       `<button type="button" class="wdp${dias.has(i) ? ' on' : ''}" data-a="hora-aviso-dia" data-v="${i}" aria-pressed="${dias.has(i)}" aria-label="${n}"><span class="wdp-l" aria-hidden="true">${'DSTQQSS'[i]}</span><span class="wdp-n">${n.slice(0, 3)}</span></button>`).join('')}</div></div>
@@ -6601,7 +6601,7 @@ function procurarEmail(E) {
 function linhaEmail(it) {
   const ler = ['fora', 'erro', 'ignorado'].includes(it.estado);
   const dt = pData(String(it.data || it.recebido_em || '').slice(0, 10)), rg = regraEmail(it.endereco), fx = rg && rg.acao === 'fixo' && S.d.recorrencias.find(r => r.id === rg.fixo);
-  return `<div class="email-l"><span><b>${esc(it.de || it.endereco)}</b><small>${esc(it.assunto || it.arquivo)}${dt ? ' · ' + fDataC(dt) : ''}</small>${fx ? `<small class="email-fixo">${ic('repeat', 'ic-s')}${esc(fx.descricao)}</small>` : ''}</span>
+  return `<div class="email-l"><span><b>${esc(it.de || it.endereco)}</b><small>${junta([esc(it.assunto || it.arquivo), dt && fDataC(dt)])}</small>${fx ? `<small class="email-fixo">${ic('repeat', 'ic-s')}${esc(fx.descricao)}</small>` : ''}</span>
     ${ler ? `<button class="btn out peq" data-a="email-ler" data-v="${esc(it.id)}">${ic('ia', 'ic-s')}Ler</button>` : `<em class="email-st st-${it.estado}">${EMAIL_ST[it.estado]}</em>`}
     <button class="icbtn" data-a="email-menu" data-v="${esc(it.id)}" aria-label="Mais de ${esc(it.endereco || it.de || 'este e-mail')}">${ic('dots')}</button></div>`;
 }
@@ -10059,7 +10059,7 @@ function pintarLado() {
 // Números grandes que não cabem diminuem até caber. Pela proporção (largura que cabe ÷ largura do texto), em até 4 passos:
 // funciona também quando o celular aumenta as letras (fonte grande no Android), em que o tamanho medido não é o aplicado.
 function ajustarTextos() {
-  const els = $$('.stat-duo b, .inv-valor, .hl-n, .cxv-v');  // 1.177.0: os números do Caixa do mês
+  const els = $$('.stat-duo b, .inv-valor, .hl-n, .cxv-v, .inv-sec > .rot > b');  // 1.177.0: os números do Caixa do mês
   els.forEach(el => { el.style.fontSize = ''; });
   for (const el of els) {
     for (let n = 0; n < 4 && el.scrollWidth > el.clientWidth + 1; n++) {
@@ -10067,6 +10067,12 @@ function ajustarTextos() {
       el.style.fontSize = Math.max(12, atual * (el.clientWidth / el.scrollWidth) * 0.97).toFixed(2) + 'px';
     }
   }
+  // 1.192.0: os três valores embaixo do placar encolhem juntos, até a soma das colunas caber no painel
+  $$('.placar-cols').forEach(g => {
+    const bs = $$('b', g), soma = () => [...g.children].reduce((s, e) => s + e.offsetWidth, 0);
+    bs.forEach(b => { b.style.fontSize = ''; });
+    for (let fs = 19; fs >= 12 && soma() > g.clientWidth + 1; fs--) bs.forEach(b => { b.style.fontSize = fs + 'px'; });
+  });
   // Vencimentos com muitas colunas (muitos anos, 320 px). 1.192.0: a letra não desce de 12 px (chegava a 9): os nomes do eixo
   // que não cabem ficam um sim, um não, e os valores em cima das colunas saem (tocar na coluna mostra os dois)
   $$('.venc-card').forEach(c => {

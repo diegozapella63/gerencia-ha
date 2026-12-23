@@ -40,7 +40,7 @@ class AdicionarOuSalvar(unittest.TestCase):
         self.assertEqual(self.js.count("const ADICIONADO = 'Adicionado. Pode adicionar o próximo.';"), 1, "o aviso do PADROES.md")
 
     def test_o_que_a_ia_leu(self):
-        self.assertIn("`Atualizar ${n}` : nl && !ni ? `Adicionar ${n} · ", self.js)
+        self.assertIn("`Atualizar ${n}` : nl && !ni ? `Adicionar ${n}\\u00a0· ", self.js, "1.192.0: o ponto fica no fim da linha, na quebra")
         self.assertIn("${ic('plus')}Adicionar${n ? ' ' + n : ''}</button>", self.js, "os benefícios encontrados")
 
     def test_nenhum_verde_cria_com_outro_nome(self):

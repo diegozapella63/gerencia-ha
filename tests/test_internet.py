@@ -122,6 +122,12 @@ class TestAbrir(unittest.TestCase):
                     internet.abrir(base + c, timeout=5)
         self.assertEqual([x[0] for x in self.p.pedidos], ["/outra", "/oi", "/casa", "/arquivo", "/ftp"], "o /oi da casa não foi pedido")
 
+    def test_endereco_torto_e_https_da_casa(self):
+        with _nomes({"parece-banco.exemplo": ["192.168.0.1"], "site.exemplo": ["8.8.8.8"]}):
+            for url in ("http://site.exemplo:99999/oi", "http://:80/oi", "https://parece-banco.exemplo/oi"):
+                with self.subTest(url), self.assertRaises(internet.EnderecoBloqueado):
+                    internet.abrir(url, timeout=5)
+
     def test_so_http_e_https(self):
         for liga in (False, True):  # nem nos testes
             internet.REDE_LOCAL_TESTE = liga

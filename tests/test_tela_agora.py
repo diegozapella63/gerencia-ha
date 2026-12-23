@@ -107,19 +107,26 @@ class TestProcurarDoAgora(TelaMais):
         self.assertEqual(self.texto("#app .ini-busca-linha .dobrar-tudo"), "Abrir tudo")
         self.clicar("#app .ini-busca-linha .dobrar-tudo")
 
-    def test_no_computador_ao_lado_do_placar(self):
+    def test_no_computador_numa_linha_em_cima(self):
         self.pg.set_viewport_size({"width": 1280, "height": 900})
         self.addCleanup(lambda: self.pg.set_viewport_size({"width": 390, "height": 844}))
         self.abrir(base(bancos=BANCOS, investimentos=INVS, lancamentos=LANC))
         p, b, r, d = self.caixa("#app .placar"), self.caixa("#app .ini-busca-linha"), self.caixa("#ini-resumo"), self.caixa("#app .ini-busca-linha .dobrar-tudo")
-        self.assertGreater(b["l"], p["r"], "à direita do placar")
+        # 1.192.0 (a revisão final, FA-V07): o Procurar e o Abrir tudo numa linha inteira, ainda em cima do Resumo (1.177.0); embaixo
+        # dela, o placar e o Resumo lado a lado, com a mesma altura (antes, o placar ficava solto no meio de um vazio)
         self.assertLess(b["b"], r["t"], "em cima do Resumo")
-        self.assertAlmostEqual(b["l"], r["l"], delta=1, msg="o Procurar e o Resumo na mesma coluna")
+        self.assertAlmostEqual(b["l"], p["l"], delta=1, msg="a linha começa no placar")
         self.assertAlmostEqual(d["r"], r["r"], delta=1, msg="o Abrir tudo na beira direita do Resumo")
-        # sem investimentos (o placar é o caixa), o Procurar ao lado do placar também
+        self.assertGreater(r["l"], p["r"], "o Resumo à direita do placar")
+        self.assertAlmostEqual(p["t"], r["t"], delta=1, msg="o placar na altura do Resumo")
+        self.assertAlmostEqual(p["b"], r["b"], delta=1, msg="o placar na altura do Resumo")
+        # sem investimentos (o placar é o caixa), o Procurar em cima do placar também, os dois na largura toda
         self.abrir(base(bancos=BANCOS, lancamentos=LANC))
         self.assertEqual(self.js("document.querySelector('#ini-q').getAttribute('aria-label')"), "Procurar nos lançamentos")
-        self.assertGreater(self.caixa("#app .ini-busca-linha")["l"], self.caixa("#app .placar")["r"])
+        b, p, d = self.caixa("#app .ini-busca-linha"), self.caixa("#app .placar"), self.caixa("#app .ini-busca-linha .dobrar-tudo")
+        self.assertLess(b["b"], p["t"])
+        self.assertAlmostEqual(b["l"], p["l"], delta=1)
+        self.assertAlmostEqual(d["r"], p["r"], delta=1)
 
     def test_acha_lancamentos_e_investimentos(self):
         self.abrir(base(bancos=BANCOS, investimentos=INVS, lancamentos=LANC))
@@ -244,7 +251,7 @@ class TestOrdemDoAgoraNoComputador(TestOrdemDoAgora):
         alturas = self.js("['fim', 'caixa'].map(k => Math.round(document.querySelector(`[data-agora=${k}] > .card`).getBoundingClientRect().height))")
         self.assertEqual(alturas[0], alturas[1], "os dois com a altura do maior")
         self.assertGreater(g["avisos"][1], g["fim"][1], "os Avisos embaixo")
-        self.assertAlmostEqual(g["avisos"][2], g["fim"][2] * 2 + 40, delta=2, msg="os Avisos na largura toda")
+        self.assertAlmostEqual(g["avisos"][2], g["fim"][2] * 2 + 18, delta=2, msg="os Avisos na largura toda (18 px entre as colunas)")
         # os Avisos primeiro: na largura toda em cima, e os outros dois lado a lado embaixo
         self.agora(agora_ordem=["avisos"])
         g = self.lugares()
