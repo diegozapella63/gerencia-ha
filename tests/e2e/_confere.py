@@ -13,6 +13,13 @@ if os.environ.get("COBERTURA_TELA"):  # a medida da tela (tools/cobertura_tela.p
 falhas = []
 
 
+def espacos(x):
+    """1.192.0: na tela, o «R$ 5», o « ·» e o «50 mil» não quebram a linha (o espaço deles é o \\xa0); aqui, como o espaço comum."""
+    if isinstance(x, (list, tuple)):
+        return type(x)(espacos(i) for i in x)
+    return x.replace("\xa0", " ") if isinstance(x, str) else x
+
+
 def _saida(ok, o_que, detalhe=""):
     if ok:
         print("ok", o_que)
@@ -23,15 +30,15 @@ def _saida(ok, o_que, detalhe=""):
 
 
 def igual(obtido, esperado, o_que):
-    return _saida(obtido == esperado, o_que, f"veio {obtido!r}, esperado {esperado!r}")
+    return _saida(espacos(obtido) == espacos(esperado), o_que, f"veio {obtido!r}, esperado {esperado!r}")
 
 
 def tem(texto, trecho, o_que):
-    return _saida(trecho in (texto or ""), o_que, f"{trecho!r} não está em {str(texto)[:160]!r}")
+    return _saida(espacos(trecho) in espacos(texto or ""), o_que, f"{trecho!r} não está em {str(texto)[:160]!r}")
 
 
 def sem(texto, trecho, o_que):
-    return _saida(trecho not in (texto or ""), o_que, f"{trecho!r} está em {str(texto)[:160]!r}")
+    return _saida(espacos(trecho) not in espacos(texto or ""), o_que, f"{trecho!r} está em {str(texto)[:160]!r}")
 
 
 def sim(cond, o_que, detalhe=""):

@@ -62,7 +62,7 @@ class TestCaixaDoMes(TelaMais):
     def test_sobrou_negativo_em_vermelho(self):
         lanc = LANC + [{"id": "l-tv", "tipo": "despesa", "descricao": "Televisão", "valor": 6000, "data": "2026-11-01", "pago": True, "conta": "k-verde", "categoria": "c-casa"}]
         self.abrir(base(bancos=BANCOS, investimentos=INVS, lancamentos=lanc))
-        self.assertEqual(self.linhas()[2][:2], ["Sobrou", "−R$ 2.200"])
+        self.assertEqual(self.linhas()[2][:2], ["Faltou", "R$ 2.200"])
         self.assertTrue(self.js("document.querySelector('#app .cx-card').classList.contains('falta')"))
         self.assertTrue(self.pg.evaluate(COR, ["#app .cxv-l.sob .cxv-v", "--danger"]))
         self.assertTrue(self.pg.evaluate(COR, ["#app .cx-card .rot-ic", "--danger"]), "o ícone do título também")

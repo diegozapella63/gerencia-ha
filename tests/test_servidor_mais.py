@@ -790,7 +790,7 @@ class TestRelatorioFiltro(unittest.TestCase):
         h = S.gerar_relatorio(carteira(), None, "terceiros").decode()
         self.assertIn('href="relatorio?quem=todos" ', h)
         self.assertIn("class=on aria-current=page>De terceiros</a>", h)
-        self.assertIn(f"<h2><span><span class=hic>{S.svg_rel('user')}</span>De Mãe</span><b>R$ 2.000,00</b></h2>", h)
+        self.assertIn(f"<h2><span><span class=hic>{S.svg_rel('user')}</span>De Mãe</span><b>R$\u00a02.000,00</b></h2>", h)
         self.assertNotIn("CDB Azul", h)
 
     def test_cabecalho_como_o_dos_outros_apps(self):
@@ -947,7 +947,7 @@ class TestRelatorioBens(unittest.TestCase):
 
     def test_pagina_com_as_colunas_dos_bens(self):
         h = S.gerar_relatorio(com_bens(carteira()), inventario=CASA, detalhar=True).decode()
-        self.assertIn(f"<h2><span><span class=hic>{S.svg_rel('sofa')}</span>Bens e imóveis</span><b>R$ 147.700,00</b></h2><div class=rola><table class=inv><thead><tr><th>Bem</th><th>Cômodo</th>"
+        self.assertIn(f"<h2><span><span class=hic>{S.svg_rel('sofa')}</span>Bens e imóveis</span><b>R$\u00a0147.700,00</b></h2><div class=rola><table class=inv><thead><tr><th>Bem</th><th>Cômodo</th>"
                       "<th>Por ano</th><th>Informado em</th><th class=n>Valor hoje</th>", h)
         self.assertIn("<td>TV da sala<small>Eletrônicos<span class=bm> · Sala</span></small></td><td>Sala</td><td>perde 20% a.a.</td>", h)
         self.assertIn("Bens: perdem ou ganham por ano a taxa da categoria", h)

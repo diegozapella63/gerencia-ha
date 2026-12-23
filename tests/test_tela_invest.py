@@ -13,7 +13,7 @@ import base64
 import unittest
 from decimal import Decimal, ROUND_HALF_UP
 
-from tests.tela_base import Tela, base, BANCOS, INDEX
+from tests.tela_base import Tela, base, espacos, BANCOS, INDEX
 
 CDI, SELIC, IPCA, TR = 13.65, 13.75, 4.5, 0.1
 HOJE_ISO = "2026-11-02"
@@ -151,7 +151,7 @@ class _TelaInvest(Tela):
 
     def placar(self):
         """O placar do Início: o rótulo (aria-label) e as colunas [(rótulo, valor)]."""
-        return (self.pg.get_attribute(".placar-num", "aria-label"),
+        return (espacos(self.pg.get_attribute(".placar-num", "aria-label")),
                 [tuple(x) for x in self.js("[...document.querySelectorAll('.placar-cols > div')].map(d => [...d.children].map(c => c.textContent))")])
 
     def ui_guardada(self):
@@ -183,7 +183,7 @@ class TestCarteira(_TelaInvest):
                 self.assertEqual(soma, brl(t[k], 0))
                 self.assertTrue(txt.startswith(f"{n} investimentos · rende ≈ "), txt)
         self.ir("inicio")
-        self.assertEqual(self.pg.get_attribute(".placar-num", "aria-label"), f"Patrimônio de {brl(t['meu'], 0)}", "o patrimônio é só o seu")
+        self.assertEqual(espacos(self.pg.get_attribute(".placar-num", "aria-label")), f"Patrimônio de {brl(t['meu'], 0)}", "o patrimônio é só o seu")
         self.assertEqual(self.conta('#app .card:has-text("Dinheiro de terceiros")'), 0, "o dinheiro de terceiros fica no Invest, fora do Início")
 
     def test_filtros_todos_meus_e_terceiros(self):
@@ -704,7 +704,7 @@ class TestVencimentos(_TelaInvest):
         self.assertEqual(self.barras(), [("imediato", "Imediato: R$ 13.600, 6 investimentos", "false", False),
                                          ("2026", "2026: R$ 4.000, 1 investimento", "false", False), ("2027", "2027: R$ 12.000, 2 investimentos", "false", False),
                                          ("2028", "2028: R$ 10.000, 1 investimento", "false", False), ("2035", "2035: R$ 9.000, 1 investimento", "false", False)])
-        self.assertEqual(self.textos(self.CARD + " .venc-bar small"), ["13,6\xa0mil", "4\xa0mil", "12\xa0mil", "10\xa0mil", "9\xa0mil"],
+        self.assertEqual(self.pg.locator(self.CARD + " .venc-bar small").all_inner_texts(), ["13,6\xa0mil", "4\xa0mil", "12\xa0mil", "10\xa0mil", "9\xa0mil"],
                          "o valor em cima de cada coluna (o espaço que não quebra)")
         self.assertEqual(self.textos(self.CARD + " .venc-eixo span"), ["Imediato", "2026", "2027", "2028", "2035"], "o imediato e os anos com vencimento")
         self.assertEqual(self.textos(self.CARD + " .venc-eixo .hoje"), ["2026"], "este ano em destaque")
@@ -761,7 +761,7 @@ class TestVencimentos(_TelaInvest):
         self.assertEqual(self.textos(self.CARD + " .venc-eixo span"), ["jun", "set"], "só os meses com vencimento; o Imediato fica no primeiro ano")
         self.assertEqual(self.barras(), [("2027-06", "Junho de 2027: R$ 5.000, 1 investimento", "false", False),
                                          ("2027-09", "Setembro de 2027: R$ 7.000, 1 investimento", "false", False)])
-        self.assertEqual(self.textos(self.CARD + " .venc-bar small"), ["5\xa0mil", "7\xa0mil"], "com poucas colunas, o valor em cima")
+        self.assertEqual(self.pg.locator(self.CARD + " .venc-bar small").all_inner_texts(), ["5\xa0mil", "7\xa0mil"], "com poucas colunas, o valor em cima")
         self.assertEqual(self.cap(), "2027 · R$ 12.000 · 2 investimentos")
         self.clicar(self.CARD + ' .venc-bar[data-v="2027-09"]')
         self.assertEqual(self.cap(), "Setembro de 2027 · R$ 7.000 · 1 investimento")
@@ -1576,11 +1576,18 @@ class TestBensDaCasa(_TelaInvest):
         self.assertEqual(pat, "Patrimônio de R$ 25.300", "17.300 + a moto; o carro do Beto fica fora")
         self.assertEqual(cols[:2], [("Investido", "R$ 17.300"), ("Bens", "R$ 8.000")])
 
-    def test_evolucao_soma_os_bens(self):
+    def test_evolucao_com_os_bens_embaixo(self):
         self.invest(bens=BENS, ui={"sec": "evolucao", "gAnos": 5})
         hoje, em5 = self.stat()
-        self.assertEqual(hoje, ("Hoje", "R$ 31.600", "com R$ 12.000 em bens"))
-        self.assertTrue(em5[2].endswith(f"bens −{brl(12000 - BENS_5, 0)}"), em5[2])
+        self.assertEqual(hoje, ("Hoje", "R$ 19.600", "mais R$ 12.000 em bens"), "1.192.0: o número grande é o da linha")
+        self.assertEqual(self.js("Math.round(T.CACHE.proj.pts[0].valor)"), 19600)
+        self.assertEqual(em5[1], self.js("T.brl(T.CACHE.proj.pts.at(-1).valor, 0)"))
+        self.assertRegex(em5[2], r"^\+R\$ [\d.]+ de rendimentomais R\$ [\d.]+ em bens")
+        self.assertEqual(self.texto("#inv-evolucao .stat-duo small span"), f"mais {brl(BENS_5, 0)} em bens (−{brl(12000 - BENS_5, 0)})")
+        cx = self.js("[...document.querySelectorAll('#inv-evolucao .stat-duo b, #inv-evolucao .stat-duo small')].map(e => e.getBoundingClientRect()).map(r => [r.top, r.bottom])")
+        self.assertLessEqual(cx[0][1], cx[1][0] + 1, "o número e a frase, um embaixo do outro")
+        self.assertLessEqual(cx[2][1], cx[3][0] + 1)
+        self.assertTrue(self.resumo()[0].endswith(" · mais R$ 12.000 em bens"), "a Carteira explica a diferença entre os dois totais")
         self.assertIn("Bens", self.textos("#app .leg span"))
         self.assertEqual(self.conta("#ch-evo .l-bens"), 1)
         self.assertEqual(self.tc("#app .tabela thead th")[-1], "Bens", "a coluna Bens na tabela por ano")
@@ -1593,7 +1600,7 @@ class TestBensDaCasa(_TelaInvest):
         self.assertEqual(self.conta('#app [data-k="gSemBens"]'), 0, "sem bens, sem a chave")
         moto = inv("moto", "Moto", 8000, "deprecia", 15, tipo="bens", categoria_bem="veiculos", liquidez="diaria")
         self.invest(base(bancos=BANCOS, investimentos=INVS + [moto]), bens=BENS, ui={"sec": "evolucao"})
-        self.assertEqual(self.stat()[0][1], "R$ 39.600", "19.600 + 8.000 da moto + 12.000 da casa")
+        self.assertEqual(self.stat()[0][1:], ("R$ 27.600", "mais R$ 12.000 em bens"), "19.600 + 8.000 da moto, e os 12.000 da casa embaixo")
         self.assertEqual(self.pg.get_attribute('#app [data-k="gSemBens"]', "aria-checked"), "false", "começa desligado")
         self.clicar('#app [data-k="gSemBens"]')
         self.assertEqual(self.stat()[0], ("Hoje", "R$ 19.600", ""), "só os investimentos")
@@ -1618,7 +1625,7 @@ class TestBensDaCasa(_TelaInvest):
 
     def test_somar_os_bens_desligado(self):
         self.abrir(base(bancos=BANCOS, investimentos=INVS, ajustes={"corrigir": True, "bens": False}), bens=BENS)
-        self.assertEqual(self.pg.get_attribute(".placar-num", "aria-label"), "Patrimônio de R$ 17.300")
+        self.assertEqual(espacos(self.pg.get_attribute(".placar-num", "aria-label")), "Patrimônio de R$ 17.300")
         self.assertEqual(self.conta('#app .hl-row[data-a="bens"]'), 0)
         self.ir("investimentos")
         self.assertEqual(self.conta("#app .inv-ro"), 0)

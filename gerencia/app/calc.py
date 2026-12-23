@@ -89,7 +89,7 @@ def num_br(v, padrao=0.0):
         return padrao
     if isinstance(v, (int, float)):
         return num(v, padrao)
-    t = re.sub(r"[^\d,.\-]", "", str(v or ""))
+    t = re.sub(r"[^\d,.\-]", "", str(v or "").replace("−", "-"))
     if not re.search(r"\d", t):
         return padrao
     neg = t.startswith("-")
@@ -365,7 +365,10 @@ def fmt_pct(x):
 
 
 def fmt_brl(x, casas=2):
-    return "R$ " + fmt_num(x, casas)
+    """«R$ 1.234,50». 1.192.0: o negativo com o sinal na frente, «−R$ 5,00», e o que arredonda para zero sem ele, como o brl
+    da tela (antes, «R$ -5,00»)."""
+    t = fmt_num(x, casas)
+    return ("−" if t.startswith("-") and t.strip("-0,.") else "") + "R$ " + t.lstrip("-")
 
 
 def rotulo_taxa(inv):

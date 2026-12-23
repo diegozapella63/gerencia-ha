@@ -1,5 +1,6 @@
 """Bens da casa (InventarIA) nos gráficos do Invest: uma fatia própria na Divisão (fora em De terceiros) e, na Evolução,
-somados no Hoje e no Em N anos, com a perda de valor, a linha Bens, a legenda e a coluna Bens na tabela por ano."""
+embaixo do Hoje e do Em N anos (1.192.0: o número grande é o da linha), com a perda de valor, a linha Bens, a legenda e a coluna
+Bens na tabela por ano."""
 import sys, json, urllib.request
 from playwright.sync_api import sync_playwright
 from _confere import igual, tem, sim, perto, valores
@@ -38,8 +39,8 @@ with sync_playwright() as p:
     pg.locator('#inv-evolucao').scroll_into_view_if_needed(); pg.wait_for_timeout(600)
     pg.click('[data-a="g"][data-k="gAnos"][data-v="10"]'); pg.wait_for_timeout(500)
     duo = pg.inner_text('#inv-evolucao .stat-duo')
-    tem(duo, 'com R$ 9.700 em bens', 'Evolução: o Hoje soma os bens')
-    perto(valores(duo.split('bens ')[-1])[0] if 'bens −' in duo else None, round(9700 - em(10)), 'Evolução: em 10 anos, os bens perdem a taxa de cada categoria', tol=0.6)
+    tem(duo, 'mais R$ 9.700 em bens', 'Evolução: os bens embaixo do Hoje')
+    perto(valores(duo.split('em bens (−')[-1])[0] if 'em bens (−' in duo else None, round(9700 - em(10)), 'Evolução: em 10 anos, os bens perdem a taxa de cada categoria', tol=0.6)
     igual(pg.locator('#ch-evo .l-bens').count(), 1, 'Evolução: a linha dos bens')
     tem(pg.inner_text('.leg'), 'Bens', 'Evolução: Bens na legenda')
     pg.click('details.card summary'); pg.wait_for_timeout(200)

@@ -114,7 +114,7 @@ with sync_playwright() as p:
     t = textos_pdf(corpo)
     igual(t[2:6], ['Gerenc', 'IA', '· finanças', 'Relatório'], 'PDF: o cabeçalho dos relatórios dos apps')
     tem(t[6], 'De terceiros · ', 'PDF: o filtro no cabeçalho')
-    for col in ('VALOR HOJE', 'POR MÊS', 'EM 1 ANO', 'EM 5 ANOS'):
+    for col in ('Valor hoje', 'Por mês', 'Em 1 ano', 'Em 5 anos'):
         tem(' | '.join(t), col, f'PDF: coluna {col}')
     for i in terc:
         tem(' | '.join(t), i['nome'][:20], f'PDF: {i["nome"]}')
@@ -128,7 +128,7 @@ with sync_playwright() as p:
     t = ' | '.join(textos_pdf(todos))
     for nome in [i['nome'][:20] for i in meus[:3] + terc[:1] + bens_aqui] + ['Televisão 55"', 'Sofá 3 lugares']:
         tem(t, nome, f'PDF de todos: {nome}')
-    tem(t, 'BEM | CÔMODO | POR ANO | INFORMADO EM', 'PDF de todos: as colunas dos bens')
+    tem(t, 'Bem | Cômodo | Por ano | Informado em', 'PDF de todos: as colunas dos bens')
     if shutil.which('pdftoppm'):
         subprocess.run(['pdftoppm', '-r', '80', '-png', '-l', '2', f'{SP}/shots/relatorio-todos.pdf', f'{SP}/shots/relatorio-todos-pdf'], check=False)
     # Voltar: de volta ao menu Mais, de onde o relatório abriu

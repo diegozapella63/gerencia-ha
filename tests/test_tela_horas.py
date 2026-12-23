@@ -4,7 +4,7 @@ segunda; no Salário por hora, em 03/11/2026 (02/11 é Finados e, desde a 1.165.
 tem 19 dias úteis (21 de segunda a sexta, menos Finados e a Consciência negra). Dados inventados (Ana, Banco Azul)."""
 import unittest
 
-from tests.tela_base import BANCOS, Tela, base, sync_playwright
+from tests.tela_base import BANCOS, Tela, base, espacos, sync_playwright
 
 FIXOS = [{"id": "r-sal", "tipo": "receita", "descricao": "Salário da Ana", "valor": 1000, "dia": 5, "inicio": "2026-01", "categoria": "c-salario"},
          {"id": "r-bonus", "tipo": "receita", "descricao": "Bônus", "valor": 300, "dia": 20, "inicio": "2026-01"},
@@ -148,10 +148,10 @@ class TestSalarioPorHora(Tela):
     def test_cartao_lancar_ver_e_apagar(self):
         self.abrir(ligado())
         self.ir("inicio")
-        card = self.pg.inner_text("#horas")
+        card = espacos(self.pg.inner_text("#horas"))
         self.assertIn("Horas de novembro", card)
         self.assertIn("pela estimativa", card.lower())
-        self.assertIn("R$ 10.000 no salário de novembro, que entra em 5/12", card)
+        self.assertIn("R$ 10.000 no salário de novembro, que entra em 05/12", card)
         self.clicar('#horas [data-a="horas-nova"]')
         self.assertEqual(self.pg.inner_text(".folha-cab"), "Lançar horas")
         # 1.163.0 (o dono: "Aqui tbm faltou :/"): sem as horas, nada da linha do relógio embaixo
@@ -272,7 +272,7 @@ class TestOMesFecha(Tela):
         self.assertIn("Agora: Novembro, de 21/10 a 20/11", self.pg.inner_text("#op-caixa .comp-ex"))
         self.clicar('#op-caixa [data-a="comp-modo"][data-v="salario"]')
         self.assertEqual(self.js("T.S.d.ajustes.mes_fixo"), "r-sal", "sem escolha: o primeiro recebimento fixo")
-        self.assertIn("O salário que entra em 5/11", self.pg.inner_text("#op-caixa .comp-ex"))
+        self.assertIn("O salário que entra em 05/11", self.pg.inner_text("#op-caixa .comp-ex"))
         self.pg.select_option("#comp-rec", "r-bonus")
         self.esperar()
         self.assertEqual(self.js("[T.S.d.ajustes.mes_fixo, T.fechaCfg().dia]"), ["r-bonus", 20])

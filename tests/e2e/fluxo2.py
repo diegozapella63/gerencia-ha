@@ -42,7 +42,7 @@ with sync_playwright() as p:
     # 3) próximo mês mostra o fixo novo e a fatura
     pg.click('[data-a="cx-mes"][data-v="1"]'); pg.wait_for_timeout(300)
     pg.click('[data-a="cx-mes"][data-v="1"]'); pg.wait_for_timeout(300)
-    fat = pg.locator('.lanc.fatura:has-text("Banco Lua · Ana")')
+    fat = pg.locator('.lanc.fatura:has-text("Fatura Banco Lua"):has(.fat-abre:has-text("Ana"))')  # 1.192.0: a pessoa vai na linha de baixo
     igual(fat.count(), 1, 'fatura do Banco Lua da Ana daqui a 2 meses')
     if fat.count():
         fat.first.click(); pg.wait_for_timeout(300)

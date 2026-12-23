@@ -185,7 +185,7 @@ svg { display: block; }
 .hl-row > div:first-child { flex: 1; min-width: 0; }
 .hl-k { color: var(--muted); font-size: 14px; display: flex; align-items: center; gap: 6px; }
 .hl-k .ic-s { color: var(--accent-text); }
-.hl-v { font-size: 17px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hl-v { font-size: 17px; line-height: 1.3; font-weight: 500; overflow-wrap: anywhere; text-wrap: balance; }
 .hl-n { font: 600 25px/1.1 var(--font-d); white-space: nowrap; text-align: right; max-width: 58%; }
 .hl-n small { display: block; font: 400 13px/1.3 var(--font); color: var(--muted); margin-top: 2px; }
 .hl-n.alerta { color: var(--danger); }
@@ -223,7 +223,8 @@ svg { display: block; }
 .card p.desc { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
 .sep { height: 1px; background: var(--line); margin: 20px 0; }
 
-/* linhas com ícone (padrão EconomIA) */
+/* linhas com ícone (padrão EconomIA). 1.192.0: o nome e a frase das linhas (aqui, no Caixa, nos Fixos, no Resumo do Agora, nas
+   categorias e nos benefícios) quebram a linha em vez do «…», que escondia de quem é a conta e quando ela vence */
 .op {
   display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
   padding: 13px 18px; border-top: 1px solid var(--line);
@@ -238,12 +239,11 @@ svg { display: block; }
 .op-ic.alerta { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
 .op-ic.neutro { background: var(--card-2); color: var(--text-2); }
 .op-t { flex: 1; min-width: 0; }
-.op-t b { display: block; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.op-t span { display: block; color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* a auditoria UX de 9/12: na janela Adicionar, a frase de cada opção quebra a linha (cortava com «…» no celular) */
-.escolhas > .op .op-t span { white-space: normal; }
+.op-t b { display: block; font-size: 16px; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
+.op-t span { display: block; color: var(--muted); font-size: 14px; line-height: 1.35; margin-top: 2px; overflow-wrap: anywhere; text-wrap: pretty; }
 .op-n { text-align: right; font: 600 19px/1.1 var(--font-d); white-space: nowrap; }
 .op-n small { display: block; font: 400 13px/1.3 var(--font); color: var(--muted); }
+@media (max-width: 360px) { .op-n { width: min-content; } .op-n small { white-space: normal; } }  /* «líquido R$ 9.745» em duas linhas: sobra mais para o nome */
 .op-n.terc { color: var(--terc); }
 .op-n.alerta { color: var(--danger); }
 .chev { color: var(--muted); width: 18px; height: 18px; flex: none; }
@@ -513,7 +513,7 @@ input[type="date"].inp { padding-right: 10px; }
 .chart .l-real { stroke: var(--c2); stroke-width: 2; fill: none; }
 .chart .l-bens { stroke: var(--c4); stroke-width: 2; fill: none; stroke-dasharray: 2 4; stroke-linecap: round; }
 .chart .l-bens.so { stroke-dasharray: none; stroke-width: 2.5; }
-.stat-duo div small.neutro { color: var(--muted); font-weight: 500; }
+.stat-duo div small.neutro, .stat-duo div small span { color: var(--muted); font-weight: 500; font-size: 13px; }
 .chart .pt { stroke: var(--card); stroke-width: 2; }
 .tip {
   position: absolute; top: 0; pointer-events: none; background: var(--card-2); border: 1px solid var(--line-2);
@@ -553,8 +553,8 @@ details summary { cursor: pointer; font-weight: 600; }
 .comp:last-child { border-bottom: 0; }
 .comp .sq { width: 12px; height: 12px; border-radius: 3px; background: var(--c); flex: none; }
 .comp .nm { flex: 1; min-width: 0; }
-.comp .nm b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.comp .nm .sub { display: block; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.comp .nm b { display: block; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.comp .nm .sub { display: block; color: var(--muted); font-size: 13px; line-height: 1.35; margin-top: 2px; overflow-wrap: anywhere; }
 .comp .barra { grid-column: 2 / -1; height: 6px; border-radius: 3px; background: var(--card-2); margin-top: 6px; overflow: hidden; }
 .comp .barra i { display: block; height: 100%; background: var(--c); border-radius: 3px; }
 .comp .vl { text-align: right; font: 600 19px/1 var(--font-d); white-space: nowrap; }
@@ -580,8 +580,8 @@ details summary { cursor: pointer; font-weight: 600; }
 .venc-it:last-child { border-bottom: 0; }
 .venc-it .sq { width: 12px; height: 12px; border-radius: 3px; background: var(--c); }
 .venc-it .nm { min-width: 0; }
-.venc-it .nm b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.venc-it .sub { display: block; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.venc-it .nm b { display: block; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.venc-it .sub { display: block; color: var(--muted); font-size: 13px; line-height: 1.35; margin-top: 2px; overflow-wrap: anywhere; }
 .venc-it .vl { text-align: right; font: 600 19px/1 var(--font-d); white-space: nowrap; }
 .venc-it .vl small { display: block; font: 400 13px var(--font); color: var(--muted); margin-top: 3px; }
 .venc-it .vl small.alerta { color: var(--danger); font-weight: 600; }
@@ -761,11 +761,27 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .cxv-bal-track i.sai { background: var(--sai); }
 .cxv-bal-track i.sob { background: var(--good); }
 .cx-valores.falta .cxv-bal-track i.sob { background: var(--danger); }
+/* 1.192.0: com o Entrou e o Saiu lado a lado num cartão estreito (dois cartões por linha no computador), o valor vai para baixo do
+   nome nos dois (em cima dele, cobria a palavra) */
+.cx-valores { container-type: inline-size; }
+@media (min-width: 561px) {
+  @container (min-width: 381px) and (max-width: 600px) {
+    .cxv-l.ent, .cxv-l.sai { grid-template-columns: 38px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; grid-template-areas: "ic k" "ic v" ". s" "bar bar"; }
+    .cxv-l:is(.ent, .sai) .cxv-v { text-align: left; }
+    .cxv-l:is(.ent, .sai) .cxv-bar { align-self: end; }
+  }
+  @container (max-width: 380px) {  /* mais estreito ainda, como no celular: um embaixo do outro e sem o anel (o Livre está na linha de baixo) */
+    .cxv { grid-template-columns: 1fr; }
+    .cxv-l.sob { grid-template-columns: 42px minmax(0, 1fr) auto; grid-template-areas: "ic k v" "ic s v"; }
+    .cxv-ring { display: none; }
+  }
+}
 @media (max-width: 560px) {
   .cxv { grid-template-columns: 1fr; }
   .cxv-l.sob { grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-areas: "ic k v" "ic s v"; }
   .cxv-ring { display: none; }
 }
+@container (max-width: 330px) { .cxv-l.sob { grid-template-areas: "ic k v" "ic s s"; } }  /* a 320 px, a previsão na linha dela */
 .cx-valores .cx-card-pes { border-top: 1px solid var(--line); }
 .cx-saldo { display: flex; align-items: center; gap: 12px; margin: 0 2px 16px; }
 .cx-saldo > div { flex: 1; min-width: 0; }
@@ -777,10 +793,24 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .lanc:not(.fatura):nth-child(n + 13) { content-visibility: auto; contain-intrinsic-size: auto none auto 66px; }
 .lanc .ini { width: 40px; height: 40px; border-radius: 12px; font-size: 18px; }
 .lanc-t { flex: 1; min-width: 0; }
-.lanc-t b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lanc-t span { display: block; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lanc-t b { display: block; font-weight: 600; line-height: 1.3; overflow-wrap: break-word; }
+.lanc-t span { display: block; color: var(--muted); font-size: 13px; line-height: 1.35; margin-top: 2px; overflow-wrap: anywhere; }
+.fat-abre .ic-s { display: inline-block; width: 15px; height: 15px; margin: 0 4px 0 -2px; vertical-align: -3px; transition: transform .15s; }
+.lanc.aberta .fat-abre .ic-s { transform: rotate(90deg); }
 .lanc-d { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
 .lanc-d > b { font: 600 18px/1.1 var(--font-d); white-space: nowrap; }
+.lanc-m { display: contents; }
+/* 1.192.0: no celular, o nome e o valor em cima (o valor desce quando uma palavra do nome não cabe ao lado dele) e a frase embaixo,
+   na largura dos dois: quase sempre cabe numa linha só */
+@media (max-width: 600px) {
+  .lanc-m { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
+  .lanc-m::before { content: ''; order: 3; flex: 0 0 100%; }
+  .lanc-t, .lanc-d { display: contents; }
+  .lanc-t > b { order: 1; flex: 1 1 auto; width: min-content; max-width: 100%; }
+  .lanc-d > b { order: 2; margin-left: auto; }
+  .lanc-t > span { order: 4; flex: 1 1 0; min-width: 0; }
+  .lanc-d > .tag { order: 5; flex: none; }
+}
 /* dar baixa como no CronologIA: um círculo do lado; pago fica verde, com o visto */
 .visto { flex: none; display: grid; place-items: center; width: 34px; height: 34px; margin: -5px -4px -5px -2px; border-radius: 50%;
   border: 2px solid color-mix(in srgb, var(--accent) 75%, transparent); color: color-mix(in srgb, var(--accent-text) 45%, transparent); background: transparent; position: relative; }
@@ -1130,6 +1160,9 @@ details summary { list-style-position: inside; }
 .mais-painel.abas { min-height: calc(100dvh - 160px); }
 .mais-head { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; }
 .mais-head h2 { flex: 1; min-width: 0; margin: 0; font: 700 23px/1.1 var(--font-d); letter-spacing: .005em; }
+/* 1.192.0: o valor ao lado do título desce para baixo dele quando não cabe (a 320 px, um ficava em cima do outro) */
+.mais-t { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; }
+.mais-head .mais-t > h2 { flex: 1 1 auto; width: min-content; }
 .mais-ic { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 11px; background: color-mix(in srgb, var(--accent) 17%, transparent); color: var(--accent-text); }
 .mais-ic .ic { width: 21px; height: 21px; }
 .mais-aside { font: 600 17px/1 var(--font-d); color: var(--text-2); white-space: nowrap; }
@@ -1405,7 +1438,7 @@ ul.iag-leg i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
 /* 1.122.0 (o dono: "quando eu clicar no ícone (vale para todos apps) ir para a janela inicial"): o ícone e o nome são o botão que leva ao Agora */
 button.marca { text-align: left; -webkit-tap-highlight-color: transparent; }
 button.side-brand.marca { display: block; width: 100%; }
-.side-nav, .side-lista { display: grid; gap: 2px; }
+.side-nav, .side-lista { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; } /* 1.192.0: um nome comprido não empurra os valores de todos */
 .side-link, .side-item {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 8px 10px;
   border-radius: 10px; text-align: left; color: var(--text); font-weight: 500;
@@ -1425,7 +1458,7 @@ button.side-brand.marca { display: block; width: 100%; }
 }
 .side-tile.terc { --c: var(--terc); }
 .sl-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sl-num { font: 500 15px/1 var(--font-d); color: var(--muted); font-variant-numeric: tabular-nums; }
+.sl-num { flex: none; font: 500 15px/1 var(--font-d); color: var(--muted); font-variant-numeric: tabular-nums; }
 .side-foot { margin: auto 0 0; padding: 18px 10px 0; font-size: 13px; color: var(--muted); }
 
 @media (min-width: 1000px) {
@@ -1526,12 +1559,14 @@ button.side-brand.marca { display: block; width: 100%; }
   .inv-grupos.um { display: block; }
   .inv-grupos:not(.um) .inv-lista { grid-template-columns: minmax(0, 1fr); }
   .inv-grupos > .cx-grupo:nth-child(2) > .cx-grupo-h { margin-top: 0; }
-  .cx-itens { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
-  .cx-it { display: block; min-width: 0; border-bottom: 1px solid var(--line); }
-  .cx-it:nth-child(odd) { padding-right: 16px; box-shadow: inset -1px 0 var(--line); }
-  .cx-it:nth-child(even) { padding-left: 16px; }
-  .cx-it:nth-child(odd):last-child { box-shadow: none; }
-  .cx-it > .lanc, .cx-it > .lanc.fatura { border-bottom: 0; }
+  @media (min-width: 1200px) {  /* 1.192.0: abaixo disso, uma coluna só (em duas, sobravam 96 px para o nome) */
+    .cx-itens { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+    .cx-it { display: block; min-width: 0; border-bottom: 1px solid var(--line); }
+    .cx-it:nth-child(odd) { padding-right: 16px; box-shadow: inset -1px 0 var(--line); }
+    .cx-it:nth-child(even) { padding-left: 16px; }
+    .cx-it:nth-child(odd):last-child { box-shadow: none; }
+    .cx-it > .lanc, .cx-it > .lanc.fatura { border-bottom: 0; }
+  }
 
   /* as janelas viram uma janela no meio da tela */
   .folha {
@@ -1739,7 +1774,7 @@ input[readonly] { opacity: .8; }
 .senha-l:first-child { border-top: 0; padding-top: 2px; }
 .senha-l > .ic { color: var(--muted); flex: none; }
 .senha-l span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.senha-l b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.senha-l b { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .senha-l small { color: var(--muted); font-size: 13px; letter-spacing: .08em; }
 /* Faturas por e-mail (Mais › Configurações › Integrações) */
 #email .status { margin-bottom: 14px; }
@@ -1838,13 +1873,13 @@ input[readonly] { opacity: .8; }
   .ben-box .ben-v { margin-left: auto; }
   .ben-box .achado-row > :last-child { margin-left: auto; }  /* 1.181.0: o Descartar do Para conferir à direita */
 }
-.ben-grupo-cab b { font: 600 16px/1.2 var(--font-d); color: var(--text); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ben-grupo-cab b { font: 600 16px/1.2 var(--font-d); color: var(--text); flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ben-acabou { font: 600 12px/1 var(--font); font-style: normal; color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); border-radius: 999px; padding: 4px 8px; }
 .ben-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
 .ben-row:last-child { border-bottom: 0; }
 .ben-row.vencido { opacity: .6; }
 .ben-t { flex: 1; min-width: 0; text-align: left; }
-.ben-t b { display: block; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ben-t b { display: block; font-size: 16px; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
 .ben-t > span { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
 /* 1.75.0: o que é o benefício, embaixo (até duas linhas na lista) */
 .ben-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--text-2); font-size: 13px; line-height: 1.35; margin-top: 3px; white-space: normal; }
@@ -1906,7 +1941,7 @@ input[readonly] { opacity: .8; }
 .bler-ck { flex: none; width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--line-2); display: grid; place-items: center; color: var(--on-accent); }
 .bler-it.on .bler-ck { background: var(--accent); border-color: var(--accent); }
 .bler-t { flex: 1; min-width: 0; }
-.bler-t b { display: block; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bler-t b { display: block; font-size: 16px; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
 .bler-t > span { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
 .bler-t em { display: inline-block; margin-top: 4px; font: 600 12px/1 var(--font); font-style: normal; color: var(--text-2); background: var(--card-2); border-radius: 999px; padding: 4px 8px; }
 /* Oportunidades: as ofertas dos bancos cadastrados e os bancos sem página (o nome abre o banco) */
@@ -2205,7 +2240,7 @@ input[readonly] { opacity: .8; }
 .cx-grupo:not(.inv-grupo) .lanc:not(.sub) { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; margin: 0; padding: 11px 4px; }
 .cx-grupo:not(.inv-grupo) .fatura-itens { border: 0; border-left: 3px solid var(--line-2); border-radius: 0; margin: 0 0 0 26px; padding: 0 0 0 10px; }
 .cx-grupo:not(.inv-grupo) .cx-it:last-child > .lanc:last-child { border-bottom: 0; }
-@media (min-width: 1000px) {  /* em duas colunas, a linha fina é a da .cx-it; a última linha do cartão, sem ela */
+@media (min-width: 1200px) {  /* em duas colunas, a linha fina é a da .cx-it; a última linha do cartão, sem ela */
   .cx-grupo:not(.inv-grupo) .cx-it > .lanc { border-bottom: 0; padding: 11px 8px; }
   .cx-grupo:not(.inv-grupo) .cx-it:last-child, .cx-grupo:not(.inv-grupo) .cx-it:nth-child(odd):nth-last-child(2) { border-bottom: 0; }
 }
@@ -2214,7 +2249,7 @@ input[readonly] { opacity: .8; }
 .cx-grupo-h .ini { width: 36px; height: 36px; border-radius: 11px; }
 .cx-grupo-h .ini .ic { width: 19px; height: 19px; }
 .cx-grupo-t { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.cx-grupo-t b { font: 600 20px/1.15 var(--font-d); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-grupo-t b { font: 600 20px/1.15 var(--font-d); color: var(--text); overflow-wrap: anywhere; }
 .cx-grupo-t span { font-size: 13px; color: var(--muted); }
 .cx-grupo-v { flex: none; font: 600 16px var(--font-d); }
 .cx-grupo-v.ent { color: var(--entra); }

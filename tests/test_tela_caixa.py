@@ -12,7 +12,7 @@ Os testes marcados com @unittest.expectedFailure esperam o certo e falham hoje: 
 """
 import unittest
 
-from tests.tela_base import Tela, base, BANCOS
+from tests.tela_base import Tela, base, espacos, BANCOS
 import calc  # noqa: E402
 
 
@@ -139,7 +139,7 @@ class Caixa(Tela):
 
     def resumo(self):
         """Os números do topo do mês (Entrou, Saiu, Sobrou) e as linhas pequenas embaixo deles."""
-        return self.pg.locator('.cx-resumo b').all_text_contents(), self.pg.locator('.cx-resumo small').all_text_contents()
+        return espacos(self.pg.locator('.cx-resumo b').all_text_contents()), espacos(self.pg.locator('.cx-resumo small').all_text_contents())
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -542,7 +542,7 @@ class TestParcelas(Caixa):
             with self.subTest(mes=mes):
                 fat = self.faturas()
                 self.assertEqual(len(fat), 1, "uma fatura no mês")
-                self.assertIn(f"1 compra · vence {vence}", fat[0])
+                self.assertIn(f"Ana · vence {vence} · 1 compra", fat[0])
                 self.assertIn("− R$ 300,00", fat[0])
             self.mes(1)
 
@@ -622,7 +622,7 @@ class TestCartao(Caixa):
         self.mes(1)
         fat = self.faturas()
         self.assertEqual(len(fat), 1)
-        self.assertIn("Fatura Banco Azul · Ana\n1 compra · vence 12/12", fat[0])
+        self.assertIn("Fatura Banco Azul\nAna · vence 12/12 · 1 compra", fat[0])
         self.assertEqual(self.ids(), [], "a compra fica dentro da fatura")
 
 
@@ -1009,7 +1009,7 @@ class TestSalario(Caixa):
         self.caixa(lancamentos=[SALARIO])
         self.assertEqual(self.resumo()[0], ["R$ 5.000", "R$ 550", "R$ 4.450"], "entrou o bruto, saiu o imposto")
         self.assertIn("R$ 4.450,00", self.texto('.cx-saldo'), "no saldo de hoje, o líquido")
-        self.assertEqual(self.pg.locator('.cx-grupo.dia .cx-grupo-v').all_text_contents(), ["+ R$ 4.450"], "no mesmo dia do salário")
+        self.assertEqual(espacos(self.pg.locator('.cx-grupo.dia .cx-grupo-v').all_text_contents()), ["+ R$ 4.450"], "no mesmo dia do salário")
 
     def test_despesa_descontada_do_salario_tem_baixa_com_ele(self):
         self.caixa(recorrencias=[SAL_FIXO])
@@ -1210,9 +1210,9 @@ class TestFaturas(Caixa):
         self.caixa(lancamentos=[FARM, POSTO, LIVRO])
         fat = self.faturas()
         self.assertEqual(len(fat), 2, "uma fatura por cartão")
-        self.assertIn("Fatura Banco Azul · Beto\n1 compra · vence 05/11", fat[0])
+        self.assertIn("Fatura Banco Azul\nBeto · vence 05/11 · 1 compra", fat[0])
         self.assertIn("− R$ 60,00", fat[0])
-        self.assertIn("Fatura Banco Azul · Ana\n2 compras · vence 12/11", fat[1])
+        self.assertIn("Fatura Banco Azul\nAna · vence 12/11 · 2 compras", fat[1])
         self.assertIn("− R$ 300,00", fat[1])
         self.assertIn("Aberta", fat[1])
         self.assertEqual(self.ids(), [], "as compras ficam dentro das faturas")
@@ -1225,9 +1225,10 @@ class TestFaturas(Caixa):
         self.assertEqual(len(itens), 2)
         self.assertIn("Farmácia\nSaúde · 20/10", itens[0], "com a data da compra")
         self.assertIn("Posto\nTransporte · 28/10", itens[1])
-        self.assertIn("toque para fechar", self.texto('.lanc.fatura'))
+        self.assertEqual(self.pg.get_attribute('.lanc.fatura', 'aria-expanded'), "true", "a seta para baixo e o aria dizem que está aberta")
         self.clicar('.lanc.fatura')
         self.assertEqual(self.conta('.fatura-itens'), 0, "tocar de novo fecha")
+        self.assertEqual(self.pg.get_attribute('.lanc.fatura', 'aria-expanded'), "false")
 
     def test_pagar_fatura_confirma_o_total(self):
         self.caixa(lancamentos=[FARM, POSTO])
@@ -1249,7 +1250,7 @@ class TestFaturas(Caixa):
     def test_fixo_no_cartao_e_pago_com_a_fatura(self):
         stream = fixo("r-stream", "Streaming", 55.9, 15, "2026-01", conta="k-ana", cartao=True, categoria="c-assinaturas")
         self.caixa(recorrencias=[stream], lancamentos=[FARM])
-        self.assertIn("2 compras · vence 12/11", self.faturas()[0], "a assinatura de outubro entra na fatura de novembro")
+        self.assertIn("vence 12/11 · 2 compras", self.faturas()[0], "a assinatura de outubro entra na fatura de novembro")
         self.assertIn("− R$ 145,90", self.faturas()[0])
         self.clicar('button.visto[data-a="fatura-pagar"]')
         self.clicar('.folha-pe [data-a="confirmar"]')
@@ -1311,7 +1312,7 @@ class TestListaCaixa(Caixa):
     def test_lista_agrupa_por_dia_com_a_soma_do_dia(self):
         self.caixa(lancamentos=LISTA)
         self.assertEqual(self.pg.locator('.cx-grupo.dia .cx-grupo-t b').all_text_contents(), ["dom, 1 de nov", "Hoje, 2 de nov", "sex, 20 de nov", "sáb, 28 de nov"])
-        self.assertEqual(self.pg.locator('.cx-grupo.dia .cx-grupo-v').all_text_contents(), ["+ R$ 3.800", "− R$ 300", "− R$ 100", "+ R$ 400"])
+        self.assertEqual(espacos(self.pg.locator('.cx-grupo.dia .cx-grupo-v').all_text_contents()), ["+ R$ 3.800", "− R$ 300", "− R$ 100", "+ R$ 400"])
 
     def test_saldo_de_hoje_do_fim_do_mes_e_dos_outros_meses(self):
         self.caixa(lancamentos=LISTA)
@@ -1348,7 +1349,7 @@ class TestCategorias(Caixa):
                          [["cx-por-categoria", "Gastos por categoria"], ["cx-por-recebimento", "Recebimentos por categoria"]])
         self.assertEqual(self.comps(), [["Moradia", "R$ 1.200", "75,0%"], ["Mercado", "R$ 300", "18,8%"], ["Transporte", "R$ 100", "6,3%"]])
         self.assertIn("2 lançamentos", self.textos('#cx-por-categoria .comp .sub')[1])
-        self.assertEqual(self.pg.locator('#cx-por-categoria .stat-duo b').first.text_content(), "R$ 1.600", "gastos em novembro")
+        self.assertEqual(espacos(self.pg.locator('#cx-por-categoria .stat-duo b').first.text_content()), "R$ 1.600", "gastos em novembro")
         self.assertEqual(self.comps("#cx-por-recebimento"), [["Salário", "R$ 5.000", "90,9%"], ["Freelance", "R$ 500", "9,1%"]])
         self.assertEqual(self.pg.locator('#cx-por-recebimento .stat-duo span').first.text_content(), "Recebimentos em novembro")
         self.assertEqual(self.conta('#cx-por-recebimento .nota'), 0, "o Pela data da compra só nos gastos")
@@ -1379,7 +1380,7 @@ class TestCategorias(Caixa):
         self.assertEqual(self.textos('#app [data-a="cat-per"]'), ["Mês atual", "Mês passado", "12 meses", "Outro"], "quatro, como no Fluxo")
         self.assertEqual(self.textos('#app [data-a="cat-per"].on'), ["Mês atual"], "de início, o mês atual")
         self.assertEqual(self.conta('#app [data-a="cat-per"] .ic-s'), 4, "cada botão com o ícone")
-        duo = lambda: self.pg.locator('#cx-por-categoria .stat-duo > div').all_inner_texts()  # noqa: E731
+        duo = lambda: self.textos('#cx-por-categoria .stat-duo > div')  # noqa: E731
         self.assertEqual(duo()[0].split("\n"), ["Gastos em novembro", "R$ 1.600"])
         self.clicar('#app [data-a="cat-per"][data-v="passado"]')
         self.assertEqual(duo()[0].split("\n"), ["Gastos em outubro", "R$ 400"])
@@ -1411,7 +1412,7 @@ class TestCategorias(Caixa):
     def test_media_dos_3_meses_antes(self):
         lanc = [desp(f"m{m}", "Mercado", v, f"2026-{m:02d}-10", True, categoria="c-mercado") for m, v in ((8, 300), (9, 600), (10, 900), (11, 300))]
         self.caixa(ui={"cxModo": "categorias"}, lancamentos=lanc)
-        self.assertEqual(self.pg.locator('#app .stat-duo b').all_text_contents(), ["R$ 300", "R$ 600"], "novembro e a média de agosto a outubro")
+        self.assertEqual(espacos(self.pg.locator('#app .stat-duo b').all_text_contents()), ["R$ 300", "R$ 600"], "novembro e a média de agosto a outubro")
         self.assertEqual(self.textos('.comp .sub'), ["1 lançamento · média R$ 600"])
         self.assertEqual(self.comps()[0][2], "100,0% · ▼ 50%", "metade da média")
 
@@ -1671,7 +1672,7 @@ class TestContas1192(Caixa):
         self.assertEqual((e["descricao"], e["conta"], e["cartao"], e["pago"], e["valor"]), ("Estorno", "k-ana", True, False, 200))
         fat = self.faturas()
         self.assertEqual(len(fat), 1)
-        self.assertIn("1 compra e 1 estorno · vence 12/11", fat[0])
+        self.assertIn("Ana · vence 12/11 · 1 compra e 1 estorno", fat[0])
         self.assertIn("− R$ 300,00", fat[0])
         self.assertEqual(self.ids(), [], "o estorno fica dentro da fatura")
         self.assertEqual(self.resumo()[0][:2], ["R$ 0", "R$ 0"], "nada entrou e nada saiu")

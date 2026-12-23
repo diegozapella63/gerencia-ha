@@ -144,6 +144,16 @@ class TestPaginaEPdf(unittest.TestCase):
         self.assertNotIn("<small></small>", h)
         self.assertNotIn('class="filtro"', h)
 
+    def test_o_r_cifrao_preso_ao_numero(self):
+        """1.192.0: nas três páginas, o R$ não fica sozinho no fim da linha; o PDF e o texto das ferramentas seguem com o espaço comum."""
+        d, ins = casa()
+        for nome, h in (("oportunidades", S.gerar_relatorio_ob(d, None, "tudo", insumos=ins)), ("patrimônio", S.gerar_relatorio(d)), ("financeiro", S.gerar_relatorio_graficos(d))):
+            h = h.decode()
+            self.assertNotRegex(h, r"R\$ \d", nome)
+            if nome != "patrimônio":
+                self.assertRegex(h, "R\\$\u00a0\\d", nome)
+        self.assertNotIn("\u00a0", json.dumps(S.dados_relatorio_ob(d, insumos=ins), ensure_ascii=False))
+
     def test_pagina_vazia(self):
         h = S.gerar_relatorio_ob(S.vazio(), None, "tudo", insumos=NADA).decode()
         self.assertIn('<p class="vazio">Nenhum benefício nem oportunidade ainda.</p>', h)

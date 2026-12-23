@@ -648,7 +648,7 @@ class TestDicasEFormatos(Tela):
 
     def test_formatos(self):
         self.usar(base())
-        self.assertEqual(self.js("[T.brl(1234.5), T.brl(1234.5, 0), T.brlS(-10), T.brlS(-0.001), T.plural(1, 'item', 'itens'), T.plural(2, 'item', 'itens')]"),
+        self.assertEqual(self.js("[T.brl(1234.5), T.brl(1234.5, 0), T.brl(-10), T.brl(-0.001), T.plural(1, 'item', 'itens'), T.plural(2, 'item', 'itens')]"),
                          ["R$ 1.234,50".replace(" ", " "), "R$ 1.235", "−R$ 10,00", "R$ 0,00", "1 item", "2 itens"])
         self.assertEqual(self.js("[T.parseNum('1.234,56'), T.parseNum('12.5'), T.parseNum(' 2 000,00 '), T.parseNum('')].map(x => Number.isNaN(x) ? 'NaN' : x)"),
                          [1234.56, 12.5, 2000, "NaN"])

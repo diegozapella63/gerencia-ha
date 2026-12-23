@@ -11,6 +11,7 @@ Dados sempre inventados (Ana, Beto, Banco Azul...): nunca nomes, bancos ou valor
 """
 import json
 import os
+import re
 import unittest
 from datetime import date
 
@@ -194,6 +195,23 @@ LARGURA = """(() => {
   return { passa: document.documentElement.scrollWidth > W, fora: fora.slice(0, 10), cortados };
 })()"""
 
+# 1.192.0: na tela, o espaço do «R$ 5», o de «50 mil», o de antes do « ·» e o de «parcela 8/10» não quebram a linha (são o \xa0). Para o
+# teste ler como a pessoa lê, js(), texto(), textos(), tela(), folha_texto() e aviso() o devolvem como o espaço comum; os outros \xa0 e o
+# dados() ficam crus (o que é guardado não pode ter esse espaço).
+_NBSP = re.compile(r"(?<=\$)\xa0|\xa0(?=·)|(?<=parcela)\xa0|(?<=vence)\xa0|(?<=dia)\xa0|(?<=\d)\xa0(?=(?:compras?|estornos?|mil|mi|bi)\b)")
+
+
+def espacos(x):
+    """O espaço que não quebra dos valores e do « ·» como o espaço comum (em textos, listas e objetos)."""
+    if isinstance(x, str):
+        return _NBSP.sub(" ", x)
+    if isinstance(x, list):
+        return [espacos(i) for i in x]
+    if isinstance(x, dict):
+        return {k: espacos(v) for k, v in x.items()}
+    return x
+
+
 _ABRIR = """async (a) => {
   const T = window.GERENCIA_TESTE;
   T.fecharFolha(true);
@@ -258,6 +276,9 @@ class Tela(unittest.TestCase):
     # ---- funções do app
     def js(self, expr, arg=None):
         """Roda uma expressão com T (as funções do app) e a (o argumento); devolve o resultado (espera Promises)."""
+        return espacos(self._cru(expr, arg))
+
+    def _cru(self, expr, arg=None):
         return self.pg.evaluate(f"async (a) => {{ const T = window.GERENCIA_TESTE; return ({expr}); }}", arg)
 
     def usar(self, d):
@@ -329,17 +350,17 @@ class Tela(unittest.TestCase):
 
     def texto(self, sel):
         loc = self.pg.locator(sel)
-        return loc.first.inner_text() if loc.count() else None
+        return espacos(loc.first.inner_text()) if loc.count() else None
 
     def textos(self, sel):
-        return self.pg.locator(sel).all_inner_texts()
+        return espacos(self.pg.locator(sel).all_inner_texts())
 
     def conta(self, sel):
         return self.pg.locator(sel).count()
 
     def tela(self):
         """O texto da tela principal (sem as janelas)."""
-        return self.pg.inner_text("#app")
+        return espacos(self.pg.inner_text("#app"))
 
     def folha(self):
         """Título da janela de cima, ou None (sem janela aberta, mesmo que a animação de fechar ainda esteja na tela)."""
@@ -360,8 +381,8 @@ class Tela(unittest.TestCase):
         self.esperar()
 
     def dados(self):
-        """Os dados como estão salvos agora (cópia)."""
-        return self.js("JSON.parse(JSON.stringify(T.S.d))")
+        """Os dados como estão salvos agora (cópia, com cada texto como foi guardado)."""
+        return self._cru("JSON.parse(JSON.stringify(T.S.d))")
 
     def aviso(self):
         """O aviso que está na tela (embaixo, some sozinho), ou None."""

@@ -17,7 +17,7 @@ import re
 import unittest
 
 from tests.base import RAIZ, pasta_temp
-from tests.tela_base import Tela, base, BANCOS
+from tests.tela_base import Tela, base, espacos, BANCOS
 
 
 def brl0(v):
@@ -405,7 +405,7 @@ class TestInicio(TelaMais):
         self.assertIsNone(self.linha("#app .op", "Vence em"), "1.69.0: 18 dias antes, sem aviso")
         self.assertIn("em 18 dias", self.linha(".hl-row", "Vence primeiro"), "o destaque continua")
         self.abrir(base(bancos=BANCOS, investimentos=[dict(INV_CDB, vencimento="2026-11-03")]))
-        self.assertEqual(self.linha("#app .op", "Vence amanhã"), "Vence amanhã CDB Azul · decida para onde vai o dinheiro 1 dias")
+        self.assertEqual(self.linha("#app .op", "Vence amanhã"), "Vence amanhã CDB Azul · decida para onde vai o dinheiro R$ 10.000")
 
     def test_investimento_vencido_avisa(self):
         self.abrir(base(bancos=BANCOS, investimentos=[dict(INV_CDB, vencimento="2026-10-01")]))
@@ -2046,7 +2046,7 @@ class TestRelatorioNoTema(TelaMais):
             self.assertEqual([f[2] for f in filtro], ["", "", "on"])
             self.assertEqual(pg.locator("h2").all_inner_texts()[0].split("\n")[0], "De Beto")
             self.assertEqual(pg.locator("text=CDB Azul").count(), 0)
-            self.assertEqual(pg.inner_text(".resumo"), "De terceiros\nR$ 1.218.500,00")
+            self.assertEqual(espacos(pg.inner_text(".resumo")), "De terceiros\nR$ 1.218.500,00")
             # o cabeçalho dos relatórios dos apps: o ícone, o app, o título e a linha de baixo, sem nada cortado
             self.assertEqual(pg.inner_text(".cab h1"), "Relatório")
             self.assertEqual(pg.inner_text(".cab .app"), "GerencIA · finanças")

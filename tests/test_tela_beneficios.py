@@ -857,7 +857,7 @@ class TestOportunidades(TelaBen):
         self.assertEqual(self.conta('.folha .campo:has(#fmeta-ganha).dobra-c'), 0, "o nome não fecha")
         self.preencher("#fmeta-valor", "50.000")
         self.clicar('.folha .campo:has(#fmeta-valor) > label')
-        self.assertEqual(self.conta('.folha .campo:has(#fmeta-valor).dobra-c.shut'), 1, "o Pede investido fecha")
+        self.assertEqual(self.conta('.folha .campo:has(#fmeta-valor).dobra-c.shut'), 1, "o Investimento pedido fecha")
         self.assertEqual(self.texto('.folha .campo:has(#fmeta-valor) > label .fl-val'), "· R$ 50.000")
         self.assertNotEqual(self.js("document.activeElement && document.activeElement.id"), "fmeta-valor", "o toque no título não põe o foco no campo")
         self.clicar('.folha .campo:has(#fmeta-valor) > label')
@@ -1036,7 +1036,7 @@ class TestMilhas(TelaBen):
         self.assertEqual(self.folha(), "Novo benefício", "volta ao formulário")
         self.assertEqual(self.esperar_aviso("Lido"), "Lido: saldo, nível, qualificáveis, o que vence. Confira e salve.")
         self.assertEqual([self.js(f"document.getElementById('{i}').value") for i in ("fben-saldo", "fben-nivel", "fben-tem", "fben-venc", "fben-venc-data")],
-                         ["12000", "Prata", "5000", "3000", "2027-01-31"])
+                         ["12.000", "Prata", "5.000", "3.000", "2027-01-31"], "1.192.0: com o ponto de milhar")
         # a página do programa: o próximo nível, as vantagens, a tabela de resgate e como trocar
         self.clicar('#folhas .imp-tile[data-ini="texto"]')
         self.preencher("#bler-txt", "voamais.exemplo/niveis")

@@ -648,12 +648,16 @@ class TestGraficos(_Tela):
         self.abrir(base(bancos=BANCOS, lancamentos=lancamentos, ajustes={"corrigir": True, "prever_dia": prever}),
                    ui={"tab": "caixa", "cxModo": "fluxo", "cxPeriodo": "meio"})
 
+    def margem(self, graf):
+        """Onde a área do desenho começa (1.192.0: do tamanho do maior número da escala, não mais fixa em 46 px)."""
+        return self.js("+document.querySelector('#' + a + ' svg line.grid').getAttribute('x1')", graf)
+
     def ponto(self, graf, i):
         """Onde fica, na página, o mês i do gráfico (o meio da barra no Fluxo, o ponto da linha no Saldo)."""
         return self.js("""(() => {
             const el = document.querySelector('#' + a[0]), svg = el.querySelector('svg'), rc = svg.getBoundingClientRect();
-            const W = +svg.getAttribute('width'), n = T.CACHE.fluxo.length;
-            const x = a[0] === 'ch-fluxo' ? 46 + (a[1] + 0.5) * (W - 46 - 6) / n : 46 + (a[1] + 0.5) * (W - 46 - 10) / n;
+            const W = +svg.getAttribute('width'), n = T.CACHE.fluxo.length, pl = +svg.querySelector('line.grid').getAttribute('x1');
+            const x = pl + (a[1] + 0.5) * (W - pl - (a[0] === 'ch-fluxo' ? 6 : 10)) / n;
             return [rc.left + x * rc.width / W, rc.top + rc.height / 2];
         })()""", [graf, i])
 
@@ -690,7 +694,7 @@ class TestGraficos(_Tela):
         self.assertEqual(self.quadrinho("ch-fluxo"), ["outubro de 2026", [["R$ 5.000", "Entradas"], ["R$ 1.200", "Saídas"], ["R$ 500", "Aportes"], ["R$ 3.300", "Sobrou"]]])
         hl = self.js("(h => [h.style.display, +h.getAttribute('x'), +h.getAttribute('width')])(document.getElementById('fx-hl'))")
         self.assertEqual(hl[0], "", "a faixa do mês acende")
-        self.assertAlmostEqual(hl[1], 46 + OUT * hl[2], delta=0.11, msg="em cima de outubro")
+        self.assertAlmostEqual(hl[1], self.margem("ch-fluxo") + OUT * hl[2], delta=0.11, msg="em cima de outubro")
         self.passar("ch-fluxo", NOV)
         self.assertEqual(self.quadrinho("ch-fluxo"), ["novembro de 2026 · até agora e previsto", [["R$ 5.000", "Entradas"], ["R$ 1.300", "Saídas"], ["R$ 3.700", "Sobrou"]]],
                          "sem aporte no mês, sem a linha de aportes")
@@ -728,7 +732,8 @@ class TestGraficos(_Tela):
         self.assertEqual(self.quadrinho("ch-saldo"), ["Fim de outubro de 2026", [["R$ 3.300", "em caixa"]]])
         cruz = self.js("(g => [g.style.display, +g.querySelector('line').getAttribute('x1'), +g.querySelector('circle').getAttribute('cx')])(document.getElementById('sd-x'))")
         W = self.js("+document.querySelector('#ch-saldo svg').getAttribute('width')")
-        x = 46 + (OUT + 0.5) * (W - 56) / 12
+        pl = self.margem("ch-saldo")
+        x = pl + (OUT + 0.5) * (W - pl - 10) / 12
         self.assertEqual(cruz[0], "", "a linha do mês aparece")
         self.assertAlmostEqual(cruz[1], x, delta=0.01)
         self.assertAlmostEqual(cruz[2], x, delta=0.01)

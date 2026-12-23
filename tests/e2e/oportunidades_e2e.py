@@ -10,7 +10,7 @@ import urllib.request
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sim, estado
+from _confere import igual, tem, sim, estado, espacos
 
 SP = sys.argv[1]
 erros = []
@@ -94,6 +94,7 @@ with sync_playwright() as p:
     g = pg.evaluate("""(() => { const r = document.querySelector('#oportunidades .op-row'), g = r.querySelector('.op-ganho'), b = g.querySelector('b');
         return [Math.round(g.getBoundingClientRect().width) === Math.round(r.getBoundingClientRect().width), b.textContent, getComputedStyle(b).color, getComputedStyle(g.querySelector('span')).color,
                 g.querySelector('span').textContent]; })()""")
+    g = espacos(g)
     sim(g[0] and g[1].startswith("+R$ ") and g[2] != g[3] and g[4] == "em 1 ano com R$ 10 mil", "quanto rende em destaque, na largura toda", g)
     pg.locator("#oportunidades").screenshot(path=f"{SP}/shots/op-invest-escuro.png")
 

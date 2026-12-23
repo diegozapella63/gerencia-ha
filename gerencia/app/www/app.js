@@ -151,20 +151,28 @@ const NFC = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractio
 const OC = '•••••';
 // 1.142.0: o que arredonda para zero sai sem o sinal (o «R$ -0 por mês» dos Fixos)
 const semMenosZero = (v, c) => Math.abs(v) < (c ? 0.005 : 0.5) ? 0 : v;
-const brl = (v, c = 2) => S.oculto ? `R$ ${OC}` : 'R$ ' + (c ? NF2 : NF0).format(semMenosZero(v, c));
+// 1.192.0: o «R$» preso ao número (o espaço que não quebra: ele não fica sozinho no fim da linha) e o negativo sempre com o sinal
+// na frente, «−R$ 5» (o Caixa escrevia «R$ -5»), como o fmt_brl do calc.py
+const RS = 'R$\u00a0', US = 'US$\u00a0';
+// o brlFora não esconde: o preço de uma loja ou de um plano (não é da casa) e o que vai para os dados
+const brlFora = (v, c = 2) => { const x = semMenosZero(v, c); return (x < 0 ? '−' : '') + RS + (c ? NF2 : NF0).format(Math.abs(x)); };
+const brl = (v, c = 2) => S.oculto ? RS + OC : brlFora(v, c);
 const numf = (v, c = 2) => S.oculto ? OC : (c ? NF2 : NF0).format(v);
 const pct = v => NFP.format(v);
 // fatias (categorias, divisão da carteira): sempre uma casa, para os números ficarem do mesmo tamanho
 const NF1 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const pct1 = v => NF1.format(v);
-const brlS = (v, c = 2) => (v < -0.005 ? '−' : '') + brl(Math.abs(v), c);
+// 1.192.0: «Sobrou R$ 2.281» ou, no vermelho, «Faltou R$ 49.081»: a palavra diz o sinal, como no Fim do mês («Vai faltar»)
+const sobrou = v => [semMenosZero(v, 0) < 0 ? 'Faltou' : 'Sobrou', brl(Math.abs(v), 0)];
+// 1.192.0: os pedaços de uma linha com « · » no meio; na quebra, o ponto fica no fim da linha de cima
+const junta = l => l.filter(Boolean).join('\u00a0· ').replace(/ · /g, '\u00a0· ');
 // 1.192.0: «712» (sem centavos), «1,5 mil», «2,3 mi»: o compacto do graficos.py
 const curto = v => { const a = Math.abs(v), t = NFC.format(a < 1000 ? Math.round(a) : a); return (v < 0 && t !== '0' ? '−' : '') + t; };
 const compacto = v => S.oculto ? '•••' : curto(v);
 // 1.188.0 (o dono, com o print da barra lateral: "faltou o R$ da moeda aqui"): o dinheiro curto com o R$
-const brlLado = v => S.oculto ? '•••' : 'R$ ' + curto(v);
+const brlLado = v => S.oculto ? '•••' : RS + curto(v);
 // dinheiro digitado: "100.000", "100000", "1.234,56" ou "1234,5"
-const numDinheiro = t => { const s = String(t ?? '').trim().replace(/[\sR$]/g, ''); if (!s) return NaN; return parseFloat(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '') : s); };
+const numDinheiro = t => { const s = String(t ?? '').trim().replace(/[\sR$]/g, '').replace('−', '-'); if (!s) return NaN; return parseFloat(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '') : s); };
 const parseNum = t => { const s = String(t ?? '').trim().replace(/\s/g, ''); if (!s) return NaN; return parseFloat(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); };
 const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
 
@@ -1328,7 +1336,7 @@ function telaInicio() {
   if (!d.investimentos.length) {
     const r = resumoMes(compHoje());
     html += `<div class="ini-g so-caixa">${placar({ cab: 'Saldo em caixa', data: fData(h), valor: numf(saldoCaixa(), 0), rotulo: `Saldo em caixa de ${brl(saldoCaixa(), 0)}`,
-      cols: [['Entrou', brl(r.entrou, 0), 'ent'], ['Saiu', brl(r.saiu, 0), 'sai'], ['Sobrou', brl(r.sobra, 0), true]] })}<div class="ini-lado">${buscaAgora()}</div></div>`;
+      cols: [['Entrou', brl(r.entrou, 0), 'ent'], ['Saiu', brl(r.saiu, 0), 'sai'], [...sobrou(r.sobra), true]] })}<div class="ini-lado">${buscaAgora()}</div></div>`;
     if (q) return html + achadosAgora(q);
     // sem investimentos, o placar é o caixa: sem o Caixa do mês
     return html + cartoesAgora({ horas: cardHoras() || null, fim: cardFimDoMes(), caixa: null, dicas: dicasAgora(), avisos: avisosInicio(h) });
@@ -1405,7 +1413,7 @@ function telaInicio() {
     const x = breve[0];
     av.push(`<button class="op" data-a="inv" data-id="${x.i.id}"><div class="op-ic terc">${ic('calendar')}</div>
       <div class="op-t"><b>Vence ${quandoVence(diasEntre(h, x.dt))}</b><span>${esc(x.i.nome)} · decida para onde vai o dinheiro</span></div>
-      <div class="op-n alerta">${diasEntre(h, x.dt)}<small>dias</small></div>${ic('chev', 'chev')}</button>`);
+      <div class="op-n">${brl(valorHoje(x.i), 0)}</div>${ic('chev', 'chev')}</button>`);
   }
   const velhos = d.investimentos.filter(i => i.indexador !== 'parado' && diasEntre(pData(i.data_valor) || h, h) > 60);
   if (velhos.length) {
@@ -1560,7 +1568,7 @@ function cardCaixaInicio() {
       <b class="cx-rv">${brlG(r.sobra)}</b></div>
     <div class="cxv">${linha('ent', 'plus', 'Entrou', brl(r.entrou, 0), r.aEntrar ? `+ ${brl(r.aEntrar, 0)} a receber` : '', barra(entJa, entVem))}
       ${linha('sai', 'minus', 'Saiu', brl(r.saiu, 0), r.aSair ? `+ ${brl(r.aSair, 0)} a pagar` : '', barra(saiJa, saiVem))}
-      ${linha('sob', 'wallet', 'Sobrou', brlG(r.sobra), `previsto ${brlG(r.previsto)}`, ringHtml)}${balHtml}</div>
+      ${linha('sob', 'wallet', ...sobrou(r.sobra), `previsto ${brlG(r.previsto)}`, ringHtml)}${balHtml}</div>
     <div class="cx-card-pes">${linhaPrevisao()}<button class="cx-card-pe cx-saldo-pe" data-a="tab" data-v="caixa"><span>Saldo hoje <b>${brl(saldoCaixa(), 0)}</b> · ${compOn() ? 'em ' + diaMes(fimComp(ym)) : 'fim do mês'} <b>${brl(saldoPrevisto(ym), 0)}</b></span>${ic('chev', 'chev')}</button></div></div>`;
 }
 function avisosCaixa(h) {
@@ -1729,7 +1737,7 @@ function telaInvest() {
   const como = invAgrupar(), agrupa = !!(l.length || bensCard);
   // o Abrir tudo dos grupos, no título da Carteira, à direita (o PADROES.md: quando ele fecha só o que está dentro de um cartão)
   html += `<section class="card inv-sec" id="inv-carteira"><div class="rot">${rotIc('wallet')}<span class="rot-t">Carteira</span><b>${brl(soma + (bensCard ? S.bens.hoje || 0 : 0), 0)}</b>${agrupa ? '<button type="button" class="dobrar-tudo dt-rot" data-cabecas="#inv-carteira .inv-grupo > .cx-grupo-h" data-escopo="#inv-carteira" hidden></button>' : ''}</div>
-    <div class="resumo-lista"><span>${plural(l.length, 'investimento', 'investimentos')} · rende ≈ ${brl(mes, 0)}/mês</span><b>${brl(soma, 0)}</b></div>
+    <div class="resumo-lista"><span>${junta([plural(l.length, 'investimento', 'investimentos'), `rende ≈ ${brl(mes, 0)}/mês`, bensCard && `mais ${brl(S.bens.hoje || 0, 0)} em bens`])}</span><b>${brl(soma, 0)}</b></div>
     ${agrupa ? gruposCarteira(l, como, bensCard) : '<div class="vazio">Nenhum investimento com esse filtro.</div>'}</section>`;
   const g = listaGraf();
   const sec = (id, icone, titulo, corpo, tom = '') => `<section class="card inv-sec" id="inv-${id}"><div class="rot">${rotIc(icone, tom)}<span class="rot-t">${titulo}</span></div>${corpo}</section>`;
@@ -1820,7 +1828,9 @@ function grafEvolucao(lista) {
   const lb = lista.filter(i => i.tipo === 'bens'), bi0 = lb.reduce((a, i) => a + valorHoje(i), 0);
   const biN = lb.reduce((a, i) => a + (i.partes && i.partes.length ? partesHoje(i).reduce((x, p) => x + p.v * Math.pow(1 + p.r, u.gAnos), 0)
     : valorHoje(i) * Math.pow(1 + taxaAnual(i), u.gAnos)), 0);
-  const rend = fim.valor - fim.aplicado + (bi0 - biN), perdaBens = (bi0 - biN) + (b0 - bN);
+  const rend = fim.valor - fim.aplicado + (bi0 - biN), perdaBens = bi0 - biN;
+  // 1.192.0: o número grande fala da linha do gráfico (o investido); os bens do InventarIA, que têm a linha deles, vão embaixo
+  const dif = (v, antes, depois) => Math.abs(v) > 0.5 ? `${antes}${v > 0 ? '−' : '+'}${brl(Math.abs(v), 0)}${depois}` : '';
   if (soBens || u.banco || (u.filtro === 'terc' && u.pessoa)) CACHE.hist = [];
   const anosTxt = u.gAnos === 1 ? '1 ano' : `${u.gAnos} anos`;
   // 1.148.0 (o dono: "A opção de Horizonte deve estar acima do gráfico como a primeira coisa no card no modelo padrão de
@@ -1830,8 +1840,8 @@ function grafEvolucao(lista) {
     `<button class="chip${u.gAnos === a ? ' on' : ''}" data-a="g" data-k="gAnos" data-v="${a}">${ic('calendar', 'ic-s')}${a === 1 ? '1 ano' : a + ' anos'}</button>`).join('')}<button class="chip${outroAnos ? ' on' : ''}" data-a="g-anos-outro" aria-label="Outro horizonte">${ic('sliders', 'ic-s')}${outroAnos ? u.gAnos + ' anos' : 'Outro'}</button></div>`;
   let html = `<div class="card alto-lista hz-card">${filtrosHtml('horizonte', anosTxt, hz, 'Horizonte', 'calendar')}</div>
   <div class="graf-card">
-    <div class="stat-duo"><div><span>${soBens ? 'Bens hoje' : 'Hoje'}</span><b>${brl(pj.pts[0].valor + b0, 0)}</b>${CACHE.bens && !soBens ? `<small class="neutro">com ${brl(b0, 0)} em bens</small>` : ''}</div>
-      <div><span>Em ${anosTxt}${u.gIR && !soBens ? ', líquido' : ''}</span><b>${brl(fim.valor + bN, 0)}</b><small${soBens ? ' class="neutro"' : ''}>${soBens ? `perdem ${brl(b0 - bN, 0)}` : `+${brl(rend, 0)} de rendimento${perdaBens > 0.5 ? ` · bens −${brl(perdaBens, 0)}` : perdaBens < -0.5 ? ` · bens +${brl(-perdaBens, 0)}` : ''}`}</small></div></div>
+    <div class="stat-duo"><div><span>${soBens ? 'Bens hoje' : 'Hoje'}</span><b>${brl(soBens ? b0 : pj.pts[0].valor, 0)}</b>${CACHE.bens && !soBens ? `<small class="neutro">mais ${brl(b0, 0)} em bens</small>` : ''}</div>
+      <div><span>Em ${anosTxt}${u.gIR && !soBens ? ', líquido' : ''}</span><b>${brl(soBens ? bN : fim.valor, 0)}</b><small${soBens ? ' class="neutro"' : ''}>${soBens ? `perdem ${brl(b0 - bN, 0)}` : `+${brl(rend, 0)} de rendimento${dif(perdaBens, '\u00a0· bens ', '')}`}${CACHE.bens && !soBens ? `<span>mais ${brl(bN, 0)} em bens${dif(b0 - bN, ' (', ')')}</span>` : ''}</small></div></div>
     <div class="chart" id="ch-evo" role="img" aria-label="Evolução do dinheiro: registrado até hoje e projetado para ${anosTxt}"></div>
     <div class="leg">${soBens ? '<span><i class="k" style="--kc:var(--c4)"></i>Bens</span>' : `
       ${CACHE.hist.length ? `<span><i class="k" style="--kc:var(--accent)"></i>Registrado</span>` : ''}
@@ -2242,7 +2252,7 @@ function compYm(dt) {
   return addYm(ym, 1);
 }
 const compHoje = () => compYm(iso(hoje()));
-const diaMes = s => `${+s.slice(8, 10)}/${+s.slice(5, 7)}`;
+const diaMes = s => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
 const faixaComp = ym => `${diaMes(iniComp(ym))} a ${diaMes(fimComp(ym))}`;
 
 function contas() {
@@ -2392,6 +2402,10 @@ function descontosDe(l) {
 }
 const totalDescontos = l => round2(descontosDe(l).reduce((s, d) => s + d.valor, 0));
 const liquidoDe = l => round2((+l.valor || 0) - totalDescontos(l));
+// 1.192.0: o que cai na conta de um recebimento fixo: sem os descontos e sem os gastos que saem dele (o plano de saúde descontado do
+// salário), a mesma conta do Caixa e da janela; os Fixos esqueciam os gastos ligados
+const ligadosDoFixo = (r, ym = ymHoje()) => S.d.recorrencias.filter(x => x.tipo !== 'receita' && x.vinculo === r.id && ativaEm(x, ym));
+const liquidoFixo = r => round2(liquidoDe(r) - ligadosDoFixo(r).reduce((s, x) => s + (+x.valor || 0), 0));
 const regraDesc = d => d.regra.modo === 'pct' ? `${pct(+d.regra.valor)}% ${d.baseNome ? 'de ' + d.baseNome : 'do bruto'}` : 'valor fixo';
 const NA_FONTE = 'já pago, na fonte';
 function comDescontos(lista) { const out = []; for (const l of lista) { out.push(l); for (const d of descontosDe(l)) out.push(d); } return out; }
@@ -2652,11 +2666,11 @@ function telaCaixa() {
 }
 
 function resumoCaixaHTML(ym) {
-  const r = resumoMes(ym);
+  const r = resumoMes(ym), [nome, valor] = sobrou(r.sobra);
   return `<div class="cx-resumo">
     <div><span>Entrou</span><b class="ent">${brl(r.entrou, 0)}</b>${r.aEntrar ? `<small>+ ${brl(r.aEntrar, 0)} a receber</small>` : ''}</div>
     <div><span>Saiu</span><b class="sai">${brl(r.saiu, 0)}</b>${r.aSair ? `<small>+ ${brl(r.aSair, 0)} a pagar</small>` : ''}</div>
-    <div><span>Sobrou</span><b>${brl(r.sobra, 0)}</b><small>previsto ${brl(r.previsto, 0)}</small></div></div>`;
+    <div><span>${nome}</span><b>${valor}</b><small>previsto ${brl(r.previsto, 0)}</small></div></div>`;
 }
 
 function caixaLista() {
@@ -2913,7 +2927,7 @@ function linhaLanc(l, dentroFatura, op = {}) {
   // 1.177.0: nos achados do Procurar do Agora (op.ano), a data de outro ano com o ano
   const quando = op.data && !dentroFatura && l.dc ? (op.ano && l.dc.slice(0, 4) !== String(hoje().getFullYear()) ? fData(pData(l.dc)) : fDataC(pData(l.dc)))
     : dentroFatura === 'cartao' ? fDataC(pData(l.data)) : '';
-  const extras = [l.parcela ? 'parcela ' + l.parcela : '', l.recorrencia ? 'fixo' : '', dentroFatura === true ? fDataC(pData(l.data)) : '',
+  const extras = [l.parcela ? 'parcela\u00a0' + l.parcela : '', l.recorrencia ? 'fixo' : '', dentroFatura === true ? fDataC(pData(l.data)) : '',
     l.desconto ? 'descontado de ' + (l.paiDesc || 'recebimento') : '', l.vinculo && !ehRec(l) ? 'baixa com ' + nomeVinculo(l) : ''].filter(Boolean);
   const apo = ehAporte(l);
   const estado = l.pago || dentroFatura || l.desconto || l.vinculo ? '' : `<span class="tag ${atras ? 'alerta' : 'pend'}">${atras ? (rec || apo ? 'Atrasado' : 'Atrasada') : (ehEstorno(l) ? 'A descontar' : rec ? 'A receber' : apo ? 'A aplicar' : 'A pagar')}</span>`;
@@ -2930,12 +2944,13 @@ function linhaLanc(l, dentroFatura, op = {}) {
   const acao = !LS ? 'data-a="lanc"' : pode ? `data-a="lsel-marcar" aria-pressed="${on}"` : 'aria-disabled="true"';
   return `<div class="lanc${dentroFatura === true ? ' sub' : ''}${baixa && l.pago ? ' feito' : ''}${LS && !pode ? ' fora' : ''}${on ? ' marcado' : ''}" ${acao} data-id="${esc(l.id)}" role="button" tabindex="0">${selMarca}
     <span class="ini${apo ? ' apo' : ''}" style="--c:${corCat(l)}">${apo ? ic('wallet') : esc((l.descricao || '?').slice(0, 1).toUpperCase())}</span>
-    <span class="lanc-t"><b>${esc(l.descricao)}</b><span>${esc([quando, op.semCat ? '' : nomeCat, conta, ...extras].filter(Boolean).join(' · '))}</span></span>
-    <span class="lanc-d"><b class="${rec ? 'ent' : 'sai'}">${rec ? '+' : '−'} ${brl(+l.valor || 0)}</b>${estado}</span>${marca}
+    <span class="lanc-m"><span class="lanc-t"><b>${esc(l.descricao)}</b><span>${esc(junta([quando, op.semCat ? '' : nomeCat, conta, ...extras]))}</span></span>
+    <span class="lanc-d"><b class="${rec ? 'ent' : 'sai'}">${rec ? '+' : '−'} ${brl(+l.valor || 0)}</b>${estado}</span></span>${marca}
   </div>`;
 }
 
-// 1.192.0: 3 compras e 1 estorno
+// 1.192.0: «Fatura Banco Lua» e embaixo, com a seta de tudo o que abre, «Ana · vence 02/12 · 3 compras» (a 390 px, o nome e a data
+// ficavam atrás do «…» e o que sobrava era «toque para ver»); as compras com os estornos, «3 compras e 1 estorno»
 function itensFatura(f) {
   const e = f.itens.filter(ehEstorno).length, n = f.itens.length - e;
   return [n ? plural(n, 'compra', 'compras') : '', e ? plural(e, 'estorno', 'estornos') : ''].filter(Boolean).join(' e ');
@@ -2947,8 +2962,8 @@ function linhaFatura(f) {
   const itens = f.itens.toSorted((a, b) => a.data < b.data ? -1 : 1);
   return `<div class="lanc fatura${aberta ? ' aberta' : ''}${f.pago ? ' feito' : ''}" data-a="fatura-abrir" data-v="${esc(f.k)}" role="button" tabindex="0" aria-expanded="${aberta}">
     <span class="ini" style="--c:${corOk(bancoDe(c?.banco)?.cor) || '#B5B9C2'}">${ic('card', 'ic-s')}</span>
-    <span class="lanc-t"><b>Fatura ${esc(nomeConta(c))}</b><span>${itensFatura(f)} · vence ${fDataC(pData(f.dc))} · ${aberta ? 'toque para fechar' : 'toque para ver'}</span></span>
-    <span class="lanc-d"><b class="${f.total < 0 ? 'ent' : 'sai'}">${f.total < 0 ? '+' : '−'} ${brl(Math.abs(f.total))}</b>${f.pago ? '' : `<span class="tag ${atras ? 'alerta' : 'pend'}">${atras ? 'Atrasada' : 'Aberta'}</span>`}</span>
+    <span class="lanc-m"><span class="lanc-t"><b>Fatura ${esc(c ? c.bancoNome : nomeConta(c))}</b><span class="fat-abre">${ic('chev', 'ic-s')}${esc(junta([c?.pessoa, 'vence\u00a0' + fDataC(pData(f.dc)), itensFatura(f).replace(/(\d) /g, '$1\u00a0')]))}</span></span>
+    <span class="lanc-d"><b class="${f.total < 0 ? 'ent' : 'sai'}">${f.total < 0 ? '+' : '−'} ${brl(Math.abs(f.total))}</b>${f.pago ? '' : `<span class="tag ${atras ? 'alerta' : 'pend'}">${atras ? 'Atrasada' : 'Aberta'}</span>`}</span></span>
     ${S.lsel ? '' : f.pago ? `<span class="visto on" role="img" aria-label="Paga" title="Paga">${ic('check')}</span>` : `<button class="visto${atras ? ' atras' : ''}" data-a="fatura-pagar" data-v="${esc(f.k)}" aria-label="Paguei a fatura ${esc(nomeConta(c))}" title="Paguei">${ic('check')}</button>`}
   </div>${aberta ? `<div class="fatura-itens">${itens.map(l => linhaLanc(l, true)).join('')}</div>` : ''}`;
 }
@@ -3048,10 +3063,10 @@ function passadoFluxo(serie) {
 // 1.159.0: o Fluxo de caixa mensal e o Saldo em caixa, os mesmos no Caixa › Fluxo e nos Gráficos (lá, sem a chave do dia a dia)
 function corpoFluxo(serie, comChave) {
   const passado = passadoFluxo(serie), futuro = serie.filter(m => m.prev);
-  const soma = (l, k) => l.reduce((s, m) => s + m[k], 0);
+  const soma = (l, k) => l.reduce((s, m) => s + m[k], 0), [nome, valor] = sobrou(passado.length ? soma(passado, 'net') / passado.length : 0), frente = soma(futuro, 'net');
   return `<div class="graf-card">
-    <div class="stat-duo">${passado.length ? `<div><span>Sobrou por mês, em média</span><b>${brlS(soma(passado, 'net') / passado.length, 0)}</b><small>${nomeMes(passado[0].ym, true)} a ${nomeMes(passado[passado.length - 1].ym, true)}</small></div>` : ''}
-      ${futuro.length ? `<div><span>Deve sobrar à frente</span><b>${brlS(soma(futuro, 'net'), 0)}</b><small>${S.d.ajustes.prever_dia !== false ? 'fixos, parcelas, faturas e dia a dia' : 'fixos, parcelas e faturas já lançados'}</small></div>` : ''}</div>
+    <div class="stat-duo">${passado.length ? `<div><span>${nome} por mês, em média</span><b>${valor}</b><small>${nomeMes(passado[0].ym, true)} a ${nomeMes(passado[passado.length - 1].ym, true)}</small></div>` : ''}
+      ${futuro.length ? `<div><span>Deve ${sobrou(frente)[0] === 'Faltou' ? 'faltar' : 'sobrar'} à frente</span><b>${sobrou(frente)[1]}</b><small>${S.d.ajustes.prever_dia !== false ? 'fixos, parcelas, faturas e dia a dia' : 'fixos, parcelas e faturas já lançados'}</small></div>` : ''}</div>
     <div class="chart" id="ch-fluxo" role="img" aria-label="Entradas e saídas por mês"></div>
     <div class="leg"><span><i class="sw-q" style="--kc:var(--entra)"></i>Entradas</span><span><i class="sw-q" style="--kc:var(--sai)"></i>Saídas</span>
       ${serie.some(m => m.apo > 0) ? '<span><i class="sw-q" style="--kc:var(--apo)"></i>Aportes</span>' : ''}
@@ -3084,7 +3099,9 @@ function desenharFluxo() {
   const Y = v => zero - v / top * ((H - pt - pb) / 2);
   const banda = (W - pl - pr) / serie.length, bw = Math.min(22, banda * 0.62);
   // muitos meses: menos nomes embaixo (o ano no lugar de janeiro) e pontos menores
-  const passoN = serie.length <= 7 ? 1 : Math.max(2, Math.ceil(serie.length / Math.max(1, Math.floor((W - pl - pr) / 30)))), rp = Math.max(1.6, Math.min(4, banda * 0.3)), longo = serie.length > 12;
+  // (1.192.0: e de um em um número que cabe no ano, para o ano cair sempre no mesmo mês)
+  const longo = serie.length > 12, cabem = serie.length / Math.max(1, Math.floor((W - pl - pr) / 30)), rp = Math.max(1.6, Math.min(4, banda * 0.3));
+  const passoN = serie.length <= 7 ? 1 : longo ? [2, 3, 4, 6, 12, 24].find(n => n >= cabem) || 60 : Math.max(2, Math.ceil(cabem));
   let g = '';
   for (const [v, t] of marcas) {
     const y = Y(v).toFixed(1);
@@ -3128,7 +3145,7 @@ function desenharFluxo() {
     for (const [v, n, c] of linhas) {
       const row = document.createElement('div'); row.className = 't-r';
       const k = document.createElement('i'); k.className = 'k'; k.style.setProperty('--kc', c);
-      const b = document.createElement('b'); b.textContent = (v < 0 ? '−' : '') + brl(Math.abs(v), 0);
+      const b = document.createElement('b'); b.textContent = brl(v, 0);
       const sp = document.createElement('span'); sp.textContent = n;
       row.append(k, b, sp); tip.appendChild(row);
     }
@@ -3221,7 +3238,7 @@ function desenharSaldo() {
     tip.textContent = '';
     const cab = document.createElement('div'); cab.className = 't-d'; cab.textContent = `Fim de ${nomeMes(m.ym)}${m.prev || m.atual ? ' · previsto' : ''}`;
     const row = document.createElement('div'); row.className = 't-r';
-    const b = document.createElement('b'); b.textContent = (m.saldo < 0 ? '−' : '') + brl(Math.abs(m.saldo), 0);
+    const b = document.createElement('b'); b.textContent = brl(m.saldo, 0);
     const sp = document.createElement('span'); sp.textContent = 'em caixa';
     row.append(b, sp); tip.append(cab, row);
     tip.style.display = '';
@@ -3371,7 +3388,7 @@ function dadosGraficos(h = hoje()) {
   });
 }
 // os textos (os texto_* do graficos.py)
-const brlG = (v, c = 0) => (v < -0.004 ? '−' : '') + brl(Math.abs(v), c);
+const brlG = (v, c = 0) => brl(v, c);
 const pctG = v => pct(v) + '%';
 const mesLongo = ym => MESES_LONGOS[+ym.slice(5, 7) - 1];
 const mesCurto = ym => MESES[+ym.slice(5, 7) - 1];
@@ -3630,7 +3647,8 @@ function telaGraficos() {
     if (temCaixa()) {
       nums += numG('wallet', 'Saldo em caixa', brl(saldoCaixa(), 0), `No fim de ${MESES_LONGOS[+ym.slice(5) - 1]}: ${brl(saldoPrevisto(ym), 0)}${linhaCaixaNegativo(cm, 'g-num-neg')}`);
       nums += numG('minus', `Saiu em ${MESES_LONGOS[+ym.slice(5) - 1]}`, brl(r.saiu, 0), r.aSair ? `+ ${brl(r.aSair, 0)} a pagar` : '');
-      if (passado.length) nums += numG('fluxo', 'Sobrou por mês', brlS(passado.reduce((s, m) => s + m.net, 0) / passado.length, 0), `Média de ${nomeMes(passado[0].ym, true)} a ${nomeMes(passado[passado.length - 1].ym, true)}`);
+      const [nome, valor] = sobrou(passado.length ? passado.reduce((s, m) => s + m.net, 0) / passado.length : 0);
+      if (passado.length) nums += numG('fluxo', `${nome} por mês`, valor, `Média de ${nomeMes(passado[0].ym, true)} a ${nomeMes(passado[passado.length - 1].ym, true)}`);
     }
     if (temInv) nums += numG('trend', quem[0] === 'terc' ? 'De terceiros' : 'Patrimônio', brl(pat, 0), `${plural(g.length, 'investimento', 'investimentos')}${bens ? ' e os bens da casa' : ''}`);
     const C = { resumo: cxSec('resumo', 'layers', 'Resumo', `<div class="g-nums">${nums}</div>`, '', false, 'g-') };  // 1.172.0: um por id
@@ -5803,7 +5821,7 @@ function aplicarIAInvest(d, itens) {
       if (!b && it.banco) { b = { id: 'b-' + uid(), nome: it.banco, cor: CORES_BANCO.find(c => !d.bancos.some(x => x.cor === c)) || CORES_BANCO[0], obs: '', contas: [] }; d.bancos.push(b); }
       d.investimentos.push({ id: uid(), nome: it.nome, banco: b?.id || '', tipo: it.tipo, valor: it.valor, data_valor: it.data_valor || hj,
         indexador: it.indexador, taxa: ['poupanca', 'parado'].includes(it.indexador) ? 0 : it.taxa, liquidez: it.liquidez, vencimento: it.vencimento || null,
-        titular: donoIA(it) ? 'terceiros' : 'meu', terceiro: donoIA(it), obs: it.aplicado ? `Valor aplicado: ${brl(it.aplicado)}` : '', fotos: foto ? [foto] : [],
+        titular: donoIA(it) ? 'terceiros' : 'meu', terceiro: donoIA(it), obs: it.aplicado ? `Valor aplicado: ${brlFora(it.aplicado).replace(/\u00a0/g, ' ')}` : '', fotos: foto ? [foto] : [],
         criado_em: new Date().toISOString(), atualizado_em: new Date().toISOString() });
     }
   }
@@ -6249,15 +6267,15 @@ function linhaDesc(d) {
   const cat = catDe(d.categoria);
   return `<div class="lanc sub" data-a="lanc" data-id="${esc(d.id)}" role="button" tabindex="0">
     <span class="ini" style="--c:${corCat(d)}">${esc((d.descricao || '?').slice(0, 1).toUpperCase())}</span>
-    <span class="lanc-t"><b>${esc(d.descricao)}</b><span>${esc([cat?.nome || 'Sem categoria', regraDesc(d), d.pago ? NA_FONTE : 'na fonte'].join(' · '))}</span></span>
-    <span class="lanc-d"><b class="sai">− ${brl(d.valor)}</b></span></div>`;
+    <span class="lanc-m"><span class="lanc-t"><b>${esc(d.descricao)}</b><span>${esc(junta([cat?.nome || 'Sem categoria', regraDesc(d), d.pago ? NA_FONTE : 'na fonte']))}</span></span>
+    <span class="lanc-d"><b class="sai">− ${brl(d.valor)}</b></span></span></div>`;
 }
 function linhaLigada(x) {
   const cat = catDe(x.categoria);
   return `<div class="lanc sub" data-a="lanc" data-id="${esc(x.id)}" role="button" tabindex="0">
     <span class="ini" style="--c:${corCat(x)}">${esc((x.descricao || '?').slice(0, 1).toUpperCase())}</span>
-    <span class="lanc-t"><b>${esc(x.descricao)}</b><span>${esc([cat?.nome || 'Sem categoria', x.recorrencia ? 'fixo' : '', x.pago ? 'já pago, descontado' : 'baixa junto'].filter(Boolean).join(' · '))}</span></span>
-    <span class="lanc-d"><b class="sai">− ${brl(+x.valor || 0)}</b></span></div>`;
+    <span class="lanc-m"><span class="lanc-t"><b>${esc(x.descricao)}</b><span>${esc(junta([cat?.nome || 'Sem categoria', x.recorrencia ? 'fixo' : '', x.pago ? 'já pago, descontado' : 'baixa junto']))}</span></span>
+    <span class="lanc-d"><b class="sai">− ${brl(+x.valor || 0)}</b></span></span></div>`;
 }
 function blocoDescontos(l, ligados = []) {
   const ds = descontosDe(l);
@@ -6292,14 +6310,14 @@ function cardFixos() {
   // os que acabaram (o último mês já passou): no fim, recolhidos
   const encerrados = S.d.recorrencias.filter(r => !ativos.includes(r) && r.fim).sort((a, b) => String(b.fim).localeCompare(String(a.fim)));
   if (!ativos.length && !encerrados.length) return '';
-  const quando = r => (r.freq === 'anual' ? `Todo ano, ${r.dia} de ${MESES_LONGOS[+String(r.inicio).slice(5) - 1]}` : `Todo dia ${r.dia}`) + fdsTxt(r) + (r.fim ? ` · até ${nomeMes(r.fim, true)}` : '');
+  const quando = r => (r.freq === 'anual' ? `Todo ano, ${r.dia} de ${MESES_LONGOS[+String(r.inicio).slice(5) - 1]}` : `Todo dia\u00a0${r.dia}`) + fdsTxt(r) + (r.fim ? ` · até ${nomeMes(r.fim, true)}` : '');
   // 1.142.0 (o dono: "integrei com a conta de luz, mas mostra zero aqui, no caixa mostra a conta de luz"): o fixo da Conta de
   // luz vale o que o lançamento do mês diz (a projeção pelo consumo, a mesma do Caixa), não o valor padrão
   const luzMes = r => luzDoMes(r.id), horaMes = r => horasDoFixo(r.id);
   const valorFixo = r => { const m = r.freq !== 'anual' && (luzMes(r) || horaMes(r)); return m ? +m.valor || 0 : +r.valor || 0; };
   const linha = r => `<button class="banco-row" data-a="fixo" data-id="${esc(r.id)}"><span class="ini" style="--c:${corCat(r)}">${esc((r.descricao || '?').slice(0, 1).toUpperCase())}</span>
-    <div class="op-t"><b>${esc(r.descricao)}</b><span>${quando(r)}${r.conta ? ' · ' + esc(nomeConta(contaDe(r.conta))) + (r.cartao ? ' · cartão' : '') : ''}${nBeneficios('fixo:' + r.id) ? ' · ' + plural(nBeneficios('fixo:' + r.id), 'benefício', 'benefícios') : ''}</span></div>
-    <span class="op-n ${r.tipo === 'receita' ? 'ent' : 'sai'}">${brl(valorFixo(r), 0)}<small>${r.freq === 'anual' ? 'por ano' : luzMes(r) ? (luzMes(r).pago ? 'este mês' : 'projeção') : horaMes(r) ? (horaMes(r).pago ? 'este mês' : 'pelas horas') : temDescontos(r) ? 'líquido ' + brl(liquidoDe(r), 0) : 'padrão'}</small></span>${ic('chev', 'chev')}</button>`;
+    <div class="op-t"><b>${esc(r.descricao)}</b><span>${esc(junta([quando(r), r.conta && nomeConta(contaDe(r.conta)), r.conta && r.cartao && 'cartão', nBeneficios('fixo:' + r.id) && plural(nBeneficios('fixo:' + r.id), 'benefício', 'benefícios')]))}</span></div>
+    <span class="op-n ${r.tipo === 'receita' ? 'ent' : 'sai'}">${brl(valorFixo(r), 0)}<small>${r.freq === 'anual' ? 'por ano' : luzMes(r) ? (luzMes(r).pago ? 'este mês' : 'projeção') : horaMes(r) ? (horaMes(r).pago ? 'este mês' : 'pelas horas') : temDescontos(r) || (ehRec(r) && ligadosDoFixo(r).length) ? 'líquido ' + brl(liquidoFixo(r), 0) : 'padrão'}</small></span>${ic('chev', 'chev')}</button>`;
   const mensais = ativos.filter(r => r.freq !== 'anual'), anuais = ativos.filter(r => r.freq === 'anual');
   const rec = mensais.filter(r => r.tipo === 'receita'), des = mensais.filter(r => r.tipo !== 'receita');
   const soma = l => l.reduce((s, r) => s + valorFixo(r), 0);
@@ -6870,7 +6888,9 @@ function metaNivel(c, bancoId) {
   const tem = investidoNaConta(c, bancoId);
   return { nome: c.meta_nivel, pede, tem, falta: Math.max(0, pede - tem) };
 }
-const brlCurto = v => v >= 1e6 ? `R$ ${(v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : v >= 1e4 ? `R$ ${Math.round(v / 1000)} mil` : brl(v, 0);
+// 1.192.0: o brlCurtoFora não esconde (o que um banco ou um cartão pede para dar o nível); o brlCurto, o dinheiro da casa, sim
+const brlCurto = v => S.oculto ? RS + OC : brlCurtoFora(v);
+const brlCurtoFora = v => v >= 1e6 ? `${RS}${(v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}\u00a0mi` : v >= 1e4 ? `${RS}${Math.round(v / 1000)}\u00a0mil` : brlFora(v, 0);
 const NIVEIS_SUG = ['Black', 'Platinum', 'Gold', 'Infinite', 'Signature', 'Ultravioleta', 'Personnalité', 'Prime', 'Select', 'Estilo', 'Exclusive', 'One', 'Win'];
 /* Inativos no fim, recolhidos (padrão de todos os apps da família): o que está inativo, encerrado ou ignorado de
    propósito fica numa seção no fim, fechada, com o nome e a contagem; abre num toque (a escolha vale até sair do app) */
@@ -7002,7 +7022,7 @@ function abrirBanco(id, nome, sobre) {
             ${abasConta(c, i)}
             ${(c._aba || 'conta') === 'conta' ? `<div class="nivel-c"><div class="lbl">Nível da conta</div>${campoNivel(c, i, 'nivel', 'Nível da conta')}</div>
             <div class="nivel-c"><div class="lbl">Próximo nível</div>${campoNivel(c, i, 'meta_nivel', 'Próximo nível')}</div>
-            <div class="nivel-c"><div class="lbl">Pede investido</div><div class="pref"><span>R$</span><input inputmode="decimal" data-fbc="meta_valor" data-i="${i}" value="${typeof c.meta_valor === 'number' ? NF0.format(c.meta_valor) : esc(c.meta_valor || '')}" placeholder="0" aria-label="Pede investido"></div></div>
+            <div class="nivel-c"><div class="lbl">Investimento pedido</div><div class="pref"><span>R$</span><input inputmode="decimal" data-fbc="meta_valor" data-i="${i}" value="${typeof c.meta_valor === 'number' ? NF0.format(c.meta_valor) : esc(c.meta_valor || '')}" placeholder="0" aria-label="Investimento pedido"></div></div>
             <p class="ajuda nivel-meta" data-meta="${i}">${textoMeta(c, FB.id)}</p>
             ${botaoBenConta(c)}` : ''}
             ${c._aba === 'cartoes' ? `${grupoCartao('debito', `<div class="linha-sw"><div>${tituloLinha('card', 'Tem cartão de débito?')}</div><button class="sw${c.debito !== false ? ' on' : ''}" data-a="bc-debito" data-i="${i}" aria-label="Tem cartão de débito"></button></div>`)}
@@ -7136,7 +7156,7 @@ const iaOn = () => S.d.ajustes.ia !== false;
 // cabeçalho de seção: o ícone num quadradinho no tom da cor do app e o título grande
 // the header of a card: an icon tile (like the CronologIA and the ResolvIA), the title and, on the right, a number
 const rotIc = (icone, tom = '') => `<span class="rot-ic ${tom}" aria-hidden="true">${ic(icone)}</span>`;
-const maisCab = (icone, titulo, aside = '', extra = '') => `<div class="mais-head"><span class="mais-ic" aria-hidden="true">${ic(icone)}</span><h2>${titulo}</h2>${aside ? `<b class="mais-aside">${aside}</b>` : ''}${extra}</div>`;
+const maisCab = (icone, titulo, aside = '', extra = '') => `<div class="mais-head"><span class="mais-ic" aria-hidden="true">${ic(icone)}</span>${aside ? `<div class="mais-t"><h2>${titulo}</h2><b class="mais-aside">${aside}</b></div>` : `<h2>${titulo}</h2>`}${extra}</div>`;
 // 1.157.0 (o dono: "o abrir tudo daqui também deve ficar no titulo na direita… padrão que vale para todos os apps que já tem o
 // abrir tudo dentro de um card"): o Abrir tudo do que está dentro de um cartão vai no título dele, à direita, antes da seta
 const dobrarRot = (cabecas, escopo) => `<button type="button" class="dobrar-tudo dt-rot" data-cabecas="${cabecas}" data-escopo="${escopo}" data-min="1" hidden></button>`;
@@ -7723,7 +7743,7 @@ const noCartoes = q => { q = q || ['credito']; return !q.length ? 'na conta' : q
 // 1.137.0: os cartões de uma oportunidade de investido (só para lembrar a qual cartão ela vale)
 const nomeCartoes = q => !(q || []).length ? '' : q.length > 1 ? 'cartões de débito e crédito' : q[0] === 'debito' ? 'cartão de débito' : 'cartão de crédito';
 const mensalRec = r => r.freq === 'anual' ? (+r.valor || 0) / 12 : +r.valor || 0;
-// o próximo nível de cada conta (Próximo nível e Pede investido, em Editar banco) também é uma oportunidade de investir
+// o próximo nível de cada conta (Próximo nível e Investimento pedido, em Editar banco) também é uma oportunidade de investir
 function metasConta(d = S.d) {
   return d.bancos.flatMap(b => (b.contas || []).filter(c => c && c.id && c.meta_nivel && +c.meta_valor > 0)
     .map(c => ({ id: 'nivel:' + c.id, origem: 'conta:' + c.id, tipo: 'investido', valor: +c.meta_valor, ganha: String(c.meta_nivel), nivel: true })));
@@ -7761,7 +7781,8 @@ function progressoMeta(m, d = S.d, h = hoje()) {
   return Object.assign(out, { sem: 'origem' });
 }
 const MOEDA_BEN = { BRL: 'R$', USD: 'US$' };
-const qtdBen = (b, v) => b.tipo === 'saldo' ? `${MOEDA_BEN[b.moeda] || 'R$'} ${NF2.format(v).replace(/,00$/, '')}` : NF0.format(v);
+// 1.192.0: o saldo em dinheiro de um benefício também some com o olho fechado
+const qtdBen = (b, v) => b.tipo === 'saldo' ? `${MOEDA_BEN[b.moeda] || 'R$'}\u00a0${S.oculto ? OC : NF2.format(v).replace(/,00$/, '')}` : NF0.format(v);
 const RENOVA_TXT = { mes: 'por mês', ano: 'por ano', nunca: '' };
 const nBeneficios = origem => S.d.beneficios.filter(b => b.origem === origem).length;
 // 1.139.0: o cartão de que o benefício vem (Crédito Black, Débito), na linha dele
@@ -7921,10 +7942,10 @@ function tirarAchado(o) {
 // perto para a mais longe; depois as sem como saber e as que já dão
 const MSG_SEM_META = { origem: 'Diga de onde vem', cartao: 'A conta não tem esse cartão', faturas: 'Sem gastos nos últimos 3 meses' };
 function condMeta(m, p) {
-  if (m.tipo === 'investido') return `com ${brlCurto(p.pede)} investidos${(Array.isArray(m.cartoes) && m.cartoes.length) ? ' · ' + nomeCartoes(m.cartoes) : ''}`;
-  if (m.tipo === 'gasto') return `gastando ${brlCurto(p.pede)} por mês ${noCartoes(m.cartoes)}`;
+  if (m.tipo === 'investido') return `com ${brlCurtoFora(p.pede)} investidos${(Array.isArray(m.cartoes) && m.cartoes.length) ? ' · ' + nomeCartoes(m.cartoes) : ''}`;
+  if (m.tipo === 'gasto') return `gastando ${brlCurtoFora(p.pede)} por mês ${noCartoes(m.cartoes)}`;
   if (m.tipo === 'milhas') { const b = S.d.beneficios.find(x => x.id === m.milhas), u = b && milhasDe(b).proximo; return `com ${NF0.format(p.pede)} ${u ? u.unidade : 'milhas'} qualificáveis`; }
-  return `${m.plano ? m.plano + ' ' : ''}por ${brl(p.pede)} por mês`;
+  return `${m.plano ? m.plano + ' ' : ''}por ${brlFora(p.pede)} por mês`;
 }
 function linhaMeta(m) {
   const p = progressoMeta(m), o = origemBeneficio(m), mb = m.tipo === 'milhas' ? S.d.beneficios.find(x => x.id === m.milhas) : null;
@@ -7973,11 +7994,11 @@ const promoNova = (x, h = hoje()) => !!x.visto && diasEntre(pData(x.visto), h) <
 const mesesTxt = m => m ? `por ${m} ${m === 1 ? 'mês' : 'meses'}` : '';
 function linhaPromo(x) {
   // 1.163.1: o plano de vários meses com o desconto escrito na página («no plano de 12 meses · R$ 200,00 · 44% a menos»)
-  const per = x.periodo ? [`no plano de ${x.meses} meses`, x.total ? brl(x.total) : '', x.pct ? `${x.pct}% a menos` : ''] : [mesesTxt(x.meses)];
+  const per = x.periodo ? [`no plano de ${x.meses} meses`, x.total ? brlFora(x.total) : '', x.pct ? `${x.pct}% a menos` : ''] : [mesesTxt(x.meses)];
   const sub = [x.plano, ...per, x.quem, x.ate ? 'até ' + fDataC(pData(x.ate)) : '', x.paga ? `você paga ${brl(x.paga)}` : '',
     x.onde ? 'em ' + x.onde : x.busca ? 'pela busca da IA' : ''].filter(Boolean).join(' · ');  // 1.70.0: não conferida na página (o site só mostra no navegador); 1.136.0: a de um parceiro diz onde
   return `<div class="ben-row promo-row"><a class="ben-t" href="${esc(x.url)}" target="_blank" rel="noopener"><b>${esc(x.nome)}${promoNova(x) ? '<i class="promo-nova">nova</i>' : ''}</b><span>${esc(sub)}</span></a>
-    <div class="ben-v"><b>${esc(brl(x.preco))}</b><small>${x.normal ? 'de ' + esc(brl(x.normal)) : 'por mês'}</small></div></div>`;
+    <div class="ben-v"><b>${esc(brlFora(x.preco))}</b><small>${x.normal ? 'de ' + esc(brlFora(x.normal)) : 'por mês'}</small></div></div>`;
 }
 function blocoPromos() {
   const P = S.promos;
@@ -8049,7 +8070,7 @@ function abrirMeta(id) {
   abrirFolha(() => {
     const f = FMETA, conta = f.origem.startsWith('conta:') ? contaDe(f.origem.slice(6)) : null;
     const seg = (k, opts) => `<div class="seg mini" role="radiogroup">${opts.map(([v, t]) => `<button type="button" class="${f[k] === v ? 'on' : ''}" role="radio" aria-checked="${f[k] === v}" data-a="fmeta-seg" data-k="${k}" data-v="${v}">${ic(SEG_IC[v] || 'chev', 'ic-s')}${t}</button>`).join('')}</div>`;
-    const rot = { investido: 'Pede investido', gasto: 'Pede gastando', plano: 'Preço do plano' }[f.tipo];
+    const rot = { investido: 'Investimento pedido', gasto: 'Gasto pedido', plano: 'Preço do plano' }[f.tipo];
     return {
       titulo: f.id ? 'Editar oportunidade' : 'Nova oportunidade',
       corpo: `${f.id ? '' : tilesIA('metas')}<div class="campo"><label for="fmeta-ganha">O que ganha</label><input id="fmeta-ganha" class="inp${f.erro === 'ganha' ? ' erro' : ''}" data-fmeta="ganha" aria-required="true" value="${esc(f.ganha)}" autocomplete="off"></div>
@@ -8120,7 +8141,7 @@ function avisosBeneficios(h) {
   const novas = promosOn() && S.promos && S.promos.ligado ? (S.promos.promocoes || []).filter(x => promoNova(x, hj)) : [];
   if (novas.length) {
     const n = new Set(novas.map(x => x.nome)).size;
-    av.push(linha('percent', '', n === 1 ? 'Assinatura em promoção' : `${n} assinaturas em promoção`, novas.slice(0, 5).map(x => `${x.nome}: ${brl(x.preco)} por mês${x.meses ? ' ' + mesesTxt(x.meses) : ''}`)));
+    av.push(linha('percent', '', n === 1 ? 'Assinatura em promoção' : `${n} assinaturas em promoção`, novas.slice(0, 5).map(x => `${x.nome}: ${brlFora(x.preco)} por mês${x.meses ? ' ' + mesesTxt(x.meses) : ''}`)));
   }
   if (vencem.length) av.push(linha('plane', 'terc', vencem.length === 1 ? 'Milhas que vencem' : `Milhas que vencem em ${vencem.length} programas`, vencem));
   if (usar.length) av.push(linha('gift', 'terc', usar.length === 1 ? 'Benefício para usar' : `${usar.length} benefícios para usar`, usar));
@@ -8199,7 +8220,8 @@ const numInt = v => Math.round(numDinheiro(v) || 0);
 function corpoMilhas(f, seg, tipo = '') {
   const m = milhasDe({ saldo: numInt(f.saldo), saldo_em: numInt(f.saldo) !== numInt(f.saldo_antes) ? iso(hoje()) : f.saldo_em, usos: f.usos, resgates: f.resgates,
     proximo: { nivel: f.prox_nivel, pede: numInt(f.prox_pede), tem: numInt(f.prox_tem), unidade: f.prox_unidade } });
-  const p = m.proximo, inp = (id, k, val, ph, extra = '') => `<input id="${id}" class="inp" inputmode="numeric" data-fben="${k}" value="${esc(String(val ?? ''))}" placeholder="${ph}"${extra}>`;
+  const p = m.proximo, mil = v => String(v ?? '') === '' ? '' : NF0.format(numInt(v));
+  const inp = (id, k, val, ph, extra = '') => `<input id="${id}" class="inp" inputmode="numeric" data-milhar data-fben="${k}" value="${esc(mil(val))}" placeholder="${ph}"${extra}>`;
   const resg = (f.usos || []).filter(u => { const d = pData(u.data), de = pData(f.saldo_em); return d && (!de || d >= de); });
   const lista = (rot, itens) => itens.length ? `<div class="campo"><div class="lbl">${rot}</div><ul class="mil-lista">${itens.join('')}</ul></div>` : '';
   return `<div class="campo"><label for="fben-nome">Nome</label><textarea id="fben-nome" rows="1" class="inp grow${f.erro === 'nome' ? ' erro' : ''}" data-fben="nome" aria-required="true" placeholder="Nome do programa" data-sug="dl-mil" autocomplete="off">${esc(f.nome)}</textarea>
@@ -8211,7 +8233,7 @@ function corpoMilhas(f, seg, tipo = '') {
       <div><label for="fben-nivel">Nível</label><input id="fben-nivel" class="inp" data-fben="nivel" value="${esc(f.nivel || '')}" placeholder="Ex.: Prata" autocomplete="off"></div></div>
       ${resg.length ? `<div class="ajuda">Hoje: ${esc(NF0.format(m.saldo))} milhas, com os resgates.</div>` : ''}</div>
     <div class="campo" data-junta><div class="lbl">Próximo nível</div><div class="duo"><div><label for="fben-prox">Nível</label><input id="fben-prox" class="inp" data-fben="prox_nivel" value="${esc(f.prox_nivel || '')}" placeholder="Ex.: Ouro" autocomplete="off"></div>
-      <div><div class="lbl">Conta</div>${seg('prox_unidade', [['milhas', 'Milhas'], ['trechos', 'Trechos']])}</div></div>
+      <div><div class="lbl">O que se junta</div>${seg('prox_unidade', [['milhas', 'Milhas'], ['trechos', 'Trechos']])}</div></div>
       <div class="duo"><div><label for="fben-pede">Pede</label>${inp('fben-pede', 'prox_pede', f.prox_pede, '25.000', ' data-rot="pede"')}</div><div><label for="fben-tem">Você tem</label>${inp('fben-tem', 'prox_tem', f.prox_tem, '3.200', ' data-rot="tem"')}</div></div>
       ${p ? `<div class="ajuda" id="fmil-st">${p.ja ? 'Já dá para o ' + esc(p.nivel) + '.' : `Faltam ${esc(NF0.format(p.falta))} ${p.unidade} qualificáveis para o ${esc(p.nivel)}.`}</div>` : ''}</div>
     <div class="campo"><label for="fben-venc">Milhas que vencem</label>${inp('fben-venc', 'venc_qtd', f.venc_qtd, '2.000')}</div>
@@ -8399,7 +8421,7 @@ function usarBeneficio(id) {
     `${mil ? nomeMilhas(b) : b.nome}: ${mil ? 'ficam' : 'restam'} ${resta(qtd)}`).then(ok => { if (ok && FOLHA) pintarFolha(); return ok; });  // a lista de uma conta, aberta
   if (mil) {  // Resgatei: quantas milhas
     FBEN = { usar: id, valor: '' };
-    abrirFolha(() => ({ titulo: `Quantas milhas resgatou de ${esc(nomeMilhas(b))}?`, corpo: `<div class="campo"><label for="fben-usou">Milhas</label><div class="pref"><input id="fben-usou" inputmode="numeric" data-fben="valor" value="${esc(FBEN.valor)}" placeholder="0"><span>milhas</span></div>
+    abrirFolha(() => ({ titulo: `Quantas milhas resgatou de ${esc(nomeMilhas(b))}?`, corpo: `<div class="campo"><label for="fben-usou">Milhas</label><div class="pref"><input id="fben-usou" inputmode="numeric" data-milhar data-fben="valor" value="${esc(FBEN.valor)}" placeholder="0"><span>milhas</span></div>
       <div class="ajuda">Tem ${esc(NF0.format(milhasDe(b).saldo))}.</div></div>`,
       pe: `<button class="btn pri" data-a="fben-usou">${ic('minus')}Descontar</button>` }));
     setTimeout(() => { const i = $('#fben-usou'); if (i) i.focus(); }, 60);
@@ -8468,7 +8490,7 @@ function montarLerBeneficios() {
     return {
       titulo: s.itens.length ? 'Benefícios encontrados' : s.metas.length ? 'Oportunidades encontradas' : 'Próximo nível encontrado',
       corpo: `<p class="da-intro junta">${s.memoria ? `Do que a IA achou na internet${de ? ` sobre ${esc(de)}` : ''}: confira no app ou no site antes de cadastrar. ` : de ? `De ${esc(de)}. ` : ''}Desmarque o que não quiser.${s.troca && velhosBen(s.origem) ? ` Ficam no lugar ${velhosBen(s.origem) === 1 ? 'do de agora' : `dos ${velhosBen(s.origem)} de agora`}.` : ''}</p>
-        ${s.proximo ? `${s.itens.length || s.metas.length ? '<div class="lbl bler-sec">Próximo nível da conta</div>' : ''}<div class="bler-lista">${item('bler-prox', 0, s.proximo, 'Nível ' + s.proximo.nivel, 'Pede ' + brlCurto(+s.proximo.valor || 0) + ' investidos')}</div>${s.itens.length ? '<div class="lbl bler-sec">Benefícios</div>' : ''}` : ''}
+        ${s.proximo ? `${s.itens.length || s.metas.length ? '<div class="lbl bler-sec">Próximo nível da conta</div>' : ''}<div class="bler-lista">${item('bler-prox', 0, s.proximo, 'Nível ' + s.proximo.nivel, 'Pede ' + brlCurtoFora(+s.proximo.valor || 0) + ' investidos')}</div>${s.itens.length ? '<div class="lbl bler-sec">Benefícios</div>' : ''}` : ''}
         ${s.itens.length ? `<div class="bler-lista">${s.itens.map((x, k) => item('bler-marca', k, x, x.nome, subBen(x) + deLido(x))).join('')}</div>` : ''}
         ${s.metas.length ? `${s.itens.length ? '<div class="lbl bler-sec">Oportunidades</div>' : ''}<div class="bler-lista">${s.metas.map((x, k) => item('bler-meta', k, x, x.ganha, subMetaLida(x) + deLido(x))).join('')}</div>` : ''}`,
       // 1.163.0 (o dono: "Nas oportunidades, benefícios, faltou o adicionar e abrir outro em vários lugares"): o outro também
@@ -8623,9 +8645,9 @@ function deLido(x) {
 // a oportunidade lida, em palavras: Investindo R$ 50 mil; Gastando R$ 3 mil por mês; Plano 2 TB por R$ 34,99 por mês
 function subMetaLida(x) {
   const por = x.periodo === 'ano' ? ' por ano' : ' por mês';
-  if (x.tipo === 'investido') return 'Investindo ' + brlCurto(+x.valor || 0);
-  if (x.tipo === 'gasto') return 'Gastando ' + brlCurto(+x.valor || 0) + por + ' ' + noCartoes(x.cartoes);
-  return (x.plano ? 'Plano ' + x.plano + ' por ' : 'Outro plano por ') + brl(+x.valor || 0) + por;
+  if (x.tipo === 'investido') return 'Investindo ' + brlCurtoFora(+x.valor || 0);
+  if (x.tipo === 'gasto') return 'Gastando ' + brlCurtoFora(+x.valor || 0) + por + ' ' + noCartoes(x.cartoes);
+  return (x.plano ? 'Plano ' + x.plano + ' por ' : 'Outro plano por ') + brlFora(+x.valor || 0) + por;
 }
 // 1.77.0: os benefícios e as oportunidades que uma conta ou um fixo já tem (as milhas ficam: são um programa à parte);
 // o Identificar benefícios troca todos pelos que achou agora
@@ -8813,7 +8835,7 @@ function quandoCurto(isoTxt) {
 }
 // 1.169.0: o Claude e o Gemini do CorrerIA (central_ia.py): o mesmo nome em todos os apps
 const IA_CENTRAL = { 'correria.claude': 'Claude pelo CorrerIA', 'correria.gemini': 'Gemini pelo CorrerIA' };
-const usd = v => `US$ ${(v >= 0.01 ? v.toFixed(2) : v.toFixed(4)).replace('.', ',')}`;
+const usd = v => US + (v >= 0.01 ? v.toFixed(2) : v.toFixed(4)).replace('.', ',');
 function nomeIA(id) {
   if (!id || id === 'padrão do Home Assistant') return 'Padrão do Home Assistant';
   if (IA_CENTRAL[id]) return IA_CENTRAL[id];
@@ -8852,7 +8874,7 @@ function provedoresIA(u) {
 const ondeVer = notas => (notas ? `<details class="uso-onde"${S.usoOndeAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('info', 'ic-s')}Onde ver o consumo e o saldo</summary>${notas}</details>` : '');
 // 1.171.0 (o dono: "organizar isso aqui, olha a zona"): o custo dos pedidos pelo CorrerIA em três quadros, como os de cima,
 // e a lista do mês por tipo, como o custoUso do CorrerIA; sem custo, nada
-const usdCurto = n => n > 0 && n < 0.01 ? 'menos de US$ 0,01' : 'US$ ' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
+const usdCurto = n => n > 0 && n < 0.01 ? `menos de ${US}0,01` : US + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
 // 1.183.0 (o dono: "A lista é deste mês. O CorrerIA estima o custo… pode tirar isso de todos os apps"; "tem que aparecer
 // App: XXX"): sem a nota embaixo, e cada linha com o nome do app, como no CorrerIA
 // 1.184.0 (o dono, com o print do Custo pelo CorrerIA: "as opções de agrupar que ficaram excelentes no correria também precisam estar aqui, porque aqui também temos uso de IA específicos no app, claro que aqui onde for por App não precisa"): as linhas do mês, uma por tipo e IA (os pedidos de antes, sem a IA, ficam como «IA não anotada»), e o
@@ -8962,7 +8984,7 @@ function cardUsoIAG(u) {
   // os pedidos ao CorrerIA neste mês (as entidades dele, também pelo nome)
   const central = e => !!IA_CENTRAL[e] || Object.values(IA_CENTRAL).includes(e);
   const pedidos = Object.entries(m.entities || {}).reduce((s, [e, n]) => s + (central(e) ? +n || 0 : 0), 0);
-  const tile = (k, v, s) => `<div class="uso-tile din"><span class="uk">${k}</span><span class="v">${esc(v).replace('US$ ', () => 'US$&nbsp;')}</span><span class="s">${s.replace(/US\$ /g, () => 'US$&nbsp;')}</span></div>`;
+  const tile = (k, v, s) => `<div class="uso-tile din"><span class="uk">${k}</span><span class="v">${esc(v)}</span><span class="s">${s}</span></div>`;
   const soma = val => Object.entries(tipos.reduce((g, [k, t]) => { const n = `GerencIA: ${USO_TIPO[k] || k}`; g[n] = (g[n] || 0) + val(t); return g; }, {}))
     .filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   const barra = (n, max) => `<span class="iag-bar" aria-hidden="true"><i style="width:${max > 0 ? Math.max(n > 0 ? 3 : 0, Math.round(n / max * 100)) : 0}%"></i></span>`;
@@ -10840,6 +10862,8 @@ document.addEventListener('click', ev => {
 
 document.addEventListener('input', ev => {
   const el = ev.target;
+  // 1.192.0: um número inteiro grande (as milhas) com o ponto de milhar enquanto digita, como o dinheiro
+  if (el.dataset.milhar != null) { const dig = el.value.replace(/\D/g, '').slice(0, 10); el.value = dig ? NF0.format(+dig) : ''; }
   if (el.id === 'en-preco' || el.id === 'en-extra' || el.id === 'en-onde') { (S.enRasc = S.enRasc || {})[el.id.slice(3)] = el.value; return; }
   if (el.id === 'brapi-token') { S.cotRasc = el.value; return; }  // 1.133.1: a chave meio colada não some quando outro cartão termina de carregar
   if (el.dataset.ch === 'texto' && CH) {

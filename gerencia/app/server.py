@@ -23,7 +23,7 @@ import urllib.request
 import zipfile
 import zlib
 from datetime import date, datetime, timedelta
-from functools import lru_cache
+from functools import lru_cache, wraps
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -1225,6 +1225,16 @@ def secoes_html(partes):
     return (f'<div class="secoes">{"".join(sec)}</div>' if sec else "") + "".join(resto)
 
 
+def valor_junto(pagina):
+    """1.192.0: o «R$» de uma página do Relatório preso ao número (o espaço que não quebra), como no brl da tela: ele não fica
+    sozinho no fim da linha. O PDF e os textos das ferramentas seguem com o espaço comum."""
+    @wraps(pagina)
+    def junto(*a, **k):  # a página sai em bytes (UTF-8)
+        return re.sub(rb"(R|US)\$ (?=\d)", b"\\1$\xc2\xa0", pagina(*a, **k))
+    return junto
+
+
+@valor_junto
 def gerar_relatorio(d, tema=None, quem="todos", inventario=None, detalhar=False, usuario="", parte=False):
     """O relatório de patrimônio em HTML, para ver; Baixar PDF leva ao mesmo relatório em PDF (o app do Home Assistant no
     Android não imprime a página). tema: "claro" ou "escuro" (o app manda o que está usando); sem ele, vale o de
@@ -1347,7 +1357,7 @@ def _brl_sinal(v):
     """R$ com o sinal de menos quando perde; perto de zero, um traço."""
     if abs(v) < 0.005:
         return "—"
-    return ("−" if v < 0 else "") + calc.fmt_brl(abs(v))
+    return calc.fmt_brl(v)
 
 
 # as cores do PDF (sempre claro): o texto, o cinza, as linhas e o fundo do cartão
@@ -1820,6 +1830,7 @@ def _parte_ob(r, e):
     return "".join(partes) + (f'\n<div class="notas">{notas}</div>' if notas else "") + f"\n{MARCA}"
 
 
+@valor_junto
 def gerar_relatorio_ob(d, tema=None, mostrar="tudo", parte=False, insumos=None):
     """O Relatório de oportunidades e benefícios em HTML (como o gerar_relatorio): a página para ver, ou a parte que vai
     dentro da tela do app (parte), com as escolhas em data-escolhas."""
@@ -2098,6 +2109,7 @@ def _parte_graficos(r, e):
     return secoes_html(partes) + f"\n{MARCA}"
 
 
+@valor_junto
 def gerar_relatorio_graficos(d, tema=None, parte=False, uso=None, com_horas=False, larg=None):
     """O Relatório › Gráficos em HTML (como o gerar_relatorio_ob): a página para ver, ou a parte que vai na tela do app. larg:
     a largura que um gráfico tem na tela (1.192.0: o app diz, e a letra sai sempre com 12 px)."""
@@ -2263,7 +2275,7 @@ def gerar_relatorio_graficos_pdf(d, uso=None, com_horas=False):
         for linha in r["fluxo"]:
             yy += 16
             for (cx, _, al), v in zip(cols, linha):
-                t = v if isinstance(v, str) else ("−" if v < 0 else "") + calc.fmt_brl(abs(v), 0)
+                t = v if isinstance(v, str) else calc.fmt_brl(v, 0)
                 doc.texto(cx, yy, t, 9, False, S_RUIM if t.startswith("−") else TXT, al)
         doc.texto(x, yy + 18, "Os meses fechados, pela data do caixa (os aportes contam como sobra); o saldo em caixa no fim de cada um.", 7.5, False, MUT)
 

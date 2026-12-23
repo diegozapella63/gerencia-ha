@@ -550,7 +550,7 @@ def _norm(t):
 
 
 def _brl(v):
-    return "R$ " + calc.fmt_brl(v) if not calc.fmt_brl(v).startswith("R$") else calc.fmt_brl(v)
+    return calc.fmt_brl(v)
 
 
 def _dm(iso):

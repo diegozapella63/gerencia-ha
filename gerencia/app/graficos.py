@@ -234,7 +234,7 @@ def dados(d, hoje=None):
 # ---------------------------------------------------------------- os textos
 
 def _brl(v, casas=0):
-    return ("−" if v < -0.004 else "") + calc.fmt_brl(abs(v), casas)
+    return calc.fmt_brl(v, casas)
 
 
 def _pct(v):

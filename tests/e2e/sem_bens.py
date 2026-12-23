@@ -1,4 +1,4 @@
-"""Ocultar bens e imóveis: na Evolução tira os bens do InventarIA do Hoje e do Em N anos (e a linha Bens), vale também
+"""Ocultar bens e imóveis: na Evolução tira os bens do InventarIA de baixo do Hoje e do Em N anos (e a linha Bens), vale também
 na Divisão e começa desligado de novo toda vez que o app abre."""
 import sys, json, urllib.request
 from playwright.sync_api import sync_playwright
@@ -23,8 +23,8 @@ with sync_playwright() as p:
     anos = int(pg.inner_text('.chips.c5 .chip.on').split()[0])
     duo1 = pg.inner_text('#inv-evolucao .stat-duo')
     h1, f1 = valores(duo1.split('\n')[1])[0], valores(duo1.split('Em ')[1])[0]
-    tem(duo1, 'com R$ 3.000 em bens', 'com bens: o Hoje soma os bens')
-    perto(valores(duo1.split('bens −')[-1])[0] if 'bens −' in duo1 else None, round(3000 - 3000 * 0.8 ** anos), f'com bens: a televisão perde 20% a.a. em {anos} anos', tol=0.6)
+    tem(duo1, 'mais R$ 3.000 em bens', 'com bens: os bens embaixo do Hoje')
+    perto(valores(duo1.split('em bens (−')[-1])[0] if 'em bens (−' in duo1 else None, round(3000 - 3000 * 0.8 ** anos), f'com bens: a televisão perde 20% a.a. em {anos} anos', tol=0.6)
     igual(pg.locator('#ch-evo .l-bens').count(), 1, 'com bens: a linha dos bens')
     sw = pg.locator('[data-k="gSemBens"]')
     igual((sw.count(), sw.get_attribute('aria-checked') if sw.count() else None), (1, 'false'), 'a chave Ocultar bens, desligada')
@@ -33,11 +33,11 @@ with sync_playwright() as p:
     sw.click(); pg.wait_for_timeout(500)
     duo2 = pg.inner_text('#inv-evolucao .stat-duo')
     h2, f2 = valores(duo2.split('\n')[1])[0], valores(duo2.split('Em ')[1])[0]
-    igual(h1 - h2, 3000.0, 'sem bens: o Hoje sem os R$ 3.000')
-    perto(f1 - f2, round(3000 * 0.8 ** anos), f'sem bens: o Em {anos} anos sem o que os bens valerão', tol=1)
+    igual(h1, h2, 'o Hoje é o mesmo: o investido, o da linha')
+    igual(f1, f2, f'o Em {anos} anos é o mesmo: o investido')
     sem(duo2, 'bens', 'sem bens: nada de bens nos números')
     igual(pg.locator('#ch-evo .l-bens').count(), 0, 'sem bens: sem a linha dos bens')
-    igual(duo2.split('\n')[-1], duo1.split('\n')[-1].split(' · bens')[0], 'sem bens: o rendimento dos investimentos não muda')
+    igual(duo2.split('\n')[-1], duo1.split('\n')[-2], 'sem bens: o rendimento dos investimentos não muda')
     pg.locator('#inv-divisao').scroll_into_view_if_needed(); pg.wait_for_timeout(400)
     igual((pg.locator('.comp[data-v="_bens"]').count(), pg.get_attribute('[data-k="gSemBens"]', 'aria-checked')), (0, 'true'), 'Divisão: continua ligado, sem a fatia dos bens')
     pg.reload(); pg.wait_for_timeout(1200)
