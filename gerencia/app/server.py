@@ -328,6 +328,14 @@ class ErroDados(ValueError):
 # a última leitura do gerencia.json: o erro, quando ele existe e não abriu (None: abriu, ou não existe), e o arquivo ruim
 # que já tem a cópia ao lado ((mtime, tamanho))
 _ARQ_RUIM = {"erro": None, "copia": None}
+# 1.192.0: o que está pago no gerencia.json (o calc.pagos_de), da última leitura ou gravação: quem grava leu antes, com a TRAVA, e
+# o calc.carimbar_pagos vê aqui o que mudou
+_ARQ_PAGOS = {}
+
+
+def _lembrar_pagos(d):
+    _ARQ_PAGOS.clear()
+    _ARQ_PAGOS.update(calc.pagos_de(d))
 
 
 def _arquivo_ruim(e):
@@ -349,6 +357,7 @@ def ler():
     with TRAVA:
         if not os.path.exists(ARQ):
             _ARQ_RUIM["erro"] = None
+            _ARQ_PAGOS.clear()
             return casa_nova()
         try:
             bruto = ler_json(ARQ)
@@ -358,7 +367,10 @@ def ler():
             _arquivo_ruim(e)
             return vazio()
         _ARQ_RUIM["erro"] = None
-        return normalizar(bruto)
+        d = normalizar(bruto)
+        calc.faturas_antigas(d)
+        _lembrar_pagos(d)
+        return d
 
 
 _TRAVAS_ARQ = {}
@@ -478,8 +490,13 @@ def salvar(d, versao=True, motivo="auto", por_cima=False):
         if versao:
             guardar_versao(motivo)
         registrar_historico(d)
+        if por_cima:
+            calc.faturas_antigas(d)
+        else:
+            calc.carimbar_pagos(d, _ARQ_PAGOS)
         gravar_arquivo(ARQ, json.dumps(d, ensure_ascii=False, indent=1))
         _ARQ_RUIM["erro"] = None
+        _lembrar_pagos(d)
     publicar_sensores_async(d)
     return d
 
@@ -773,14 +790,14 @@ def gerar_csv_lancamentos(d):
     for l in sorted(d["lancamentos"], key=lambda x: str(x.get("data") or "")):
         if l.get("pulado"):
             continue
-        rec = l.get("tipo") == "receita"
+        rec, est = l.get("tipo") == "receita", calc.estorno(l)
         aporte = l.get("aporte") or l.get("recorrencia") in aportes
         dc = calc.data_caixa(l, contas, d)
-        w.writerow([l.get("data") or "", dc.isoformat() if dc else "", "Recebimento" if rec else "Aporte" if aporte else "Despesa",
+        w.writerow([l.get("data") or "", dc.isoformat() if dc else "", "Estorno" if est else "Recebimento" if rec else "Aporte" if aporte else "Despesa",
                     l.get("descricao", ""), cats.get(l.get("categoria"), "Ajuste de saldo" if l.get("ajuste") else ""),
                     calc.nome_conta(contas.get(l.get("conta"))), "Sim" if l.get("cartao") else "",
                     calc.fmt_num(calc.num(l.get("valor"))),
-                    ("Recebido" if rec else "Pago") if l.get("pago") else ("A receber" if rec else "A pagar"),
+                    ("Descontado" if est else "Recebido" if rec else "Pago") if l.get("pago") else ("A descontar" if est else "A receber" if rec else "A pagar"),
                     l.get("parcela") or "", "Sim" if l.get("recorrencia") else "", l.get("obs", "")])
         for x in calc.descontos_de(l):
             w.writerow([l.get("data") or "", dc.isoformat() if dc else "", "Desconto do recebimento",
@@ -2729,12 +2746,12 @@ IA_REGRAS_CAIXA = """Para cada gasto ou recebimento, devolva:
 - "data": AAAA-MM-DD. Em fatura de cartão, a data da compra. Se só houver dia e mês, use o ano mais provável. Se não houver data, use a de hoje. "ontem" e "hoje" valem pela data de hoje.
 - "categoria": uma destas chaves: {cats}.
 - "parcela_atual" e "parcelas_total": números, quando aparecer "parcela 3/10", "PARC 03/10" ou "3 de 10"; senão 0 e 0.
-- "cartao": true se for compra no cartão de crédito (fatura); senão false.
+- "cartao": true se for compra (ou o estorno de uma compra) no cartão de crédito (fatura); senão false.
 - "banco": banco ou cartão citado; "" se não aparecer.
 - "banco_codigo": o código do banco da conta (3 dígitos, como 001, 077, 341) ou o ISPB (8 dígitos), se aparecer no extrato, na fatura ou no comprovante (no PIX, o da instituição da pessoa: a de quem pagou, se ela pagou; a de quem recebeu, se ela recebeu); "" se não aparecer.
 - "situacao": "feito" se já foi pago ou recebido; "pendente" se é conta, boleto ou parcela a pagar, ou valor que ainda vai receber; "" se não der para saber.
 - "confianca": "alta", "media" ou "baixa".
-Em fatura, o pagamento da própria fatura ("pagamento recebido", "pagamento online", "pagamento da fatura", "pagto", débito automático) entra como receita com "pagamento_fatura": true (só nele); ignore "saldo anterior", créditos de estorno do próprio cartão e totais. Juros, IOF, anuidade e multa entram como despesa na categoria de impostos e taxas.
+Em fatura, o pagamento da própria fatura ("pagamento recebido", "pagamento online", "pagamento da fatura", "pagto", débito automático) entra como receita com "pagamento_fatura": true (só nele); o estorno (o crédito de uma compra devolvida ou cancelada) entra como receita com "cartao": true; ignore "saldo anterior" e totais. Juros, IOF, anuidade e multa entram como despesa na categoria de impostos e taxas.
 Em conversas (WhatsApp, anotações), cada valor citado como gasto ou ganho vira um item. Não invente números.
 Responda somente com JSON válido, sem markdown e sem texto antes ou depois, neste formato:
 {{"itens":[{{"tipo":"despesa","descricao":"","valor":0,"data":"","categoria":"","parcela_atual":0,"parcelas_total":0,"cartao":false,"banco":"","banco_codigo":"","situacao":"","confianca":"media"}}]}}"""
@@ -2750,12 +2767,12 @@ IA_REGRAS_AUTO = """Separe tudo em dois grupos. Um mesmo conteúdo pode ter os d
 - "data": AAAA-MM-DD. Em fatura de cartão, a data da compra; em conta ou boleto a pagar, o vencimento. Se só houver dia e mês, use o ano mais provável. Se não houver data, use a de hoje. "ontem", "hoje" e "amanhã" valem pela data de hoje.
 - "categoria": uma destas chaves: {cats}.
 - "parcela_atual" e "parcelas_total": números, quando aparecer "parcela 3/10", "PARC 03/10" ou "3 de 10"; senão 0 e 0.
-- "cartao": true se for compra no cartão de crédito (fatura); senão false.
+- "cartao": true se for compra (ou o estorno de uma compra) no cartão de crédito (fatura); senão false.
 - "banco": banco ou cartão citado; "" se não aparecer.
 - "banco_codigo": o código do banco da conta (3 dígitos, como 001, 077, 341) ou o ISPB (8 dígitos), se aparecer no extrato, na fatura ou no comprovante (no PIX, o da instituição da pessoa: a de quem pagou, se ela pagou; a de quem recebeu, se ela recebeu); "" se não aparecer.
 - "situacao": "feito" se já foi pago ou recebido; "pendente" se é conta, boleto ou parcela a pagar, ou valor que ainda vai receber; "" se não der para saber.
 - "confianca": "alta", "media" ou "baixa".
-Em fatura, o pagamento da própria fatura ("pagamento recebido", "pagamento online", "pagamento da fatura", "pagto", débito automático) entra como receita com "pagamento_fatura": true (só nele); ignore "saldo anterior", créditos de estorno do próprio cartão e totais. Juros, IOF, anuidade e multa entram como despesa na categoria de impostos e taxas. Em conversas, cada valor citado como gasto, conta ou ganho vira um item.
+Em fatura, o pagamento da própria fatura ("pagamento recebido", "pagamento online", "pagamento da fatura", "pagto", débito automático) entra como receita com "pagamento_fatura": true (só nele); o estorno (o crédito de uma compra devolvida ou cancelada) entra como receita com "cartao": true; ignore "saldo anterior" e totais. Juros, IOF, anuidade e multa entram como despesa na categoria de impostos e taxas. Em conversas, cada valor citado como gasto, conta ou ganho vira um item.
 Uma aplicação nova ("apliquei 3 mil no CDB", "investi", "guardei 500 na caixinha") entra nos dois grupos: aqui, como despesa na categoria de investimentos, já feita; e em "investimentos", com o "aporte".
 
 "investimentos": aplicações e saldos em investimentos (CDB, LCI, LCA, Tesouro, poupança, caixinha, fundo, ações, FII, previdência), como num print de app de banco ou corretora, extrato, nota de aplicação ou mensagem do gerente. Para cada um:

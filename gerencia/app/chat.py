@@ -141,10 +141,11 @@ def resumo(d, hoje=None, bens=None, extras=""):
     if lanc:
         L.append("\nLançamentos dos últimos 45 dias e os já lançados para a frente (data | tipo | descrição | valor | categoria | situação | conta):")
         for l in lanc[:80]:
-            rec = l.get("tipo") == "receita"
-            sit = ("recebido" if rec else "pago") if l.get("pago") else ("a receber" if rec else "a pagar")
+            rec, est = l.get("tipo") == "receita", calc.estorno(l)
+            sit = (("descontado" if est else "recebido" if rec else "pago") if l.get("pago")
+                   else ("a descontar" if est else "a receber" if rec else "a pagar"))
             conta = calc.nome_conta(contas.get(l.get("conta"))) + (" (cartão)" if l.get("cartao") else "")
-            tipo = "aporte" if l.get("aporte") else "recebimento" if rec else "gasto"
+            tipo = "aporte" if l.get("aporte") else "estorno" if est else "recebimento" if rec else "gasto"
             # 1.79.0: a parcela, os descontos (de um salário bruto) e a observação, como a tela mostra
             mais = [f"parcela {l['parcela']}" if l.get("parcela") else "",
                     "descontos: " + ", ".join(f"{x.get('descricao') or 'desconto'} {_brl(x['valor'])}" for x in calc.descontos_de(l)) if calc.descontos_de(l) else "",
@@ -162,10 +163,13 @@ def resumo(d, hoje=None, bens=None, extras=""):
             if l.get("ajuste") or l.get("pulado"):
                 continue
             v = calc.num(l.get("valor"))
-            if l.get("tipo") == "receita":
+            if calc.estorno(l):
+                sai -= v
+            elif l.get("tipo") == "receita":
                 ent += v
             else:
                 sai += v
+        ent, sai = calc.sem_negativo(ent, sai)
         if ent or sai:
             meses.append(f"{ym[5:7]}/{ym[:4]} | {_brl(ent)} | {_brl(sai)} | {_brl(ent - sai)}")
     if meses:
@@ -276,7 +280,7 @@ def beneficios_linhas(d, hoje):
 
 
 REGRAS_ACOES = """Ações: quando a pessoa pedir para lançar um gasto ou um recebimento, pagar uma conta, atualizar o saldo de um investimento ou aplicar num investimento, proponha a ação. O app mostra a ação para ela conferir e confirmar: nada é feito sem o toque dela. Não proponha ação que ela não pediu, e diga na resposta, numa frase, o que vai ficar para ela confirmar.
-- "lancamentos": cada gasto ou recebimento para lançar, com "tipo" ("despesa" ou "receita"), "descricao" (curta, como a pessoa escreveria), "valor" (número positivo; em parcelas, o valor da parcela), "data" (AAAA-MM-DD; sem data, hoje; "ontem" e "amanhã" pela data de hoje), "categoria" (um id da lista de categorias, do mesmo tipo), "parcela_atual" e "parcelas_total" (números, só em compra parcelada; senão 0), "cartao" (true se foi no cartão de crédito), "banco" (o banco citado ou ""), "situacao" ("feito" se já foi pago ou recebido, "pendente" se ainda vai pagar ou receber).
+- "lancamentos": cada gasto ou recebimento para lançar, com "tipo" ("despesa" ou "receita"), "descricao" (curta, como a pessoa escreveria), "valor" (número positivo; em parcelas, o valor da parcela), "data" (AAAA-MM-DD; sem data, hoje; "ontem" e "amanhã" pela data de hoje), "categoria" (um id da lista de categorias, do mesmo tipo), "parcela_atual" e "parcelas_total" (números, só em compra parcelada; senão 0), "cartao" (true se foi no cartão de crédito; numa receita, só no estorno de uma compra no cartão), "banco" (o banco citado ou ""), "situacao" ("feito" se já foi pago ou recebido, "pendente" se ainda vai pagar ou receber).
 - "pagar": cada conta da lista de contas a pagar que ela disse que pagou, com "id" (exatamente o id da lista) e "valor" (o que ela pagou, se disse um valor diferente; senão 0). Uma conta que já está na lista se paga por aqui, não se lança de novo.
 - "investimentos": cada saldo novo ou aplicação, com "existente" (o id da lista de investimentos, se for um deles; senão ""), "valor" (o saldo de agora, se ela disse; senão 0), "aporte" (quanto aplicou agora; senão 0) e, só para um investimento novo, "nome", "banco", "tipo" (cdb, lci, tesouro, poupanca, caixinha, fundo, acoes, ouro, dinheiro, previdencia, outro), "indexador" (cdi_pct, cdi_mais, pre, ipca_mais, selic_mais, poupanca, estimado, parado), "taxa", "vencimento" (AAAA-MM-DD ou "") e "liquidez" ("diaria" ou "vencimento"), e "dono" ("" se for da própria pessoa)."""
 

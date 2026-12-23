@@ -434,6 +434,27 @@ class TestSensoresContas(unittest.TestCase):
         self.assertEqual((f["fecha"], f["vence"], f["fechada"]), ("2027-01-05", "2027-01-10", {"valor": 125.0, "vence": "2026-12-10"}))
         self.assertNotIn("limite", f, "sem limite: sem o uso do limite")
 
+    def test_1_192_quando_fecha_num_mes_mais_curto(self):
+        d = dados()
+        d["bancos"][0]["contas"][0].update(fechamento=31, vencimento=10)
+        for hoje, fecha, vence in ((date(2026, 10, 30), "2026-10-31", "2026-11-10"), (date(2026, 10, 31), "2026-11-30", "2026-12-10"),
+                                   (date(2026, 11, 29), "2026-11-30", "2026-12-10"), (date(2026, 11, 30), "2026-12-31", "2027-01-10"),
+                                   (date(2026, 12, 31), "2027-01-31", "2027-02-10"), (date(2027, 2, 27), "2027-02-28", "2027-03-10"),
+                                   (date(2027, 2, 28), "2027-03-31", "2027-04-10"), (date(2028, 2, 28), "2028-02-29", "2028-03-10"),
+                                   (date(2028, 2, 29), "2028-03-31", "2028-04-10")):
+            with self.subTest(hoje=hoje):
+                f = I.sensores_contas(d, hoje)["sensor.gerencia_fatura_banco_azul_ana"][1]
+                self.assertEqual((f["fecha"], f["vence"], f["dias_para_fechar"]), (fecha, vence, (date.fromisoformat(fecha) - hoje).days))
+
+    def test_1_192_a_fatura_so_com_o_estorno_nao_e_conta_a_pagar(self):
+        d = dados()
+        d["lancamentos"] = [l for l in d["lancamentos"] if l["id"] == "k3"]
+        d["lancamentos"][0]["pago"] = False
+        d["recorrencias"] = []
+        self.assertEqual(I.listar(d, date(2026, 12, 1), date(2026, 12, 31), HOJE)["contas"], [], "um crédito: nada a pagar")
+        d["lancamentos"].append({"id": "k9", "tipo": "despesa", "descricao": "Livro", "valor": 60, "data": "2026-11-20", "conta": "cc", "cartao": True, "pago": False})
+        self.assertEqual([(c["id"], c["valor"]) for c in I.listar(d, date(2026, 12, 1), date(2026, 12, 31), HOJE)["contas"]], [("f:cc|2026-12-10", 45.0)])
+
     def test_dois_cartoes_com_o_mesmo_nome(self):
         d = dados()
         d["bancos"].append({"id": "b2", "nome": "Banco Azul", "contas": [{"id": "conta-x9", "pessoa": "Ana", "cartao": True}, {"id": "cc2", "pessoa": "Beto"}]})

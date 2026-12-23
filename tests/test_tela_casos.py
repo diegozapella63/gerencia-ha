@@ -1616,6 +1616,34 @@ class TestLeituraDoCaixa(Casos):
         self.assertIn("Pagamentos desconsiderados", self.folha_texto())
         self.js("T.fecharFolha(true)")
 
+    def test_1_192_o_estorno_lido_na_fatura(self):
+        """1.192.0: o estorno que a IA lê na fatura vai para a fatura (desconta dela); o pagamento dela continua de fora."""
+        self.ias()
+        self.js("""T.iaResultado({ lancamentos: [
+            { tipo: 'despesa', descricao: 'Tênis', valor: 500, data: '2026-10-20', banco: 'Banco Azul', cartao: true },
+            { tipo: 'receita', descricao: 'Estorno tênis', valor: 120, data: '2026-10-22', banco: 'Banco Azul', cartao: true },
+            { tipo: 'receita', descricao: 'Pagamento recebido', valor: 900, data: '2026-10-12', banco: 'Banco Azul', cartao: true },
+            { tipo: 'receita', descricao: 'Pix da Ana', valor: 40, data: '2026-10-22', banco: 'Banco Azul', cartao: false }] })""")
+        ver = lambda: self.js("T.IAS.itens.map(i => [T.iaNoCartao(i), !!i.desconsiderado])")  # noqa: E731
+        certo = [[True, False], [True, False], [False, True], [False, False]]
+        self.assertEqual(ver(), certo)
+        self.js("(T.abrirFolha(T.montarIA), true)")
+        self.esperar()
+        self.assertEqual(self.js("[...document.querySelectorAll('#folhas select[data-iai=\"contasel\"]')].map(s => s.selectedOptions[0].textContent)")[:2],
+                         ["Banco Azul · Ana · crédito", "Banco Azul · Ana · estorno"])
+        self.clicar('#folhas [data-a="iac-conta"][data-v="k-verde"]')
+        self.assertEqual([x[0] for x in ver()], [False] * 4, "uma conta sem cartão")
+        self.clicar('#folhas [data-a="iac-conta"][data-v="k-ana"]')
+        self.clicar('#folhas [data-a="iac-cartao"][data-v="1"]')
+        self.assertEqual(ver(), certo, "de volta no cartão")
+        self.js("T.salvarIA()")
+        self.esperar()
+        d = {l["descricao"]: l for l in self.dados()["lancamentos"]}
+        self.assertEqual([(d[k]["cartao"], d[k]["pago"]) for k in ("Tênis", "Estorno tênis", "Pix da Ana")], [(True, False), (True, False), (False, True)])
+        self.assertNotIn("Pagamento recebido", d)
+        self.assertEqual(self.js("T.faturasDe(T.lancamentosEntre('2026-11', '2026-11')).filter(f => f.conta === 'k-ana').map(f => [f.dc, f.total])"),
+                         [["2026-11-12", 500 - 120 + 30]], "o tênis menos o estorno, e a Nuvem Sol do mês")
+
     def test_saldos_e_salvar(self):
         self.ias(saldos=True, pessoa="meu", email="e1")
         self.js("T.iaResultado({ investimentos: [{ nome: 'CDB Azul', banco: 'Banco Azul', valor: 1200, aporte: 50, tipo: 'cdb', dono: '' }] })")

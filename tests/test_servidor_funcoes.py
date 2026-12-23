@@ -5,12 +5,13 @@ import json
 import os
 import unittest
 import zipfile
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from unittest import mock
 
 from tests.base import casa_que_ja_usava, importar_servidor
 
 S = importar_servidor()
+import calc  # noqa: E402
 
 
 def exemplo():
@@ -130,6 +131,51 @@ class TestDados(unittest.TestCase):
         S.salvar(S.ler(), versao=False)  # abriu de novo: grava como sempre
         self.assertEqual(len(S.ler()["investimentos"]), 2)
 
+    def test_1_192_o_que_ja_foi_pago_nao_muda_com_o_dia_do_fechamento(self):
+        """1.192.0: quem já usava o app abre os dados e nada muda de mês, de valor nem de saldo; mudar o Fecha dia do cartão (pela
+        página nova ou por uma aberta antes da atualização) não mexe no que já foi pago."""
+        self.addCleanup(casa_que_ja_usava, S.DATA_DIR)
+        d = S.vazio()
+        d["bancos"] = [{"id": "b", "nome": "Banco Lua", "contas": [{"id": "k", "pessoa": "Ana", "cartao": True, "fechamento": 31, "vencimento": 10}]}]
+        compra = lambda i, dia, v, **x: dict({"id": i, "tipo": "despesa", "descricao": "Compra", "valor": v, "data": dia, "conta": "k", "cartao": True, "pago": False}, **x)  # noqa: E731
+        d["lancamentos"] = [compra("a", "2026-04-30", 500, pago=True), compra("b", "2026-05-12", 70, pago=True), compra("c", "2026-06-30", 30)]
+        S.gravar_arquivo(S.ARQ, json.dumps(d))  # como a 1.191.0 gravava: sem a fatura
+        quando = lambda x: {l["id"]: calc.data_caixa(l, calc.mapa_contas(x), x).isoformat() for l in x["lancamentos"]}  # noqa: E731
+        lido = S.ler()
+        self.assertEqual(quando(lido), {"a": "2026-05-10", "b": "2026-06-10", "c": "2026-08-10"},
+                         "o pago fica na fatura em que estava; o que falta pagar, no fim do mês, vai para a certa")
+        self.assertEqual([l["valor"] for l in lido["lancamentos"]], [500, 70, 30])
+        velha = json.loads(json.dumps(lido))
+        for l in velha["lancamentos"]:
+            l.pop("fatura", None)  # a página aberta antes da atualização não conhece o campo
+        for nome, x in (("a página nova", json.loads(json.dumps(lido))), ("a página de antes", velha)):
+            with self.subTest(nome):
+                x["bancos"][0]["contas"][0]["fechamento"] = 5
+                with S.TRAVA:
+                    S.ler()
+                    S.salvar(x, versao=False)
+                y = S.ler()
+                self.assertEqual(quando(y), {"a": "2026-05-10", "b": "2026-06-10", "c": "2026-07-10"})
+                self.assertEqual(calc.caixa(y)["saldo"], -570)
+
+    def test_1_192_pago_antes_de_vencer_guarda_o_dia(self):
+        self.addCleanup(casa_que_ja_usava, S.DATA_DIR)
+        hoje, futuro = date.today(), date.today() + timedelta(days=9)
+        d = S.vazio()
+        d["lancamentos"] = [{"id": "sal", "tipo": "receita", "descricao": "Salário", "valor": 3000, "data": hoje.isoformat(), "pago": True},
+                            {"id": "bol", "tipo": "despesa", "descricao": "Boleto", "valor": 900, "data": futuro.isoformat(), "pago": False}]
+        S.salvar(d, versao=False)
+        d = S.ler()
+        self.assertEqual(calc.caixa(d)["saldo"], 3000)
+        d["lancamentos"][1]["pago"] = True
+        S.salvar(d, versao=False)
+        d = S.ler()
+        self.assertEqual((d["lancamentos"][1]["pago_em"], calc.caixa(d)["saldo"], calc.caixa(d, futuro)["saldo"]), (hoje.isoformat(), 2100, 2100))
+        d["lancamentos"][1]["pago"] = False
+        S.salvar(d, versao=False)
+        d = S.ler()
+        self.assertEqual(("pago_em" in d["lancamentos"][1], calc.caixa(d)["saldo"]), (False, 3000), "voltou para a pagar")
+
     def test_1_109_casa_nova_comeca_no_basico(self):
         """1.109.0 (o PADROES.md: "De início, o básico"): numa casa nova, o CronologIA, os Bens da casa e as Dicas de
         economia começam desligados; uma casa que já usava (sem a chave gravada) fica como estava."""
@@ -240,6 +286,14 @@ class TestArquivos(unittest.TestCase):
     def test_csv_dos_lancamentos(self):
         texto = S.gerar_csv_lancamentos(exemplo()).decode("utf-8-sig")
         self.assertIn('"Mercado; feira"', texto, "o separador dentro do texto fica entre aspas")
+
+    def test_1_192_o_estorno_na_planilha(self):
+        d = exemplo()
+        d["bancos"][0]["contas"][0].update(cartao=True, fechamento=25, vencimento=5)
+        d["lancamentos"] = [{"id": "e1", "tipo": "receita", "descricao": "Estorno da loja", "valor": 80, "data": "2026-11-12", "conta": "c1", "cartao": True, "pago": False},
+                            {"id": "e2", "tipo": "receita", "descricao": "Outro", "valor": 5, "data": "2026-10-12", "conta": "c1", "cartao": True, "pago": True}]
+        linhas = list(csv.reader(io.StringIO(S.gerar_csv_lancamentos(d).decode("utf-8-sig")), delimiter=";"))
+        self.assertEqual([(x[2], x[1], x[8]) for x in linhas[1:]], [("Estorno", "2026-11-05", "Descontado"), ("Estorno", "2026-12-05", "A descontar")])
 
     def test_zip_e_importar_de_volta(self):
         d = exemplo()

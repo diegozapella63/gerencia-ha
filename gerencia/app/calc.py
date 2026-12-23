@@ -611,9 +611,34 @@ def realinhar(data, antes, r, desde):
     return n
 
 
+class Contas(dict):
+    """O mapa_contas, com a primeira parcela de cada compra parcelada no cartão ({grupo: (a data, o número, o dia da compra)}),
+    para o data_caixa. O primeirasParcelas do app.js."""
+    parcelas = {}
+
+
+def _num_parcela(l):
+    m = re.match(r"(\d+)/\d+$", str(l.get("parcela") or ""))
+    return int(m[1]) if m else None
+
+
+def _primeiras_parcelas(data):
+    out = {}
+    for l in data.get("lancamentos", []):
+        g = l.get("grupo") if l.get("cartao") else None
+        k, d = (_num_parcela(l), parse_data(l.get("data"))) if g else (None, None)
+        if k and d:
+            era = out.get(g)
+            # o dia da compra é o maior do grupo: a parcela de fevereiro de uma compra do dia 30 fica no 28
+            dia = max(d.day, era[2]) if era else d.day
+            out[g] = (d, k, dia) if not era or k < era[1] else (era[0], era[1], dia)
+    return out
+
+
 def mapa_contas(data):
     """Contas de cada banco, por id. Cada conta é de uma pessoa e pode ter cartão de crédito."""
-    contas = {}
+    contas = Contas()
+    contas.parcelas = _primeiras_parcelas(data)
     for b in data.get("bancos", []):
         for c in b.get("contas") or []:
             if isinstance(c, dict) and c.get("id"):
@@ -670,22 +695,115 @@ def data_vinculo(l, data):
     return data_fixo_ym(r, ym) if ativa_em(r, ym) else None
 
 
+def _fecha_vence(c):
+    return int(num(c.get("fechamento")) or 1), int(num(c.get("vencimento")) or 10)
+
+
+def _vencimento(c, d, passou):
+    """O vencimento da fatura de uma compra do dia `d`: a que fecha no mês dela ou, se o fechamento já passou, a seguinte."""
+    fech, venc = _fecha_vence(c)
+    return _data_mes(d.year, d.month + (1 if passou else 0) + (1 if venc <= fech else 0), venc)
+
+
+def _fechou(c, d):
+    # 1.192.0: num mês mais curto que o dia do fechamento (fecha 31, compra em 30/11), o último dia do mês é o do fechamento
+    return d.day >= min(_fecha_vence(c)[0], calendar.monthrange(d.year, d.month)[1])
+
+
+def fatura_de(c, d, l=None, primeira=None):
+    """O vencimento da fatura que pega a compra do dia `d` no cartão da conta `c`: do dia do fechamento em diante, a seguinte.
+    1.192.0: as parcelas de uma compra caem uma em cada fatura, e quem diz se é a do mês ou a seguinte é a primeira (o
+    Contas.parcelas): o dia 30 vira 28 em fevereiro, e o fechamento do dia 31 vira 30 em novembro. A parcela que mudou de dia
+    à mão segue a data dela. O faturaDe do app.js."""
+    k = _num_parcela(l) if primeira else None
+    if k:
+        d0, k0, dia = primeira
+        if _data_mes(d0.year, d0.month + k - k0, dia) == d:
+            return _vencimento(c, d, _fechou(c, d0) if d0.day == dia else dia >= _fecha_vence(c)[0])
+    return _vencimento(c, d, _fechou(c, d))
+
+
 def data_caixa(l, contas, data=None):
-    """Dia em que o dinheiro sai ou entra: no cartão, o vencimento da fatura que pega a compra; uma despesa ligada
-    a um recebimento fixo, o dia em que ele entra (precisa dos dados em `data`)."""
+    """Dia em que o dinheiro sai ou entra: no cartão, o vencimento da fatura que pega a compra (na paga, o da fatura em que foi
+    paga); uma despesa ligada a um recebimento fixo, o dia em que ele entra (precisa dos dados em `data`)."""
     if data is not None and l.get("vinculo") and l.get("tipo") != "receita":
         dv = data_vinculo(l, data)
         if dv:
             return dv
     d = parse_data(l.get("data"))
-    c = contas.get(l.get("conta")) if l.get("cartao") else None
+    if not l.get("cartao"):
+        return d
+    paga = parse_data(l.get("fatura")) if l.get("pago") else None
+    if paga:
+        return paga
+    c = contas.get(l.get("conta"))
     if not d or not c or not c.get("cartao"):
         return d
-    fech, venc = int(c.get("fechamento") or 1), int(c.get("vencimento") or 10)
-    m = d.month + (1 if d.day >= fech else 0)
-    if venc <= fech:
-        m += 1
-    return _data_mes(d.year, m, venc)
+    return fatura_de(c, d, l, getattr(contas, "parcelas", {}).get(l.get("grupo")))
+
+
+def dia_pago(l, dc):
+    """1.192.0: o dia em que um lançamento pago mexeu no saldo: o do caixa (`dc`) ou, pago antes do vencimento, o em que foi
+    pago (pago_em). O mês, as categorias e a fatura seguem a data do caixa. O diaPago do app.js."""
+    p = parse_data(l.get("pago_em"))
+    return min(dc, p) if dc and p else dc
+
+
+def estorno(l):
+    """Um recebimento no cartão: a compra devolvida, que desconta da fatura e não entra na conta. No que entrou e saiu do mês, é
+    uma saída a menos (1.192.0). O ehEstorno do app.js."""
+    return l.get("tipo") == "receita" and bool(l.get("cartao"))
+
+
+def sem_negativo(ent, sai):
+    """(entrou, saiu): a saída que o estorno deixou negativa (ele maior que as compras) conta como entrada."""
+    return (ent - sai, 0.0) if sai < 0 else (ent, sai)
+
+
+# 1.192.0: mudar o Fecha dia do cartão não mexe no que já foi pago. A compra paga guarda a fatura em que ficou (fatura, o
+# vencimento dela), e o que é pago antes de vencer guarda o dia (pago_em), para sair do saldo já. O salvar do server.py compara
+# com o que estava gravado: só o que passou a pago, ou o pago que mudou de data, de conta ou de cartão, ganha a fatura de agora.
+def _chave_pago(l):
+    return str(l.get("data") or "")[:10], l.get("conta") or "", bool(l.get("cartao"))
+
+
+def pagos_de(data):
+    """{id: (a data, a conta e o cartão; a fatura)} do que está pago."""
+    return {l["id"]: (_chave_pago(l), l.get("fatura") or "") for l in data.get("lancamentos", [])
+            if l.get("pago") and isinstance(l.get("id"), str)}
+
+
+def faturas_antigas(data):
+    """As compras pagas antes da 1.192.0 não diziam a fatura: ganham a da conta de então (sem olhar o fim do mês nem as
+    parcelas), e nenhuma muda de mês."""
+    contas = mapa_contas(data)
+    for l in data.get("lancamentos", []):
+        if l.get("pago") and l.get("cartao") and not l.get("fatura") and not l.get("pulado"):
+            c, d = contas.get(l.get("conta")), parse_data(l.get("data"))
+            if d and c and c.get("cartao"):
+                l["fatura"] = _vencimento(c, d, d.day >= _fecha_vence(c)[0]).isoformat()
+
+
+def carimbar_pagos(data, antes, hoje=None):
+    """Ao gravar: a fatura e o pago_em do que mudou desde `antes` (o pagos_de do que estava gravado). O carimbarPagos do app.js."""
+    hoje, contas = hoje or date.today(), mapa_contas(data)
+    for l in data.get("lancamentos", []):
+        if not l.get("pago") or l.get("pulado"):
+            l.pop("fatura", None)
+            l.pop("pago_em", None)
+            continue
+        era = antes.get(l.get("id")) if isinstance(l.get("id"), str) else None
+        if era and era[0] == _chave_pago(l):
+            if era[1] and not l.get("fatura"):  # a página aberta antes da atualização grava sem ela
+                l["fatura"] = era[1]
+            continue
+        if era or not l.get("fatura"):
+            l.pop("fatura", None)
+            if l.get("cartao") and (contas.get(l.get("conta")) or {}).get("cartao") and parse_data(l.get("data")):
+                l["fatura"] = data_caixa(l, contas, data).isoformat()
+        dc = data_caixa(l, contas, data)
+        if dc and dc > hoje and not l.get("pago_em"):
+            l["pago_em"] = hoje.isoformat()
 
 
 def _r2(v):
@@ -710,7 +828,8 @@ def descontos_de(l):
         if v > 0:
             out.append({"tipo": "despesa", "descricao": x.get("descricao") or "Desconto", "valor": v,
                         "categoria": x.get("categoria", ""), "conta": l.get("conta", ""), "cartao": False,
-                        "data": l.get("data"), "pago": bool(l.get("pago")), "desconto": True, "pai": l.get("descricao", "")})
+                        "data": l.get("data"), "pago": bool(l.get("pago")), "pago_em": l.get("pago_em"), "desconto": True,
+                        "pai": l.get("descricao", "")})
     return out
 
 
@@ -862,7 +981,15 @@ def categoria_aprendida(data, tipo, descricao):
 
 
 def _conta_no_gasto(l):
-    return not (l.get("tipo") == "receita" or l.get("ajuste") or l.get("aporte") or l.get("vinculo") or l.get("pulado"))
+    # 1.192.0: sem os descontos na fonte (o INSS e o imposto do salário): já saem no fim_do_mes, e não são gasto do dia a dia
+    return not (l.get("tipo") == "receita" or l.get("ajuste") or l.get("aporte") or l.get("vinculo") or l.get("pulado") or l.get("desconto"))
+
+
+def _gasto(l):
+    """O que o lançamento soma nos gastos da previsão: o estorno da compra devolvida desconta (1.192.0)."""
+    if estorno(l) and not l.get("pulado"):
+        return -num(l.get("valor"))
+    return num(l.get("valor")) if _conta_no_gasto(l) else 0.0
 
 
 def conta_no_mes(l, ym, ate_dia=31):
@@ -887,8 +1014,8 @@ def gastos_categorias(data, ym, ate_dia=31):
 def previsao_mes(data, hoje=None):
     """Quanto a casa deve gastar no mês: o que já saiu até hoje, o que já está marcado até o fim do mês (fixos, parcelas e
     contas lançadas) e o dia a dia que ainda deve vir (a média por dia dos gastos soltos, sem fixos nem parcelas, dos últimos
-    3 meses com gasto, vezes os dias que faltam). Sem os ajustes, os aportes, o pagamento de fatura e os pulados. 1.150.0:
-    o mês é o do caixa (fecha no dia escolhido em O mês fecha; sem escolha, o mês do calendário)."""
+    3 meses com gasto, vezes os dias que faltam). Sem os ajustes, os aportes, os descontos na fonte, o pagamento de fatura e os
+    pulados. 1.150.0: o mês é o do caixa (fecha no dia escolhido em O mês fecha; sem escolha, o mês do calendário)."""
     hoje = hoje or date.today()
     cfg = fecha_cfg(data)
     ym = comp_ym(data, hoje, cfg)
@@ -896,27 +1023,24 @@ def previsao_mes(data, hoje=None):
     dias_mes = (fim - ini).days + 1
     ate, marcado = 0.0, 0.0
     for l in ocorrencias_periodo(data, ini, fim):
-        if not _conta_no_gasto(l):
-            continue
-        if parse_data(l.get("data")) <= hoje:
-            ate += num(l.get("valor"))
+        v = _gasto(l)
+        if v and parse_data(l.get("data")) <= hoje:
+            ate += v
         else:
-            marcado += num(l.get("valor"))
+            marcado += v
     totais, por_dia = [], []
     for k in (1, 2, 3):
         y = _ym_mais(ym, -k)
         i, f = ini_comp(data, y, cfg), fim_comp(data, y, cfg)
         tot = solto = 0.0
         for l in ocorrencias_periodo(data, i, f):
-            if not _conta_no_gasto(l):
-                continue
-            v = num(l.get("valor"))
+            v = _gasto(l)
             tot += v
             if not l.get("recorrencia") and not l.get("grupo"):
                 solto += v
         if tot > 0:
             totais.append(tot)
-            por_dia.append(solto / ((f - i).days + 1))
+            por_dia.append(max(0.0, solto) / ((f - i).days + 1))
     dia_a_dia = (sum(por_dia) / len(por_dia)) * max(0, (fim - hoje).days) if por_dia else 0.0
     return {"mes": ym, "inicio": ini.isoformat(), "fim": fim.isoformat(), "dia": (hoje - ini).days + 1, "dias_mes": dias_mes,
             "ate_hoje": _r2(ate), "marcado": _r2(marcado), "dia_a_dia": _r2(dia_a_dia),
@@ -942,10 +1066,14 @@ def fim_do_mes(data, hoje=None):
         if not dc or not ini <= dc <= fim:
             continue
         v, pago = num(l.get("valor")), bool(l.get("pago"))
-        if l.get("tipo") == "receita":
+        if estorno(l):
+            r["saiu" if pago else "a_pagar"] -= v
+        elif l.get("tipo") == "receita":
             r["entrou" if pago else "a_receber"] += v
         else:  # os descontos na fonte já vêm do ocorrencias_mes, como saídas
             r["saiu" if pago else "a_pagar"] += v
+    r["entrou"], r["saiu"] = sem_negativo(r["entrou"], r["saiu"])
+    r["a_receber"], r["a_pagar"] = sem_negativo(r["a_receber"], r["a_pagar"])
     dia = previsao_mes(data, hoje)["dia_a_dia"]
     entra, sai = r["entrou"] + r["a_receber"], r["saiu"] + r["a_pagar"]
     out = {k: _r2(x) for k, x in r.items()}
@@ -965,7 +1093,7 @@ def _vistos(data, ini, fim):
 
 
 def caixa(data, hoje=None):
-    """Saldo em caixa (pagos até hoje, pela data do caixa) e o movimento do mês atual. Ajustes só entram no saldo. 1.150.0:
+    """Saldo em caixa (os pagos até hoje, pelo dia_pago) e o movimento do mês atual. Ajustes só entram no saldo. 1.150.0:
     o mês do caixa (fecha_cfg). O atrasado é o dos avisos da tela (avisosCaixa): as contas não pagas que venceram, dos
     dois meses do caixa antes deste para cá, sem as despesas vinculadas a um recebimento e sem os descontos na fonte
     (os dois saem junto com o recebimento)."""
@@ -981,7 +1109,7 @@ def caixa(data, hoje=None):
         if l.get("pulado"):
             continue
         dc = data_caixa(l, cartoes, data)
-        if l.get("pago") and dc and dc.isoformat() <= hi:
+        if l.get("pago") and dc and dia_pago(l, dc).isoformat() <= hi:
             r["saldo"] += num(l.get("valor")) * (1 if l.get("tipo") == "receita" else -1)
             r["saldo"] -= sum(d["valor"] for d in descontos_de(l))
     # movimento do mês: competências deste mês e dos dois anteriores (o cartão empurra a saída para frente)
@@ -991,8 +1119,8 @@ def caixa(data, hoje=None):
         dc = data_caixa(l, cartoes, data)
         if not dc:
             continue
-        v = num(l.get("valor"))
-        rec = l.get("tipo") == "receita"
+        v = num(l.get("valor")) * (-1 if estorno(l) else 1)
+        rec = l.get("tipo") == "receita" and not estorno(l)
         pago = bool(l.get("pago"))
         if not pago and not rec and not l.get("vinculo") and not l.get("desconto") and ini_atraso <= dc < hoje:
             r["atrasado"] += v
@@ -1002,6 +1130,9 @@ def caixa(data, hoje=None):
             r["entrou_mes" if pago else "a_receber_mes"] += v
         else:
             r["saiu_mes" if pago else "a_pagar_mes"] += v
+    r["entrou_mes"], r["saiu_mes"] = sem_negativo(r["entrou_mes"], r["saiu_mes"])
+    r["a_receber_mes"], r["a_pagar_mes"] = sem_negativo(r["a_receber_mes"], r["a_pagar_mes"])
+    r["atrasado"] = max(0.0, r["atrasado"])
     out = {k: round(x, 2) for k, x in r.items()}
     out.update(mes=ym, inicio=ini.isoformat(), fim=fim.isoformat())
     return out

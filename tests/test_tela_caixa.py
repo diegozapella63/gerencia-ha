@@ -1623,6 +1623,163 @@ class TestAvisos(Caixa):
         self.assertIn("l-luz", self.ids(), "a conta do aviso aparece no caixa")
 
 
+# ---------------------------------------------------------------------------------------------------------------
+class TestContas1192(Caixa):
+    """1.192.0 (a revisão final das contas): os centavos das parcelas, o estorno no cartão, o que é pago antes de vencer, a fatura do
+    que já foi pago e o cartão que fecha no fim do mês, na tela; e a mesma conta nos dois lados (o app.js e o calc.py)."""
+
+    def bancos(self, fecha=31, vence=10):
+        b = [dict(x, contas=[dict(c) for c in x["contas"]]) for x in BANCOS]
+        b[0]["contas"][0].update(fechamento=fecha, vencimento=vence)
+        return b
+
+    def saldo(self):
+        return round(self.js("T.saldoCaixa()"), 2)
+
+    # ---- GE-F02
+    def test_a_parcela_em_centavos_inteiros(self):
+        for total, vezes, cada in ((64.35, 3, 21.45), (1100.10, 6, 183.35), (100, 3, 33.33), (0.29, 2, 0.14), (1.15, 5, 0.23), (4.35, 1, 4.35)):
+            with self.subTest(total=total, vezes=vezes):
+                self.assertEqual(self.js("T.parcelaDe(a[0], a[1])", [total, vezes]), cada)
+        self.caixa()
+        self.nova()
+        self.digitar('#lf-valor', '6435')
+        self.preencher('#lf-desc', 'Livros')
+        self.repetir("parcelado")
+        self.digitar('.folha [data-lf="vezes"]', '3')
+        self.redesenhar()
+        self.assertIn("3x de R$ 21,45", self.folha_texto())
+        self.salvar()
+        self.assertEqual([l["valor"] for l in self.lancs()], [21.45, 21.45, 21.45])
+
+    # ---- GE-F06
+    def test_o_estorno_na_fatura(self):
+        self.caixa(lancamentos=[desp("c1", "Tênis", 500, "2026-11-03", conta="k-ana", cartao=True)])
+        self.nova("receita")
+        self.clicar('.folha [data-a="lf-conta"][data-v="k-verde"]')
+        self.assertEqual(self.conta('.folha .lf-cartao-campo'), 0, "a conta sem cartão não pergunta")
+        self.clicar('.folha [data-a="lf-conta"][data-v="k-ana"]')
+        self.assertEqual(self.textos('.folha .lf-cartao-campo button'), ["Entrou na conta", "Estorno na fatura"])
+        self.assertEqual(self.marcados('[data-a="lf-cartao"]'), ["Entrou na conta"], "um recebimento comum, como sempre")
+        self.clicar('.folha [data-a="lf-cartao"][data-v="1"]')
+        self.assertEqual(self.texto('.folha .lf-cartao-campo .ajuda'), "Desconta da fatura que vence em 12/11/2026 (fecha dia 5, vence dia 12).")
+        self.assertEqual(self.texto('.folha #lf-data-l'), "Data do estorno")
+        self.assertEqual(self.situacao(), "A descontar", "como a compra: até a fatura")
+        self.digitar('#lf-valor', '20000')
+        self.salvar()
+        e = next(l for l in self.dados()["lancamentos"] if l["tipo"] == "receita")
+        self.assertEqual((e["descricao"], e["conta"], e["cartao"], e["pago"], e["valor"]), ("Estorno", "k-ana", True, False, 200))
+        fat = self.faturas()
+        self.assertEqual(len(fat), 1)
+        self.assertIn("1 compra e 1 estorno · vence 12/11", fat[0])
+        self.assertIn("− R$ 300,00", fat[0])
+        self.assertEqual(self.ids(), [], "o estorno fica dentro da fatura")
+        self.assertEqual(self.resumo()[0][:2], ["R$ 0", "R$ 0"], "nada entrou e nada saiu")
+        self.assertEqual(self.js("(r => [r.aEntrar, r.aSair])(T.resumoMes('2026-11'))"), [0, 300])
+        # pagar a fatura: sai o que sobrou dela
+        self.clicar('button.visto[data-a="fatura-pagar"]')
+        self.assertIn("R$ 300,00 em 1 compra e 1 estorno. Todas ficam pagas.", self.folha_texto())
+
+    def test_o_estorno_maior_que_as_compras(self):
+        self.caixa(lancamentos=[desp("c1", "Tênis", 100, "2026-11-03", conta="k-ana", cartao=True), rec("e1", "Estorno", 250, "2026-11-04", conta="k-ana", cartao=True)])
+        self.assertIn("+ R$ 150,00", self.faturas()[0], "um crédito")
+        self.assertEqual(self.js("(r => [r.aEntrar, r.aSair])(T.resumoMes('2026-11'))"), [150, 0])
+        self.assertEqual(self.js("T.avisosCaixa(T.hoje()).length"), 0, "não é conta a pagar")
+
+    def test_o_estorno_ao_editar_e_no_recebimento_fixo(self):
+        self.caixa(lancamentos=[rec("e1", "Estorno", 50, "2026-11-04", conta="k-ana", cartao=True), rec("p1", "Pix", 80, "2026-11-01", True, conta="k-ana")],
+                   recorrencias=[fixo("r-alu", "Aluguel do quarto", 900, 5, "2026-01", tipo="receita", conta="k-ana")])
+        self.clicar('.lanc.fatura')
+        self.clicar('.lanc[data-id="e1"]')
+        self.assertEqual(self.marcados('[data-a="lf-cartao"]'), ["Estorno na fatura"])
+        self.clicar('.folha [data-a="lf-cartao"][data-v=""]')
+        self.assertEqual(self.situacao(), "A receber")
+        self.salvar()
+        self.assertFalse(self.lanc("e1")["cartao"], "virou um recebimento na conta")
+        self.clicar('.lanc[data-id="v:r-alu:2026-11"]')
+        self.assertEqual(self.conta('.folha .lf-cartao-campo'), 0, "o recebimento de todo mês entra na conta")
+
+    # ---- GE-F07
+    def test_pago_antes_de_vencer_sai_do_saldo_na_hora(self):
+        self.caixa(lancamentos=[rec("s", "Salário", 3000, "2026-11-01", True), desp("bol", "Boleto", 900, "2026-11-20"),
+                                desp("c1", "Tênis", 500, "2026-11-10", conta="k-ana", cartao=True)])
+        self.assertEqual(self.saldo(), 3000)
+        self.clicar('button.visto[data-id="bol"]')
+        self.clicar('.folha-pe [data-a="pg-ok"]')
+        self.assertEqual((self.saldo(), self.lanc("bol")["pago_em"]), (2100, "2026-11-02"))
+        self.mes(1)
+        self.clicar('button.visto[data-a="fatura-pagar"]')
+        self.clicar('.folha-pe [data-a="confirmar"]')
+        c1 = self.lanc("c1")
+        self.assertEqual((self.saldo(), c1["pago_em"], c1["fatura"]), (1600, "2026-11-02", "2026-12-12"))
+        self.assertEqual(self.js("[T.saldoCaixa('2026-11-20'), T.saldoCaixa('2026-12-12'), T.saldoCaixa('2027-01-31')]"), [1600, 1600, 1600], "não sai de novo no vencimento")
+        self.assertIn("vence 12/12", self.faturas()[0], "a fatura continua no mês dela")
+        self.mes(-1)
+        self.clicar('.lanc[data-id="bol"]')  # tocou sem querer: volta para a pagar
+        self.clicar('.folha [data-a="lf-pago"][data-v=""]')
+        self.salvar()
+        self.assertEqual((self.saldo(), "pago_em" in self.lanc("bol")), (2500, False))
+
+    # ---- GE-F11
+    def test_mudar_o_fecha_dia_nao_muda_o_que_ja_foi_pago(self):
+        self.caixa(lancamentos=[rec("s", "Salário", 3000, "2026-10-01", True), desp("c1", "Tênis", 500, "2026-10-03", True, conta="k-ana", cartao=True),
+                                             desp("c2", "Livro", 70, "2026-11-04", conta="k-ana", cartao=True)])
+        self.assertEqual((self.saldo(), self.lanc("c1")["fatura"]), (2500, "2026-10-12"))
+        d = self.dados()
+        d["bancos"][0]["contas"][0]["fechamento"] = 2
+        self.js("T.persistir(n => { n.bancos = a; })", d["bancos"])
+        self.esperar()
+        self.assertEqual(self.saldo(), 2500, "o que foi pago não muda")
+        self.assertEqual(self.js("T.S.d.lancamentos.map(l => T.dataCaixa(l))"), ["2026-10-01", "2026-10-12", "2026-12-12"], "o que falta pagar segue o dia novo")
+
+    def test_a_frase_do_fecha_dia_so_no_banco_que_ja_existe(self):
+        self.caixa()
+        ajudas = lambda: [t for t in self.textos('.folha .ajuda') if "Mudar o dia" in t]  # noqa: E731
+        self.js("(T.abrirBanco('b-azul'), T.FB.contas.forEach(c => { c._aba = 'cartoes'; }), T.pintarFolha(), true)")
+        self.esperar()
+        self.assertEqual(ajudas(), ["Mudar o dia vale para as compras em aberto. As já pagas ficam na fatura delas."] * 2, "uma em cada cartão")
+        self.js("(T.fecharFolha(true), T.abrirBanco('', 'Banco Mar'), T.FB.contas.forEach(c => { c._aba = 'cartoes'; c.cartao = true; }), T.pintarFolha(), true)")
+        self.esperar()
+        self.assertEqual((self.conta('.folha [data-fbc="fechamento"]'), ajudas()), (1, []), "no banco novo, nada foi pago")
+
+    # ---- GE-F01 e o espelho dos dois lados
+    def test_a_mesma_fatura_nos_dois_lados(self):
+        lanc = []
+        for n, (dia, vezes) in enumerate((("2026-10-31", 14), ("2026-11-30", 14), ("2026-11-29", 5), ("2027-01-30", 14), ("2027-02-28", 14), ("2026-12-31", 14), ("2028-02-29", 3))):
+            a, m, dd = (int(x) for x in dia.split("-"))
+            lanc += [desp(f"p{n}-{k}", "Compra", 10, calc._data_mes(a, m + k, dd).isoformat(), conta="k-ana", cartao=True, grupo=f"g{n}", parcela=f"{k + 1}/{vezes}")
+                     for k in range(vezes)]
+        for n, dia in enumerate(("2026-10-30", "2026-10-31", "2026-11-29", "2026-11-30", "2026-12-30", "2026-12-31", "2027-02-27", "2027-02-28", "2028-02-28", "2028-02-29")):
+            lanc += [desp(f"a{n}", "Avulsa", 10, dia, conta="k-ana", cartao=True), rec(f"e{n}", "Estorno", 5, dia, conta="k-ana", cartao=True),
+                     desp(f"q{n}", "Paga", 10, dia, True, conta="k-ana", cartao=True, fatura="2026-12-10")]
+        lanc[3]["data"] = "2027-01-09"  # mudou à mão
+        del lanc[14:16]  # as primeiras parcelas não estão aqui (lidas de uma fatura pela metade)
+        for fecha, vence in ((31, 10), (30, 10), (29, 5), (28, 28), (5, 12), (1, 31)):
+            with self.subTest(fecha=fecha, vence=vence):
+                d = base(bancos=self.bancos(fecha, vence), lancamentos=lanc)
+                self.usar(d)
+                m = calc.mapa_contas(d)
+                self.assertEqual(self.js("Object.fromEntries(T.S.d.lancamentos.map(l => [l.id, T.dataCaixa(l)]))"),
+                                 {l["id"]: calc.data_caixa(l, m, d).isoformat() for l in lanc})
+
+    def test_as_mesmas_somas_nos_dois_lados(self):
+        """O saldo e o mês com o estorno, o pago antes de vencer e o salário recebido antes, na tela e no servidor."""
+        lanc = [rec("s", "Salário", 5000, "2026-11-28", True, pago_em="2026-11-02", categoria="c-salario", descontos=[INSS]),
+                desp("bol", "Boleto", 900, "2026-11-20", True, pago_em="2026-11-02"), desp("luz", "Luz", 130, "2026-11-25"),
+                desp("c1", "Tênis", 500, "2026-11-03", conta="k-ana", cartao=True), rec("e1", "Estorno", 200, "2026-11-04", conta="k-ana", cartao=True),
+                desp("c2", "Livro", 40, "2026-10-20", True, conta="k-ana", cartao=True, fatura="2026-11-12", pago_em="2026-11-01"),
+                rec("e2", "Estorno", 90, "2026-10-21", True, conta="k-ana", cartao=True, fatura="2026-11-12")]
+        d = base(bancos=self.bancos(5, 12), lancamentos=lanc)
+        self.usar(d)
+        hoje = calc.parse_data("2026-11-02")
+        c = calc.caixa(d, hoje)
+        r = self.js("Object.assign({ saldo: T.saldoCaixa() }, T.resumoMes('2026-11'))")
+        self.assertEqual([round(r[k], 2) for k in ("saldo", "entrou", "saiu", "aEntrar", "aSair")],
+                         [c[k] for k in ("saldo", "entrou_mes", "saiu_mes", "a_receber_mes", "a_pagar_mes")])
+        self.assertEqual((c["saldo"], c["saiu_mes"], c["a_pagar_mes"]), (5000 - 550 - 900 - 40, 550 + 900 + 40 - 90, 130 + 500 - 200))
+
+
+
 if __name__ == "__main__":
     unittest.main()
 

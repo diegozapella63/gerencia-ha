@@ -198,6 +198,8 @@ def listar(d, de, ate, hoje=None):
     out = []
     for c in faturas + avulsas:
         c.pop("_itens", None)
+        if c["tipo"] == "fatura" and c["valor"] <= 0:  # 1.192.0: só com estorno, é um crédito: nada a pagar
+            continue
         v = date.fromisoformat(c["vencimento"])
         atrasada = not c["pago"] and v < hoje
         if de <= v <= ate or (atrasada and v >= limite_atraso):
@@ -477,8 +479,10 @@ def sensores_contas(d, hoje=None):
         if not c.get("cartao"):
             continue
         venc = calc.data_caixa({"data": hoje.isoformat(), "cartao": True, "conta": cid}, mapa)
-        fech_dia = int(c.get("fechamento") or 1)
-        fecha = calc._data_mes(hoje.year, hoje.month + (1 if hoje.day >= fech_dia else 0), fech_dia)
+        fech_dia = int(calc.num(c.get("fechamento")) or 1)
+        fecha = calc._data_mes(hoje.year, hoje.month, fech_dia)  # num mês mais curto, o último dia (como no calc.fatura_de)
+        if hoje >= fecha:
+            fecha = calc._data_mes(hoje.year, hoje.month + 1, fech_dia)
         do_cartao = [f for f in faturas if f["id"].startswith(f"f:{cid}|")]
         aberta = next((f for f in do_cartao if f["vencimento"] == venc.isoformat()), None)
         fechada = min((f for f in do_cartao if not f["pago"] and hoje.isoformat() <= f["vencimento"] < venc.isoformat()),

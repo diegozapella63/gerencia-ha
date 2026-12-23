@@ -426,6 +426,226 @@ class TestCorDoDia(unittest.TestCase):
         self.assertIn(("Azul", "#62B5FF"), calc.CORES_APP)
 
 
+class TestContas1192(unittest.TestCase):
+    """1.192.0 (a revisão final das contas): o cartão que fecha no fim do mês, a fatura do que já foi pago, o que é pago antes de
+    vencer, o estorno no cartão e os descontos na fonte na previsão do mês."""
+    HOJE = date(2026, 12, 23)
+
+    @staticmethod
+    def dados(lanc=(), fecha=25, vence=5, rec=(), **mais):
+        return dict({"bancos": [{"id": "b", "nome": "Banco Lua", "contas": [
+                        {"id": "k", "pessoa": "Ana", "cartao": True, "fechamento": fecha, "vencimento": vence}, {"id": "d", "pessoa": "Ana"}]}],
+                     "lancamentos": list(lanc), "recorrencias": list(rec), "categorias": calc.categorias_padrao(), "ajustes": {}}, **mais)
+
+    @staticmethod
+    def compra(dia, v=100, **x):
+        return dict({"id": f"l-{dia}", "tipo": "despesa", "descricao": "Compra", "valor": v, "data": dia, "conta": "k", "cartao": True, "pago": False}, **x)
+
+    @staticmethod
+    def quando(d, l=None):
+        """A data do caixa de um lançamento (ou a de todos, pelo id)."""
+        m = calc.mapa_contas(d)
+        return calc.data_caixa(l, m, d).isoformat() if l else {x["id"]: calc.data_caixa(x, m, d).isoformat() for x in d["lancamentos"]}
+
+    @staticmethod
+    def regra_velha(fecha, vence, d):
+        """A conta de antes da 1.192.0: sem olhar o tamanho do mês."""
+        m = d.month + (1 if d.day >= fecha else 0) + (1 if vence <= fecha else 0)
+        return calc._data_mes(d.year, m, vence)
+
+    # ---- GE-F01: a fatura num mês mais curto que o dia do fechamento
+    def test_o_fechamento_no_fim_do_mes(self):
+        for fecha, vence, casos in (
+                (31, 10, {"2026-10-30": "2026-11-10", "2026-10-31": "2026-12-10", "2026-11-29": "2026-12-10", "2026-11-30": "2027-01-10",
+                          "2026-12-30": "2027-01-10", "2026-12-31": "2027-02-10", "2027-02-27": "2027-03-10", "2027-02-28": "2027-04-10",
+                          "2028-02-28": "2028-03-10", "2028-02-29": "2028-04-10"}),
+                (30, 10, {"2026-10-30": "2026-12-10", "2026-10-31": "2026-12-10", "2026-11-29": "2026-12-10", "2026-11-30": "2027-01-10",
+                          "2027-02-27": "2027-03-10", "2027-02-28": "2027-04-10", "2028-02-28": "2028-03-10", "2028-02-29": "2028-04-10"}),
+                (29, 5, {"2027-02-27": "2027-03-05", "2027-02-28": "2027-04-05", "2028-02-28": "2028-03-05", "2028-02-29": "2028-04-05"}),
+                (28, 5, {"2027-02-27": "2027-03-05", "2027-02-28": "2027-04-05", "2028-02-29": "2028-04-05", "2026-12-31": "2027-02-05"}),
+                (5, 31, {"2026-11-04": "2026-11-30", "2026-11-05": "2026-12-31", "2027-01-31": "2027-02-28", "2028-01-31": "2028-02-29"})):
+            d = self.dados(fecha=fecha, vence=vence)
+            for dia, vencimento in casos.items():
+                with self.subTest(fecha=fecha, vence=vence, compra=dia):
+                    self.assertEqual(self.quando(d, self.compra(dia)), vencimento)
+
+    def test_cada_fatura_pega_um_mes_de_compras(self):
+        """Dia a dia, por mais de dois anos (com 28, 29, 30 e 31 dias): a fatura nunca volta e nenhuma fica sem compras."""
+        dias = [date(2026, 10, 1) + timedelta(days=k) for k in range(800)]
+        for fecha in range(1, 32):
+            for vence in (1, 10, 28, 31):
+                with self.subTest(fecha=fecha, vence=vence):
+                    d = self.dados(fecha=fecha, vence=vence)
+                    m = calc.mapa_contas(d)
+                    meses = [calc.data_caixa(self.compra(x.isoformat()), m, d).isoformat()[:7] for x in dias]
+                    em_ordem = list(dict.fromkeys(meses))
+                    self.assertEqual(em_ordem, sorted(set(meses)))
+                    self.assertEqual(em_ordem, [calc._ym_mais(em_ordem[0], k) for k in range(len(em_ordem))])
+                    self.assertLessEqual(max(meses.count(x) for x in em_ordem), 32)
+
+    def test_uma_parcela_em_cada_fatura(self):
+        for compra in ("2026-10-30", "2026-10-31", "2026-11-29", "2026-11-30", "2026-12-28", "2026-12-31", "2027-01-29", "2027-01-30", "2027-02-28", "2028-02-29"):
+            c = date.fromisoformat(compra)
+            for fecha in (1, 5, 27, 28, 29, 30, 31):
+                for vence in (5, 10, 31):
+                    with self.subTest(compra=compra, fecha=fecha, vence=vence):
+                        ps = [self.compra(calc._data_mes(c.year, c.month + k, c.day).isoformat(), id=f"p{k + 1}", grupo="g", parcela=f"{k + 1}/14") for k in range(14)]
+                        meses = [x[:7] for x in self.quando(self.dados(ps, fecha, vence)).values()]
+                        self.assertEqual(meses, [calc._ym_mais(meses[0], k) for k in range(14)], "nenhuma fatura com duas parcelas, nenhuma sem")
+                        self.assertEqual(meses[0], self.quando(self.dados(fecha=fecha, vence=vence), self.compra(compra))[:7], "a primeira, como uma compra à vista")
+
+    def test_parcelas_lidas_pela_metade_ou_mudadas_a_mao(self):
+        """A leitura da fatura começa na parcela atual (3/10, sem a 1ª); a parcela que a pessoa pôs em outro dia segue o dia dela."""
+        ps = [self.compra(x, id=f"p{k}", grupo="g", parcela=f"{k}/6") for k, x in ((3, "2027-02-28"), (4, "2027-03-30"), (5, "2027-04-30"), (6, "2027-05-30"))]
+        self.assertEqual(list(self.quando(self.dados(ps, 30, 10)).values()), ["2027-04-10", "2027-05-10", "2027-06-10", "2027-07-10"])
+        ps[1]["data"] = "2027-03-10"
+        self.assertEqual(self.quando(self.dados(ps, 30, 10))["p4"], "2027-04-10", "no dia 10, a fatura que fecha em 30/03")
+
+    def test_as_faturas_ja_pagas_nao_mudam_de_mes(self):
+        """Quem já usava o app: o que está pago continua na fatura em que estava; só o que falta pagar do fim do mês se acerta."""
+        dias = [date(2026, 1, 1) + timedelta(days=k) for k in range(1100)]
+        for fecha, vence in ((1, 10), (5, 12), (25, 5), (28, 5), (29, 5), (30, 10), (31, 10), (0, 0)):
+            with self.subTest(fecha=fecha, vence=vence):
+                velha = {x.isoformat(): self.regra_velha(fecha or 1, vence or 10, x).isoformat() for x in dias}
+                pagas = self.dados([self.compra(x, id=x, pago=True) for x in velha], fecha, vence)
+                calc.faturas_antigas(pagas)
+                self.assertEqual(self.quando(pagas), velha, "nenhuma mudou")
+                self.assertEqual({l["valor"] for l in pagas["lancamentos"]}, {100}, "nem de valor")
+                abertas = self.quando(self.dados([self.compra(x, id=x) for x in velha], fecha, vence))
+                mudou = [x for x in velha if abertas[x] != velha[x]]
+                fim = [x.isoformat() for x in dias if fecha > calc._data_mes(x.year, x.month, 31).day == x.day]
+                self.assertEqual(mudou, fim, "só as do último dia de um mês mais curto que o fechamento")
+
+    def test_faturas_antigas_so_nas_compras_pagas_do_cartao(self):
+        d = self.dados([self.compra("2026-11-12", id="paga", pago=True), self.compra("2026-11-12", id="aberta"), self.compra("2026-11-12", id="pulada", pago=True, pulado=True),
+                        self.compra("2026-11-12", id="debito", pago=True, cartao=False), self.compra("2026-11-12", id="sem cartao", pago=True, conta="d"),
+                        self.compra("2026-11-12", id="ja tem", pago=True, fatura="2027-01-05"), self.compra("nada", id="sem data", pago=True)])
+        calc.faturas_antigas(d)
+        self.assertEqual({l["id"]: l["fatura"] for l in d["lancamentos"] if "fatura" in l}, {"paga": "2026-12-05", "ja tem": "2027-01-05"})
+        calc.faturas_antigas({})
+
+    # ---- GE-F11: o que já foi pago não muda quando o Fecha dia muda
+    def test_mudar_o_dia_do_fechamento_nao_muda_o_passado(self):
+        d = self.dados([{"id": "sal", "tipo": "receita", "descricao": "Salário", "valor": 3000, "data": "2026-11-05", "conta": "k", "pago": True},
+                        self.compra("2026-11-12", 500, id="paga", pago=True), self.compra("2026-12-12", 70, id="aberta")])
+        calc.faturas_antigas(d)
+        antes = calc.pagos_de(d)
+        self.assertEqual((calc.caixa(d, self.HOJE)["saldo"], self.quando(d)["aberta"]), (2500, "2027-01-05"))
+        d["bancos"][0]["contas"][0]["fechamento"] = 10
+        calc.carimbar_pagos(d, antes, self.HOJE)
+        self.assertEqual(self.quando(d), {"sal": "2026-11-05", "paga": "2026-12-05", "aberta": "2027-02-05"}, "o dia novo vale para o que está em aberto")
+        self.assertEqual(calc.caixa(d, self.HOJE)["saldo"], 2500, "o saldo é o mesmo")
+
+    def test_carimbar_pagos(self):
+        d = self.dados([self.compra("2026-11-12", id="a", pago=True), self.compra("2026-12-12", id="b"),
+                        {"id": "luz", "tipo": "despesa", "descricao": "Luz", "valor": 90, "data": "2026-12-28", "pago": False}])
+        calc.faturas_antigas(d)
+        a, b, luz = d["lancamentos"]
+        passo = lambda: (calc.carimbar_pagos(d, antes, self.HOJE), [(l.get("fatura"), l.get("pago_em")) for l in d["lancamentos"]])[1]  # noqa: E731
+        antes = calc.pagos_de(d)
+        self.assertEqual(passo(), [("2026-12-05", None), (None, None), (None, None)], "nada mudou")
+        b["pago"] = luz["pago"] = True
+        self.assertEqual(passo(), [("2026-12-05", None), ("2027-01-05", "2026-12-23"), (None, "2026-12-23")], "pagos antes de vencer: o dia fica guardado")
+        antes = calc.pagos_de(d)
+        self.assertEqual(passo()[1:], [("2027-01-05", "2026-12-23"), (None, "2026-12-23")], "gravar de novo não muda")
+        del a["fatura"]  # a página aberta antes da atualização grava sem a fatura
+        self.assertEqual(passo()[0], ("2026-12-05", None), "a de antes volta")
+        a["data"] = "2026-10-02"
+        self.assertEqual(passo()[0], ("2026-11-05", None), "a compra que mudou de dia vai para a fatura do dia novo")
+        antes = calc.pagos_de(d)
+        a["conta"], b["cartao"] = "d", False
+        self.assertEqual(passo(), [(None, None), (None, "2026-12-23"), (None, "2026-12-23")], "sem cartão, sem fatura")
+        a["pago"], b["pago"], luz["pulado"] = False, False, True
+        self.assertEqual(passo(), [(None, None)] * 3, "o que voltou para a pagar não guarda nada")
+        novo = self.compra("2026-11-20", id="c", pago=True, fatura="2026-12-05")
+        d["lancamentos"].append(novo)
+        d["bancos"][0]["contas"][0]["fechamento"] = 10
+        self.assertEqual(passo()[3], ("2026-12-05", None), "o Desfazer de um apagado volta para a mesma fatura")
+        d["lancamentos"].append({"tipo": "despesa", "valor": 5, "data": "2026-12-01", "pago": True})  # sem o id
+        calc.carimbar_pagos(d, {}, self.HOJE)
+
+    # ---- GE-F07: o que é pago antes de vencer sai do saldo na hora
+    def test_pago_antes_de_vencer(self):
+        d = self.dados([{"id": "sal", "tipo": "receita", "descricao": "Salário", "valor": 3000, "data": "2026-12-05", "pago": True},
+                        {"id": "bol", "tipo": "despesa", "descricao": "Boleto", "valor": 900, "data": "2026-12-28", "pago": False},
+                        self.compra("2026-12-10", 500, id="fat")])
+        antes = calc.pagos_de(d)
+        self.assertEqual(calc.caixa(d, self.HOJE)["saldo"], 3000)
+        for l in d["lancamentos"]:
+            l["pago"] = True
+        calc.carimbar_pagos(d, antes, self.HOJE)
+        self.assertEqual(calc.caixa(d, self.HOJE)["saldo"], 1600, "o boleto de 28/12 e a fatura de 05/01 já saíram")
+        self.assertEqual(self.quando(d), {"sal": "2026-12-05", "bol": "2026-12-28", "fat": "2027-01-05"}, "o mês e a fatura ficam pela data do caixa")
+        self.assertEqual(calc.caixa(d, self.HOJE)["saiu_mes"], 900, "a fatura é de janeiro")
+        for dia in (date(2026, 12, 28), date(2026, 12, 31), date(2027, 1, 5), date(2027, 1, 6), date(2027, 2, 28)):
+            self.assertEqual(calc.caixa(d, dia)["saldo"], 1600, dia)
+        # quem acertava pelo Ajustar saldo via o valor sair de novo no vencimento: agora o ajuste não é preciso, e o saldo bate
+        self.assertEqual(calc.caixa(d, date(2027, 1, 6))["saldo"], 1600)
+
+    def test_os_pagos_de_antes_sem_o_dia_ficam_como_estavam(self):
+        d = self.dados([{"id": "bol", "tipo": "despesa", "descricao": "Boleto", "valor": 900, "data": "2026-12-28", "pago": True}])
+        calc.faturas_antigas(d)
+        calc.carimbar_pagos(d, calc.pagos_de(d), self.HOJE)
+        self.assertNotIn("pago_em", d["lancamentos"][0])
+        self.assertEqual([calc.caixa(d, x)["saldo"] for x in (self.HOJE, date(2026, 12, 28))], [0, -900], "sai no dia, como antes")
+
+    def test_recebido_antes_do_dia_entra_ja_com_os_descontos(self):
+        d = self.dados([{"id": "sal", "tipo": "receita", "descricao": "Salário", "valor": 5000, "data": "2026-12-30", "pago": True, "pago_em": "2026-12-23",
+                         "descontos": [{"descricao": "INSS", "valor": 500}]}])
+        self.assertEqual(calc.caixa(d, self.HOJE)["saldo"], 4500)
+        self.assertEqual([x["pago_em"] for x in calc.descontos_de(d["lancamentos"][0])], ["2026-12-23"])
+        dc = date(2026, 12, 30)
+        for em, dia in (("2026-12-23", date(2026, 12, 23)), ("2027-01-03", dc), ("", dc), (None, dc), ("lixo", dc)):
+            self.assertEqual(calc.dia_pago({"pago_em": em}, dc), dia, em)
+        self.assertIsNone(calc.dia_pago({"pago_em": "2026-12-23"}, None))
+
+    # ---- GE-F06: o estorno no cartão
+    def test_o_estorno_desconta_da_fatura(self):
+        est = lambda v, **x: self.compra("2026-12-12", v, **dict({"id": "est", "tipo": "receita", "descricao": "Estorno"}, **x))  # noqa: E731
+        d = self.dados([self.compra("2026-12-10", 500, id="a"), est(200)])
+        self.assertEqual(self.quando(d)["est"], "2027-01-05", "na mesma fatura")
+        jan = date(2027, 1, 2)
+        c = calc.caixa(d, jan)
+        self.assertEqual((c["a_pagar_mes"], c["a_receber_mes"], c["saldo"]), (300, 0, 0), "a fatura de 500 fica em 300, e nada entra na conta")
+        self.assertEqual(calc.caixa(d, date(2027, 1, 6))["atrasado"], 300)
+        for l in d["lancamentos"]:
+            l["pago"] = True
+        c = calc.caixa(d, date(2027, 1, 6))
+        self.assertEqual((c["saiu_mes"], c["entrou_mes"], c["saldo"]), (300, 0, -300))
+        f = calc.fim_do_mes(d, date(2027, 1, 6))
+        self.assertEqual((f["saiu"], f["entrou"], round(f["resultado"] + f["dia_a_dia"], 2)), (300, 0, -300))
+        p = calc.previsao_mes(d, date(2027, 1, 6))
+        self.assertEqual((p["por_dia"], p["media"]), (round(300 / 31, 2), 300), "o gasto de dezembro também é o que ficou")
+        self.assertEqual(calc.previsao_mes(d, date(2026, 12, 23))["ate_hoje"], 300)
+
+    def test_o_estorno_maior_que_as_compras_conta_como_entrada(self):
+        d = self.dados([self.compra("2026-12-10", 100, id="a"), self.compra("2026-12-12", 250, id="est", tipo="receita", descricao="Estorno")])
+        c = calc.caixa(d, date(2027, 1, 2))
+        self.assertEqual((c["a_pagar_mes"], c["a_receber_mes"]), (0, 150))
+        self.assertEqual(calc.caixa(d, date(2027, 1, 6))["atrasado"], 0, "um crédito não é conta atrasada")
+        f = calc.fim_do_mes(d, date(2027, 1, 2))
+        self.assertEqual((f["resultado"], f["dia_a_dia"]), (150, 0))
+        self.assertEqual([calc.sem_negativo(*x) for x in ((10, 5), (10, 0), (10, -5))], [(10, 5), (10, 0), (15, 0.0)])
+        self.assertFalse(calc.estorno({"tipo": "receita"}))
+        self.assertFalse(calc.estorno({"tipo": "despesa", "cartao": True}))
+
+    # ---- GE-F03: a previsão do mês desconta o INSS e o imposto uma vez só
+    def test_os_descontos_na_fonte_nao_sao_gasto_do_dia_a_dia(self):
+        rec = [{"id": "s", "tipo": "receita", "descricao": "Salário", "valor": 10000, "dia": 5, "inicio": "2026-08", "categoria": "c-salario",
+                "descontos": [{"id": "x", "descricao": "INSS e imposto", "modo": "pct", "valor": 27.5}]},
+               {"id": "a", "tipo": "despesa", "descricao": "Aluguel", "valor": 2000, "dia": 10, "inicio": "2026-08", "categoria": "c-casa"}]
+        for hoje in (date(2026, 10, 31), date(2026, 11, 30), date(2026, 12, 1), date(2027, 2, 28), date(2028, 2, 29), date(2026, 12, 31)):
+            with self.subTest(hoje=hoje):
+                f = calc.fim_do_mes(self.dados(rec=rec), hoje)
+                self.assertEqual((f["resultado"], f["dia_a_dia"]), (5250, 0), "10.000 menos 2.750 de descontos e 2.000 de aluguel")
+        # com o mercado de todo mês, o dia a dia é só dele
+        mercado = [{"id": f"m{k}", "tipo": "despesa", "descricao": "Mercado", "valor": 310, "data": f"2026-{k}-10", "pago": True} for k in ("10", "11")]
+        p = calc.previsao_mes(self.dados(mercado, rec=rec), date(2026, 12, 1))
+        self.assertEqual((p["por_dia"], p["dia_a_dia"], p["meses_base"]), (round((310 / 31 + 310 / 30) / 3, 2), round((310 / 31 + 310 / 30) / 3 * 30, 2), 3))
+        self.assertEqual((p["ate_hoje"], p["marcado"], p["media"]), (0, 2000, round((2000 * 3 + 620) / 3, 2)), "o INSS não é gasto do mês: já saiu do salário")
+
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -116,6 +116,10 @@ Onde se escolhe um banco (no investimento, por exemplo), um banco com conta de m
 
 Uma compra no cartão entra no mês em que a fatura vence, não no dia da compra. Compras feitas no dia do fechamento ou depois vão para a fatura seguinte. Isso vale para compras avulsas, parcelas e fixos: uma assinatura fixa no cartão aparece nas faturas e no fluxo dos próximos meses. Para pagar a fatura inteira, toque nela na lista.
 
+Num mês mais curto que o dia do fechamento (o cartão fecha dia 31, e é novembro), a fatura fecha no último dia do mês, e as parcelas de uma compra caem uma em cada fatura. Mudar o **Fecha dia** ou o **Vence dia** em Bancos vale para as compras em aberto; o que já foi pago fica na fatura em que foi pago.
+
+**Estorno**: quando a loja devolve uma compra feita no cartão, use **Adicionar › Recebimento**, escolha a conta em **Onde entrou** e, em **Na conta ou na fatura**, marque **Estorno na fatura**. Ele desconta da fatura e não entra no saldo. Na leitura de uma fatura com IA, o estorno já vem assim.
+
 ### Aporte
 
 O aporte é um **tipo de conta a pagar**: o compromisso de aplicar nos seus investimentos. Em **Adicionar › Aporte** (ou em Nova despesa, no botão **Aporte**), diga o valor, o dia, de onde sai e se é **Todo mês**. Ele entra no fluxo de caixa como as outras contas, na categoria Investimentos e em azul no gráfico, com **A aplicar** e o botão **Apliquei**. Se passar do dia sem aplicar, aparece como atrasado nos avisos e nas contas a pagar do CronologIA, como qualquer compromisso.
@@ -138,6 +142,8 @@ Nenhuma data abre a janela do celular. Os atalhos ficam em botões: **Hoje**, **
 No gráfico de fluxo, os meses à frente somam os fixos, as parcelas e as faturas já lançadas. Com **Prever o dia a dia** ligado, eles somam também a média dos gastos variáveis dos últimos 3 meses (mercado, restaurante, combustível), para a previsão não ficar otimista demais.
 
 ### Acertar o saldo
+
+O que você marca como pago ou recebido antes do vencimento sai do saldo (ou entra nele) no mesmo dia; o mês, as categorias e a fatura continuam na data do vencimento.
 
 Se o saldo do app não bater com o do banco, use **Ajustar saldo** na aba Caixa. O app lança a diferença como ajuste. Saldo no vermelho: o campo mostra o sinal, e **Positivo** e **Negativo** trocam (o teclado numérico do celular não tem o "−").
 
@@ -510,7 +516,7 @@ As cotações vêm da [brapi](https://brapi.dev). Crie uma conta grátis lá, co
 Sem gastar a IA, só com o que já está lançado:
 
 - **Categoria**: ao escrever a descrição de um lançamento novo, a categoria vem com a mais usada nos últimos com a mesma descrição (o mês, os números e os acentos não contam: "Luz de outubro" e "Luz de novembro" são a mesma). Sem nenhum igual, vale a dos que começam pela mesma palavra, se quase todos concordam. Corrigir a categoria de um lançamento ensina o app; os deixados em Outros não ensinam nada. Enquanto você não escolhe, a categoria acompanha o que você escreve; depois que escolhe, fica a sua.
-- **Gasto previsto no mês** (Agora, no cartão do Caixa, para quem tem investimentos cadastrados; logo acima do **Saldo hoje** e, no computador, os dois na mesma linha): soma o que já saiu, o que está marcado até o fim do mês (fixos, parcelas e contas lançadas) e o dia a dia que ainda deve vir, pela média por dia dos gastos soltos dos últimos 3 meses. Ao lado, quanto fica acima ou abaixo da média desses meses.
+- **Gasto previsto no mês** (Agora, no cartão do Caixa, para quem tem investimentos cadastrados; logo acima do **Saldo hoje** e, no computador, os dois na mesma linha): soma o que já saiu, o que está marcado até o fim do mês (fixos, parcelas e contas lançadas) e o dia a dia que ainda deve vir, pela média por dia dos gastos soltos dos últimos 3 meses (sem os descontos na fonte, que já saem do salário). Ao lado, quanto fica acima ou abaixo da média desses meses.
 
 ## CorrerIA (WhatsApp e qualquer IA com MCP)
 

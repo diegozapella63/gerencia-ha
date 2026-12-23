@@ -79,7 +79,9 @@ def _movs(d, meses, cfg, contas):
             if k is None:
                 continue
             m, v = out[k], calc.num(l.get("valor"))
-            if l.get("tipo") == "receita":
+            if calc.estorno(l):  # 1.192.0: desconta da fatura
+                m["gastos"] -= v
+            elif l.get("tipo") == "receita":
                 m["renda"] += v
             elif l.get("desconto"):
                 m["descontos"] += v
@@ -92,6 +94,8 @@ def _movs(d, meses, cfg, contas):
                 elif l.get("grupo"):
                     m["parcelas"] += v
         y = calc._ym_mais(y, 1)
+    for m in out.values():
+        m["renda"], m["gastos"] = calc.sem_negativo(m["renda"], m["gastos"])
     return {y: {k: calc._r2(v) for k, v in m.items()} for y, m in out.items()}
 
 
@@ -344,7 +348,11 @@ def gastos_indicadores(d, ym, ate_dia=31):
             if k:
                 out[k] += v
         elif l.get("tipo") == "receita" and not l.get("ajuste") and calc.conta_no_mes(dict(l, tipo="despesa"), ym, ate_dia):
-            out["receita_total"] += v
+            if calc.estorno(l):  # 1.192.0: a compra devolvida é um gasto a menos
+                out["gasto_total"] -= v
+            else:
+                out["receita_total"] += v
+    out["receita_total"], out["gasto_total"] = calc.sem_negativo(out["receita_total"], out["gasto_total"])
     return {k: calc._r2(v) for k, v in out.items()}
 
 
@@ -359,6 +367,8 @@ def saldo_previsto(d, hoje=None, dias=DIAS_SALDO):
     mov = {}
     for l in calc._vistos(d, ini, fim):
         dc = calc.data_caixa(l, contas, d)
+        if l.get("pago"):
+            dc = calc.dia_pago(l, dc)  # 1.192.0: o que foi pago antes de vencer já saiu do saldo
         if not dc or dc > fim or (dc <= hoje if l.get("pago") else dc < ini):
             continue
         dc = max(dc, hoje)

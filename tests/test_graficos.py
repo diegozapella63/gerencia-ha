@@ -264,6 +264,26 @@ class TestSaldoContasEPatrimonio(unittest.TestCase):
         self.assertEqual(G.caixa_do_mes(d, HOJE), {"mes": "2026-11", "fim": 12085.0, "negativo_em": None, "sinal": "bom",
                                                    "texto": "O caixa fecha o mês positivo"})
 
+    def test_1_192_o_que_foi_pago_antes_de_vencer_ja_saiu(self):
+        d = dados()
+        d["lancamentos"].append(l("bol", "despesa", "Boleto", 900, "2026-12-28", "c-moradia", pago_em="2026-12-13"))
+        dias = {x["dia"]: x["saldo"] for x in G.saldo_previsto(d, HOJE)["dias"]}
+        sem = {x["dia"]: x["saldo"] for x in G.saldo_previsto(dados(), HOJE)["dias"]}
+        self.assertEqual({round(sem[k] - dias[k], 2) for k in dias}, {900.0}, "hoje e em todos os dias, uma vez só")
+        self.assertEqual(calc.caixa(d, HOJE)["saldo"], calc.caixa(dados(), HOJE)["saldo"] - 900)
+
+    def test_1_192_o_estorno_no_cartao_e_um_gasto_a_menos(self):
+        d = dados()
+        contas, cfg = calc.mapa_contas(d), calc.fecha_cfg(d)
+        antes, gastos = G._movs(d, ["2027-01"], cfg, contas)["2027-01"], G.gastos_indicadores(d, "2026-12")
+        d["lancamentos"].append(l("es", "receita", "Estorno", 50, "2026-12-10", "c-compras", conta="k-lua", cartao=True, pago=False))
+        depois = G._movs(d, ["2027-01"], cfg, contas)["2027-01"]
+        self.assertEqual((depois["renda"], depois["gastos"]), (antes["renda"], antes["gastos"] - 50), "na fatura de janeiro")
+        g = G.gastos_indicadores(d, "2026-12")
+        self.assertEqual((g["receita_total"], g["gasto_total"]), (gastos["receita_total"], gastos["gasto_total"] - 50), "pela data, em dezembro")
+        so = dict(dados(), lancamentos=[d["lancamentos"][-1]], recorrencias=[])
+        self.assertEqual(G._movs(so, ["2027-01"], cfg, contas)["2027-01"]["renda"], 50, "maior que as compras: o que sobra é entrada")
+
     def test_as_contas_de_14_dias(self):
         d = dados()
         dia3 = date(2026, 12, 3)

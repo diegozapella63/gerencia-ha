@@ -79,7 +79,10 @@ class TestLeitura(unittest.TestCase):
         self.assertEqual(por_id["k1"]["conta"], "Banco Azul · Ana · cartão de crédito")
         self.assertEqual(por_id["k1"]["data_caixa"], "2026-12-10", "a compra no cartão sai na fatura")
         self.assertEqual(por_id["l-aj"]["tipo"], "ajuste de saldo")
-        self.assertEqual(r["entradas"], 5000 + 3000 + 15)
+        # 1.192.0: o estorno da compra no cartão desconta das saídas, não é um recebimento
+        self.assertEqual(r["entradas"], 5000 + 3000)
+        self.assertEqual((por_id["k3"]["tipo"], por_id["k3"]["situacao"], por_id["k3"]["data_caixa"]), ("estorno", "descontado", "2026-12-10"))
+        self.assertAlmostEqual(r["saidas"], sum(x["valor"] for x in r["lancamentos"] if x["tipo"] == "gasto") - 15, places=2)
         self.assertEqual(r["gastos_por_categoria"]["Casa"], 300.46)
         self.assertNotIn("Ajuste", json.dumps(r["gastos_por_categoria"]))
         datas = [x["data"] for x in r["lancamentos"]]
@@ -1042,6 +1045,39 @@ class TestLote2(unittest.TestCase):
         its = F.linhas_email(d, {"lancamentos": [{"descricao": "MERCADO BOM", "valor": 9, "tipo": "despesa", "categoria": "c-outros-gastos"},
                                                  {"descricao": "Mercado Bom", "valor": 9, "tipo": "despesa", "categoria": "c-saude"}]}, hoje=HOJE)
         self.assertEqual([i["categoria"] for i in its][:2], ["c-mercado", "c-saude"])
+
+    def test_1_192_o_estorno_no_cartao(self):
+        """Lançar e mudar um recebimento no cartão (a compra devolvida): vai para a fatura, e o saldo da conta não muda."""
+        d = dados()
+        saldo, m = calc.caixa(d, HOJE)["saldo"], calc.mapa_contas(d)
+        t, _ = chamar("lancar", {"tipo": "receita", "descricao": "Estorno da loja", "valor": 40, "conta": "cc", "cartao": True}, d)
+        l = d["lancamentos"][-1]
+        self.assertEqual((l["cartao"], l["pago"], calc.data_caixa(l, m, d)), (True, False, date(2026, 12, 10)))
+        self.assertIn("Banco Azul · Ana (cartão de crédito, fatura de 10/12/2026) · a descontar", t)
+        fat = lambda: next(c["valor"] for c in json_de("contas_a_pagar", {}, d)["contas"] if c["id"] == "f:cc|2026-12-10")  # noqa: E731
+        self.assertEqual((fat(), calc.caixa(d, HOJE)["saldo"]), (125 - 40, saldo))
+        chamar("editar_lancamento", {"id": l["id"], "cartao": False, "pago": True}, d)
+        self.assertEqual((l["cartao"], fat(), calc.caixa(d, HOJE)["saldo"]), (False, 125, saldo + 40), "entrou na conta: um recebimento comum")
+        chamar("editar_lancamento", {"id": l["id"], "cartao": True}, d)
+        self.assertEqual((l["cartao"], fat()), (True, 85))
+        with self.assertRaisesRegex(F.ErroFerramenta, "Diga a conta do cartão"):
+            chamar("lancar", {"tipo": "receita", "descricao": "Estorno", "valor": 1, "cartao": True}, d)
+        with self.assertRaisesRegex(F.ErroFerramenta, "não tem cartão"):
+            d["bancos"][0]["contas"].append({"id": "c-sem", "pessoa": "Beto"})
+            chamar("editar_lancamento", {"id": "l-sal", "conta": "c-sem", "cartao": True}, d)
+
+    def test_1_192_o_estorno_na_fatura_do_email(self):
+        d = dados()
+        res = {"lancamentos": [{"descricao": "Loja Azul", "valor": 100, "tipo": "despesa", "cartao": True, "banco": "Banco Azul", "data": "2026-11-08"},
+                               {"descricao": "Estorno Loja Azul", "valor": 30, "tipo": "receita", "cartao": True, "banco": "Banco Azul", "data": "2026-11-09"},
+                               {"descricao": "Pagamento recebido", "valor": 900, "tipo": "receita", "cartao": True, "banco": "Banco Azul", "pagamento_fatura": True},
+                               {"descricao": "Pix do João", "valor": 50, "tipo": "receita", "cartao": False, "banco": "Banco Azul", "data": "2026-11-10"}]}
+        its = F.linhas_email(d, res, hoje=HOJE)
+        self.assertEqual([(i["no_cartao"], i["desconsiderado"]) for i in its], [(True, False), (True, False), (False, True), (False, False)])
+        antes = len(d["lancamentos"])
+        F.lancar_email(d, {"id": "e1", "estado": "conferir", "de": "Banco Azul", "resultado": res}, {}, hoje=HOJE)
+        self.assertEqual([(l["descricao"], l["cartao"], l["pago"]) for l in d["lancamentos"][antes:]],
+                         [("Loja Azul", True, False), ("Estorno Loja Azul", True, False), ("Pix do João", False, True)])
 
 
 class TestBeneficios1103(unittest.TestCase):

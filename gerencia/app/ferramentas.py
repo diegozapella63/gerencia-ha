@@ -260,7 +260,8 @@ FERRAMENTAS = [
                       "data": {"type": "string", "description": "AAAA-MM-DD; sem data, hoje. Em parcelas, a data da parcela atual."},
                       "categoria": {"type": "string", "description": "Id ou nome da categoria (do mesmo tipo)."},
                       "conta": {"type": "string", "description": "Id ou nome do banco/conta."},
-                      "cartao": {"type": "boolean", "description": "No cartão de crédito da conta."},
+                      "cartao": {"type": "boolean", "description": "No cartão de crédito da conta. Numa receita, é o estorno de uma "
+                                                                   "compra: desconta da fatura, não entra na conta."},
                       "parcelas": {"type": "integer", "minimum": 2, "maximum": 120},
                       "parcela_atual": {"type": "integer", "minimum": 1, "maximum": 120},
                       "pago": {"type": "boolean"},
@@ -627,6 +628,8 @@ def _nome_cat(d, cid):
 
 
 def _situacao(l):
+    if calc.estorno(l):
+        return "descontado" if l.get("pago") else "a descontar"
     rec = l.get("tipo") == "receita"
     return ("recebido" if rec else "pago") if l.get("pago") else ("a receber" if rec else "a pagar")
 
@@ -708,18 +711,21 @@ def _lancamentos(d, a, hoje):
         if l.get("ajuste"):
             continue
         v = calc.num(l.get("valor"))
-        if l.get("tipo") == "receita":
+        if calc.estorno(l):
+            saidas -= v
+        elif l.get("tipo") == "receita":
             entradas += v
         else:
             saidas += v
             nome = _nome_cat(d, l.get("categoria")) or "Sem categoria"
             por_cat[nome] = por_cat.get(nome, 0) + v
+    entradas, saidas = calc.sem_negativo(entradas, saidas)
     itens = []
     for l in achados[:limite]:
         virtual = bool(l.get("recorrencia")) and l.get("id") in (None, "", l.get("recorrencia"))  # o fixo ainda não lançado
         it = {"id": f"v:{l['recorrencia']}:{l['competencia']}" if virtual else (l.get("id") or ""),
               "data": l.get("data"), "tipo": "ajuste de saldo" if l.get("ajuste") else "desconto" if l.get("desconto") else
-              "aporte" if l.get("aporte") else "recebimento" if l.get("tipo") == "receita" else "gasto",
+              "aporte" if l.get("aporte") else "estorno" if calc.estorno(l) else "recebimento" if l.get("tipo") == "receita" else "gasto",
               "descricao": l.get("descricao") or "", "valor": round(calc.num(l.get("valor")), 2),
               "categoria": _nome_cat(d, l.get("categoria")), "situacao": _situacao(l)}
         c = contas.get(l.get("conta"))
@@ -1135,7 +1141,7 @@ def _lancar(d, a, hoje):
     cat = (calc.categoria_aprendida(d, tipo, desc) if sem_cat else "") or _categoria(d, a.get("categoria"), tipo)
     conta = _conta(d, a.get("conta"))
     contas = calc.mapa_contas(d)
-    cartao = tipo == "despesa" and a.get("cartao") is True
+    cartao = a.get("cartao") is True  # numa receita, o estorno (1.192.0)
     if cartao and not (contas.get(conta) or {}).get("cartao"):
         raise ErroFerramenta("Essa conta não tem cartão de crédito." if conta else "Diga a conta do cartão de crédito.")
     base = {"tipo": tipo, "descricao": desc, "valor": valor, "categoria": cat, "conta": conta, "cartao": cartao, "obs": _texto(a.get("obs"), 500)}
@@ -1240,7 +1246,7 @@ def _editar(d, a, hoje):
     if "pago" in a:
         novo["pago"] = a["pago"] is True
     if "cartao" in a or "conta" in novo:
-        cartao = (a.get("cartao") if "cartao" in a else l.get("cartao")) is True and l.get("tipo") != "receita"
+        cartao = (a.get("cartao") if "cartao" in a else l.get("cartao")) is True
         conta = novo.get("conta", l.get("conta"))
         if cartao and not (contas.get(conta) or {}).get("cartao"):
             if "cartao" in a:
@@ -2707,7 +2713,10 @@ def linhas_email(d, resultado, fixo="", hoje=None):
         ci = _conta_do_banco(contas, bi, it["cartao"]) if bi else ""
         it["conta"] = ci or ("" if it["banco"] and not bi else conta) or ""
         tem = bool((contas.get(it["conta"]) or {}).get("cartao"))
-        it["no_cartao"] = it["tipo"] == "despesa" and tem and (it["cartao"] is True if ci else no_cartao_todas and it["cartao"] is not False)
+        it["desconsiderado"] = it["pagamento_fatura"] or (it["tipo"] == "receita" and (bool(it["cartao"]) or maioria)
+                                                          and bool(RE_PAG_FATURA.search(_norm(it["descricao"]))))
+        # 1.192.0: a receita no cartão é o estorno (desconta da fatura); o pagamento da própria fatura, não
+        it["no_cartao"] = not it["desconsiderado"] and tem and (it["cartao"] is True if ci else no_cartao_todas and it["cartao"] is not False)
         if not it["categoria"] or it["categoria"] in ("c-outros-receb", "c-outros-gastos"):  # 1.98.0: a IA não soube: o costume da casa
             it["categoria"] = calc.categoria_aprendida(d, it["tipo"], it.get("descricao")) or it["categoria"]
         if not it["categoria"]:
@@ -2718,8 +2727,6 @@ def linhas_email(d, resultado, fixo="", hoje=None):
         it["dup"] = any(l.get("tipo") == it["tipo"] and abs(calc.num(l.get("valor")) - it["valor"]) < 0.01
                         and abs(((calc.parse_data(l.get("data")) or hoje) - di).days) <= 2 and _norm(l.get("descricao"))[:4] == _norm(it["descricao"])[:4]
                         for l in d.get("lancamentos", []))
-        it["desconsiderado"] = it["pagamento_fatura"] or (it["tipo"] == "receita" and (bool(it["cartao"]) or maioria)
-                                                          and bool(RE_PAG_FATURA.search(_norm(it["descricao"]))))
         it["fixo"] = ""
     r = next((x for x in d.get("recorrencias", []) if fixo and x.get("id") == fixo), None)
     alvo = r and next((i for i in its if i["tipo"] == "despesa"), None)
