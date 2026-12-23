@@ -139,7 +139,7 @@ class TestIAReal(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "não devolveu resposta"):
             S.ia_ler({"modo": "auto", "texto": "x"})
         self.responder = lambda p: (200, {"service_response": {"data": "não é json"}})
-        with self.assertRaisesRegex(ValueError, "Não deu para entender"):
+        with self.assertRaisesRegex(ValueError, "Não consegui entender"):
             S.ia_ler({"modo": "auto", "texto": "x"})
 
     def test_sem_acesso(self):

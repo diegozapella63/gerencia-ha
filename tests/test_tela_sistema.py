@@ -709,7 +709,7 @@ class TestTelaComServidor(TelaServidor):
         del d["indices"]  # sem mexer nos índices do servidor
         self.js("(Object.assign(window.__srv.d.indices, { fonte: 'padrao', atualizado_em: null, erro: null }), true)")
         self.abrir(d, ui={"tab": "mais", "maisTela": "invest"})
-        self.assertEqual(self.limpo("#indices .status"), "Valores de partida (outubro de 2026).")
+        self.assertEqual(self.limpo("#indices .status"), "Valores de outubro de 2026. Toque em Atualizar agora.")
         self.clicar('#indices [data-a="indice"][data-v="cdi"]')
         self.preencher("#i-v", "14,4")
         self.clicar('#folhas [data-a="i-salvar"]')
@@ -732,7 +732,7 @@ class TestTelaComServidor(TelaServidor):
         self.assertEqual(self.js("T.S.d.indices.auto"), False)
         self.assertEqual(self.conta("#app .sync"), 0)
         self.js("(T.S.ui.maisTela = 'invest', T.render(), true)")
-        self.assertEqual(self.limpo("#indices .status"), "Valores de partida (outubro de 2026).")
+        self.assertEqual(self.limpo("#indices .status"), "Valores de outubro de 2026. Toque em Atualizar agora.")
         self.ir("inicio")
         self.assertEqual(self.conta("#app .sync"), 0, "nas outras telas também")
 
@@ -1266,8 +1266,8 @@ class TestFalaComServidor(TelaFala, TelaServidor):
                                                      "celular, nas permissões do app."),
             ("NotFoundError", "Requested device not found", "Não achei um microfone neste aparelho."),
             ("NotReadableError", "Could not start audio source", "O microfone está sendo usado por outro app. Feche o outro e tente de novo."),
-            ("AbortError", "O driver de áudio travou", "Não consegui abrir o microfone (O driver de áudio travou)."),
-            ("", "", "Não consegui abrir o microfone (erro)."),
+            ("AbortError", "O driver de áudio travou", "Não consegui abrir o microfone. Tente de novo."),
+            ("", "", "Não consegui abrir o microfone. Tente de novo."),
             (None, None, "Este navegador não deixa usar o microfone aqui."),
         ]
         for nome, msg, esperado in casos:
@@ -1516,7 +1516,7 @@ class TestOpcoes(TelaSistema):
             "Mostra quanto cada investimento vale hoje, pelo rendimento. A renda variável fica com o último valor que você pôs.",
             "O CDI, a Selic, o IPCA e a TR ficam sempre em dia.",  # 1.127.1: nas Opções
             # 1.167.0: as Oportunidades com chave própria (ligadas numa casa que já usava)
-            "As taxas do Tesouro Direto, as ofertas dos seus bancos e as assinaturas em promoção, com o app aberto em Mais › Invest e no horário do aviso.",
+            "As taxas do Tesouro Direto, as ofertas dos seus bancos e as assinaturas em promoção, com o app aberto em Mais › Índices e oportunidades e no horário do aviso.",
             "As oportunidades que passam, no horário.",
             "De tempos em tempos, a IA procura benefícios novos e avisa no celular."])  # 1.164.0: desligado de início
         self.assertEqual(self.js("[...document.querySelectorAll('#app .mais-painel .sw')].map(b => b.getAttribute('aria-checked'))"),

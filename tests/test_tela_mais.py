@@ -865,7 +865,7 @@ class TestMaisBancos(TelaMais):
         self.clicar('[data-a="banco"][data-id="b-azul"]')
         self.clicar('.folha [data-a="b-excluir"]')
         self.assertEqual(self.folha(), "Apagar banco?")
-        self.assertIn("1 investimento fica sem banco.", self.folha_texto())
+        self.assertIn("1 investimento e 1 lançamento ficam sem banco. Dá para escolher outro depois.", self.folha_texto())
         self.clicar('.folha-pe [data-a="confirmar"]')
         d = self.dados()
         self.assertEqual([b["nome"] for b in d["bancos"]], ["Banco Verde"])
@@ -1131,7 +1131,7 @@ class TestMaisCaixa(TelaMais):
         self.clicar('#fixos [data-a="fixo"][data-id="r-alug"]')
         self.assertEqual(self.folha(), "Despesa")
         self.assertEqual(self.js("[T.LF.competencia, T.LF.data, T.LF.valor]"), ["2026-12", "2026-12-10", 1200])
-        self.assertEqual([t.strip() for t in self.textos(".folha-pe .btn")], ["", "Só este mês", "Todos os meses"], "1.135.0: a lixeira na frente")
+        self.assertEqual([t.strip() for t in self.textos(".folha-pe .btn")], ["", "Salvar só este mês", "Salvar todos os meses"], "1.135.0: a lixeira na frente")
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1357,7 +1357,7 @@ class TestIntegracoes(TelaMais):
         self.assertEqual(self.pg.locator("#brapi-token").input_value(), "chave-de-teste-abcd")
         self.clicar('#cotacoes [data-a="cot-salvar"]')
         self.pg.wait_for_selector("#cot-status")
-        self.assertEqual(self.texto("#cot-status"), "Chave ••••abcd · 1 investimento com código · ainda não atualizou")
+        self.assertEqual(self.texto("#cot-status"), "Chave ••••abcd · 1 investimento com código · toque em Atualizar agora")
         self.assertNotIn("chave-de-teste", self.pg.inner_text("#cotacoes"))
         caixas = [self.pg.locator(f'#cotacoes [data-a="{a}"]').bounding_box() for a in ("cot-atualizar", "cot-apagar")]
         self.assertEqual((round(caixas[0]["height"]), round(caixas[0]["width"])), (round(caixas[1]["height"]), round(caixas[1]["width"])))
@@ -1824,7 +1824,7 @@ class TestAparenciaEDados(TelaMais):
         self.esperar()
         self.clicar('[data-a="apagar-tudo"]')
         self.assertEqual(self.folha(), "Apagar tudo?")
-        self.assertIn("Saem 1 investimento e 2 bancos.", self.folha_texto())
+        self.assertIn(f"Saem {len(LANC)} lançamentos, {len(FIXOS)} fixos, 1 investimento e 2 bancos. Uma cópia fica em Versões anteriores.", self.folha_texto())
         # 1.82.1: o pedido avisa o servidor (zerar), que guarda a cópia de antes na hora
         self.js("(() => { const s = T.api.save; window.__zerar = []; T.api.save = (c) => { window.__zerar.push(c.zerar === true); return s.call(T.api, c); }; })()")
         self.clicar('.folha-pe [data-a="confirmar"]')
@@ -2223,12 +2223,12 @@ class TestMenuMais(TelaMais):
 
     LINHAS = [("Bancos", "Quem tem conta e os cartões."), ("Fixos", "Os gastos e recebimentos de todo mês."),
               ("Categorias", "O nome e a cor de cada categoria."),
-              ("Invest", "Índices de mercado, oportunidades e dicas de economia."), ("Benefícios", "Salas VIP, créditos e vantagens dos seus planos e cartões."),
+              ("Índices e oportunidades", "O CDI e a Selic, onde investir e como economizar."), ("Benefícios", "Salas VIP, créditos e vantagens dos seus planos e cartões."),
               ("Gráficos", "Fluxo de caixa, gastos e patrimônio."), ("Relatório", "Patrimônio, benefícios e oportunidades, em PDF."),
               ("Configurações", "Integrações, dados, aparência e opções."), ("Sobre", "CorrerIA Code, os apps e o GitHub.")]
     # tela: (título, os quadros que ela tem)
     TELAS = {"bancos": ("Bancos", ["bancos"]), "caixa": ("Fixos", ["fixos"]), "categorias": ("Categorias", ["categorias", "categorias-rec"]),
-             "invest": ("Invest", ["indices", "oportunidades", "dicas"]), "beneficios": ("Benefícios", ["beneficios", "ben-cartoes", "metas"]), "config": ("Configurações", ["outros-apps", "bens", "correria", "ia", "memoria-ia", "falar", "uso-ia", "email", "senhas-pdf", "energia", "salario-hora", "cotacoes", "sensores"]),
+             "invest": ("Índices e oportunidades", ["indices", "oportunidades", "dicas"]), "beneficios": ("Benefícios", ["beneficios", "ben-cartoes", "metas"]), "config": ("Configurações", ["outros-apps", "bens", "correria", "ia", "memoria-ia", "falar", "uso-ia", "email", "senhas-pdf", "energia", "salario-hora", "cotacoes", "sensores"]),
              "sobre": ("Sobre", ["por-que", "os-apps"])}
 
     def no_menu(self):
@@ -2261,7 +2261,7 @@ class TestMenuMais(TelaMais):
         # 1.140.0: o Valor dos bens por ano foi para Configurações › Opções; a linha do Invest não fala mais dele
         carro = {"id": "carro", "nome": "Carro", "tipo": "bens", "valor": 30000, "data_valor": "2026-11-02", "indexador": "deprecia", "taxa": 15, "categoria_bem": "veiculos"}
         self.abrir(base(bancos=BANCOS, investimentos=[carro]), ui={"tab": "mais"})
-        self.assertEqual(self.linha("#app .menu-row", "Invest"), "Invest Índices de mercado, oportunidades e dicas de economia.")
+        self.assertEqual(self.linha("#app .menu-row", "Índices"), "Índices e oportunidades O CDI e a Selic, onde investir e como economizar.")
 
     def test_cada_linha_abre_a_sua_tela_com_mais_no_alto(self):
         self.abrir(base(bancos=BANCOS))
@@ -2390,7 +2390,7 @@ class TestMenuMais(TelaMais):
         self.js("(Object.assign(T.S.d.indices, {fonte: 'bcb', auto: true, atualizado_em: '2026-10-28T09:00:00-03:00'}), T.render(), true)")  # parados: no aviso (1.56.1)
         self.pg.locator("#app .op", has_text="Índices").first.click()
         self.esperar()
-        self.assertEqual(self.texto("#app .cab h1"), "Invest")
+        self.assertEqual(self.texto("#app .cab h1"), "Índices e oportunidades")
         self.clicar("#app .uplink")
         self.assertTrue(self.no_menu())
 
@@ -2444,14 +2444,14 @@ class TestMenuMais(TelaMais):
         self.assertEqual(self.texto("#app .cab h1"), "Relatório")
         self.assertEqual(self.js("document.querySelector('#app .rel-abas [aria-selected=true]').dataset.v"), "ob")
         self.assertEqual(self.texto("#app .uplink").strip(), "Mais")
-        self.assertEqual(self.textos("#app .rel-ob button"), ["Tudo", "Benefícios", "Oportunidades"])
-        self.assertEqual(self.js("[...document.querySelectorAll('#app .rel-ob button')].map(b => b.getAttribute('aria-pressed'))"), ["true", "false", "false"])
+        self.assertEqual(self.textos("#app .rel-quem button"), ["Tudo", "Benefícios", "Oportunidades"])
+        self.assertEqual(self.js("[...document.querySelectorAll('#app .rel-quem button')].map(b => b.getAttribute('aria-pressed'))"), ["true", "false", "false"])
         self.assertIn("Baixar PDF", self.texto("#app .rel-tools"))
         self.assertEqual(self.js("document.querySelector('#app .rel-tools a').getAttribute('href')"), "relatorio-oportunidades.pdf?mostrar=tudo")
         self.assertEqual(self.js("document.getElementById('rel-corpo').shadowRoot.querySelector('p').textContent"), "Na prévia, o relatório não abre.")
-        self.clicar('#app .rel-ob button[data-v="oportunidades"]')
+        self.clicar('#app .rel-quem button[data-v="oportunidades"]')
         self.assertEqual(self.js("document.querySelector('#app .rel-tools a').getAttribute('href')"), "relatorio-oportunidades.pdf?mostrar=oportunidades")
-        self.assertEqual(self.js("document.querySelector('#app .rel-ob .on').dataset.v"), "oportunidades")
+        self.assertEqual(self.js("document.querySelector('#app .rel-quem .on').dataset.v"), "oportunidades")
         self.clicar("#filtros-relob")
         self.assertEqual(self.texto("#filtros-relob .agrupar-val"), "· Oportunidades", "fechado, o Filtros diz o escolhido")
         self.clicar("#filtros-relob")
@@ -2460,7 +2460,7 @@ class TestMenuMais(TelaMais):
             self.pg.wait_for_timeout(200)
             self.pg.evaluate("() => window.semCorte && window.semCorte.conferir(document)")  # 1.185.0: o semcorte.js confere de novo quando a largura muda
             self.assertLessEqual(self.js("document.documentElement.scrollWidth"), w, "o Mostrar cabe")
-            self.assertLessEqual(self.js("(b => b.scrollWidth - b.clientWidth)(document.querySelector('#app .rel-ob [data-v=oportunidades] span'))"), 0, "o Oportunidades cabe no botão")
+            self.assertLessEqual(self.js("(b => b.scrollWidth - b.clientWidth)(document.querySelector('#app .rel-quem [data-v=oportunidades] span'))"), 0, "o Oportunidades cabe no botão")
         self.pg.set_viewport_size({"width": self.LARGURA, "height": self.ALTURA})
         # a aba fica guardada: de volta ao Relatório, a mesma; o caminho de antes (relob) abre nela
         self.clicar('#app .rel-abas [data-v="patrimonio"]')
@@ -2725,7 +2725,7 @@ class TestNavegacao(TelaMais):
         self.preencher("#q", "banco verde")
         self.assertEqual(sorted(self.textos(".inv .inv-nome")), ["Poupança da Carla", "Tesouro Verde"], "acha pelo banco")
         self.preencher("#q", "nada disso")
-        self.assertIn("Nenhum investimento com esse filtro.", self.tela())
+        self.assertIn("Nada com esse nome. Tente outra palavra.", self.tela())
         self.clicar('[data-a="busca-limpar"]')
         self.assertEqual(self.conta(".inv"), 3)
         self.assertEqual(self.js("document.activeElement.id"), "q", "o cursor continua na busca")
@@ -2869,7 +2869,7 @@ class TestReabrir(TelaMais):
         """Até a 1.25, Mais era em abas (maisAba): Dados, Integrações, Aparência e Opções viraram abas de Configurações;
         Bancos, Caixa e Invest, telas do menu."""
         for velha, tela, titulo, aba in (("dados", "config", "Configurações", "dados"), ("opcoes", "config", "Configurações", "opcoes"),
-                                         ("invest", "invest", "Invest", "integracoes"), ("bancos", "bancos", "Bancos", "integracoes")):
+                                         ("invest", "invest", "Índices e oportunidades", "integracoes"), ("bancos", "bancos", "Bancos", "integracoes")):
             with self.subTest(velha):
                 self.reabrir({"tab": "mais", "maisAba": velha})
                 u = self.js("T.S.ui")

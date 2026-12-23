@@ -1889,8 +1889,8 @@ class TestGraficosECartoes(Casos):
     def test_cotacoes_em_cada_estado(self):
         for c, esperado in (({"tem": True, "fim": "1234", "papeis": 1, "atualizado_em": "2026-11-02T09:00:00", "erro": "Limite da chave."},
                              "Chave 1234 · 1 investimento com código · atualizado em 02/11/2026Limite da chave."),
-                            ({"tem": True, "fim": "1234", "papeis": 3}, "Chave 1234 · 3 investimentos com código · ainda não atualizou"),
-                            ({"tem": True, "fim": "1234", "papeis": 0}, "Chave 1234 · nenhum investimento com código ainda")):
+                            ({"tem": True, "fim": "1234", "papeis": 3}, "Chave 1234 · 3 investimentos com código · toque em Atualizar agora"),
+                            ({"tem": True, "fim": "1234", "papeis": 0}, "Chave 1234 · nenhum investimento com código")):
             self.js("(T.S.cotacoes = a, true)", c)
             self.assertIn(esperado, self.html("T.cardCotacoes()"))
         self.assertTrue(self.js("(h => h.includes('data-a=\"cot-atualizar\" disabled'))(T.cardCotacoes())"), "sem código: nada para atualizar")
@@ -2040,7 +2040,7 @@ class TestJanelasComPouco(Casos):
         self.js("T.fecharFolha(true)")
         self.js("T.abrirVerBeneficios('conta:k-beto')")
         self.esperar()
-        self.assertIn("Nenhum benefício.", self.folha_texto())
+        self.assertIn("Nenhum benefício. Toque em Identificar.", self.folha_texto())
         self.js("T.fecharFolha(true)")
 
     def test_ajuste_recebimento_a_confirmar_e_parcelado(self):

@@ -1,5 +1,5 @@
 """Bem de terceiros (tipo Bens, sem o InventarIA): o formulário só pede nome, valor e categoria; salva com a taxa da
-categoria, fica fora do patrimônio, muda com a tabela de Mais › Invest e aparece na Evolução e na Divisão de terceiros."""
+categoria, fica fora do patrimônio, muda com a tabela de Configurações › Opções e aparece na Evolução e na Divisão de terceiros."""
 import sys, json, urllib.request
 from datetime import date
 from playwright.sync_api import sync_playwright

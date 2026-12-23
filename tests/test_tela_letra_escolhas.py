@@ -38,7 +38,7 @@ class TestLetraDasEscolhas(A.TestAlturas):
 
 
 class TestAgruparPor(Tela):
-    """O Agrupar por do Investimentos (Banco, Quem é, Vencimento, Nenhum) e o do Caixa (Data, Categoria, Conta, Situação,
+    """O Agrupar por do Investimentos (Banco, De quem, Vencimento, Nenhum) e o do Caixa (Data, Categoria, Conta, Situação,
     Nenhum): no celular em duas linhas e cada botão em 14 px; no computador, numa linha só."""
 
     def medir(self, largura, ui):
@@ -53,7 +53,7 @@ class TestAgruparPor(Tela):
         return letras, self.pg.evaluate(LINHAS, "#app .agrupar-seg")
 
     def test_investimentos_e_caixa(self):
-        # no Investimentos, dois: o dos investimentos (Banco, Quem é, Vencimento, Nenhum) e o dos bancos (Banco, De quem, Tipo, Liquidez)
+        # no Investimentos, dois: o dos investimentos (Banco, De quem, Vencimento, Nenhum) e o dos bancos (Banco, De quem, Tipo, Liquidez)
         for ui, n in (({"tab": "investimentos"}, 8), ({"tab": "caixa"}, 5)):
             for largura, linhas in ((390, 2), (320, None), (1280, 1)):
                 with self.subTest(aba=ui["tab"], largura=largura):

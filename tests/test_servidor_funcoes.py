@@ -202,7 +202,7 @@ class TestRespostaDaIA(unittest.TestCase):
         self.assertEqual(S.extrair_json('Claro! Aqui está: {"itens": [1, 2]} Espero ter ajudado.'), {"itens": [1, 2]})
         self.assertEqual(S.extrair_json("lista: [1, 2] fim"), [1, 2])
         self.assertEqual(S.extrair_json({"x": 1}), {"x": 1})
-        with self.assertRaisesRegex(ValueError, "Não deu para entender"):
+        with self.assertRaisesRegex(ValueError, "Não consegui entender"):
             S.extrair_json("nada aqui")
         with self.assertRaises(ValueError):
             S.extrair_json(None)

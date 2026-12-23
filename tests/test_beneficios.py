@@ -298,7 +298,7 @@ class TestLerNoServidor(unittest.TestCase):
         r = S.beneficios_ler({"anexo": {"b64": "data:image/jpeg;base64," + JPG}})
         self.assertEqual([b["nome"] for b in r["beneficios"]], ["Sala VIP", "Créditos de uso", "Seguro viagem"])
         casos = [({}, "Envie um print"), ({"texto": "Nada que sirva"}, "A IA não achou benefícios nem oportunidades aqui."),
-                 ({"texto": self.falso.url + "/nao-existe"}, "Não deu para abrir a página"),
+                 ({"texto": self.falso.url + "/nao-existe"}, "Não consegui abrir a página"),
                  ({"texto": self.falso.url + "/vazia"}, "A página não mostrou o texto"),
                  ({"texto": "file:///data/senhas_pdf.json"}, "Cole um endereço que comece com https://."),
                  ({"anexo": {"b64": base64.b64encode(b"texto qualquer").decode()}}, "Envie uma imagem")]

@@ -63,7 +63,7 @@ with sync_playwright() as p:
     marc = pg.locator('#lado [aria-current="page"]').all_inner_texts()
     sim(len(marc) == 1 and nome in marc[0], f'{nome} marcada na barra', marc)
     igual(sorted(pg.locator('.inv .inv-nome').all_inner_texts()), sorted(i['nome'] for i in st['investimentos'] if i.get('terceiro') == nome), f'a Carteira só com os de {nome}')
-    igual(pg.locator('[data-a="filtro"][data-v="terc"].on').count(), 1, 'com o filtro Terceiros')
+    igual(pg.locator('[data-a="filtro"][data-v="terc"].on').count(), 1, 'com o filtro De terceiros')
     # tecla /
     pg.click('#lado [data-v="inicio"]'); pg.wait_for_timeout(300)
     pg.keyboard.press('/'); pg.wait_for_timeout(400)
@@ -92,7 +92,7 @@ with sync_playwright() as p:
     sim(re.search(r'\d', pg.inner_text('#lado .sl-num >> nth=0')), 'mostrar de novo: os números voltam')
     # Exportar em linhas
     pg.click('#lado [data-v="mais"]'); pg.wait_for_timeout(300)
-    igual(pg.locator('#app .menu-row b').all_inner_texts(), ['Bancos', 'Fixos', 'Categorias', 'Invest', 'Benefícios', 'Gráficos', 'Relatório', 'Configurações', 'Sobre'], 'Mais: o menu, com Configurações e Sobre por último')
+    igual(pg.locator('#app .menu-row b').all_inner_texts(), ['Bancos', 'Fixos', 'Categorias', 'Índices e oportunidades', 'Benefícios', 'Gráficos', 'Relatório', 'Configurações', 'Sobre'], 'Mais: o menu, com Configurações e Sobre por último')
     igual(pg.inner_text('#lado [aria-current="page"]').strip(), 'Mais', 'Mais marcado na barra lateral')
     pg.screenshot(path=f'{SP}/shots/desk-menu.png')
     ir_mais(pg, 'config', 'dados', 800)

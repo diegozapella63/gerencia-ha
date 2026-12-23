@@ -69,7 +69,7 @@ class TestSalarioPorHora(Tela):
         self.abrir(ligado())
         self.ir_mais("config", "integracoes")
         self.assertEqual(self.pg.locator("#hr-aviso-hora").count(), 0, "desligado: só a chave")
-        self.assertIn("Lembra de lançar as horas nos dias e no horário escolhidos, se ainda faltam.", self.pg.inner_text("#salario-hora"))
+        self.assertIn("Lembra de lançar as horas nos dias e no horário escolhidos.", self.pg.inner_text("#salario-hora"))
         self.clicar('#salario-hora [data-k="hora_aviso"]')
         self.assertTrue(self.js("T.S.d.ajustes.hora_aviso"))
         self.assertEqual(self.pg.input_value("#hr-aviso-hora"), "18:00")

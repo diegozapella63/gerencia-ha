@@ -676,7 +676,7 @@ class TestCamera(TelaIA):
         self.js("(window.__cam.modo = 'NotFoundError', true)")
         self.abrir_camera()
         self.pg.wait_for_selector("#camera .cam-msg")
-        self.assertEqual(self.texto("#camera .cam-msg p"), "Não deu para abrir a câmera. Dá para escolher uma foto.")
+        self.assertEqual(self.texto("#camera .cam-msg p"), "Não consegui abrir a câmera. Você pode escolher uma foto.")
         escolha = self.galeria('#camera [data-a="cam-galeria"]')
         self.assertEqual((escolha.element.get_attribute("capture"), escolha.element.get_attribute("accept")), ("environment", "image/*"),
                          "abre a câmera do celular (ou a galeria)")

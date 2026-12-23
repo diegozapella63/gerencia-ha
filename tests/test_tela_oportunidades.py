@@ -319,7 +319,7 @@ class TestAvisoNoCelular(TelaOport):
         self.assertEqual(self.texto('#op-oport [data-a="op-testar"]'), "Testar no meu celular", "o mesmo nome dos outros avisos (padrão da família)")
         self.assertEqual(self.js("[...document.querySelectorAll('#op-oport .op-hora-l > div > label')].map(l => l.textContent)"), ["Horário", "A cada"], "lado a lado")
         # 1.71.2: o que a seção faz fica no começo dela (antes, uma nota no fim do aviso)
-        self.assertEqual(" ".join(self.texto("#op-oport .painel-lead").split()), "Avisa quando um investimento chega ao alvo ou, sem alvo, rende mais que os seus, e as assinaturas em promoção. Os alvos ficam em Mais › Invest.")
+        self.assertEqual(" ".join(self.texto("#op-oport .painel-lead").split()), "Avisa quando um investimento chega ao alvo ou, sem alvo, rende mais que os seus, e as assinaturas em promoção. Os alvos ficam em Mais › Índices e oportunidades.")
         self.assertEqual(self.conta("#op-oport .sub-box .nota"), 0, "sem a nota no quadro do aviso")
         self.assertEqual(self.pg.input_value("#op-dias"), "1")
 
@@ -435,7 +435,7 @@ class TestAvisoNoCelular(TelaOport):
 
     def test_menu_mais_fala_das_oportunidades(self):
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais"})
-        self.assertEqual(self.linha(".menu-row", "Invest"), "Invest Índices de mercado, oportunidades e dicas de economia.")
+        self.assertEqual(self.linha(".menu-row", "Índices"), "Índices e oportunidades O CDI e a Selic, onde investir e como economizar.")
 
 
 if __name__ == "__main__":

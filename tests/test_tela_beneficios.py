@@ -138,7 +138,7 @@ class TestLista(TelaBen):
         fixo_fim = dict(FIXO, fim="2026-10")
         self.abrir_ben([CREDITO, dict(VIP, origem="conta:k-sumiu")], recorrencias=[fixo_fim])
         # (pedido do dono: o que acabou fica no fim, recolhido, e abre num toque)
-        self.assertEqual(self.texto("#beneficios .vazio"), "Nenhum benefício valendo.")
+        self.assertEqual(self.texto("#beneficios .vazio"), "Nenhum benefício valendo. Toque em Adicionar.")
         self.assertEqual(self.texto('#beneficios [data-a="recolher"]'), "Encerrados (2)")
         self.assertEqual(self.conta("#beneficios .ben-row"), 0, "fechado por padrão")
         self.clicar('#beneficios [data-a="recolher"]')
@@ -148,7 +148,7 @@ class TestLista(TelaBen):
 class TestCadastro(TelaBen):
     def test_cadastrar_quantidade_ligada_ao_cartao(self):
         self.abrir_ben()
-        self.assertEqual(self.texto("#beneficios .vazio"), "Nenhum benefício.")
+        self.assertEqual(self.texto("#beneficios .vazio"), "Nenhum benefício. Toque em Adicionar.")
         self.novo()
         self.assertEqual(self.folha(), "Novo benefício")
         self.clicar('#folhas [data-a="fben-salvar"]:not([data-mais])')
@@ -384,7 +384,7 @@ class TestLerComIA(TelaBen):
         self.assertEqual(self.conta('#ben-cartoes [data-a="ben-novo-cartao"], #ben-cartoes .btn.nova'), 0)
         # sem benefício de cartão: a frase, sem o Abrir tudo
         self.abrir_ben([], bancos=[BANCOS[1], BANCOS[0]])
-        self.assertEqual((self.conta("#ben-cartoes .ben-grupo"), self.texto("#ben-cartoes > .vazio")), (0, "Nenhum benefício."))
+        self.assertEqual((self.conta("#ben-cartoes .ben-grupo"), self.texto("#ben-cartoes > .vazio")), (0, "Nenhum benefício. Toque em Adicionar."))
         self.assertEqual(self.conta("#ben-cartoes .dt-rot"), 0, "sem grupo, sem o Abrir tudo")
         self.abrir_ben([VIP], ajustes={"ia": False})
         self.assertEqual(self.textos("#ben-cartoes .ben-grupo-cab b"), ["Banco Azul · Ana"], "sem a IA, a lista fica")
@@ -832,7 +832,7 @@ class TestOportunidades(TelaBen):
 
     def test_vazio(self):
         self.abrir_metas(bancos=BANCOS)
-        self.assertEqual(self.texto("#metas .vazio"), "Nenhuma oportunidade.")
+        self.assertEqual(self.texto("#metas .vazio"), "Nenhuma oportunidade. Toque em Adicionar.")
         # 1.142.0: a leitura com IA nos quadrinhos do alto da Nova oportunidade, como no Novo benefício; 1.174.0 (o dono: "botão
         # precisa sair daqui e ser o padrão lá de cima"): sem o Nova oportunidade no cartão, ela vem do Adicionar
         self.assertEqual(self.textos("#metas > .btn"), [])
@@ -846,7 +846,7 @@ class TestOportunidades(TelaBen):
         self.assertEqual(self.esperar_aviso("cadastradas"), "2 oportunidades cadastradas")
         self.assertIsNone(self.folha(), "fecha também a Nova oportunidade")
         self.abrir_metas(bancos=BANCOS, ajustes={"corrigir": True, "ia": False})
-        self.assertEqual(self.texto("#metas .vazio"), "Nenhuma oportunidade.")
+        self.assertEqual(self.texto("#metas .vazio"), "Nenhuma oportunidade. Toque em Adicionar.")
         self.assertEqual(self.textos("#metas > .btn"), [])
 
     def test_1_127_1_os_campos_de_texto_fecham(self):
@@ -1124,7 +1124,7 @@ class TestPromocoes(TelaBen):
         self.assertEqual([" ".join(x.split()) for x in self.textos("#promocoes .promo-sem-l")],
                          ["Tela Azul o preço em reais só aparece no navegador", "Som Mais o site não deixa o app abrir a página"],
                          "1.70.0: o motivo escrito pelo que acontece")
-        self.assertEqual(self.texto("#metas .vazio"), "Nenhuma oportunidade.", "as oportunidades de antes continuam, no cartão delas")
+        self.assertEqual(self.texto("#metas .vazio"), "Nenhuma oportunidade. Toque em Adicionar.", "as oportunidades de antes continuam, no cartão delas")
         self.assertEqual(self.js("getComputedStyle(document.querySelector('#promocoes .promo-sem-lista')).gridTemplateColumns.split(' ').length"), 1,
                          "no celular, uma coluna")
 

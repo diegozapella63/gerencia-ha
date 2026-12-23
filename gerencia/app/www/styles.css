@@ -1430,7 +1430,7 @@ ul.iag-leg i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
    No celular e no tablet nada muda: os invólucros abaixo somem (display: contents). */
 :root { --side-w: 272px; }
 #lado, .top-acts { display: none; }
-.ini-g, .ini-lado, .ini-cards, .ini-c, .cx-duas, .cx-lado, .cx-lista, .inv-filtros, .inv-lista, .inv-grupos, .cx-itens, .cx-it { display: contents; }
+.ini-g, .ini-lado, .ini-cards, .ini-c, .cx-duas, .cx-lado, .cx-lista, .inv-lista, .inv-grupos, .cx-itens, .cx-it { display: contents; }
 .comps { margin-top: 8px; }
 
 .side-brand { font: 700 25px/1 var(--font-d); padding: 4px 10px 18px; color: var(--text); }
@@ -1545,9 +1545,7 @@ button.side-brand.marca { display: block; width: 100%; }
   .comps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
   .comps .comp:last-child { border-bottom: 1px solid var(--line); }
 
-  /* Invest: a busca ao lado do filtro e os investimentos em duas colunas */
-  .inv-filtros { display: block; margin-bottom: 14px; }
-  .inv-filtros > * { margin: 0; }
+  /* Investimentos: em duas colunas */
   .inv-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .inv-lista .inv { margin: 0; }
   .inv-lista .inv-c { margin: 0; display: flex; flex-direction: column; }
@@ -2022,13 +2020,14 @@ input[readonly] { opacity: .8; }
   .top-acts .icbtn { width: 50px; }
   .top-acts .btn.nova { font-size: 14px; }
 }
-/* 1.127.0: o Todos, o Meus e o De terceiros do Relatório do mesmo tamanho */
+/* 1.127.0: o Todos, o Meus e o De terceiros do mesmo tamanho (1.192.0: os do Relatório, dos Investimentos e dos Gráficos, e o
+   Mostrar do Relatório de benefícios). No celular, onde «De terceiros» e «Oportunidades» não cabem em três colunas, um embaixo
+   do outro, com o ícone e a letra de sempre (a regra da 1.188.0) */
 .seg.rel-quem { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-/* 1.145.0: no celular, o Oportunidades cabe no botão (sem o ícone, a letra um pouco menor e o texto com «…» no limite) */
-.seg.rel-quem button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 420px) { .seg.rel-quem button { padding-left: 4px; padding-right: 4px; font-size: 14px; } }
-/* 1.143.0: o Mostrar do Relatório de oportunidades e benefícios, sem os ícones onde «Oportunidades» não cabe com ele */
-@media (max-width: 430px) { .seg.rel-ob svg { display: none; } }
+@media (max-width: 520px) {
+  .seg.rel-quem { grid-template-columns: minmax(0, 1fr); }
+  .seg.rel-quem > button { min-height: var(--altura); }
+}
 .chips:not(.rola) > .chip { padding-top: 6px; padding-bottom: 6px; }
 .folha-pe .btn { padding-top: 0; padding-bottom: 0; }
 .pref.grande { min-height: var(--altura); }
@@ -2095,6 +2094,12 @@ input[readonly] { opacity: .8; }
 /* 1.135.0: o Apagar no pé, só a lixeira, à esquerda do Salvar (o ícone fica também no celular estreito) */
 .folha-pe .btn.so-ic { flex: 0 0 58px; padding-left: 0; padding-right: 0; }
 .folha-pe .btn.so-ic > .ic { display: inline-block; margin: 0; }
+/* 1.192.0: a lixeira e os dois Salvar do gasto fixo (só este mês, todos os meses): no celular estreito, o segundo na linha de
+   baixo, inteiro, cada um com 50 px (lado a lado, o nome ia para três linhas e o botão crescia) */
+@media (max-width: 380px) {
+  .folha-pe:has(> .so-ic + .btn + .btn.pri) { flex-wrap: wrap; }
+  .folha-pe > .so-ic + .btn + .btn.pri { flex: 1 0 100%; }
+}
 /* os títulos das linhas com campo (IA usada pelo app, Horário, Quem recebe…) com o ícone antes */
 .campo label:has(> .ic-s), .campo .lbl:has(> .ic-s), .ctrl > .lbl:has(> .ic-s), label.lbl:has(> .ic-s) { display: flex; align-items: center; gap: 8px; }
 .campo label > .ic-s, .campo .lbl > .ic-s, .ctrl > .lbl > .ic-s, label.lbl > .ic-s, .ben-lote > .lbl > .ic-s, .g-fil-g > .lbl > .ic-s, .iag-b > .lbl > .ic-s { color: var(--accent-text); flex: none; }
@@ -2214,14 +2219,14 @@ input[readonly] { opacity: .8; }
   .seg.mini:not(.bc-abas):has(> button:nth-child(4):last-child) > button, .seg.agrupar-seg:has(> button:nth-child(4)) > button { min-height: var(--altura); }
 }
 @media (max-width: 360px) {
-  .inv-filtros > .seg, .seg.tipo-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .inv-filtros > .seg > button, .seg.tipo-seg > button { min-height: var(--altura); }
-  .inv-filtros > .seg > button:last-child:nth-child(odd), .seg.tipo-seg > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .seg.tipo-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .seg.tipo-seg > button { min-height: var(--altura); }
+  .seg.tipo-seg > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
   /* 1.188.0: três escolhas que não cabem numa linha ficam uma embaixo da outra (em duas colunas, seriam 2 e 1, de larguras
      diferentes), cada uma com 50 px, com o ícone e a letra de sempre */
   /* 1.188.1: também o Como da Nova oportunidade e do Novo benefício (Investindo, Gastando, Outro plano): no GitHub, com as
      letras do Linux, a 320 px não cabiam e a letra caía para 13 px */
-  .inv-filtros > .seg:has(> button:nth-child(3):last-child), .seg.tipo-seg:has(> button:nth-child(3):last-child), .seg.op-freq,
+  .seg.tipo-seg:has(> button:nth-child(3):last-child), .seg.op-freq,
   .seg.mini:has(> button:is([data-a="fmeta-seg"], [data-a="fben-seg"]):nth-child(3):last-child) { display: grid; grid-template-columns: minmax(0, 1fr); }
   .seg.op-freq > button, .seg.mini:has(> button:is([data-a="fmeta-seg"], [data-a="fben-seg"]):nth-child(3):last-child) > button { min-height: var(--altura); }
   .seg.agrupar-seg:has(> button:nth-child(5):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2278,7 +2283,7 @@ input[readonly] { opacity: .8; }
 .agrupar.filtros { margin-bottom: 0; }
 .agrupar.filtros:not(.fechado) { margin-bottom: 8px; }
 .filtros-corpo { display: grid; gap: 8px; min-width: 0; }
-.filtros-corpo > .chips, .filtros-corpo > .inv-filtros { margin: 0; }
+.filtros-corpo > .chips { margin: 0; }
 /* 1.110.0 (o PADROES.md, «Busca rápida»): o campo no alto das Configurações e da Memória da IA */
 .busca-rapida .icbtn.mini[hidden], .busca-nada[hidden], .mais-painel > section.card[hidden], .mem-lista > .senha-l[hidden] { display: none !important; }
 /* 1.165.1: as linhas e os grupos que a busca de uma tela do Mais esconde (o LINHAS_BUSCA e os grupos do buscaNasLinhas); o
@@ -2423,7 +2428,7 @@ header.cab { margin-bottom: 14px; }
 /* 1.127.0: os filtros do Investimentos dentro do cartão: a coluna não passa da largura dele (o 390 px) e os bancos, que
    rolam, começam alinhados com os botões de cima */
 .filtros-corpo { grid-template-columns: minmax(0, 1fr); }
-.filtros-corpo > .chips.rola, .filtros-corpo .inv-filtros > .chips.rola { margin: 0 -16px; }
+.filtros-corpo > .chips.rola { margin: 0 -16px; }
 
 /* 1.129.0 (o dono: "Espaçamentos devem ser padrões… veja o espaçamento do card filtrar e agrupar e dos botões de
    selecionar e fechar"; o PADROES.md, «Espaçamentos»): entre dois blocos de uma tela, 18 px; a linha sem cartão (a da
@@ -2588,13 +2593,14 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
    do card ali, revisar."): cada grupo com o nome de um campo (o .lbl do Vários de uma vez, a regra dele acima), 16 px entre os
    dois; o Período com os botões do De quem (o .seg: o ícone ao lado do nome, a mesma altura e a mesma letra), quatro numa
    linha e, no celular, dois; e, aberto, 16 px do último botão até a borda de baixo, como dos lados */
-.g-filtros .seg { margin: 0; }
-.g-filtros .filtros-corpo { gap: 16px; }
+.filtros-corpo:has(> .g-fil-g) { gap: 16px; }
 .g-fil-g { min-width: 0; }
+.g-fil-g > .chips { margin: 0; }
+.g-fil-g > .seg + .chips { margin-top: 8px; }
 .seg.g-per { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .seg.g-per > button { min-height: var(--altura); } /* em duas linhas, cada botão com os 50 px (a altura do .seg é a da fileira) */
 @media (max-width: 560px) { .seg.g-per { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.card.alto-lista.g-filtros > .agrupar.filtros:not(.fechado):last-child { margin-bottom: 0; padding-bottom: 12px; }
+.card.alto-lista > .agrupar.filtros:not(.fechado):last-child:has(.g-fil-g) { margin-bottom: 0; padding-bottom: 12px; }
 .g-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
 .g-num { min-width: 0; display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 6px 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card-2); }
 .g-num-ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }

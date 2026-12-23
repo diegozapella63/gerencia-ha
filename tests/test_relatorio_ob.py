@@ -97,7 +97,7 @@ class TestDados(unittest.TestCase):
     def test_vazio(self):
         r = S.dados_relatorio_ob(S.vazio(), insumos=NADA)
         self.assertEqual((r["secoes"], r["contagem"], r["resumo"]), ([], "", []))
-        self.assertEqual(r["vazio"], "Nenhum benefício nem oportunidade ainda.")
+        self.assertEqual(r["vazio"], "Nenhum benefício nem oportunidade. Cadastre em Mais › Benefícios.")
         self.assertTrue(S.dados_relatorio_ob(S.vazio(), "beneficios", insumos=NADA)["vazio"])
         self.assertTrue(S.dados_relatorio_ob(S.vazio(), "oportunidades", insumos=NADA)["vazio"])
         sem_ia = S.dados_relatorio_ob(S.vazio(), insumos=dict(NADA, ia=False))
@@ -156,7 +156,7 @@ class TestPaginaEPdf(unittest.TestCase):
 
     def test_pagina_vazia(self):
         h = S.gerar_relatorio_ob(S.vazio(), None, "tudo", insumos=NADA).decode()
-        self.assertIn('<p class="vazio">Nenhum benefício nem oportunidade ainda.</p>', h)
+        self.assertIn('<p class="vazio">Nenhum benefício nem oportunidade. Cadastre em Mais › Benefícios.</p>', h)
 
     def test_pdf(self):
         d, ins = casa()
@@ -172,7 +172,7 @@ class TestPaginaEPdf(unittest.TestCase):
         self.assertTrue(any(x.startswith("Só os benefícios · ") for x in so))
         self.assertNotIn("LCI Banco Lua", so)
         vazio = textos(S.gerar_relatorio_ob_pdf(S.vazio(), insumos=NADA))
-        self.assertIn("Nenhum benefício nem oportunidade ainda.", vazio)
+        self.assertIn("Nenhum benefício nem oportunidade. Cadastre em Mais › Benefícios.", vazio)
 
     def test_pdf_com_muitas_linhas_quebra_a_pagina(self):
         d, ins = casa()

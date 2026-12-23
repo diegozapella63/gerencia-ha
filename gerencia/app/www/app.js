@@ -639,6 +639,8 @@ function conferirVolta() {
 }
 window.addEventListener('online', conferirVolta);
 document.addEventListener('visibilitychange', conferirVolta);
+// 1.192.0: a busca que não acha nada diz o mesmo em toda tela (a frase dos 8 apps), com o Limpar embaixo (o que o X do campo faz)
+const nadaAchado = (acao, onde = '') => `Nada com esse nome${onde}. Tente outra palavra.<br><br><button type="button" class="btn out" ${acao}>${ic('x')}Limpar</button>`;
 const falhaHtml = (texto, acao) => `<div class="vazio">${esc(texto)}<br><br><button type="button" class="btn out" ${acao}>${ic('refresh')}Tentar de novo</button></div>`;
 async function jsonOk(r) {
   if (r.ok) return r.json();
@@ -771,7 +773,7 @@ function apiDemo() {
     async importar() { throw new Error('Na prévia não dá para importar arquivos.'); },
     async versoes() {
       const t = totais(d.investimentos, d).total;
-      return [0.3, 2, 26].map((h, i) => ({ nome: 'v' + i, quando: new Date(Date.now() - h * 3600000).toISOString(), motivo: 'auto', investimentos: d.investimentos.length, total: t * (1 - i * 0.004) }));
+      return [0.3, 2, 26].map((h, i) => ({ nome: 'v' + i, quando: new Date(Date.now() - h * 3600000).toISOString(), motivo: 'auto', lancamentos: lancsContados(d), investimentos: d.investimentos.length, total: t * (1 - i * 0.004) }));
     },
     async restaurar() { throw new Error('Na prévia não dá para restaurar versões.'); },
     async foto() { await espera(200); return { arquivo: `demo-${uid()}.jpg` }; },
@@ -1098,7 +1100,7 @@ function telaRelatorio() {
   // 1.127.0 (o dono: "o relatório do gerencia está com 3 linhas, criar a parte de filtros igual o padrão das outras telas e
   // principalmente do inventaria"; "o baixar pdf deve ficar do lado igual nos outros apps"): o De quem e o Detalhar no
   // Filtros, num cartão (o alto das listas), e o Baixar PDF ao lado, com 280 px no computador
-  const corpo = `<div class="seg rel-quem" role="group" aria-label="De quem">${quem.map(([k, n, i]) => `<button data-a="rel-quem" data-v="${k}" aria-pressed="${REL.quem === k}"${REL.quem === k ? ' class="on"' : ''}>${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div>
+  const corpo = `${grupoFil('user', 'De quem', segQuem(REL.quem, 'rel-quem', null, quem))}
     ${e.tem_bens ? `<div class="linha-sw rel-det"><div>${tituloLinha('sofa', esc(e.rotulo_det))}</div>${`<button class="sw${REL.detalhar ? ' on' : ''}" data-a="rel-det" role="switch" aria-checked="${REL.detalhar}" aria-label="${esc(e.rotulo_det)}"></button>`}</div>` : ''}`;
   const val = [(quem.find(([k]) => k === REL.quem) || quem[0])[1], e.tem_bens && REL.detalhar ? e.rotulo_det : ''].filter(Boolean).join(' · ');
   return `<div class="rel-tools">
@@ -1118,7 +1120,7 @@ const relObQuery = (parte) => {
 };
 function telaRelatorioOB() {
   const e = REL_OB.escolhas || { mostrar: REL_OB.mostrar, pdf: 'oportunidades.pdf' };
-  const corpo = `<div class="seg rel-quem rel-ob" role="group" aria-label="Mostrar">${MOSTRAR_OB.map(([k, n, i]) => `<button data-a="relob-mostrar" data-v="${k}" aria-pressed="${REL_OB.mostrar === k}"${REL_OB.mostrar === k ? ' class="on"' : ''}>${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div>`;
+  const corpo = grupoFil('eye', 'Mostrar', segQuem(REL_OB.mostrar, 'relob-mostrar', null, MOSTRAR_OB));
   const val = (MOSTRAR_OB.find(([k]) => k === REL_OB.mostrar) || MOSTRAR_OB[0])[1];
   return `<div class="rel-tools">
     <div class="card alto-lista">${filtrosHtml('relob', val, corpo)}</div>
@@ -1250,7 +1252,7 @@ function syncInfo() {
   if (I.fonte === 'manual') return ['manual', 'Índices digitados à mão'];
   if (I.fonte === 'bcb' && q) return ['', iso(q) === iso(hoje()) ? `Índices do Banco Central de hoje, ${hora}` : `Índices do Banco Central de ${fDataC(q)}`];
   // com Atualizar sozinho desligado, os do Banco Central não vêm: ficam os de partida
-  return ['manual', DEMO ? 'Exemplo com os índices de outubro de 2026' : I.auto === false ? 'Índices de partida (outubro de 2026)' : 'Esperando os índices do Banco Central'];
+  return ['manual', DEMO ? 'Exemplo com os índices de outubro de 2026' : I.auto === false ? 'Índices de outubro de 2026' : 'Esperando os índices do Banco Central'];
 }
 // O ícone do app ao lado do nome (no alto e na barra lateral), na cor escolhida em Aparência, como no ResolvIA e no CronologIA:
 // as duas plaquinhas "R$" do placar.
@@ -1451,7 +1453,7 @@ function achadosAgora(q) {
   const ls = temCaixa() ? lancamentosEntre(ini, fim).filter(l => achaLanc(l, q)).sort((a, b) => a.dc < b.dc ? 1 : a.dc > b.dc ? -1 : 0) : [];
   const invs = d.investimentos.filter(i => dobraTxt([i.nome, bancoDe(i.banco)?.nome, tipoDe(i.tipo).nome, dono(i), i.obs].join(' ')).includes(q))
     .map(i => ({ i, v: valorHoje(i) })).sort((a, b) => b.v - a.v);
-  if (!ls.length && !invs.length) return '<div class="vazio ini-nada">Nada com isso.</div>';
+  if (!ls.length && !invs.length) return `<div class="vazio ini-nada">${nadaAchado('data-a="ini-busca-limpar"')}</div>`;
   const C = {};
   if (ls.length) C.lanc = `<section class="card ini-achados" id="ini-achados-lanc"><div class="rot">${rotIc('receipt')}<span class="rot-t">Lançamentos</span><b>${ls.length}</b></div>
     <div class="ini-achados-l">${ls.slice(0, AGORA_ACHA).map(l => linhaLanc(l, false, { data: true, ano: true })).join('')}</div>
@@ -1645,7 +1647,7 @@ function listaFiltrada() {
 
 // 1.157.0 (o dono, com o print da Carteira: "criar recurso para poder agrupar por Banco, por quem é e por vencimento (este mês,
 // venceu, mês que vem etc...)"): o Agrupar por da Carteira, no cartão do Filtros; cada grupo fecha (gerencia.inv-grupos)
-const INV_AGRUPAR = [['banco', 'Banco', 'bank'], ['quem', 'Quem é', 'users'], ['vencimento', 'Vencimento', 'calendar'], ['nenhum', 'Nenhum', 'list']];
+const INV_AGRUPAR = [['banco', 'Banco', 'bank'], ['quem', 'De quem', 'user'], ['vencimento', 'Vencimento', 'calendar'], ['nenhum', 'Nenhum', 'list']];
 const invAgrupar = () => { const v = store.get('agrupar', {}).invest; return INV_AGRUPAR.some(o => o[0] === v) ? v : 'banco'; };
 const VENC_GRUPOS = [['venceu', 'Venceu', 'alert', 'var(--danger)'], ['mes', 'Este mês', 'calendar', 'var(--terc)'], ['prox', 'Mês que vem', 'calendar', 'var(--accent)'],
   ['ano', 'Nos próximos 12 meses', 'calendar', 'var(--accent)'], ['depois', 'Mais tarde', 'calendar', '#B5B9C2'], ['sem', 'Sem vencimento', 'clock', '#B5B9C2']];
@@ -1704,24 +1706,23 @@ function telaInvest() {
   html += `<div class="busca-linha inv-busca-linha"><div class="busca inv-busca">${ic('search', 'ic-s')}<input id="q" type="search" data-ui="busca" value="${esc(u.busca)}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="Procurar por nome, banco ou pessoa">
     ${u.busca ? `<button class="icbtn mini" data-a="busca-limpar" aria-label="Limpar busca">${ic('x', 'ic-s')}</button>` : '<kbd aria-hidden="true">/</kbd>'}</div>
     <button type="button" class="dobrar-tudo" data-cabecas=".card.inv-sec > .rot" data-escopo="#app" data-min="1" hidden></button></div>`;
-  let fil = `<div class="inv-filtros"><div class="seg">
-    <button class="${u.filtro === 'todos' ? 'on' : ''}" data-a="filtro" data-v="todos">${ic('layers', 'ic-s')}Todos <small>${d.investimentos.length}</small></button>
-    <button class="${u.filtro === 'meus' ? 'on' : ''}" data-a="filtro" data-v="meus">${ic('user', 'ic-s')}Meus <small>${nMeu}</small></button>
-    <button class="${u.filtro === 'terc' ? 'on' : ''}" data-a="filtro" data-v="terc">${ic('users', 'ic-s')}Terceiros <small>${nTerc}</small></button></div></div>`;
+  // 1.192.0: cada grupo com o nome dele, como nos Gráficos (antes, as pessoas e os bancos em filas soltas)
+  let quem = segQuem(u.filtro, 'filtro', { todos: d.investimentos.length, meus: nMeu, terc: nTerc });
   const ps = pessoas();
   if (u.filtro === 'terc' && ps.length > 1) {
-    fil += `<div class="chips fil-chips"><button class="chip${!u.pessoa ? ' on' : ''}" data-a="pessoa-f" data-v="">${ic('users', 'ic-s')}Todas as pessoas</button>
+    quem += `<div class="chips fil-chips"><button class="chip${!u.pessoa ? ' on' : ''}" data-a="pessoa-f" data-v="">${ic('users', 'ic-s')}Todas as pessoas</button>
       ${ps.map(p => chipPessoa(p, u.pessoa === p, ` data-a="pessoa-f" data-v="${esc(p)}"`)).join('')}</div>`;
   }
+  let fil = grupoFil('user', 'De quem', quem);
   const usados = [...new Set(d.investimentos.map(i => i.banco || ''))];
   if (usados.length > 1) {
-    fil += `<div class="chips fil-chips"><button class="chip${!u.banco ? ' on' : ''}" data-a="banco-f" data-v="">${ic('bank', 'ic-s')}Todos os bancos</button>
-      ${usados.map(id => { const b = bancoDe(id); return `<button class="chip${u.banco === (id || '-') ? ' on' : ''}" data-a="banco-f" data-v="${esc(id || '-')}" style="--c:${corOk(b?.cor) || 'var(--c0)'}"><span class="bol"></span>${esc(b?.nome || 'Sem banco')}</button>`; }).join('')}</div>`;
+    fil += grupoFil('bank', 'Banco', `<div class="chips fil-chips"><button class="chip${!u.banco ? ' on' : ''}" data-a="banco-f" data-v="">${ic('bank', 'ic-s')}Todos os bancos</button>
+      ${usados.map(id => { const b = bancoDe(id); return `<button class="chip${u.banco === (id || '-') ? ' on' : ''}" data-a="banco-f" data-v="${esc(id || '-')}" style="--c:${corOk(b?.cor) || 'var(--c0)'}"><span class="bol"></span>${esc(b?.nome || 'Sem banco')}</button>`; }).join('')}</div>`);
   }
   // 1.127.0 (o dono: "deve ficar dentro do grupo de filtros"): o Ocultar bens e imóveis, dentro do Filtros
   // 1.145.0 (o dono: "em telas maiores a opção de liga e desliga dali deixa em 2 colunas"): as chaves num grupo só
   fil += `<div class="filtros-sw">${chaveSemBens()}${chaveIR()}</div>`;
-  const filVal = [{ todos: 'Todos', meus: 'Meus', terc: 'Terceiros' }[u.filtro] || 'Todos', u.filtro === 'terc' && u.pessoa ? u.pessoa : '',
+  const filVal = [(QUEM_G.find(x => x[0] === u.filtro) || QUEM_G[0])[1], u.filtro === 'terc' && u.pessoa ? u.pessoa : '',
     u.banco ? (u.banco === '-' ? 'Sem banco' : (bancoDe(u.banco) || {}).nome || '') : 'Todos os bancos', u.gSemBens ? 'Sem bens' : '', u.gIR ? 'Sem o IR' : ''].filter(Boolean).join(' · ');
   // 1.115.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos apps"): o
   // Filtros num cartão (.card.alto-lista), como no Caixa
@@ -1738,7 +1739,7 @@ function telaInvest() {
   // o Abrir tudo dos grupos, no título da Carteira, à direita (o PADROES.md: quando ele fecha só o que está dentro de um cartão)
   html += `<section class="card inv-sec" id="inv-carteira"><div class="rot">${rotIc('wallet')}<span class="rot-t">Carteira</span><b>${brl(soma + (bensCard ? S.bens.hoje || 0 : 0), 0)}</b>${agrupa ? '<button type="button" class="dobrar-tudo dt-rot" data-cabecas="#inv-carteira .inv-grupo > .cx-grupo-h" data-escopo="#inv-carteira" hidden></button>' : ''}</div>
     <div class="resumo-lista"><span>${junta([plural(l.length, 'investimento', 'investimentos'), `rende ≈ ${brl(mes, 0)}/mês`, bensCard && `mais ${brl(S.bens.hoje || 0, 0)} em bens`])}</span><b>${brl(soma, 0)}</b></div>
-    ${agrupa ? gruposCarteira(l, como, bensCard) : '<div class="vazio">Nenhum investimento com esse filtro.</div>'}</section>`;
+    ${agrupa ? gruposCarteira(l, como, bensCard) : `<div class="vazio">${q ? nadaAchado('data-a="busca-limpar"') : 'Nenhum investimento com esse filtro. Escolha outro em Filtros.'}</div>`}</section>`;
   const g = listaGraf();
   const sec = (id, icone, titulo, corpo, tom = '') => `<section class="card inv-sec" id="inv-${id}"><div class="rot">${rotIc(icone, tom)}<span class="rot-t">${titulo}</span></div>${corpo}</section>`;
   const aporte = sec('aporte', 'repeat', 'Aporte por mês', aporteInfo(escopoFiltro() === 'terc' ? 0 : aporteMensal()));
@@ -2068,7 +2069,7 @@ function grafComposicao(lista) {
   let html = agr ? `<div class="card alto-lista">${agr}</div>` : '';
   html += `<div class="graf-card inv-graf">
     <div class="stat-duo no-graf"><div><span>Total</span><b>${brl(total, 0)}</b></div><div><span>Rende por mês</span><b>${brl(gs.reduce((s, g) => s + g.mes, 0), 0)}</b></div></div>
-    <div class="pilha-cap">${sel ? `<b>${esc(sel.nome)}</b> · ${brl(sel.v, 0)} · ${pct1(sel.v / total * 100)}%` : 'Toque numa parte para ver o valor'}</div>
+    <div class="pilha-cap">${sel ? `<b>${esc(sel.nome)}</b> · ${brl(sel.v, 0)} · ${pct1(sel.v / total * 100)}%` : ''}</div>
     <div class="pilha" role="img" aria-label="Divisão do dinheiro por ${opts.find(o => o[0] === u.gAgrup)[1].toLowerCase()}">
       ${gs.map(g => `<i data-a="g" data-k="gSel" data-v="${esc(g.k)}" style="--c:${g.cor};flex:${g.v / total} 1 0"></i>`).join('')}</div>
     <div class="comp-lista">${gs.map(g => `<div class="comp${u.gSel === g.k ? ' on' : ''}" data-a="g" data-k="gSel" data-v="${esc(g.k)}" style="--c:${g.cor}">
@@ -2728,7 +2729,7 @@ function caixaLista() {
     ${u.cxBusca ? `<button class="icbtn mini" data-a="cx-busca-limpar" aria-label="Limpar a busca">${ic('x', 'ic-s')}</button>` : ''}</div>${dobrar}</div>`;
   if (!entradas.length) {
     const mes = nomeMes(ym).split(' ')[0];
-    return `${busca}<div class="card alto-lista">${filHtml}</div>${lado}<div class="vazio">${q ? `Nada com isso em ${mes}.` : `Nada ${u.cxFiltro === 'tudo' ? 'lançado' : 'com esse filtro'} em ${mes}.<br><br>
+    return `${busca}<div class="card alto-lista">${filHtml}</div>${lado}<div class="vazio">${q ? nadaAchado('data-a="cx-busca-limpar"', ` em ${mes}`) : `Nada ${u.cxFiltro === 'tudo' ? 'lançado' : 'com esse filtro'} em ${mes}.<br><br>
       <button class="btn" data-a="lanc-novo" data-v="despesa">${ic('plus')}Lançar</button>`}</div></div></div>`;
   }
   let html = `${busca}<div class="card alto-lista">${filHtml}${cxAgruparHtml()}</div>${lado}` + sel.cab;
@@ -2986,14 +2987,14 @@ function periodoFluxo() {
   const [at, fr] = mesesFluxo(), a = compHoje();
   return at ? [addYm(a, -(at - 1)), addYm(a, fr)] : [a, addYm(a, fr - 1)];
 }
-const rotPeriodo = (a, f) => a && f ? `${a} + ${f}` : a ? `${a} atrás` : `${f} à frente`;
+const rotPeriodo = (a, f) => a && f ? `${a} + ${f} meses` : a ? `${a} meses atrás` : `${f} meses à frente`;
 function abrirPeriodo() {
   const [a0, f0] = S.ui.cxPeriodo === 'outro' ? mesesFluxo() : [24, 0];
-  const pre = [[24, 0], [12, 12], [0, 24], [36, 0], [24, 12], [0, 36]];
+  const pre = [[24, 0], [0, 24], [36, 0], [0, 36], [12, 12], [24, 12]];
   abrirFolha(() => ({
     titulo: 'Período do fluxo',
     // 1.145.0 (o dono: "meses para trás e meses para frente no mesmo 'expandir'"): um campo Meses só, com os dois e a ajuda
-    corpo: `<div class="campo"><div class="lbl">Atalhos</div><div class="chips c3" style="margin:0">${pre.map(([a, f]) => `<button class="chip${S.ui.cxPeriodo === 'outro' && a === a0 && f === f0 ? ' on' : ''}" data-a="cx-per-pre" data-v="${a},${f}">${ic('calendar', 'ic-s')}${rotPeriodo(a, f)}</button>`).join('')}</div></div>
+    corpo: `<div class="campo"><div class="lbl">Atalhos</div><div class="chips c2" style="margin:0">${pre.map(([a, f]) => `<button class="chip${S.ui.cxPeriodo === 'outro' && a === a0 && f === f0 ? ' on' : ''}" data-a="cx-per-pre" data-v="${a},${f}">${ic('calendar', 'ic-s')}${rotPeriodo(a, f)}</button>`).join('')}</div></div>
       <div class="campo per-meses" data-junta><div class="lbl">Meses</div><div class="duo">
         <div class="pref"><input id="per-atras" class="inp" inputmode="numeric" maxlength="3" autocomplete="off" value="${a0}" aria-label="Meses para trás"><span>para trás</span></div>
         <div class="pref"><input id="per-frente" class="inp" inputmode="numeric" maxlength="3" autocomplete="off" value="${f0}" aria-label="Meses à frente"><span>à frente</span></div></div>
@@ -3033,7 +3034,7 @@ function serieFluxo() {
 // seg (1.185.0, os Gráficos): os botões do De quem (o .seg, o ícone ao lado do nome), dois por linha no celular
 function periodosFluxo(seg = false) {
   const u = S.ui, outroOn = u.cxPeriodo === 'outro';
-  const per = [['passado', '12 atrás'], ['meio', '6 + 6'], ['futuro', '12 à frente'], ['outro', outroOn ? rotPeriodo(...mesesFluxo()) : 'Outro']];
+  const per = [['passado', 'Último ano'], ['meio', 'Meio a meio'], ['futuro', 'Próximo ano'], ['outro', outroOn ? rotPeriodo(...mesesFluxo()) : 'Outro']];
   const bt = ([k, n]) => `<button class="${seg ? '' : 'chip'}${u.cxPeriodo === k ? (seg ? 'on' : ' on') : ''}" data-a="cx-periodo" data-v="${k}"${k === 'outro' ? ' aria-label="Outro período"' : ''}>${ic(k === 'outro' ? 'sliders' : 'calendar', 'ic-s')}${n}</button>`;
   return [(per.find(p => p[0] === u.cxPeriodo) || per[1])[1], seg ? `<div class="seg g-per">${per.map(bt).join('')}</div>` : `<div class="chips c4">${per.map(bt).join('')}</div>`];
 }
@@ -3254,7 +3255,16 @@ function desenharSaldo() {
    patrimônio, os mesmos do Caixa › Fluxo e do Investimentos), o Resumo com os números (o PADROES.md, «Os números do resumo»)
    e os gráficos do Caixa e do Investimentos, cada um num cartão que fecha; no computador, em linhas de dois (1.174.0). Trocar o filtro
    desenha a tela de uma vez, sem esperar nada do servidor: nada pisca (o PADROES.md, «Trocar o filtro não pisca»). */
-const QUEM_G = [['todos', 'Todos', 'layers'], ['meus', 'Meus', 'user'], ['terc', 'Terceiros', 'users']];
+const QUEM_G = [['todos', 'Todos', 'layers'], ['meus', 'Meus', 'user'], ['terc', 'De terceiros', 'users']];
+// 1.192.0: as escolhas do De quem, iguais nos Investimentos (com quantos há de cada um), nos Gráficos e no Relatório
+function segQuem(atual, acao, conta, opcoes = QUEM_G) {
+  const sel = (opcoes.find(o => o[0] === atual) || opcoes[0])[0];
+  return `<div class="seg rel-quem">${opcoes.map(([k, n, i]) => `<button class="${sel === k ? 'on' : ''}" data-a="${acao}" data-v="${k}" aria-pressed="${sel === k}">${ic(i, 'ic-s')}<span>${n}</span>${conta ? ` <small>${conta[k]}</small>` : ''}</button>`).join('')}</div>`;
+}
+// 1.185.0 (o dono, com o print do Filtros dos Gráficos: "titulos fora de padrão esse periodo do caixa horrivel, espaçamentos
+// errados no fim do card ali, revisar."): cada grupo do Filtros com o nome de um campo (o ícone e o nome, como o Vários de uma
+// vez) e o vão de baixo igual ao dos lados; 1.192.0: também nos Investimentos e no Relatório
+const grupoFil = (icone, nome, corpo) => `<div class="g-fil-g" role="group" aria-label="${nome}"><div class="lbl">${ic(icone, 'ic-s')}${nome}</div>${corpo}</div>`;
 // o banco e a pessoa do Filtros do Investimentos não valem aqui (esta tela não os mostra)
 function semBancoNemPessoa(fn) {
   const { banco, pessoa } = S.ui;
@@ -3627,12 +3637,7 @@ function telaGraficos() {
   CACHE.fluxo = serie;
   const [perNome, chipsPer] = periodosFluxo(true);
   const quem = QUEM_G.find(q => q[0] === u.filtro) || QUEM_G[0];
-  // 1.185.0 (o dono, com o print do Filtros: "titulos fora de padrão esse periodo do caixa horrivel, espaçamentos errados no
-  // fim do card ali, revisar."): cada grupo com o nome de um campo (o ícone e o nome, como o Vários de uma vez), os dois com
-  // os mesmos botões (o ícone ao lado do nome) e o vão de baixo igual ao dos lados
-  const grupo = (icone, nome, corpo) => `<div class="g-fil-g" role="group" aria-label="${nome}"><div class="lbl">${ic(icone, 'ic-s')}${nome}</div>${corpo}</div>`;
-  const fil = (temCaixa() ? grupo('calendar', 'Período do caixa', chipsPer) : '')
-    + (temInv ? grupo('wallet', 'De quem é o patrimônio', `<div class="seg">${QUEM_G.map(([k, n, i]) => `<button class="${quem[0] === k ? 'on' : ''}" data-a="filtro" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div>`) : '');
+  const fil = (temCaixa() ? grupoFil('calendar', 'Período do caixa', chipsPer) : '') + (temInv ? grupoFil('user', 'De quem', segQuem(u.filtro, 'filtro')) : '');
   // 1.161.0 (o dono, com o print dos Gráficos: "abrir e fechar tudo acima dos filtros, que é o padrão dos outros apps"): a
   // linha fina do Abrir tudo antes do cartão do Filtros
   html += '<div class="dobrar-linha g-dobrar"><button type="button" class="dobrar-tudo" data-cabecas="#app .card.g-sec > .rot" data-escopo="#app" hidden></button></div>';
@@ -3886,7 +3891,7 @@ function cxCategoriasTipo(ym, tipo, pre = 'cx-', ate = ym) {
     <div class="stat-duo no-graf"><div><span>${gasto ? 'Gastos' : 'Recebimentos'} ${quando}</span><b>${brl(total, 0)}</b></div>
       ${um ? `<div><span>Média dos 3 meses antes</span><b>${brl(ant.reduce((s, m) => s + [...m.values()].reduce((a, g) => a + g.v, 0), 0) / 3, 0)}</b></div>`
         : `<div><span>Por mês</span><b>${brl(total / meses.length, 0)}</b></div>`}</div>
-    <div class="pilha-cap">${sel ? `<b>${esc(nome(sel))}</b> · ${brl(sel.v, 0)} · ${pct1(sel.v / total * 100)}%` : 'Toque numa parte para ver o valor'}</div>
+    <div class="pilha-cap">${sel ? `<b>${esc(nome(sel))}</b> · ${brl(sel.v, 0)} · ${pct1(sel.v / total * 100)}%` : ''}</div>
     <div class="pilha" role="img" aria-label="Divisão por categoria">${gs.map(g => `<i data-a="cx-sel" data-t="${tipo}" data-v="${esc(g.k)}" style="--c:${cor(g)};flex:${g.v / total} 1 0"></i>`).join('')}</div>
     <div class="comps">${gs.map(g => {
       const media = g.k === '_outras' || !um ? null : ant.reduce((s, m) => s + (m.get(g.k)?.v || 0), 0) / 3;
@@ -4189,7 +4194,7 @@ function cardSalarioHora() {
     // data e hora, enfim o padrão de notificação que já temos"): o Avisar no celular, como o das oportunidades: o Horário,
     // os Dias, Quem recebe e o Testar
     const aviso = S.d.ajustes.hora_aviso === true;
-    corpo += linhaChave('hora_aviso', aviso, 'Avisar no celular', 'Lembra de lançar as horas nos dias e no horário escolhidos, se ainda faltam.');
+    corpo += linhaChave('hora_aviso', aviso, 'Avisar no celular', 'Lembra de lançar as horas nos dias e no horário escolhidos.');
     if (aviso) corpo += subOpcoes(avisoHoras());
   }
   return `<section class="card" id="salario-hora">${maisCab('clock', 'Salário por hora')}
@@ -4298,7 +4303,7 @@ function campoFds(f, r) {
   const mudou = r && v !== (FDS.includes(r.fds) ? r.fds : '');
   return `<div class="campo lf-fds"><div class="lbl">Se cair no fim de semana ou feriado</div><div class="seg mini" style="margin:0">
     ${b('', 'calendar', 'No mesmo dia')}${b('seg', 'chev', 'No dia útil seguinte')}${b('sex', 'back', 'No dia útil anterior')}</div>
-    ${ex || mudou ? `<div class="ajuda">${ex}${ex && mudou ? ' ' : ''}${mudou ? `Vale ao salvar em Todos os ${anual ? 'anos' : 'meses'}.` : ''}</div>` : ''}</div>`;
+    ${ex || mudou ? `<div class="ajuda">${ex}${ex && mudou ? ' ' : ''}${mudou ? `Vale no Salvar todos os ${anual ? 'anos' : 'meses'}.` : ''}</div>` : ''}</div>`;
 }
 function montarFormLanc() {
   const f = LF, rec = f.tipo === 'receita', hj = iso(hoje());
@@ -4328,7 +4333,7 @@ function montarFormLanc() {
   const anualR = r && r.freq === 'anual';
   if (r && r.aporte) c += `<div class="aviso-fixo">${ic('wallet', 'ic-s')}<span>Aporte nos seus investimentos, ${anualR ? `todo ano em ${MESES_LONGOS[+r.inicio.slice(5) - 1]}, dia ${r.dia}` : `todo dia ${r.dia}`}${fdsTxt(r)}. Valor padrão ${brl(r.valor)}; ele soma o aporte por mês da projeção na aba Invest.</span></div>`;
   else if (r && r.vinculo && !rec) c += `<div class="aviso-fixo">${ic('repeat', 'ic-s')}<span>Gasto fixo, descontado de ${esc(recPorId().get(r.vinculo)?.descricao || 'um recebimento')} todo mês. Valor padrão ${brl(r.valor)}.</span></div>`;
-  else if (r) c += `<div class="aviso-fixo">${ic('repeat', 'ic-s')}<span>${rec ? 'Recebimento' : 'Gasto'} fixo, ${anualR ? `todo ano em ${MESES_LONGOS[+r.inicio.slice(5) - 1]}, dia ${r.dia}` : `todo dia ${r.dia}`}${fdsTxt(r)}. ${!rec && r.id === S.luzFixo ? 'O valor vem do consumo de energia.' : rec && horasCfg().ligado && r.id === horasCfg().fixo ? 'O valor vem das horas que você lança.' : `Valor padrão ${brl(r.valor)}.`} ${f.virtual ? (anualR ? 'Este ano ainda não foi confirmado.' : 'Este mês ainda não foi confirmado.') : ''}</span></div>`;
+  else if (r) c += `<div class="aviso-fixo">${ic('repeat', 'ic-s')}<span>${rec ? 'Recebimento' : 'Gasto'} fixo, ${anualR ? `todo ano em ${MESES_LONGOS[+r.inicio.slice(5) - 1]}, dia ${r.dia}` : `todo dia ${r.dia}`}${fdsTxt(r)}. ${!rec && r.id === S.luzFixo ? 'O valor vem do consumo de energia.' : rec && horasCfg().ligado && r.id === horasCfg().fixo ? 'O valor vem das horas que você lança.' : `Valor padrão ${brl(r.valor)}.`} ${f.virtual ? (anualR ? 'Falta confirmar este ano.' : 'Falta confirmar este mês.') : ''}</span></div>`;
   if (f.parcela) c += `<div class="aviso-fixo">${ic('calendar', 'ic-s')}<span>Parcela ${esc(f.parcela)}</span></div>`;
   const comPartes = false;
   const brutoTxt = rec && (f.descontos.length || f.descAberto) ? 'bruto' : '';
@@ -4363,8 +4368,8 @@ function montarFormLanc() {
   if (apo && f.pago && !f.pagoOrig) c += campoInvestimentoAporte(f);
   const recsFixos = rec || apo || f.ajuste ? [] : recebimentosFixos();
   if (recsFixos.length || vinc) {
-    c += `<div class="campo"><label for="lf-vinc">Como é pago</label><select id="lf-vinc" class="inp" data-lfv="1">
-      <option value="">Por conta própria (conta, Pix ou cartão)</option>${recsFixos.map(x => `<option value="${esc(x.id)}"${f.vinculo === x.id ? ' selected' : ''}>Descontado de: ${esc(x.descricao)} (dia ${x.dia})</option>`).join('')}</select>
+    c += `<div class="campo"><label for="lf-vinc">Descontado de</label><select id="lf-vinc" class="inp" data-lfv="1">
+      <option value="">Nenhum recebimento</option>${recsFixos.map(x => `<option value="${esc(x.id)}"${f.vinculo === x.id ? ' selected' : ''}>${esc(x.descricao)} (dia ${x.dia})</option>`).join('')}</select>
       ${vinc ? `<div class="ajuda">Fica pago junto com ${esc(vinc.descricao)}.</div>` : ''}</div>`;
   }
   if (!vinc) {
@@ -4410,8 +4415,8 @@ function montarFormLanc() {
   // 1.131.2 (o dono: "os botões verdes de gravar, devem mostrar Adicionar, se de fato estou adicionando, se não deve mostrar
   // SALVAR"): o novo e o duplicado com o Adicionar; 1.163.0: o Adicionar e lançar outro só no novo (no duplicado, não)
   if (!f.id) pe = `${f.duplicando ? '' : botaoOutro('lf-salvar', 'Adicionar e lançar outro')}<button class="btn pri" data-a="lf-salvar">${ic('plus')}Adicionar</button>`;
-  else if (f.recorrencia) pe = anualR ? `${lix}<button class="btn" data-a="lf-salvar" data-v="este">${ic('calendar')}Só este ano</button><button class="btn pri" data-a="lf-salvar" data-v="todos">${ic('calendar')}Todos os anos</button>`
-    : `${lix}<button class="btn" data-a="lf-salvar" data-v="este">${ic('calendar-days')}Só este mês</button><button class="btn pri" data-a="lf-salvar" data-v="todos">${ic('calendar')}Todos os meses</button>`;
+  else if (f.recorrencia) pe = anualR ? `${lix}<button class="btn" data-a="lf-salvar" data-v="este">${ic('calendar')}Salvar só este ano</button><button class="btn pri" data-a="lf-salvar" data-v="todos">${ic('calendar')}Salvar todos os anos</button>`
+    : `${lix}<button class="btn" data-a="lf-salvar" data-v="este">${ic('calendar-days')}Salvar só este mês</button><button class="btn pri" data-a="lf-salvar" data-v="todos">${ic('calendar')}Salvar todos os meses</button>`;
   else pe = `${lix}<button class="btn" data-a="lf-duplicar">${ic('copy', 'ic-s')}Duplicar</button><button class="btn pri" data-a="lf-salvar">${ic('check')}Salvar</button>`;
   return { titulo, corpo: c, pe };
 }
@@ -4704,12 +4709,12 @@ const DEMO_FOTOS = {};
 const fotoSrc = n => DEMO ? (DEMO_FOTOS[n] || '') : 'fotos/' + encodeURIComponent(n);
 
 function lerArquivo(file) {
-  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Não deu para ler o arquivo.')); r.readAsDataURL(file); });
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Não consegui ler o arquivo.')); r.readAsDataURL(file); });
 }
 async function imagemJPG(file, max = 1600) {
   const url = URL.createObjectURL(file);
   try {
-    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Não deu para abrir a imagem.')); i.src = url; });
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Não consegui abrir a imagem.')); i.src = url; });
     const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
     const cv = document.createElement('canvas');
     cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
@@ -4752,7 +4757,7 @@ function fotosFormHTML() {
   const fotos = F.fotos || [];
   return `<div class="campo dobra-c" data-dobra="inv-fotos"><div class="lbl">Imagens guardadas${fotos.length ? `<span class="fl-val">· ${plural(fotos.length, 'imagem', 'imagens')}</span>` : ''}</div><div class="fotos">
     ${fotos.map(n => `<div class="foto"><img src="${fotoSrc(n)}" alt="Imagem do investimento" width="96" height="96" loading="lazy" decoding="async" data-a="foto-ver" data-v="${esc(n)}">
-      <button class="foto-x" data-a="f-foto-rm" data-v="${esc(n)}" aria-label="Remover imagem">${ic('x', 'ic-s')}</button></div>`).join('')}
+      <button class="foto-x" data-a="f-foto-rm" data-v="${esc(n)}" aria-label="Tirar foto da lista">${ic('x', 'ic-s')}</button></div>`).join('')}
     <button class="foto add" data-a="f-foto-add">${ic('camera')}<span>Guardar</span></button></div>
     <div class="ajuda">Comprovante, print ou extrato.</div></div>`;
 }
@@ -4837,7 +4842,8 @@ function erroMicrofone(err) {
   if (n === 'NoApi') return window.isSecureContext === false
     ? 'O microfone só funciona com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud.'
     : 'Este navegador não deixa usar o microfone aqui.';
-  return `Não consegui abrir o microfone (${(err && err.message) || n || 'erro'}).`;
+  console.error('Microfone:', err);  // 1.192.0: a frase do navegador vem em inglês: fica no registro da tela
+  return 'Não consegui abrir o microfone. Tente de novo.';
 }
 
 const vozPronta = () => iaOn() && !!(S.voz && S.voz.pronta) && (DEMO || !S.ia || S.ia.pronta !== false);
@@ -5444,7 +5450,7 @@ async function abrirCamera(aoUsar) {
     const negado = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
     CAM.status = 'erro';
     CAM.erro = negado ? 'Sem permissão para usar a câmera. Libere a câmera para o app do Home Assistant nas configurações do celular, ou escolha uma foto.'
-      : 'Não deu para abrir a câmera. Dá para escolher uma foto.';
+      : 'Não consegui abrir a câmera. Você pode escolher uma foto.';
     pintarCamera();
   }
 }
@@ -6179,7 +6185,7 @@ function secaoDescontos(f) {
       <span>${esc(o.descricao)}${o.existe ? (o.atualiza ? ' · valor do recibo neste mês' : '') : f.recorrencia || f.repete === 'mensal' || f.repete === 'anual' ? ' · nova despesa fixa ligada' : ' · despesa no mesmo dia'}</span><b>− ${brl(o.valor)}</b></div>`).join('');
   }
   h += `<div class="ajuda">${f.recorrencia || f.repete === 'mensal'
-    ? 'Outros descontos (plano de saúde…): na despesa, em "Como é pago", escolha este recebimento.'
+    ? 'Outros descontos (plano de saúde…): na despesa, em "Descontado de", escolha este recebimento.'
     : 'Para ligar outros descontos, o recebimento precisa ser fixo (Repetir: Todo mês).'}</div>`;
   if (!vazio) h += `<div class="desc-res" id="lf-desc-res">${resumoDescHTML(f)}</div>`;
   return h + '</div></div>';
@@ -6390,7 +6396,7 @@ function cardMemoria() {
     <div class="campo"><label class="lbl" for="mem-texto">${ic('edit', 'ic-s')}O que lembrar</label>
       <textarea id="mem-texto" class="inp" rows="1" maxlength="240" placeholder="Padaria é sempre da categoria Alimentação"></textarea></div>
     <button class="btn nova larga mem-salvar" data-a="mem-add">${ic('plus', 'ic-s')}Adicionar na memória</button>
-    ${lista.length > 1 ? campoBusca('mem', 'Procurar na memória', 'Nenhuma frase com isso.') : ''}
+    ${lista.length > 1 ? campoBusca('mem', 'Procurar na memória') : ''}
     ${!m ? '<p class="painel-lead mem-vazio">Carregando…</p>' : lista.length ? `<div class="mem-lista">${lista.map(x => `<div class="senha-l"><span><b>${esc(x.texto)}</b><small>${esc(quando(x))}</small></span>
       <button class="icbtn" data-a="mem-del" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar">${ic('trash')}</button></div>`).join('')}</div>` : ''}
   </section>`;
@@ -6572,7 +6578,7 @@ function montarRemetente() {
     corpo: `<div class="campo"><div class="lbl">Vale para</div><div class="chips" style="margin:0">
         <button class="chip${f.de === f.end ? ' on' : ''}" data-a="frem-de" data-v="${esc(f.end)}">${ic('mail', 'ic-s')}${quebraEnd(f.end)}</button>
         ${f.dom ? `<button class="chip${f.de === f.dom ? ' on' : ''}" data-a="frem-de" data-v="${esc(f.dom)}">${ic('layers', 'ic-s')}Todo o ${quebraEnd(f.dom)}</button>` : ''}</div></div>
-      <div class="campo"><div class="seg" style="margin:0" role="radiogroup">
+      <div class="campo"><div class="lbl">O que fazer</div><div class="seg" style="margin:0" role="radiogroup" aria-label="O que fazer">
         ${[['', 'Normal'], ['fixo', 'É um fixo'], ['nunca', 'Nunca']].map(([v, t]) => `<button class="${f.acao === v ? 'on' : ''}" data-a="frem-acao" data-v="${v}" role="radio" aria-checked="${f.acao === v}">${ic({ '': 'check', fixo: 'repeat', nunca: 'x' }[v], 'ic-s')}${t}</button>`).join('')}</div>
         <div class="ajuda">${txt}</div></div>
       ${f.acao === 'fixo' ? `<div class="campo"><label for="frem-fixo">Fixo</label><select id="frem-fixo" class="inp" data-frem="fixo">
@@ -6745,9 +6751,9 @@ function cardCotacoes() {
       <span class="ajuda">Grátis, criada no site da ${brapi}.</span></div>
     <button class="btn out pe" data-a="cot-salvar">${ic('check')}Salvar e testar</button>`;
   else {
-    const quando = C.atualizado_em ? 'atualizado em ' + fData(pData(String(C.atualizado_em).slice(0, 10))) : 'ainda não atualizou';
+    const quando = C.atualizado_em ? 'atualizado em ' + fData(pData(String(C.atualizado_em).slice(0, 10))) : 'toque em Atualizar agora';
     const cotaHtml = cotaBrapiHtml(C.cota);
-    corpo = `<div class="status${C.erro ? ' manual' : ''}" id="cot-status">Chave ${esc(C.fim)} · ${C.papeis ? (C.papeis === 1 ? '1 investimento com código' : C.papeis + ' investimentos com código') + ' · ' + quando : 'nenhum investimento com código ainda'}${C.erro ? '<br>' + esc(C.erro) : ''}</div>
+    corpo = `<div class="status${C.erro ? ' manual' : ''}" id="cot-status">Chave ${esc(C.fim)} · ${C.papeis ? (C.papeis === 1 ? '1 investimento com código' : C.papeis + ' investimentos com código') + ' · ' + quando : 'nenhum investimento com código'}${C.erro ? '<br>' + esc(C.erro) : ''}</div>
       ${cotaHtml}
       <div class="inv-acoes pe"><button class="btn out" data-a="cot-atualizar"${C.papeis ? '' : ' disabled'}>${ic('refresh')}Atualizar agora</button>
         <button class="btn perigo" data-a="cot-apagar">${ic('trash')}Tirar a chave</button></div>`;
@@ -7012,7 +7018,7 @@ function abrirBanco(id, nome, sobre) {
     const n = FB.id ? S.d.investimentos.filter(i => i.banco === FB.id).length : 0;
     return {
       titulo: FB.id ? 'Editar banco' : 'Novo banco',
-      corpo: `<div class="campo"><label for="b-nome">Nome</label><input id="b-nome" class="inp${FB.erro ? ' erro' : ''}" data-fb="nome" aria-required="true" value="${esc(FB.nome)}" placeholder="Ex.: Nubank, XP, Sicredi" data-sug="dl-b" autocomplete="off">
+      corpo: `<div class="campo"><label for="b-nome">Nome</label><input id="b-nome" class="inp${FB.erro ? ' erro' : ''}" data-fb="nome" aria-required="true" value="${esc(FB.nome)}" placeholder="Ex.: o nome do seu banco" data-sug="dl-b" autocomplete="off">
           <datalist id="dl-b">${opcoesBancosBr()}</datalist>${FB.erro ? `<div class="msg-erro">${FB.erro}</div>` : ''}<p class="ajuda banco-cod">${esc(textoCodigoBanco(FB))}</p>${FB.id ? '' : sugestoesBanco()}</div>
         <div class="campo dobra-c" data-dobra="banco-cor"><div class="lbl">Cor<span class="fl-val cor-val" style="--c:${FB.cor}" aria-hidden="true"></span></div><div class="cores p">${PALETA.map(c => `<button class="cor${corNaPaleta(FB.cor) === c ? ' on' : ''}" style="--c:${c}" data-a="b-cor" data-v="${c}" aria-label="Cor ${nomeCor(c)}">${corNaPaleta(FB.cor) === c ? ic('check', 'ic-s') : ''}</button>`).join('')}</div></div>
         <div class="campo"><div class="lbl">Quem tem conta neste banco</div>
@@ -7146,7 +7152,7 @@ function salvarBanco(eOutro) {
 // Mais abre um menu: cada função tem a sua linha e a sua tela (Bancos, Caixa, Invest), o Relatório de patrimônio abre
 // direto, depois Configurações, com as abas Integrações, Dados, Aparência e Opções, e Sobre por último.
 // A tela aberta fica em S.ui.maisTela ('' é o menu); a aba de Configurações, em S.ui.maisAba.
-const MAIS_TELAS = { bancos: 'Bancos', caixa: 'Fixos', categorias: 'Categorias', invest: 'Invest', beneficios: 'Benefícios', graficos: 'Gráficos', relatorio: 'Relatório', config: 'Configurações', sobre: 'Sobre' };
+const MAIS_TELAS = { bancos: 'Bancos', caixa: 'Fixos', categorias: 'Categorias', invest: 'Índices e oportunidades', beneficios: 'Benefícios', graficos: 'Gráficos', relatorio: 'Relatório', config: 'Configurações', sobre: 'Sobre' };
 const CONFIG_ABAS = [
   ['integracoes', 'Integrações', 'blocks'], ['dados', 'Dados', 'archive'], ['aparencia', 'Aparência', 'palette'], ['opcoes', 'Opções', 'toggle-right'],
 ];
@@ -7187,11 +7193,11 @@ const temBusca = k => !!dobraTxt(BUSCA[k]);
 // 1.113.1 (o dono: "Deixa o abrir e o fechar ao lado da busca"): lado, o que vai na mesma linha, à direita do campo.
 // 1.119.0 (o PADROES.md, «Toda busca igual»; o dono: "o padrão pode ser sempre procurar, não precisa ser procurar XXXXX"):
 // dentro, só «Procurar»; o ph é o nome para o leitor de tela («Procurar na memória»)
-const campoBusca = (k, ph, vazio, lado = '') => {
+const campoBusca = (k, ph, lado = '') => {
   const campo = `<div class="busca busca-rapida">${ic('search', 'ic-s')}<input type="search" data-ui="busca-${k}" data-busca="${k}" value="${esc(BUSCA[k] || '')}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="${esc(ph)}">
     <button class="icbtn mini" data-a="busca-x" data-v="${k}" aria-label="Limpar a busca"${BUSCA[k] ? '' : ' hidden'}>${ic('x', 'ic-s')}</button></div>`;
   return `${lado ? `<div class="busca-linha">${campo}${lado}</div>` : campo}
-  <p class="painel-lead busca-nada" data-busca-nada="${k}" hidden>${esc(vazio)}</p>`;
+  <div class="vazio busca-nada" data-busca-nada="${k}" hidden>${nadaAchado(`data-a="busca-x" data-v="${k}"`)}</div>`;
 };
 // esconde o que não casa sem desenhar de novo (o teclado não fecha)
 function aplicarBuscas() {
@@ -7267,7 +7273,7 @@ function telaMais() {
     const fns = { integracoes: maisIntegracoes, dados: maisDados, aparencia: maisAparencia, opcoes: maisOpcoes };
     // 1.112.0 (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO"): o botão do
     // dobrartudo.js (o mesmo em todos os apps), à direita, na linha da busca (1.113.1)
-    const busca = campoBusca('config', 'Procurar', 'Nenhuma configuração com isso.',
+    const busca = campoBusca('config', 'Procurar',
       '<button type="button" class="dobrar-tudo" data-cabecas=".card > .mais-head, .card > .rot" data-escopo=".mais-painel" data-todas hidden></button>');
     if (temBusca('config') || S.cfgTodas) return `${cabecalho(MAIS_TELAS[tela], '', status, true)}${busca}<div class="mais-painel config-tudo g-pares">${CONFIG_ABAS.map(([k]) => fns[k]()).join('')}</div>`;
     const painel = fns[aba]();
@@ -7276,7 +7282,7 @@ function telaMais() {
   }
   // 1.127.0 (o dono: "na aba invest: opção de procurar e de abrir tudo/fechar tudo, aba caixa a mesma coisa, aba bancos a
   // mesma coisa"; nos Benefícios também): o campo no alto, com o Abrir tudo à direita; procura nas linhas dos cartões
-  if (BUSCA_MAIS[tela]) corpo = campoBusca('mais-' + tela, BUSCA_MAIS[tela], 'Nada com isso.',
+  if (BUSCA_MAIS[tela]) corpo = campoBusca('mais-' + tela, BUSCA_MAIS[tela],
     '<button type="button" class="dobrar-tudo" data-cabecas=".card > .mais-head" data-escopo=".mais-painel" hidden></button>') + corpo;
   return `${cabecalho(MAIS_TELAS[tela], '', status, true)}${corpo}`;
 }
@@ -7306,7 +7312,8 @@ function menuMais() {
     // 1.157.0 (o dono, com o print de Fixos e categorias: "aqui vai virar só fixos"; "CATEGORIAS DEVE estar em aba exclusiva")
     ['caixa', 'repeat', 'Fixos', 'Os gastos e recebimentos de todo mês.'],
     ['categorias', 'layers', 'Categorias', 'O nome e a cor de cada categoria.'],
-    ['invest', 'trend', 'Invest', 'Índices de mercado, oportunidades e dicas de economia.'],
+    // 1.192.0: o nome do que há na tela (Invest é a aba dos seus investimentos)
+    ['invest', 'trend', MAIS_TELAS.invest, 'O CDI e a Selic, onde investir e como economizar.'],
     ['beneficios', 'gift', 'Benefícios', 'Salas VIP, créditos e vantagens dos seus planos e cartões.'],
     ['graficos', 'chart-column', 'Gráficos', 'Fluxo de caixa, gastos e patrimônio.'],
     ['relatorio', 'file', 'Relatório', 'Patrimônio, benefícios e oportunidades, em PDF.'],
@@ -7389,7 +7396,7 @@ function maisInvest() {
   const st = I.erro ? ['erro', `${esc(I.erro)}. Usando os últimos valores.`]
     : I.fonte === 'manual' ? ['manual', `Valores digitados à mão${quando ? ' em ' + fData(quando) : ''}.`]
       : I.fonte === 'bcb' && quando ? ['', `Atualizado pelo Banco Central em ${fData(quando)} às ${quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`]
-        : ['manual', 'Valores de partida (outubro de 2026).'];
+        : ['manual', 'Valores de outubro de 2026. Toque em Atualizar agora.'];
   return `<section class="card" id="indices">${maisCab('trend', 'Índices de mercado')}
     ${maisLead('Toque num valor para mudar à mão.')}
     ${[['cdi', 'CDI', 'Taxa DI, ao ano'], ['selic', 'Selic', 'Meta do Copom, ao ano'], ['ipca', 'IPCA', 'Inflação dos últimos 12 meses'], ['tr', 'TR', 'Taxa referencial, ao mês (poupança)']].map(([k, n, s]) =>
@@ -7487,7 +7494,7 @@ function carregarOport(forcar) {
 const ST_BUSCA = { sem_ofertas: 'Nenhuma oferta achada.', nao_confere: 'As taxas achadas não bateram com as páginas.',
   sem_busca: 'A IA Para pesquisar na internet não busca na web: escolha outra em Configurações › Integrações.', erro_ia: 'A IA não respondeu.', sem_ia: 'Sem IA no Home Assistant.' };
 const ST_PAGINA = { ok: '', sem_ofertas: 'nenhuma oferta', nao_confere: 'as taxas não bateram', sem_acesso: 'a página não abriu',
-  erro_ia: 'a IA não respondeu', sem_ia: 'sem IA no Home Assistant', ia_desligada: 'IA desligada', pendente: 'ainda não lida' };
+  erro_ia: 'a IA não respondeu', sem_ia: 'sem IA no Home Assistant', ia_desligada: 'IA desligada', pendente: 'falta ler' };
 // as ofertas vêm dos bancos cadastrados: a página pronta do banco, achada pelo nome, ou a Página de ofertas dele
 // (igual ao oportunidades.py: PAGINAS_BANCOS, pagina_pronta e paginas_dos_bancos)
 const PAGINAS_BANCOS = [
@@ -7591,8 +7598,8 @@ function cardOportunidades() {
 function opcoesOport() {
   const a = S.d.ajustes, on = oportOn(), aviso = on && a.op_aviso === true;
   let h = `<section class="card" id="op-oport">${maisCab('target', 'Oportunidades')}
-    ${maisLead(`Avisa quando um investimento chega ao alvo ou, sem alvo, rende mais que os seus${iaOn() ? ', e as assinaturas em promoção' : ''}. Os alvos ficam em <button class="link-in" data-a="tab" data-v="mais" data-ancora="oportunidades">Mais › Invest</button>.`)}
-    ${linhaChave('oportunidades', on, 'Buscar as oportunidades', `As taxas do Tesouro Direto${iaOn() ? ', as ofertas dos seus bancos e as assinaturas em promoção' : ''}, com o app aberto em Mais › Invest e no horário do aviso.`)}
+    ${maisLead(`Avisa quando um investimento chega ao alvo ou, sem alvo, rende mais que os seus${iaOn() ? ', e as assinaturas em promoção' : ''}. Os alvos ficam em <button class="link-in" data-a="tab" data-v="mais" data-ancora="oportunidades">Mais › Índices e oportunidades</button>.`)}
+    ${linhaChave('oportunidades', on, 'Buscar as oportunidades', `As taxas do Tesouro Direto${iaOn() ? ', as ofertas dos seus bancos e as assinaturas em promoção' : ''}, com o app aberto em Mais › Índices e oportunidades e no horário do aviso.`)}
     ${on ? linhaChave('op_aviso', aviso, 'Avisar no celular', aviso && (a.op_dias || 1) > 1 ? `As oportunidades que passam, a cada ${a.op_dias} dias, no horário.` : 'As oportunidades que passam, no horário.') : ''}`;
   if (aviso) {
     const quem = quemRecebe('op_para', false), P = S.avisoPessoas, eu = P && P.pessoas ? P.pessoas.find(p => p.eu) : null;
@@ -7816,6 +7823,7 @@ function linhaMilhas(b) {
 // 1.138.0 (o dono: "as sub opções informações devem ficar com aumento de recuo igual os outros padrões"): as linhas de cada
 // grupo no quadro recuado (o «Itens dentro de um campo» do PADROES.md)
 const caixaBen = linhas => `<div class="sub-op ben-sub"><div class="sub-box ben-box">${linhas}</div></div>`;
+const semBeneficio = fora => `<p class="vazio">Nenhum benefício${fora.length ? ' valendo' : ''}. Toque em Adicionar.</p>`;
 function maisBeneficios() {
   pedirLoteBen();
   // os vencidos e os de um fixo que acabou ou de uma conta que saiu: no fim, recolhidos (as milhas ficam sempre em cima)
@@ -7824,7 +7832,7 @@ function maisBeneficios() {
   const geral = b => !ehDeCartao(b);
   const M = S.d.beneficios.filter(ehMilhas), L = S.d.beneficios.filter(b => !ehMilhas(b) && !encerrado(b) && geral(b)), fora = S.d.beneficios.filter(b => encerrado(b) && geral(b));
   let h = `<section class="card" id="beneficios">${maisCab('gift', 'Benefícios Gerais', '', L.length || M.length ? dobrarRot('#beneficios > .ben-grupo > .ben-grupo-cab', '#beneficios') : '')}${maisLead('O que você ganha por pagar um plano ou ter uma conta: créditos, vantagens e milhas. Toque no ✓ para descontar.')}`;
-  if (!L.length && !M.length) h += `<p class="vazio">${fora.length ? 'Nenhum benefício valendo.' : 'Nenhum benefício.'}</p>`;
+  if (!L.length && !M.length) h += semBeneficio(fora);
   // 1.143.1 (o dono: "opção de abrir e fechar tudo aqui"): os grupos de dentro do cartão, com o Abrir tudo no título (1.157.0)
   // 1.74.3: cada grupo (as milhas, cada conta ou fixo) fecha num toque no cabeçalho; fechado, quantos ao lado
   if (M.length) h += `<div class="ben-grupo dobra-c" data-dobra="ben-g:milhas"><div class="ben-grupo-cab">${ic('plane', 'ic-s')}<b>Milhas</b><span class="fl-val">${M.length}</span></div>${caixaBen(M.map(linhaMilhas).join(''))}</div>`;
@@ -7865,7 +7873,7 @@ function cardCartoesBen(encerrado) {
     return `<div class="ben-grupo dobra-c" data-dobra="ben-g:${esc(o)}"><div class="ben-grupo-cab">${ic('card', 'ic-s')}<b>${esc(origemBeneficio({ origem: o }).nome)}</b><span class="fl-val">${l.length}</span></div>${caixaBen(l.map(linhaBeneficio).join('') + id)}</div>`;
   }).join('');
   return `<section class="card" id="ben-cartoes">${maisCab('card', 'Benefícios de Cartões', '', comBen.length ? dobrarRot('#ben-cartoes > .ben-grupo > .ben-grupo-cab', '#ben-cartoes') : '')}${maisLead('O que cada cartão de crédito dá: salas VIP, seguros, milhas e créditos. Toque no ✓ para descontar.')}
-    ${grupos || `<p class="vazio">${fora.length ? 'Nenhum benefício valendo.' : 'Nenhum benefício.'}</p>`}${blocoLote('cartoes')}${recolhido('ben-cartoes-encerrados', 'Encerrados', fora.length, porOrigemBen(fora))}</section>`;
+    ${grupos || semBeneficio(fora)}${blocoLote('cartoes')}${recolhido('ben-cartoes-encerrados', 'Encerrados', fora.length, porOrigemBen(fora))}</section>`;
 }
 // as origens de cada grupo do Procurar de todos, como o origens_lote do servidor: cartoes, as contas com cartão; gerais, as
 // contas sem cartão e os fixos de gasto
@@ -7975,7 +7983,7 @@ const promosOn = () => iaOn() && oportOn();  // 1.64.2: a frequência e o aviso 
 // 1.70.0: os motivos escritos pelo que acontece (o site que recusa o app; o preço que só aparece no navegador); a busca da IA
 // tenta antes de cair aqui
 const ST_PROMO = { sem_acesso: 'o site não deixa o app abrir a página', sem_precos: 'o preço em reais só aparece no navegador', erro_ia: 'a IA não respondeu',
-  nao_confere: 'os preços não bateram com a página', sem_ia: 'sem IA no Home Assistant', ia_desligada: 'IA desligada', pendente: 'ainda não conferida',
+  nao_confere: 'os preços não bateram com a página', sem_ia: 'sem IA no Home Assistant', ia_desligada: 'IA desligada', pendente: 'falta conferir',
   busca_vazia: 'nem a busca da IA achou o preço por mês', sem_busca: 'a IA não busca na web' };
 let promosPedido = null, promosTimer = null;
 function carregarPromos(forcar) {
@@ -8042,7 +8050,7 @@ function cardMetas() {
   const ordem = x => x.p.ja ? 2 : x.p.sem ? 1 : 0;
   L.sort((a, b) => ordem(a) - ordem(b) || b.p.pct - a.p.pct || a.p.falta - b.p.falta);
   const promos = promosOn() ? blocoPromos() : '';
-  const metas = L.length ? L.map(x => linhaMeta(x.m)).join('') : '<p class="vazio">Nenhuma oportunidade.</p>';
+  const metas = L.length ? L.map(x => linhaMeta(x.m)).join('') : '<p class="vazio">Nenhuma oportunidade. Toque em Adicionar.</p>';
   // 1.174.0 (o dono, com o print do Para ganhar mais: "botão precisa sair daqui e ser o padrão lá de cima e dai lá no de cima
   // poder escolher se quer cadastrar beneficio ou oportunidade"): sem o Nova oportunidade; o Adicionar do alto escolhe
   // 1.176.0 (o dono: "faltou essa opção do varios de uma vez dentro do para ganhar mais"): o Vários de uma vez, como nos
@@ -8309,7 +8317,7 @@ function abrirVerBeneficios(origem) {
     const l = S.d.beneficios.filter(b => b.origem === origem);
     return {
       titulo: `Benefícios de ${esc(origemBeneficio({ origem }).nome)}`, icone: 'gift', lista: true,
-      corpo: l.length ? `<div class="ben-lista ben-ver">${l.map(b => ehMilhas(b) ? linhaMilhas(b) : linhaBeneficio(b)).join('')}</div>` : '<p class="nota" style="margin:0">Nenhum benefício.</p>',
+      corpo: l.length ? `<div class="ben-lista ben-ver">${l.map(b => ehMilhas(b) ? linhaMilhas(b) : linhaBeneficio(b)).join('')}</div>` : '<p class="nota" style="margin:0">Nenhum benefício. Toque em Identificar.</p>',
       pe: `<button class="btn" data-a="ben-identificar" data-v="${esc(origem)}">${ic('ia', 'ic-s')}Identificar</button>`,  // 1.145.0: sem o Voltar no pé
     };
   }, null, true);
@@ -9019,7 +9027,7 @@ function maisDados() {
         ${exp('lancamentos', 'receipt', 'Lançamentos (CSV)', 'Um lançamento por linha, para Excel ou Google Planilhas.', 'Baixar CSV')}
         ${exp('csv', 'trend', 'Investimentos (CSV)', 'Um investimento por linha.', 'Baixar CSV')}
         ${exp('json', 'braces', 'Dados completos (JSON)', 'Todos os campos.', 'Baixar JSON')}
-        ${exp('zip', 'archive', 'Tudo (ZIP)', 'Dados, planilhas e imagens. É o que o Importar traz de volta.', 'Baixar ZIP')}
+        ${exp('zip', 'archive', 'Tudo (ZIP)', 'Dados, planilhas e imagens. É o que o Importar traz de volta. As chaves das Integrações não vão junto.', 'Baixar ZIP')}
       </ul></section>
     <section class="card" id="backup">${maisCab('archive', 'Backup na pasta share')}
       ${maisLead('Cópia completa em <code>share/gerencia</code>. Os backups do Home Assistant também incluem o GerencIA.')}
@@ -9247,12 +9255,13 @@ if (window.__selectSheet) window.__selectSheet.icon = sel => {
 };
 // 1.72.0: o título de cada campo de uma janela (e de Mais) com o ícone pequeno antes, pelas palavras dele, quando o
 // campo ainda não traz o seu (o padrão da família: todo título de linha com ícone)
-const ICONE_CAMPO = [[/^cor\b/i, 'palette'], [/^descontos/i, 'percent'], [/como pagou|onde entrou|de onde sai|^no caixa/i, 'wallet'], [/^situação/i, 'check'], [/fim de semana/i, 'calendar'],
+const ICONE_CAMPO = [[/^cor\b/i, 'palette'], [/^descont/i, 'percent'], [/como pagou|onde entrou|de onde sai|^no caixa/i, 'wallet'], [/^situação/i, 'check'],
+  [/^liquidez/i, 'clock'], [/^vale para/i, 'mail'], [/^valor em/i, 'calendar'], [/^o que fazer/i, 'list-checks'], [/fim de semana/i, 'calendar'],
   [/^atalhos/i, 'zap'], [/ganha/i, 'gift'], [/investi/i, 'trend'], [/de onde v/i, 'bank'], [/a partir de|vale até/i, 'calendar'],
   [/^renova/i, 'repeat'], [/^imagens/i, 'image'], [/^como\b(?!\s+(é|pagou))/i, 'blocks'], [/^fotos/i, 'image'], [/^o que é/i, 'info'], [/senha/i, 'lock'], [/milhas/i, 'plane'], [/taxa|%|índice/i, 'percent'], [/página|endereço|link|^site/i, 'external-link'],
   [/cole|mensagem/i, 'clipboard-paste'], [/valor|quanto|r\$|rendimento|cobrança|saldo|limite|preço|moeda/i, 'wallet'],
   [/meses|anos|data|vence|venc|fecha|dia\b|quando|período/i, 'calendar'], [/hora/i, 'clock'], [/banco|conta\b/i, 'bank'],
-  [/cartão|cartões|como é pago|fatura/i, 'card'], [/fixo|repet|parcela|assinatura/i, 'repeat'], [/de quem|pessoa|titular|quem/i, 'user'],
+  [/cartão|cartões|fatura/i, 'card'], [/fixo|repet|parcela|assinatura/i, 'repeat'], [/de quem|pessoa|titular|quem/i, 'user'],
   [/tipo|categoria|grupo/i, 'blocks'], [/caminho/i, 'smartphone'], [/e-mail|remetente/i, 'mail'], [/nível/i, 'gift']];
 const iconeCampo = t => (ICONE_CAMPO.find(([re]) => re.test(String(t || ''))) || [0, 'edit'])[1];
 function iconesCampos(raiz) {
@@ -9707,8 +9716,8 @@ function montarFormInv() {
   const especie = f.tipo === 'dinheiro' || f.tipo === 'bens', oculto = especie ? ' hidden' : '';
   // 1.146.0 (o dono: "Nome bota acima de quem é"): o nome primeiro, como nas outras janelas
   let c = `${aplicar}${!f.id && !f.duplicando && !f.daIA ? tilesIA('invest') : ''}
-    <div class="campo"><label for="f-nome">Nome</label><textarea id="f-nome" rows="1" class="inp grow" data-f="nome" placeholder="${f.tipo === 'bens' ? 'Ex.: Carro da mãe' : especie ? 'Ex.: Dinheiro em casa' : 'Ex.: CDB Inter 2028'}" autocomplete="off">${esc(f.nome)}</textarea></div>
-    <div class="campo"><div class="lbl">De quem é este dinheiro?</div>
+    <div class="campo"><label for="f-nome">Nome</label><textarea id="f-nome" rows="1" class="inp grow" data-f="nome" placeholder="${f.tipo === 'bens' ? 'Ex.: Carro da mãe' : especie ? 'Ex.: Dinheiro em casa' : 'Ex.: CDB 2028'}" autocomplete="off">${esc(f.nome)}</textarea></div>
+    <div class="campo"><div class="lbl">De quem</div>
     <div class="seg dono-seg">
       <button class="${f.titular !== 'terceiros' ? 'on' : ''}" data-a="f-set" data-k="titular" data-v="meu">${ic('user', 'ic-s')}Meu</button>
       <button class="${f.titular === 'terceiros' ? 'on terc' : ''}" data-a="f-set" data-k="titular" data-v="terceiros">${ic('users', 'ic-s')}De terceiros</button></div>`;
@@ -9868,6 +9877,16 @@ function abrirBackups() {
 }
 
 /* --------- versões */
+// 1.192.0: o Começar do zero conta tudo o que sai (antes, só os investimentos e os bancos: quem usa só o Caixa lia «0 e 0»)
+const lancsContados = d => d.lancamentos.filter(l => !l.pulado).length;
+function oQueSai(d) {
+  const l = [[lancsContados(d), 'lançamento', 'lançamentos'], [d.recorrencias.length, 'fixo', 'fixos'], [d.investimentos.length, 'investimento', 'investimentos'],
+    [d.bancos.length, 'banco', 'bancos'], [d.beneficios.length, 'benefício', 'benefícios'], [d.metas.length, 'oportunidade', 'oportunidades']].filter(x => x[0]).map(x => plural(...x));
+  if (d.horas.length) l.push('as horas lançadas');
+  return l.length ? `${l.length === 1 && /^1 /.test(l[0]) ? 'Sai' : 'Saem'} ${juntarE(l)}.` : 'Não há nada cadastrado.';
+}
+// e cada versão diz o que tem dentro: os lançamentos primeiro
+const oQueTem = v => [v.lancamentos && plural(v.lancamentos, 'lançamento', 'lançamentos'), v.investimentos && plural(v.investimentos, 'investimento', 'investimentos'), v.investimentos && brl(v.total, 0)].filter(Boolean);
 function abrirVersoes() {
   let lista = null, erro = null;
   abrirFolha(() => ({
@@ -9878,7 +9897,7 @@ function abrirVersoes() {
           const q = v.quando ? new Date(v.quando) : null;
           const motivo = { 'antes-de-importar': 'antes de importar', 'antes-de-restaurar': 'antes de restaurar', 'antes-de-apagar': 'antes de começar do zero' }[v.motivo] || 'automática';
           return `<div class="versao-row"><div><b>${q ? fData(q) + ' às ' + q.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : esc(v.nome)}</b>
-            <span>${plural(v.investimentos, 'investimento', 'investimentos')} · ${brl(v.total, 0)} · ${motivo}</span></div>
+            <span>${junta([...(oQueTem(v).length ? oQueTem(v) : ['vazia']), motivo])}</span></div>
             <button class="btn peq" data-a="restaurar" data-v="${esc(v.nome)}">${ic('archive-restore', 'ic-s')}Restaurar</button></div>`;
         }).join(''),
   }));
@@ -10115,7 +10134,7 @@ function vazioDe(titulo) {
   const t = String(titulo || '').trim();
   if (/^categoria/i.test(t)) return 'Sem categoria';
   if (/^quem\b/i.test(t)) return 'Ninguém';
-  return /^(notas?|observaç|lista|cor\b|fotos?|imagens?|descriç|data|hora|frequência|conta|pessoa|forma|parcela|situaç|moeda)/i.test(t) ? 'Nenhuma' : 'Nenhum';
+  return /^(notas?|observaç|lista|cor\b|fotos?|imagens?|descriç|data|hora|frequência|conta|pessoa|forma|parcela|situaç|moeda|trazer)/i.test(t) ? 'Nenhuma' : 'Nenhum';
 }
 function camposDeEscolha(raiz) {
   for (const c of raiz.querySelectorAll('.folha .campo:not(.dobra-c)')) {
@@ -10614,7 +10633,7 @@ document.addEventListener('click', ev => {
         acao: () => persistir(d => { d.bancos = []; d.investimentos = []; d.lancamentos = []; d.recorrencias = []; d.beneficios = []; d.categorias = clone(CATEGORIAS_PADRAO); d.exemplo = false; d._hist = []; }, 'Exemplo apagado') });
       break;
     case 'apagar-tudo':
-      confirmar({ titulo: 'Apagar tudo?', texto: `Saem ${plural(S.d.investimentos.length, 'investimento', 'investimentos')} e ${plural(S.d.bancos.length, 'banco', 'bancos')}. Uma cópia fica em Versões anteriores.`, botao: 'Apagar tudo', perigo: true,
+      confirmar({ titulo: 'Apagar tudo?', texto: `${oQueSai(S.d)} Uma cópia fica em Versões anteriores.`, botao: 'Apagar tudo', perigo: true,
         acao: () => persistir(d => { d.bancos = []; d.investimentos = []; d.lancamentos = []; d.recorrencias = []; d.beneficios = []; d.metas = []; d.horas = []; d.exemplo = false; d._hist = []; d._zerar = true; }, 'Tudo apagado').then(ok => { if (ok) { S.emails = undefined; carregarEmails(); } }) });  // _zerar (1.82.1): o servidor guarda a cópia de antes na hora
       break;
     case 'tema': store.set('tema', v); aplicarTema(); render(); break;  // só neste aparelho
@@ -10838,12 +10857,20 @@ document.addEventListener('click', ev => {
     case 'bc-adic-rm': { const c = FB.contas[+el.dataset.i]; c.adicionais.splice(+el.dataset.j, 1); pintarFolha(); break; }
     case 'bc-adic-mesmo': { const a = FB.contas[+el.dataset.i].adicionais[+el.dataset.j]; a.mesmo_limite = !a.mesmo_limite; pintarFolha(); break; }
     case 'b-excluir': {
-      const alvo = FB.id, n = S.d.investimentos.filter(i => i.banco === alvo).length;
-      confirmar({ titulo: 'Apagar banco?', texto: n ? `${plural(n, 'investimento fica', 'investimentos ficam')} sem banco. Dá para escolher outro depois.` : 'O banco sai da lista.', botao: 'Apagar', perigo: true,
+      // 1.192.0: a janela conta tudo o que fica sem banco, e a compra do cartão fica no vencimento da fatura dela (sem o cartão,
+      // valeria o dia da compra: a fatura aberta virava contas atrasadas e a paga mudava de mês no Caixa)
+      const alvo = FB.id, ks = new Set((S.d.bancos.find(b => b.id === alvo)?.contas || []).map(c => c.id)), doBanco = l => !l.pulado && ks.has(l.conta);
+      const ls = S.d.lancamentos.filter(doBanco), compras = new Map(ls.filter(l => l.cartao).map(l => [l.id, dataCaixa(l)]));
+      const ns = [S.d.investimentos.filter(i => i.banco === alvo).length, ls.length, S.d.recorrencias.filter(doBanco).length];
+      const o = [['investimento', 'investimentos'], ['lançamento', 'lançamentos'], ['fixo', 'fixos']].map((x, k) => ns[k] && plural(ns[k], ...x)).filter(Boolean);
+      confirmar({ titulo: 'Apagar banco?', texto: o.length ? `${juntarE(o)} ${ns.reduce((a, b) => a + b, 0) === 1 ? 'fica' : 'ficam'} sem banco. Dá para escolher outro depois.${ls.some(l => l.cartao && !l.pago) ? ' As compras da fatura aberta viram contas a pagar no vencimento dela.' : ''}` : 'O banco sai da lista.', botao: 'Apagar', perigo: true,
         acao: () => persistir(d => {
-          const ks = new Set((d.bancos.find(b => b.id === alvo)?.contas || []).map(c => c.id));
           d.bancos = d.bancos.filter(b => b.id !== alvo);
           d.investimentos.forEach(i => { if (i.banco === alvo) i.banco = ''; });
+          for (const l of d.lancamentos) {
+            const v = ks.has(l.conta) && compras.get(l.id);
+            if (v && v !== l.data) { l.obs = [l.obs, `Compra de ${fData(pData(l.data))}`].filter(Boolean).join(' · '); l.data = v; }
+          }
           for (const l of [...d.lancamentos, ...d.recorrencias]) if (ks.has(l.conta)) { l.conta = ''; l.cartao = false; }
         }, 'Banco apagado', true) });
       break;

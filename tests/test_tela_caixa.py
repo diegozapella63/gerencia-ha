@@ -378,7 +378,7 @@ class TestFimDeSemana1152(Caixa):
         self.assertEqual(self.marcados('[data-a="lf-set"][data-k="fds"]'), ["No mesmo dia"])
         self.assertEqual(self.pg.locator('.folha .lf-fds .lbl').inner_text(), "Se cair no fim de semana ou feriado")
         self.fds("sex")
-        self.assertIn("Em janeiro de 2027, o dia 10 cai num domingo: fica para sexta, 8. Vale ao salvar em Todos os meses.", self.folha_texto())
+        self.assertIn("Em janeiro de 2027, o dia 10 cai num domingo: fica para sexta, 8. Vale no Salvar todos os meses.", self.folha_texto())
         self.salvar("todos")
         self.assertEqual(self.dados()["recorrencias"][0]["fds"], "sex")
         self.assertEqual(self.lanc("m-abr")["data"], "2027-04-09", "o de abril, já lançado e a pagar, vai junto para a sexta")
@@ -696,9 +696,9 @@ class TestFixos(Caixa):
         self.abrir_fixo()
         self.assertEqual(self.folha(), "Despesa")
         t = self.folha_texto()
-        self.assertIn("Gasto fixo, todo dia 10. Valor padrão R$ 150,00. Este mês ainda não foi confirmado.", t)
+        self.assertIn("Gasto fixo, todo dia 10. Valor padrão R$ 150,00. Falta confirmar este mês.", t)
         self.assertEqual(self.texto('.folha label[for="lf-valor"]'), "Valor deste mês")
-        self.assertEqual(self.textos('.folha-pe .btn'), ["", "Só este mês", "Todos os meses"], "1.135.0: a lixeira na frente, só o ícone")
+        self.assertEqual(self.textos('.folha-pe .btn'), ["", "Salvar só este mês", "Salvar todos os meses"], "1.135.0: a lixeira na frente, só o ícone")
 
     def test_pagar_fixo_com_outro_valor_nao_muda_o_padrao(self):
         self.caixa(recorrencias=[LUZ])
@@ -1015,7 +1015,7 @@ class TestSalario(Caixa):
         self.caixa(recorrencias=[SAL_FIXO])
         self.nova()
         self.assertEqual(self.pg.locator('#lf-vinc option').all_text_contents(),
-                         ["Por conta própria (conta, Pix ou cartão)", "Descontado de: Salário (dia 5)"])
+                         ["Nenhum recebimento", "Salário (dia 5)"])
         self.pg.select_option('#lf-vinc', 'r-sal')
         self.esperar()
         self.assertEqual(self.texto('.folha .vinc-st'), "Baixa com Salário")
@@ -1438,14 +1438,14 @@ class TestCategorias(Caixa):
 
     def test_tocar_numa_categoria_mostra_o_valor(self):
         self.caixa(ui={"cxModo": "categorias"}, lancamentos=CATS)
-        self.assertEqual(self.texto('.pilha-cap'), "Toque numa parte para ver o valor")
+        self.assertEqual(self.texto('.pilha-cap'), "")
         self.clicar('.comp[data-v="c-mercado"]')
         self.assertEqual(self.texto('.pilha-cap'), "Mercado · R$ 300 · 18,8%")
         self.assertEqual(self.conta('.comp.on[data-v="c-mercado"]'), 1)
         # 1.156.0: cada cartão com a sua parte tocada; tocar num recebimento solta a do gasto
         self.clicar('#cx-por-recebimento .comp[data-v="c-salario"]')
         self.assertEqual(self.texto('#cx-por-recebimento .pilha-cap'), "Salário · R$ 5.000 · 90,9%")
-        self.assertEqual(self.texto('#cx-por-categoria .pilha-cap'), "Toque numa parte para ver o valor")
+        self.assertEqual(self.texto('#cx-por-categoria .pilha-cap'), "")
         self.clicar('#cx-por-recebimento .comp[data-v="c-salario"]')
         self.assertEqual(self.conta('.comp.on'), 0, "o segundo toque solta")
 
@@ -1463,15 +1463,15 @@ class TestFluxo(Caixa):
     def test_1_156_periodo_dentro_do_filtros(self):
         # o dono, com o print dos períodos do Fluxo: "isso deve estar dentro de 'filtros' no mesmo padrão dos outros lugares"
         self.fluxo([desp("f1", "Feira", 100, "2026-11-01", True)])
-        self.assertEqual(self.textos('#app .card.alto-lista.per-card .filtros-corpo .chips.c4 .chip'), ["12 atrás", "6 + 6", "12 à frente", "Outro"],
+        self.assertEqual(self.textos('#app .card.alto-lista.per-card .filtros-corpo .chips.c4 .chip'), ["Último ano", "Meio a meio", "Próximo ano", "Outro"],
                          "os períodos dentro do Filtros, no cartão do alto")
         self.assertEqual(self.texto('#filtros-fluxo'), "Filtros")
         self.clicar('[data-a="cx-periodo"][data-v="futuro"]')
         self.clicar('#filtros-fluxo')
         self.assertEqual(self.conta('#app .per-card .chips'), 0, "fechado, sem os botões")
-        self.assertEqual(self.texto('#filtros-fluxo .agrupar-val'), "· 12 à frente", "fechado, o período escolhido ao lado")
+        self.assertEqual(self.texto('#filtros-fluxo .agrupar-val'), "· Próximo ano", "fechado, o período escolhido ao lado")
         self.clicar('#filtros-fluxo')
-        self.assertEqual(self.textos('[data-a="cx-periodo"].on'), ["12 à frente"])
+        self.assertEqual(self.textos('[data-a="cx-periodo"].on'), ["Próximo ano"])
 
     def outro(self, atras, frente):
         self.clicar('[data-a="cx-periodo"][data-v="outro"]')
@@ -1481,7 +1481,7 @@ class TestFluxo(Caixa):
 
     def test_periodos_prontos(self):
         self.fluxo([rec("l1", "Salário", 5000, "2026-11-01", True)])
-        casos = (("meio", "6 + 6", "jun/26", "mai/27 *"), ("passado", "12 atrás", "dez/25", "nov/26"), ("futuro", "12 à frente", "nov/26", "out/27 *"))
+        casos = (("meio", "Meio a meio", "jun/26", "mai/27 *"), ("passado", "Último ano", "dez/25", "nov/26"), ("futuro", "Próximo ano", "nov/26", "out/27 *"))
         for k, rotulo, primeiro, ultimo in casos:
             with self.subTest(periodo=rotulo):
                 self.clicar(f'[data-a="cx-periodo"][data-v="{k}"]')
@@ -1494,10 +1494,10 @@ class TestFluxo(Caixa):
         self.fluxo([rec("l1", "Salário", 5000, "2026-11-01", True)])
         self.clicar('[data-a="cx-periodo"][data-v="outro"]')
         self.assertEqual(self.folha(), "Período do fluxo")
-        self.assertEqual(self.textos('.folha [data-a="cx-per-pre"]'), ["24 atrás", "12 + 12", "24 à frente", "36 atrás", "24 + 12", "36 à frente"])
+        self.assertEqual(self.textos('.folha [data-a="cx-per-pre"]'), ["24 meses atrás", "24 meses à frente", "36 meses atrás", "36 meses à frente", "12 + 12 meses", "24 + 12 meses"])
         self.clicar('.folha [data-a="cx-per-pre"][data-v="24,0"]')
         self.assertIsNone(self.folha())
-        self.assertEqual(self.textos('[data-a="cx-periodo"].on'), ["24 atrás"], "o botão mostra o período escolhido")
+        self.assertEqual(self.textos('[data-a="cx-periodo"].on'), ["24 meses atrás"], "o botão mostra o período escolhido")
         m = self.meses_da_tabela()
         self.assertEqual((len(m), m[0], m[-1]), (24, "dez/24", "nov/26"), "para trás conta o mês atual")
 
@@ -1505,7 +1505,7 @@ class TestFluxo(Caixa):
         self.fluxo([rec("l1", "Salário", 5000, "2026-11-01", True)])
         self.outro("12", "12")
         self.assertIsNone(self.folha())
-        self.assertEqual(self.textos('[data-a="cx-periodo"].on'), ["12 + 12"])
+        self.assertEqual(self.textos('[data-a="cx-periodo"].on'), ["12 + 12 meses"])
         m = self.meses_da_tabela()
         self.assertEqual((len(m), m[0], m[-1]), (24, "dez/25", "nov/27 *"))
 
@@ -1522,7 +1522,7 @@ class TestFluxo(Caixa):
                 self.assertEqual(self.aviso(), msg)
                 self.assertEqual(self.folha(), "Período do fluxo", "a janela continua aberta para corrigir")
         self.clicar('.folha-cab [data-a="fechar"]')
-        self.assertEqual(self.textos('[data-a="cx-periodo"].on'), ["6 + 6"], "o período continua o de antes")
+        self.assertEqual(self.textos('[data-a="cx-periodo"].on'), ["Meio a meio"], "o período continua o de antes")
         self.assertEqual(len(self.meses_da_tabela()), 12)
 
     def test_tabela_do_fluxo_bate_com_o_mes(self):
@@ -2090,8 +2090,8 @@ class TestCaixaAbasEBusca(Caixa):
         self.assertEqual(sorted(self.ids()), ["l-merc", "l1"], "pela categoria")
         self.preencher('#cx-q', 'zzz')
         self.assertEqual(self.ids(), [])
-        self.assertIn("Nada com isso em novembro", self.tela())
-        self.clicar('[data-a="cx-busca-limpar"]')
+        self.assertIn("Nada com esse nome em novembro. Tente outra palavra.", self.tela())
+        self.clicar('.cx-busca [data-a="cx-busca-limpar"]')
         self.assertEqual(len(self.ids()), 5, "o X limpa")
         # agrupado, o Fechar tudo dos grupos fica ao lado do Procurar, fora da linha do Selecionar
         self.clicar('[data-a="cx-agrupar"][data-v="categoria"]')

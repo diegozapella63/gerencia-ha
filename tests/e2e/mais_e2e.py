@@ -9,12 +9,12 @@ SP=sys.argv[1]; erros=[]
 B='http://localhost:8099/'
 def st(): return json.loads(urllib.request.urlopen(B+'api/state').read())
 def get(p): return json.loads(urllib.request.urlopen(B+p).read())
-LINHAS = ['Bancos', 'Fixos', 'Categorias', 'Invest', 'Benefícios', 'Gráficos', 'Relatório', 'Configurações', 'Sobre']  # 1.159.0: os Gráficos
+LINHAS = ['Bancos', 'Fixos', 'Categorias', 'Índices e oportunidades', 'Benefícios', 'Gráficos', 'Relatório', 'Configurações', 'Sobre']  # 1.159.0: os Gráficos
 TELAS = {  # tela: (título, as seções)
     'bancos': ('Bancos', ['Bancos']),  # 1.71: o cartão com o cabeçalho
     'caixa': ('Fixos', ['Recebimentos', 'Gastos', 'Uma vez por ano']),  # 1.157.0: só os fixos, um cartão para cada
     'categorias': ('Categorias', ['Gastos', 'Recebimentos']),  # 1.157.0: a tela delas
-    'invest': ('Invest', ['Índices de mercado', 'Oportunidades', 'Dicas de economia']),  # 1.140.0: as Dicas no Invest
+    'invest': ('Índices e oportunidades', ['Índices de mercado', 'Oportunidades', 'Dicas de economia']),  # 1.140.0: as Dicas aqui; 1.192.0: o nome
     'beneficios': ('Benefícios', ['Benefícios Gerais', 'Benefícios de Cartões', 'Assinaturas em promoção', 'Para ganhar mais']),  # 1.161.0: Gerais e de Cartões; 1.158.0: o Identificar  # 1.54: as oportunidades embaixo; 1.70: os benefícios com o cabeçalho; 1.127: cada grupo um cartão
 }
 ABAS = {

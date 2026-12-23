@@ -1751,8 +1751,8 @@ def dados_relatorio_ob(d, mostrar="tudo", agora=None, insumos=None):
             notas.append("Dicas de economia: pagar o plano anual; a sobra já desconta o que o dinheiro renderia guardado.")
         if not ins.get("ia"):
             notas.append("Com a IA desligada, ficam de fora as ofertas dos bancos, as assinaturas em promoção e as dicas de economia.")
-    vazio = {"tudo": "Nenhum benefício nem oportunidade ainda.", "beneficios": "Nenhum benefício ainda.",
-             "oportunidades": "Nenhuma oportunidade agora."}[mostrar]
+    vazio = {"tudo": "Nenhum benefício nem oportunidade. Cadastre em Mais › Benefícios.", "beneficios": "Nenhum benefício. Cadastre em Mais › Benefícios.",
+             "oportunidades": "Nenhuma oportunidade. Cadastre em Mais › Benefícios."}[mostrar]
     return {"mostrar": mostrar, "gerado": agora.strftime("%d/%m/%Y às %H:%M"), "secoes": secoes, "resumo": resumo,
             "notas": notas, "contagem": " · ".join(conta), "cor": calc.cor_app(d["ajustes"]), "vazio": vazio}
 
@@ -3035,7 +3035,7 @@ def extrair_json(raw):
                     return json.loads(t[ini:fim])
                 except ValueError:
                     continue
-    raise ValueError("Não deu para entender a resposta da IA. Tente de novo.")
+    raise ValueError("Não consegui entender a resposta da IA. Tente de novo.")
 
 
 def _data_ou_vazio(v):
@@ -4017,7 +4017,7 @@ def _fonte_ia(corpo, rotulo, vazio=False):
                 texto = assinaturas.html_texto(bruto.decode(r.headers.get_content_charset() or "utf-8", "replace"))
         except Exception as e:  # noqa: BLE001
             log(f"{rotulo}: não abriu", url, e)
-            raise ValueError("Não deu para abrir a página. Tente um print dela.") from None
+            raise ValueError("Não consegui abrir a página. Tente um print dela.") from None
         if len(re.findall(r"[A-Za-zÀ-ÿ]", texto)) < 40:
             raise ValueError("A página não mostrou o texto para o app (pode depender do navegador). Tente um print dela.")
     if not arquivos and not texto and not vazio:
@@ -6894,6 +6894,7 @@ def listar_versoes():
             continue
         quando = datetime.strptime(m.group(1) + m.group(2), "%Y%m%d%H%M%S").isoformat() if m else None
         saida.append({"nome": nome, "quando": quando, "motivo": (m.group(3) if m else "") or "auto",
+                      "lancamentos": sum(1 for x in d["lancamentos"] if not x.get("pulado")),  # 1.192.0
                       "investimentos": t["quantidade"], "total": t["total"]})
     return saida
 

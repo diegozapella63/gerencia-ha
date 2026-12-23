@@ -141,10 +141,10 @@ class TestProcurarDoAgora(TelaMais):
         self.assertEqual(self.textos("#ini-achados-inv .inv-nome"), ["Tesouro Verde", "Poupança da Carla"], "o maior primeiro")
         # nada com isso
         self.digitar("#ini-q", "zzz")
-        self.assertEqual(self.texto("#app .ini-nada"), "Nada com isso.")
-        # o X limpa e devolve o Agora; o Esc também
-        self.assertEqual(self.conta('#app [data-a="ini-busca-limpar"]'), 1)
-        self.clicar('#app [data-a="ini-busca-limpar"]')
+        self.assertIn("Nada com esse nome. Tente outra palavra.", self.texto("#app .ini-nada"))
+        # o X limpa e devolve o Agora; o Esc também (1.192.0: e o Limpar de baixo)
+        self.assertEqual(self.conta('#app [data-a="ini-busca-limpar"]'), 2)
+        self.clicar('#app .ini-busca [data-a="ini-busca-limpar"]')
         self.assertEqual(self.js("[document.querySelector('#ini-q').value, document.activeElement.id]"), ["", "ini-q"])
         self.assertEqual(self.conta('#app [data-a="ini-busca-limpar"]'), 0, "o X só com algo escrito")
         self.assertEqual(self.conta("#ini-resumo"), 1)

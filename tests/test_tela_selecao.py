@@ -85,11 +85,11 @@ class Selecao(Tela):
         self.assertEqual(self.js("T.S.ui.maisTela"), "", "o Voltar seguinte é o do app: o menu do Mais")
 
     def test_dentro_de_uma_janela_do_app(self):
-        """Uma caixa numa janela do app (Como é pago, na Nova despesa): o Voltar fecha só a caixa, e o seguinte, a janela."""
+        """Uma caixa numa janela do app (Descontado de, na Nova despesa): o Voltar fecha só a caixa, e o seguinte, a janela."""
         sal = dict(id="r-sal", tipo="receita", descricao="Salário", valor=5000, dia=5, inicio="2026-01")
         self.abrir(base(recorrencias=[sal]), ui={"tab": "caixa"})
         self.clicar('#nav [data-a="novo"]')
-        self.assertEqual(self.conta("#lf-vinc"), 1, "Como é pago, com o salário")
+        self.assertEqual(self.conta("#lf-vinc"), 1, "Descontado de, com o salário")
         titulo = self.folha()
         self.tocar("#lf-vinc")
         self.assertTrue(self.aberta())
@@ -98,7 +98,7 @@ class Selecao(Tela):
         self.assertEqual(self.conta(".ss-wrap"), 0)
         self.assertEqual(self.folha(), titulo, "a janela do app continua aberta")
         self.tocar("#lf-vinc")
-        self.clicar(".ss-opt >> text=Descontado de: Salário")
+        self.clicar(".ss-opt >> text=Salário (dia 5)")
         self.pg.wait_for_timeout(400)
         self.esperar()
         self.assertEqual(self.pg.locator("#lf-vinc").input_value(), "r-sal", "a escolha entra na caixa da janela")

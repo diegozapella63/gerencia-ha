@@ -65,10 +65,10 @@ with sync_playwright() as p:
     # Mais
     ir_mais(pg, 'invest', espera=800)
     el=pg.locator('#dicas'); el.scroll_into_view_if_needed(); pg.wait_for_timeout(300)
-    tem(el.inner_text(), 'Mostrar dispensadas (1)', 'Mais › Invest: mostrar a dispensada')
-    tem(el.inner_text(), 'Última verificação: hoje às', 'Mais › Invest: a data da última verificação')
+    tem(el.inner_text(), 'Mostrar dispensadas (1)', 'Mais › Índices e oportunidades: mostrar a dispensada')
+    tem(el.inner_text(), 'Última verificação: hoje às', 'Mais › Índices e oportunidades: a data da última verificação')
     el.screenshot(path=f'{SP}/shots/e4-mais-dicas.png')
-    ir_mais(pg, 'caixa', espera=800)  # 1.140.0: as Dicas no Invest, os Fixos no Caixa
+    ir_mais(pg, 'caixa', espera=800)  # 1.140.0: as Dicas em Índices e oportunidades, os Fixos no Caixa
     tem(pg.inner_text('#fixos-ano'), f'Todo ano, 9 de {MESES[prim.month - 1]}', 'Fixos: o Home Assistant Cloud anual')
     pg.locator('#fixos-ano').screenshot(path=f'{SP}/shots/e5-fixos.png')
     # form com Todo ano
@@ -84,6 +84,6 @@ with sync_playwright() as p:
     # fluxo
     pg.click('[data-a="cx-modo"][data-v="fluxo"]'); pg.wait_for_timeout(500)
     pg.click('[data-a="cx-periodo"][data-v="futuro"]'); pg.wait_for_timeout(500)
-    igual((pg.inner_text('.chips.c4 .chip.on'), pg.locator('#ch-fluxo .pt-net').count()), ('12 à frente', 12), 'Fluxo: 12 meses à frente')
+    igual((pg.inner_text('.chips.c4 .chip.on'), pg.locator('#ch-fluxo .pt-net').count()), ('Próximo ano', 12), 'Fluxo: 12 meses à frente')
     pg.screenshot(path=f'{SP}/shots/e7-fluxo-futuro.png', full_page=True)
     print('ERROS', erros); b.close()

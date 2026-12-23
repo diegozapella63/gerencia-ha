@@ -213,6 +213,11 @@ class TestHTTP(unittest.TestCase):
         self.estado(categorias=[{"id": "c1", "nome": "Versão 1", "tipo": "despesa"}])
         vs = self.s.get("/api/versoes")[2]
         self.assertTrue(vs, "a primeira gravação guarda uma versão")
+        # 1.192.0: cada versão diz quantos lançamentos tem (os que valem: o fixo pulado num mês não conta)
+        self.estado(lancamentos=[{"id": "l1", "tipo": "despesa", "descricao": "Mercado", "valor": 45.9, "data": "2026-11-04"},
+                                 {"id": "l2", "tipo": "despesa", "descricao": "Aluguel", "valor": 900, "data": "2026-11-05", "pulado": True}])
+        self.estado(lancamentos=[], zerar=True)
+        self.assertEqual([v["lancamentos"] for v in self.s.get("/api/versoes")[2] if v["motivo"] == "antes-de-apagar"], [1])
         st, _, d = self.s.post("/api/versoes/restaurar", {"nome": vs[0]["nome"]})
         self.assertEqual(st, 200)
         self.assertGreater(d["rev"], 0)

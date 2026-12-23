@@ -80,7 +80,7 @@ class TestGraficos(_Graficos):
         self.assertEqual(self.numeros()[3][:2], ["De terceiros", "R$ 2.300"])
         self.assertEqual(self.js("T.S.ui.banco"), "b-azul", "o banco do Investimentos fica como estava")
         self.clicar('#filtros-graficos')  # fechado, o escolhido ao lado
-        self.assertEqual(self.texto("#app .g-filtros .agrupar-val"), "· 6 + 6 · Terceiros")
+        self.assertEqual(self.texto("#app .g-filtros .agrupar-val"), "· Meio a meio · De terceiros")
         self.clicar('#filtros-graficos')
         self.clicar('#app .g-filtros [data-a="filtro"][data-v="todos"]')
 
@@ -363,7 +363,7 @@ class TestFiltrosNoPadrao(_Graficos):
     def test_os_nomes_e_os_botoes_no_padrao(self):
         self.graficos()
         f = self.filtros()
-        self.assertEqual(f["titulos"], ["Período do caixa", "De quem é o patrimônio"], "o nome como se fala, sem as maiúsculas")
+        self.assertEqual(f["titulos"], ["Período do caixa", "De quem"], "o nome como se fala, sem as maiúsculas")
         self.assertEqual(f["icones"], [1, 1], "cada um com o seu ícone")
         self.assertEqual(f["mesmoEstilo"], [True, True], "a letra, a cor e o vão do nome de um campo (o Vários de uma vez)")
         self.assertEqual(f["aoLado"], [True] * 7, "o ícone ao lado do nome, nos dois grupos")
@@ -373,9 +373,9 @@ class TestFiltrosNoPadrao(_Graficos):
         self.assertEqual((f["dentro"], f["semIcone"], f["largura"]), (True, 0, True), "nada sai do cartão nem da tela; nenhum perde o ícone")
         per = self.js("[...document.querySelectorAll('#app .g-filtros [data-a=\"cx-periodo\"]')].map(b => (r => [Math.round(r.left), Math.round(r.top)])(b.getBoundingClientRect()))")
         self.assertEqual((len({x for x, _ in per}), len({y for _, y in per})), (2, 2), "no celular, dois por linha")
-        self.assertEqual(self.textos('#app .g-filtros [data-a="cx-periodo"]'), ["12 atrás", "6 + 6", "12 à frente", "Outro"])
+        self.assertEqual(self.textos('#app .g-filtros [data-a="cx-periodo"]'), ["Último ano", "Meio a meio", "Próximo ano", "Outro"])
         self.clicar('#app .g-filtros [data-a="cx-periodo"][data-v="futuro"]')
-        self.assertEqual(self.textos('#app .g-filtros [data-a="cx-periodo"].on'), ["12 à frente"], "o escolhido marcado, como no De quem")
+        self.assertEqual(self.textos('#app .g-filtros [data-a="cx-periodo"].on'), ["Próximo ano"], "o escolhido marcado, como no De quem")
         self.clicar('#app .g-filtros [data-a="cx-periodo"][data-v="meio"]')
         self.medidas()
         self.foto("gerencia-graficos-filtros-390.png")

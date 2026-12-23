@@ -227,7 +227,7 @@ class TestJanelaDoCorreria(unittest.TestCase):
         self.assertEqual(self.pg.evaluate("() => [...new Set(origens)]"), [self.s.url], "os avisos só para a mesma origem")
 
     def test_sub_janela_e_caixa_de_selecao_sem_historico(self):
-        # um recebimento fixo faz aparecer a caixa «Como é pago» na Nova despesa
+        # um recebimento fixo faz aparecer a caixa «Descontado de» na Nova despesa
         self.gravar(recorrencias=[{"id": "r-sal", "tipo": "receita", "descricao": "Salário da Ana", "valor": 5000, "dia": 5, "inicio": "2026-01", "fim": None}])
         h0 = self.historico()
         self.abrir("?novo=despesa&janela=1")

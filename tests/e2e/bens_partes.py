@@ -1,5 +1,5 @@
 """Bem de terceiros separado por categoria: as partes (Imóveis, Veículos, Móveis) somam o total, cada uma com a taxa da
-sua categoria (a do bem é a média ponderada); a tabela de Mais › Invest muda a taxa das partes (negativa valoriza),
+sua categoria (a do bem é a média ponderada); a tabela de Configurações › Opções muda a taxa das partes (negativa valoriza),
 a Evolução de terceiros mostra a valorização e, ao reabrir, as partes voltam."""
 import sys, json, urllib.request
 from playwright.sync_api import sync_playwright

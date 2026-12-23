@@ -57,20 +57,26 @@ class TestInvestSecoes(_TelaInvest):
         caixa = lambda sel: self.js(f"[...document.querySelectorAll('{sel}')].map(e => (r => [Math.round(r.top), Math.round(r.bottom), Math.round(r.left), Math.round(r.right)])(e.getBoundingClientRect()))")  # noqa: E731
         seg, = caixa('#app .filtros-corpo .seg')
         chips = caixa('#app .filtros-corpo .fil-chips > .chip')
-        self.assertEqual(max(c[3] for c in chips), seg[3], "o último banco vai até o fim da linha, como o Todos, Meus, Terceiros")
+        self.assertEqual(max(c[3] for c in chips), seg[3], "o último banco vai até o fim da linha, como o Todos, Meus, De terceiros")
         self.assertEqual(len({c[3] - c[2] for c in chips}), 1, "os bancos do mesmo tamanho")
         sw = caixa('#app .filtros-sw > .linha-sw')
         self.assertEqual(len(sw), 2)
         self.assertEqual(sw[0][0], sw[1][0], "as duas chaves lado a lado")
         self.assertEqual(sw[1][3], seg[3])
-        bloco = caixa('#app .filtros-corpo .seg, #app .filtros-corpo .fil-chips, #app .filtros-corpo .filtros-sw')
-        self.assertEqual({b[0] - a[1] for a, b in zip(bloco, bloco[1:])}, {8}, "o mesmo vão de 8 px entre tudo")
+        # 1.192.0: De quem e Banco são grupos com nome, como nos Gráficos: 8 px do nome aos botões e 16 px entre os grupos
+        grupos = caixa('#filtros-invest + .filtros-corpo > *')
+        self.assertEqual({b[0] - a[1] for a, b in zip(grupos, grupos[1:])}, {16}, "o mesmo vão de 16 px entre os grupos")
+        self.assertEqual(self.vaos_do_nome(), [8, 8], "do nome aos botões")
         # no celular, as chaves uma embaixo da outra e o mesmo vão
         self.pg.set_viewport_size({"width": 390, "height": 800})
         sw = caixa('#app .filtros-sw > .linha-sw')
         self.assertLess(sw[0][1], sw[1][0], "no celular, uma embaixo da outra")
-        bloco = caixa('#app .filtros-corpo .seg, #app .filtros-corpo .fil-chips, #app .filtros-corpo .filtros-sw')
-        self.assertEqual({b[0] - a[1] for a, b in zip(bloco, bloco[1:])}, {8}, "no celular também")
+        grupos = caixa('#filtros-invest + .filtros-corpo > *')
+        self.assertEqual({b[0] - a[1] for a, b in zip(grupos, grupos[1:])}, {16}, "no celular também")
+        self.assertEqual(self.vaos_do_nome(), [8, 8], "no celular também")
+
+    def vaos_do_nome(self):
+        return self.js("[...document.querySelectorAll('#filtros-invest + .filtros-corpo > .g-fil-g')].map(g => Math.round(g.children[1].getBoundingClientRect().top - g.children[0].getBoundingClientRect().bottom))")
 
     def test_filtros_cabem_no_celular(self):
         self.invest(bens=BENS)
@@ -143,7 +149,7 @@ class TestRelatorioFiltros(_TelaInvest):
 
     def test_filtros_num_cartao_e_o_pdf_embaixo_no_celular(self):
         self.relatorio()
-        self.assertEqual(self.conta('#app .rel-tools > .card.alto-lista > .agrupar.filtros .filtros-corpo > .seg.rel-quem'), 1)
+        self.assertEqual(self.conta('#app .rel-tools > .card.alto-lista > .agrupar.filtros .filtros-corpo > .g-fil-g > .seg.rel-quem'), 1)
         self.assertEqual(self.textos('#app .rel-quem button'), ["Todos", "Meus", "De terceiros"])
         self.assertEqual(self.conta('#app .rel-quem button svg'), 3, "cada escolha com o ícone")
         card = self.js("(() => { const r = document.querySelector('#app .rel-tools > .card').getBoundingClientRect(); return [r.left, r.right, r.bottom]; })()")

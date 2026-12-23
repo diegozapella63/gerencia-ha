@@ -189,7 +189,7 @@ class TestCarteira(_TelaInvest):
     def test_filtros_todos_meus_e_terceiros(self):
         self.invest()
         self.sem_grupos()
-        self.assertEqual(self.tc('#app [data-a="filtro"]'), ["Todos 6", "Meus 4", "Terceiros 2"])
+        self.assertEqual(self.tc('#app [data-a="filtro"]'), ["Todos 6", "Meus 4", "De terceiros 2"])
         self.assertEqual(self.nomes(), ["CDB Azul 2028", "LCI Verde", "Tesouro Selic", "Poupança do Beto", "Caixinha da Carla", "Dinheiro em casa"],
                          "do maior para o menor valor")
         self.assertEqual(self.resumo(), (f"6 investimentos · rende ≈ {brl(sum(RENDE.values()), 0)}/mês", "R$ 19.600"))
@@ -199,7 +199,7 @@ class TestCarteira(_TelaInvest):
         self.clicar('#app [data-a="filtro"][data-v="terc"]')
         self.assertEqual(self.nomes(), ["Poupança do Beto", "Caixinha da Carla"])
         self.assertEqual(self.resumo()[1], "R$ 2.300")
-        self.assertEqual(self.tc('#app [data-a="filtro"].on'), ["Terceiros 2"])
+        self.assertEqual(self.tc('#app [data-a="filtro"].on'), ["De terceiros 2"])
         # 1.115.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos
         # apps"): o Filtros num cartão, com a borda dos cartões
         self.assertEqual(self.pg.locator("#app > .card.alto-lista > .agrupar.filtros").count(), 1)  # (1.148.0: o Horizonte, outro, dentro da Evolução)
@@ -293,7 +293,7 @@ class TestCarteiraAgrupar1157(_TelaInvest):
 
     def test_por_banco_quem_e_nenhum(self):
         self.invest(ui={"sec": "carteira"})
-        self.assertEqual(self.tc('#app .card.alto-lista [data-a="inv-agrupar"]'), ["Banco", "Quem é", "Vencimento", "Nenhum"])
+        self.assertEqual(self.tc('#app .card.alto-lista [data-a="inv-agrupar"]'), ["Banco", "De quem", "Vencimento", "Nenhum"])
         self.assertEqual(self.tc('#app [data-a="inv-agrupar"].on'), ["Banco"], "de início, por banco")
         self.assertEqual(self.grupos(), [("Banco Azul", "3 investimentos"), ("Banco Verde", "2 investimentos"), ("Sem banco", "1 investimento")])
         self.assertEqual(self.do_grupo("Banco Azul", ".cx-grupo-v"), ["R$ 12.800"], "a soma do grupo")
@@ -386,7 +386,7 @@ class TestBusca(_TelaInvest):
         self.preencher("#q", "azul")
         self.assertEqual(self.nomes(), ["CDB Azul 2028", "Tesouro Selic"], "a Caixinha da Carla é do Banco Azul, mas de terceiros")
         self.preencher("#q", "carla")
-        self.assertEqual(self.texto("#app .vazio"), "Nenhum investimento com esse filtro.")
+        self.assertIn("Nada com esse nome. Tente outra palavra.", self.texto("#app .vazio"))
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -621,17 +621,17 @@ class TestDivisao(_TelaInvest):
 
     def test_tocar_numa_parte_mostra_o_valor(self):
         self.invest(ui={"sec": "divisao"})
-        self.assertEqual(self.texto("#app .pilha-cap"), "Toque numa parte para ver o valor")
+        self.assertEqual(self.texto("#app .pilha-cap"), "")
         self.clicar('#app .comp[data-v="b-verde"]')
         self.assertEqual(self.texto("#app .pilha-cap"), "Banco Verde · R$ 6.500 · 33,2%")
         self.assertEqual(self.conta('#app .comp.on[data-v="b-verde"]'), 1)
         self.clicar('#app .pilha i[data-v="b-azul"]')
         self.assertEqual(self.texto("#app .pilha-cap"), "Banco Azul · R$ 12.800 · 65,3%", "na barra também")
         self.clicar('#app .pilha i[data-v="b-azul"]')
-        self.assertEqual(self.texto("#app .pilha-cap"), "Toque numa parte para ver o valor", "tocar de novo desmarca")
+        self.assertEqual(self.texto("#app .pilha-cap"), "", "tocar de novo desmarca")
         self.clicar('#app .comp[data-v="b-verde"]')
         self.clicar('#app [data-k="gAgrup"][data-v="tipo"]')
-        self.assertEqual(self.texto("#app .pilha-cap"), "Toque numa parte para ver o valor", "trocar o agrupamento desmarca")
+        self.assertEqual(self.texto("#app .pilha-cap"), "", "trocar o agrupamento desmarca")
 
     def test_maior_banco_do_inicio_abre_a_divisao(self):
         self.abrir(base(bancos=BANCOS, investimentos=INVS), ui={"tab": "inicio", "gAgrup": "tipo", "filtro": "meus"})
@@ -1349,7 +1349,7 @@ class TestEditar(_TelaInvest):
         self.invest()
         self.editar("cdb")
         ordem = self.js("""[...document.querySelectorAll('.folha-corpo > .campo')].map(c => (c.querySelector(':scope > .lbl, :scope > label') || {}).textContent || '').map(t => t.trim().split('·')[0].trim())""")
-        self.assertEqual(ordem[:2], ["Nome", "De quem é este dinheiro?"])
+        self.assertEqual(ordem[:2], ["Nome", "De quem"])
 
     def test_duplicar(self):
         self.invest()
