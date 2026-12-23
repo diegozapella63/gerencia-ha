@@ -80,6 +80,21 @@ class TestBuscaVazia(_Telas):
 
 
 @unittest.skipUnless(sync_playwright, "precisa do playwright")
+class TestTituloDaTela(_Telas):
+    def test_toda_tela_do_mais_tem_o_icone_do_titulo(self):
+        """O título de cada tela do Mais com o ícone da linha dela no menu (a que mudou de nome também)."""
+        self.abrir(base(bancos=BANCOS, investimentos=INVS, recorrencias=[FIXO]))
+        self.ir("mais")
+        linhas = self.js("[...document.querySelectorAll('#app .menu-row')].map(b => [b.dataset.v, b.querySelector('b').textContent.trim(), b.querySelector('svg').innerHTML])")
+        self.assertIn("Índices e oportunidades", [x[1] for x in linhas])
+        for tela, nome, icone in linhas:
+            with self.subTest(nome):
+                self.js("(Object.assign(T.S.ui, { tab: 'mais', maisTela: a }), T.render(), true)", tela)
+                self.esperar()
+                self.assertEqual(self.js("(h => [h.textContent.trim(), (h.querySelector('.mais-ic svg') || {}).innerHTML])(document.querySelector('#app .cab h1'))"), [nome, icone])
+
+
+@unittest.skipUnless(sync_playwright, "precisa do playwright")
 class TestDeQuem(_Telas):
     """A mesma escolha com o mesmo nome (De quem: Todos, Meus, De terceiros) e o mesmo desenho nos Investimentos, nos Gráficos e no
     Relatório; no Filtros, cada grupo com o ícone e o nome."""

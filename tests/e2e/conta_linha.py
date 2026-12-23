@@ -26,13 +26,13 @@ with sync_playwright() as p:
     igual(len(lc), 1, 'as categorias com a mesma largura em todas as linhas')
     igual(lk, lc, 'a conta com a mesma largura da categoria, lado a lado')
     contas = [pg.locator('[data-iai="contasel"]').nth(i).evaluate('e => e.options[e.selectedIndex].text') for i in range(n)]
-    igual(contas[:2], ['Banco Lua · Ana · crédito', 'Banco Lua · Ana · crédito'], 'a conta do banco que a IA viu (Banco Lua), no crédito')
-    igual(contas, ['Banco Lua · Ana · crédito', 'Banco Lua · Ana · crédito', 'Banco Lua · Ana · crédito', 'Banco Lua · Ana'], 'contas sugeridas (recebimento sem débito ou crédito)')
+    igual(contas[:2], ['Crédito · Banco Lua · Ana', 'Crédito · Banco Lua · Ana'], 'a conta do banco que a IA viu (Banco Lua), no crédito')
+    igual(contas, ['Crédito · Banco Lua · Ana', 'Crédito · Banco Lua · Ana', 'Crédito · Banco Lua · Ana', 'Banco Lua · Ana'], 'contas sugeridas (recebimento sem débito ou crédito)')
     esperadas = ['Sem conta']
     for bc in st0['bancos']:
         for c in bc['contas']:
             nome = f"{bc['nome']} · {c['pessoa']}"
-            esperadas += [nome + ' · débito', nome + ' · crédito'] if c.get('cartao') else [nome]
+            esperadas += ['Débito · ' + nome, 'Crédito · ' + nome] if c.get('cartao') else [nome]
     igual(pg.locator('[data-iai="contasel"]').first.evaluate('e => [...e.options].map(o => o.text)'), esperadas, 'opções: cada conta, com débito e crédito quando tem cartão')
     # a 1ª linha (iFood, no cartão) muda para uma conta sem cartão
     opts = pg.locator('[data-iai="contasel"]').first.evaluate('e => [...e.options].map(o => o.value)')

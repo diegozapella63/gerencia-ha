@@ -1601,5 +1601,45 @@ class TestCardsDaIAEmMais(TelaIA):
         self.assertNotIn("Em 7 dias", self.texto("#uso-ia"))
 
 
+class TestConferirOsCampos(TelaIA):
+    """1.192.0: em Conferir lançamentos, a categoria e a conta de cada linha com 50 px (tinham 33), uma embaixo da outra no celular, e a conta
+    com o tipo primeiro, que era o que o campo cortava."""
+
+    def campos(self):
+        return self.js("[...document.querySelectorAll('#folhas .ia-item-x select')].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); })")
+
+    def test_o_tipo_primeiro_e_os_campos_inteiros(self):
+        self.abrir(base(bancos=BANCOS))
+        self.ler([dict(FEIRA, cartao=True, banco="Banco Azul"), dict(PIX, situacao="pendente")])
+        nomes = self.js("[...document.querySelector('#folhas [data-iai=\"contasel\"]').options].map(o => o.textContent)")
+        self.assertEqual(nomes[:3], ["Sem conta", "Débito · Banco Azul · Ana", "Crédito · Banco Azul · Ana"])
+        self.assertIn("Banco Verde · Ana", nomes, "sem cartão, só o nome")
+        cat, conta, *_ = self.campos()
+        self.assertEqual((cat[3], conta[3], cat[2]), (50, 50, conta[2]))
+        self.assertGreaterEqual(conta[1], cat[1] + 50 + 8, "no celular, a conta embaixo da categoria")
+        self.assertEqual(self.js("""[...document.querySelectorAll('#folhas [data-iai="contasel"]')].map(s => { const c = document.createElement('canvas').getContext('2d'), e = getComputedStyle(s); c.font = e.fontWeight + ' ' + e.fontSize + ' ' + e.fontFamily;
+            return c.measureText(s.selectedOptions[0].textContent).width < s.clientWidth - 40; })"""), [True, True], "o nome da conta cabe no campo")
+        self.pg.set_viewport_size({"width": 900, "height": 900})
+        self.addCleanup(lambda: self.pg.set_viewport_size({"width": self.LARGURA, "height": self.ALTURA}))
+        cat, conta, *_ = self.campos()
+        self.assertEqual((cat[1], cat[2], cat[3]), (conta[1], conta[2], conta[3]), "na tela larga, lado a lado")
+        self.assertGreater(conta[0], cat[0] + cat[2])
+
+    def test_a_pagar_na_linha_da_data(self):
+        self.abrir(base(bancos=BANCOS))
+        self.ler([dict(FEIRA, situacao="pendente")])
+        self.assertEqual(self.texto("#folhas .ia-item-t > span"), "01/11 · a pagar", "o «·» não fica sozinho no fim da linha")
+        self.assertEqual(self.js("(e => e.getClientRects().length)(document.querySelector('#folhas .ia-item-t > span > .ia-pend'))"), 1)
+
+    def test_o_credito_escolhido_vai_para_a_fatura(self):
+        self.abrir(base(bancos=BANCOS))
+        self.ler([FEIRA])
+        self.pg.locator('#folhas [data-iai="contasel"]').first.select_option(label="Crédito · Banco Azul · Ana")
+        self.esperar()
+        self.salvar_ia()
+        self.assertEqual([(x["conta"], x["cartao"]) for x in self.dados()["lancamentos"]], [("k-ana", True)])
+
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -134,9 +134,9 @@ class TestAltoECampos(_TelaInvest):
     def test_rotulo_do_campo_com_o_icone_na_mesma_linha(self):
         self.abrir(base(bancos=BANCOS, investimentos=INVS))
         self.js("""(() => { const d = document.createElement('div'); d.className = 'campo'; d.id = 'campo-teste';
-          d.innerHTML = '<b><svg class="ic-s" width="18" height="18"></svg>Cidade ou distribuidora com um nome comprido</b>';
+          d.innerHTML = '<div class="lbl"><svg class="ic-s" width="18" height="18"></svg>Cidade ou distribuidora com um nome comprido</div>';
           document.getElementById('app').appendChild(d); return true; })()""")
-        self.assertEqual(self.js("getComputedStyle(document.querySelector('#campo-teste > b')).display"), "flex")
+        self.assertEqual(self.js("getComputedStyle(document.querySelector('#campo-teste > .lbl')).display"), "flex", "1.192.0: o título de campo é um só, o .lbl")
 
 
 class TestRelatorioFiltros(_TelaInvest):

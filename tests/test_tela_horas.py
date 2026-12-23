@@ -80,12 +80,12 @@ class TestSalarioPorHora(Tela):
                          ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"])
         self.assertEqual(self.pg.locator('#salario-hora [data-a="aviso-testar"][data-v="horas"]').count(), 1, "o Testar no meu celular")
         self.assertIn("Quem recebe", self.pg.inner_text("#salario-hora"))
-        # as medidas: o título a 7 px dos botões, os 7 com 50 px e da mesma largura, a escolha do padrão
+        # as medidas: o título a 8 px dos botões (1.192.0: o de todo campo), os 7 com 50 px e da mesma largura, a escolha do padrão
         med = self.js("""(() => { const l = document.getElementById('hr-aviso-dias').getBoundingClientRect(), row = document.querySelector('#salario-hora .wdp-row').getBoundingClientRect();
           const bs = [...document.querySelectorAll('#salario-hora .wdp')], r = bs.map(b => b.getBoundingClientRect()), c = getComputedStyle(bs[1]), d = getComputedStyle(bs[0]);
           return [Math.round(row.top - l.bottom), [...new Set(r.map(x => Math.round(x.height)))], Math.round(Math.max(...r.map(x => x.width)) - Math.min(...r.map(x => x.width))),
                   c.fontSize, c.fontWeight, d.fontWeight, d.borderTopWidth === getComputedStyle(document.getElementById('hr-aviso-hora')).borderTopWidth, Math.round(row.right - document.getElementById('hr-aviso-hora').getBoundingClientRect().right)]; })()""")
-        self.assertEqual(med, [7, [50], 0, "14px", "600", "500", True, 0])
+        self.assertEqual(med, [8, [50], 0, "14px", "600", "500", True, 0])
         self.clicar('#salario-hora .wdp[data-v="6"]')
         self.assertEqual(self.js("T.S.d.ajustes.hora_aviso_dias"), [1, 2, 3, 4, 5, 6])
         self.assertIn("Dias salvos", self.pg.inner_text("#toast"))

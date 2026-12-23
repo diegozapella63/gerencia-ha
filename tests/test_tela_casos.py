@@ -1630,7 +1630,7 @@ class TestLeituraDoCaixa(Casos):
         self.js("(T.abrirFolha(T.montarIA), true)")
         self.esperar()
         self.assertEqual(self.js("[...document.querySelectorAll('#folhas select[data-iai=\"contasel\"]')].map(s => s.selectedOptions[0].textContent)")[:2],
-                         ["Banco Azul · Ana · crédito", "Banco Azul · Ana · estorno"])
+                         ["Crédito · Banco Azul · Ana", "Estorno · Banco Azul · Ana"])
         self.clicar('#folhas [data-a="iac-conta"][data-v="k-verde"]')
         self.assertEqual([x[0] for x in ver()], [False] * 4, "uma conta sem cartão")
         self.clicar('#folhas [data-a="iac-conta"][data-v="k-ana"]')

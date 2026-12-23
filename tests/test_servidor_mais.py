@@ -457,7 +457,7 @@ class TestDicasEstado(unittest.TestCase):
         self.assertEqual(sp(S.dicas_estado(self.d, disparar=False))["status"], "ia_desligada")
         self.d["ajustes"]["ia"] = True
         self.assertEqual({k: sp(S.dicas_estado(self.d, disparar=False))[k] for k in ("status", "texto")},
-                         {"status": "pendente", "texto": "Ainda não conferido."})
+                         {"status": "pendente", "texto": "Falta conferir."})
 
     def test_disparar_confere_em_segundo_plano(self):
         S.dicas_estado(self.d)

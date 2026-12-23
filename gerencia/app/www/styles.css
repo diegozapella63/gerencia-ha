@@ -335,11 +335,6 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
 .linha-sw b:has(> .ic-s) + span { display: block; padding-left: 26px; }
 .linha-sw span { color: var(--muted); font-size: 14px; }
 
-.cores { display: flex; flex-wrap: wrap; gap: 12px; }
-.cor { width: 48px; height: 48px; border-radius: 50%; background: var(--c); display: grid; place-items: center; color: #0b0f14; }
-.cor.on { box-shadow: 0 0 0 4px var(--card), 0 0 0 7px var(--c); }
-.cores.p .cor { width: 40px; height: 40px; }
-
 /* ---------- investimentos */
 .resumo-lista { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 2px 2px 12px; color: var(--muted); font-size: 14px; }
 .resumo-lista span { flex: 1; min-width: 0; }
@@ -421,10 +416,12 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
 .folha-pe .btn.pri { flex: 1.2; }
 
 .campo { margin-bottom: 18px; }
-.campo > label, .campo > .lbl { display: block; color: var(--text-2); font: 500 14px/1.3 var(--font); margin-bottom: 7px; }
-/* 1.188.0 (o dono, com o print do Novo benefício: "Textos se comendo tudo"): os nomes de dentro de uma dupla (o Saldo e o
-   Nível, o Pede e o Você tem, o Conta) no mesmo padrão do nome do campo */
-.campo .duo > div > label, .campo .duo > div > .lbl { display: block; color: var(--text-2); font: 500 14px/1.3 var(--font); margin-bottom: 7px; }
+/* o título de um campo, um só em toda tela: 14 px, peso 500, na cor secundária, a 8 px do campo.
+   1.188.0 (o dono, com o print do Novo benefício: "Textos se comendo tudo"): também os de dentro de uma dupla (o Saldo e o
+   Nível, o Pede e o Você tem). 1.192.0: e os de dois campos lado a lado (o Horário e o A cada, o Código na bolsa e a Quantidade) */
+.campo > label, .campo > .lbl, .campo .duo > div > label, .campo .duo > div > .lbl, .op-hora-l > div > label, .papel-2 > div > label {
+  display: block; color: var(--text-2); font: 500 14px/1.3 var(--font); margin-bottom: 8px;
+}
 .ajuda { color: var(--muted); font-size: 13px; margin-top: 7px; }
 .ajuda.msg-ia { color: var(--danger); margin: 8px 0 0; }
 /* Atalho no celular: os passos e o caminho com o Copiar ao lado */
@@ -451,6 +448,10 @@ textarea.inp.grow { field-sizing: content; max-height: 40vh; display: block; }
 input[type="date"].inp { padding-right: 10px; }
 .duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .duo > * { min-width: 0; }
+.duo:has(> div > :is(label, .lbl)), .en-2, .hr-2 { align-items: end; }
+.duo + .duo { margin-top: 14px; }
+.duo > div > .seg { margin: 0; }
+@media (max-width: 600px) { .duo:has(> div > .seg) { grid-template-columns: minmax(0, 1fr); } }  /* 1.192.0: Milhas ou Trechos, com a letra e o ícone de sempre */
 .pref { display: flex; align-items: center; border: 1.5px solid var(--line-2); background: var(--bg); border-radius: var(--r-ctl); padding: 0 12px; min-height: 50px; }
 .pref:focus-within { border-color: var(--accent); }
 .pref.erro { border-color: var(--danger); }
@@ -616,7 +617,13 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 /* ---------- boas-vindas */
 .comeco h2 { font: 600 25px/1.1 var(--font-d); margin: 0 0 8px; }
 .comeco p { color: var(--text-2); margin: 0 0 18px; }
-.comeco .btns { flex-direction: column; align-items: flex-start; }
+/* 1.192.0 (PADROES.md: os botões juntos do mesmo tamanho): no celular, um embaixo do outro, na largura toda; no computador, os
+   do começo numa coluna e os de uma tela vazia numa linha, 280 px cada */
+.comeco .btns, .vazio .btns { display: grid; }
+@media (min-width: 600px) {
+  .comeco .btns { grid-template-columns: 320px; }
+  .vazio .btns { grid-template-columns: repeat(auto-fit, 280px); justify-content: center; }
+}
 
 /* ---------- menu de baixo */
 #nav {
@@ -955,8 +962,8 @@ details summary { list-style-position: inside; }
 .ia-item { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: start; column-gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
 /* as escolhas de cada linha (categoria e conta, ou o investimento) ocupam a largura toda, alinhadas em todas as linhas */
 .ia-item-x { grid-column: 2 / -1; margin-top: 8px; min-width: 0; }
-.ia-item-x.dois { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.ia-item-x select.ia-cat { width: 100%; margin: 0; }
+.ia-item-x.dois { display: grid; gap: 8px; }  /* 1.192.0: no celular, uma embaixo da outra (lado a lado, a conta saía cortada) */
+@media (min-width: 560px) { .ia-item-x.dois { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ia-item-x > span { display: block; color: var(--muted); font-size: 13px; }
 .ia-item-x em { color: var(--terc); font-style: normal; font-weight: 600; }
 .ia-item.off { opacity: .5; }
@@ -967,7 +974,6 @@ details summary { list-style-position: inside; }
 .ia-item-t b { display: block; font-weight: 600; }
 .ia-item-t > span { display: block; color: var(--muted); font-size: 13px; }
 .ia-item-t em { color: var(--terc); font-style: normal; font-weight: 600; }
-.ia-cat { margin-top: 6px; max-width: 100%; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); border-radius: 8px; padding: 5px 8px; font: 500 16px var(--font); }
 .ia-atualiza { display: block; font-size: 13px; color: var(--accent-text) !important; margin-top: 2px; }
 .ia-atualiza.novo { color: var(--entra) !important; }
 /* Atualizar saldos: o total dos aportes (diferença para o valor de hoje) no alto da conferência */
@@ -1065,6 +1071,7 @@ details summary { list-style-position: inside; }
 .desc-box { margin-left: 26px; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--card-2) 55%, var(--card)); }
 .desc-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
 .desc-cab .sub-lbl { margin: 0; }
+.desc-cab .btn.peq { padding-top: 3px; padding-bottom: 3px; }  /* 1.192.0: em duas linhas, nos 50 px */
 @media (max-width: 380px) { .desc-box { margin-left: 0; padding: 12px; } }
 /* 1.186.0 (o PADROES.md, «Proibido» 1): o título de um grupo dentro do cartão, com o ícone, sem as maiúsculas espaçadas */
 .sub-lbl { display: flex; align-items: center; gap: 8px; font: 500 14px/1.3 var(--font); color: var(--text-2); margin: 14px 0 8px; }
@@ -1208,7 +1215,7 @@ details summary { list-style-position: inside; }
 .seg.temas button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 4px 9px; }
 .seg.temas button.on .ic { color: var(--accent-text); }
 
-/* cor do app: etiquetas com nome */
+/* a escolha de uma cor (a do app, a da categoria, a do banco): etiquetas com nome */
 .tag-cores { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: 0 -6px; }
 @media (max-width: 520px) { .tag-cores { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .tsw { --sw-bg: var(--card); position: relative; display: grid; justify-items: center; gap: 4px; padding: 8px 2px 7px; border-radius: 10px; background: var(--sw-bg); min-width: 0; -webkit-tap-highlight-color: transparent; }
@@ -1342,7 +1349,7 @@ ul.iag-leg i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
 .ia-sec { display: flex; align-items: center; gap: 8px; margin: 22px 0 12px; padding-top: 16px; border-top: 1px solid var(--line); font: 600 19px/1.2 var(--font-d); }
 .ia-sec:first-of-type { margin-top: 4px; padding-top: 0; border-top: 0; }
 .ia-sec .ic-s { color: var(--accent-text); }
-.ia-pend { font-weight: 600; color: var(--terc); }
+.ia-item-t .ia-pend { display: inline; font-weight: 600; color: var(--terc); }  /* 1.192.0: na mesma linha da data */
 
 /* Adicionar: Ler com IA em quadrinhos tracejados no alto da janela (como no ResolvIA e no CronologIA) */
 .imp-campo { padding-bottom: 18px; border-bottom: 1px solid var(--line); }
@@ -1833,14 +1840,12 @@ input[readonly] { opacity: .8; }
 .op-hora-l { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }  /* as duas metades iguais: Horário e Testar; A cada e o vazio */
 .op-hora-l > * { min-width: 0; }
 .op-hora-l .btn { justify-content: center; min-width: 0; padding-left: 10px; padding-right: 10px; }
-.op-hora-l > div > label { display: block; }
 .op-hora-l select.inp, .op-hora-l .pref.mini.op-dias { width: 100%; min-height: 50px; }
 .pref.mini.larga.op-dias { width: auto; min-height: 50px; }  /* do tamanho do Horário */
-.nivel-l { margin-top: 10px; }
+.nivel-l { margin-top: 14px; }
 /* 1.188.0 (o dono, com o print do Editar banco: "Combobox meio feio, deixa nos padrões mostrando as opções direto na
    tela"): o Nível da conta, o Próximo nível, o Pede investido e o Cartão um embaixo do outro, os níveis em botões */
-.nivel-c { margin-top: 14px; }
-.nivel-c > .lbl { margin-bottom: 8px; }
+.nivel-c.campo { margin: 14px 0 0; }
 .chips.niveis { margin: 0; }
 .nivel-l .inp { width: 100%; }
 .nivel-meta { margin: 8px 0 0; }
@@ -2001,6 +2006,8 @@ input[readonly] { opacity: .8; }
    só com ícone, os quadrinhos da IA, as linhas das listas, os interruptores e as cores. */
 :root { --altura: 50px; }
 .btn, .btn.peq, .btns-2 .btn, .folha-pe .btn { min-height: var(--altura); }
+/* 1.192.0: num celular estreito, o nome em duas linhas cabe nos mesmos 50 px (o botão crescia para 62) */
+.btn:not(.peq), .btns-2 .btn { padding-top: 3px; padding-bottom: 3px; text-wrap: balance; }
 .chip, .chips:not(.rola) > .chip, .quem-p { min-height: var(--altura); }
 .chips.rola > .chip { padding: 0 16px; }
 .inp, select.inp, .pref, .pref.mini { min-height: var(--altura); }
@@ -2227,8 +2234,9 @@ input[readonly] { opacity: .8; }
   /* 1.188.1: também o Como da Nova oportunidade e do Novo benefício (Investindo, Gastando, Outro plano): no GitHub, com as
      letras do Linux, a 320 px não cabiam e a letra caía para 13 px */
   .seg.tipo-seg:has(> button:nth-child(3):last-child), .seg.op-freq,
-  .seg.mini:has(> button:is([data-a="fmeta-seg"], [data-a="fben-seg"]):nth-child(3):last-child) { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .seg.op-freq > button, .seg.mini:has(> button:is([data-a="fmeta-seg"], [data-a="fben-seg"]):nth-child(3):last-child) > button { min-height: var(--altura); }
+  /* 1.192.0: também a Situação da conferência (Automática, Tudo pago, Tudo pendente) e o A cada dos Benefícios */
+  .seg.mini:has(> button:is([data-a="fmeta-seg"], [data-a="fben-seg"], [data-a="iac-sit"], [data-a="ben-dias"]):nth-child(3):last-child) { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .seg.op-freq > button, .seg.mini:has(> button:is([data-a="fmeta-seg"], [data-a="fben-seg"], [data-a="iac-sit"], [data-a="ben-dias"]):nth-child(3):last-child) > button { min-height: var(--altura); }
   .seg.agrupar-seg:has(> button:nth-child(5):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .seg.agrupar-seg:has(> button:nth-child(5):last-child) > button, .seg.agrupar-seg:has(> button:nth-child(5):last-child) > button:nth-child(n+4) { grid-column: auto; }
   .seg.agrupar-seg:has(> button:nth-child(5):last-child) > button:last-child { grid-column: 1 / -1; }
@@ -2273,7 +2281,6 @@ input[readonly] { opacity: .8; }
 .en-conta b { font-size: 20px; overflow-wrap: anywhere; }
 #energia .btn.out { width: 100%; }
 .papel-2 { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; align-items: end; }
-.papel-2 label { display: block; }
 #f-ticker { text-transform: uppercase; }
 
 /* PADROES.md, «Apagar sempre em vermelho»: o Apagar de uma frase da Memória da IA */
@@ -2391,9 +2398,6 @@ html[data-janela] #toast { left: 50%; }
    título da tela e o que vem embaixo */
 header.cab { margin-bottom: 14px; }
 @media (min-width: 1000px) { header.cab { margin-bottom: 18px; } }
-/* 1.127.0 (o dono: "texto e icone na mesma linha"): o ícone e o nome de um campo na mesma linha */
-.campo > b:has(> svg) { display: flex; align-items: center; gap: 8px; }
-.campo > b:has(> svg) + :is(select, input, .pref, .seg) { margin-top: 8px; } /* 1.186.0: no lugar do style="margin-top:8px" */
 /* 1.127.0: a Carteira, a Evolução e a Divisão são seções; os gráficos dentro delas, sem outro cartão em volta */
 .inv-busca-linha > .inv-busca { flex: 1; min-width: 0; margin: 0; }
 .card.inv-sec { margin-bottom: 14px; }
@@ -2761,6 +2765,7 @@ textarea.inp.obs-txt { margin-top: 10px; resize: vertical; }
 .da-intro.curta { margin: 0 0 14px; }
 .da-intro.junta { margin: 0 0 8px; }
 .seg.mini.sob, .chips.sob { margin: 10px 0 0; }
+.chips.sob:has(> .chip:only-child) { max-width: 280px; }  /* 1.192.0: o Tudo da Transferência, sozinho na linha */
 .chips.desc-rapidos { margin: 6px 0 0; }
 .linha-sw.parc-sw { margin-bottom: 16px; }
 .linha-sw.idx-sw { margin-bottom: 12px; }
@@ -2774,7 +2779,7 @@ textarea.inp.obs-txt { margin-top: 10px; resize: vertical; }
 .campo .origem-esc { margin-top: 10px; }
 .seg.dono-seg { margin-bottom: 10px; }
 .novo-banco { margin-top: 12px; padding: 14px; border: 1px dashed var(--line-2); border-radius: 16px; }
-.novo-banco .cores.nb-cores { margin: 12px 0; }
+.novo-banco .tag-cores { margin: 12px -6px; }
 /* a coluna Imediato mais larga nos Vencimentos: o número de colunas vem do --cols, as medidas ficam aqui */
 :is(.venc-chart, .venc-eixo)[style*="--cols"] { grid-template-columns: minmax(56px, 1fr) repeat(var(--cols), minmax(0, 1fr)); }
 

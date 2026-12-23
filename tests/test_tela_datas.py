@@ -129,7 +129,7 @@ class TestInvestimento(TelaDatas):
         self.assertEqual((self.valor("f-venc"), self.js("T.F.vencimento")), ("2029-01-15", "2029-01-15"))
         self.clicar(f'{self.campo("f-venc")} .chip:has-text("Sem data")')
         self.assertEqual((self.valor("f-venc"), self.js("T.F.vencimento")), ("", ""), "Sem data tira o vencimento")
-        self.assertEqual([x[0] for x in self.atalhos("f-venc")], ["Hoje", "Amanhã", "Sábado", "Próx. semana", "Outra data"], "sem o Sem data quando não há data")
+        self.assertEqual([x[0] for x in self.atalhos("f-venc")], ["6 meses", "1 ano", "2 anos", "Outra data"], "sem o Sem data quando não há data; 1.192.0: os atalhos de um vencimento")
 
     def test_valor_novo_traz_a_data_de_hoje_no_campo(self):
         self.editar()
@@ -144,11 +144,9 @@ class TestOutros(TelaDatas):
         self.js("(T.abrirBeneficio(null), true)")
         self.esperar()
         self.assertEqual([x[0] for x in self.atalhos("fben-desde")], ["Hoje", "Ontem", "Amanhã", "Outra data"])
-        self.assertEqual([x[0] for x in self.atalhos("fben-validade")], ["Hoje", "Amanhã", "Sábado", "Próx. semana", "Outra data"])
-        self.assertEqual(self.atalhos("fben-validade")[2][1], "2026-11-07", "o sábado desta semana")
-        self.assertEqual(self.atalhos("fben-validade")[3][1], "2026-11-09", "a segunda que vem")
-        self.clicar(f'{self.campo("fben-validade")} [data-v="2026-11-09"]')
-        self.assertEqual(self.js("T.FBEN.validade"), "2026-11-09")
+        self.assertEqual([x[:2] for x in self.atalhos("fben-validade")], [["6 meses", "2027-05-02"], ["1 ano", "2027-11-02"], ["2 anos", "2028-11-02"], ["Outra data", ""]], "1.192.0: a validade é daqui a meses ou anos")
+        self.clicar(f'{self.campo("fben-validade")} [data-v="2027-11-02"]')
+        self.assertEqual(self.js("T.FBEN.validade"), "2027-11-02")
 
     def test_atalhos_de_sabado_e_proxima_semana_conforme_o_dia(self):
         self.assertEqual(self.js("T.atalhosData('futuro', new Date(2026, 10, 6)).map(x => x[0] + ' ' + x[1])"),
