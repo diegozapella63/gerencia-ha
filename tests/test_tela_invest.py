@@ -581,7 +581,7 @@ class TestEvolucao(_TelaInvest):
         svg.click(position={"x": w - 11, "y": 100})
         self.assertEqual(self.texto("#ch-evo .tip").split("\n"),
                          ["nov/31 · projetado", "R$ 17.623", "Projetado", "R$ 10.000", "Valor investido", brl(10000 * 1.12 ** 5 / 1.045 ** 5, 0), "Em dinheiro de hoje"])
-        svg.click(position={"x": 52, "y": 100})
+        svg.click(position={"x": float(self.js("document.querySelector('#ch-evo svg line.grid').getAttribute('x1')")) + 2, "y": 100})  # o começo da escala
         self.assertEqual(self.texto("#ch-evo .tip").split("\n")[:3], ["Hoje", "R$ 10.000", "Projetado"])
 
     def test_tabela_por_ano(self):

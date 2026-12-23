@@ -1143,10 +1143,10 @@ def icone_secao(titulo):
 RODAPE = "CorrerIA Code · desenvolvimento de softwares"  # quem faz o app (o mesmo do Mais › Sobre)
 
 
-def notas_relatorio(r):
-    """As notas do pé: como as colunas são calculadas e de onde vêm os valores."""
+def notas_relatorio(r, no_pdf=False):
+    """As notas do pé: como as colunas são calculadas (as de 1 e de 5 anos, só o PDF tem) e de onde vêm os valores."""
     notas = []
-    if r["secoes"]:
+    if r["secoes"] and no_pdf:
         notas.append("Por mês, em 1 ano e em 5 anos: com as taxas de hoje, sem novos aportes e reaplicando o que vence.")
     if r["tem_bens"]:
         notas.append("Bens: perdem ou ganham por ano a taxa da categoria (Configurações › Opções), contada desde a data informada.")
@@ -1189,7 +1189,7 @@ h2 > span:first-child{display:inline-flex;align-items:center;gap:10px}
 .hic .i{width:17px;height:17px}
 .barra .i{width:18px;height:18px;flex:none}
 table{width:100%;border-collapse:collapse;font-size:14px}
-th{text-align:left;color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:8px 6px;border-bottom:1px solid var(--linha)}
+th{text-align:left;color:var(--mut);font-weight:600;font-size:13px;padding:8px 6px;border-bottom:1px solid var(--linha)}
 td{padding:9px 6px;border-bottom:1px solid var(--linha2);vertical-align:top}
 tr:last-child td{border-bottom:0}
 td small{display:block;color:var(--mut);font-size:12.5px}
@@ -1206,6 +1206,8 @@ td small{display:block;color:var(--mut);font-size:12.5px}
 @media (max-width:600px){.inv th:nth-child(2),.inv td:nth-child(2),.inv th:nth-child(4),.inv td:nth-child(4){display:none} .bm{display:inline}}
 main{container-type:inline-size}
 section{container-type:inline-size}
+.rola{overflow-x:auto}
+@container (max-width:340px){table{font-size:13px}th{font-size:12px}th,td{padding-left:4px;padding-right:4px}th:first-child,td:first-child{padding-left:0}th:last-child,td:last-child{padding-right:0}.rs{display:none}}
 @container (max-width:600px){.inv th:nth-child(2),.inv td:nth-child(2),.inv th:nth-child(4),.inv td:nth-child(4){display:none} .bm{display:inline}}
 @container (min-width:900px){.secoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px;align-items:stretch}.secoes>section{margin-top:0}}"""
 # 1.174.0 (o dono, com o print do Relatório: "e separar em duas colunas também, enfim igual os padrões que já temos"; "da
@@ -1249,7 +1251,7 @@ def gerar_relatorio(d, tema=None, quem="todos", inventario=None, detalhar=False,
             for l in s["linhas"])
         cab = "".join(f"<th>{e(c)}</th>" for c in s["colunas"])
         partes.append(f"<section><h2><span><span class=hic>{svg_rel(icone_secao(s['titulo']))}</span>{e(s['titulo'])}</span><b>{calc.fmt_brl(s['total'])}</b></h2>"
-                      f"<table class=inv><thead><tr>{cab}<th class=n>Valor hoje</th></tr></thead><tbody>" + linhas + "</tbody></table></section>")
+                      f"<div class=rola><table class=inv><thead><tr>{cab}<th class=n>Valor hoje</th></tr></thead><tbody>" + linhas + "</tbody></table></div></section>")
     if r["bancos"]:
         bancos_html = "".join(f"<tr><td>{e(n)}</td><td class=n>{calc.fmt_brl(v)}</td><td class=n>{calc.fmt_pct(p)}%</td></tr>"
                               for n, v, p in r["bancos"])
@@ -1436,10 +1438,15 @@ def gerar_relatorio_pdf(d, quem="todos", inventario=None, detalhar=False, usuari
     def cabeca_tabela(colunas):
         doc.retangulo(M, y[0] - 12, W, 19, fundo=(0.955, 0.962, 0.972), raio=3)
         for (x, _), t in zip(COLS, colunas):
-            doc.texto(x, y[0], t.upper(), 7.5, True, MUT)
+            doc.texto(x, y[0], t, 8, True, MUT)
         for x, t in zip(NUM, VALORES):
-            doc.texto(x, y[0], t.upper(), 7.5, True, MUT, "direita")
+            doc.texto(x, y[0], t, 8, True, MUT, "direita")
         y[0] += 21
+
+    # 1.192.0 (a revisão final): o nome da seção nunca fica sozinho no pé da folha (vai com o alto da tabela e a primeira
+    # linha), e as notas ficam na folha dos últimos dados, com as últimas linhas
+    notas = [t for n in notas_relatorio(r, True) for t in pdf.quebrar(n, W, 8)]
+    alto_notas = 12 + 11 * len(notas)
 
     def cabe(altura, titulo=None, colunas=None):
         if y[0] + altura > FIM:
@@ -1480,11 +1487,12 @@ def gerar_relatorio_pdf(d, quem="todos", inventario=None, detalhar=False, usuari
         y[0] += 14
 
     for s in r["secoes"]:
-        cabe(80)
+        fim = 24 + (alto_notas if s is r["secoes"][-1] and not r["bancos"] else 0)  # a última linha vai junto com o total
+        cabe(45 + 26 + (fim if len(s["linhas"]) == 1 else 0))
         titulo_secao(s["titulo"], ic=icone_secao(s["titulo"]))
         cabeca_tabela(s["colunas"])
         for k, l in enumerate(s["linhas"]):
-            cabe(26 + (24 if k == len(s["linhas"]) - 1 else 0), s["titulo"], s["colunas"])  # o último vai junto com o total
+            cabe(26 + (fim if k == len(s["linhas"]) - 1 else 0), s["titulo"], s["colunas"])
             doc.texto(COLS[0][0], y[0], pdf.cortar(l["nome"], COLS[0][1], 9.5), 9.5, False, TXT)
             if l["tipo"]:
                 doc.texto(COLS[0][0], y[0] + 10, pdf.cortar(l["tipo"], COLS[0][1], 7), 7, False, MUT)
@@ -1504,11 +1512,12 @@ def gerar_relatorio_pdf(d, quem="todos", inventario=None, detalhar=False, usuari
         y[0] += 28
 
     if r["bancos"]:
-        cabe(80)
+        nb, juntos = len(r["bancos"]), min(3, len(r["bancos"]))  # as três últimas vão com as notas
+        cabe(24 + (24 * nb + alto_notas if nb == juntos else 24))
         titulo_secao("Por banco", r["total"], "bank")
         BX, BW = M + 180, W - 180 - 170  # a barra da parte de cada banco
-        for n, v, p in r["bancos"]:
-            cabe(24, "Por banco")
+        for k, (n, v, p) in enumerate(r["bancos"]):
+            cabe(24 * juntos + alto_notas if nb - k == juntos else 24, "Por banco")
             doc.texto(M, y[0], pdf.cortar(n, 170, 9.5), 9.5, False, TXT)
             doc.retangulo(BX, y[0] - 6.5, BW, 7, fundo=LIN2, raio=3.5)
             if p > 0:
@@ -1522,10 +1531,8 @@ def gerar_relatorio_pdf(d, quem="todos", inventario=None, detalhar=False, usuari
         doc.texto(M, y[0], r["vazio"], 10.5, False, MUT)
         y[0] += 20
 
-    linhas = [t for n in notas_relatorio(r) for t in pdf.quebrar(n, W, 8)]
-    cabe(12 + 11 * (len(linhas) - 1))
     y[0] += 10
-    for t in linhas:
+    for t in notas:
         doc.texto(M, y[0], t, 8, False, MUT)
         y[0] += 11
     _pdf_pe(doc, M, DIR, COR)
@@ -1894,8 +1901,8 @@ def gerar_relatorio_ob_pdf(d, mostrar="tudo", insumos=None):
     def cabeca(s):
         doc.retangulo(M, y[0] - 12, W, 19, fundo=(0.955, 0.962, 0.972), raio=3)
         for (x, _), t in zip(COLS, s["colunas"][:3]):
-            doc.texto(x, y[0], t.upper(), 7.5, True, MUT)
-        doc.texto(DIR - 6, y[0], s["colunas"][3].upper(), 7.5, True, MUT, "direita")
+            doc.texto(x, y[0], t, 8, True, MUT)
+        doc.texto(DIR - 6, y[0], s["colunas"][3], 8, True, MUT, "direita")
         y[0] += 21
 
     def cabe(altura, s=None):
@@ -1922,8 +1929,15 @@ def gerar_relatorio_ob_pdf(d, mostrar="tudo", insumos=None):
         y[0] += 74
     y[0] += 14
 
+    notas = [t for n in r["notas"] for t in pdf.quebrar(n, W, 8)]
+
+    def alto(s, k):  # a linha; a última do relatório vai com as notas (1.192.0: nem o nome da seção nem as notas sozinhos na folha)
+        l = s["linhas"][k]
+        return (26 + (10 if l["sub"] else 0) + (8 if l.get("pct") is not None else 0)
+                + (12 + 11 * len(notas) if notas and s is r["secoes"][-1] and k == len(s["linhas"]) - 1 else 0))
+
     for s in r["secoes"]:
-        cabe(80)
+        cabe(45 + (alto(s, 0) if s["linhas"] else 0))
         doc.icone_quadro(M, y[0] - 13, 18, ICONES_REL.get(s["ic"], ICONES_REL["trend"]), COR, tom(0.14))  # 1.162.0: o da tela
         doc.texto(M + 25, y[0], s["titulo"], 12.5, True, TXT)
         doc.texto(DIR, y[0], s["total"], 12.5, True, TXT, "direita")
@@ -1931,9 +1945,8 @@ def gerar_relatorio_ob_pdf(d, mostrar="tudo", insumos=None):
         doc.linha(M, y[0], DIR, y[0], COR, 1.6)
         y[0] += 18
         cabeca(s)
-        for l in s["linhas"]:
-            alto = 26 + (10 if l["sub"] else 0) + (8 if l.get("pct") is not None else 0)
-            cabe(alto, s)
+        for k, l in enumerate(s["linhas"]):
+            cabe(alto(s, k), s)
             doc.texto(COLS[0][0], y[0], pdf.cortar(l["nome"], COLS[0][1], 9.5), 9.5, bool(l.get("tag")), TXT)
             for (x, w), t in zip(COLS[1:], (l["c1"], l["c2"])):
                 doc.texto(x, y[0], pdf.cortar(t, w, 9), 9, False, TXT)
@@ -1960,13 +1973,10 @@ def gerar_relatorio_ob_pdf(d, mostrar="tudo", insumos=None):
     if not r["secoes"]:
         doc.texto(M, y[0], r["vazio"], 10.5, False, MUT)
         y[0] += 20
-    linhas = [t for n in r["notas"] for t in pdf.quebrar(n, W, 8)]
-    if linhas:
-        cabe(12 + 11 * (len(linhas) - 1))
-        y[0] += 10
-        for t in linhas:
-            doc.texto(M, y[0], t, 8, False, MUT)
-            y[0] += 11
+    y[0] += 10
+    for t in notas:
+        doc.texto(M, y[0], t, 8, False, MUT)
+        y[0] += 11
     _pdf_pe(doc, M, DIR, COR)
     return doc.bytes()
 
@@ -1980,8 +1990,10 @@ ICONES_REL.update({
     "card": '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/>',
     "chart": '<path d="M4 19h16"/><path d="m5 15 4-5 4 3 6-7"/>',
     "fluxo": '<path d="M7 4v16M7 20l-3-3M7 20l3-3"/><path d="M17 20V4M17 4l-3 3M17 4l3 3"/>',
+    "minus": '<path d="M5 12h14"/>',
 })
-IC_RESUMO.update({"Saldo em caixa": "wallet", "Renda comprometida": "percent", "Quanto sobrou": "wallet", "Uso do limite": "card"})
+IC_RESUMO.update({"Saldo em caixa": "wallet", "Renda comprometida": "percent", "Quanto sobrou": "wallet", "Uso do limite": "card",
+                  **{f"Saiu em {m}": "minus" for m in graficos.MESES_LONGOS}})
 SINAL_REL = {"ruim": "Atenção", "bom": "Bom"}
 CSS_GRAF = """main{--ruim:#cf222e;--bom:#1a7f37}
 main.escuro{--ruim:#ff7b72;--bom:#3fb950}
@@ -2005,14 +2017,14 @@ def _cor_leg(c):
     return {"a": "var(--a)", "ruim": "var(--ruim)", "bom": "var(--bom)", "mut": "var(--mut)"}.get(c) or graficos.CORES_FIXAS.get(c) or c
 
 
-def dados_relatorio_graficos(d, hoje=None, uso=None, agora=None, com_horas=False):
+def dados_relatorio_graficos(d, hoje=None, uso=None, agora=None, com_horas=False, **tam):
     """O que vai no Relatório › Gráficos (na página e no PDF): o resumo e os blocos do graficos.py; com_horas, o
-    apontamento das horas (1.189.0)."""
+    apontamento das horas (1.189.0). tam: a largura e a letra dos desenhos (W e letra); sem elas, as do PDF."""
     hoje = hoje or date.today()
     g = graficos.dados(d, hoje)
     cx = calc.caixa(d, hoje)
     mes = graficos.MESES_LONGOS[int(cx["mes"][5:7]) - 1]
-    resumo = [("Saldo em caixa", calc.fmt_brl(cx["saldo"], 0)), (f"Gastos em {mes}", calc.fmt_brl(cx["saiu_mes"], 0))]
+    resumo = [("Saldo em caixa", calc.fmt_brl(cx["saldo"], 0)), (f"Saiu em {mes}", calc.fmt_brl(cx["saiu_mes"], 0))]
     if g["renda"]["pct"] is not None:
         resumo.append(("Renda comprometida", f"{calc.fmt_pct(g['renda']['pct'])}%"))
     if g["sobra"]["pct"] is not None:
@@ -2020,13 +2032,13 @@ def dados_relatorio_graficos(d, hoje=None, uso=None, agora=None, com_horas=False
     if g["cartoes"]["pior"] is not None:
         resumo.append(("Uso do limite", f"{calc.fmt_pct(g['cartoes']['pior'])}%"))
     vazio = not g["sobra"]["meses"] and not g["renda"]["meses"] and not g["cartoes"]["cartoes"] and not g["horas"]
-    blocos = [] if vazio else graficos.blocos(d, g, hoje, uso)
+    blocos = [] if vazio else graficos.blocos(d, g, hoje, uso, **tam)
     ms = g["sobra"]["meses"]
     saldos = graficos.saldos_fim(d, [x["mes"] for x in ms])
     fluxo = [(graficos.nome_mes(x["mes"], True), x["renda"], x["gastos"], x["sobrou"], saldos[x["mes"]]) for x in ms]
     evo = graficos.evolucao(d)[-graficos.MESES:]
     # 1.168.0: depois do Fluxo, o Saldo em caixa e a Evolução do patrimônio, com o sinal e a frase, como os de cima
-    fim = [b for b in ([] if vazio else [graficos.bloco_saldo(d, hoje, saldos)]) + [graficos.bloco_evolucao(d)] if b]
+    fim = [b for b in ([] if vazio else [graficos.bloco_saldo(d, hoje, saldos, **tam)]) + [graficos.bloco_evolucao(d, **tam)] if b]
     n_ruim = sum(1 for b in blocos + fim if b["sinal"] == "ruim")
     return {"gerado": (agora or datetime.now()).strftime("%d/%m/%Y às %H:%M"), "cor": calc.cor_app(d["ajustes"]), "resumo": resumo,
             "blocos": blocos, "fluxo": fluxo, "evolucao": evo, "fim": fim,
@@ -2038,6 +2050,11 @@ def nome_relatorio_graficos():
     return f"graficos-{date.today().isoformat()}.pdf"
 
 
+def colunas_horas(m):
+    """As colunas do apontamento das horas, [(posição, nome)]: sem as que ninguém preencheu no mês (1.192.0)."""
+    return [(k, t) for k, t in enumerate(("Dia", "Horário", "Horas", "Observação")) if t in ("Dia", "Horas") or any(str(l[k]).strip(" —-") for l in m["linhas"])]
+
+
 def _parte_graficos(r, e):
     partes = []
 
@@ -2047,12 +2064,11 @@ def _parte_graficos(r, e):
         corpo = f'<p class="gtx">{e(b["texto"])}</p>' if b["texto"] else ""
         if b.get("aneis"):
             for c in b["aneis"]:
-                anel = graficos.svg(c["anel"], f"{c['nome']}: {c['pct']}% do limite") if c["anel"] else ""
+                anel = graficos.svg(c["anel"], f"{c['nome']}: {calc.fmt_pct(c['pct'])}% do limite") if c["anel"] else ""
                 det = f"{calc.fmt_brl(c['usado'], 0)} de {calc.fmt_brl(c['limite'], 0)}" if c["limite"] else "Sem limite cadastrado"
                 corpo += f'<div class="gcart">{anel}<div><b>{e(c["nome"])}</b><span>{e(det)}</span></div></div>'
                 corpo += graficos.svg(c["faturas"], f"Faturas de {c['nome']}")
-                h = c["historico"]
-                corpo += graficos.svg(h["desenho"], f"Uso do limite de {c['nome']}") if h.get("desenho") else f'<p class="gnota">{e(h["vazio"])}</p>'
+                corpo += graficos.svg(c["historico"], f"Uso do limite de {c['nome']}") if c["historico"] else ""
         elif b["vazio"]:
             corpo += f'<p class="vazio">{e(b["vazio"])}</p>'
         else:
@@ -2062,28 +2078,35 @@ def _parte_graficos(r, e):
         return f"<section>{cab}{corpo}<p class=\"gnota\">{e(b['nota'])}</p></section>"
     partes += [um(b) for b in r["blocos"]]
     if r["fluxo"]:
-        brl = lambda v: ("−" if v < 0 else "") + calc.fmt_brl(abs(v), 0)  # noqa: E731
+        brl = lambda v: ("−" if v < 0 else "") + "<span class=rs>R$ </span>" + calc.fmt_num(abs(v), 0)  # noqa: E731
         linhas = "".join(f"<tr><td>{e(m)}</td><td class=n>{brl(a)}</td><td class=n>{brl(b)}</td><td class=n>{brl(c)}</td><td class=n>{brl(s)}</td></tr>"
                          for m, a, b, c, s in r["fluxo"])
         partes.append(f"<section><h2><span><span class=hic>{svg_rel('fluxo')}</span>Fluxo de caixa mensal</span></h2>"
-                      f"<table><thead><tr><th>Mês</th><th class=n>Entrou</th><th class=n>Saiu</th><th class=n>Sobrou</th><th class=n>Saldo</th></tr></thead>"
-                      f"<tbody>{linhas}</tbody></table><p class=\"gnota\">Os meses fechados, pela data do caixa (os aportes contam como sobra); o saldo em caixa no fim de cada um.</p></section>")
+                      f"<div class=rola><table><thead><tr><th>Mês</th><th class=n>Entrou</th><th class=n>Saiu</th><th class=n>Sobrou</th><th class=n>Saldo</th></tr></thead>"
+                      f"<tbody>{linhas}</tbody></table></div><p class=\"gnota\">Os meses fechados, pela data do caixa (os aportes contam como sobra); o saldo em caixa no fim de cada um.</p></section>")
     partes += [um(b) for b in r["fim"]]
     for m in r.get("horas") or []:  # 1.189.0: o apontamento das horas, um mês por seção
-        linhas = "".join(f"<tr><td>{e(a)}</td><td>{e(b)}</td><td class=n>{e(c)}</td><td>{e(o)}</td></tr>" for a, b, c, o in m["linhas"])
+        cols = colunas_horas(m)
+        cab = "".join(f"<th{' class=n' if t == 'Horas' else ''}>{t}</th>" for _, t in cols)
+        linhas = "".join("<tr>" + "".join(f"<td{' class=n' if t == 'Horas' else ''}>{e(l[k])}</td>" for k, t in cols) + "</tr>" for l in m["linhas"])
         sal = f" · {e(m['salario'])} no salário" if m["salario"] else ""
         partes.append(f"<section><h2><span><span class=hic>{svg_rel('clock')}</span>Horas de {e(m['mes'])}</span></h2>"
-                      f"<table><thead><tr><th>Dia</th><th>Horário</th><th class=n>Horas</th><th>Observação</th></tr></thead>"
+                      f"<table><thead><tr>{cab}</tr></thead>"
                       f"<tbody>{linhas}</tbody></table><p class=\"gnota\">Total: {e(m['total'])}{sal}.</p></section>")
     if r["vazio"]:
         partes.append('<p class="vazio">Os gráficos aparecem com o primeiro lançamento no Caixa.</p>')
     return secoes_html(partes) + f"\n{MARCA}"
 
 
-def gerar_relatorio_graficos(d, tema=None, parte=False, uso=None, com_horas=False):
-    """O Relatório › Gráficos em HTML (como o gerar_relatorio_ob): a página para ver, ou a parte que vai na tela do app."""
+def gerar_relatorio_graficos(d, tema=None, parte=False, uso=None, com_horas=False, larg=None):
+    """O Relatório › Gráficos em HTML (como o gerar_relatorio_ob): a página para ver, ou a parte que vai na tela do app. larg:
+    a largura que um gráfico tem na tela (1.192.0: o app diz, e a letra sai sempre com 12 px)."""
     tema = tema if tema in ("claro", "escuro") else d["ajustes"].get("tema") if d["ajustes"].get("tema") in ("claro", "escuro") else None
-    r = dados_relatorio_graficos(d, uso=uso, com_horas=com_horas)
+    try:
+        larg = max(200, min(1600, int(larg)))
+    except (TypeError, ValueError):
+        larg = graficos.W
+    r = dados_relatorio_graficos(d, uso=uso, com_horas=com_horas, W=larg, letra=graficos.LETRA)
     e = html.escape
     resumo = "".join(quadro_resumo(n, v) for n, v in r["resumo"])
     cabecalho = (f'<header class="cab">{ICONE_SVG}<div><div class="app"><span class="wm">Gerenc<b>IA</b></span> · finanças</div>'
@@ -2129,16 +2152,16 @@ main{{max-width:860px;margin:0 auto}}
 
 def gerar_relatorio_graficos_pdf(d, uso=None, com_horas=False):
     """O mesmo relatório em PDF (A4 deitada, sempre claro): o cabeçalho, os números e os gráficos em duas colunas."""
-    r = dados_relatorio_graficos(d, uso=uso, com_horas=com_horas)
     doc = pdf.Documento("Relatório · GerencIA", deitada=True)
+    M, W, FIM = 36, doc.largura_pagina - 72, doc.altura_pagina - 62
+    DIR, COLW, GAP = M + W, (W - 24) / 2, 24
+    r = dados_relatorio_graficos(d, uso=uso, com_horas=com_horas, W=COLW, letra=graficos.LETRA_PDF)
     TXT, MUT, LIN = PDF_TXT, PDF_MUT, PDF_LIN
     COR = pdf.cor_rgb(r["cor"])
 
     def tom(a):
         return tuple(1 - a * (1 - c) for c in COR)
 
-    M, W, FIM = 36, doc.largura_pagina - 72, doc.altura_pagina - 62
-    DIR, COLW, GAP = M + W, (W - 24) / 2, 24
     y = [_pdf_cartao(doc, M, W, COR, "Relatório", f"{r['contagem']} · {r['gerado']}")]
     larg = (W - 10 * (len(r["resumo"]) - 1)) / len(r["resumo"])
     for k, (n, v) in enumerate(r["resumo"]):
@@ -2148,14 +2171,35 @@ def gerar_relatorio_graficos_pdf(d, uso=None, com_horas=False):
         doc.texto(x + 35, y[0] + 21, pdf.cortar(n, larg - 47, 8.5), 8.5, False, MUT)
         doc.texto(x + 12, y[0] + 49, pdf.cortar(v, larg - 24, 15, True), 15, True, TXT)
     y[0] += 84
-    esc = min(1.0, COLW / graficos.W)
     S_RUIM, S_BOM = pdf.cor_rgb(graficos.PDF_COR["ruim"]), pdf.cor_rgb(graficos.PDF_COR["bom"])
 
+    ALTO = FIM - 72  # o que cabe numa folha
+
     def alto(b):
+        txt, nota = pdf.quebrar(b["texto"], COLW, 9) if b["texto"] else [], pdf.quebrar(b["nota"], COLW, 7.5) if b["nota"] else []
         if b.get("aneis"):
-            return 46 + sum(66 + 8 + 120 * esc + 8 + (110 * esc if c["historico"].get("desenho") else 14) + 10 for c in b["aneis"])
-        corpo = 16 if b["vazio"] else b["desenho"]["h"] * esc + (16 if b["legenda"] else 0)
-        return 46 + (14 if b["texto"] else 0) + corpo + 24
+            corpo = sum(74 + c["faturas"]["h"] + 8 + (c["historico"]["h"] if c["historico"] else 0) + 10 for c in b["aneis"])
+        else:
+            corpo = 16 if b["vazio"] else b["desenho"]["h"] + (16 if b["legenda"] else 0)
+        return 36 + (12 * len(txt) + 2 if txt else 0) + corpo + 10 * len(nota) + 24
+
+    def em_partes(b):
+        """1.192.0 (a revisão final): os Cartões que não cabem numa folha, em partes que cabem (antes, o terceiro cartão saía
+        para fora do papel). A nota vai com a última."""
+        if not b.get("aneis") or alto(b) <= ALTO:
+            return [b]
+        out, resto = [], list(b["aneis"])
+        while resto:
+            p = dict(b, aneis=[resto.pop(0)], nota="" if resto else b["nota"])
+            if out:
+                p.update(titulo=b["titulo"] + " (continuação)", texto="", sinal="neutro")
+            while resto:
+                mais = dict(p, aneis=p["aneis"] + resto[:1], nota="" if resto[1:] else b["nota"])
+                if alto(mais) > ALTO:
+                    break
+                p, resto = mais, resto[1:]
+            out.append(p)
+        return out
 
     def bloco(b, x, y0):
         doc.icone_quadro(x, y0 - 13, 18, ICONES_REL.get(b["ic"], ICONES_REL["trend"]), COR, tom(0.14))
@@ -2166,7 +2210,7 @@ def gerar_relatorio_graficos_pdf(d, uso=None, com_horas=False):
         doc.linha(x, yy, x + COLW, yy, COR, 1.4)
         yy += 16
         if b["texto"]:
-            for t in pdf.quebrar(b["texto"], COLW, 9)[:2]:
+            for t in pdf.quebrar(b["texto"], COLW, 9):
                 doc.texto(x, yy, t, 9, False, TXT)
                 yy += 12
             yy += 2
@@ -2178,22 +2222,18 @@ def gerar_relatorio_graficos_pdf(d, uso=None, com_horas=False):
                 det = f"{calc.fmt_brl(c['usado'], 0)} de {calc.fmt_brl(c['limite'], 0)}" if c["limite"] else "Sem limite cadastrado"
                 doc.texto(x + 76, yy + 42, det, 9, False, MUT)
                 yy += 74
-                graficos.no_pdf(doc, c["faturas"], x, yy, r["cor"], esc)
-                yy += 120 * esc + 8
-                h = c["historico"]
-                if h.get("desenho"):
-                    graficos.no_pdf(doc, h["desenho"], x, yy, r["cor"], esc)
-                    yy += 110 * esc
-                else:
-                    doc.texto(x, yy + 8, pdf.cortar(h["vazio"], COLW, 8), 8, False, MUT)
-                    yy += 14
+                graficos.no_pdf(doc, c["faturas"], x, yy, r["cor"], 1.0)
+                yy += c["faturas"]["h"] + 8
+                if c["historico"]:
+                    graficos.no_pdf(doc, c["historico"], x, yy, r["cor"], 1.0)
+                    yy += c["historico"]["h"]
                 yy += 10
         elif b["vazio"]:
             doc.texto(x, yy + 8, pdf.cortar(b["vazio"], COLW, 9.5), 9.5, False, MUT)
             yy += 16
         else:
-            graficos.no_pdf(doc, b["desenho"], x, yy, r["cor"], esc)
-            yy += b["desenho"]["h"] * esc
+            graficos.no_pdf(doc, b["desenho"], x, yy, r["cor"], 1.0)
+            yy += b["desenho"]["h"]
             if b["legenda"]:
                 lx = x
                 for c, t in b["legenda"]:
@@ -2204,7 +2244,7 @@ def gerar_relatorio_graficos_pdf(d, uso=None, com_horas=False):
                     doc.texto(lx + 12, yy + 11, t, 8.5, False, MUT)
                     lx += 24 + pdf.largura(t, 8.5)
                 yy += 16
-        for t in pdf.quebrar(b["nota"], COLW, 7.5)[:2]:
+        for t in pdf.quebrar(b["nota"], COLW, 7.5) if b["nota"] else []:
             doc.texto(x, yy + 8, t, 7.5, False, MUT)
             yy += 10
 
@@ -2219,7 +2259,7 @@ def gerar_relatorio_graficos_pdf(d, uso=None, com_horas=False):
         cols = [(x + 4, "Mês", "esquerda"), (x + COLW * 0.38, "Entrou", "direita"), (x + COLW * 0.58, "Saiu", "direita"),
                 (x + COLW * 0.78, "Sobrou", "direita"), (x + COLW - 4, "Saldo", "direita")]
         for cx, t, al in cols:
-            doc.texto(cx, yy, t.upper(), 7.5, True, MUT, al)
+            doc.texto(cx, yy, t, 8, True, MUT, al)
         for linha in r["fluxo"]:
             yy += 16
             for (cx, _, al), v in zip(cols, linha):
@@ -2227,29 +2267,34 @@ def gerar_relatorio_graficos_pdf(d, uso=None, com_horas=False):
                 doc.texto(cx, yy, t, 9, False, S_RUIM if t.startswith("−") else TXT, al)
         doc.texto(x, yy + 18, "Os meses fechados, pela data do caixa (os aportes contam como sobra); o saldo em caixa no fim de cada um.", 7.5, False, MUT)
 
-    def tabela_horas(m, x, y0):  # 1.189.0: o apontamento das horas de um mês
-        cab(x, y0, "clock", f"Horas de {m['mes']}", COLW)
+    LIN_H = int((ALTO - 60) // 16)  # as linhas da tabela das horas que cabem numa folha
+
+    def tabela_horas(m, ini, x, y0):  # 1.189.0: o apontamento das horas de um mês; 1.192.0: em partes, se passa da folha
+        cab(x, y0, "clock", f"Horas de {m['mes']}" + (" (continuação)" if ini else ""), COLW)
         yy = y0 + 24
-        cols = [(x + 4, "Dia", 0.22), (x + COLW * 0.24, "Horário", 0.42), (x + COLW * 0.78, "Horas", 0), (x + COLW * 0.81, "Observação", 0.19)]
-        for cx, t, _ in cols:
-            doc.texto(cx, yy, t.upper(), 7.5, True, MUT, "direita" if t == "Horas" else "esquerda")
-        for linha in m["linhas"]:
+        lugar = {"Dia": (x + 4, 0.22), "Horário": (x + COLW * 0.24, 0.42), "Horas": (x + COLW * 0.78, 0), "Observação": (x + COLW * 0.81, 0.19)}
+        cols = [(k, t, *lugar[t]) for k, t in colunas_horas(m)]
+        for _, t, cx, _ in cols:
+            doc.texto(cx, yy, t, 8, True, MUT, "direita" if t == "Horas" else "esquerda")
+        for linha in m["linhas"][ini:ini + LIN_H]:
             yy += 16
-            for (cx, t, frac), v in zip(cols, linha):
+            for k, t, cx, frac in cols:
                 if t == "Horas":
-                    doc.texto(cx, yy, v, 9, False, TXT, "direita")
+                    doc.texto(cx, yy, linha[k], 9, False, TXT, "direita")
                 else:
-                    doc.texto(cx, yy, pdf.cortar(v, COLW * frac - 6, 9), 9, False, TXT)
-        sal = f" · {m['salario']} no salário" if m["salario"] else ""
-        doc.texto(x, yy + 18, f"Total: {m['total']}{sal}.", 8.5, True, TXT)
+                    doc.texto(cx, yy, pdf.cortar(linha[k], COLW * frac - 6, 9), 9, False, TXT)
+        if ini + LIN_H >= len(m["linhas"]):
+            sal = f" · {m['salario']} no salário" if m["salario"] else ""
+            doc.texto(x, yy + 18, f"Total: {m['total']}{sal}.", 8.5, True, TXT)
 
     # os gráficos, o Fluxo, o Saldo em caixa e a Evolução em duas colunas, na ordem da tela; o par que não cabe vai para a
     # página seguinte
-    itens = [(alto(b), lambda x, y0, b=b: bloco(b, x, y0)) for b in r["blocos"]]
+    itens = [(alto(p), lambda x, y0, b=p: bloco(b, x, y0)) for b in r["blocos"] for p in em_partes(b)]
     if r["fluxo"]:
         itens.append((60 + 16 * len(r["fluxo"]), fluxo))
     itens += [(alto(b), lambda x, y0, b=b: bloco(b, x, y0)) for b in r["fim"]]
-    itens += [(60 + 16 * len(m["linhas"]), lambda x, y0, m=m: tabela_horas(m, x, y0)) for m in r["horas"]]
+    itens += [(60 + 16 * len(m["linhas"][k:k + LIN_H]), lambda x, y0, m=m, k=k: tabela_horas(m, k, x, y0))
+              for m in r["horas"] for k in range(0, max(1, len(m["linhas"])), LIN_H)]
     while itens:
         par, itens = itens[:2], itens[2:]
         h = max(a for a, _ in par)
@@ -6548,7 +6593,8 @@ class Handler(BaseHTTPRequestHandler):
                                    nome_relatorio_graficos())
             if p in ("/relatorio-graficos", "/relatorio-graficos.html"):
                 return self.enviar(200, gerar_relatorio_graficos(ler(), (q.get("tema") or [None])[0], (q.get("parte") or [""])[0] == "1",
-                                                                 uso_ler(), (q.get("horas") or [""])[0] == "1"), "text/html; charset=utf-8")
+                                                                 uso_ler(), (q.get("horas") or [""])[0] == "1", (q.get("larg") or [None])[0]),
+                                   "text/html; charset=utf-8")
             if p == "/api/graficos/uso":  # 1.166.0: o uso do limite mês a mês, para o gráfico dos Cartões
                 return self.enviar(200, {"meses": graficos.uso_da_tela(uso_ler())})
             if p in ("/relatorio-oportunidades", "/relatorio-oportunidades.html"):

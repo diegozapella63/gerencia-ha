@@ -6,16 +6,18 @@ Banco Sol e Banco Lua), hoje 13/12/2026."""
 import copy
 import json
 import os
+import re
 import unittest
 import unittest.mock
 from datetime import date
 
 from tests import casa_graficos
-from tests.base import importar_servidor, ler_pdf
+from tests.base import importar_servidor, ler_pdf, lugares_pdf
 S = importar_servidor()
 import calc  # noqa: E402
 import ferramentas  # noqa: E402
 import graficos as G  # noqa: E402
+import pdf  # noqa: E402
 
 HOJE = date(2026, 12, 13)
 
@@ -386,11 +388,11 @@ class TestDesenho(unittest.TestCase):
         g = G.dados(d, HOJE)
         bl = G.blocos(d, g, HOJE, {"meses": {"2026-11": {"k-lua": {"pct": 72.0}}, "2026-12": {"k-lua": {"pct": 76.7}}}})
         self.assertEqual([b["id"] for b in bl], ["renda", "subiu", "subiu3", "sobra", "horas", "cartoes"], "1.174.0: com o subiu3")
-        self.assertIn("desenho", bl[5]["aneis"][0]["historico"])
+        self.assertTrue(bl[5]["aneis"][0]["historico"]["formas"])
         import pdf
         doc = pdf.Documento("x", deitada=True)
         for b in bl:
-            for des in [b["desenho"]] + [y for a in b.get("aneis", []) for y in (a["anel"], a["faturas"], a["historico"].get("desenho"))]:
+            for des in [b["desenho"]] + [y for a in b.get("aneis", []) for y in (a["anel"], a["faturas"], a["historico"])]:
                 if des:
                     s = G.svg(des, b["titulo"])
                     self.assertTrue(s.startswith('<svg class="graf" viewBox="0 0 '), b["id"])
@@ -412,7 +414,10 @@ class TestDesenho(unittest.TestCase):
             d["lancamentos"].append(l(f"z{k}", "despesa", "Coisa", 30 + k, "2026-12-03", f"c-{k}"))
         b = G.blocos(d, G.dados(d, HOJE), HOJE)[1]
         self.assertEqual(len(b["tabela"]), G.RANKING)
-        self.assertIn("Categoria 11 com.", G.svg(b["desenho"]))
+        self.assertIn("Categoria 11 com um nome…", G.svg(b["desenho"]), "1.192.0: cortado pela largura, com as reticências")
+        self.assertNotIn("bem comprido", G.svg(b["desenho"]))
+        largo = G.blocos(d, G.dados(d, HOJE), HOJE, W=900, letra=G.LETRA)[1]
+        self.assertIn("Categoria 11 com um nome bem comprido", G.svg(largo["desenho"]), "na tela larga, inteiro")
         v = G.blocos(S.vazio(), G.dados(S.vazio(), HOJE), HOJE)
         self.assertEqual([x["id"] for x in v], ["renda", "subiu", "subiu3", "sobra"])
         self.assertTrue(all(x["vazio"] for x in v))
@@ -441,7 +446,7 @@ class TestRelatorio(unittest.TestCase):
         p = S.gerar_relatorio_graficos(S.ler(), "claro", parte=True).decode()
         self.assertTrue(p.startswith("<style>:host"))
         self.assertIn('data-escolhas="{&quot;pdf&quot;: &quot;graficos-', p)
-        self.assertIn("O uso do limite mês a mês aparece depois de 2 meses.", p)
+        self.assertNotIn("O uso do limite mês a mês aparece depois de 2 meses.", p, "1.192.0: sem a frase repetida em cada cartão")
         self.assertIn('<main class="relatorio" ', S.gerar_relatorio_graficos(S.ler(), None, parte=True).decode())
         b = S.gerar_relatorio_graficos_pdf(S.ler(), uso)
         tx = [t for pg in ler_pdf(b) for t in pg]
@@ -450,7 +455,7 @@ class TestRelatorio(unittest.TestCase):
                   "Saldo em caixa", "Evolução do patrimônio", evo["texto"], "Atenção"):
             self.assertIn(t, tx)
         r = S.dados_relatorio_graficos(S.ler())
-        self.assertEqual([n for n, _ in r["resumo"]], ["Saldo em caixa", "Gastos em dezembro", "Renda comprometida", "Quanto sobrou", "Uso do limite"][:len(r["resumo"])])
+        self.assertEqual([n for n, _ in r["resumo"]], ["Saldo em caixa", "Saiu em dezembro", "Renda comprometida", "Quanto sobrou", "Uso do limite"][:len(r["resumo"])])
 
     def test_apontamento_de_horas_com_a_opcao(self):
         # 1.189.0 (o dono: "Apontamento de horas podem aparecer no relatório mediante opção"): só com horas=1
@@ -517,6 +522,118 @@ class TestRelatorioComOsSinais(unittest.TestCase):
         self.assertIn('class="sin ruim">Atenção', sec[:sec.index("</section>")])
         tx = [t for pg in ler_pdf(S.gerar_relatorio_graficos_pdf(S.ler())) for t in pg]
         self.assertIn(frase, tx)
+
+
+class TestDesenho1192(unittest.TestCase):
+    """1.192.0 (a revisão final): a escala que não corta, a letra de 12, o passo de 2,5 e os Cartões que cabem na folha."""
+
+    @staticmethod
+    def caixa(t, x, tam, al, neg):
+        w = pdf.largura(t, tam, neg)
+        x0 = x - {"esquerda": 0, "centro": w / 2, "direita": w}[al]
+        return x0, x0 + w
+
+    def test_o_numero_da_escala_e_o_da_linha(self):
+        self.assertEqual([G.eixo(v, 2.5) for v in (0, 2.5, 5, 7.5, 10)], ["0", "2,5", "5", "7,5", "10"], "de 2,5 em 2,5: antes, 0, 2, 5, 8 e 10")
+        self.assertEqual([G.eixo(v, 0.5) for v in (0, 0.5, 1)], ["0", "0,5", "1"])
+        self.assertEqual([G.eixo(v, 25) for v in (-25, 0, 25)], ["−25", "0", "25"])
+        self.assertEqual([G.eixo(v, 250) for v in (750, 1000, 1250)], ["750", "1 mil", "1,25 mil"])
+        self.assertEqual([G.eixo(v, 50000) for v in (0, 150000, 1000000, 1050000)], ["0", "150 mil", "1 mi", "1,05 mi"])
+        self.assertEqual((G.eixo_pct(2.5, 2.5), G.eixo_h(40, 20), G.eixo(2e9, 1e9)), ("2,5%", "40 h", "2 bi"))
+        self.assertEqual([G.compacto(v) for v in (711.9, 999.7, 0, -0.2, 1200000, 999960, 2.5e9, -3450)],
+                         ["712", "1 mil", "0", "0", "1,2 mi", "1 mi", "2,5 bi", "−3,5 mil"])
+        self.assertEqual((calc.fmt_num(44.5, 0), calc.fmt_num(1.005), calc.fmt_num(-0.125), calc.fmt_num(1234567, 0)), ("45", "1,01", "-0,13", "1.234.567"),
+                         "a metade sobe, como na tela")
+
+    def test_nada_sai_do_desenho_nem_encosta(self):
+        meses = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+        nomes = [{"nome": n, "atual": a, "anterior": b} for n, a, b in (("Mercado", 1250.4, 300), ("Casa e construção de tudo um pouco", 15000, 100), ("Lazer", 30, 25), ("Luz", 10, 90000))]
+        for W in (254, 324, 360, 604, 1200):  # 254: o celular de 320
+            for m in (0.4, 7, 160, 845, 12345, 154000, 1.5e6, 2.4e8):
+                des = {"barras": G.barras(meses, [[(m * (k + 1) / 12, "a")] for k in range(12)], ref=(m * 0.7, G.compacto(m * 0.7), "ruim"), topo=[G.compacto(m * (k + 1) / 12) for k in range(12)],
+                                          destaque=11, W=W, letra=G.LETRA),
+                       "faturas": G.barras(meses[:4], [[(m, "a")]] * 4, H=120, topo=[G.compacto(m)] * 4, destaque=2, tracejar=(3,), W=W, letra=G.LETRA),
+                       "linha": G.linha(meses, [m * (k - 5) / 6 for k in range(12)], eixo=G.eixo, W=W, letra=G.LETRA),
+                       "subiu": G.divergente(nomes, W=W, letra=G.LETRA)}
+                for nome, g in des.items():
+                    with self.subTest(W=W, m=m, desenho=nome):
+                        textos = [f for f in g["formas"] if f[0] == "txt"]
+                        self.assertEqual({f[4] for f in textos}, {12}, "a letra é sempre 12")
+                        linhas = {}
+                        for f in textos:
+                            a, b = self.caixa(f[3], f[1], f[4], f[6], f[7])
+                            self.assertGreaterEqual(a, -0.01, f"«{f[3]}» cortado à esquerda")
+                            self.assertLessEqual(b, W + 8, f"«{f[3]}» cortado à direita")
+                            linhas.setdefault(round(f[2], 1), []).append((a, b, f[3]))
+                        for y, ts in linhas.items():
+                            ts.sort()
+                            for (_, b, t1), (a, _, t2) in zip(ts, ts[1:]):
+                                self.assertLessEqual(b, a + 0.01, f"«{t1}» em cima de «{t2}»")
+                        esc = sorted(f[2] for f in textos if f[6] == "direita") if nome != "subiu" else []
+                        self.assertTrue(all(b - a >= 11.9 for a, b in zip(esc, esc[1:])), "os números da escala não se encostam")
+
+    def test_subiu_pouco_nao_e_vermelho(self):
+        # o Mercado subiu R$ 300 (conta), a Luz R$ 5 (não conta) e o Lazer caiu
+        itens = [{"nome": "Mercado", "atual": 900, "anterior": 600}, {"nome": "Luz", "atual": 105, "anterior": 100}, {"nome": "Lazer", "atual": 10, "anterior": 80}]
+        self.assertEqual([f[5] for f in G.divergente(itens)["formas"] if f[0] == "ret"], ["ruim", "mut", "bom"])
+        d = dados()
+        for k in range(5):
+            d["categorias"].append({"id": f"c-{k}", "nome": f"Tema {k}", "tipo": "despesa", "cor": "#123456"})
+            d["lancamentos"].append(l(f"z{k}", "despesa", "Coisa", 30 + k if k else 5, "2026-12-03", f"c-{k}"))
+        b = G.blocos(d, G.dados(d, HOJE), HOJE)[1]
+        self.assertIn(("mut", "Subiu pouco"), b["legenda"])
+        self.assertRegex(b["texto"], r"^\d categorias subiram\. As 3 maiores: ", "a conta é de todas; a lista, das três maiores")
+        self.assertIn("Vermelho: subiu pelo menos R$ 20 e 10%.", b["nota"])
+
+    def cartoes(self, n, uso=True):
+        d = dados()
+        d["bancos"] = [{"id": f"b{k}", "nome": f"Banco {k + 1}", "contas": [{"id": f"k{k}", "pessoa": "Carla", "cartao": True, "fechamento": 3, "vencimento": 10, "limite": 1000 + k}]}
+                       for k in range(n)]
+        d["lancamentos"] = [x for x in d["lancamentos"] if not x.get("cartao")]
+        d["lancamentos"] += [l(f"cc{k}", "despesa", "Loja", 100 + k, "2026-12-01", "c-compras", pago=False, conta=f"k{k}", cartao=True) for k in range(n)]
+        u = {"meses": {m: {f"k{k}": {"pct": p} for k in range(n)} for m, p in (("2026-11", 72.0), ("2026-12", 76.7))}} if uso else None
+        return d, u
+
+    def test_os_cartoes_cabem_na_folha(self):
+        """Com 3 cartões, o terceiro saía para fora do papel (o nome, o limite e os dois gráficos)."""
+        for n in (1, 2, 3, 6, 9):
+            for uso in (True, False):
+                d, u = self.cartoes(n, uso)
+                pgs = lugares_pdf(S.gerar_relatorio_graficos_pdf(d, u))
+                with self.subTest(n=n, uso=uso):
+                    for k, pg in enumerate(pgs):
+                        corpo = [t for t in pg if t[3] not in ("Correr", "IA", " Code", "DESENVOLVIMENTO DE SOFTWARES") and not t[3].startswith("página ")]
+                        self.assertLessEqual(max(t[1] for t in corpo), 595.28 - 50, f"folha {k + 1}: nada em cima do pé nem fora do papel")
+                        self.assertGreaterEqual(min(t[0] for t in corpo), 20)
+                    todos = [t[3] for pg in pgs for t in pg]
+                    nomes = [t for t in todos if re.fullmatch(r"Banco \d[^:]*", t)]
+                    self.assertEqual(len(nomes), n, "cada cartão uma vez")
+                    self.assertEqual(todos.count("Cartões"), 1)
+                    self.assertEqual(sum(1 for t in todos if t.startswith("O limite usado: as compras")), 1, "a nota, uma vez")
+                    self.assertEqual("Cartões (continuação)" in todos, n > 1)
+
+    def test_muitas_horas_cabem_na_folha(self):
+        d = dados()
+        d["ajustes"]["hora_on"] = True
+        hj = date.today()
+        d["horas"] = [{"id": f"h{k}", "data": hj.replace(day=1 + k % 28).isoformat(), "horas": 1} for k in range(60)]
+        pgs = lugares_pdf(S.gerar_relatorio_graficos_pdf(d, None, com_horas=True))
+        self.assertLessEqual(max(t[1] for pg in pgs for t in pg if t[2] == 9), 595.28 - 50)
+        todos = [t[3] for pg in pgs for t in pg]
+        self.assertEqual(todos.count("1 h"), 60, "nenhum dia perdido")
+        self.assertNotIn("Observação", todos, "ninguém preencheu: a coluna sai")
+        self.assertNotIn("Horário", todos)
+        self.assertEqual(sum(1 for t in todos if t.startswith("Total: 60 h")), 1)
+
+    def test_a_largura_que_o_app_pede(self):
+        d = dados()
+        for larg, w in (("254", 254), ("604", 604), ("20", 200), ("99999", 1600), ("x", 360), (None, 360)):
+            h = S.gerar_relatorio_graficos(d, "claro", parte=True, larg=larg).decode()
+            self.assertIn(f'viewBox="0 0 {w} 170"', h, larg)
+            self.assertIn(f'max-width:{w}px', h)
+            letras = {t for s in re.findall(r'<svg class="graf".*?</svg>', h, re.S) for t in re.findall(r'<text [^>]*font-size="(\d+)"', s)}
+            self.assertEqual(letras, {"12", "13"}, "a letra, 12 (a do anel, 13)")
+
 
 
 if __name__ == "__main__":

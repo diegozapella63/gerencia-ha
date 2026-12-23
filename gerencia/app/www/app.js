@@ -158,9 +158,11 @@ const pct = v => NFP.format(v);
 const NF1 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const pct1 = v => NF1.format(v);
 const brlS = (v, c = 2) => (v < -0.005 ? '−' : '') + brl(Math.abs(v), c);
-const compacto = v => S.oculto ? '•••' : NFC.format(v);
+// 1.192.0: «712» (sem centavos), «1,5 mil», «2,3 mi»: o compacto do graficos.py
+const curto = v => { const a = Math.abs(v), t = NFC.format(a < 1000 ? Math.round(a) : a); return (v < 0 && t !== '0' ? '−' : '') + t; };
+const compacto = v => S.oculto ? '•••' : curto(v);
 // 1.188.0 (o dono, com o print da barra lateral: "faltou o R$ da moeda aqui"): o dinheiro curto com o R$
-const brlLado = v => S.oculto ? '•••' : 'R$ ' + NFC.format(v);
+const brlLado = v => S.oculto ? '•••' : 'R$ ' + curto(v);
 // dinheiro digitado: "100.000", "100000", "1.234,56" ou "1234,5"
 const numDinheiro = t => { const s = String(t ?? '').trim().replace(/[\sR$]/g, ''); if (!s) return NaN; return parseFloat(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '') : s); };
 const parseNum = t => { const s = String(t ?? '').trim().replace(/\s/g, ''); if (!s) return NaN; return parseFloat(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); };
@@ -1116,11 +1118,18 @@ function telaRelatorioOB() {
   </div><div id="rel-corpo" class="rel-corpo"></div>`;
 }
 // 1.166.0: Mais › Relatório › Gráficos, os mesmos dos Gráficos (o servidor desenha pelo graficos.py): o Baixar PDF e a parte
-const REL_GR = { chave: null, html: '', escolhas: null, horas: false };
+const REL_GR = { chave: null, html: '', escolhas: null, horas: false, larg: 0 };
+// 1.192.0: o servidor desenha na largura do cartão do gráfico (sem o respiro; em duas colunas a partir de 900 px, o @container do
+// CSS_RELATORIO), para a letra sair com 12 px; a barra de rolagem que aparece não pede tudo de novo
+function largGrafRel() {
+  const w = ($('#rel-corpo') || {}).clientWidth, l = w ? Math.round((w >= 900 ? (w - 18) / 2 : w) - 34) : 0;
+  if (l && Math.abs(l - REL_GR.larg) > 9) REL_GR.larg = l;
+  return REL_GR.larg;
+}
 const relGrQuery = parte => {
   const q = new URLSearchParams();
   if (REL_GR.horas && horasCfg().ligado) q.set('horas', '1');  // 1.189.0
-  if (parte) q.set('tema', document.documentElement.dataset.theme === 'light' ? 'claro' : 'escuro'), q.set('parte', '1');
+  if (parte) q.set('tema', document.documentElement.dataset.theme === 'light' ? 'claro' : 'escuro'), q.set('parte', '1'), q.set('larg', largGrafRel());
   return q.toString();
 };
 /* 1.189.0 (o dono: "Apontamento de horas podem aparecer no relatório mediante opção"): com o Salário por hora ligado, o
@@ -1181,7 +1190,7 @@ function pintarParteRel(R, aba, url, query, mudou) {
   // 1.192.0 (FA-X08): o que não abriu tem onde tocar; fora do shadow, na página, para o botão ser o de sempre
   if (R.falhou) { raiz.innerHTML = '<slot></slot>'; el.innerHTML = falhaHtml(R.falhou, 'data-a="rel-de-novo"'); return; }
   if (el.firstChild) el.innerHTML = '';
-  if (raiz.innerHTML !== R.html) raiz.innerHTML = R.html;
+  if (el.parte !== R.html) { el.parte = R.html; raiz.innerHTML = R.html; }
 }
 function relDeNovo() {
   for (const R of [REL, REL_OB, REL_GR]) if (R.falhou) { R.chave = null; R.falhou = ''; }
@@ -1910,7 +1919,7 @@ function niceStep(x) {
 function desenharEvolucao() {
   const el = $('#ch-evo');
   if (!el || !CACHE.proj) return;
-  const W = Math.max(200, el.clientWidth), H = 236, pl = 50, pr = 10, pt = 22, pb = 26;
+  const W = Math.max(200, el.clientWidth), H = 236, pr = 10, pt = 22, pb = 26;
   const proj = CACHE.proj.pts;
   const anos = S.ui.gAnos;
   const t0 = proj[0].t;
@@ -1923,15 +1932,15 @@ function desenharEvolucao() {
   let lo = Math.min(...vals), hi = Math.max(...vals);
   if (hi - lo < 1) { hi += 1; lo = Math.max(0, lo - 1); }
   const step = niceStep((hi - lo) / 4);
-  const yMin = Math.max(0, Math.floor(lo / step) * step), yMax = Math.ceil(hi / step) * step;
+  const yMin = Math.max(0, Math.floor(lo / step) * step), yMax = Math.ceil(hi / step) * step, escala = marcasG(yMin, yMax, step), pl = margemG(escala);
   const X = t => pl + (t - xMin) / ((xMax - xMin) || 1) * (W - pl - pr);
   const Y = v => pt + (1 - (v - yMin) / ((yMax - yMin) || 1)) * (H - pt - pb);
   const linha = (pts, f) => pts.map((p, k) => `${k ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(f(p)).toFixed(1)}`).join('');
 
   let g = '';
-  for (let v = yMin; v <= yMax + step / 2; v += step) {
+  for (const [v, t] of escala) {
     const y = Y(v).toFixed(1);
-    g += `<line class="grid" x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}"/><text x="${pl - 8}" y="${(+y + 4).toFixed(1)}" text-anchor="end">${compacto(v)}</text>`;
+    g += `<line class="grid" x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}"/><text x="${pl - 6}" y="${(+y + 4).toFixed(1)}" text-anchor="end">${t}</text>`;
   }
   // eixo x
   const marcas = [];
@@ -3068,18 +3077,18 @@ function desenharFluxo() {
   const el = $('#ch-fluxo');
   const serie = CACHE.fluxo;
   if (!el || !serie) return;
-  const W = Math.max(200, el.clientWidth), H = 230, pl = 46, pr = 6, pt = 10, pb = 24;
+  const W = Math.max(200, el.clientWidth), H = 230, pr = 6, pt = 10, pb = 24;
   const max = Math.max(1, ...serie.map(m => Math.max(m.ent, m.sai + m.apo + m.est)));
-  const step = niceStep(max / 2), top = Math.ceil(max / step) * step;
+  const step = niceStep(max / 2), top = Math.ceil(max / step) * step, marcas = marcasG(-top, top, step), pl = margemG(marcas);
   const zero = pt + (H - pt - pb) / 2;
   const Y = v => zero - v / top * ((H - pt - pb) / 2);
   const banda = (W - pl - pr) / serie.length, bw = Math.min(22, banda * 0.62);
   // muitos meses: menos nomes embaixo (o ano no lugar de janeiro) e pontos menores
   const passoN = serie.length <= 7 ? 1 : Math.max(2, Math.ceil(serie.length / Math.max(1, Math.floor((W - pl - pr) / 30)))), rp = Math.max(1.6, Math.min(4, banda * 0.3)), longo = serie.length > 12;
   let g = '';
-  for (let v = -top; v <= top + 1; v += step) {
+  for (const [v, t] of marcas) {
     const y = Y(v).toFixed(1);
-    g += `<line class="grid${v === 0 ? ' zero' : ''}" x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}"/><text x="${pl - 8}" y="${(+y + 4).toFixed(1)}" text-anchor="end">${v < 0 ? '−' : ''}${compacto(Math.abs(v))}</text>`;
+    g += `<line class="grid${v === 0 ? ' zero' : ''}" x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}"/><text x="${pl - 6}" y="${(+y + 4).toFixed(1)}" text-anchor="end">${t}</text>`;
   }
   const r = Math.min(4, bw / 2);
   serie.forEach((m, i) => {
@@ -3176,25 +3185,27 @@ function desenharSaldo() {
   const el = $('#ch-saldo');
   const serie = CACHE.fluxo;
   if (!el || !serie) return;
-  const W = Math.max(200, el.clientWidth), H = 190, pl = 46, pr = 10, pt = 12, pb = 24;
+  const W = Math.max(200, el.clientWidth), H = 190, pr = 10, pt = 12, pb = 24;
   const vals = serie.map(m => m.saldo);
   let lo = Math.min(0, ...vals), hi = Math.max(...vals, 1);
   const step = niceStep((hi - lo) / 4 || 1);
   lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const marcas = marcasG(lo, hi, step), pl = margemG(marcas);
   const X = i => pl + (i + 0.5) * (W - pl - pr) / serie.length;
   const Y = v => pt + (1 - (v - lo) / ((hi - lo) || 1)) * (H - pt - pb);
   let g = '';
-  for (let v = lo; v <= hi + step / 2; v += step) {
+  for (const [v, t] of marcas) {
     const y = Y(v).toFixed(1);
-    g += `<line class="grid${Math.abs(v) < 1e-9 ? ' zero' : ''}" x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}"/><text x="${pl - 8}" y="${(+y + 4).toFixed(1)}" text-anchor="end">${v < 0 ? '−' : ''}${compacto(Math.abs(v))}</text>`;
+    g += `<line class="grid${Math.abs(v) < 1e-9 ? ' zero' : ''}" x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}"/><text x="${pl - 6}" y="${(+y + 4).toFixed(1)}" text-anchor="end">${t}</text>`;
   }
   const ia = serie.findIndex(m => m.atual);
   const corte = ia >= 0 ? ia : serie.filter(m => !m.prev).length - 1;
   const path = (a, b) => serie.slice(a, b + 1).map((m, k) => `${k ? 'L' : 'M'}${X(a + k).toFixed(1)},${Y(m.saldo).toFixed(1)}`).join('');
   if (corte >= 0) g += `<path class="l-hist" d="${path(0, corte)}"/>`;
   if (corte < serie.length - 1) g += `<path class="l-proj" d="${path(Math.max(0, corte), serie.length - 1)}"/>`;
+  const sm = saltoG(MESES, (W - pl - pr) / serie.length), fim = ia >= 0 ? ia : serie.length - 1;  // os meses que cabem, a partir do de agora
   serie.forEach((m, i) => {
-    if (serie.length <= 7 || i % 2 === 0 || m.atual) g += `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="middle"${m.atual ? ' class="hoje-t"' : ''}>${MESES[+m.ym.slice(5) - 1]}</text>`;
+    if ((i - fim) % sm === 0) g += `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="middle"${m.atual ? ' class="hoje-t"' : ''}>${MESES[+m.ym.slice(5) - 1]}</text>`;
   });
   if (corte >= 0) g += `<circle class="pt" cx="${X(corte).toFixed(1)}" cy="${Y(serie[corte].saldo).toFixed(1)}" r="4.5" fill="var(--accent)"/>`;
   g += `<circle class="pt" cx="${X(serie.length - 1).toFixed(1)}" cy="${Y(serie[serie.length - 1].saldo).toFixed(1)}" r="4.5" fill="var(--accent)"/>`;
@@ -3388,18 +3399,46 @@ function textoCartao(c) {
 }
 const textoSubiu = (s, campo = 'anterior') => s.itens.filter(x => subiuDe(x, campo)).sort((a, b) => (b.atual - b[campo]) - (a.atual - a[campo])).slice(0, 3).map(x => `${x.nome} +${brlG(x.atual - x[campo])}`).join(', ');
 
-// os desenhos (os do graficos.py, a mesma caixa de 360 de largura): uma lista de formas, depois o SVG
-const GW = 360;
+/* os desenhos (os do graficos.py): uma lista de formas, depois o SVG. 1.192.0 (a revisão final): cada gráfico é desenhado
+   depois de ir para a tela, na largura do cartão e com a letra sempre de 12 px (antes, uma figura de 360 que esticava: 7,5 px
+   no celular e 21 na TV). A margem da escala é a do número mais largo (antes, fixa: «150 mil» saía «50 mil»), e o mês e o
+   número que não cabem são pulados */
 const COR_PILHA = { fixos: '#62B5FF', parcelas: '#FFA23E', assinaturas: '#B99BFF' };
 const COR_G = { a: 'var(--accent)', ruim: 'var(--danger)', bom: 'var(--good)', mut: 'var(--muted)', linha: 'var(--line)', txt: 'var(--text)' };
 const corG = c => COR_G[c] || COR_PILHA[c] || c;
-const pctEixo = v => NF0.format(v) + '%';
-function barrasG(rotulos, pilhas, o = {}) {
-  const H = o.H || 170, fmt = o.fmt || compacto, pl = 34, pr = 6, pt = 16, pb = 20, n = Math.max(1, rotulos.length), f = [];
-  const mx = Math.max(...pilhas.map(p => p.reduce((s, x) => s + x[0], 0)), o.ref ? o.ref[0] : 0, 1), st = niceStep(mx / 3), alto = Math.ceil(mx / st) * st;
-  const y = v => pt + (1 - v / alto) * (H - pt - pb);
-  for (let v = 0; v <= alto + st / 2; v += st) { f.push(['lin', pl, y(v), GW - pr, y(v), 'linha', 1, false]); f.push(['txt', pl - 6, y(v) + 4, fmt(v), 11, 'mut', 'direita', false]); }
-  const banda = (GW - pl - pr) / n, bw = Math.min(22, banda * 0.62);
+const LETRA_G = 12;
+let LAPIS = null;
+function medirG(texto, forte = false) {
+  if (!LAPIS) LAPIS = document.createElement('canvas').getContext('2d');
+  LAPIS.font = `${forte ? 700 : 500} ${LETRA_G}px ${getComputedStyle(document.body).fontFamily}`;
+  return LAPIS.measureText(texto).width;
+}
+const cortarG = (t, larg) => { t = String(t); if (medirG(t) <= larg) return t; while (t && medirG(t + '…') > larg) t = t.slice(0, -1); return t.trimEnd() + '…'; };
+// de quantos em quantos os textos cabem lado a lado, cada um num vão (1: todos)
+const saltoG = (textos, vao) => Math.max(1, Math.ceil((Math.max(0, ...textos.filter(Boolean).map(t => medirG(t, true))) + 4) / vao));
+// a margem da escala: a do número mais largo ([valor, texto]; o da referência também), com o espaço até o gráfico
+const margemG = (marcas, ref = '') => Math.ceil(Math.max(medirG(ref, true), ...marcas.map(m => medirG(m[1])))) + 8;
+const marcasG = (de, ate, st, fmt = eixo) => Array.from({ length: Math.round((ate - de) / st) + 1 }, (_, k) => [de + k * st, fmt(de + k * st, st)]);
+// o número da escala, com as casas que o passo pede (de 2,5 em 2,5: «2,5», e não «2»), para ser o valor da linha
+const UNIDADES = [[1e9, ' bi'], [1e6, ' mi'], [1e3, ' mil'], [1, '']];
+const NFE = [0, 1, 2, 3].map(c => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: c }));
+function eixoG(v, st) {
+  const a = Math.abs(v), [u, nome] = UNIDADES.find(x => a >= x[0] - 1e-6) || UNIDADES[3], x = st / u;
+  const casas = [0, 1, 2].findIndex(c => Math.abs(x * 10 ** c - Math.round(x * 10 ** c)) < 1e-6);
+  return (v < -1e-9 ? '−' : '') + NFE[casas < 0 ? 3 : casas].format(a / u) + nome;
+}
+const eixo = (v, st) => S.oculto ? '•••' : eixoG(v, st);
+const eixoPct = (v, st) => eixoG(v, st) + '%';
+const eixoH = (v, st) => eixoG(v, st) + ' h';
+const barrasG = (rotulos, pilhas, o = {}) => W => {
+  const H = o.H || 170, pr = 6, pt = 16, pb = 20, n = Math.max(1, rotulos.length), f = [], ref = o.ref;
+  const mx = Math.max(...pilhas.map(p => p.reduce((s, x) => s + x[0], 0)), ref ? ref[0] : 0, 1), st = niceStep(mx / 3), alto = Math.ceil(mx / st) * st;
+  const y = v => pt + (1 - v / alto) * (H - pt - pb), marcas = marcasG(0, alto, st, o.eixo), pl = margemG(marcas, ref ? ref[1] : '');
+  for (const [v, t] of marcas) {
+    f.push(['lin', pl, y(v), W - pr, y(v), 'linha', 1, false]);
+    if (!ref || Math.abs(y(v) - y(ref[0])) >= LETRA_G) f.push(['txt', pl - 6, y(v) + 4, t, LETRA_G, 'mut', 'direita', false]);  // o número que encostaria no da referência sai
+  }
+  const banda = (W - pl - pr) / n, bw = Math.min(22, banda * 0.62), somas = [];
   pilhas.forEach((p, i) => {
     const x = pl + i * banda + (banda - bw) / 2;
     let acc = 0;
@@ -3409,46 +3448,54 @@ function barrasG(rotulos, pilhas, o = {}) {
       f.push(['ret', x, y0, bw, Math.max(0.5, y1 - y0), prev ? cor.slice(0, -1) : cor, 0, (o.tracejar || []).includes(i) || prev ? 0.45 : 1]);
       acc += val;
     }
-    if (o.topo && o.topo[i]) f.push(['txt', x + bw / 2, y(acc) - 4, o.topo[i], 10.5, 'txt', 'centro', true]);
-    f.push(['txt', pl + i * banda + banda / 2, H - 6, rotulos[i], 11, i === o.destaque ? 'txt' : 'mut', 'centro', i === o.destaque]);
+    somas.push(acc);
   });
-  if (o.ref) { f.push(['lin', pl, y(o.ref[0]), GW - pr, y(o.ref[0]), o.ref[2], 1.4, true]); f.push(['txt', GW - pr, y(o.ref[0]) - 4, o.ref[1], 10.5, o.ref[2], 'direita', true]); }
-  return { w: GW, h: H, formas: f };
-}
-const cortarG = (t, n) => { t = String(t); return t.length <= n ? t : t.slice(0, n - 1).trimEnd() + '.'; };
-function divergenteG(itens, campo) {
-  const fmt = v => (v > 0 ? '+' : v < 0 ? '−' : '') + brl(Math.abs(v), 0), lh = 24, pt = 4, H = pt + lh * Math.max(1, itens.length) + 4;
-  const x0 = 118, x1 = 292, meio = (x0 + x1) / 2, mx = Math.max(...itens.map(i => Math.abs(i.atual - i[campo])), 1), f = [['lin', meio, pt, meio, H - 4, 'linha', 1, false]];
+  if (ref) { f.push(['lin', pl, y(ref[0]), W - pr, y(ref[0]), ref[2], 1.4, true]); f.push(['txt', pl - 6, y(ref[0]) + 4, ref[1], LETRA_G, ref[2], 'direita', true]); }
+  const topo = o.topo || [], fim = o.destaque === undefined ? n - 1 : o.destaque, sm = saltoG(rotulos, banda), stp = saltoG(topo, banda);
+  rotulos.forEach((r, i) => {
+    const xc = pl + (i + 0.5) * banda;
+    if (topo[i] && (i - fim) % stp === 0) f.push(['txt', xc, y(somas[i]) - 4, topo[i], LETRA_G, 'txt', 'centro', true, true]);  // com o fundo do cartão atrás, para a linha não cortar o número
+    if ((i - fim) % sm === 0) f.push(['txt', xc, H - 6, r, LETRA_G, i === o.destaque ? 'txt' : 'mut', 'centro', i === o.destaque]);
+  });
+  return { w: W, h: H, formas: f };
+};
+// a barra para a direita quando subiu (vermelha, a que conta no sinal; cinza, a que subiu pouco) e para a esquerda (verde) quando caiu
+const divergenteG = (itens, campo) => W => {
+  const lh = 24, pt = 4, H = pt + lh * Math.max(1, itens.length) + 4, difs = itens.map(i => i.atual - i[campo]);
+  const tanto = difs.map(v => (v > 0 ? '+' : v < 0 ? '−' : '') + brl(Math.abs(v), 0));
+  const x0 = Math.min(Math.max(...itens.map(i => medirG(i.nome))), W * 0.4) + 12, x1 = W - Math.max(...tanto.map(t => medirG(t, true))) - 12;
+  const meio = (x0 + x1) / 2, mx = Math.max(...difs.map(Math.abs), 1), f = [['lin', meio, pt, meio, H - 4, 'linha', 1, false]];
   itens.forEach((i, k) => {
-    const dif = i.atual - i[campo], yc = pt + k * lh + lh / 2, w = (x1 - x0) / 2 * Math.abs(dif) / mx;
-    f.push(['txt', 0, yc + 4, cortarG(i.nome, 18), 12, 'txt', 'esquerda', false]);
-    if (w >= 0.5) f.push(['ret', dif > 0 ? meio : meio - w, yc - 6, w, 12, dif > 0 ? 'ruim' : 'bom', 3, 1]);
-    f.push(['txt', GW, yc + 4, fmt(dif), 11, dif > 0 ? 'ruim' : dif < 0 ? 'bom' : 'mut', 'direita', true]);
+    const dif = difs[k], yc = pt + k * lh + lh / 2, w = (x1 - x0) / 2 * Math.abs(dif) / mx, cor = dif < 0 ? 'bom' : subiuDe(i, campo) ? 'ruim' : 'mut';
+    f.push(['txt', 0, yc + 4, cortarG(i.nome, x0 - 8), LETRA_G, 'txt', 'esquerda', false]);
+    if (w >= 0.5) f.push(['ret', dif > 0 ? meio : meio - w, yc - 6, w, 12, cor, 3, 1]);
+    f.push(['txt', W, yc + 4, tanto[k], LETRA_G, cor, 'direita', true]);
   });
-  return { w: GW, h: H, formas: f };
-}
-function linhaG(rotulos, valores, o = {}) {
-  const H = o.H || 170, fmt = o.fmt || pctEixo, faixa = o.faixa, pl = 34, pr = 8, pt = 12, pb = 20, n = Math.max(1, rotulos.length), f = [];
+  return { w: W, h: H, formas: f };
+};
+const linhaG = (rotulos, valores, o = {}) => W => {
+  const H = o.H || 170, faixa = o.faixa, pr = 8, pt = 12, pb = 20, n = Math.max(1, rotulos.length), f = [];
   const vs = valores.filter(v => v !== null);
   let lo = Math.min(...vs, 0, faixa ? faixa[0] : 0), hi = Math.max(...vs, faixa ? faixa[1] : 1, 1);
   const st = niceStep((hi - lo) / 3 || 1);
   lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st;
-  const y = v => pt + (1 - (v - lo) / ((hi - lo) || 1)) * (H - pt - pb), x = i => pl + (i + 0.5) * (GW - pl - pr) / n;
-  if (faixa) f.push(['ret', pl, y(faixa[1]), GW - pl - pr, y(faixa[0]) - y(faixa[1]), 'bom', 0, 0.14]);
-  for (let v = lo; v <= hi + st / 2; v += st) {
+  const marcas = marcasG(lo, hi, st, o.eixo || eixoPct), pl = margemG(marcas);
+  const y = v => pt + (1 - (v - lo) / ((hi - lo) || 1)) * (H - pt - pb), x = i => pl + (i + 0.5) * (W - pl - pr) / n;
+  if (faixa) f.push(['ret', pl, y(faixa[1]), W - pl - pr, y(faixa[0]) - y(faixa[1]), 'bom', 0, 0.14]);
+  for (const [v, t] of marcas) {
     const zero = Math.abs(v) < 1e-9;
-    f.push(['lin', pl, y(v), GW - pr, y(v), zero ? 'mut' : 'linha', zero ? 1.2 : 1, false]);
-    f.push(['txt', pl - 6, y(v) + 4, fmt(v), 11, 'mut', 'direita', false]);
+    f.push(['lin', pl, y(v), W - pr, y(v), zero ? 'mut' : 'linha', zero ? 1.2 : 1, false]);
+    f.push(['txt', pl - 6, y(v) + 4, t, LETRA_G, 'mut', 'direita', false]);
   }
   let trecho = [];
   valores.concat([null]).forEach((val, i) => {
     if (val === null) { if (trecho.length > 1) f.push(['cam', trecho, 'a', 2]); trecho = []; } else trecho.push([x(i), y(val)]);
   });
   valores.forEach((val, i) => { if (val !== null) f.push(['cir', x(i), y(val), 3.6, (o.cores || {})[i] || 'a']); });
-  const passo = n <= 7 ? 1 : 2;
-  rotulos.forEach((r, i) => { if (i % passo === (n - 1) % passo) f.push(['txt', x(i), H - 6, r, 11, 'mut', 'centro', false]); });
-  return { w: GW, h: H, formas: f };
-}
+  const sm = saltoG(rotulos, (W - pl - pr) / n);
+  rotulos.forEach((r, i) => { if ((i - n + 1) % sm === 0) f.push(['txt', x(i), H - 6, r, LETRA_G, 'mut', 'centro', false]); });
+  return { w: W, h: H, formas: f };
+};
 function anelG(p, cor) {
   const raio = 26, esp = 7, c = raio + esp, f = [['anel', c, c, raio, esp, 100, 'linha']];
   if (p) f.push(['anel', c, c, raio, esp, Math.min(100, p), cor]);
@@ -3456,12 +3503,20 @@ function anelG(p, cor) {
   return { w: 2 * c, h: 2 * c, formas: f };
 }
 const n1 = v => Math.round(v * 10) / 10;
-function svgG(g, rotulo, cls = '') {
+// o lugar de um gráfico na página; o desenharGraficos o desenha na largura do cartão (o anel tem o tamanho dele)
+const DESENHOS = new Map();
+function svgG(desenho, rotulo, cls = '') {
+  if (typeof desenho !== 'function') return svgDe(desenho, rotulo, cls);
+  const k = 'g' + DESENHOS.size;
+  DESENHOS.set(k, () => svgDe(desenho(Math.max(200, $(`[data-des="${k}"]`).clientWidth)), rotulo, cls));
+  return `<div class="g-des" data-des="${k}"></div>`;
+}
+function svgDe(g, rotulo, cls = '') {
   const p = [];
   for (const s of g.formas) {
     const k = s[0];
     if (k === 'lin') p.push(`<line x1="${n1(s[1])}" y1="${n1(s[2])}" x2="${n1(s[3])}" y2="${n1(s[4])}" stroke="${corG(s[5])}" stroke-width="${s[6]}"${s[7] ? ' stroke-dasharray="5 4"' : ''}/>`);
-    else if (k === 'txt') p.push(`<text x="${n1(s[1])}" y="${n1(s[2])}" font-size="${s[4]}" fill="${corG(s[5])}" text-anchor="${{ esquerda: 'start', centro: 'middle', direita: 'end' }[s[6]]}"${s[7] ? ' font-weight="700"' : ''}>${esc(String(s[3]))}</text>`);
+    else if (k === 'txt') p.push(`<text x="${n1(s[1])}" y="${n1(s[2])}" font-size="${s[4]}" fill="${corG(s[5])}" text-anchor="${{ esquerda: 'start', centro: 'middle', direita: 'end' }[s[6]]}"${s[7] ? ' font-weight="700"' : ''}${s[8] ? ' stroke="var(--card)" stroke-width="4" stroke-linejoin="round" paint-order="stroke"' : ''}>${esc(String(s[3]))}</text>`);
     else if (k === 'ret') p.push(`<rect x="${n1(s[1])}" y="${n1(s[2])}" width="${n1(s[3])}" height="${n1(s[4])}" rx="${s[6]}" fill="${corG(s[5])}"${s[7] !== 1 ? ` opacity="${s[7]}"` : ''}/>`);
     else if (k === 'cam') p.push(`<polyline points="${s[1].map(([a, b]) => `${n1(a)},${n1(b)}`).join(' ')}" fill="none" stroke="${corG(s[2])}" stroke-width="${s[3]}" stroke-linejoin="round" stroke-linecap="round"/>`);
     else if (k === 'cir') p.push(`<circle cx="${n1(s[1])}" cy="${n1(s[2])}" r="${s[3]}" fill="${corG(s[4])}"/>`);
@@ -3474,7 +3529,7 @@ function svgG(g, rotulo, cls = '') {
 }
 const legG = itens => `<div class="leg">${itens.map(([c, t]) => `<span><i class="sw-q" style="--kc:${c.endsWith('~') ? `color-mix(in srgb, ${corG(c.slice(0, -1))} 45%, transparent)` : corG(c)}"></i>${t}</span>`).join('')}</div>`;
 const tomSinal = s => s === 'ruim' ? 'falta' : s === 'bom' ? 'bom' : '';
-const corpoG = (sinal, texto, miolo, nota) => `<div class="graf-card g-novo">${texto ? `<p class="g-txt${sinal === 'ruim' || sinal === 'bom' ? ' ' + sinal : ''}">${texto}</p>` : ''}${miolo}</div>${nota ? `<p class="nota">${nota}</p>` : ''}`;
+const corpoG = (sinal, texto, miolo, nota) => `<div class="graf-card g-novo">${texto ? `<p class="g-txt${sinal === 'ruim' || sinal === 'bom' ? ' ' + sinal : ''}">${esc(texto)}</p>` : ''}${miolo}</div>${nota ? `<p class="nota">${nota}</p>` : ''}`;
 const vazioG = t => `<div class="vazio g-vazio">${t}</div>`;
 // as seções novas dos Gráficos (a ordem do Relatório › Gráficos)
 function secoesGraficos() {
@@ -3483,7 +3538,7 @@ function secoesGraficos() {
   const r = g.renda, ms = r.meses;
   h.renda = cxSec('renda', 'percent', 'Renda comprometida', corpoG(r.sinal, textoRenda(r), ms.filter(x => x.pct !== null).length < 2 ? vazioG('O gráfico aparece depois de 2 meses de renda.')
     : svgG(barrasG(ms.map(x => mesCurto(x.mes)), ms.map(x => x.renda > 0 ? [[x.fixos / x.renda * 100, 'fixos'], [x.parcelas / x.renda * 100, 'parcelas'], [x.assinaturas / x.renda * 100, 'assinaturas']] : []),
-      { fmt: pctEixo, ref: [GF.renda, pctG(GF.renda), 'ruim'], topo: ms.map(x => x.pct !== null ? NF0.format(x.pct) + '%' : ''), destaque: ms.length - 1 }), 'Renda comprometida por mês')
+      { eixo: eixoPct, ref: [GF.renda, pctG(GF.renda), 'ruim'], topo: ms.map(x => x.pct !== null ? NF0.format(x.pct) + '%' : ''), destaque: ms.length - 1 }), 'Renda comprometida por mês')
       + legG([['fixos', 'Fixos'], ['parcelas', 'Parcelas'], ['assinaturas', 'Assinaturas']]),
   `Da renda de cada mês (menos os descontos na fonte). Vermelho: passou de ${pctG(GF.renda)} ou subiu ${GF.subidas} meses seguidos.`), tomSinal(r.sinal), false, 'g-');
   h.subiu = secaoSubiu(g.subiu, 'anterior');
@@ -3499,7 +3554,7 @@ function secoesGraficos() {
     const mh = hr.meses;
     h.horas = cxSec('horas', 'clock', 'Horas × previsão', corpoG(hr.sinal, textoHorasG(hr), svgG(barrasG(mh.map(x => mesCurto(x.mes)),
       mh.map(x => [[x.horas, 'a']].concat('previsao' in x ? [[Math.max(0, x.previsao - x.horas), 'a~']] : [])),
-      { fmt: v => NF0.format(v) + ' h', ref: [hr.estimativa, fmtH(hr.estimativa) + ' h', 'mut'], topo: mh.map(x => fmtH('previsao' in x ? x.previsao : x.horas)), destaque: mh.length - 1 }), 'Horas por mês')
+      { eixo: eixoH, ref: [hr.estimativa, fmtH(hr.estimativa) + ' h', 'mut'], topo: mh.map(x => fmtH('previsao' in x ? x.previsao : x.horas)), destaque: mh.length - 1 }), 'Horas por mês')
       + legG([['a', 'Horas'], ['a~', 'Previsão'], ['mut', 'Estimativa']]),
     `No mês de agora, a previsão pela média dos dias úteis. A hora vale ${brlG(hr.valor, 2)}.`), tomSinal(hr.sinal), false, 'g-');
   }
@@ -3511,8 +3566,7 @@ function secoesGraficos() {
       const anel = x.pct !== null ? svgG(anelG(x.pct, x.pct > GF.cartao ? 'ruim' : 'a'), `${x.nome}: ${pct(x.pct)}% do limite`, 'g-anel') : '';
       return `<div class="g-cartao">${anel}<div class="g-cartao-t"><b>${esc(x.nome)}</b><span>${x.limite ? `${brlG(x.usado)} de ${brlG(x.limite)}` : 'Sem limite cadastrado'}</span></div></div>
         ${svgG(barrasG(x.faturas.map(f => mesCurto(f.mes)), x.faturas.map(f => [[Math.max(0, f.total), 'a']]), { H: 120, topo: x.faturas.map(f => f.total ? compacto(f.total) : ''), destaque: GF.mesesFatura - 2, tracejar: [GF.mesesFatura - 1] }), `Faturas de ${x.nome}`)}
-        ${pts.length < 2 ? `<p class="nota g-nota">O uso do limite mês a mês aparece depois de 2 meses.</p>`
-          : svgG(linhaG(pts.map(([m]) => mesCurto(m)), pts.map(([, p]) => p), { H: 110, cores: Object.fromEntries(pts.map(([, p], i) => [i, p > GF.cartao ? 'ruim' : 'a'])) }), `Uso do limite de ${x.nome}`)}`;
+        ${pts.length < 2 ? '' : svgG(linhaG(pts.map(([m]) => mesCurto(m)), pts.map(([, p]) => p), { H: 110, cores: Object.fromEntries(pts.map(([, p], i) => [i, p > GF.cartao ? 'ruim' : 'a'])) }), `Uso do limite de ${x.nome}`)}`;
     }).join('<div class="sep g-sep"></div>');
     h.cartoes = cxSec('cartoes', 'card', 'Cartões', corpoG(c.sinal, textoCartao(c) || 'Cadastre o limite em Bancos para ver o uso', miolo,
       `O limite usado: as compras ainda não pagas, as parcelas que vêm também. Vermelho: passou de ${pctG(GF.cartao)}.`), tomSinal(c.sinal), false, 'g-');
@@ -3527,11 +3581,11 @@ function secaoSubiu(s, campo) {
   let rank = s.itens.filter(x => Math.abs(dif(x)) >= 0.5).sort((a, b) => dif(b) - dif(a) || (a.nome < b.nome ? -1 : a.nome > b.nome ? 1 : 0));
   if (rank.length > GF.ranking) { const manter = new Set(rank.slice().sort((a, b) => Math.abs(dif(b)) - Math.abs(dif(a))).slice(0, GF.ranking)); rank = rank.filter(x => manter.has(x)); }
   const mes = mesLongo(s.mes), n = s.itens.filter(x => subiuDe(x, campo)).length, sinal = n ? 'ruim' : s.itens.length ? 'bom' : 'neutro';
-  const texto = n ? `${plural(n, 'categoria subiu', 'categorias subiram')}: ${textoSubiu(s, campo)}` : 'Nenhuma categoria subiu mais de R$ 20 e 10%';
+  const texto = n ? `${plural(n, 'categoria subiu', 'categorias subiram')}${n > 3 ? '. As 3 maiores' : ''}: ${textoSubiu(s, campo)}` : 'Nenhuma categoria subiu mais de R$ 20 e 10%';
   return cxSec(media ? 'subiu3' : 'subiu', 'trend', media ? 'O que mais subiu em 3 meses' : 'O que mais subiu no mês', corpoG(sinal, texto,
-    rank.length ? svgG(divergenteG(rank, campo), 'Gastos por categoria contra ' + (media ? 'a média de 3 meses' : 'o mês anterior')) + legG([['ruim', 'Subiu'], ['bom', 'Caiu']])
+    rank.length ? svgG(divergenteG(rank, campo), 'Gastos por categoria contra ' + (media ? 'a média de 3 meses' : 'o mês anterior')) + legG([['ruim', 'Subiu'], ...(rank.some(x => dif(x) > 0 && !subiuDe(x, campo)) ? [['mut', 'Subiu pouco']] : []), ['bom', 'Caiu']])
       : vazioG(`Nenhuma mudança nos gastos de ${mes} até o dia ${s.dia}.`),
-  `${maiuscula(mes)} até o dia ${s.dia}, contra ${media ? 'a média dos 3 meses antes' : 'o mês anterior'} até o mesmo dia. Pela data da compra.`), tomSinal(sinal), false, 'g-');
+  `${maiuscula(mes)} até o dia ${s.dia}, contra ${media ? 'a média dos 3 meses antes' : 'o mês anterior'} até o mesmo dia. Pela data da compra. Vermelho: subiu pelo menos R$ 20 e 10%.`), tomSinal(sinal), false, 'g-');
 }
 // o uso do limite mês a mês (o /data/cartoes_uso.json que o servidor guarda)
 function carregarUsoCartoes() {
@@ -3575,7 +3629,7 @@ function telaGraficos() {
     const cm = temCaixa() ? caixaDoMes() : null;  // 1.168.0: o sinal e a frase do Saldo em caixa; 1.170.0: no Resumo também
     if (temCaixa()) {
       nums += numG('wallet', 'Saldo em caixa', brl(saldoCaixa(), 0), `No fim de ${MESES_LONGOS[+ym.slice(5) - 1]}: ${brl(saldoPrevisto(ym), 0)}${linhaCaixaNegativo(cm, 'g-num-neg')}`);
-      nums += numG('minus', `Gastos em ${MESES_LONGOS[+ym.slice(5) - 1]}`, brl(r.saiu, 0), r.aSair ? `+ ${brl(r.aSair, 0)} a pagar` : '');
+      nums += numG('minus', `Saiu em ${MESES_LONGOS[+ym.slice(5) - 1]}`, brl(r.saiu, 0), r.aSair ? `+ ${brl(r.aSair, 0)} a pagar` : '');
       if (passado.length) nums += numG('fluxo', 'Sobrou por mês', brlS(passado.reduce((s, m) => s + m.net, 0) / passado.length, 0), `Média de ${nomeMes(passado[0].ym, true)} a ${nomeMes(passado[passado.length - 1].ym, true)}`);
     }
     if (temInv) nums += numG('trend', quem[0] === 'terc' ? 'De terceiros' : 'Patrimônio', brl(pat, 0), `${plural(g.length, 'investimento', 'investimentos')}${bens ? ' e os bens da casa' : ''}`);
@@ -9911,6 +9965,7 @@ function ajustarTextos() {
   });
 }
 function desenharGraficos() {
+  for (const [k, desenhar] of DESENHOS) { const el = $(`[data-des="${k}"]`); if (el) el.innerHTML = desenhar(); }
   if (S.ui.tab === 'investimentos' && $('#ch-evo')) desenharEvolucao();
   if (S.ui.tab === 'caixa' && S.ui.cxModo === 'fluxo') { desenharFluxo(); desenharSaldo(); }
   if (maisTela() === 'graficos') {  // 1.159.0: os gráficos e, depois deles (a altura de cada cartão), o mosaico
@@ -10120,6 +10175,7 @@ function render() {
   if (maisTela() !== 'config') for (const k of Object.keys(BUSCA)) if (k !== 'mais-' + maisTela()) delete BUSCA[k];  // 1.110.0: a busca é da tela de onde se saiu
   const foco = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.ui;
   const pos = foco ? document.activeElement.selectionStart : null;
+  DESENHOS.clear();
   $('#app').innerHTML = (telas[S.ui.tab] || telaInicio)();
   aplicarDobras();
   aplicarCampos($('#app'));
@@ -11144,7 +11200,7 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && !FOLHA && !DEMO) api.state().then(d => { S.d = normalizar(d); render(); }).catch(() => {});
 });
 let rz;
-window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { desenharGraficos(); ajustarTextos(); }, 150); });
+window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { desenharGraficos(); ajustarTextos(); if (relAba() === 'graficos') pintarRelatorio(); }, 150); });
 
 /* ------------------------------------------------------------------ outros apps */
 /* --------- bens da casa, do InventarIA: somam no patrimônio e perdem valor por categoria */

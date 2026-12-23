@@ -1,6 +1,7 @@
 """server.py, o resto: índices do Banco Central, sensores no Home Assistant, dicas de economia (assinaturas,
 página oficial, dólar), status da IA, imagens dos investimentos, backups, versões e a rotina (contra serviços de mentira)."""
 import json
+import re
 import tempfile
 import threading
 import os
@@ -9,7 +10,7 @@ import unittest
 from unittest import mock
 from datetime import date, timedelta
 
-from tests.base import ServidorFalso, importar_servidor, porta_fechada, RAIZ, ler_pdf
+from tests.base import ServidorFalso, importar_servidor, porta_fechada, RAIZ, ler_pdf, lugares_pdf
 S = importar_servidor()
 
 FONTES = os.path.join(RAIZ, "tests", "e2e", "fixtures", "fontes")
@@ -946,7 +947,7 @@ class TestRelatorioBens(unittest.TestCase):
 
     def test_pagina_com_as_colunas_dos_bens(self):
         h = S.gerar_relatorio(com_bens(carteira()), inventario=CASA, detalhar=True).decode()
-        self.assertIn(f"<h2><span><span class=hic>{S.svg_rel('sofa')}</span>Bens e imóveis</span><b>R$ 147.700,00</b></h2><table class=inv><thead><tr><th>Bem</th><th>Cômodo</th>"
+        self.assertIn(f"<h2><span><span class=hic>{S.svg_rel('sofa')}</span>Bens e imóveis</span><b>R$ 147.700,00</b></h2><div class=rola><table class=inv><thead><tr><th>Bem</th><th>Cômodo</th>"
                       "<th>Por ano</th><th>Informado em</th><th class=n>Valor hoje</th>", h)
         self.assertIn("<td>TV da sala<small>Eletrônicos<span class=bm> · Sala</span></small></td><td>Sala</td><td>perde 20% a.a.</td>", h)
         self.assertIn("Bens: perdem ou ganham por ano a taxa da categoria", h)
@@ -1015,7 +1016,7 @@ class TestRelatorioPdf(unittest.TestCase):
         t = textos(S.gerar_relatorio_pdf(carteira()))
         for trecho in ("Patrimônio", "R$ 2.600,00", "De terceiros", "R$ 2.300,00", "Seu dinheiro", "De Mãe", "Poupança da Mãe", "De Beto",
                        "LCI do Beto", "Tesouro Selic", "Diária", "10/03/2028", "Por banco", "R$ 4.900,00", "Corretora Verde", "Sem banco",
-                       "INVESTIMENTO", "VALOR HOJE", "POR MÊS", "EM 1 ANO", "EM 5 ANOS", "Total"):
+                       "Investimento", "Valor hoje", "Por mês", "Em 1 ano", "Em 5 anos", "Total"):
             self.assertIn(trecho, t)
         self.assertIn("Por mês, em 1 ano e em 5 anos: com as taxas de hoje, sem novos aportes e reaplicando o que vence.", t)
         p = ler_pdf(S.gerar_relatorio_pdf(carteira()))
@@ -1041,9 +1042,9 @@ class TestRelatorioPdf(unittest.TestCase):
 
     def test_bens_perdem_com_sinal(self):
         t = textos(S.gerar_relatorio_pdf(com_bens(carteira()), inventario=CASA, detalhar=True))
-        self.assertIn("BEM", t)
-        self.assertIn("CÔMODO", t)
-        self.assertIn("INFORMADO EM", t)
+        self.assertIn("Bem", t)
+        self.assertIn("Cômodo", t)
+        self.assertIn("Informado em", t)
         i = t.index("TV da sala")
         self.assertEqual(t[i + 1:i + 5], ["Eletrônicos", "Sala", "perde 20% a.a.", "02/11/2025"])
         self.assertTrue(t[i + 6].startswith("–R$ "), f"perde por mês: {t[i + 6]}")
@@ -1084,11 +1085,38 @@ class TestRelatorioPdf(unittest.TestCase):
         n = len(p)
         for k, pagina in enumerate(p, 1):
             self.assertEqual(pagina[-5:], ["Correr", "IA", " Code", "DESENVOLVIMENTO DE SOFTWARES", f"página {k} de {n}"])
-        self.assertEqual(p[1][:3], ["Relatório · GerencIA", "Seu dinheiro (continuação)", "INVESTIMENTO"])
+        self.assertEqual(p[1][:3], ["Relatório · GerencIA", "Seu dinheiro (continuação)", "Investimento"])
         todos = [t for pg in p for t in pg]
         self.assertEqual(sum(1 for t in todos if t.startswith("CDB Azul ")), 60, "nenhum investimento perdido na troca de página")
         total = todos.index("Total")
         self.assertEqual(todos[total - 9], "Tesouro Selic", "o total nunca fica sozinho numa página: vai com a última linha")
+
+    def test_1192_nem_o_nome_da_secao_nem_as_notas_sozinhos_na_folha(self):
+        """1.192.0 (a revisão final): «De Família» ficava sozinho no pé da folha, com a lista na outra, e a última folha saía
+        só com as notas. Com qualquer número de investimentos, o nome da seção vai com o alto da tabela e a primeira linha,
+        as notas com as últimas linhas, e nada passa do pé."""
+        valor = re.compile(r"^R\$ [\d.]+,\d\d$")
+        for n in range(1, 48):
+            for quem in ("todos", "meus"):
+                pgs = lugares_pdf(S.gerar_relatorio_pdf(carteira(n), quem))
+                for k, pg in enumerate(pgs):
+                    with self.subTest(n=n, quem=quem, folha=k + 1):
+                        corpo = [t for t in pg if t[1] < 595.28 - 50]
+                        self.assertLessEqual(max(t[1] for t in corpo), 595.28 - 50)
+                        titulos = [t for t in corpo if t[2] == 12.5 and t[0] < 80]
+                        for i, (x, y, _, nome) in enumerate(titulos):
+                            fim = titulos[i + 1][1] if i + 1 < len(titulos) else 1e9
+                            self.assertTrue([1 for t in corpo if y + 20 < t[1] < fim and t[2] <= 9.5 and valor.match(t[3])], f"{nome} sem nenhuma linha embaixo")
+                        if any(t[3].startswith("Valores de hoje") for t in corpo):
+                            self.assertTrue([1 for t in corpo if t[2] == 9.5 or t[2] == 9 and valor.match(t[3])], "as notas com os últimos dados")
+                self.assertEqual(sum(1 for pg in pgs for t in pg if t[3].startswith("CDB Azul ")), n)
+                self.assertEqual(sum(1 for pg in pgs for t in pg if t[3] == "Total"), 1 if quem == "meus" else 3)
+
+    def test_1192_a_nota_das_colunas_so_no_pdf(self):
+        h = S.gerar_relatorio(carteira()).decode()
+        self.assertNotIn("Por mês, em 1 ano e em 5 anos", h, "a página não tem essas colunas")
+        self.assertIn("Valores de hoje", h)
+        self.assertNotIn("text-transform:uppercase;letter-spacing:.04em", h, "o alto da tabela em frase normal, como nos outros apps")
 
     def test_uma_pagina_sem_numero(self):
         p = ler_pdf(S.gerar_relatorio_pdf(carteira(), "meus"))

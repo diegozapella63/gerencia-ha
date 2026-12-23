@@ -2617,9 +2617,9 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 }
 
 /* 1.166.0 (o dono, no estudo dos gráficos dos apps: «gráficos que realmente importam, que tragam coisas boas ou ruins»): os
-   gráficos com sinal (Renda comprometida, O que mais subiu, Quanto sobrou, Horas × previsão e Cartões), num SVG de 360 de
-   largura que acompanha o cartão; a frase de cima na cor do sinal */
-.g-svg { display: block; width: 100%; height: auto; max-width: 560px; margin: 2px auto 0; overflow: visible; }
+   gráficos com sinal (Renda comprometida, O que mais subiu, Quanto sobrou, Horas × previsão e Cartões), num SVG da largura do
+   cartão (1.192.0: a letra, sempre 12 px); a frase de cima na cor do sinal */
+.g-svg { display: block; width: 100%; height: auto; margin: 2px auto 0; overflow: visible; }
 .g-svg text { font-family: var(--font); }
 .g-txt { margin: 0 6px 12px; font-size: 15px; line-height: 1.35; }
 .g-txt.ruim { color: var(--danger); font-weight: 600; }

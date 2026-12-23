@@ -227,6 +227,19 @@ def ler_pdf(dados):
     return paginas
 
 
+def lugares_pdf(dados):
+    """Onde fica cada texto de um PDF feito pelo pdf.py, página por página: [(x, y, tamanho, texto)], o y contado do alto da folha."""
+    import re
+    import zlib
+    altura = float(re.search(rb"/MediaBox \[0 0 [\d.]+ ([\d.]+)\]", dados).group(1))
+    paginas = []
+    for m in re.finditer(rb"/Length (\d+) /Filter /FlateDecode >>\nstream\n", dados):
+        ops = zlib.decompress(dados[m.end():m.end() + int(m.group(1))])
+        paginas.append([(float(x), altura - float(y), float(tam), re.sub(rb"\\(.)", rb"\1", t).decode("cp1252"))
+                        for tam, x, y, t in re.findall(rb"BT /F\d ([\d.]+) Tf [^(]*? ([-\d.]+) ([-\d.]+) Td \(((?:\\.|[^\\)])*)\) Tj", ops)])
+    return paginas
+
+
 def casa_que_ja_usava(pasta):
     """1.109.0: numa casa nova (sem o gerencia.json) o que vai além do básico começa desligado; os testes começam como
     uma casa que já usava, com o arquivo vazio, para valerem os ajustes de sempre (Servidor(env={"CASA_NOVA": "1"}) não)."""

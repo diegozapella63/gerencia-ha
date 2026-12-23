@@ -11,6 +11,7 @@ from datetime import date, timedelta
 import calc
 import horas
 import integracao
+import pdf
 
 LIMITE_RENDA = 70.0        # % da renda comprometida: passou, vermelho
 SUBIDAS = 3                # subiu tantos meses seguidos: vermelho
@@ -632,11 +633,14 @@ def uso_da_tela(uso, contas_ids=None):
     return out
 
 
-# ---------------------------------------------------------------- o desenho (o mesmo da tela: o grafico*.js do app.js)
-# Cada gráfico vira uma lista de formas numa caixa de 360 de largura; a página do relatório as escreve em SVG (com as cores
-# do tema) e o PDF, com o pdf.py. As cores pelo nome: a (a do app), ruim, bom, mut, linha, txt e as fixas das pilhas.
-W = 360
+# ---------------------------------------------------------------- o desenho (o mesmo da tela: o barrasG, o linhaG e o divergenteG do app.js)
+# Cada gráfico vira uma lista de formas; a página do relatório as escreve em SVG (com as cores do tema) e o PDF, com o pdf.py.
+# As cores pelo nome: a (a do app), ruim, bom, mut, linha, txt e as fixas das pilhas. 1.192.0 (a revisão final): na página, o
+# desenho tem a largura do cartão (o larg do pedido), com a letra sempre de 12 px; no PDF, 360 e a letra de 11. A margem da
+# escala é a do número mais largo (antes, fixa: «150 mil» saía «50 mil»), e o mês e o número que não cabem são pulados.
+W, LETRA, LETRA_PDF = 360, 12, 11
 CORES_FIXAS = {"fixos": "#62B5FF", "parcelas": "#FFA23E", "assinaturas": "#B99BFF"}
+UNIDADES = ((1e9, " bi"), (1e6, " mi"), (1e3, " mil"))
 
 
 def passo(x):
@@ -648,30 +652,65 @@ def passo(x):
     return (1 if f <= 1 else 2 if f <= 2 else 2.5 if f <= 2.5 else 5 if f <= 5 else 10) * p
 
 
+def _sem_zeros(v, casas):
+    t = calc.fmt_num(v, casas)
+    return t.rstrip("0").rstrip(",") if "," in t else t
+
+
 def compacto(v):
+    """«845», «1,5 mil», «2,3 mi»: o compacto do app.js."""
     a = abs(v)
-    t = f"{calc.fmt_num(a / 1000, 1 if a % 1000 else 0)} mil" if a >= 1000 else calc.fmt_num(a, 0)
-    return ("−" if v < 0 else "") + t.replace(",0 mil", " mil")
+    u, nome = (1, "") if a < 999.5 else next((x for x in UNIDADES if a >= x[0] * 0.99995), UNIDADES[-1])
+    t = _sem_zeros(a / u, 1 if nome else 0)
+    return ("−" if v < 0 and t != "0" else "") + t + nome
 
 
-def barras(rotulos, pilhas, H=170, fmt=compacto, ref=None, topo=None, destaque=None, tracejar=()):
+def eixo(v, st):
+    """O número da escala, com as casas que o passo pede (de 2,5 em 2,5: «2,5», e não «2»), para ser o valor da linha."""
+    a = abs(v)
+    u, nome = next((x for x in UNIDADES if a >= x[0] - 1e-6), (1, ""))
+    casas = next((c for c in range(3) if abs(st / u * 10 ** c - round(st / u * 10 ** c)) < 1e-6), 3)
+    return ("−" if v < -1e-9 else "") + _sem_zeros(a / u, casas) + nome
+
+
+def eixo_pct(v, st):
+    return eixo(v, st) + "%"
+
+
+def eixo_h(v, st):
+    return eixo(v, st) + " h"
+
+
+def _salto(textos, vao, letra):
+    """De quantos em quantos os textos cabem lado a lado, cada um num vão (1: todos)."""
+    return max(1, math.ceil((max((pdf.largura(t, letra, True) for t in textos if t), default=0) + 4) / vao))
+
+
+def _margem(marcas, letra, ref=""):
+    """A margem da escala: a do número mais largo (o da referência também), com o espaço até o gráfico."""
+    return math.ceil(max([pdf.largura(t, letra) for _, t in marcas] + [pdf.largura(ref, letra, True)])) + 8
+
+
+def barras(rotulos, pilhas, H=170, eixo=eixo, ref=None, topo=None, destaque=None, tracejar=(), W=W, letra=LETRA_PDF):
     """Barras empilhadas por mês. pilhas: [[(valor, cor)], ...] de baixo para cima; ref: (valor, texto, cor) numa linha
-    tracejada; topo: o texto em cima de cada barra; destaque: o índice do mês de agora; tracejar: os índices previstos."""
-    pl, pr, pt, pb = 34, 6, 16, 20
+    tracejada, com o texto na escala; topo: o texto em cima de cada barra; destaque: o índice do mês de agora; tracejar: os
+    índices previstos."""
+    pr, pt, pb = 6, 16, 20
     n = max(1, len(rotulos))
-    tops = [sum(v for v, _ in p) for p in pilhas]
-    mx = max(tops + [ref[0] if ref else 0, 1])
+    mx = max([sum(v for v, _ in p) for p in pilhas] + [ref[0] if ref else 0, 1])
     st = passo(mx / 3)
     alto = math.ceil(mx / st) * st
     y = lambda v: pt + (1 - v / alto) * (H - pt - pb)  # noqa: E731
+    marcas = [(k * st, eixo(k * st, st)) for k in range(round(alto / st) + 1)]
+    pl = _margem(marcas, letra, ref[1] if ref else "")
     f = []
-    v = 0
-    while v <= alto + st / 2:
+    for v, t in marcas:
         f.append(("lin", pl, y(v), W - pr, y(v), "linha", 1, False))
-        f.append(("txt", pl - 6, y(v) + 4, fmt(v), 11, "mut", "direita", False))
-        v += st
+        if not ref or abs(y(v) - y(ref[0])) >= letra:  # o número que encostaria no da referência sai
+            f.append(("txt", pl - 6, y(v) + 4, t, letra, "mut", "direita", False))
     banda = (W - pl - pr) / n
     bw = min(22, banda * 0.62)
+    somas = []
     for i, p in enumerate(pilhas):
         x = pl + i * banda + (banda - bw) / 2
         acc = 0
@@ -681,44 +720,47 @@ def barras(rotulos, pilhas, H=170, fmt=compacto, ref=None, topo=None, destaque=N
             y0, y1 = y(acc + val), y(acc)  # a cor com ~ no fim: a parte prevista, mais clara
             f.append(("ret", x, y0, bw, max(0.5, y1 - y0), cor.rstrip("~"), 0, 0.45 if i in tracejar or cor.endswith("~") else 1))
             acc += val
-        if topo and topo[i]:
-            f.append(("txt", x + bw / 2, y(acc) - 4, topo[i], 10.5, "txt", "centro", True))
-        f.append(("txt", pl + i * banda + banda / 2, H - 6, rotulos[i], 11, "txt" if i == destaque else "mut", "centro", i == destaque))
+        somas.append(acc)
     if ref:
         f.append(("lin", pl, y(ref[0]), W - pr, y(ref[0]), ref[2], 1.4, True))
-        f.append(("txt", W - pr, y(ref[0]) - 4, ref[1], 10.5, ref[2], "direita", True))
+        f.append(("txt", pl - 6, y(ref[0]) + 4, ref[1], letra, ref[2], "direita", True))
+    fim = n - 1 if destaque is None else destaque
+    sm, st = _salto(rotulos, banda, letra), _salto(topo or [], banda, letra)
+    for i, r in enumerate(rotulos):
+        xc = pl + (i + 0.5) * banda
+        if topo and topo[i] and (i - fim) % st == 0:  # com o fundo do cartão atrás, para a linha não cortar o número
+            f.append(("txt", xc, y(somas[i]) - 4, topo[i], letra, "txt", "centro", True, True))
+        if (i - fim) % sm == 0:
+            f.append(("txt", xc, H - 6, r, letra, "txt" if i == destaque else "mut", "centro", i == destaque))
     return {"w": W, "h": H, "formas": f}
 
 
-def divergente(itens, campo="anterior", fmt=None):
-    """O que mais subiu: uma linha por categoria, a barra para a direita (vermelha) quando subiu e para a esquerda (verde)
-    quando caiu, o tanto ao lado. itens: os do _subiu, já na ordem."""
-    fmt = fmt or (lambda v: ("+" if v > 0 else "−" if v < 0 else "") + calc.fmt_brl(abs(v), 0))
+def divergente(itens, campo="anterior", W=W, letra=LETRA_PDF):
+    """O que mais subiu: uma linha por categoria, a barra para a direita quando subiu (vermelha, a que conta no sinal; cinza, a
+    que subiu pouco) e para a esquerda (verde) quando caiu, o tanto ao lado. itens: os do _subiu, já na ordem."""
     lh, pt = 24, 4
     H = pt + lh * max(1, len(itens)) + 4
-    x_nome, x0, x1 = 0, 118, 292
+    difs = [i["atual"] - i[campo] for i in itens]
+    tanto = [("+" if v > 0 else "−" if v < 0 else "") + calc.fmt_brl(abs(v), 0) for v in difs]
+    x0 = min(max(pdf.largura(i["nome"], letra) for i in itens), W * 0.4) + 12
+    x1 = W - max(pdf.largura(t, letra, True) for t in tanto) - 12
     meio = (x0 + x1) / 2
-    mx = max([abs(i["atual"] - i[campo]) for i in itens] + [1])
+    mx = max([abs(v) for v in difs] + [1])
     f = [("lin", meio, pt, meio, H - 4, "linha", 1, False)]
-    for k, i in enumerate(itens):
-        dif = i["atual"] - i[campo]
+    for k, (i, dif) in enumerate(zip(itens, difs)):
         yc = pt + k * lh + lh / 2
-        f.append(("txt", x_nome, yc + 4, _cortar(i["nome"], 18), 12, "txt", "esquerda", False))
+        cor = "bom" if dif < 0 else "ruim" if subiu(i, campo) else "mut"
+        f.append(("txt", 0, yc + 4, pdf.cortar(i["nome"], x0 - 8, letra), letra, "txt", "esquerda", False))
         w = (x1 - x0) / 2 * abs(dif) / mx
         if w >= 0.5:
-            f.append(("ret", meio if dif > 0 else meio - w, yc - 6, w, 12, "ruim" if dif > 0 else "bom", 3, 1))
-        f.append(("txt", W, yc + 4, fmt(dif), 11, "ruim" if dif > 0 else "bom" if dif < 0 else "mut", "direita", True))
+            f.append(("ret", meio if dif > 0 else meio - w, yc - 6, w, 12, cor, 3, 1))
+        f.append(("txt", W, yc + 4, tanto[k], letra, cor, "direita", True))
     return {"w": W, "h": H, "formas": f}
 
 
-def _cortar(t, n):
-    t = str(t)
-    return t if len(t) <= n else t[:n - 1].rstrip() + "."
-
-
-def linha(rotulos, valores, H=170, faixa=None, fmt=lambda v: f"{calc.fmt_num(v, 0)}%", cores=None):
+def linha(rotulos, valores, H=170, faixa=None, eixo=eixo_pct, cores=None, W=W, letra=LETRA_PDF):
     """Uma linha por mês (None faz um buraco), com a faixa boa (faixa: (de, até)) e o zero; cores: a de cada ponto."""
-    pl, pr, pt, pb = 34, 8, 12, 20
+    pr, pt, pb = 8, 12, 20
     n = max(1, len(rotulos))
     vs = [v for v in valores if v is not None]
     lo = min(vs + [0, faixa[0] if faixa else 0])
@@ -726,15 +768,15 @@ def linha(rotulos, valores, H=170, faixa=None, fmt=lambda v: f"{calc.fmt_num(v, 
     st = passo((hi - lo) / 3 or 1)
     lo, hi = math.floor(lo / st) * st, math.ceil(hi / st) * st
     y = lambda v: pt + (1 - (v - lo) / ((hi - lo) or 1)) * (H - pt - pb)  # noqa: E731
+    marcas = [(lo + k * st, eixo(lo + k * st, st)) for k in range(round((hi - lo) / st) + 1)]
+    pl = _margem(marcas, letra)
     x = lambda i: pl + (i + 0.5) * (W - pl - pr) / n  # noqa: E731
     f = []
     if faixa:
         f.append(("ret", pl, y(faixa[1]), W - pl - pr, y(faixa[0]) - y(faixa[1]), "bom", 0, 0.14))
-    v = lo
-    while v <= hi + st / 2:
+    for v, t in marcas:
         f.append(("lin", pl, y(v), W - pr, y(v), "mut" if abs(v) < 1e-9 else "linha", 1.2 if abs(v) < 1e-9 else 1, False))
-        f.append(("txt", pl - 6, y(v) + 4, fmt(v), 11, "mut", "direita", False))
-        v += st
+        f.append(("txt", pl - 6, y(v) + 4, t, letra, "mut", "direita", False))
     trecho = []
     for i, val in enumerate(valores + [None]):
         if val is None:
@@ -746,11 +788,17 @@ def linha(rotulos, valores, H=170, faixa=None, fmt=lambda v: f"{calc.fmt_num(v, 
     for i, val in enumerate(valores):
         if val is not None:
             f.append(("cir", x(i), y(val), 3.6, (cores or {}).get(i, "a")))
-    passo_n = 1 if n <= 7 else 2
+    sm = _salto(rotulos, (W - pl - pr) / n, letra)
     for i, r in enumerate(rotulos):
-        if i % passo_n == (n - 1) % passo_n:
-            f.append(("txt", x(i), H - 6, r, 11, "mut", "centro", False))
+        if (i - n + 1) % sm == 0:
+            f.append(("txt", x(i), H - 6, r, letra, "mut", "centro", False))
     return {"w": W, "h": H, "formas": f}
+
+
+def _cortar(t, n):
+    """O texto até n letras, com um ponto no lugar do resto (as frases dos indicadores; nos gráficos, o corte é pela largura)."""
+    t = str(t)
+    return t if len(t) <= n else t[:n - 1].rstrip() + "."
 
 
 def anel(pct, cor, raio=26, esp=7):
@@ -783,10 +831,11 @@ def svg(g, rotulo=""):
             p.append(f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" stroke="{_svg_cor(cor)}" stroke-width="{esp}"'
                      + (' stroke-dasharray="5 4"' if trac else "") + "/>")
         elif k == "txt":
-            _, x, y, t, tam, cor, al, neg = s
+            _, x, y, t, tam, cor, al, neg = s[:8]
             anc = {"esquerda": "start", "centro": "middle", "direita": "end"}[al]
             p.append(f'<text x="{x:.1f}" y="{y:.1f}" font-size="{tam}" fill="{_svg_cor(cor)}" text-anchor="{anc}"'
-                     + (' font-weight="700"' if neg else "") + f">{e(str(t))}</text>")
+                     + (' font-weight="700"' if neg else "") + (' stroke="var(--card)" stroke-width="4" stroke-linejoin="round" paint-order="stroke"' if s[8:] else "")
+                     + f">{e(str(t))}</text>")
         elif k == "ret":
             _, x, y, w, h, cor, raio, op = s
             p.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{raio}" fill="{_svg_cor(cor)}"'
@@ -805,7 +854,7 @@ def svg(g, rotulo=""):
                      + (f' stroke-dasharray="{comp * pct / 100:.2f} {comp:.2f}" stroke-linecap="round" transform="rotate(-90 {cx} {cy})"' if pct < 100 else "")
                      + "/>")
     return (f'<svg class="graf" viewBox="0 0 {g["w"]} {g["h"]:.0f}" role="img" aria-label="{e(rotulo)}" '
-            f'style="max-width:{g["w"] * 1.35:.0f}px">{"".join(p)}</svg>')
+            f'style="max-width:{g["w"]}px">{"".join(p)}</svg>')
 
 
 def _rgb(c, cor_app):
@@ -846,7 +895,10 @@ def no_pdf(doc, g, x0, y0, cor_app, escala=1.0):
                               X(x1 + (x2 - x1) * t2 / comp), Y(y1 + (y2 - y1) * t2 / comp), rgb, esp * s * 0.8)
                     t += 9
         elif k == "txt":
-            _, x, y, t, tam, cor, al, neg = f
+            _, x, y, t, tam, cor, al, neg = f[:8]
+            if f[8:]:  # o fundo do papel atrás do número
+                larg = pdf.largura(t, tam * s * 0.92, neg) + 3
+                doc.retangulo(X(x) - larg / 2, Y(y) - tam * s * 0.76, larg, tam * s * 0.92, fundo=(1, 1, 1))
             doc.texto(X(x), Y(y), str(t), tam * s * 0.92, neg, _rgb(cor, cor_app), al)
         elif k == "ret":
             _, x, y, w, h, cor, raio, op = f
@@ -873,9 +925,9 @@ def _ultimos(meses, n=MESES):
     return meses[-n:]
 
 
-def blocos(d, g, hoje, uso=None):
+def blocos(d, g, hoje, uso=None, **tam):
     """Os gráficos do Relatório › Gráficos, na ordem da tela: [{id, titulo, ic, sinal, texto, desenho, legenda, nota,
-    vazio, aneis}]. desenho: as formas; vazio: o aviso dos 2 meses no lugar dele."""
+    vazio, aneis}]. desenho: as formas; vazio: o aviso dos 2 meses no lugar dele. tam: a largura e a letra (W e letra)."""
     out = []
     r = g["renda"]
     ms = r["meses"]
@@ -886,8 +938,8 @@ def blocos(d, g, hoje, uso=None):
         "desenho": barras([MESES_CURTOS[int(x["mes"][5:7]) - 1] for x in ms],
                           [[(x["fixos"] / x["renda"] * 100, "fixos"), (x["parcelas"] / x["renda"] * 100, "parcelas"),
                             (x["assinaturas"] / x["renda"] * 100, "assinaturas")] if x["renda"] > 0 else [] for x in ms],
-                          fmt=lambda v: f"{calc.fmt_num(v, 0)}%", ref=(LIMITE_RENDA, f"{calc.fmt_pct(LIMITE_RENDA)}%", "ruim"),
-                          topo=[(f"{calc.fmt_num(x['pct'], 0)}%" if x["pct"] is not None else "") for x in ms], destaque=len(ms) - 1),
+                          eixo=eixo_pct, ref=(LIMITE_RENDA, f"{calc.fmt_pct(LIMITE_RENDA)}%", "ruim"),
+                          topo=[(f"{calc.fmt_num(x['pct'], 0)}%" if x["pct"] is not None else "") for x in ms], destaque=len(ms) - 1, **tam),
         "legenda": [("fixos", "Fixos"), ("parcelas", "Parcelas"), ("assinaturas", "Assinaturas")],
         "nota": f"Da renda de cada mês (menos os descontos na fonte). Vermelho: passou de {calc.fmt_pct(LIMITE_RENDA)}% ou subiu {SUBIDAS} meses seguidos."})
     # 1.174.0 (o dono: "sem esse botão, deve ser dois cards, o que mais subiu no mês anterior e a média dos últimos 3 meses"):
@@ -904,11 +956,12 @@ def blocos(d, g, hoje, uso=None):
         n = sum(1 for x in s["itens"] if subiu(x, campo))
         out.append({
             "id": bid, "titulo": titulo, "ic": "trend", "sinal": "ruim" if n else "bom" if s["itens"] else "neutro",
-            "texto": (f"{n} {'categoria subiu' if n == 1 else 'categorias subiram'}: {texto_subiu(s, campo)}" if n
+            "texto": (f"{n} {'categoria subiu' if n == 1 else 'categorias subiram'}{'. As 3 maiores' if n > 3 else ''}: {texto_subiu(s, campo)}" if n
                       else "Nenhuma categoria subiu mais de R$ 20 e 10%"),
             "vazio": "" if rank else f"Nenhuma mudança nos gastos de {mes} até o dia {s['dia']}.",
-            "desenho": divergente(rank, campo) if rank else None, "legenda": [("ruim", "Subiu"), ("bom", "Caiu")],
-            "nota": f"{mes.capitalize()} até o dia {s['dia']}, contra {contra} até o mesmo dia. Pela data da compra.",
+            "desenho": divergente(rank, campo, **tam) if rank else None,
+            "legenda": [("ruim", "Subiu")] + ([("mut", "Subiu pouco")] if any(x["atual"] > x[campo] and not subiu(x, campo) for x in rank) else []) + [("bom", "Caiu")],
+            "nota": f"{mes.capitalize()} até o dia {s['dia']}, contra {contra} até o mesmo dia. Pela data da compra. Vermelho: subiu pelo menos R$ 20 e 10%.",
             "tabela": [(x["nome"], x["atual"], x["anterior"], x["media"]) for x in rank]})
     sb = g["sobra"]
     ms = sb["meses"]
@@ -917,7 +970,7 @@ def blocos(d, g, hoje, uso=None):
     out.append({
         "id": "sobra", "titulo": "Quanto sobrou", "ic": "wallet", "sinal": sb["sinal"], "texto": texto_sobra(sb),
         "vazio": "" if sum(1 for x in ms if x["pct"] is not None) >= 2 else "O gráfico aparece depois de 2 meses fechados.",
-        "desenho": linha([MESES_CURTOS[int(x["mes"][5:7]) - 1] for x in ms], [x["pct"] for x in ms], faixa=META_SOBRA, cores=cores),
+        "desenho": linha([MESES_CURTOS[int(x["mes"][5:7]) - 1] for x in ms], [x["pct"] for x in ms], faixa=META_SOBRA, cores=cores, **tam),
         "legenda": [("a", "Da renda"), ("bom", f"Meta: {calc.fmt_pct(META_SOBRA[0])}% a {calc.fmt_pct(META_SOBRA[1])}%")],
         "nota": "Os meses fechados: a renda menos os gastos (os aportes contam como sobra)."})
     h = g["horas"]
@@ -927,8 +980,8 @@ def blocos(d, g, hoje, uso=None):
             "id": "horas", "titulo": "Horas × previsão", "ic": "clock", "sinal": h["sinal"], "texto": texto_horas(h), "vazio": "",
             "desenho": barras([MESES_CURTOS[int(x["mes"][5:7]) - 1] for x in ms],
                               [[(x["horas"], "a")] + ([(max(0.0, x["previsao"] - x["horas"]), "a~")] if "previsao" in x else []) for x in ms],
-                              fmt=lambda v: f"{calc.fmt_num(v, 0)} h", ref=(h["estimativa"], f"{horas.fmt_h(h['estimativa'])} h", "mut"),
-                              topo=[horas.fmt_h(x.get("previsao", x["horas"])) for x in ms], destaque=len(ms) - 1),
+                              eixo=eixo_h, ref=(h["estimativa"], f"{horas.fmt_h(h['estimativa'])} h", "mut"),
+                              topo=[horas.fmt_h(x.get("previsao", x["horas"])) for x in ms], destaque=len(ms) - 1, **tam),
             "legenda": [("a", "Horas"), ("a~", "Previsão"), ("mut", "Estimativa")],
             "nota": f"No mês de agora, a previsão pela média dos dias úteis. A hora vale {_brl(h['valor'], 2)}."})
     c = g["cartoes"]
@@ -941,23 +994,23 @@ def blocos(d, g, hoje, uso=None):
                        "anel": anel(x["pct"], "ruim" if (x["pct"] or 0) > LIMITE_CARTAO else "a") if x["pct"] is not None else None,
                        "faturas": barras([MESES_CURTOS[int(f["mes"][5:7]) - 1] for f in x["faturas"]], [[(max(0.0, f["total"]), "a")] for f in x["faturas"]],
                                          H=120, topo=[compacto(f["total"]) if f["total"] else "" for f in x["faturas"]],
-                                         destaque=MESES_FATURA - 2, tracejar=(MESES_FATURA - 1,)),
-                       "historico": _historico_uso(uso, x["id"])} for x in c["cartoes"]]})
+                                         destaque=MESES_FATURA - 2, tracejar=(MESES_FATURA - 1,), **tam),
+                       "historico": _historico_uso(uso, x["id"], **tam)} for x in c["cartoes"]]})
     return out
 
 
-def bloco_saldo(d, hoje, saldos):
+def bloco_saldo(d, hoje, saldos, **tam):
     """1.168.0: o Saldo em caixa do Relatório, com o sinal e a frase do caixa_do_mes (a mesma da tela): o saldo no fim de cada
     mês fechado (saldos: {mes: saldo}, o saldos_fim) e, no último ponto, o previsto para o fim deste; negativo em vermelho."""
     cm = caixa_do_mes(d, hoje)
     pts = list(saldos.items()) + [(cm["mes"], cm["fim"])]
     return {"id": "saldo", "titulo": "Saldo em caixa", "ic": "wallet", "sinal": cm["sinal"], "texto": cm["texto"], "vazio": "",
-            "desenho": linha([MESES_CURTOS[int(m[5:7]) - 1] for m, _ in pts], [v for _, v in pts], fmt=compacto,
-                             cores={i: "ruim" if v < -0.004 else "a" for i, (_, v) in enumerate(pts)}),
+            "desenho": linha([MESES_CURTOS[int(m[5:7]) - 1] for m, _ in pts], [v for _, v in pts], eixo=eixo,
+                             cores={i: "ruim" if v < -0.004 else "a" for i, (_, v) in enumerate(pts)}, **tam),
             "legenda": [], "nota": "No fim de cada mês fechado e, no último ponto, o previsto para o fim deste, pelo que está lançado."}
 
 
-def bloco_evolucao(d):
+def bloco_evolucao(d, **tam):
     """1.168.0: a Evolução do patrimônio do Relatório, com o sinal e a frase da variacao_patrimonio (os seus investimentos no
     fim de cada mês); None com menos de 2 meses."""
     evo = evolucao(d)[-MESES:]
@@ -966,12 +1019,13 @@ def bloco_evolucao(d):
     v = variacao_patrimonio(d)
     return {"id": "evolucao", "titulo": "Evolução do patrimônio", "ic": "trend", "sinal": v["sinal"] if v else "neutro",
             "texto": v["texto"] if v else "", "vazio": "", "legenda": [], "nota": "Os seus investimentos no fim de cada mês.",
-            "desenho": linha([MESES_CURTOS[int(p["mes"][5:7]) - 1] for p in evo], [p["valor"] for p in evo], fmt=compacto)}
+            "desenho": linha([MESES_CURTOS[int(p["mes"][5:7]) - 1] for p in evo], [p["valor"] for p in evo], eixo=eixo, **tam)}
 
 
-def _historico_uso(uso, cid):
+def _historico_uso(uso, cid, **tam):
+    """O desenho do uso do limite mês a mês; None com menos de 2 meses (1.192.0: sem a frase repetida em cada cartão)."""
     pts = [(m, v[cid]) for m, v in uso_da_tela(uso).items() if cid in v][-MESES:]
     if len(pts) < 2:
-        return {"vazio": "O uso do limite mês a mês aparece depois de 2 meses."}
-    return {"desenho": linha([MESES_CURTOS[int(m[5:7]) - 1] for m, _ in pts], [p for _, p in pts], H=110, faixa=None,
-                             cores={i: "ruim" if p > LIMITE_CARTAO else "a" for i, (_, p) in enumerate(pts)})}
+        return None
+    return linha([MESES_CURTOS[int(m[5:7]) - 1] for m, _ in pts], [p for _, p in pts], H=110,
+                 cores={i: "ruim" if p > LIMITE_CARTAO else "a" for i, (_, p) in enumerate(pts)}, **tam)

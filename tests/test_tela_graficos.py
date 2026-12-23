@@ -52,7 +52,7 @@ class TestGraficos(_Graficos):
         self.assertEqual(self.conta("#app .cab h1 .mais-ic svg"), 1, "o título com o ícone")
         self.assertEqual(self.ids(), IDS)
         nums = self.numeros()
-        self.assertEqual([n[0] for n in nums], ["Saldo em caixa", "Gastos em novembro", "Sobrou por mês", "Patrimônio"])
+        self.assertEqual([n[0] for n in nums], ["Saldo em caixa", "Saiu em novembro", "Sobrou por mês", "Patrimônio"])
         self.assertTrue(all(n[2] for n in nums), "cada número com o ícone (o PADROES.md, «Os números do resumo»)")
         self.assertEqual(nums[1][1], "R$ 800", "os gastos do mês: o mercado e o restaurante")
         self.assertIn("19.600", nums[3][1], "Todos: os meus e os de terceiros")
@@ -193,11 +193,11 @@ class TestGraficosQueLevamAUmaAcao(_Graficos):
                          "em 02/11: nada subiu, sobrou 3 meses seguidos, as horas ainda pela estimativa, o cartão passou de 70%")
         self.assertIn("passou de 70%", self.texto("#g-cartoes .g-txt.ruim"))
         self.assertEqual(self.conta("#g-renda svg.g-svg"), 1)
-        self.assertIn("O uso do limite mês a mês aparece depois de 2 meses.", self.texto("#g-cartoes .g-nota"))
+        self.assertEqual(self.conta("#g-cartoes svg.g-svg"), 2, "sem 2 meses de uso, só o anel e as faturas")
+        self.assertNotIn("aparece depois de 2 meses", self.texto("#g-cartoes"), "1.192.0: sem a frase repetida em cada cartão")
         self.js("(T.S.usoCartoes = { meses: { '2026-10': { 'k-lua': 60 }, '2026-11': { 'k-lua': 80 } } }, T.render(), true)")
         self.esperar()
         self.assertEqual(self.conta("#g-cartoes svg.g-svg"), 3, "o anel, as faturas e o uso mês a mês")
-        self.assertEqual(self.conta("#g-cartoes .g-nota"), 0)
         # O que mais subiu: um cartão contra o mês anterior, outro contra a média de 3 meses (1.174.0)
         self.assertIn("contra o mês anterior até o mesmo dia", self.texto("#g-subiu .nota"))
         self.assertIn("a média dos 3 meses antes", self.texto("#g-subiu3 .nota"))
@@ -451,6 +451,103 @@ class TestGraficosComputador(_Graficos):
         # no Mais, a linha dos Gráficos não aparece (já está na barra)
         self.clicar('#lado [data-a="tab"][data-v="mais"]')
         self.assertFalse(self.pg.locator('#app .menu-row[data-v="graficos"]').is_visible())
+
+
+DESENHOS_FORA = """() => { const out = [];
+  for (const s of document.querySelectorAll('#app svg.g-svg:not(.g-anel), #app .chart svg')) {
+    const c = s.getBoundingClientRect(), nome = s.getAttribute('aria-label') || s.parentElement.id;
+    if (!c.width) continue;
+    const vb = s.viewBox.baseVal, larg = s.parentElement.clientWidth;  // o clientWidth, sem o zoom da tela bem larga
+    if (vb && vb.width && Math.abs(larg / vb.width - 1) > 0.02) out.push([nome, 'esticado', larg, vb.width]);
+    const ts = [...s.querySelectorAll('text')].map(t => ({ t: t.textContent, r: t.getBoundingClientRect(), px: parseFloat(getComputedStyle(t).fontSize), a: getComputedStyle(t).textAnchor }));
+    for (const t of ts) {
+      if (t.px < 12) out.push([nome, t.t, 'letra ' + t.px]);
+      if (t.r.left < c.left - 1.5 || t.r.right > c.right + 8) out.push([nome, t.t, 'fora', Math.round(t.r.left - c.left), Math.round(t.r.right - c.right)]);
+    }
+    for (const a of ts) for (const b of ts) {
+      if (a === b || !a.t || !b.t) continue;
+      const x = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), y = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+      if (x > 1 && y > 5) out.push([nome, a.t, 'em cima de', b.t]);
+    }
+  }
+  return out.slice(0, 20); }"""
+
+
+class TestGraficosNoTamanhoCerto1192(_Graficos):
+    """1.192.0 (a revisão final): cada gráfico na largura do cartão, com a letra de 12 px, a escala inteira e nada em cima de nada."""
+
+    def casa_rica(self):
+        d = json.loads(json.dumps(casa()))
+        for x in d["lancamentos"] + d["recorrencias"]:
+            x["valor"] = round(x["valor"] * 31, 2)
+        for b in d["bancos"]:
+            for c in b.get("contas") or []:
+                if c.get("limite"):
+                    c["limite"] = c["limite"] * 31
+        d["investimentos"] = [dict(i, valor=i["valor"] * 40) for i in INVS]
+        return d
+
+    def test_em_cada_largura(self):
+        self.addCleanup(lambda: self.pg.set_viewport_size({"width": 390, "height": 844}))
+        for casa_, nome in ((casa(), "comum"), (self.casa_rica(), "valores grandes")):
+            self.graficos(casa_)
+            self.js("(T.S.usoCartoes = { meses: { '2026-09': { 'k-lua': 60 }, '2026-10': { 'k-lua': 60 }, '2026-11': { 'k-lua': 80 } } }, T.render(), true)")
+            for w in (320, 390, 768, 1000, 1280, 1920):
+                self.pg.set_viewport_size({"width": w, "height": 900})
+                self.pg.wait_for_timeout(260)
+                with self.subTest(casa=nome, largura=w):
+                    self.assertGreater(self.conta("#app svg.g-svg"), 5)
+                    if w == 1280:  # GE-T32: cabem todos, como no Fluxo ao lado (antes, o Saldo pulava um sim, um não)
+                        self.assertEqual(self.conta("#ch-saldo svg text.eixo-x, #ch-saldo svg text[text-anchor=\"middle\"]"), self.js("T.serieFluxo().length"))
+                    self.assertEqual(self.pg.evaluate(DESENHOS_FORA), [])
+            self.pg.set_viewport_size({"width": 390, "height": 844})
+
+    def test_os_mesmos_numeros_nos_dois_lados(self):
+        """A escala e o número curto do app.js e do graficos.py (a tela e o relatório)."""
+        import calc
+        import graficos
+        self.graficos()
+        eixos = [(v, st) for st in (0.5, 1, 2.5, 5, 25, 250, 1000, 2500, 50000, 2.5e6) for v in [k * st for k in range(-3, 7)]]
+        self.assertEqual(self.js("a.map(([v, st]) => T.eixoG(v, st))", eixos), [graficos.eixo(v, st) for v, st in eixos])
+        nums = [0, 0.4, 0.5, -0.2, 7.5, 44.5, 711.9, 712.5, 999.4, 999.5, 999.7, 1000, 1049.9, 1050, 1250, 15499, 999949, 999960, 1250000, 2.45e6, 1.5e9, -712, -1500, -2.5e6]
+        self.assertEqual(self.js("a.map(v => T.curto(v).replace(/\\s/g, ' '))", nums), [graficos.compacto(v) for v in nums])
+        valores = [0.125, 1.005, 2.675, 44.5, 45.5, 1234.565, 99999.995, 0.5, 1.5, 2.5]
+        self.assertEqual(self.js("a.map(v => T.NF2.format(v))", valores), [calc.fmt_num(v) for v in valores])
+        self.assertEqual(self.js("a.map(v => T.NF0.format(v))", valores), [calc.fmt_num(v, 0) for v in valores], "44,5: 45 na tela e no relatório")
+
+    def test_a_escala_diz_o_valor_da_linha(self):
+        # de 2,5 em 2,5 mil: antes, a escala dizia 3 mil e 8 mil nas linhas de 2,5 e 7,5 mil
+        self.graficos(base(bancos=BANCOS, lancamentos=[rec("l-a", "Salário", 7100, "2026-10-05", True, categoria="c-salario", conta="k-verde"),
+                                                       desp("l-b", "Mercado", 6900, "2026-10-10", True, categoria="c-mercado")]))
+        t = self.js("[...document.querySelectorAll('#ch-fluxo svg text')].map(x => x.textContent)")
+        for x in ("−7,5 mil", "−2,5 mil", "2,5 mil", "7,5 mil") if "2,5 mil" in t else ("5 mil", "−5 mil"):
+            self.assertIn(x, t)
+        self.assertNotIn("3 mil", t)
+        self.assertNotIn("8 mil", t)
+
+    def test_escondidos_sem_numero_na_escala(self):
+        self.graficos()
+        self.js("(T.S.oculto = true, T.render(), true)")
+        self.esperar()
+        t = self.js("[...document.querySelectorAll('#ch-fluxo svg text[text-anchor=\"end\"], #ch-saldo svg text[text-anchor=\"end\"]')].map(x => x.textContent)")
+        self.assertTrue(t and set(t) == {"•••"}, t)
+        self.js("(T.S.oculto = false, T.render(), true)")
+
+    def test_um_nome_com_sinais_na_frase(self):
+        """GE-F08: o nome da categoria e o do banco entram como texto na frase do cartão."""
+        d = casa()
+        for c in d["categorias"]:
+            if c["id"] == "c-mercado":
+                c["nome"] = "Feira <b>&amp;</b> Cia"
+        for b in d["bancos"]:
+            b["nome"] = "Banco <i>Lua</i>"
+        for x in d["lancamentos"]:
+            if x.get("categoria") == "c-mercado" and str(x["data"])[:7] == "2026-11":
+                x["valor"] = 9000
+        self.graficos(d)
+        self.assertIn("Banco <i>Lua</i>", self.texto("#g-cartoes .g-txt"))
+        self.assertEqual(self.conta("#g-cartoes .g-txt i, #g-subiu .g-txt b"), 0)
+
 
 
 if __name__ == "__main__":

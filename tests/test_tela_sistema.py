@@ -77,7 +77,7 @@ SERVIDOR = r"""
   window.fetch = async (url, op = {}) => {
     const metodo = (op.method || 'GET').toUpperCase(), rota = String(url).split('?')[0], chave = metodo + ' ' + rota;
     const corpo = corpoDe(op.body);
-    srv.pedidos.push({ metodo, rota, corpo, cabecalhos: op.headers || {}, cache: op.cache || '' });
+    srv.pedidos.push({ metodo, rota, corpo, busca: String(url).split('?')[1] || '', cabecalhos: op.headers || {}, cache: op.cache || '' });
     const responder = () => {
       const r = srv.resp[chave] || srv.resp['*'];
       if (r && r.cai) throw new TypeError('Failed to fetch');  // sem rede, o erro do navegador
@@ -2118,6 +2118,31 @@ class TestSemConexao1192(TelaServidor):
         self.js("(T.S.ui.relAba = 'graficos', T.render(), true)")
         self.pg.wait_for_function("document.querySelector('#rel-corpo .vazio')")
         self.assertEqual([x for x in self.texto("#rel-corpo").split("\n") if x.strip()], ["Não consegui abrir o relatório.", "Tentar de novo"])
+
+
+class TestRelatorioNaLarguraDaTela1192(TelaServidor):
+    """1.192.0 (a revisão final, GE-T06): o app diz ao servidor a largura do cartão, e o relatório sai com a letra de 12 px."""
+
+    def test_o_pedido_leva_a_largura_do_grafico(self):
+        larguras = "window.__srv.pedidos.filter(p => p.rota === 'relatorio-graficos').map(p => +new URLSearchParams(p.busca).get('larg'))"
+        self.addCleanup(lambda: self.pg.set_viewport_size({"width": 390, "height": 844}))
+        self.abrir(base())
+        self.responder("GET relatorio-graficos", 200, '<p id="parte">Os gráficos</p>')
+        self.js("(T.S.ui.relAba = 'graficos', T.irPara('mais', null, 'relatorio'), true)")
+        self.pg.wait_for_function("(e => e && e.shadowRoot && e.shadowRoot.querySelector('#parte'))(document.getElementById('rel-corpo'))")
+        self.assertEqual(self.js(larguras), [390 - 32 - 34], "a tela menos o respiro da página e o do cartão")
+        self.js("(T.render(), true)")
+        self.pg.set_viewport_size({"width": 384, "height": 700})
+        self.pg.wait_for_timeout(300)
+        self.assertEqual(len(self.js(larguras)), 1, "a mesma largura (ou quase): não pede de novo")
+        for w, larg in ((320, 254), (1280, 421)):  # 1280: duas colunas
+            self.pg.set_viewport_size({"width": w, "height": 800})
+            self.pg.wait_for_function("l => (%s).slice(-1)[0] === l" % larguras, arg=larg)
+        n = len(self.js(larguras))
+        self.js("(T.S.ui.relAba = 'patrimonio', T.render(), true)")
+        self.pg.set_viewport_size({"width": 1000, "height": 800})
+        self.pg.wait_for_timeout(300)
+        self.assertEqual(len(self.js(larguras)), n, "noutra aba, nada")
 
 
 class TestDadosQueNaoAbriram1192(TelaServidor):

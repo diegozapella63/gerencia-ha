@@ -7,6 +7,7 @@ import math
 import re
 import unicodedata
 from datetime import date, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 INDEXADORES = {
     "cdi_pct": "% do CDI",
@@ -347,6 +348,11 @@ def cor_app(ajustes, hoje=None):
 
 
 def fmt_num(x, casas=2):
+    """«1.234,50». 1.192.0: a metade sobe, como na tela (44,5 vira 45; o formato do Python ia para o par, 44)."""
+    try:
+        x = Decimal(str(x)).quantize(Decimal(1).scaleb(-casas), ROUND_HALF_UP)
+    except InvalidOperation:  # sem número (nan, inf) ou grande demais
+        pass
     s = f"{x:,.{casas}f}"
     return s.replace(",", "X").replace(".", ",").replace("X", ".")
 
