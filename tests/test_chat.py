@@ -434,7 +434,8 @@ class TestEnviarIAReal(unittest.TestCase):
         self.assertEqual(os.listdir(os.path.join(S.MEDIA_ROOT, S.IA_TMP_REL)), [], "o arquivo some depois")
 
     def test_erros_do_home_assistant(self):
-        for resp, msg in (((500, {"message": "Cota excedida"}), "Cota excedida"), ((200, {"service_response": {}}), "não devolveu")):
+        for resp, msg in (((500, {"message": "429 RESOURCE_EXHAUSTED: You exceeded your current quota"}), "^A IA chegou ao limite de uso por agora. Tente de novo mais tarde.$"),
+                          ((500, "<html>Internal Server Error</html>"), "^A IA não respondeu. Tente de novo.$"), ((200, {"service_response": {}}), "não devolveu")):
             self.resp = resp
             with self.subTest(msg=msg), self.assertRaisesRegex(ValueError, msg):
                 S.chat_enviar({"texto": "oi"})

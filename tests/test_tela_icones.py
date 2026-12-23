@@ -19,6 +19,10 @@ CONFERE = """() => {
     if (b.matches('.lanc, .inv, .ben-t, .venc-it, .venc-bar, .sug-op, .hl-row, .op, .linha, .menu-row, .side-item, .cal-d, .cal-m, .cal-tit, .sw, .email-l, .ia-item, .cat-l, .fx-l, .dia, .bc-l')) continue;
     ruins.push('botão sem ícone: ' + t.replace(/\\s+/g, ' ').slice(0, 40));
   }
+  // 1.192.0: um nome de ícone que não existe deixava o lugar dele em branco (o Outro dos níveis, no Novo banco)
+  for (const s of document.querySelectorAll('#app svg.ic, #app svg.ic-s, #folhas svg.ic, #folhas svg.ic-s, #nav svg')) {
+    if (vis(s) && !s.children.length) ruins.push('ícone em branco: ' + (s.closest('button, .lbl, .rot, h1, h2') || s.parentElement).textContent.trim().replace(/\\s+/g, ' ').slice(0, 40));
+  }
   // com o ícone, o texto continua cabendo no botão
   for (const b of document.querySelectorAll('#app button, #folhas button')) {
     if (vis(b) && b.querySelector('svg') && b.textContent.trim() && getComputedStyle(b).overflowX !== 'auto' && b.scrollWidth > b.clientWidth + 1)
@@ -94,6 +98,7 @@ class TestIcones(Tela):
             ("Novo recebimento", "T.abrirLancamento(null, { tipo: 'receita' })"),
             ("Novo investimento", "T.abrirInvestimento(null)"),
             ("Editar banco", "T.abrirBanco('b-azul')"),
+            ("Novo banco", "T.abrirBanco(null)"),
             ("Pagar", "T.abrirPagar('v:r1:2026-11')"),
             ("Ler benefícios", "T.abrirLerBeneficios('conta:k-ana')"),
             ("Horizonte", "T.abrirHorizonte()"),

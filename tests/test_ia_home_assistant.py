@@ -5,7 +5,7 @@ import json
 import os
 import unittest
 
-from tests.base import ServidorFalso, importar_servidor, pasta_temp
+from tests.base import ServidorFalso, importar_servidor, pasta_temp, porta_fechada
 S = importar_servidor()
 
 JPG = b"\xff\xd8\xff\xe0" + b"\1" * 300 + b"\xff\xd9"
@@ -114,15 +114,32 @@ class TestIAReal(unittest.TestCase):
 
     def test_imagem_recusada_nao_tenta_de_novo(self):
         self.responder = lambda p: (400, {"message": "This entity does not support attachments"})
-        with self.assertRaisesRegex(ValueError, "does not support attachments"):
+        with self.assertRaisesRegex(ValueError, "^A IA não respondeu. Tente de novo.$"):
             S.ia_ler({"modo": "auto", "anexo": {"b64": B64}})
         self.assertEqual(len(self.ha.pedidos), 1)
+        self.assertIn("does not support attachments", S.resumo_uso()["recent"][0]["error"], "o texto técnico fica no Uso da IA")
+
+    def test_sem_cota_no_pdf_nao_pede_de_novo_nem_manda_tentar_um_print(self):
+        """1.192.0 (FA-X27): sem cota, o segundo pedido só gastaria tempo, e um print daria no mesmo."""
+        self.responder = lambda p: (500, {"message": "429 RESOURCE_EXHAUSTED: You exceeded your current quota"})
+        with self.assertRaises(ValueError) as cm:
+            S.ia_ler({"modo": "auto", "anexo": {"b64": self.pdf("Fatura de exemplo: Farmacia 32,50 em 01/11; Mercado 120,00 em 03/11")}})
+        self.assertEqual(str(cm.exception), "A IA chegou ao limite de uso por agora. Tente de novo mais tarde.")
+        self.assertEqual(len(self.ha.pedidos), 1)
+
+    def test_home_assistant_parado(self):
+        """1.192.0 (FA-X27): parado ou reiniciando, a pessoa sabe que é ele; o motivo técnico fica no Uso da IA."""
+        S.HA_API = f"http://127.0.0.1:{porta_fechada()}"
+        with self.assertRaisesRegex(ValueError, "^O Home Assistant não respondeu. Espere um pouco e tente de novo.$"):
+            S.ia_ler({"modo": "auto", "texto": "x"})
+        self.assertIn("Sem resposta do Home Assistant", S.resumo_uso()["recent"][0]["error"])
 
     def test_erros_do_home_assistant(self):
         self.responder = lambda p: (500, {"message": "Quota exceeded for model"})
-        with self.assertRaisesRegex(ValueError, "Quota exceeded"):
+        with self.assertRaisesRegex(ValueError, "^A IA chegou ao limite de uso por agora. Tente de novo mais tarde.$"):
             S.ia_ler({"modo": "auto", "texto": "x"})
         self.assertEqual(S.resumo_uso()["today"]["quota"] >= 1, True, "conta como sem cota")
+        self.assertIn("Quota exceeded for model", S.resumo_uso()["recent"][0]["error"])
         # 1.82.2: a IA fora do ar ou sobrecarregada: uma frase, sem o JSON do provedor (que fica no Uso da IA)
         cru = 'Error generating content: {"error": {"code": 503, "message": "The model is overloaded. Please try again later.", "status": "UNAVAILABLE"}}'
         self.responder = lambda p: (500, {"message": cru})

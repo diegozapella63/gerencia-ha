@@ -156,6 +156,22 @@ class TestNiveisDoBanco(_Telas):
         self.clicar("#folhas .folha-cab .dobrar-tudo")
         self.assertEqual([self.aberto(k, i) for i in (0, 1) for k in ("nivel", "meta_nivel")], [True] * 4, "o Abrir tudo abre os níveis também")
 
+    def test_o_abrir_tudo_abre_tambem_a_observacao(self):
+        self.abrir(base(bancos=BANCOS))
+        obs = "(e => [e.getAttribute('aria-expanded'), !!document.querySelector('#folhas .obs-txt')])(document.querySelector('#folhas .abre.ttl'))"
+        for abre in ("T.abrirLancamento(null, { tipo: 'despesa' })", "T.abrirInvestimento(null)"):
+            with self.subTest(janela=abre):
+                self.janela(abre)
+                self.assertEqual(self.js(obs), ["false", False])
+                self.clicar("#folhas .folha-cab .dobrar-tudo")  # Fechar tudo
+                self.clicar("#folhas .folha-cab .dobrar-tudo")  # Abrir tudo
+                self.assertEqual(self.js(obs), ["true", True])
+                self.assertEqual(self.js("[...document.querySelectorAll('#folhas .dobra-c.shut')].length"), 0)
+                self.clicar("#folhas .folha-cab .dobrar-tudo")
+                self.assertEqual(self.js(obs), ["false", False])
+                self.clicar("#folhas .folha-cab .dobrar-tudo")
+                self.fechar_tudo()
+
     def test_no_novo_banco_as_opcoes_ficam_a_vista(self):
         self.abrir(base(bancos=BANCOS))
         self.janela("T.abrirBanco(null)")

@@ -2094,6 +2094,27 @@ class TestSemConexao1192(TelaServidor):
         pg.wait_for_function(PRONTO)
         self.assertEqual((pg.evaluate("window.GERENCIA_TESTE.S.usuario"), erros), ("Ana", []))
 
+    def test_nenhuma_tela_pede_sem_parar(self):
+        """Sem rede, o que uma tela busca sozinha é pedido uma vez, e não de novo a cada desenho."""
+        self.abrir(base(bancos=BANCOS, investimentos=[CDB], ajustes={"ia": True, "email": True, "email_aviso": True, "correria": True, "dicas": True,
+                                                                     "dicas_aviso": True, "op_aviso": True, "energia": True, "promos": True, "bens": True}))
+        self.cair()
+        lidos = ["ia", "uso", "mem", "memPedida", "emails", "senhas", "energia", "cotacoes", "cambio", "oport", "promos", "avisoPessoas", "loteBen", "backups",
+                 "previsaoRev", "usoCartoes"]
+        telas = [{"tab": "inicio"}, {"tab": "caixa"}, {"tab": "investimentos"}] + \
+                [{"tab": "mais", "maisTela": t} for t in ("bancos", "caixa", "categorias", "invest", "beneficios", "graficos", "relatorio", "sobre")] + \
+                [{"tab": "mais", "maisTela": "config", "maisAba": a} for a in ("integracoes", "dados", "aparencia", "opcoes")]
+        achou = set()
+        for ui in telas:
+            self.js("(a[1].forEach(k => { delete T.S[k]; }), T.S.bkErro = '', Object.assign(T.S.ui, { maisTela: '' }, a[0]), window.__srv.pedidos = [], T.render(), true)", [ui, lidos])
+            self.pg.wait_for_timeout(350)
+            n = {}
+            for m, rota in self.pedidos():
+                n[rota] = n.get(rota, 0) + 1
+            achou |= set(n)
+            self.assertLessEqual(max(n.values(), default=0), 2, (ui, n))
+        self.assertGreaterEqual(len(achou), 9, "as telas buscaram o que é delas: %s" % sorted(achou))
+
     def test_o_relatorio_tem_onde_tocar_e_abre_sozinho(self):
         folha = '<style>p{margin:0}</style><p id="parte">O relatório</p>'
         self.abrir(base())

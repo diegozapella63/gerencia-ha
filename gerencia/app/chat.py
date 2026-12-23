@@ -21,7 +21,7 @@ MAX_RESPOSTA = 4000
 GRUPOS = ("lancamentos", "investimentos", "pagar")
 ESTADOS = ("feito", "dispensado")
 DIAS = ("segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo")
-ABAS = {"inicio": "Início", "caixa": "Caixa", "investimentos": "Investimentos", "mais": "Mais"}
+ABAS = {"inicio": "Agora", "caixa": "Caixa", "investimentos": "Investimentos", "mais": "Mais"}
 
 
 def uid():

@@ -380,8 +380,12 @@ class TestUso(unittest.TestCase):
     def test_o_tempo_esgotado_em_portugues(self):
         from unittest import mock
         with mock.patch.object(S, "TOKEN", "x"), mock.patch("urllib.request.urlopen", side_effect=TimeoutError("timed out")):
-            with self.assertRaisesRegex(S.ErroHA, "^O Home Assistant não respondeu em 180 s.$"):
+            with self.assertRaisesRegex(S.ErroHA, "^O Home Assistant não respondeu. Espere um pouco e tente de novo.$") as cm:
                 S.ha_request("POST", "/services/ai_task/generate_data", {}, timeout=180)
+            self.assertEqual(cm.exception.tecnico, "O Home Assistant não respondeu em 180 s.", "quanto esperou, no Registro e no Uso da IA")
+            with self.assertRaisesRegex(S.ErroHA, "^A IA não respondeu. Tente de novo.$"):  # 1.192.0: a IA demorou, o Home Assistant está de pé
+                S.ia_chamar("caixa", {"task_name": "x", "instructions": "y"}, 1)
+        self.assertEqual(S.resumo_uso()["recent"][0]["error"], "O Home Assistant não respondeu em 180 s.")
 
 
 if __name__ == "__main__":

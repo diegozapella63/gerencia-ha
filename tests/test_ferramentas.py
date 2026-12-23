@@ -63,6 +63,37 @@ class TestLista(unittest.TestCase):
             chamar("sacar", {}, dados())
 
 
+class TestArgumentos(unittest.TestCase):
+    def test_o_argumento_que_a_ferramenta_nao_tem_e_erro(self):
+        """1.192.0 (FA-L02): era jogado fora calado, e a IA dizia que tinha gravado."""
+        for f in F.FERRAMENTAS:
+            with self.subTest(f["nome"]), self.assertRaisesRegex(F.ErroFerramenta, r"^Argumento desconhecido: inventado\. Valem: .+\.$"):
+                F.conferir_argumentos(f["nome"], {"inventado": "azul"})
+        with self.assertRaises(F.ErroFerramenta) as cm:
+            F.conferir_argumentos("usar_beneficio", {"beneficio": "b1", "tom": 1, "cor": "azul"})
+        campos = list(F.POR_NOME["usar_beneficio"]["entrada"]["properties"])
+        self.assertEqual(str(cm.exception), f"Argumento desconhecido: cor, tom. Valem: {', '.join(campos)}.")
+        with self.assertRaisesRegex(F.ErroFerramenta, "Valem: nenhum"):
+            F.conferir_argumentos("agora", {"cor": "azul"})
+
+    def test_o_que_ela_tem_passa(self):
+        for f in F.FERRAMENTAS:
+            F.conferir_argumentos(f["nome"], {k: None for k in f["entrada"].get("properties") or {}})
+            F.conferir_argumentos(f["nome"], {})
+            F.conferir_argumentos(f["nome"], None)
+        F.conferir_argumentos("nao_existe", {"cor": "azul"})  # quem diz que ela não existe é o chamar
+
+    def test_pelo_servidor_nada_e_gravado(self):
+        S = importar_servidor()
+        S.salvar(dict(S.vazio(), bancos=[{"id": "k1", "nome": "Banco Lua", "contas": [{"id": "c1", "pessoa": "Ana"}]}]), versao=False)
+        rev = S.ler()["rev"]
+        with self.assertRaisesRegex(F.ErroFerramenta, "Argumento desconhecido: parcela_da_vez"):
+            S.usar_ferramenta({"nome": "lancar", "argumentos": {"tipo": "despesa", "descricao": "Mercado", "valor": 10, "parcela_da_vez": 2}})
+        self.assertEqual((S.ler()["rev"], S.ler()["lancamentos"]), (rev, []))
+        self.assertIn("Mercado", S.usar_ferramenta({"nome": "lancar", "argumentos": {"tipo": "despesa", "descricao": "Mercado", "valor": 10}})["texto"])
+        self.assertEqual(len(S.ler()["lancamentos"]), 1)
+
+
 class TestLeitura(unittest.TestCase):
     def test_resumo_e_o_da_ia_do_app(self):
         t, mudou = chamar("resumo", {}, dados())

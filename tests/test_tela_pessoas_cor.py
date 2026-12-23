@@ -85,7 +85,7 @@ class TestPessoasCor(Tela):
         ana, beto = '#op-dicas [data-v="person.ana"]', '#op-dicas [data-v="person.beto"]'
         a, b = self.pg.evaluate(BOTAO, ana), self.pg.evaluate(BOTAO, beto)
         self.assertEqual([a["ponto"], a["icone"], b["ponto"], b["icone"]], [ROSA, False, "", True])
-        self.assertEqual([a["borda"], a["fundo"]], self.pg.evaluate(TINTA, [ROSA, "#op-dicas .quem", "var(--card-2)"]), "a Ana marcada no fundo e na borda rosa")
+        self.assertEqual([a["borda"], a["fundo"]], self.pg.evaluate(TINTA, [ROSA, "#op-dicas .sub-box", "transparent"]), "a Ana marcada no fundo e na borda rosa")
         self.clicar(beto)
         self.assertEqual(self.regua(ana, beto), [], "a pessoa com cor igual à sem cor (as duas marcadas)")
         self.foto("pessoas-cor-quem-recebe-390.png")

@@ -137,7 +137,7 @@ class TestRelatorios(unittest.TestCase):
         r = S.dados_relatorio(d, "todos", inventario=T.CASA)
         cores = self.icones(S.gerar_relatorio_pdf(d, "todos", T.CASA))
         self.assertEqual(len(cores), len(r["resumo"]) + len(r["secoes"]) + (1 if r["bancos"] else 0), "os números, as seções e Por banco")
-        cor = " ".join(f"{c:.3f}" for c in pdf.cor_rgb(r["cor"]))
+        cor = " ".join(f"{c:.3f}" for c in pdf.cor_rgb(r["cor_letra"]))
         self.assertEqual(set(cores), {cor}, "na cor do app")
 
     def test_oportunidades(self):

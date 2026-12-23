@@ -193,8 +193,8 @@ class TestTexto(unittest.TestCase):
         self.assertEqual(cab["Authorization"], "Bearer token-teste")
 
     def test_erros_da_fala(self):
-        for status, corpo, msg in ((400, "formato ruim", "não aceitou o áudio \\(formato ruim\\)"), (415, "", "não aceitou o áudio \\(415\\)"),
-                                   (500, "quebrou", "falhou \\(500: quebrou\\)"), (502, "", "falhou \\(502\\)"),
+        nao_aceitou, falhou = "^A fala para texto não aceitou o áudio\\. Tente de novo\\.$", "^A fala para texto do Home Assistant falhou\\. Tente de novo\\.$"
+        for status, corpo, msg in ((400, "formato ruim", nao_aceitou), (415, "", nao_aceitou), (500, "quebrou", falhou), (502, "", falhou),
                                    (200, {"result": "error"}, "Não entendi"), (200, {"result": "success", "text": " "}, "Não entendi"), (200, "não é json", "Não entendi")):
             with self.subTest(status=status, corpo=corpo):
                 self.stt(status, corpo)
@@ -205,12 +205,17 @@ class TestTexto(unittest.TestCase):
             self.v.texto(PCM)
         self.assertIsNone(self.v.cache, "depois de um erro do Home Assistant, lê os motores de novo")
         self.assertTrue(any("503" in l[0] for l in self.logs))
+        registro = " | ".join(l[0] for l in self.logs)
+        for tecnico in ("400 formato ruim", "415", "500 quebrou", "502", "503 fora do ar"):
+            self.assertIn(tecnico, registro, "o motivo técnico fica no Registro, não na tela")
 
     def test_sem_resposta(self):
-        v = voz.Voz(f"http://127.0.0.1:{porta_fechada()}/api", self.ws.url, "token-teste", print)
+        v = voz.Voz(f"http://127.0.0.1:{porta_fechada()}/api", self.ws.url, "token-teste", lambda *a: self.logs.append(a))
         v.cache = (9e18, ([], None, [{"entity_id": "stt.x", "attributes": {}}]))
-        with self.assertRaisesRegex(voz.ErroVoz, "Sem resposta da fala para texto"):
+        with self.assertRaises(voz.ErroVoz) as cm:
             v.texto(PCM)
+        self.assertEqual(str(cm.exception), "O Home Assistant não respondeu. Espere um pouco e tente de novo.")
+        self.assertRegex(self.logs[-1][0], r"^Fala para texto \(stt\.x\): sem resposta: .+", "o motivo técnico fica no Registro")
 
 
 class TestSimulada(unittest.TestCase):

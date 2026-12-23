@@ -82,7 +82,7 @@ FERRAMENTAS = [
      "entrada": _obj({})},
     {"nome": "agora", "titulo": "O que vale agora", "grava": False,
      "descricao": "Em poucas linhas, o que precisa de atenção agora: as contas atrasadas, as que vencem hoje e nos próximos 3 dias, "
-                  "os avisos do Início (faturas para conferir, investimento que vence, valores sem atualizar) e os sinais vermelhos "
+                  "os avisos da Agora (faturas para conferir, investimento que vence, valores sem atualizar) e os sinais vermelhos "
                   "dos Gráficos (renda comprometida, mês no vermelho, cartão perto do limite). Para os ids e os "
                   "detalhes, use gerencia_resumo ou gerencia_contas_a_pagar.",
      "entrada": _obj({})},
@@ -422,7 +422,7 @@ FERRAMENTAS = [
      "descricao": "Muda o nome, a cor ou o «No CorrerIA» (indicador) de uma categoria, ou apaga (os lançamentos dela ficam sem categoria). As categorias de "
                   "agora estão em gerencia_cadastros.",
      "entrada": _obj({"categoria": {"type": "string", "description": "O id ou o nome."}, "tipo": {"type": "string", "enum": ["despesa", "receita"], "description": "Só se há duas com o mesmo nome."},
-                      "nome": {"type": "string", "description": "O nome novo."}, "cor": {"type": "string", "enum": [n for n, _ in calc.CORES_APP]},
+                      "nome": {"type": "string", "description": "O nome novo."}, "cor": {"type": "string", "enum": [c[0] for c in calc.CORES_APP]},
                       "indicador": _INDICADOR, "apagar": {"type": "boolean"}}, ["categoria"])},
     {"nome": "editar_banco", "titulo": "Mudar banco ou conta", "grava": True,
      "descricao": "Muda o nome, a cor ou a observação de um banco e, numa conta dele, de quem é, os dias da fatura do cartão, o "
@@ -430,7 +430,7 @@ FERRAMENTAS = [
                   "crédito (a moeda, ou nenhum; e para quem é o adicional dele). Apagar um banco ou uma conta, só pela tela (Mais › Bancos).",
      "entrada": _obj({"banco": {"type": "string", "description": "O id ou o nome do banco."}, "nome": {"type": "string", "description": "O nome novo do banco."},
                       "codigo": {"type": "string", "description": "O código oficial do banco (260, 001; vazio tira)."},
-                      "cor": {"type": "string", "enum": [n for n, _ in calc.CORES_APP]}, "obs": {"type": "string"},
+                      "cor": {"type": "string", "enum": [c[0] for c in calc.CORES_APP]}, "obs": {"type": "string"},
                       "conta": {"type": "string", "description": "O id da conta ou de quem é (só para mudar a conta; com uma conta só, não precisa)."},
                       "pessoa": {"type": "string", "description": "De quem a conta passa a ser."},
                       "cartao_de_credito": {"type": "boolean"}, "fecha_dia": {"type": "integer", "minimum": 1, "maximum": 31},
@@ -2332,9 +2332,9 @@ def _nova_categoria(d, a, hoje):
 
 
 def _cor(v):
-    c = next((h for n, h in calc.CORES_APP if _norm(n) == _norm(v)), None)
+    c = next((h for n, h, _ in calc.CORES_APP if _norm(n) == _norm(v)), None)
     if not c:
-        raise ErroFerramenta("cor: " + ", ".join(n for n, _ in calc.CORES_APP) + ".")
+        raise ErroFerramenta("cor: " + ", ".join(c[0] for c in calc.CORES_APP) + ".")
     return c
 
 
@@ -2370,7 +2370,7 @@ def _editar_categoria(d, a, hoje):
         c["nome"] = nome
     if a.get("cor") is not None:
         c["cor"] = _cor(a["cor"])
-        mudou.append("cor " + next(n for n, h in calc.CORES_APP if h == c["cor"]))
+        mudou.append("cor " + next(n for n, h, _ in calc.CORES_APP if h == c["cor"]))
     if a.get("indicador") is not None:
         if a["indicador"] not in _INDICADOR["enum"]:
             raise ErroFerramenta("indicador: " + ", ".join(_INDICADOR["enum"]) + ".")
@@ -2547,7 +2547,7 @@ def _editar_banco(d, a, hoje):
             mudou.append("sem código")
     if a.get("cor") is not None:
         b["cor"] = _cor(a["cor"])
-        mudou.append("cor " + next(n for n, h in calc.CORES_APP if h == b["cor"]))
+        mudou.append("cor " + next(n for n, h, _ in calc.CORES_APP if h == b["cor"]))
     if a.get("obs") is not None:
         b["obs"] = _texto(a.get("obs"), 200)
         mudou.append("observação")
@@ -2909,6 +2909,16 @@ def texto_oportunidades(avaliadas, promos, so_passam=False, ia=True, avisos=""):
     if avisos:
         L.append(avisos)
     return "\n".join(L)
+
+
+def conferir_argumentos(nome, argumentos):
+    """1.192.0: o que a ferramenta não tem não é jogado fora calado (a IA dizia que gravou): ela lê o erro e tenta de novo."""
+    campos = (POR_NOME.get(nome) or {}).get("entrada", {}).get("properties")
+    if campos is None or not isinstance(argumentos, dict):
+        return
+    sobra = sorted(set(argumentos) - set(campos))
+    if sobra:
+        raise ErroFerramenta(f"Argumento desconhecido: {', '.join(sobra)}. Valem: {', '.join(campos) or 'nenhum'}.")
 
 
 def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None, luz=""):

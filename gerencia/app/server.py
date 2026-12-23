@@ -53,6 +53,7 @@ import cambio  # noqa: E402
 import energia  # noqa: E402
 import central_ia  # noqa: E402
 import pessoas_cor  # noqa: E402
+import internet  # noqa: E402
 
 VERSAO = "1.191.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
@@ -517,11 +518,14 @@ def ler_json(caminho, vezes=40, espera=0.05):
             time.sleep(espera)
 
 
-def gravar_arquivo(caminho, conteudo):
+def gravar_arquivo(caminho, conteudo, so_o_app=False):
+    """so_o_app: um arquivo com senha ou chave (0o600: nenhum outro programa do aparelho lê)."""
     tmp = f"{caminho}.{os.getpid()}.{threading.get_ident()}.tmp"
     with _trava_do_arquivo(caminho):
         try:
             with open(tmp, "w", encoding="utf-8") as f:
+                if so_o_app:
+                    so_o_app_le(tmp)  # antes de escrever: o conteúdo nunca fica à vista
                 f.write(conteudo)
                 f.flush()
                 os.fsync(f.fileno())
@@ -530,6 +534,13 @@ def gravar_arquivo(caminho, conteudo):
             _sem_temporario(tmp)
             raise
     _firmar_pasta(os.path.dirname(caminho) or ".")
+
+
+def so_o_app_le(caminho):
+    try:
+        os.chmod(caminho, 0o600)
+    except OSError:
+        pass
 
 
 def guardar_versao(motivo="auto", forcar=False):
@@ -1072,7 +1083,7 @@ def dados_relatorio(d, quem="todos", agora=None, inventario=None, detalhar=False
               "meus": [("Patrimônio", investido + v_bens)] + com_bens, "terceiros": [("De terceiros", terc)]}[quem]
     return {"quem": quem, "gerado": (agora or datetime.now()).strftime("%d/%m/%Y às %H:%M"),
             "quantidade": sum(1 for i in invs if not e_bem(i)), "n_bens": sum(1 for i in invs if e_bem(i)) + len(da_casa),
-            "total": total_bancos, "resumo": resumo, "secoes": secoes, "rodape": rodape, "cor": calc.cor_app(d["ajustes"]),
+            "total": total_bancos, "resumo": resumo, "secoes": secoes, "rodape": rodape, **calc.cores(d["ajustes"]),
             "bancos": [(n, v, v / total_bancos * 100 if total_bancos else 0) for n, v in sorted(por_banco.items(), key=lambda x: -x[1])],
             "aviso": ((inventario or {}).get("aviso") or "") if quem != "terceiros" else "",
             "detalhar": bool(detalhar), "tem_bens": bool(bens_seus), "tem_imoveis": tem_imoveis,
@@ -1159,7 +1170,7 @@ CSS_RELATORIO = """.cab{display:flex;gap:14px;align-items:center;background:var(
 .cab .ic{width:52px;height:52px;flex:none}
 .cab .app{font:600 13.5px/1.2 Barlow,sans-serif;color:var(--mut)}
 .cab .app .wm{font:700 19px/1 "Barlow Condensed",Barlow,sans-serif;color:var(--fg);letter-spacing:.01em}
-.cab .app .wm b{color:var(--a)}
+.cab .app .wm b{color:var(--at)}
 .cab h1{font:700 30px/1.05 "Barlow Condensed",Barlow,sans-serif;margin:4px 0;letter-spacing:-.01em}
 .cab p{margin:0;color:var(--mut);font-size:13.5px}
 .resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:18px;margin-bottom:0}
@@ -1177,7 +1188,8 @@ CSS_RELATORIO = """.cab{display:flex;gap:14px;align-items:center;background:var(
 .anel .a-fg{stroke:var(--a);stroke-linecap:round}
 .anel.ok .a-fg{stroke:#1a7f37}
 .anel b{font:700 13px/1 "Barlow Condensed",Barlow,sans-serif;color:var(--fg);font-variant-numeric:tabular-nums;white-space:nowrap}
-.anel.longo b{font-size:10px}
+.anel.longo{width:52px;height:52px}
+.anel.longo b{font-size:12px}
 .vazio,.aviso{color:var(--mut)}
 .vazio{margin:20px 0}
 .aviso{margin:10px 0 0;font-size:13px}
@@ -1200,7 +1212,7 @@ td small{display:block;color:var(--mut);font-size:12.5px}
 .raio{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:11px;background:var(--a);transform:rotate(-8deg);box-shadow:0 8px 18px -10px var(--a)}
 .raio svg{width:19px;height:19px;fill:#0b0f14}
 .marca .nome{display:block;font:700 20px/1 "Barlow Condensed",Barlow,sans-serif;color:var(--fg)}
-.marca .nome i{font-style:normal;color:var(--a)}
+.marca .nome i{font-style:normal;color:var(--at)}
 .marca small{display:block;margin-top:4px;color:var(--mut);font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
 .bm{display:none}
 @media (max-width:600px){.inv th:nth-child(2),.inv td:nth-child(2),.inv th:nth-child(4),.inv td:nth-child(4){display:none} .bm{display:inline}}
@@ -1282,8 +1294,8 @@ def gerar_relatorio(d, tema=None, quem="todos", inventario=None, detalhar=False,
                  f'<h1>Relatório</h1>'
                  f'<p>{FILTRO_SUB[r["quem"]]}{e(_contagem(r))} · {r["gerado"]}</p></div></header>')
 
-    claro = "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--seg:#e9edf1"
-    escuro = "--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051;--seg:#0b0f14"
+    claro = f"--at:{r['cor_letra']};" "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--seg:#e9edf1"
+    escuro = "--at:var(--a);--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051;--seg:#0b0f14"
     # no automático, sem o tema do app: o do Home Assistant (a página abre dentro dele) ou o do aparelho
     if parte:
         # 1.120.0 (o dono: "pq o relatório do inventaria trás e deixa o menu lateral…"; "Igual ao InventarIA"): a parte que vai
@@ -1364,7 +1376,7 @@ def _brl_sinal(v):
 PDF_TXT, PDF_MUT, PDF_LIN, PDF_LIN2 = (0.08, 0.10, 0.13), (0.36, 0.40, 0.45), (0.85, 0.87, 0.90), (0.92, 0.93, 0.95)
 
 
-def _pdf_cartao(doc, M, W, COR, titulo, linha):
+def _pdf_cartao(doc, M, W, COR, LETRA, titulo, linha):
     """O alto da primeira página dos relatórios (o dos apps, como no ResolvIA): o cartão com a faixa na cor do app, o
     ícone, Gerenc IA · finanças, o título e a linha de baixo (a contagem e quando). Devolve onde o resto começa."""
     t0, TXT, MUT = 32, PDF_TXT, PDF_MUT
@@ -1374,7 +1386,7 @@ def _pdf_cartao(doc, M, W, COR, titulo, linha):
     tx = M + 84
     doc.texto(tx, t0 + 24, "Gerenc", 15, True, TXT)
     w1 = pdf.largura("Gerenc", 15, True)
-    doc.texto(tx + w1, t0 + 24, "IA", 15, True, COR)
+    doc.texto(tx + w1, t0 + 24, "IA", 15, True, LETRA)
     w2 = pdf.largura("IA", 15, True)
     doc.texto(tx + w1 + w2 + 6, t0 + 24, "· finanças", 10, False, MUT)
     doc.texto(tx, t0 + 52, titulo, 22, True, TXT)
@@ -1382,7 +1394,7 @@ def _pdf_cartao(doc, M, W, COR, titulo, linha):
     return t0 + 88 + 14
 
 
-def _pdf_pe(doc, M, DIR, COR):
+def _pdf_pe(doc, M, DIR, COR, LETRA):
     """O pé de cada página dos relatórios."""
     TXT, MUT, LIN = PDF_TXT, PDF_MUT, PDF_LIN
     # no pé de cada página: a marca da CorrerIA Code como no Mais › Sobre (a mesma do ResolvIA e do InventarIA), com uma
@@ -1406,7 +1418,7 @@ def _pdf_pe(doc, M, DIR, COR):
         doc.poligono([gira((x - 12) * 0.46, (y - 12) * 0.46) for x, y in RAIO], (0.04, 0.06, 0.08))
         tx = bx + 24
         doc.texto(tx, fy, "Correr", 10.5, True, TXT)
-        doc.texto(tx + pdf.largura("Correr", 10.5, True), fy, "IA", 10.5, True, COR)
+        doc.texto(tx + pdf.largura("Correr", 10.5, True), fy, "IA", 10.5, True, LETRA)
         doc.texto(tx + pdf.largura("CorrerIA", 10.5, True), fy, " Code", 10.5, True, TXT)
         doc.texto(tx, fy + 9, oque, 6, True, MUT, espaco=0.9)
         if n > 1:
@@ -1420,7 +1432,7 @@ def gerar_relatorio_pdf(d, quem="todos", inventario=None, detalhar=False, usuari
     r = dados_relatorio(d, quem, inventario=inventario, detalhar=detalhar, usuario=usuario)
     doc = pdf.Documento("Relatório · GerencIA", deitada=True)
     TXT, MUT, LIN, LIN2, CARTAO = (0.08, 0.10, 0.13), (0.36, 0.40, 0.45), (0.85, 0.87, 0.90), (0.92, 0.93, 0.95), pdf.cor_rgb("#f6f7f9")
-    COR = pdf.cor_rgb(r["cor"])
+    COR, LETRA = pdf.cor_rgb(r["cor"]), pdf.cor_rgb(r["cor_letra"])
 
     def tom(a):  # a cor do app clareada (a = quanto da cor fica)
         return tuple(1 - a * (1 - c) for c in COR)
@@ -1437,7 +1449,7 @@ def gerar_relatorio_pdf(d, quem="todos", inventario=None, detalhar=False, usuari
     def topo(primeira=False, continua=None):
         """O alto da página: na primeira, o cartão com o app (como no ResolvIA); nas outras, uma linha com o nome."""
         if primeira:
-            y[0] = _pdf_cartao(doc, M, W, COR, "Relatório", f"{FILTRO_SUB[r['quem']]}{_contagem(r)} · {r['gerado']}")
+            y[0] = _pdf_cartao(doc, M, W, COR, LETRA, "Relatório", f"{FILTRO_SUB[r['quem']]}{_contagem(r)} · {r['gerado']}")
             return
         doc.texto(M, 42, "Relatório · GerencIA", 9, False, MUT)
         y[0] = 68
@@ -1467,7 +1479,7 @@ def gerar_relatorio_pdf(d, quem="todos", inventario=None, detalhar=False, usuari
 
     def titulo_secao(t, valor=None, ic="trend"):
         # 1.162.0: o ícone da seção, como na tela (o icone_secao), num quadrado na cor do app
-        doc.icone_quadro(M, y[0] - 13, 18, ICONES_REL.get(ic, ICONES_REL["trend"]), COR, tom(0.14))
+        doc.icone_quadro(M, y[0] - 13, 18, ICONES_REL.get(ic, ICONES_REL["trend"]), LETRA, tom(0.14))
         doc.texto(M + 25, y[0], t, 12.5, True, TXT)
         if valor is not None:
             doc.texto(DIR, y[0], calc.fmt_brl(valor), 12.5, True, TXT, "direita")
@@ -1488,7 +1500,7 @@ def gerar_relatorio_pdf(d, quem="todos", inventario=None, detalhar=False, usuari
         else:
             doc.retangulo(x, y[0], larg, 62, borda=LIN, raio=8)
         # 1.162.0: o ícone da tela (o IC_RESUMO) num quadrado na cor do app, o nome ao lado
-        doc.icone_quadro(x + 12, y[0] + 9, 17, ICONES_REL[IC_RESUMO.get(n, "trend")], COR, tom(0.24 if k == 0 else 0.14))
+        doc.icone_quadro(x + 12, y[0] + 9, 17, ICONES_REL[IC_RESUMO.get(n, "trend")], LETRA, tom(0.24 if k == 0 else 0.14))
         doc.texto(x + 35, y[0] + 21, pdf.cortar(n, larg - 47, 8.5), 8.5, False, MUT)
         doc.texto(x + 12, y[0] + 49, pdf.cortar(calc.fmt_brl(v), larg - 24, 15, True), 15, True, TXT)
     y[0] += 88
@@ -1545,7 +1557,7 @@ def gerar_relatorio_pdf(d, quem="todos", inventario=None, detalhar=False, usuari
     for t in notas:
         doc.texto(M, y[0], t, 8, False, MUT)
         y[0] += 11
-    _pdf_pe(doc, M, DIR, COR)
+    _pdf_pe(doc, M, DIR, COR, LETRA)
     return doc.bytes()
 
 
@@ -1754,7 +1766,7 @@ def dados_relatorio_ob(d, mostrar="tudo", agora=None, insumos=None):
     vazio = {"tudo": "Nenhum benefício nem oportunidade. Cadastre em Mais › Benefícios.", "beneficios": "Nenhum benefício. Cadastre em Mais › Benefícios.",
              "oportunidades": "Nenhuma oportunidade. Cadastre em Mais › Benefícios."}[mostrar]
     return {"mostrar": mostrar, "gerado": agora.strftime("%d/%m/%Y às %H:%M"), "secoes": secoes, "resumo": resumo,
-            "notas": notas, "contagem": " · ".join(conta), "cor": calc.cor_app(d["ajustes"]), "vazio": vazio}
+            "notas": notas, "contagem": " · ".join(conta), **calc.cores(d["ajustes"]), "vazio": vazio}
 
 
 ICONES_REL.update({
@@ -1797,7 +1809,7 @@ def quadro_resumo(nome, valor):
 # o que só este relatório tem: a barra embaixo do nome, a etiqueta do que passa e, no celular, a 3ª coluna embaixo do nome
 CSS_OB = """.obar{display:block;height:6px;max-width:240px;margin-top:7px;border-radius:3px;background:var(--linha2);overflow:hidden}
 .obar i{display:block;height:100%;border-radius:3px;background:var(--a)}
-.otag{display:inline-block;margin-top:4px;padding:1px 8px;border-radius:99px;font-size:11.5px;font-weight:600;color:var(--fg);background:color-mix(in srgb,var(--a) 24%,transparent)}
+.otag{display:inline-block;margin-top:4px;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;color:var(--fg);background:color-mix(in srgb,var(--a) 24%,transparent)}
 td.n small{white-space:normal}
 tr.ja td:first-child{opacity:.75}
 @media (max-width:600px){.ob .c1,.ob .c2{display:none}}"""
@@ -1841,8 +1853,8 @@ def gerar_relatorio_ob(d, tema=None, mostrar="tudo", parte=False, insumos=None):
     resumo = "".join(quadro_resumo(n, v) for n, v in r["resumo"])
     cabecalho = (f'<header class="cab">{ICONE_SVG}<div><div class="app"><span class="wm">Gerenc<b>IA</b></span> · finanças</div>'
                  f'<h1>Relatório</h1><p>{SUB_OB[r["mostrar"]]}{e(r["contagem"]) + " · " if r["contagem"] else ""}{r["gerado"]}</p></div></header>')
-    claro = "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--seg:#e9edf1"
-    escuro = "--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051;--seg:#0b0f14"
+    claro = f"--at:{r['cor_letra']};" "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--seg:#e9edf1"
+    escuro = "--at:var(--a);--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051;--seg:#0b0f14"
     corpo = cabecalho + (f'\n<div class="resumo">{resumo}</div>' if resumo else "") + "\n" + _parte_ob(r, e)
     if parte:
         escolhas = {"mostrar": r["mostrar"], "pdf": nome_relatorio_ob(r["mostrar"])}
@@ -1892,7 +1904,7 @@ def gerar_relatorio_ob_pdf(d, mostrar="tudo", insumos=None):
     r = dados_relatorio_ob(d, mostrar, insumos=insumos)
     doc = pdf.Documento("Relatório · GerencIA", deitada=True)
     TXT, MUT, LIN, LIN2 = PDF_TXT, PDF_MUT, PDF_LIN, PDF_LIN2
-    COR = pdf.cor_rgb(r["cor"])
+    COR, LETRA = pdf.cor_rgb(r["cor"]), pdf.cor_rgb(r["cor_letra"])
 
     def tom(a):
         return tuple(1 - a * (1 - c) for c in COR)
@@ -1923,7 +1935,7 @@ def gerar_relatorio_ob_pdf(d, mostrar="tudo", insumos=None):
             if s:
                 cabeca(s)
 
-    y[0] = _pdf_cartao(doc, M, W, COR, "Relatório", f"{SUB_OB[r['mostrar']]}{r['contagem'] + ' · ' if r['contagem'] else ''}{r['gerado']}")
+    y[0] = _pdf_cartao(doc, M, W, COR, LETRA, "Relatório", f"{SUB_OB[r['mostrar']]}{r['contagem'] + ' · ' if r['contagem'] else ''}{r['gerado']}")
     for i in range(0, len(r["resumo"]), 4):  # os números, até 4 por linha
         linha = r["resumo"][i:i + 4]
         larg = (W - 10 * 3) / 4
@@ -1934,7 +1946,7 @@ def gerar_relatorio_ob_pdf(d, mostrar="tudo", insumos=None):
             else:
                 doc.retangulo(x, y[0], larg, 62, borda=LIN, raio=8)
             # 1.162.0: o ícone da tela (o IC_RESUMO) num quadrado na cor do app, o nome ao lado
-            doc.icone_quadro(x + 12, y[0] + 9, 17, ICONES_REL[IC_RESUMO.get(n, "trend")], COR, tom(0.24 if i == 0 and k == 0 else 0.14))
+            doc.icone_quadro(x + 12, y[0] + 9, 17, ICONES_REL[IC_RESUMO.get(n, "trend")], LETRA, tom(0.24 if i == 0 and k == 0 else 0.14))
             doc.texto(x + 35, y[0] + 21, pdf.cortar(n, larg - 47, 8.5), 8.5, False, MUT)
             doc.texto(x + 12, y[0] + 49, pdf.cortar(v, larg - 24, 15, True), 15, True, TXT)
         y[0] += 74
@@ -1949,7 +1961,7 @@ def gerar_relatorio_ob_pdf(d, mostrar="tudo", insumos=None):
 
     for s in r["secoes"]:
         cabe(45 + (alto(s, 0) if s["linhas"] else 0))
-        doc.icone_quadro(M, y[0] - 13, 18, ICONES_REL.get(s["ic"], ICONES_REL["trend"]), COR, tom(0.14))  # 1.162.0: o da tela
+        doc.icone_quadro(M, y[0] - 13, 18, ICONES_REL.get(s["ic"], ICONES_REL["trend"]), LETRA, tom(0.14))  # 1.162.0: o da tela
         doc.texto(M + 25, y[0], s["titulo"], 12.5, True, TXT)
         doc.texto(DIR, y[0], s["total"], 12.5, True, TXT, "direita")
         y[0] += 6
@@ -1969,7 +1981,7 @@ def gerar_relatorio_ob_pdf(d, mostrar="tudo", insumos=None):
             if l["valor_sub"]:
                 doc.texto(DIR - 6, y[0] + 11, pdf.cortar(l["valor_sub"], 190, 7.5), 7.5, False, MUT, "direita")
             if l.get("tag"):  # No alvo, Melhor que os seus: embaixo da taxa
-                doc.texto(COLS[1][0], y[0] + 11, pdf.cortar(l["tag"], COLS[1][1], 7.5, True), 7.5, True, COR if sum(COR) < 1.6 else TXT)
+                doc.texto(COLS[1][0], y[0] + 11, pdf.cortar(l["tag"], COLS[1][1], 7.5, True), 7.5, True, LETRA)
             if l.get("pct") is not None:
                 yy += 7
                 doc.retangulo(COLS[0][0], yy, 180, 5, fundo=LIN2, raio=2.5)
@@ -1988,7 +2000,7 @@ def gerar_relatorio_ob_pdf(d, mostrar="tudo", insumos=None):
     for t in notas:
         doc.texto(M, y[0], t, 8, False, MUT)
         y[0] += 11
-    _pdf_pe(doc, M, DIR, COR)
+    _pdf_pe(doc, M, DIR, COR, LETRA)
     return doc.bytes()
 
 
@@ -2051,7 +2063,7 @@ def dados_relatorio_graficos(d, hoje=None, uso=None, agora=None, com_horas=False
     # 1.168.0: depois do Fluxo, o Saldo em caixa e a Evolução do patrimônio, com o sinal e a frase, como os de cima
     fim = [b for b in ([] if vazio else [graficos.bloco_saldo(d, hoje, saldos, **tam)]) + [graficos.bloco_evolucao(d, **tam)] if b]
     n_ruim = sum(1 for b in blocos + fim if b["sinal"] == "ruim")
-    return {"gerado": (agora or datetime.now()).strftime("%d/%m/%Y às %H:%M"), "cor": calc.cor_app(d["ajustes"]), "resumo": resumo,
+    return {"gerado": (agora or datetime.now()).strftime("%d/%m/%Y às %H:%M"), **calc.cores(d["ajustes"]), "resumo": resumo,
             "blocos": blocos, "fluxo": fluxo, "evolucao": evo, "fim": fim,
             "contagem": f"{n_ruim} {'sinal pede' if n_ruim == 1 else 'sinais pedem'} atenção" if n_ruim else "Nenhum sinal vermelho",
             "vazio": vazio, "horas": horas.apontamento(d, hoje) if com_horas else []}
@@ -2123,8 +2135,8 @@ def gerar_relatorio_graficos(d, tema=None, parte=False, uso=None, com_horas=Fals
     resumo = "".join(quadro_resumo(n, v) for n, v in r["resumo"])
     cabecalho = (f'<header class="cab">{ICONE_SVG}<div><div class="app"><span class="wm">Gerenc<b>IA</b></span> · finanças</div>'
                  f'<h1>Relatório</h1><p>{e(r["contagem"])} · {r["gerado"]}</p></div></header>')
-    claro = "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--seg:#e9edf1"
-    escuro = "--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051;--seg:#0b0f14"
+    claro = f"--at:{r['cor_letra']};" "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--seg:#e9edf1"
+    escuro = "--at:var(--a);--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051;--seg:#0b0f14"
     corpo = cabecalho + f'\n<div class="resumo">{resumo}</div>\n' + _parte_graficos(r, e)
     if parte:
         escolhas = {"pdf": nome_relatorio_graficos()}
@@ -2169,17 +2181,17 @@ def gerar_relatorio_graficos_pdf(d, uso=None, com_horas=False):
     DIR, COLW, GAP = M + W, (W - 24) / 2, 24
     r = dados_relatorio_graficos(d, uso=uso, com_horas=com_horas, W=COLW, letra=graficos.LETRA_PDF)
     TXT, MUT, LIN = PDF_TXT, PDF_MUT, PDF_LIN
-    COR = pdf.cor_rgb(r["cor"])
+    COR, LETRA = pdf.cor_rgb(r["cor"]), pdf.cor_rgb(r["cor_letra"])
 
     def tom(a):
         return tuple(1 - a * (1 - c) for c in COR)
 
-    y = [_pdf_cartao(doc, M, W, COR, "Relatório", f"{r['contagem']} · {r['gerado']}")]
+    y = [_pdf_cartao(doc, M, W, COR, LETRA, "Relatório", f"{r['contagem']} · {r['gerado']}")]
     larg = (W - 10 * (len(r["resumo"]) - 1)) / len(r["resumo"])
     for k, (n, v) in enumerate(r["resumo"]):
         x = M + k * (larg + 10)
         doc.retangulo(x, y[0], larg, 62, borda=tom(0.45) if k == 0 else LIN, fundo=tom(0.12) if k == 0 else None, raio=8)
-        doc.icone_quadro(x + 12, y[0] + 9, 17, ICONES_REL[IC_RESUMO.get(n, "trend")], COR, tom(0.24 if k == 0 else 0.14))
+        doc.icone_quadro(x + 12, y[0] + 9, 17, ICONES_REL[IC_RESUMO.get(n, "trend")], LETRA, tom(0.24 if k == 0 else 0.14))
         doc.texto(x + 35, y[0] + 21, pdf.cortar(n, larg - 47, 8.5), 8.5, False, MUT)
         doc.texto(x + 12, y[0] + 49, pdf.cortar(v, larg - 24, 15, True), 15, True, TXT)
     y[0] += 84
@@ -2214,7 +2226,7 @@ def gerar_relatorio_graficos_pdf(d, uso=None, com_horas=False):
         return out
 
     def bloco(b, x, y0):
-        doc.icone_quadro(x, y0 - 13, 18, ICONES_REL.get(b["ic"], ICONES_REL["trend"]), COR, tom(0.14))
+        doc.icone_quadro(x, y0 - 13, 18, ICONES_REL.get(b["ic"], ICONES_REL["trend"]), LETRA, tom(0.14))
         doc.texto(x + 25, y0, b["titulo"], 12.5, True, TXT)
         if b["sinal"] in SINAL_REL:
             doc.texto(x + COLW, y0, SINAL_REL[b["sinal"]], 9.5, True, S_RUIM if b["sinal"] == "ruim" else S_BOM, "direita")
@@ -2261,7 +2273,7 @@ def gerar_relatorio_graficos_pdf(d, uso=None, com_horas=False):
             yy += 10
 
     def cab(x, y0, ic, titulo, larg):
-        doc.icone_quadro(x, y0 - 13, 18, ICONES_REL[ic], COR, tom(0.14))
+        doc.icone_quadro(x, y0 - 13, 18, ICONES_REL[ic], LETRA, tom(0.14))
         doc.texto(x + 25, y0, titulo, 12.5, True, TXT)
         doc.linha(x, y0 + 6, x + larg, y0 + 6, COR, 1.4)
 
@@ -2319,7 +2331,7 @@ def gerar_relatorio_graficos_pdf(d, uso=None, com_horas=False):
         y[0] += h + 6
     if r["vazio"]:
         doc.texto(M, y[0] + 14, "Os gráficos aparecem com o primeiro lançamento no Caixa.", 10.5, False, MUT)
-    _pdf_pe(doc, M, DIR, COR)
+    _pdf_pe(doc, M, DIR, COR, LETRA)
     return doc.bytes()
 
 
@@ -2457,7 +2469,18 @@ def limpar_fotos(d, dias=7):
 # ---------------------------------------------------------------- leitura por IA (ação ai_task.generate_data do HA)
 
 class ErroHA(Exception):
-    pass
+    """O erro do Home Assistant (ou da IA dele) numa frase para a pessoa; tecnico: o texto dele como veio, em inglês e com
+    códigos, só para o Registro e o Uso da IA (1.192.0). mudo: ele não respondeu (parado, reiniciando, sem rede)."""
+
+    def __init__(self, msg="", tecnico="", mudo=False):
+        super().__init__(msg)
+        self.tecnico, self.mudo = str(tecnico or msg), mudo
+
+
+# as frases da família (as mesmas nos 8 apps)
+HA_MUDO = "O Home Assistant não respondeu. Espere um pouco e tente de novo."
+IA_MUDA = "A IA não respondeu. Tente de novo."
+IA_COTA = "A IA chegou ao limite de uso por agora. Tente de novo mais tarde."
 
 
 def ha_request(method, path, body=None, timeout=20):
@@ -2477,10 +2500,11 @@ def ha_request(method, path, body=None, timeout=20):
         except (ValueError, AttributeError):
             pass
         raise ErroHA(f"O Home Assistant recusou o pedido: {det}")
-    except (urllib.error.URLError, TimeoutError) as e:
-        if isinstance(e, TimeoutError) or "timed out" in str(e):
-            raise ErroHA(f"O Home Assistant não respondeu em {timeout} s.")
-        raise ErroHA(f"Sem resposta do Home Assistant ({e}).")
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+        demorou = isinstance(e, TimeoutError) or "timed out" in str(e)
+        tecnico = f"O Home Assistant não respondeu em {timeout} s." if demorou else f"Sem resposta do Home Assistant ({e})."
+        log("Home Assistant:", method, path.split("?")[0], tecnico)
+        raise ErroHA(HA_MUDO, tecnico, mudo=not demorou) from None
 
 
 # -- uso da IA: o Home Assistant não devolve tokens nem custo, então o app conta as chamadas (como no InventarIA)
@@ -2781,10 +2805,12 @@ def _ia_pedir(tipo, payload, imagens, timeout, arquivos, pesquisar=False):
     except central_ia.Erro as e:
         resultado, erro = "cota" if e.codigo == "cota" else "erro", str(e)
         raise ErroCentral(str(e), e.codigo) from None
+    except ErroHA as e:  # 1.192.0: a pessoa lê o que houve e o que fazer; o texto do provedor fica no Registro e no Uso da IA
+        resultado, erro = "cota" if e_cota(e.tecnico) else "erro", e.tecnico
+        log("IA:", tipo, " ".join(e.tecnico.split())[:400])
+        raise ErroHA(IA_COTA if resultado == "cota" else IA_FORA_DO_AR if ia_fora_do_ar(e.tecnico) else HA_MUDO if e.mudo else IA_MUDA, e.tecnico) from None
     except Exception as e:
         resultado, erro = "cota" if e_cota(e) else "erro", str(e) or type(e).__name__
-        if resultado == "erro" and isinstance(e, ErroHA) and ia_fora_do_ar(e):
-            raise ErroHA(IA_FORA_DO_AR) from None
         raise
     finally:
         try:
@@ -3324,11 +3350,7 @@ def _brapi_ler():
 
 
 def _brapi_gravar(d):
-    gravar_arquivo(BRAPI_ARQ, json.dumps(d, ensure_ascii=False))
-    try:
-        os.chmod(BRAPI_ARQ, 0o600)
-    except OSError:
-        pass
+    gravar_arquivo(BRAPI_ARQ, json.dumps(d, ensure_ascii=False), so_o_app=True)
 
 
 def _brapi_cota(b):
@@ -3779,14 +3801,14 @@ def senha_nova(nome, senha):
             if len(lista) >= 20:
                 raise ValueError("Já são 20 senhas. Apague uma antes.")
             lista.append({"id": secrets.token_hex(4), "nome": nome or f"Senha {len(lista) + 1}", "senha": senha})
-        gravar_arquivo(SENHAS_ARQ, json.dumps({"senhas": lista}, ensure_ascii=False, indent=1))
+        gravar_arquivo(SENHAS_ARQ, json.dumps({"senhas": lista}, ensure_ascii=False, indent=1), so_o_app=True)
     return senhas_listar()
 
 
 def senha_apagar(sid):
     with _trava_senhas:
         lista = [x for x in senhas_pdf() if x["id"] != sid]
-        gravar_arquivo(SENHAS_ARQ, json.dumps({"senhas": lista}, ensure_ascii=False, indent=1))
+        gravar_arquivo(SENHAS_ARQ, json.dumps({"senhas": lista}, ensure_ascii=False, indent=1), so_o_app=True)
     return senhas_listar()
 
 
@@ -3844,7 +3866,7 @@ MSG_LIMITE = ("A resposta da IA passou do limite de tamanho dela no Home Assista
 
 
 def e_limite_saida(e):
-    return bool(_LIMITE_RE.search(str(e)))
+    return bool(_LIMITE_RE.search(getattr(e, "tecnico", "") or str(e)))
 
 
 def ia_ler(corpo):
@@ -3935,7 +3957,9 @@ def ia_ler(corpo):
             except ErroHA as e2:
                 raise ValueError(MSG_LIMITE if e_limite_saida(e2) else str(e2)) from None
     except ErroHA as e:
-        if isinstance(e, ErroCentral):  # 1.169.0: o Claude e o Gemini do CorrerIA leem PDF: o erro é outro, dito como veio
+        # 1.169.0: o Claude e o Gemini do CorrerIA leem PDF: o erro é outro, dito como veio (1.192.0: o limite de uso e o Home
+        # Assistant parado também: pedir de novo só com o texto não ajuda)
+        if isinstance(e, ErroCentral) or str(e) in (IA_COTA, HA_MUDO):
             raise ValueError(str(e)) from None
         # IA que não aceita PDF: tenta de novo só com o texto tirado do arquivo
         extra = pdf_texto(bruto) if mime == "application/pdf" else ""
@@ -4925,7 +4949,8 @@ def oport_gravar(c):
 
 
 def _abrir_url(url, accept="text/html,application/xhtml+xml,text/csv,*/*", timeout=25):
-    return urllib.request.urlopen(urllib.request.Request(url, headers={
+    """Uma página da internet: o endereço pode vir da pessoa ou da IA, então nada da rede da casa abre (internet.py, 1.192.0)."""
+    return internet.abrir(urllib.request.Request(url, headers={
         "User-Agent": f"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36 GerencIA/{VERSAO}",
         "Accept": accept, "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.6"}), timeout=timeout)
 
@@ -6011,6 +6036,7 @@ def usar_ferramenta(corpo):
     ler()
     if _ARQ_RUIM["erro"]:  # 1.192.0: a casa vazia responderia «nenhuma conta»
         raise ferramentas.ErroFerramenta(NAO_ABRIU_FORA)
+    ferramentas.conferir_argumentos(nome, corpo.get("argumentos"))
     if nome == "agora":  # 1.106.0: o Agora do CorrerIA pede a cada minuto: não conta como uso
         d, hoje = ler(), date.today()
         return {"texto": ferramentas.texto_agora(d, hoje, integracao.avisos(d, emails_pendentes(d), hoje, promos_recentes(d, hoje)),
@@ -6354,7 +6380,7 @@ def conversa_anexo(corpo):
     if lanc or invs:
         it = pendente_whatsapp(nome, texto, arquivo or ("PDF" if mimes[0] == "application/pdf" else "Foto"), {"lancamentos": lanc, "investimentos": invs})
         lido = f"Li {_resumo_fatura(it)} n{oque}:\n{_linhas_lidas(lanc, invs)}"
-        fim = "Para lançar, confira no GerencIA: está nos Avisos do Início."
+        fim = "Para lançar, confira no GerencIA: está nos Avisos da Agora."
     else:
         lido, fim = f"Não encontrei gastos nem recebimentos n{oque}.", ""
     if texto and PERGUNTA_RE.search(texto):
@@ -7420,6 +7446,8 @@ class _Servidor(ThreadingHTTPServer):
 
 def main():
     os.makedirs(DATA_DIR, exist_ok=True)
+    if os.path.exists(SENHAS_ARQ):  # 1.192.0: o de antes foi gravado sem a proteção
+        so_o_app_le(SENHAS_ARQ)
     publicar_integracao()
     publicar_correria()
     threading.Thread(target=rotina, daemon=True).start()

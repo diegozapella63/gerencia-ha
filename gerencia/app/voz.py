@@ -259,16 +259,16 @@ class Voz:
             c.send(pcm)
             r = c.getresponse()
             corpo = r.read().decode("utf-8", "replace")
-        except (OSError, http.client.HTTPException) as e:
-            raise ErroVoz(f"Sem resposta da fala para texto do Home Assistant ({e}).")
+        except (OSError, http.client.HTTPException) as e:  # o motivo técnico fica no Registro; na tela, o que fazer
+            self.log(f"Fala para texto ({m['engine']}): sem resposta: {e}")
+            raise ErroVoz("O Home Assistant não respondeu. Espere um pouco e tente de novo.") from None
         finally:
             c.close()
         if not 200 <= r.status < 300:
             self.cache = None
-            det = corpo[:200]
-            self.log(f"Fala para texto ({m['engine']}): {r.status} {det}")
-            raise ErroVoz(f"A fala para texto não aceitou o áudio ({det or r.status})." if r.status in (400, 415)
-                          else f"A fala para texto do Home Assistant falhou ({r.status}{': ' + det if det else ''}).")
+            self.log(f"Fala para texto ({m['engine']}): {r.status} {corpo[:200]}")
+            raise ErroVoz("A fala para texto não aceitou o áudio. Tente de novo." if r.status in (400, 415)
+                          else "A fala para texto do Home Assistant falhou. Tente de novo.")
         try:
             j = json.loads(corpo)
         except ValueError:

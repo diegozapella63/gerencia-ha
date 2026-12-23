@@ -381,10 +381,10 @@ class TestCorDoDia(unittest.TestCase):
     """A Cor do dia: as cores do app em ordem, uma por dia, sem as neutras; o dia contado desde 01/01/1970."""
 
     def test_paleta_sem_as_neutras(self):
-        nomes = [n for n, _ in calc.CORES_DIA]
+        nomes = [c[0] for c in calc.CORES_DIA]
         self.assertEqual(nomes, ["Vermelho", "Coral", "Laranja", "Ouro", "Verde", "Menta", "Turquesa", "Azul", "Índigo", "Lilás", "Rosa"],
                          "as do seletor, na mesma ordem, sem o Grafite")
-        self.assertIn(("Grafite", "#B5B9C2"), calc.CORES_APP, "o Grafite continua para escolher à mão")
+        self.assertIn(("Grafite", "#B5B9C2", "#4E5560"), calc.CORES_APP, "o Grafite continua para escolher à mão")
 
     def test_numero_do_dia(self):
         self.assertEqual(calc.numero_do_dia(date(1970, 1, 1)), 0)
@@ -402,7 +402,7 @@ class TestCorDoDia(unittest.TestCase):
 
     def test_um_ciclo_passa_por_todas_uma_vez(self):
         ciclo = [calc.cor_do_dia(date(2026, 11, 11) + timedelta(days=i)) for i in range(11)]
-        self.assertEqual(ciclo, [h for _, h in calc.CORES_DIA])
+        self.assertEqual(ciclo, [c[1] for c in calc.CORES_DIA])
         self.assertNotIn("#B5B9C2", [calc.cor_do_dia(date(2026, 1, 1) + timedelta(days=i)) for i in range(400)], "nunca o Grafite")
 
     def test_ligada_por_padrao(self):
@@ -423,7 +423,24 @@ class TestCorDoDia(unittest.TestCase):
         for antiga in ("#56AEFF", "#56aeff"):
             with self.subTest(antiga=antiga):
                 self.assertEqual(calc.cor_app({"cor": antiga, "cor_dia": False}, hoje), "#62B5FF")
-        self.assertIn(("Azul", "#62B5FF"), calc.CORES_APP)
+        self.assertIn(("Azul", "#62B5FF", "#0B67A8"), calc.CORES_APP)
+
+
+class TestCorDaLetra(unittest.TestCase):
+    """1.192.0: cada cor do app tem a cheia (os fundos) e a da letra (os textos no tema claro), as mesmas nos 8 apps."""
+    FAMILIA = {"Vermelho": ("#FF5A4F", "#C42A1F"), "Coral": ("#FF8A65", "#C2410C"), "Laranja": ("#FFA23E", "#B45309"), "Ouro": ("#F2C14E", "#8A6100"),
+               "Verde": ("#8BD45F", "#3F7A17"), "Menta": ("#4ED3A6", "#0E7A57"), "Turquesa": ("#3CCBDA", "#0B7285"), "Azul": ("#62B5FF", "#0B67A8"),
+               "Índigo": ("#8F9BFF", "#3D4BC2"), "Lilás": ("#B99BFF", "#6D3FD6"), "Rosa": ("#FF77A9", "#BE185D"), "Grafite": ("#B5B9C2", "#4E5560")}
+
+    def test_a_tabela_da_familia(self):
+        self.assertEqual({n: (c, l) for n, c, l in calc.CORES_APP}, self.FAMILIA)
+        for c, l in self.FAMILIA.values():
+            self.assertEqual((calc.cor_letra(c), calc.cor_letra(c.lower())), (l, l))
+
+    def test_uma_cor_de_antes_usa_a_da_mais_proxima(self):
+        self.assertEqual(calc.cor_letra("#ff0000"), "#C42A1F", "o vermelho puro: a do Vermelho")
+        self.assertEqual(calc.cor_letra("#56AEFF"), "#0B67A8", "o azul de antes: a do Azul")
+        self.assertEqual(calc.cores({"cor": "#8BD45F", "cor_dia": False}), {"cor": "#8BD45F", "cor_letra": "#3F7A17"})
 
 
 class TestContas1192(unittest.TestCase):

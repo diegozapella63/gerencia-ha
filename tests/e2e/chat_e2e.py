@@ -24,7 +24,7 @@ with sync_playwright() as p:
     pg.click('[data-a="carregar-exemplo"]'); pg.wait_for_timeout(1500)
     igual([x.get_attribute('data-a') for x in pg.locator('.cab-topo button:not(.marca)').all()], ['chat', 'falar'], 'o balão ao lado do microfone')
     pg.click('.cab-topo [data-a="chat"]'); pg.wait_for_timeout(600)
-    igual(titulo(), 'Conversar com a IA', 'abre o chat')
+    igual(titulo(), 'Conversa', 'abre o chat')
     igual(pg.locator('.ch-sug .chip').count(), 6, 'conversa nova com as 6 sugestões (1.79.0)')
     pg.screenshot(path=f'{SP}/shots/chat-vazio.png')
 
@@ -46,10 +46,10 @@ with sync_playwright() as p:
     pg.locator('[data-a="ch-editar"]').last.click(); pg.wait_for_timeout(500)
     igual((titulo(), pg.input_value('#pg-v')), ('Confirmar pagamento', '287,45'), 'Editar abre o Confirmar pagamento')
     pg.go_back(); pg.wait_for_timeout(400)
-    igual(titulo(), 'Conversar com a IA', 'Voltar do celular volta para a conversa')
+    igual(titulo(), 'Conversa', 'Voltar do celular volta para a conversa')
     pg.locator('[data-a="ch-editar"]').last.click(); pg.wait_for_timeout(400)
     pg.click('[data-a="pg-ok"]'); pg.wait_for_timeout(900)
-    igual(titulo(), 'Conversar com a IA', 'Paguei volta para a conversa')
+    igual(titulo(), 'Conversa', 'Paguei volta para a conversa')
     pago = [l for l in get('api/state')['lancamentos'] if l.get('recorrencia') == 'r-luz' and l.get('pago') and l['valor'] == 287.45]
     igual(len(pago), 1, 'a conta de luz ficou paga com o valor')
     pg.screenshot(path=f'{SP}/shots/chat-conversa.png')

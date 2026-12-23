@@ -53,7 +53,7 @@ A primeira instalação leva alguns minutos, porque o app é montado no próprio
 - **Benefícios** dos cartões e planos (salas VIP, créditos, vantagens): quanto ainda resta no período. A IA lê o regulamento, um print ou a página oficial e cadastra. As **milhas** de cada pessoa: o saldo de hoje, o que vence, o próximo nível e o que já dá para trocar.
 - **Faturas por e-mail**: com a integração IMAP do Home Assistant, as faturas, recibos e assinaturas em PDF que chegam por e-mail aparecem na Agora para conferir. Cada remetente pode virar **Nunca considerar**, **É um fixo** ou **Novo fixo**.
 - **Conta de luz pelo consumo**: o fixo da luz acompanha o medidor de energia do Home Assistant, com o valor até hoje e a projeção do mês.
-- **Avisos no celular** (cada um com a sua chave): uma dica de economia nova, uma fatura do e-mail pronta para conferir, as oportunidades de investimento e as assinaturas em promoção.
+- **Avisos no celular** (cada um com a sua chave): uma dica de economia nova, uma fatura do e-mail pronta para conferir, as oportunidades de investimento, as assinaturas em promoção, os benefícios novos dos cartões, as horas do dia que ainda não foram lançadas e o preço da luz que mudou.
 - **PDF com senha**: as senhas das faturas ficam guardadas aqui e abrem as próximas sozinhas.
 - **CorrerIA**: com o [CorrerIA](https://github.com/diegozapella63/CorrerIA-ha), as finanças no WhatsApp e em qualquer IA com MCP (perguntar, lançar, pagar, atualizar saldos, conferir as faturas do e-mail, os benefícios e as oportunidades; os **indicadores**, com as contas dos próximos 14 dias e as assinaturas do mês, e os números de cada gráfico, para pedir uma análise) e nas **Rondas** das finanças, do mês e do patrimônio. As contas de hoje aparecem nos **Gráficos** do CorrerIA, e o saldo do mês num quadro de lá.
 - **Imagens** nos investimentos (comprovante, print do banco).
@@ -68,7 +68,7 @@ Mais detalhes em [gerencia/DOCS.md](gerencia/DOCS.md).
 
 ## Seus dados
 
-Seus lançamentos e investimentos ficam só no seu Home Assistant, em um arquivo aberto (JSON), e entram nos backups do Home Assistant. Este repositório tem apenas o código do app.
+Seus lançamentos e investimentos ficam no seu Home Assistant, em um arquivo aberto (JSON), e entram nos backups do Home Assistant. Com a IA ligada, o que você manda ler ou pergunta vai para a IA que você escolheu. Este repositório tem apenas o código do app.
 
 ## Estrutura
 
@@ -88,6 +88,7 @@ gerencia/app/emails.py        faturas por e-mail (o evento imap_content do Home 
 gerencia/app/pdfsenha.py      abre PDF com senha (só biblioteca padrão)
 gerencia/app/pdf.py           o PDF dos relatórios (patrimônio, oportunidades e benefícios)
 gerencia/app/avisos.py        avisos no celular das pessoas da casa
+gerencia/app/internet.py      abre uma página da internet (nada da rede da casa)
 gerencia/app/ferramentas.py   as ferramentas do CorrerIA
 gerencia/app/central_ia.py    o Claude e o Gemini pelo CorrerIA (igual nos apps em Python)
 gerencia/app/www/             interface (HTML, CSS e JavaScript, sem etapa de build)

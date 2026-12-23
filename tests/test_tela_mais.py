@@ -1722,7 +1722,7 @@ class TestAparenciaEDados(TelaMais):
         self.abrir(base())
         dias = {"2026-11-02": "#FFA23E", "2026-11-03": "#F2C14E", "2026-11-10": "#FF77A9", "2026-11-11": "#FF5A4F"}
         self.assertEqual({d: self.js("T.corDoDia(T.pData(a))", d) for d in dias}, dias, "Laranja, Ouro; Rosa e de volta ao Vermelho")
-        self.assertNotIn("Grafite", [n for n, _ in self.js("T.CORES_DIA")], "sem as neutras")
+        self.assertNotIn("Grafite", [c[0] for c in self.js("T.CORES_DIA")], "sem as neutras")
 
     def test_cor_do_app(self):
         self.abrir(base(), ui={"tab": "mais", "maisTela": "config", "maisAba": "aparencia"})
@@ -2090,7 +2090,7 @@ class TestOpcoesDicas(TelaMais):
         self.assertEqual(self.texto("#op-dicas .linha-sw span"), "O app confere cada assinatura nova assim que você a põe.")
         self.assertEqual(self.textos("#op-dicas .op-freq button"), ["Toda semana", "A cada 15 dias", "Todo mês"])
         self.assertEqual(self.textos("#op-dicas .op-freq button.on"), ["Todo mês"], "começa em todo mês (como antes)")
-        self.assertEqual(self.conta("#op-dicas .quem"), 0, "o aviso começa desligado")
+        self.assertEqual(self.conta("#op-dicas .quem-p"), 0, "o aviso começa desligado")
 
     def test_some_sem_a_ia_ou_sem_as_dicas(self):
         for ajustes in ({"ia": False}, {"dicas": False}):
@@ -2543,6 +2543,13 @@ class TestMaisSobre(TelaMais):
     def test_os_sete_apps_cada_um_com_a_linha_e_o_github(self):
         self.abrir_sobre()
         self.assertEqual(self.texto("#os-apps .mais-head h2"), "Os apps")
+        # 1.192.0: os cartões do Sobre não fecham, como nos outros apps (nem o que ficou guardado como fechado)
+        self.js("(T.fechadas().add('os-apps'), T.render(), true)")
+        self.addCleanup(lambda: self.js("(T.fechadas().delete('os-apps'), true)"))
+        self.assertEqual(self.js("[...document.querySelectorAll('.sb-pagina .card')].map(c => [c.classList.contains('fechada'), c.querySelector('.mais-head').hasAttribute('aria-expanded')])"),
+                         [[False, False], [False, False]])
+        self.clicar("#os-apps .mais-head")
+        self.assertTrue(self.js("document.querySelector('#os-apps .sb-apps').offsetHeight > 0"))
         linhas = self.js("[...document.querySelectorAll('#os-apps .sb-app')].map(a => [a.querySelector('.sb-wm').textContent, a.getAttribute('href'), a.querySelector('.mb > span').textContent])")
         self.assertEqual([tuple(x) for x in linhas], [(n, f"{self.GH}/{r}", t) for n, r, t in self.APPS])
         self.assertEqual(self.js("[...document.querySelectorAll('#os-apps .sb-wm')].map(w => w.innerHTML)"),
@@ -2899,22 +2906,15 @@ class TestConflitoAvisosENumeros(TelaMais):
         self.preencher("#b-nome", "Banco Roxo")
         self.clicar('[data-a="b-salvar"]:not([data-mais])')
 
-    def test_conflito_ao_salvar_avisa_e_recarrega_os_dados(self):
+    def test_conflito_ao_salvar_junta_os_dois(self):
+        """1.192.0: não é preciso salvar de novo (os outros casos no test_tela_dois_aparelhos_1192)."""
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "bancos"})
         self.outro_aparelho_salva()
         self.cadastrar_banco_roxo()
-        self.assertEqual(self.esperar_aviso("aparelho"), "Os dados mudaram em outro aparelho. Confira e tente de novo.")
-        self.assertEqual([b["nome"] for b in self.dados()["bancos"]], ["Banco Azul", "Banco Verde", "Banco Lilás"], "os dados do outro aparelho")
-        self.assertIsNotNone(self.linha(".banco-row", "Banco Lilás"), "a lista já mostra o que mudou")
-        self.assertEqual((self.folha(), self.pg.input_value("#b-nome")), ("Novo banco", "Banco Roxo"), "a janela continua, com o que foi digitado")
-
-    def test_depois_do_conflito_salvar_de_novo_nao_perde_nada(self):
-        self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "bancos"})
-        self.outro_aparelho_salva()
-        self.cadastrar_banco_roxo()
-        self.clicar('[data-a="b-salvar"]:not([data-mais])')
+        self.assertEqual(self.esperar_aviso("Banco"), "Banco cadastrado")
         self.assertIsNone(self.folha())
         self.assertEqual([b["nome"] for b in self.dados()["bancos"]], ["Banco Azul", "Banco Verde", "Banco Lilás", "Banco Roxo"])
+        self.assertIsNotNone(self.linha(".banco-row", "Banco Lilás"), "a lista já mostra o que mudou")
 
     def test_erro_ao_salvar_avisa_e_nao_muda_nada(self):
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"})

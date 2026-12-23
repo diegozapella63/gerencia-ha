@@ -510,7 +510,7 @@ class TestStatusDaIA(unittest.TestCase):
         self.assertIn("Fora do Home Assistant", S.ia_status(d)["motivo"])
         self.assertFalse(S.ia_disponivel(d))
         Trocar(self, TOKEN="t", HA_API=f"http://127.0.0.1:{porta_fechada()}")
-        self.assertIn("Sem resposta do Home Assistant", S.ia_status(d)["motivo"])
+        self.assertEqual(S.ia_status(d)["motivo"], "O Home Assistant não respondeu. Espere um pouco e tente de novo.")
         self.assertFalse(S.ia_disponivel(d))
 
     def test_disponivel_para_texto(self):
@@ -624,6 +624,19 @@ class TestImagensBackupsVersoes(unittest.TestCase):
         h = h.decode() if isinstance(h, bytes) else h
         self.assertIn(":root{--a:#FF5A4F;", h, "11/11/2026: Vermelho")
 
+    def test_relatorio_com_a_cor_cheia_e_a_da_letra(self):
+        """1.192.0: nas 12 cores, o fundo na cor cheia e os textos na da letra (no claro) ou na cheia (no escuro), como no app."""
+        d = dados(investimentos=[{"id": "1", "nome": "CDB Azul", "valor": 1000, "indexador": "parado", "tipo": "cdb"}])
+        for nome, cheia, letra in S.calc.CORES_APP:
+            with self.subTest(cor=nome):
+                d["ajustes"].update(cor=cheia, cor_dia=False)
+                claro, escuro = S.gerar_relatorio(d, "claro").decode(), S.gerar_relatorio(d, "escuro").decode()
+                self.assertIn(f":root{{--a:{cheia};", claro)
+                self.assertIn(f"--at:{letra};--bg:", claro)
+                self.assertIn("--at:var(--a);--bg:", escuro)
+                r = S.dados_relatorio(d, "todos")
+                self.assertEqual((r["cor"], r["cor_letra"]), (cheia, letra), "o PDF usa as duas")
+
     def relatorio(self, tema=None, ajuste="auto"):
         d = dados(investimentos=[{"id": "1", "nome": "CDB Azul", "valor": 1000, "indexador": "parado"}])
         d["ajustes"]["tema"] = ajuste
@@ -647,7 +660,8 @@ class TestImagensBackupsVersoes(unittest.TestCase):
     def test_relatorio_no_papel_e_sempre_claro(self):
         h = self.relatorio("escuro")
         impressao = h[h.index("@media print"):]
-        self.assertIn(':root,:root[data-theme],:root:not([data-theme="light"]){--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22', impressao)
+        self.assertRegex(impressao, re.escape(':root,:root[data-theme],:root:not([data-theme="light"]){') + r"--at:#[0-9A-F]{6};"
+                         + re.escape("--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22"), "com a cor da letra do tema claro (1.192.0)")
         self.assertIn(";--bg:#fff;color-scheme:light}", impressao, "no papel, fundo branco")
 
     def test_bens_quando_o_inventaria_quebra(self):
@@ -1209,8 +1223,9 @@ class TestPedidosAIA(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "não devolveu"):
             S.ia_gerar(d, "x", "y")
         resp["r"] = (500, "pane")
-        with self.assertRaisesRegex(S.ErroHA, "recusou o pedido: pane"):
+        with self.assertRaisesRegex(S.ErroHA, "^A IA não respondeu. Tente de novo.$") as cm:
             S.ia_gerar(d, "x", "y")
+        self.assertIn("recusou o pedido: pane", cm.exception.tecnico)
 
     def test_pagina_de_verdade(self):
         html = "<html><body>Plano R$ 23,90 por mês</body></html>"

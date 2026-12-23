@@ -220,6 +220,9 @@ _ABRIR = """async (a) => {
   for (const t of [T.dicasAgenda, T.dicasTimer, T.oportTimer, T.promosTimer, T.S.emailsTimer, T.enT]) clearTimeout(t);
   for (const p of [T.dicasPedido, T.oportPedido, T.promosPedido, T.S.emailsPedido, T.enPedido]) { try { await p; } catch (e) { /* ok */ } }  // e o que já estava a caminho
   try { for (const k of ['tema', 'agrupar', 'agrupar-fechado', 'cx-grupos', 'inv-grupos']) localStorage.removeItem('gerencia.' + k); } catch (e) { /* o que é de cada aparelho (o tema, o Agrupar por): um teste não passa o seu para o próximo */ }
+  // 1.192.0: no celular, o Filtros e o Agrupar por começam fechados na primeira vez; nos testes, o aparelho é de quem já abriu os dois
+  // (a primeira vez é do test_tela_layout_1192)
+  try { for (const k of ['agrupar-fechado', 'filtros-fechado']) localStorage.setItem('gerencia.' + k, JSON.stringify(Object.fromEntries(['relatorio', 'relob', 'relgr', 'invest', 'caixa', 'fluxo', 'graficos', 'categorias'].map(x => [x, false])))); } catch (e) { /* ok */ }
   T.S.usoAberto = false;  // 1.171.0: os Últimos pedidos abertos num teste não abrem no próximo
   let rev = 0;
   try { await T.api.save({ rev: -1 }); } catch (e) { rev = e.d.rev; }

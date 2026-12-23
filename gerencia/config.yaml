@@ -2,7 +2,7 @@ name: GerencIA
 version: "1.191.0"
 slug: gerencia
 description: Seu caixa (recebimentos, despesas, fixos e cartões) e seus investimentos, com fluxo de caixa, projeções e leitura por IA.
-url: https://github.com/diegozapella63/gerencia-ha
+url: "https://github.com/diegozapella63/gerencia-ha/tree/main/gerencia"
 arch:
   - amd64
   - aarch64

@@ -159,7 +159,7 @@ class TestAnexo(unittest.TestCase):
         self.assertTrue(r["resposta"].startswith("Li 4 lançamentos · R$ "), r["resposta"])
         self.assertIn("na foto:\n- iFood: R$ 64,90", r["resposta"])
         self.assertIn("- Magazine Luiza: R$ 189,90 (2/6)", r["resposta"])
-        self.assertTrue(r["resposta"].endswith("Para lançar, confira no GerencIA: está nos Avisos do Início."))
+        self.assertTrue(r["resposta"].endswith("Para lançar, confira no GerencIA: está nos Avisos da Agora."))
         it = S.emails_ler()["itens"][0]
         self.assertEqual((it["origem"], it["de"], it["estado"], it["arquivo"]), ("whatsapp", "Ana", "conferir", "Foto"))
         self.assertEqual(len(it["resultado"]["lancamentos"]), 4)
@@ -199,7 +199,7 @@ class TestAnexo(unittest.TestCase):
         with mock.patch.object(S, "IA_MOCK", False), mock.patch.object(S, "ia_chamar", ia), \
                 mock.patch.object(S, "ia_ler", return_value={"lancamentos": [{"tipo": "despesa", "descricao": "Mercado Bom", "valor": 314.8}], "investimentos": []}):
             r = S.conversa_correria({"texto": "Quanto deu essa nota?", "pessoa": {"nome": "Ana"}, "anexo": {"b64": b64(JPG)}})
-        self.assertEqual(r["resposta"], "Deu R$ 314,80 no total.\n\nPara lançar, confira no GerencIA: está nos Avisos do Início.")
+        self.assertEqual(r["resposta"], "Deu R$ 314,80 no total.\n\nPara lançar, confira no GerencIA: está nos Avisos da Agora.")
         self.assertIn("Pessoa: Quanto deu essa nota?\n\n(A pessoa mandou a foto junto. Li 1 lançamento · R$ 314,80 na foto:\n- Mercado Bom: R$ 314,80)", pedidos[0])
         self.assertTrue(S.PERGUNTA_RE.search("quanto foi?") and S.PERGUNTA_RE.search("Qual o total") and not S.PERGUNTA_RE.search("fatura do Banco Azul"))
 

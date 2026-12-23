@@ -348,6 +348,34 @@ class TestSenhasNoServidor(unittest.TestCase):
         l = S.senha_apagar(l[1]["id"])
         self.assertEqual([x["nome"] for x in l], ["CPF do Beto"])
 
+    def test_so_o_app_le_o_arquivo_das_senhas(self):
+        """1.192.0 (GE-F10): as senhas (quase sempre pedaços do CPF) ficam num arquivo 0o600, como as chaves; a proteção
+        entra com o arquivo ainda vazio, e não depois de escrito."""
+        from unittest import mock
+        vistos = []
+        de_verdade = os.chmod
+
+        def chmod(arq, modo):
+            vistos.append((os.path.basename(arq).split(".json")[0], modo, os.path.getsize(arq)))
+            de_verdade(arq, modo)
+        with mock.patch.object(S.os, "chmod", chmod):
+            l = S.senha_nova("CPF da Ana", "12345")
+            S.senha_apagar(l[0]["id"])
+            S._brapi_gravar({"token": "x"})
+        self.assertEqual(vistos, [("senhas_pdf", 0o600, 0), ("senhas_pdf", 0o600, 0), ("brapi", 0o600, 0)])
+        if os.name == "posix":  # no Windows não há essa permissão
+            self.assertEqual(os.stat(S.SENHAS_ARQ).st_mode & 0o777, 0o600)
+
+    def test_o_arquivo_de_antes_ganha_a_protecao_ao_abrir_o_app(self):
+        from unittest import mock
+        S.gravar_arquivo(S.SENHAS_ARQ, "{}")  # como a 1.191.0 gravava
+        vistos = []
+        with mock.patch.object(S.os, "chmod", lambda arq, modo: vistos.append((arq, modo))), \
+                mock.patch.object(S.threading, "Thread"), mock.patch.object(S, "ESCUTA", None), mock.patch.object(S, "_Servidor"), \
+                mock.patch.object(S, "publicar_integracao"), mock.patch.object(S, "publicar_correria"):
+            S.main()
+        self.assertIn((S.SENHAS_ARQ, 0o600), vistos)
+
     def test_senha_vazia_e_limite(self):
         with self.assertRaisesRegex(ValueError, "Digite a senha"):
             S.senha_nova("Nada", "  ")

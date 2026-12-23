@@ -2,7 +2,7 @@
 
 Seu dinheiro no Home Assistant: o caixa do dia a dia e os investimentos, com fluxo de caixa, projeções e IA.
 
-- Início com placar do patrimônio, caixa do mês e dicas de economia
+- Agora com o placar do patrimônio, o caixa do mês e as dicas de economia
 - Recebimentos e despesas, fixos todo mês ou todo ano, parcelas e faturas de cartão
 - Salário bruto com impostos e descontos na fonte
 - Bancos com conta e cartão por pessoa, com fechamento e vencimento

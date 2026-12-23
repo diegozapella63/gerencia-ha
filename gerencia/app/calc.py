@@ -310,10 +310,12 @@ def comparar_meus(x, investimentos, ind, hoje=None):
 
 # ---------------------------------------------------------------- cor do app (Mais › Configurações › Aparência)
 
-# As cores do app, as mesmas do app.js (CORES_APP); o azul é o padrão do GerencIA.
+# As cores do app, as mesmas do app.js (CORES_APP) e dos outros apps: o nome, a cor cheia (os fundos) e a da letra (os textos e
+# os ícones, no tema claro e no PDF); o azul é o padrão do GerencIA.
 CORES_APP = [
-    ("Vermelho", "#FF5A4F"), ("Coral", "#FF8A65"), ("Laranja", "#FFA23E"), ("Ouro", "#F2C14E"), ("Verde", "#8BD45F"), ("Menta", "#4ED3A6"),
-    ("Turquesa", "#3CCBDA"), ("Azul", "#62B5FF"), ("Índigo", "#8F9BFF"), ("Lilás", "#B99BFF"), ("Rosa", "#FF77A9"), ("Grafite", "#B5B9C2"),
+    ("Vermelho", "#FF5A4F", "#C42A1F"), ("Coral", "#FF8A65", "#C2410C"), ("Laranja", "#FFA23E", "#B45309"), ("Ouro", "#F2C14E", "#8A6100"),
+    ("Verde", "#8BD45F", "#3F7A17"), ("Menta", "#4ED3A6", "#0E7A57"), ("Turquesa", "#3CCBDA", "#0B7285"), ("Azul", "#62B5FF", "#0B67A8"),
+    ("Índigo", "#8F9BFF", "#3D4BC2"), ("Lilás", "#B99BFF", "#6D3FD6"), ("Rosa", "#FF77A9", "#BE185D"), ("Grafite", "#B5B9C2", "#4E5560"),
 ]
 COR_PADRAO = "#62B5FF"
 # o azul de antes da paleta única da família vira o de agora
@@ -345,6 +347,20 @@ def cor_app(ajustes, hoje=None):
         return cor_do_dia(hoje)
     c = re.sub(r"[^#0-9A-Fa-f]", "", str(ajustes.get("cor") or ""))[:7]
     return CORES_ANTIGAS.get(c.upper(), c) if re.fullmatch(r"#[0-9A-Fa-f]{6}", c) else COR_PADRAO
+
+
+def cor_letra(cor):
+    """A cor da letra de uma cor do app; a de antes, fora da paleta, usa a da mais próxima (no app.js, letraDaCor)."""
+    def rgb(h):
+        return [int(h[i:i + 2], 16) for i in (1, 3, 5)]
+    c = rgb(cor)
+    return min(CORES_APP, key=lambda x: sum((a - b) ** 2 for a, b in zip(rgb(x[1]), c)))[2]
+
+
+def cores(ajustes):
+    """As duas cores que valem, para os relatórios."""
+    c = cor_app(ajustes)
+    return {"cor": c, "cor_letra": cor_letra(c)}
 
 
 def fmt_num(x, casas=2):

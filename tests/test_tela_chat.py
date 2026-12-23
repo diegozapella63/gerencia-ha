@@ -92,7 +92,7 @@ class TestComputador(TelaChat):
     def test_abre_pelo_alto_a_direita(self):
         self.abrir()
         self.abrir_chat(".top-acts")
-        self.assertEqual(self.folha(), "Conversar com a IA")
+        self.assertEqual(self.folha(), "Conversa")
         caixa = self.pg.locator("#folhas .folha").bounding_box()
         self.assertLess(caixa["width"], 1280 - 200, "janela no meio, não a tela toda")
 
@@ -105,7 +105,7 @@ class TestConversar(TelaChat):
     def test_abre_vazia_com_sugestoes_da_aba(self):
         self.abrir(ui={"tab": "investimentos"})
         self.abrir_chat()
-        self.assertEqual(self.folha(), "Conversar com a IA")
+        self.assertEqual(self.folha(), "Conversa")
         self.assertIn("Quanto rende a carteira por mês?", self.textos(".ch-sug .chip"))
         self.assertEqual(self.conta('[data-a="ch-nova"]'), 0, "sem conversa, sem Nova conversa")
 
@@ -460,7 +460,7 @@ class TestAcoes(TelaChat):
         self.clicar('[data-a="ia-salvar"]')
         self.pg.wait_for_timeout(50)
         self.esperar()
-        self.assertEqual((self.folha(), self.niveis()), ("Conversar com a IA", 1), "salvar volta para a conversa")
+        self.assertEqual((self.folha(), self.niveis()), ("Conversa", 1), "salvar volta para a conversa")
         self.assertEqual(self.textos(".ch-feito"), ["Lançado"])
         self.assertEqual(len([x for x in self.dados()["lancamentos"] if x["descricao"] == "Mercado"]), 1)
 
@@ -470,7 +470,7 @@ class TestAcoes(TelaChat):
         self.enviar("gastei 45 no mercado")
         self.clicar('[data-a="ch-editar"]')
         self.voltar()
-        self.assertEqual((self.folha(), self.niveis()), ("Conversar com a IA", 1))
+        self.assertEqual((self.folha(), self.niveis()), ("Conversa", 1))
         self.assertEqual(self.conta('[data-a="ch-ok"]'), 1, "a ação continua esperando")
         self.assertFalse(any(x["descricao"] == "Mercado" for x in self.dados()["lancamentos"]))
 
@@ -505,7 +505,7 @@ class TestAcoes(TelaChat):
         self.clicar('[data-a="pg-ok"]')
         self.pg.wait_for_timeout(50)
         self.esperar()
-        self.assertEqual((self.folha(), self.textos(".ch-feito")), ("Conversar com a IA", ["Pago"]))
+        self.assertEqual((self.folha(), self.textos(".ch-feito")), ("Conversa", ["Pago"]))
 
     def test_pagar_fixo_do_mes_ainda_nao_lancado(self):
         d = base(bancos=BANCOS, recorrencias=[{"id": "r-net", "tipo": "despesa", "descricao": "Internet", "valor": 120, "dia": 25, "inicio": "2026-11", "categoria": "c-contas"}])
@@ -574,7 +574,7 @@ class TestAcoes(TelaChat):
         self.clicar('[data-a="ia-salvar"]')
         self.pg.wait_for_timeout(50)
         self.esperar()
-        self.assertEqual((self.folha(), self.textos(".ch-feito")), ("Conversar com a IA", ["Atualizado"]))
+        self.assertEqual((self.folha(), self.textos(".ch-feito")), ("Conversa", ["Atualizado"]))
         self.assertEqual(self.dados()["investimentos"][0]["valor"], 1300)
 
     def test_saldo_novo(self):
@@ -636,7 +636,7 @@ class TestJanela(TelaChat):
         self.pg.wait_for_timeout(30)
         self.esperar()
         self.assertEqual((self.conta(".ch-msg"), self.conta(".ch-sug .chip"), self.js("T.CHAT_DEMO.length")), (0, 6, 0), "as 6 perguntas de novo")
-        self.assertEqual(self.folha(), "Conversar com a IA", "continua aberto, vazio")
+        self.assertEqual(self.folha(), "Conversa", "continua aberto, vazio")
 
     def test_sem_mensagens_sem_nova_conversa(self):
         self.abrir()

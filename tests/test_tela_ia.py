@@ -1387,6 +1387,13 @@ class TestCardsDaIAEmMais(TelaIA):
         try:
             self.js("(T.S.usoAberto = undefined, T.render(), true)")
             self.assertEqual(self.js(LAY), [0, 18, 0, True, True], "computador: o Uso da IA na largura toda, em duas colunas, os Últimos pedidos abertos")
+            # 1.192.0: o que nasce aberto não conta como aberto pela pessoa (na largura do celular, volta a começar fechado); o toque no título, sim
+            self.pg.wait_for_timeout(120)
+            self.assertTrue(self.js("T.S.usoAberto === undefined"))
+            self.pg.click("#uso-ia .uso-ult > summary")
+            self.assertEqual(self.js("(T.render(), [T.S.usoAberto, document.querySelector('#uso-ia .uso-ult').open])"), [False, False])
+            self.pg.click("#uso-ia .uso-ult > summary")
+            self.assertEqual(self.js("(T.render(), [T.S.usoAberto, document.querySelector('#uso-ia .uso-ult').open])"), [True, True])
         finally:
             self.pg.set_viewport_size({"width": self.LARGURA, "height": self.ALTURA})
             self.js("(T.S.usoAberto = false, T.render(), true)")
