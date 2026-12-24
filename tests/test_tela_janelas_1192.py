@@ -116,5 +116,143 @@ class TestNomePrimeiro(_Janelas):
                     self.assertEqual(self.pg.evaluate(CONTRASTE, "#folhas .folha-corpo > *:nth-child(-n+3) *"), [])
 
 
+def item(k, **mais):
+    return dict({"_k": k, "marcado": True, "tipo": "despesa", "descricao": "Mercado", "valor": 80, "data": "2026-10-29", "conta": "k-ana", "noCartao": True, "categoria": "mercado"}, **mais)
+
+
+PARCELADA = item(0, descricao="Loja Lua", valor=64.35, data="2026-10-28", parcela_atual=1, parcelas_total=3)
+OPC = "#folhas .folha-corpo > .campo[data-opcoes]"
+
+
+class TestOpcoes(_Janelas):
+    """O dono, com o Pular feriados solto entre os campos da rotina do CronologIA: "pular feriado deve ser retraivel, colocar em um
+    retraivel Opções no final da tela"; e "sempre vale para todos"."""
+
+    def conferir(self, itens, invs=()):
+        self.js("(T.fecharFolha(true), true)")
+        self.pg.wait_for_timeout(260)
+        self.js("(T.IAS = { dica: 'caixa', etapa: 'revisao', texto: '', arquivo: null, invs: a.invs, itens: a.itens, situacao: 'auto', futuras: true }, T.abrirFolha(T.montarIA), true)",
+                {"itens": list(itens), "invs": list(invs)})
+        self.pg.wait_for_timeout(260)
+
+    def fechado(self, sel):
+        return self.js("(() => { const l = document.querySelector(a + ' > .lbl'), v = l.querySelector('.fl-val'); return [l.parentElement.matches('.shut'), v && getComputedStyle(v).display !== 'none' ? v.textContent.trim() : '']; })()", sel)
+
+    def test_e_o_ultimo_campo_e_diz_o_que_esta_ligado(self):
+        self.abrir(self.casa(lancamentos=[]))
+        for w in (390, 320, 1280):
+            self.largura(w)
+            with self.subTest(largura=w):
+                self.conferir([PARCELADA, item(1)])
+                self.assertEqual(self.js("[...document.querySelector('#folhas .folha-corpo').children].at(-1).matches('[data-opcoes]')"), True, "o último antes do pé")
+                self.assertEqual(self.texto(OPC + " > .lbl").split("·")[0].strip(), "Opções")
+                self.assertEqual(self.js("[...document.querySelectorAll(a + ' .sw')].map(b => [b.getAttribute('role'), b.getAttribute('aria-checked'), b.getAttribute('aria-label')])", OPC),
+                                 [["switch", "true", "Lançar as próximas parcelas"]])
+                self.assertEqual(self.fechado(OPC), [False, ""])
+                self.clicar(OPC + " > .lbl")
+                self.assertEqual(self.fechado(OPC), [True, "· Lançar as próximas parcelas"])
+                self.assertEqual(self.conta(OPC + " .sw:visible"), 0)
+                self.clicar(OPC + " > .lbl")
+                self.clicar(OPC + " .sw")
+                self.clicar(OPC + " > .lbl")
+                self.assertEqual(self.fechado(OPC), [True, "· Nenhuma"])
+                self.clicar(OPC + " > .lbl")
+
+    def test_o_desenho(self):
+        """18 px da lista até o título; a chave no quadro recuado, um tom acima da janela; nada passa da largura."""
+        self.abrir(self.casa(lancamentos=[]))
+        for w in (390, 320, 1000, 1280):
+            for tema in ("claro", "escuro"):
+                self.largura(w)
+                self.tema(tema)
+                with self.subTest(largura=w, tema=tema):
+                    self.conferir([PARCELADA, item(1)])
+                    r = self.js("""(() => { const o = document.querySelector(a), q = o.querySelector('.sub-box'), l = document.querySelector('#folhas .ia-itens').getBoundingClientRect(), b = q.getBoundingClientRect(), c = o.getBoundingClientRect(), k = document.querySelector('#folhas .folha-corpo');
+                        return { vao: Math.round(c.top - l.bottom), recuo: Math.round(b.left - c.left), direita: Math.round(c.right - b.right), fundo: getComputedStyle(q).backgroundColor !== getComputedStyle(document.querySelector('#folhas .folha')).backgroundColor, sobra: k.scrollWidth - k.clientWidth }; })()""", OPC)
+                    self.assertEqual(r, {"vao": 18, "recuo": 10 if w == 320 else 26, "direita": 0, "fundo": True, "sobra": 0})
+                    self.assertEqual(self.pg.evaluate(CONTRASTE, OPC + " *"), [])
+
+    def test_sem_parcela_nao_aparece_e_com_investimento_fica_no_fim(self):
+        self.abrir(self.casa(lancamentos=[]))
+        self.conferir([item(0)])
+        self.assertEqual(self.conta(OPC), 0)
+        self.conferir([PARCELADA], [dict(LIDO, marcado=True, _k=1)])
+        self.assertEqual(self.textos("#folhas .ia-sec"), ["Lançamentos", "Investimentos"])
+        self.assertTrue(self.js("[...document.querySelector('#folhas .folha-corpo').children].at(-1).matches('[data-opcoes]')"), "depois dos investimentos")
+
+    def test_ligada_e_desligada_no_que_grava(self):
+        for ligada, esperado in ((True, ["1/3", "2/3", "3/3"]), (False, ["1/3"])):
+            with self.subTest(ligada=ligada):
+                self.abrir(self.casa(lancamentos=[]))
+                self.conferir([PARCELADA])
+                if not ligada:
+                    self.clicar(OPC + " .sw")
+                self.clicar('#folhas .folha-pe [data-a="ia-salvar"]:not([data-mais])')
+                self.assertEqual(sorted(x["parcela"] for x in self.dados()["lancamentos"]), esperado)
+
+    def test_a_chave_da_senha_fica_no_campo_dela(self):
+        """O Guardar para as próximas faturas é da Senha do PDF: fecha junto, e a senha não aparece com o campo fechado."""
+        self.abrir(self.casa())
+        self.js("(T.IAS = { dica: 'caixa', etapa: 'entrada', so: 'imagem', texto: '', erro: '', pedeSenha: true, senha: '12345', arquivo: { pdf: true, nome: 'fatura.pdf' }, invs: [], itens: [] }, T.abrirFolha(T.montarIA), true)")
+        self.pg.wait_for_timeout(260)
+        self.assertEqual(self.conta('#folhas .ia-senha [data-a="ias-guardar"]'), 1)
+        self.clicar("#folhas .ia-senha > .lbl")
+        self.assertEqual(self.fechado("#folhas .ia-senha"), [True, "· ••••"])
+        self.assertEqual(self.conta('#folhas [data-a="ias-guardar"]:visible'), 0)
+        self.clicar("#folhas .ia-senha > .lbl")
+
+    def test_nenhuma_chave_solta_nas_janelas(self):
+        self.abrir(self.casa())
+        abas = ("cartoes", "global")
+        for cod in [j[0] for j in JANELAS] + ["T.abrirHoras(null)"]:
+            self.janela(cod)
+            for aba in abas if "abrirBanco" in cod else ("",):
+                if aba:
+                    self.js("(document.querySelectorAll('#folhas [data-a=\"bc-aba\"]').forEach(b => b.dataset.v === a && b.click()), true)", aba)
+                with self.subTest(janela=cod, aba=aba):
+                    self.assertEqual(self.js("[...document.querySelectorAll('#folhas .folha-corpo .sw')].filter(b => !b.closest('.campo')).map(b => b.getAttribute('aria-label'))"), [])
+
+
+class TestCampoFechado(_Janelas):
+    """Fechado, o campo diz o que está nele, e não uma parte."""
+
+    def valor(self, titulo):
+        return self.js("(() => { const l = [...document.querySelectorAll('#folhas .dobra-c > .lbl')].find(x => x.textContent.trim().startsWith(a)), v = l.querySelector('.fl-val'); return v ? v.textContent.trim() : ''; })()", titulo)
+
+    def test_o_horario_das_horas(self):
+        self.abrir(self.casa(ajustes={"hora_on": True, "hora_valor": 50}))
+        self.janela("T.abrirHoras(null)")
+        self.assertEqual(self.valor("Horário"), "· Nenhum", "sem o início e o fim, nem a pausa")
+        for ini, fim, pausa, diz in (("07:30", "17:30", "60", "· 07:30 às 17:30, 1 h de pausa"), ("08:00", "12:00", "0", "· 08:00 às 12:00, sem pausa"), ("08:00", "17:15", "90", "· 08:00 às 17:15, 1h30 de pausa")):
+            with self.subTest(diz=diz):
+                self.preencher("#hf-ini", ini)
+                self.preencher("#hf-fim", fim)
+                self.clicar(f'#folhas [data-a="hf-pausa"][data-v="{pausa}"]')
+                self.clicar("#folhas .hf-horario > .lbl")
+                self.assertEqual(self.valor("Horário"), diz)
+                # a Pausa é do Horário: fecha junto, e não tem a seta de um campo
+                self.assertEqual(self.conta("#folhas .hf-horario > *:visible"), 1)
+                self.clicar("#folhas .hf-horario > .lbl")
+                self.assertEqual(self.conta("#folhas .hf-horario > .lbl"), 1)
+
+    def test_as_pessoas_do_banco(self):
+        self.abrir(self.casa())
+        self.janela("T.abrirBanco('b-azul')")
+        self.assertEqual(self.valor("Quem tem conta"), "· Ana, Beto")
+        self.js("(document.querySelector('#folhas [data-a=\"bc-aba\"][data-v=\"cartoes\"]').click(), true)")
+        self.assertEqual(self.valor("Quem tem conta"), "· Ana, Beto", "com a aba Cartões aberta também")
+        self.janela("T.abrirBanco(null)")
+        self.preencher('#folhas [data-fbc="pessoa"]', "")
+        self.clicar("#folhas [data-valor=pessoas] > .lbl")
+        self.assertEqual(self.valor("Quem tem conta"), "· Ninguém")
+        self.clicar("#folhas [data-valor=pessoas] > .lbl")
+
+    def test_o_mesmo_espaco_antes_do_escolhido(self):
+        """No Lançar horas, o «·» ficava a 14 px do título; nos outros campos, a 6 px."""
+        self.abrir(self.casa(ajustes={"hora_on": True, "hora_valor": 50}))
+        self.janela("T.abrirHoras(null)")
+        self.assertEqual(self.js("[...document.querySelectorAll('#folhas .dobra-c > .lbl')].map(l => [getComputedStyle(l).display, l.querySelectorAll('svg').length])"), [["block", 1]] * 4)
+
+
 if __name__ == "__main__":
     unittest.main()

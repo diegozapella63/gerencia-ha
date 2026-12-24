@@ -1057,6 +1057,8 @@ details summary { list-style-position: inside; }
 /* 1.71.0: as sub-opções (o Horário e o A cada do Conferir sozinho, o Quem recebe e o Testar do Avisar no celular) num
    quadro recuado logo abaixo da chave, para ver de qual opção são (o mesmo do Apps detectados do InventarIA) */
 .sub-op { padding: 0 0 12px 26px; }
+.campo > .sub-op { padding-bottom: 0; }  /* o campo Opções de uma janela: o espaço de baixo é o do campo */
+.campo[data-opcoes] { margin-top: 18px; }  /* depois de uma lista */
 .sub-box { padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--card-2) 55%, var(--card)); }
 .sub-box > :first-child { margin-top: 0; }
 .sub-box > :last-child { margin-bottom: 0; }
@@ -1837,7 +1839,7 @@ input[readonly] { opacity: .8; }
 .email-st.st-feito { background: color-mix(in srgb, var(--entra) 16%, transparent); color: var(--entra); }
 .op .giro.peq { width: 18px; height: 18px; border-width: 2px; flex: none; }
 .ia-senha { margin-top: 14px; }
-.ia-senha + .linha-sw { padding-top: 6px; }
+.ia-senha > .linha-sw { margin-top: 12px; }
 
 /* Oportunidades de investimento (Mais › Invest): cada família com o alvo ao lado do nome e as melhores taxas */
 .op-grupo { margin-top: 16px; }
@@ -2581,7 +2583,6 @@ header.cab::after {
 .hr-pref input { font-variant-numeric: tabular-nums; }
 /* 1.189.0: o Horário das horas (Início, Fim e Pausa) */
 .hf-horario .pref input { font-variant-numeric: tabular-nums; }
-.hf-horario .hf-pausa-l { margin-top: 14px; }
 .hf-horario .seg.hf-pausa { margin: 0; }
 .hr-prev { margin-top: 4px; }
 .hv-nav { margin: 0 0 12px; }
@@ -2831,7 +2832,6 @@ textarea.inp.obs-txt { margin-top: 10px; resize: vertical; }
 .seg.mini.sob, .chips.sob { margin: 10px 0 0; }
 .chips.sob:has(> .chip:only-child) { max-width: 280px; }  /* 1.192.0: o Tudo da Transferência, sozinho na linha */
 .chips.desc-rapidos { margin: 6px 0 0; }
-.linha-sw.parc-sw { margin-bottom: 16px; }
 .linha-sw.idx-sw { margin-bottom: 12px; }
 .ajuda.topo { margin: 0 0 8px; }
 .nota.solta, #op-dicas .nota.solta { margin: 12px 0 0; }
