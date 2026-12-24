@@ -139,9 +139,10 @@ class TestRepetir(_Outro):
         self.cabe()
 
     def test_o_fim_de_semana_nao_encosta_nas_bordas(self):
-        """A 320 px, os nomes do Se cair no fim de semana ou feriado iam em três linhas, da borda de cima à de baixo."""
+        """A 320 px, os nomes do Se cair no fim de semana ou feriado iam em três linhas, da borda de cima à de baixo. 1.192.1: a
+        360 e poucos também, com a letra daqui, e a 390 com a do GitHub: até 480 px, dois numa linha e o terceiro embaixo."""
         self.nova()
-        for w in (320, 390, 1280):
+        for w in (320, 361, 375, 390, 430, 480, 500, 1280):
             with self.subTest(largura=w):
                 self.largura(w)
                 self.pg.wait_for_timeout(200)

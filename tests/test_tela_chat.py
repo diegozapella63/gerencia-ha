@@ -394,9 +394,20 @@ class TestConversar(TelaChat):
         self.abrir()
         self.falsa("chat", "() => Promise.reject(new Error('fora do ar'))")
         self.clicar('.cab-topo [data-a="chat"]')
-        self.pg.wait_for_function("window.GERENCIA_TESTE.CH && window.GERENCIA_TESTE.CH.msgs")
-        self.esperar()
-        self.assertEqual(self.texto(".ch-pe .msg-erro"), "Não consegui abrir a conversa. fora do ar")
+        self.pg.wait_for_selector('#folhas [data-a="falta-de-novo"]')
+        self.assertIn("Não consegui abrir a conversa. fora do ar", self.texto("#folhas .vazio"))
+        # 1.192.1: o que se escreve vai mesmo assim; se também não for, a frase continua no lugar das mensagens de antes
+        self.falsa("chatEnviar", "() => Promise.reject(new Error('A IA não respondeu.'))")
+        self.enviar("quanto gastei?")
+        self.assertEqual(self.texto(".ch-pe .msg-erro"), "A IA não respondeu.")
+        self.assertIn("Não consegui abrir a conversa.", self.texto("#folhas .vazio"))
+        self.assertEqual(self.pg.input_value("#ch-txt"), "quanto gastei?")
+        # o Tentar de novo traz as mensagens de antes e não apaga o que está escrito
+        self.falsa("chat", "async () => ({ mensagens: [{ id: 'm1', papel: 'eu', texto: 'oi' }, { id: 'm2', papel: 'ia', texto: 'Olá, Ana!' }] })")
+        self.clicar('#folhas [data-a="falta-de-novo"]')
+        self.pg.wait_for_selector("#folhas .ch-msg.ia")
+        self.assertEqual(self.bolhas(), ["oi", "Olá, Ana!"])
+        self.assertEqual((self.conta("#folhas .vazio"), self.pg.input_value("#ch-txt")), (0, "quanto gastei?"))
 
     def test_falada_tem_o_microfone_na_bolha(self):
         self.abrir(conversa=[{"id": "m1", "papel": "eu", "texto": "oi", "fala": True}, {"id": "m2", "papel": "eu", "texto": "tchau"}])

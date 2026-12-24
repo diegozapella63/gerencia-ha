@@ -2112,6 +2112,27 @@ class TestSemConexao1192(TelaServidor):
                     self.pg.wait_for_function("c => !/Sem conexão|Tentar de novo|Carregando|Verificando a/.test(document.querySelector(c).textContent)", arg=c)
                 self.js("(window.__srv.resp = {}, true)")
 
+    def test_a_conversa_se_completa_na_volta(self):
+        """1.192.1: aberta sem conexão, a Conversa parecia nova, e a frase ficava ali depois da volta."""
+        self.abrir(base(ajustes={"ia": True}))
+        self.cair()
+        self.js("(T.abrirChat(), true)")
+        self.pg.wait_for_selector('#folhas [data-a="falta-de-novo"]')
+        self.assertIn("Sem conexão com o Home Assistant.", self.texto("#folhas .vazio"))
+        self.assertNotIn("Pergunte sobre o que está na tela", self.texto("#folhas"), "sem parecer uma conversa nova")
+        self.cair(False)
+        self.responder("GET api/chat", 200, {"mensagens": [{"id": "m1", "papel": "eu", "texto": "oi"}, {"id": "m2", "papel": "ia", "texto": "Olá, Ana!"}]})
+        self.js("(window.dispatchEvent(new Event('online')), true)")
+        self.pg.wait_for_selector("#folhas .ch-msg.ia")
+        self.assertEqual((self.conta("#folhas .ch-msg"), self.conta("#folhas .vazio")), (2, 0))
+        # fechada sem conexão: nada fica para pedir depois
+        self.js("(T.fecharFolha(true), delete window.__srv.resp['GET api/chat'], true)")
+        self.cair()
+        self.js("(T.abrirChat(), true)")
+        self.pg.wait_for_selector('#folhas [data-a="falta-de-novo"]')
+        self.js("(T.fecharFolha(true), true)")
+        self.assertEqual(self.js("[T.FALTA.has('chat'), T.SEM_REDE.fazer.has('chat')]"), [False, False])
+
     def test_o_tentar_de_novo_de_um_cartao(self):
         """Um erro do servidor (não a falta de rede) também tem o botão, e não é pedido de novo a cada desenho."""
         self.abrir(base(bancos=BANCOS, ajustes=self.TUDO))

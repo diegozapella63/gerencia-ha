@@ -2178,13 +2178,14 @@ class TestFuncoesComPouco(Casos):
         self.assertTrue(self.js("T.CH === window.__ch"))
         self.js("T.fecharFolha(true)")
         self.js("(T.api.chat = async () => { throw {}; }, T.abrirChat(), true)")
-        self.pg.wait_for_function("() => window.GERENCIA_TESTE.CH && !!window.GERENCIA_TESTE.CH.erro")
-        self.assertEqual(self.js("T.CH.erro"), "Não consegui abrir a conversa. ")
+        self.pg.wait_for_function("() => window.GERENCIA_TESTE.FALTA.has('chat')")
+        self.assertEqual(self.js("T.FALTA.get('chat').texto"), "Não consegui abrir a conversa.")
         self.js("T.fecharFolha(true)")
         for resp in ("async () => { T.fecharFolha(true); return { mensagens: [1] }; }", "async () => { T.fecharFolha(true); throw new Error('x'); }"):
             self.js(f"(T.api.chat = {resp}, T.abrirChat(), true)")
             self.esperar()
             self.assertIsNone(self.js("T.CH"))
+            self.assertFalse(self.js("T.FALTA.has('chat')"))
         self.assertEqual(self.js("T.fmtIA(null)"), "")
 
     def test_origem_milhas_e_oportunidade(self):

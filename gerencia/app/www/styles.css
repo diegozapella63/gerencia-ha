@@ -2278,6 +2278,13 @@ select.inp { text-overflow: ellipsis; }  /* 1.192.0: a escolha que não cabe aca
   .seg.tipo-seg > button:nth-child(3):last-child { grid-column: 1 / -1; }
   .seg.tipo-seg:has(> button:nth-child(3):last-child) > button { min-height: var(--altura); }
 }
+/* 1.192.1: o Se cair no fim de semana ou feriado, o mesmo desenho até 480 px: numa linha só, os nomes («No dia útil seguinte»)
+   iam em três linhas até 390 px, encostando nas bordas do botão */
+@media (min-width: 361px) and (max-width: 480px) {
+  .seg.mini:has(> button[data-k="fds"]:nth-child(3):last-child) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .seg.mini > button[data-k="fds"]:nth-child(3):last-child { grid-column: 1 / -1; }
+  .seg.mini > button[data-k="fds"] { min-height: var(--altura); }
+}
 @media (max-width: 360px) {
   .seg.tipo-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .seg.tipo-seg > button { min-height: var(--altura); }

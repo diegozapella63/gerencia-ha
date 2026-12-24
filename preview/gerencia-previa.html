@@ -2285,6 +2285,13 @@ select.inp { text-overflow: ellipsis; }  /* 1.192.0: a escolha que não cabe aca
   .seg.tipo-seg > button:nth-child(3):last-child { grid-column: 1 / -1; }
   .seg.tipo-seg:has(> button:nth-child(3):last-child) > button { min-height: var(--altura); }
 }
+/* 1.192.1: o Se cair no fim de semana ou feriado, o mesmo desenho até 480 px: numa linha só, os nomes («No dia útil seguinte»)
+   iam em três linhas até 390 px, encostando nas bordas do botão */
+@media (min-width: 361px) and (max-width: 480px) {
+  .seg.mini:has(> button[data-k="fds"]:nth-child(3):last-child) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .seg.mini > button[data-k="fds"]:nth-child(3):last-child { grid-column: 1 / -1; }
+  .seg.mini > button[data-k="fds"] { min-height: var(--altura); }
+}
 @media (max-width: 360px) {
   .seg.tipo-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .seg.tipo-seg > button { min-height: var(--altura); }
@@ -4271,7 +4278,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.192.0';
+const VERSAO = '1.192.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -9631,10 +9638,16 @@ function escolherVarios(accept) {
 function abrirChat() {
   if (CH) return;
   CH = { msgs: null, texto: '', enviando: false, erro: '', rec: 'off', anexos: [], fonte: '', menu: false, rapidas: false, editando: null };
-  abrirFolha(montarChat, () => { pararDitado(); CH = null; });
+  FALTA.delete('chat');
+  abrirFolha(montarChat, () => { pararDitado(); CH = null; FALTA.delete('chat'); SEM_REDE.fazer.delete('chat'); });
+  carregarChat();
+}
+// 1.192.1: as mensagens de antes que não vieram: a frase na janela, com o Tentar de novo, e sozinha na volta da conexão (antes, a
+// Conversa parecia nova, e a frase ficava ali depois que a conexão voltava)
+function carregarChat() {
   const s = CH;
-  api.chat().then(r => { if (CH !== s) return; s.msgs = r.mensagens || []; pintarFolha(1e9); focarChat(); })
-    .catch(e => { if (CH !== s) return; s.msgs = []; s.erro = naoDeu('Não consegui abrir a conversa.', e); pintarFolha(); });
+  api.chat().then(r => { if (CH !== s || s.msgs) return; s.msgs = r.mensagens || []; pintarFolha(1e9); focarChat(); })
+    .catch(e => { if (CH !== s || s.msgs) return; faltou('chat', e.semRede ? e : new Error(naoDeu('Não consegui abrir a conversa.', e).trim()), carregarChat); pintarFolha(); });
 }
 // no celular o teclado só abre quando a pessoa toca no campo (senão cobre a conversa)
 function focarChat() { requestAnimationFrame(() => { const t = $('#ch-txt'); if (t && !matchMedia('(pointer: coarse)').matches) t.focus(); }); }
@@ -9682,7 +9695,7 @@ function acoesChatHTML(m) {
 function montarChat() {
   const s = CH, on = s.rec === 'on', ocupado = on || s.rec === 'starting' || s.rec === 'transcrevendo';
   let corpo;
-  if (!s.msgs) corpo = '<div class="ia-lendo"><span class="giro"></span><p>Abrindo a conversa…</p></div>';
+  if (!s.msgs) corpo = faltaJanela('chat') || '<div class="ia-lendo"><span class="giro"></span><p>Abrindo a conversa…</p></div>';
   else {
     const vazio = s.msgs.length ? '' : `<div class="ch-vazio"><p>Pergunte sobre o que está na tela, peça para lançar, pagar ou atualizar um saldo, ou converse sobre outro assunto.</p>
       ${blocoPerguntas()}</div>`;
@@ -9736,9 +9749,9 @@ async function enviarChat(texto, fala) {
   const s = CH;
   texto = String(texto || '').trim();
   const anexos = s ? s.anexos : [];
-  if (!s || s.enviando || !(texto || anexos.length) || !s.msgs) return;
-  const temp = { id: 'enviando', papel: 'eu', texto, fala: !!fala, anexos: anexos.map(a => a.nome) };
-  Object.assign(s, { msgs: [...s.msgs, temp], enviando: true, erro: '', texto: '', anexos: [], menu: false, rapidas: false, editando: null });
+  if (!s || s.enviando || !(texto || anexos.length) || !(s.msgs || FALTA.has('chat'))) return;
+  const antes = s.msgs, temp = { id: 'enviando', papel: 'eu', texto, fala: !!fala, anexos: anexos.map(a => a.nome) };
+  Object.assign(s, { msgs: [...antes || [], temp], enviando: true, erro: '', texto: '', anexos: [], menu: false, rapidas: false, editando: null });
   pintarFolha(1e9);
   try {
     const corpo = { texto, tela: textoTela(), aba: S.ui.tab, fala: !!fala };
@@ -9748,7 +9761,7 @@ async function enviarChat(texto, fala) {
     s.msgs = r.mensagens || [];
   } catch (e) {
     if (CH !== s) return;
-    s.msgs = s.msgs.filter(m => m !== temp);
+    s.msgs = antes && s.msgs.filter(m => m !== temp);  // as de antes não tinham vindo: a frase continua ali
     s.texto = texto; // o que foi escrito (ou falado) volta para o campo, para mandar de novo
     if (anexos.length) s.anexos = anexos;
     s.erro = e.message || 'Não consegui falar com a IA.';

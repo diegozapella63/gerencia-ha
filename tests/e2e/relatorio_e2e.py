@@ -121,14 +121,18 @@ with sync_playwright() as p:
     pg.go_back(); pg.wait_for_timeout(800)
     sim(pg.locator('#app .menu-list').count() == 1 and pg.locator('#rel-corpo').count() == 0, 'Voltar: de volta ao Mais')
     # num quadro, como no Home Assistant: o app do Home Assistant no Android só baixa o que a página de cima pede, então o
-    # Baixar PDF põe o link lá e clica (como o Home Assistant faz com os backups)
-    pg.evaluate("""() => { document.documentElement.innerHTML = '<body style="margin:0"><iframe id="ha" src="relatorio" style="width:390px;height:800px;border:0"></iframe></body>';
+    # Baixar PDF põe o link lá e clica (como o Home Assistant faz com os backups). 1.192.1: numa aba nova, no lugar da resposta
+    # do rev (o mesmo endereço, sem o app): trocada a página do app, a conferência dele de tempos em tempos não achava o #app
+    ha = b.new_page(viewport={'width': 390, 'height': 844}, color_scheme='dark', accept_downloads=True)
+    ha.on('pageerror', lambda e: erros.append(str(e)))
+    ha.goto(B + 'api/rev')
+    ha.evaluate("""() => { document.documentElement.innerHTML = '<body style="margin:0"><iframe id="ha" src="../relatorio" style="width:390px;height:800px;border:0"></iframe></body>';
       document.addEventListener('click', (e) => { if (e.target.download) window.__top = [e.target.href, e.target.download, e.target.target]; }, true); }""")
-    fr = pg.frame_locator('#ha')
+    fr = ha.frame_locator('#ha')
     fr.locator('.barra a.pri').wait_for()
-    with pg.expect_download(timeout=30000) as dl2:  # um download: o arquivo é feito no servidor e pode passar dos 8 s
+    with ha.expect_download(timeout=30000) as dl2:  # um download: o arquivo é feito no servidor e pode passar dos 8 s
         fr.locator('.barra a.pri').click()
-    topo = pg.evaluate('window.__top')
+    topo = ha.evaluate('window.__top')
     sim(topo and topo[0].endswith('/relatorio.pdf') and topo[1] == f'patrimonio-{date.today().isoformat()}.pdf' and topo[2] == '_blank', 'num quadro: o link vai para a página de cima', topo)
     sim(open(dl2.value.path(), 'rb').read(5) == b'%PDF-', 'num quadro: o PDF baixa', dl2.value.suggested_filename)
     igual(fr.locator('.barra a.pri').inner_text().strip(), 'Baixando…', 'num quadro: diz que está baixando')

@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.192.1
+
+- **Se cair no fim de semana ou feriado**: no celular, os três botões mostram o nome inteiro em até duas linhas. O terceiro fica embaixo, na largura toda.
+- **Conversa sem conexão**: ela diz o que houve e tem o **Tentar de novo**. As mensagens de antes aparecem sozinhas quando a conexão volta, e dá para escrever enquanto isso.
+
 ## 1.192.0
 
 A revisão para a primeira versão. As contas foram conferidas uma a uma, e o desenho e os textos seguem os outros apps da família.
