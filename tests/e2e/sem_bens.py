@@ -2,7 +2,7 @@
 na Divisão e começa desligado de novo toda vez que o app abre."""
 import sys, json, urllib.request
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sem, sim, perto, valores
+from _confere import igual, tem, sem, sim, perto, valores, foto
 SP = sys.argv[1]; erros = []
 B = 'http://localhost:8099/'; INV = 'http://127.0.0.1:8098/'
 def req(base, p, c=None, m='GET'):
@@ -30,7 +30,7 @@ with sync_playwright() as p:
     sw = pg.locator('[data-k="gSemBens"]')
     igual((sw.count(), sw.get_attribute('aria-checked') if sw.count() else None), (1, 'false'), 'a chave Ocultar bens, desligada')
     sw.scroll_into_view_if_needed()
-    pg.locator('#app > .card.alto-lista').screenshot(path=f'{SP}/shots/sem-bens-chave.png')
+    foto(pg, '#app > .card.alto-lista', f'{SP}/shots/sem-bens-chave.png')
     sw.click(); pg.wait_for_timeout(500)
     duo2 = pg.inner_text('#inv-evolucao .stat-duo')
     h2, f2 = valores(duo2.split('\n')[1])[0], valores(duo2.split('Em ')[1])[0]

@@ -1,7 +1,7 @@
 """Bens da casa (InventarIA): somados no patrimônio, janela, quadro em Mais, perda por categoria e desligar."""
 import sys, json, re, urllib.request
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sim, valores, ir_mais
+from _confere import igual, tem, sim, valores, ir_mais, foto
 SP = sys.argv[1]; erros = []
 B = 'http://localhost:8099/'; INV = 'http://127.0.0.1:8098/'
 def req(base, p, c=None, m='GET'):
@@ -29,9 +29,7 @@ with sync_playwright() as p:
     destaque = pg.locator('.hl-row[data-a="bens"]').inner_text() if pg.locator('.hl-row[data-a="bens"]').count() else ''
     tem(destaque, '5 itens no InventarIA', 'destaque dos bens')
     tem(destaque, 'perdem ≈ R$ 2.100/ano', 'com a perda por ano')
-    for _ in range(3):  # a tela é desenhada de novo quando os bens chegam: a captura tenta outra vez
-        try: pg.locator('.placar').screenshot(path=f'{SP}/shots/bens-placar.png'); break
-        except Exception: pg.wait_for_timeout(500)
+    foto(pg, '.placar', f'{SP}/shots/bens-placar.png')
     pg.click('.hl-row[data-a="bens"]'); pg.wait_for_timeout(500)
     igual(pg.inner_text('.folha-cab h2'), 'Bens da casa', 'janela dos bens')
     igual(valores(pg.inner_text('.folha .stat-duo')), [14100.0, 14100.0, 2100.0], 'hoje, registrado e perda por ano')

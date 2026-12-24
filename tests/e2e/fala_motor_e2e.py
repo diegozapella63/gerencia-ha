@@ -2,7 +2,7 @@
 texto do HA, o status do Falar com o nome da escolhida, a transcrição usando a escolhida e a volta ao padrão."""
 import sys, json, urllib.request
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sim, ir_mais
+from _confere import igual, tem, sim, ir_mais, foto
 SP = sys.argv[1]; erros = []
 B = 'http://localhost:8099/'
 def get(p): return json.loads(urllib.request.urlopen(B + p).read())
@@ -25,7 +25,7 @@ with sync_playwright() as p:
     igual((get('api/state')['ajustes'].get('voz_motor'), v['nome'], v['selecionada']), ('stt.outra_simulada', 'Outra fala simulada (teste)', 'stt.outra_simulada'), 'a escolhida fica salva')
     igual(falar(), [STATUS.format('Outra fala simulada (teste)')], 'status do Falar com a escolhida')
     igual(pg.eval_on_selector('#voz-motor', 'e => e.value'), 'stt.outra_simulada', 'a lista mostra a escolhida')
-    el = pg.locator('#falar'); el.scroll_into_view_if_needed(); el.screenshot(path=f'{SP}/shots/fala-motor.png')
+    el = pg.locator('#falar'); el.scroll_into_view_if_needed(); foto(pg, el, f'{SP}/shots/fala-motor.png')
     # falar usa a escolhida
     pcm = b'\x00\x01' * 16000
     r = urllib.request.Request(B + 'api/voz', data=pcm, method='POST', headers={'Content-Type': 'application/octet-stream'})

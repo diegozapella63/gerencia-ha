@@ -2,7 +2,7 @@
 quantos são, em quantos bancos e o rendimento por mês só deles, igual ao destaque Rende por mês."""
 import os, sys, json, urllib.request
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sim, valores
+from _confere import igual, tem, sim, valores, foto
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'gerencia', 'app'))
 import calc
 SP = sys.argv[1]; erros = []
@@ -31,5 +31,5 @@ with sync_playwright() as p:
     igual((rende[0], rende[-1]), ('Rende por mês', 'antes do IR'), 'destaque: Rende por mês, antes do IR')
     tem(rende[1], 'Média de ', 'destaque: com a média ao ano')
     igual(valores(rende[2])[0] if len(rende) > 2 and valores(rende[2]) else None, mes_placar, 'destaque: o mesmo rendimento do placar')
-    pg.locator('.placar').screenshot(path=f'{SP}/shots/pat-meu.png')
+    foto(pg, '.placar', f'{SP}/shots/pat-meu.png')
     print('ERROS', erros); b.close()

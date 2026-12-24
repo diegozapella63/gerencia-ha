@@ -4,7 +4,7 @@ e o horizonte à escolha no Invest (Outro, de 1 a 50 anos)."""
 import sys
 from datetime import date
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sim, perto, valores_s, mes
+from _confere import igual, tem, sim, perto, valores_s, mes, foto
 MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 nome_mes = lambda ym: f'{MESES[int(ym[5:]) - 1]}/{ym[2:4]}'
 SP = sys.argv[1]; erros = []
@@ -48,7 +48,7 @@ with sync_playwright() as p:
             sobras.append(valores_s(tds[3])[0])
     igual(len(sobras), 7, 'tabela: os 7 meses com lançamentos')
     perto(media, round(sum(sobras) / max(1, len(sobras))), 'a média é a dos meses com lançamentos', tol=1)
-    pg.locator('.graf-card').first.screenshot(path=f'{SP}/shots/fluxo-24.png')
+    foto(pg, pg.locator('.graf-card').first, f'{SP}/shots/fluxo-24.png')
     pg.click('[data-a="cx-periodo"][data-v="outro"]'); pg.wait_for_timeout(400)
     pg.fill('#per-atras', '12'); pg.fill('#per-frente', '12'); pg.press('#per-frente', 'Enter'); pg.wait_for_timeout(600)
     igual((pontos(), chip()), (24, '12 + 12 meses'), '12 + 12 digitado (Enter): 24 meses')
@@ -61,7 +61,7 @@ with sync_playwright() as p:
     igual((pontos(), chip()), (120, '60 + 60 meses'), '60 + 60: 120 meses')
     sim(2 <= len(n120) <= 15, 'com 120 meses, poucos nomes embaixo', n120)
     igual([x for x in n120 if x == 'jan'], [], 'com muitos meses, o ano no lugar de janeiro')
-    pg.locator('.graf-card').first.screenshot(path=f'{SP}/shots/fluxo-120.png')
+    foto(pg, pg.locator('.graf-card').first, f'{SP}/shots/fluxo-120.png')
     pg.reload(); pg.wait_for_timeout(1000)
     igual(chip(), '60 + 60 meses', 'o período fica guardado ao recarregar')
     pg.click('[data-a="cx-periodo"][data-v="meio"]'); pg.wait_for_timeout(300)
@@ -84,7 +84,7 @@ with sync_playwright() as p:
           (f'{MESES[hoje.month - 1]}/{(hoje.year + 1) % 100:02d}', f'{MESES[hoje.month - 1]}/{(hoje.year + 30) % 100:02d}'), 'tabela: de daqui a 1 ano até daqui a 30')
     anos = [int(t) for t in pg.locator('#ch-evo svg text').all_text_contents() if t.isdigit() and len(t) == 4]
     sim(anos and max(anos) >= hoje.year + 20, 'o eixo vai até perto de daqui a 30 anos', anos)
-    pg.locator('.graf-card').first.screenshot(path=f'{SP}/shots/evo-30.png')
+    foto(pg, pg.locator('.graf-card').first, f'{SP}/shots/evo-30.png')
     pg.click('[data-a="g"][data-k="gAnos"][data-v="5"]'); pg.wait_for_timeout(400)
     igual((pg.inner_text('.chips.c5 .chip.on'), pg.inner_text('[data-a="g-anos-outro"]')), ('5 anos', 'Outro'), '5 anos: o Outro volta a ser Outro')
     pg.screenshot(path=f'{SP}/shots/invest-hz.png')

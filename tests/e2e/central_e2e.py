@@ -9,7 +9,7 @@ Gemini»): com o CorrerIA que pesquisa (gerar.pesquisar no central.json), os doi
 Gemini nela e o CorrerIA de volta ao antigo, o Verificar de novo diz que ele saiu e a caixa fica com ele, só o nome."""
 import sys, os, json, urllib.request
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sim, ir_mais
+from _confere import igual, tem, sim, ir_mais, foto
 SP = sys.argv[1]; erros = []
 B = 'http://localhost:8099/'
 ARQ = os.path.join(SP, 'run-central_e2e', 'share', 'correria', 'central.json')  # ao lado de share/gerencia (o tests/e2e/run.sh)
@@ -45,7 +45,7 @@ with sync_playwright() as p:
     pg.select_option('#ia-ent', 'correria.claude'); pg.wait_for_timeout(1500)
     igual(get('api/state')['ajustes'].get('ia_entidade'), 'correria.claude', 'a escolhida fica salva')
     igual(status(pg), 'Pronta. Usando Claude (pelo CorrerIA).', 'o cartão diz qual')
-    el = pg.locator('#ia'); el.scroll_into_view_if_needed(); el.screenshot(path=f'{SP}/shots/central-escolhido.png')
+    el = pg.locator('#ia'); el.scroll_into_view_if_needed(); foto(pg, el, f'{SP}/shots/central-escolhido.png')
     os.remove(ARQ)  # a chave saiu do CorrerIA
     pg.click('#ia [data-a="ia-verificar"]'); pg.wait_for_timeout(1500)
     igual(status(pg), 'O Claude pelo CorrerIA não está mais disponível. Ligue em Mais › Configurações › Integrações › CorrerIA e confira as Chaves para os apps no CorrerIA.', 'o cartão diz que saiu')
@@ -57,7 +57,7 @@ with sync_playwright() as p:
     cabe = pg.locator('#ia-ent').evaluate(CABE)
     print('390 px:', cabe)
     sim(cabe['largura'] <= cabe['livre'], '390 px: o nome da que saiu cabe na caixa fechada', cabe)
-    el.scroll_into_view_if_needed(); el.screenshot(path=f'{SP}/shots/central-saiu.png')
+    el.scroll_into_view_if_needed(); foto(pg, el, f'{SP}/shots/central-saiu.png')
     sim(pg.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'nada passa da largura')
     # 1.173.0: o CorrerIA que pesquisa: os dois também na caixa de pesquisar
     central(pesquisar=True)
@@ -74,5 +74,5 @@ with sync_playwright() as p:
     igual(opcoes(pg, '#ia-pesquisa'), ['Igual à de conversar', 'IA simulada (teste)', 'Gemini pelo CorrerIA'], 'a caixa fica com ela, só o nome')
     igual(pg.eval_on_selector('#ia-pesquisa', 'e => e.value'), 'correria.gemini', 'nunca outra no lugar')
     igual(' '.join(pg.locator('#ia .nota').first.inner_text().split()), 'Para pesquisar, a IA precisa da busca na web ligada no Home Assistant.', 'a nota de antes')
-    el.scroll_into_view_if_needed(); el.screenshot(path=f'{SP}/shots/central-pesquisar-saiu.png')
+    el.scroll_into_view_if_needed(); foto(pg, el, f'{SP}/shots/central-pesquisar-saiu.png')
     print('ERROS', erros); b.close()

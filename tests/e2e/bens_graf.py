@@ -3,7 +3,7 @@ embaixo do Hoje e do Em N anos (1.192.0: o número grande é o da linha), com a 
 Bens na tabela por ano."""
 import sys, json, urllib.request
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sim, perto, valores
+from _confere import igual, tem, sim, perto, valores, foto
 SP = sys.argv[1]; erros = []
 B = 'http://localhost:8099/'; INV = 'http://127.0.0.1:8098/'
 def req(base, p, c=None, m='GET'):
@@ -32,7 +32,7 @@ with sync_playwright() as p:
     bens = pg.locator('.comp[data-v="_bens"]').inner_text().split('\n')
     igual(bens[:3], ['Bens da casa', '3 itens · perdem ≈ R$ 1.690/ano', 'R$ 9.700'], 'fatia dos bens: itens, perda por ano e valor')
     perto(float(bens[3].rstrip('%').replace(',', '.')), round(9700 / total * 100, 1), 'fatia dos bens: a porcentagem do total', tol=0.051)
-    pg.locator('#inv-divisao .graf-card').first.screenshot(path=f'{SP}/shots/bens-divisao.png')
+    foto(pg, pg.locator('#inv-divisao .graf-card').first, f'{SP}/shots/bens-divisao.png')
     pg.click('#filtros-invest'); pg.wait_for_timeout(200)  # 1.192.0: no celular, o Filtros começa fechado
     pg.click('[data-a="filtro"][data-v="terc"]'); pg.wait_for_timeout(300)
     igual(pg.locator('.comp[data-v="_bens"]').count(), 0, 'De terceiros: sem os bens')
@@ -51,5 +51,5 @@ with sync_playwright() as p:
     perto(valores(pg.locator('.tabela tbody tr').last.locator('td').last.inner_text())[0], round(em(10)), 'tabela: os bens em 10 anos', tol=0.6)
     larg = pg.evaluate("() => { const t = document.querySelector('.tabela-rola'); return [t.scrollWidth, t.clientWidth] }")
     sim(larg[0] <= larg[1], 'a tabela cabe no celular, sem rolar para o lado', larg)
-    pg.locator('.graf-card').first.screenshot(path=f'{SP}/shots/bens-evolucao.png')
+    foto(pg, pg.locator('.graf-card').first, f'{SP}/shots/bens-evolucao.png')
     print('ERROS', erros); b.close()

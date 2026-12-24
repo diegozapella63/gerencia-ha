@@ -4,7 +4,7 @@ sem aplicar vira conta atrasada (avisos, lista e contas do CronologIA); com De t
 import sys, os, json, calendar, urllib.request
 from datetime import date
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sem, sim, valores, mes, data
+from _confere import igual, tem, sem, sim, valores, mes, data, foto
 SP = sys.argv[1]; erros = []
 B = 'http://localhost:8099/'
 def get(p): return json.loads(urllib.request.urlopen(B + p).read())
@@ -29,7 +29,7 @@ with sync_playwright() as p:
     igual(pg.locator('#aporte').count(), 0, 'Evolução sem campo para digitar o aporte')
     igual(pg.inner_text('.aporte-info').split('\n'), ['R$ 800,00', 'Todo dia 6, saindo de Banco Coral · Ana.'], 'o aporte fixo do exemplo, com dia e conta')
     igual([x.strip() for x in pg.locator('#inv-aporte .btns-2 .btn').all_inner_texts()], ['Mudar o aporte', 'Outro aporte'], 'botões do aporte')
-    pg.locator('#inv-aporte').screenshot(path=f'{SP}/shots/ap2-evolucao.png')
+    foto(pg, '#inv-aporte', f'{SP}/shots/ap2-evolucao.png')
     pg.click('[data-a="aporte-ajustar"]'); pg.wait_for_timeout(400)
     igual(pg.inner_text('.folha-cab h2'), 'Aporte', 'Mudar o aporte abre o aporte do mês')
     tem(pg.inner_text('.folha .aviso-fixo'), 'todo dia 6. Valor padrão R$ 800,00', 'com o dia e o valor padrão')

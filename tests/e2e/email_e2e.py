@@ -5,7 +5,7 @@ conferir (as compras já lançadas vêm desmarcadas) e dá para ignorar; os avis
 senha abre sozinha. Capturas no celular (390 px), no tema escuro e no claro."""
 import sys, os, json, base64, urllib.request
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sem, sim, ir_mais
+from _confere import igual, tem, sem, sim, ir_mais, foto
 SP = sys.argv[1]; erros = []
 B = 'http://localhost:8099/'
 FIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'fixtures', 'pdf_senha')
@@ -50,7 +50,7 @@ with sync_playwright() as p:
             card = pg.locator('#email'); card.scroll_into_view_if_needed(); pg.wait_for_timeout(300)
             igual(sorted(pg.locator('#email .emails .email-l em, #email .emails .email-l button.btn').all_inner_texts()), sorted(['Precisa da senha', 'Para conferir', 'Ler']), 'Recebidos com o estado de cada um')
             igual(pg.locator('#email .emails [data-a="email-menu"]').count(), 3, 'cada um com o ⋯ (Abrir o PDF e E-mails deste remetente)')
-            card.screenshot(path=f'{SP}/shots/email-card.png')
+            foto(pg, card, f'{SP}/shots/email-card.png')
             # Opções: avisar no celular
             pg.click('#app .mais-abas [data-a="mais-aba"][data-v="opcoes"]'); pg.wait_for_timeout(300)
             tem(pg.inner_text('#op-email'), 'Avisar no celular', 'a opção do aviso')

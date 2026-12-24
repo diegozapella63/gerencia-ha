@@ -1,7 +1,7 @@
 """Transferir entre investimentos: valor, destino, tudo (e tirar da carteira) e mais do que tem."""
 import sys, json, urllib.request
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sim, perto, valores
+from _confere import igual, tem, sim, perto, valores, foto
 SP = sys.argv[1]; erros = []
 B = 'http://localhost:8099/'
 def get(p): return json.loads(urllib.request.urlopen(B + p).read())
@@ -20,7 +20,7 @@ with sync_playwright() as p:
     igual(pg.locator('.folha .inv-acoes .btn').all_inner_texts(), ['Aplicar mais', 'Transferir'], 'botões lado a lado')
     larg = [round(pg.locator('.folha .inv-acoes .btn').nth(i).bounding_box()['width']) for i in range(pg.locator('.folha .inv-acoes .btn').count())]
     igual(len(set(larg)), 1, f'do mesmo tamanho {larg}')
-    pg.locator('.inv-aplicar').screenshot(path=f'{SP}/shots/inv-acoes.png')
+    foto(pg, '.inv-aplicar', f'{SP}/shots/inv-acoes.png')
     pg.click('.folha [data-a="inv-transferir"]'); pg.wait_for_timeout(500)
     tit = pg.inner_text('.folha-cab h2'); tem(tit, 'Transferir de ', 'janela Transferir')
     igual(pg.locator('[data-a="tr-para"]').count(), n0 - 1, 'destinos: todos os outros')

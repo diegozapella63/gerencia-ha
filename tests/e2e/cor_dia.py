@@ -4,7 +4,7 @@ depois de recarregar); ligar de novo volta para a do dia. Capturas no escuro e n
 import sys, json, urllib.request
 from datetime import date
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sim, ir_mais
+from _confere import igual, tem, sim, ir_mais, foto
 SP = sys.argv[1]; erros = []
 B = 'http://localhost:8099/'
 def st(): return json.loads(urllib.request.urlopen(B + 'api/state').read())
@@ -38,13 +38,13 @@ with sync_playwright() as p:
     caixa_sw = pg.locator('#cor .linha-sw .sw').bounding_box()
     caixa_card = pg.locator('#cor').bounding_box()
     sim(caixa_sw and caixa_sw['x'] + caixa_sw['width'] <= caixa_card['x'] + caixa_card['width'], 'a chave cabe no quadro', (caixa_sw, caixa_card))
-    pg.locator('#cor').screenshot(path=f'{SP}/shots/cor-dia-ligada.png')
+    foto(pg, '#cor', f'{SP}/shots/cor-dia-ligada.png')
     # tocar numa cor: desliga e fica com ela
     pg.click(f'#cor [data-a="cor"][data-v="{OUTRA}"]'); pg.wait_for_timeout(700)
     a = st()['ajustes']
     igual((a.get('cor'), a.get('cor_dia')), (OUTRA, False), f'tocar em {OUTRO}: guarda a cor e desliga a Cor do dia')
     igual((chave(), acento(), marcada()), ('false', OUTRA, [OUTRO]), 'a chave desliga e a cor escolhida vale')
-    pg.locator('#cor').screenshot(path=f'{SP}/shots/cor-dia-escolhida.png')
+    foto(pg, '#cor', f'{SP}/shots/cor-dia-escolhida.png')
     tem(urllib.request.urlopen(B + 'relatorio').read().decode(), f':root{{--a:{OUTRA};', 'o relatório na cor escolhida')
     pg.reload(); pg.wait_for_timeout(900)
     igual(acento(), OUTRA, 'recarregando, continua a escolhida')
@@ -54,6 +54,6 @@ with sync_playwright() as p:
     igual((chave(), acento(), marcada()), ('true', COR, [NOME]), 'e volta para a cor do dia')
     # no tema claro
     pg.click('#tema [data-a="tema"][data-v="claro"]'); pg.wait_for_timeout(500)
-    pg.locator('#cor').screenshot(path=f'{SP}/shots/cor-dia-claro.png')
+    foto(pg, '#cor', f'{SP}/shots/cor-dia-claro.png')
     pg.click('#tema [data-a="tema"][data-v="auto"]'); pg.wait_for_timeout(400)
     print('ERROS', erros); b.close()

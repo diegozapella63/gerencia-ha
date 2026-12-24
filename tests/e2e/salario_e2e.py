@@ -3,7 +3,7 @@ outro valor recalcula os impostos e dá baixa no plano de saúde junto; o formul
 com IA preenche o bruto, os impostos em % e as despesas ligadas e confere com o líquido; o CSV traz os descontos."""
 import os, sys, json, urllib.request
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sim, perto, valores, valores_s, mes
+from _confere import igual, tem, sim, perto, valores, valores_s, mes, foto
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'gerencia', 'app'))
 import calc
 SP=sys.argv[1]; erros=[]
@@ -33,7 +33,7 @@ with sync_playwright() as p:
     igual([(x[1], x[2], valores(x[3])[0]) for x in itens],
           [('INSS', 'Impostos e taxas · 7% do bruto · na fonte', r2(bruto * INSS / 100)), ('Taxa administrativa', 'Impostos e taxas · 4,5% do bruto · na fonte', r2(bruto * TAXA / 100)), ('Plano de saúde', 'Saúde · fixo · baixa junto', PLANO)],
           'os descontos: impostos em % do bruto e o plano ligado')
-    lin.screenshot(path=f'{SP}/shots/s0-linha.png')
+    foto(pg, lin, f'{SP}/shots/s0-linha.png')
     box=lin.bounding_box()
     pg.screenshot(path=f'{SP}/shots/s1-lista.png', clip={'x':0,'y':max(0,box['y']-60),'width':396,'height':420})
     # próximo mês: Recebi no salário
@@ -46,7 +46,7 @@ with sync_playwright() as p:
     pg.fill('#lf-valor',''); pg.type('#lf-valor','1250000'); pg.wait_for_timeout(300)
     d125 = r2(875 + 562.5 + PLANO)
     igual(pg.inner_text('#lf-desc-res').split('\n')[:7], ['Bruto', 'R$ 12.500,00', 'Descontos', '− ' + calc.fmt_brl(d125), 'Líquido', calc.fmt_brl(12500 - d125), 'cai na conta'], 'outro bruto: os impostos acompanham')
-    pg.locator('.desc-sec').screenshot(path=f'{SP}/shots/s2-impostos.png')
+    foto(pg, '.desc-sec', f'{SP}/shots/s2-impostos.png')
     pg.click('[data-a="lf-salvar"][data-v="este"]'); pg.wait_for_timeout(1200)
     d=st(); prox = mes(1)
     sl=[l for l in d['lancamentos'] if l.get('recorrencia')=='r-sal' and l.get('competencia')==prox]
@@ -76,7 +76,7 @@ with sync_playwright() as p:
     res = pg.inner_text('#lf-desc-res')
     igual(res.split('\n')[:7], ['Bruto', 'R$ 13.050,00', 'Descontos', '− R$ 1.832,65', 'Líquido', 'R$ 11.217,35', 'cai na conta'], 'recibo: bruto, descontos e líquido')
     tem(res, 'Confere com o líquido do recibo: R$ 11.217,35.', 'recibo: confere com o líquido')
-    pg.locator('.desc-sec').screenshot(path=f'{SP}/shots/s4-recibo.png')
+    foto(pg, '.desc-sec', f'{SP}/shots/s4-recibo.png')
     pg.click('[data-a="lf-salvar"]:not([data-mais])'); pg.wait_for_timeout(1300)
     d=st(); r=[x for x in d['recorrencias'] if x['descricao']=='Cooperativa'][0]
     igual((r['valor'], [(x['descricao'], x['modo'], x['valor'], x['categoria']) for x in r.get('descontos') or []]),

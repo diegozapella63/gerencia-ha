@@ -4,7 +4,7 @@ Casa em dólar, estimada), Mudar para anual (a economia real na janela; o fixo m
 import sys, json, time, urllib.request
 from datetime import date
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sim, perto, valores, mes, ir_mais
+from _confere import igual, tem, sim, perto, valores, mes, ir_mais, foto
 MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 SP=sys.argv[1]; erros=[]
 def api(p):
@@ -67,10 +67,10 @@ with sync_playwright() as p:
     el=pg.locator('#dicas'); el.scroll_into_view_if_needed(); pg.wait_for_timeout(300)
     tem(el.inner_text(), 'Mostrar dispensadas (1)', 'Mais › Índices e oportunidades: mostrar a dispensada')
     tem(el.inner_text(), 'Última verificação: hoje às', 'Mais › Índices e oportunidades: a data da última verificação')
-    el.screenshot(path=f'{SP}/shots/e4-mais-dicas.png')
+    foto(pg, el, f'{SP}/shots/e4-mais-dicas.png')
     ir_mais(pg, 'caixa', espera=800)  # 1.140.0: as Dicas em Índices e oportunidades, os Fixos no Caixa
     tem(pg.inner_text('#fixos-ano'), f'Todo ano, 9 de {MESES[prim.month - 1]}', 'Fixos: o Home Assistant Cloud anual')
-    pg.locator('#fixos-ano').screenshot(path=f'{SP}/shots/e5-fixos.png')
+    foto(pg, '#fixos-ano', f'{SP}/shots/e5-fixos.png')
     # form com Todo ano
     pg.click('#nav [data-v="caixa"]'); pg.wait_for_timeout(400)
     pg.click('#nav [data-a="novo"]'); pg.wait_for_timeout(400)

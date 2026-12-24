@@ -2,7 +2,7 @@
 e Spotify do exemplo), a economia real (desconto menos o que o dinheiro renderia), a fonte e o total no alto."""
 import sys
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sim, valores
+from _confere import igual, tem, sim, valores, foto
 SP=sys.argv[1]; erros=[]
 textos = {}
 with sync_playwright() as p:
@@ -33,7 +33,7 @@ with sync_playwright() as p:
         tem(topo, 'até R$', f'{esquema}: o total no alto (até, com mais de uma dica)')
         sim(abs(valores(topo)[0] - soma) <= subs.count(), f'{esquema}: o total soma as dicas', (topo, soma))
         textos[esquema] = c.inner_text()
-        c.screenshot(path=f'{SP}/shots/e8-card-{esquema}.png')
+        foto(pg, c, f'{SP}/shots/e8-card-{esquema}.png')
         pg.close()
     igual(textos.get('dark'), textos.get('light'), 'o mesmo quadro nos dois temas')
     print('ERROS', erros); b.close()

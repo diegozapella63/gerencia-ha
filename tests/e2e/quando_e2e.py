@@ -3,7 +3,7 @@ verificação: hoje às HH:MM"; o Conferir agora atualiza a data; e o status do 
 import re, sys, json, urllib.request
 from datetime import date
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sim, ir_mais
+from _confere import igual, tem, sim, ir_mais, foto
 SP = sys.argv[1]; erros = []
 B = 'http://localhost:8099/'
 def get(p): return json.loads(urllib.request.urlopen(B + p).read())
@@ -29,7 +29,7 @@ with sync_playwright() as p:
     igual(pg.inner_text('#dicas .dica-quando'), f'Última verificação: hoje às {at2[11:16]}.', 'depois de conferir: a hora da verificação nova')
     sim(pg.locator('[data-a="dicas-conferir"]:not([disabled])').count() == 1, 'o botão Conferir agora volta a funcionar')
     pg.locator('#dicas').scroll_into_view_if_needed(); pg.wait_for_timeout(200)
-    pg.locator('#dicas').screenshot(path=f'{SP}/shots/dicas-quando.png')
+    foto(pg, '#dicas', f'{SP}/shots/dicas-quando.png')
     # Falar: texto do status
     ir_mais(pg, 'config', 'integracoes', 1200)
     t = [' '.join(x.split()) for x in pg.locator('#falar .status').all_inner_texts()]

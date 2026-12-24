@@ -3,7 +3,7 @@ linha dos bens, "Bens hoje" e quanto perdem (sem "+R$ 0 de rendimento"), e os n�
 sobrepor (também em Tudo)."""
 import sys, json, urllib.request
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sem, sim, perto, valores
+from _confere import igual, tem, sem, sim, perto, valores, foto
 SP = sys.argv[1]; erros = []
 B = 'http://localhost:8099/'; INV = 'http://127.0.0.1:8098/'
 def req(base, p, c=None, m='GET'):
@@ -51,7 +51,7 @@ with sync_playwright() as p:
     sem(duo, 'rendimento', 'Só o meu: sem "+R$ 0 de rendimento"')
     igual([c for c in ['a-proj', 'l-apl', 'l-real', 'l-proj', 'l-bens'] if pg.locator(f'#ch-evo .{c}').count()], ['l-bens'], 'Só o meu: só a linha dos bens')
     igual(pg.inner_text('.leg').strip(), 'Bens', 'Só o meu: legenda só com Bens')
-    pg.locator('#inv-evolucao .graf-card').first.screenshot(path=f'{SP}/shots/so-bens.png')
+    foto(pg, pg.locator('#inv-evolucao .graf-card').first, f'{SP}/shots/so-bens.png')
     pg.click('[data-a="filtro"][data-v="todos"]'); pg.wait_for_timeout(500)
     v2 = cabem('Tudo')
     duo2 = pg.inner_text('#inv-evolucao .stat-duo')

@@ -3,7 +3,7 @@ sua categoria (a do bem é a média ponderada); a tabela de Configurações › 
 a Evolução de terceiros mostra a valorização e, ao reabrir, as partes voltam."""
 import sys, json, urllib.request
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sim, perto, valores, ir_mais
+from _confere import igual, tem, sim, perto, valores, ir_mais, foto
 SP = sys.argv[1]; erros = []
 B = 'http://localhost:8099/'
 def get(p): return json.loads(urllib.request.urlopen(B + p).read())
@@ -54,7 +54,7 @@ with sync_playwright() as p:
     pg.fill('[data-bens-taxa="imoveis"]', '4'); pg.press('[data-bens-taxa="imoveis"]', 'Tab'); pg.wait_for_timeout(900)
     igual(pg.inner_text('[data-a="bens-dir"][data-k="imoveis"].on'), 'Valoriza', 'imóveis: Valoriza marcado')
     igual(pg.input_value('[data-bens-taxa="imoveis"]'), '4', 'e a % sem sinal')
-    pg.locator('#perda-bens').screenshot(path=f'{SP}/shots/bens-taxas.png')
+    foto(pg, '#perda-bens', f'{SP}/shots/bens-taxas.png')
     sim(pg.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'a tabela não passa da largura')
     inv = [i for i in get('api/state')['investimentos'] if i['nome'] == 'Bens da mãe'][0]
     igual([(x['categoria'], x['taxa']) for x in inv['partes']], [('imoveis', -4), ('veiculos', 15), ('moveis', 10)], 'imóveis −4%: a parte de imóveis muda')

@@ -72,6 +72,17 @@ def perto(a, b, o_que, tol=0.011):
     return _saida(a is not None and b is not None and abs(a - b) <= tol, o_que, f"veio {a!r}, esperado {b!r}")
 
 
+def foto(pg, alvo, caminho):
+    """A captura de um pedaço da tela (o seletor ou o locator). Redesenhado na hora (o render depois de salvar), tenta de
+    novo: é só a imagem, não confere nada."""
+    for _ in range(3):
+        try:
+            (pg.locator(alvo) if isinstance(alvo, str) else alvo).screenshot(path=caminho)
+            return
+        except Exception:
+            pg.wait_for_timeout(400)
+
+
 def ir_mais(pg, tela, aba=None, espera=400):
     """Abre uma tela de Mais pelo menu, como a pessoa faz: Mais (embaixo, ou na barra lateral no computador), a linha
     (bancos, caixa, invest ou config) e, em Configurações, a aba (integracoes, dados, aparencia ou opcoes)."""

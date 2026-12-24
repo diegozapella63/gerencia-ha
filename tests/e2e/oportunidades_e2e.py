@@ -10,7 +10,7 @@ import urllib.request
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sim, estado, espacos
+from _confere import igual, tem, sim, estado, espacos, foto
 
 SP = sys.argv[1]
 erros = []
@@ -96,7 +96,7 @@ with sync_playwright() as p:
                 g.querySelector('span').textContent]; })()""")
     g = espacos(g)
     sim(g[0] and g[1].startswith("+R$ ") and g[2] != g[3] and g[4] == "em 1 ano com R$ 10 mil", "quanto rende em destaque, na largura toda", g)
-    pg.locator("#oportunidades").screenshot(path=f"{SP}/shots/op-invest-escuro.png")
+    foto(pg, "#oportunidades", f"{SP}/shots/op-invest-escuro.png")
 
     # Conferir agora
     pg.click('#oportunidades [data-a="op-conferir"]')
@@ -119,7 +119,7 @@ with sync_playwright() as p:
     pg.select_option("#op-hora", "09:30")
     pg.wait_for_timeout(400)
     igual(estado(pg)["ajustes"]["op_hora"], "09:30", "o horário gravado")
-    pg.locator("#op-oport").screenshot(path=f"{SP}/shots/op-opcoes-escuro.png")
+    foto(pg, "#op-oport", f"{SP}/shots/op-opcoes-escuro.png")
     pg.close()
 
     # tema claro, celular estreito e computador: nada passa da largura
@@ -137,7 +137,7 @@ with sync_playwright() as p:
         pg.wait_for_selector("#oportunidades .op-row", timeout=30000)
         largura = pg.evaluate("[document.documentElement.scrollWidth, innerWidth]")
         sim(largura[0] <= largura[1], f"{nome}: nada passa da largura", largura)
-        pg.locator("#oportunidades").screenshot(path=f"{SP}/shots/op-invest-{nome}.png")
+        foto(pg, "#oportunidades", f"{SP}/shots/op-invest-{nome}.png")
         pg.close()
     print("ERROS", erros)
     b.close()

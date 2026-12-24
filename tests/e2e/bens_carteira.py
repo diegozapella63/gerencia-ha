@@ -2,7 +2,7 @@
 os itens e a perda por mês; ele abre Bens da casa, com quanto valem em 1, 5 e 10 anos."""
 import sys, json, urllib.request
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sim, perto, valores
+from _confere import igual, tem, sim, perto, valores, foto
 SP = sys.argv[1]; erros = []
 B = 'http://localhost:8099/'; INV = 'http://127.0.0.1:8098/'
 def req(base, p, c=None, m='GET'):
@@ -32,7 +32,7 @@ with sync_playwright() as p:
     igual(txt[:5], ['Bens da casa', 'R$ 5.500,00', 'InventarIA · 2 itens', 'Só leitura', 'Meu'], 'cartão: nome, total, itens, só leitura e dono')
     perto(valores(c.inner_text())[1], round((3000 * 0.20 + 2500 * 0.10) / 12, 2), 'cartão: perde por mês (a perda do ano / 12)')
     tem(c.inner_text(), 'o valor muda no InventarIA', 'cartão: diz onde muda o valor')
-    c.screenshot(path=f'{SP}/shots/bens-carteira.png')
+    foto(pg, c, f'{SP}/shots/bens-carteira.png')
     c.click(); pg.wait_for_timeout(400)
     igual(pg.inner_text('.folha-cab h2'), 'Bens da casa', 'o cartão abre Bens da casa')
     evo = pg.inner_text('.bens-evo')

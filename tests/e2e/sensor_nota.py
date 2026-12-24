@@ -4,7 +4,7 @@ com o InventarIA, que este teste não sobe). O sensor.gerencia_ia_hoje fica ness
 desligada."""
 import sys, json, urllib.request
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sem, sim, ir_mais
+from _confere import igual, tem, sem, sim, ir_mais, foto
 SP = sys.argv[1]; erros = []
 B = 'http://localhost:8099/'
 def get(p): return json.loads(urllib.request.urlopen(B + p).read())
@@ -21,7 +21,7 @@ with sync_playwright() as p:
     sem(pg.inner_text('#uso-ia'), 'gerencia_ia_hoje', 'Uso da IA sem a explicação do sensor')
     tem(pg.inner_text('#sensores'), 'O que o GerencIA acompanha aparece no Home Assistant, para usar em painéis e automações.', 'sensores desligados por padrão (1.107.0: o que fazem, sem «Desligado»)')
     igual(pg.locator('#sensores .sensor-row').count(), 0, 'desligados: sem a lista dos sensores')
-    pg.locator('#sensores').screenshot(path=f'{SP}/shots/sensores.png')
+    foto(pg, '#sensores', f'{SP}/shots/sensores.png')
     pg.click('#sensores [data-a="ajuste"][data-k="sensores"]'); pg.wait_for_timeout(800)
     igual(get('api/state')['ajustes'].get('sensores'), True, 'ligar os sensores fica salvo')
     txt = pg.inner_text('#sensores')
@@ -30,7 +30,7 @@ with sync_playwright() as p:
         tem(txt, s, f'ligados: {s}')
     sem(txt, '_bens', 'sem o InventarIA, sem o sensor dos bens')
     igual(pg.locator('#sensores .sensor-row', has_text='gerencia_ia_hoje').inner_text().replace('\t', '\n'), NOTA, 'o sensor de IA fica na lista de Sensores')
-    pg.locator('#sensores').screenshot(path=f'{SP}/shots/sensores-ligados.png')
+    foto(pg, '#sensores', f'{SP}/shots/sensores-ligados.png')
     pg.click('#ia [data-a="ajuste"][data-k="ia"]'); pg.wait_for_timeout(800)
     igual(pg.locator('#uso-ia').count(), 0, 'com a IA desligada: sem o Uso da IA')
     sem(pg.inner_text('#sensores'), '_ia_hoje', 'com a IA desligada, sem o sensor da IA na lista')

@@ -8,16 +8,7 @@ import threading
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
-from _confere import igual, tem, sim, estado, ir_mais
-
-def foto(pg, sel, caminho):
-    """A captura de um cartão; redesenhado na hora (o render depois de salvar), tenta de novo: é só a imagem, não confere nada."""
-    for _ in range(3):
-        try:
-            pg.locator(sel).screenshot(path=caminho)
-            return
-        except Exception:
-            pg.wait_for_timeout(400)
+from _confere import igual, tem, sim, estado, ir_mais, foto
 
 SP = sys.argv[1]
 B = "http://localhost:8099/"
