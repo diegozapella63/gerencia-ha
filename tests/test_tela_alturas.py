@@ -68,6 +68,38 @@ class TestAlturas(Tela):
         self.todas()
 
 
+# "Igualar nos 8": o cartão com 20 px de canto; o botão, a escolha e o campo com 12; a chave de ligar 50×30, com a bolinha branca de 24
+CANTOS = """() => { const um = (s) => document.querySelector(s), r = (s) => um(s) && getComputedStyle(um(s)).borderTopLeftRadius;
+  const sw = um('#app .sw'), b = sw && getComputedStyle(sw, '::after');
+  return [r('#app .card'), r('#app .btn'), r('#app .seg button'), r('#folhas input.inp, #folhas select'),
+    sw && [sw.offsetWidth, sw.offsetHeight, b.width, b.height, b.top, b.left, b.backgroundColor]]; }"""
+
+
+class TestCantos(Tela):
+    def test_cantos_e_chave_iguais_nos_8(self):
+        d = base(bancos=BANCOS, investimentos=[INV])
+        self.addCleanup(lambda: self.pg.emulate_media(color_scheme="light"))
+        for tema in ("light", "dark"):
+            self.pg.emulate_media(color_scheme=tema)
+            vistos = [set(), set(), set(), set()]
+            chaves = []
+            for aba in ("dados", "aparencia", "opcoes"):
+                self.abrir(d, ui={"tab": "mais", "maisTela": "config", "maisAba": aba})
+                *cantos, chave = self.js(f"({CANTOS})()")
+                for i, v in enumerate(cantos):
+                    vistos[i].add(v)
+                if chave:
+                    chaves.append(chave)
+            self.abrir(d)
+            self.js("(T.abrirBanco(null), true)")
+            self.esperar()
+            vistos[3].add(self.js(f"({CANTOS})()")[3])
+            self.assertEqual([v - {None} for v in vistos], [{"20px"}, {"12px"}, {"12px"}, {"12px"}], f"{tema}: cartão, botão, escolha e campo")
+            self.assertTrue(chaves, f"{tema}: achou a chave")
+            for c in chaves:
+                self.assertEqual(c, [50, 30, "24px", "24px", "3px", "3px", "rgb(255, 255, 255)"], f"{tema}: a chave")
+
+
 class TestTeclado(Tela):
     """1.82.4: o teclado do celular não deixa a página em volta do app (a do Home Assistant) rolada (o mesmo código dos
     outros apps, onde o teste roda com o app dentro de um quadro; aqui a tela abre do arquivo, sem quadro da mesma origem)."""
