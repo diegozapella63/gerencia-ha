@@ -33,6 +33,7 @@ with sync_playwright() as p:
     igual(bens[:3], ['Bens da casa', '3 itens · perdem ≈ R$ 1.690/ano', 'R$ 9.700'], 'fatia dos bens: itens, perda por ano e valor')
     perto(float(bens[3].rstrip('%').replace(',', '.')), round(9700 / total * 100, 1), 'fatia dos bens: a porcentagem do total', tol=0.051)
     pg.locator('#inv-divisao .graf-card').first.screenshot(path=f'{SP}/shots/bens-divisao.png')
+    pg.click('#filtros-invest'); pg.wait_for_timeout(200)  # 1.192.0: no celular, o Filtros começa fechado
     pg.click('[data-a="filtro"][data-v="terc"]'); pg.wait_for_timeout(300)
     igual(pg.locator('.comp[data-v="_bens"]').count(), 0, 'De terceiros: sem os bens')
     pg.click('[data-a="filtro"][data-v="meus"]'); pg.wait_for_timeout(300)

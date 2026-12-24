@@ -60,6 +60,7 @@ with sync_playwright() as p:
     igual([(x['categoria'], x['taxa']) for x in inv['partes']], [('imoveis', -4), ('veiculos', 15), ('moveis', 10)], 'imóveis −4%: a parte de imóveis muda')
     igual(inv['taxa'], round((500000 * -4 + 60000 * 15 + 20000 * 10) / 580000, 2), 'e a taxa média do bem acompanha')
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(300)
+    pg.click('#filtros-invest'); pg.wait_for_timeout(200)  # 1.192.0: no celular, o Filtros começa fechado
     pg.locator('#inv-evolucao').scroll_into_view_if_needed(); pg.wait_for_timeout(400)
     pg.click('[data-a="filtro"][data-v="terc"]'); pg.wait_for_timeout(300)
     pg.click('[data-a="g"][data-k="gAnos"][data-v="10"]'); pg.wait_for_timeout(400)

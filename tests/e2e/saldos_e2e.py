@@ -33,6 +33,7 @@ with sync_playwright() as p:
     if pg.locator('.folha').count(): pg.keyboard.press('Escape'); pg.wait_for_timeout(400)
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(400)
     # Carteira > Terceiros > pessoa
+    pg.click('#filtros-invest'); pg.wait_for_timeout(200)  # 1.192.0: no celular, o Filtros começa fechado
     pg.click('[data-a="filtro"][data-v="terc"]'); pg.wait_for_timeout(300)
     if pg.locator(f'[data-a="pessoa-f"][data-v="{pessoa}"]').count(): pg.click(f'[data-a="pessoa-f"][data-v="{pessoa}"]'); pg.wait_for_timeout(300)
     igual(pg.inner_text('.ia-saldos-btn'), f'Atualizar investimentos de {pessoa} com IA', 'botão com o nome da pessoa')

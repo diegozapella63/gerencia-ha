@@ -83,6 +83,7 @@ with sync_playwright() as p:
     igual([(r.get('freq'), r['inicio'], r['dia'], r['valor']) for r in d['recorrencias'] if r['descricao']=='IPVA'], [('anual', mes(), hoje.day, 1500)], 'IPVA fixo todo ano, a partir de hoje')
     # fluxo
     pg.click('[data-a="cx-modo"][data-v="fluxo"]'); pg.wait_for_timeout(500)
+    pg.click('#filtros-fluxo'); pg.wait_for_timeout(200)  # 1.192.0: no celular, o Filtros começa fechado
     pg.click('[data-a="cx-periodo"][data-v="futuro"]'); pg.wait_for_timeout(500)
     igual((pg.inner_text('.chips.c4 .chip.on'), pg.locator('#ch-fluxo .pt-net').count()), ('Próximo ano', 12), 'Fluxo: 12 meses à frente')
     pg.screenshot(path=f'{SP}/shots/e7-fluxo-futuro.png', full_page=True)

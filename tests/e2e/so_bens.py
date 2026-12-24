@@ -30,6 +30,7 @@ with sync_playwright() as p:
     req(B, 'api/state', d, 'PUT')
     pg.reload(); pg.wait_for_timeout(1200)
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(300)
+    pg.click('#filtros-invest'); pg.wait_for_timeout(200)  # 1.192.0: no celular, o Filtros começa fechado
     pg.locator('#inv-evolucao').scroll_into_view_if_needed(); pg.wait_for_timeout(400)
     pg.click('[data-a="filtro"][data-v="meus"]'); pg.wait_for_timeout(300)
     pg.click('[data-a="g"][data-k="gAnos"][data-v="10"]'); pg.wait_for_timeout(600)

@@ -24,6 +24,7 @@ with sync_playwright() as p:
     sim(pg.locator('.cx-lista .lanc').count() > 5, 'Caixa: os lançamentos do mês', pg.locator('.cx-lista .lanc').count())
     pg.screenshot(path=f'{SP}/shots/c2-caixa.png', full_page=True)
     pg.click('[data-a="cx-modo"][data-v="fluxo"]'); pg.wait_for_timeout(500)
+    pg.click('#filtros-fluxo'); pg.wait_for_timeout(200)  # 1.192.0: no celular, o Filtros começa fechado
     igual(pg.inner_text('.chips.c4 .chip.on'), 'Meio a meio', 'Fluxo: começa em Meio a meio (6 + 6)')
     igual(pg.locator('#ch-fluxo .pt-net').count(), 12, 'Fluxo: 12 meses no gráfico')
     box=pg.locator('#ch-fluxo').bounding_box(); pg.mouse.move(box['x']+box['width']*0.62, box['y']+80); pg.wait_for_timeout(200)

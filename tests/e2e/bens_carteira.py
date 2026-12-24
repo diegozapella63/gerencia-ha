@@ -22,6 +22,7 @@ with sync_playwright() as p:
     pg.goto(B); pg.wait_for_timeout(800)
     if pg.locator('[data-a="carregar-exemplo"]').count(): pg.click('[data-a="carregar-exemplo"]'); pg.wait_for_timeout(1500)
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(400)
+    pg.click('#filtros-invest'); pg.wait_for_timeout(200)  # 1.192.0: no celular, o Filtros começa fechado
     for f, n in (('todos', 1), ('meus', 1), ('terc', 0)):
         pg.click(f'[data-a="filtro"][data-v="{f}"]'); pg.wait_for_timeout(300)
         igual(pg.locator('.inv-ro').count(), n, f'cartão dos bens no filtro {f}: {n}')

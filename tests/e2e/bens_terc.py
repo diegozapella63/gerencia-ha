@@ -46,6 +46,7 @@ with sync_playwright() as p:
     inv = [i for i in st['investimentos'] if i['nome'] == 'Carro da mãe'][0]
     igual((inv['taxa'], st['ajustes'].get('bens_taxas')), (12, {'veiculos': 12}), 'mudar a taxa da categoria muda o carro')
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(300)
+    pg.click('#filtros-invest'); pg.wait_for_timeout(200)  # 1.192.0: no celular, o Filtros começa fechado
     pg.locator('#inv-evolucao').scroll_into_view_if_needed(); pg.wait_for_timeout(400)
     pg.click('[data-a="filtro"][data-v="terc"]'); pg.wait_for_timeout(500)
     anos = int(pg.inner_text('.chips.c5 .chip.on').split()[0])

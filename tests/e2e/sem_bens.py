@@ -26,6 +26,7 @@ with sync_playwright() as p:
     tem(duo1, 'mais R$ 3.000 em bens', 'com bens: os bens embaixo do Hoje')
     perto(valores(duo1.split('em bens (−')[-1])[0] if 'em bens (−' in duo1 else None, round(3000 - 3000 * 0.8 ** anos), f'com bens: a televisão perde 20% a.a. em {anos} anos', tol=0.6)
     igual(pg.locator('#ch-evo .l-bens').count(), 1, 'com bens: a linha dos bens')
+    pg.click('#filtros-invest'); pg.wait_for_timeout(200)  # 1.192.0: no celular, o Filtros começa fechado
     sw = pg.locator('[data-k="gSemBens"]')
     igual((sw.count(), sw.get_attribute('aria-checked') if sw.count() else None), (1, 'false'), 'a chave Ocultar bens, desligada')
     sw.scroll_into_view_if_needed()

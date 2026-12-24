@@ -95,6 +95,7 @@ with sync_playwright() as p:
     sim(any(not c['pago'] and c['vencimento'] == hoje.isoformat() and c['valor'] == 200 for c in aps.values()), 'CronologIA: o aporte novo é conta a pagar de hoje', list(aps.values()))
     # 7 terceiros
     pg.click('#nav [data-v="investimentos"]'); pg.wait_for_timeout(300)
+    pg.click('#filtros-invest'); pg.wait_for_timeout(200)  # 1.192.0: no celular, o Filtros começa fechado
     pg.locator('#inv-evolucao').scroll_into_view_if_needed(); pg.wait_for_timeout(300)
     pg.click('[data-a="filtro"][data-v="terc"]'); pg.wait_for_timeout(300)
     ctrl = pg.inner_text('#inv-aporte')

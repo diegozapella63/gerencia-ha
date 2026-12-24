@@ -22,6 +22,8 @@ with sync_playwright() as p:
     chip = lambda: pg.inner_text('.chips.c4 .chip.on')
     pg.click('#nav [data-v="caixa"]'); pg.wait_for_timeout(400)
     pg.click('[data-a="cx-modo"][data-v="fluxo"]'); pg.wait_for_timeout(600)
+    igual(pg.inner_text('#filtros-fluxo .agrupar-val'), '· Meio a meio', '1.192.0: no celular, o Filtros começa fechado, com o período ao lado')
+    pg.click('#filtros-fluxo'); pg.wait_for_timeout(200)
     igual(pg.locator('.chips.c4 .chip').all_inner_texts(), ['Último ano', 'Meio a meio', 'Próximo ano', 'Outro'], 'Fluxo: os períodos')
     igual(pontos(), 12, 'Fluxo: 12 meses')
     pg.click('[data-a="cx-periodo"][data-v="outro"]'); pg.wait_for_timeout(500)
