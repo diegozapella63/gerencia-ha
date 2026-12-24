@@ -2227,7 +2227,6 @@ select.inp { text-overflow: ellipsis; }  /* 1.192.0: a escolha que não cabe aca
   margin: 12px -6px 0; padding: 10px 6px; background: var(--bg); border-top: 1px solid var(--line); }
 .selbar .btn { justify-content: center; min-width: 0; }
 @media (min-width: 1000px) { .selbar { bottom: 0; } }
-@media (max-width: 999px) { body:has(.selbar) .mwg-topo { margin-bottom: 71px; } }  /* o Ir para o começo (teclas.js) por cima da barra, não em cima do botão */
 
 /* 1.92.0: Agrupar por, no padrão da família (o dos Consumíveis do InventarIA): o título pequeno que fecha o bloco (fechado, o
    escolhido ao lado), as escolhas numa barra só, do mesmo tamanho; os grupos com o ícone, o nome, quantos e a soma */
@@ -2264,6 +2263,20 @@ select.inp { text-overflow: ellipsis; }  /* 1.192.0: a escolha que não cabe aca
   .seg:is(.mini, .agrupar-seg):has(> button:nth-child(5):last-child) > button { grid-column: span 2; }
   .seg:is(.mini, .agrupar-seg):has(> button:nth-child(5):last-child) > button:nth-child(n+4) { grid-column: span 3; }
   .seg.mini:not(.bc-abas):has(> button:nth-child(4)) > button, .seg.agrupar-seg:has(> button:nth-child(4)) > button { min-height: var(--altura); }
+}
+/* 1.192.0 (o dono: "botões devem ocupar a largura inteira da tela"; o PADROES.md, «Escolhas em botões»): a última escolha que
+   sobra sozinha na linha ocupa a linha toda. Nas duas colunas certas (.c2), sempre; nas outras grades, na largura em que são
+   duas colunas */
+.chips.c2 > .chip:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (max-width: 600px) { .chips.c4 > .chip:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (max-width: 440px) { .chips:not(.rola, .c3, .c4, .c5) > .chip:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+/* 1.192.0: a 390 px, o «Recebimento» do Tipo encostava nas bordas, e o semcorte.js diminuía a letra da fileira (o dono, de outras:
+   "fontes fora do padrão, parecem menores, deveria separar em duas linhas os botões"): dois numa linha e o terceiro na de baixo,
+   de ponta a ponta */
+@media (min-width: 361px) and (max-width: 407px) {
+  .seg.tipo-seg:has(> button:nth-child(3):last-child) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .seg.tipo-seg > button:nth-child(3):last-child { grid-column: 1 / -1; }
+  .seg.tipo-seg:has(> button:nth-child(3):last-child) > button { min-height: var(--altura); }
 }
 @media (max-width: 360px) {
   .seg.tipo-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2321,7 +2334,7 @@ select.inp { text-overflow: ellipsis; }  /* 1.192.0: a escolha que não cabe aca
 .en-conta > div { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .en-conta span, .en-conta small { color: var(--muted); font-size: 13px; }
 .en-conta b { font-size: 20px; overflow-wrap: anywhere; }
-#energia .btn.out { width: 100%; }
+@media (max-width: 999px) { #energia .btn.out { width: 100%; } }  /* 1.192.0: no computador, os 280 px à direita dos outros cartões */
 .papel-2 { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; align-items: end; }
 #f-ticker { text-transform: uppercase; }
 

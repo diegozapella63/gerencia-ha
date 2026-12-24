@@ -119,13 +119,13 @@ class Relatorio(unittest.TestCase):
         # 1.130.3: com o título, como as outras telas, e o ‹ Mais só no celular (no computador, ele vem da barra lateral)
         # 1.145.0: com as abas Patrimônio e Benefícios e oportunidades; 1.166.0: e a Gráficos, no meio
         self.assertIn("return `${cabecalho(MAIS_TELAS.relatorio, '', false, 'lateral')}${abasRelatorio()}${relAba() === 'ob' ? telaRelatorioOB() : relAba() === 'graficos' ? telaRelatorioGraf() : telaRelatorio()}`;", app)
-        self.assertIn("'Relatório': 'file'", app)
+        self.assertIn("'Relatório': 'clipboard-list'", app)
         self.assertIn("@media (min-width: 1000px) { .uplink.na-lateral { display: none; } }", ler("styles.css"))
         self.assertNotIn("location.href = urlRelatorio()", app)
         self.assertIn("""<button class="side-link" data-a="mais-tela" data-v="relatorio" data-caminho="/relatorio\"""", app)
         self.assertIn("else if (r === '/relatorio') { if (FOLHA) fecharFolha(); S.ui.relAba = 'patrimonio'; irPara('mais', null, 'relatorio'); }", app)
         tela = app[app.index("function telaRelatorio()"):app.index("function pintarRelatorio()")]
-        self.assertLess(tela.index("Baixar PDF"), tela.index('id="rel-corpo"'), "o Baixar PDF em cima")
+        self.assertLess(tela.index("botaoPdf(`relatorio.pdf"), tela.index('id="rel-corpo"'), "o Baixar PDF em cima")
         self.assertIn("const raiz = el.shadowRoot || el.attachShadow({ mode: 'open' });", app)
         self.assertIn("@media (min-width: 1000px) { .menu-list > li.na-lateral { display: none; } }", ler("styles.css"))
 

@@ -1,5 +1,6 @@
 """Dois aparelhos salvando ao mesmo tempo (1.192.0, GE-F05): a mudança desta tela entra em cima do que o outro gravou, sem pedir
 para salvar de novo e sem desfazer nada do outro. O outro aparelho é a mesma prévia, gravando com a revisão de agora."""
+import json
 import unittest
 
 from tests.tela_base import BANCOS, Tela, base
@@ -15,6 +16,22 @@ LUZ = {"id": "r-luz", "tipo": "despesa", "descricao": "Luz", "valor": 150, "cate
 CDB = {"id": "i-cdb", "nome": "CDB Azul", "banco": "b-azul", "tipo": "cdb", "valor": 1000, "data_valor": "2026-11-02", "indexador": "cdi_pct",
        "taxa": 100, "titular": "meu", "liquidez": "diaria"}
 TES = dict(CDB, id="i-tes", nome="Tesouro Selic", valor=500)
+APORTE = {"id": "r-apo", "tipo": "despesa", "descricao": "Aporte mensal", "valor": 300, "categoria": "c-investimentos", "conta": "k-ana", "cartao": False, "obs": "",
+          "dia": 10, "inicio": "2026-11", "fim": None, "aporte": True, "investimento": "i-cdb"}
+MUDARAM = "Os dados mudaram em outro aparelho. Confira e tente de novo."
+SUMIU = "Esse investimento foi apagado em outro aparelho."
+FEITO = "Já foi salvo em outro aparelho."
+
+
+def lido(descricao, valor, **mais):
+    """Uma linha do que a IA leu."""
+    return dict({"tipo": "despesa", "descricao": descricao, "valor": valor, "data": "2026-11-02", "categoria": "", "parcela_atual": 0, "parcelas_total": 0, "cartao": False,
+                 "banco": "", "situacao": "feito", "confianca": "alta"}, **mais)
+
+
+def lido_inv(nome, valor=0, aporte=0, existente=""):
+    return {"existente": existente, "nome": nome, "banco": "Banco Azul", "tipo": "cdb", "valor": valor, "aporte": aporte, "indexador": "cdi_pct", "taxa": 100, "vencimento": "",
+            "liquidez": "diaria", "dono": "", "confianca": "alta"}
 
 
 class TestDoisAparelhos(Tela):
@@ -166,6 +183,211 @@ class TestDoisAparelhos(Tela):
         self._cru("(window.__volta(), true)")
         self.clicar('.folha [data-a="lf-salvar"]:not([data-mais])')
         self.assertEqual(self.lanc("l1")["descricao"], "Dentista do Beto")
+
+    # ---- a mesma coisa feita nos dois aparelhos: vale uma vez (antes da 1.192.0, o segundo só avisava)
+    def valores(self):
+        return [i["valor"] for i in self.dados()["investimentos"]]
+
+    def test_os_dois_transferem_o_mesmo_dinheiro(self):
+        self.abrir(investimentos=[CDB, TES])
+        self._cru("(T.abrirTransferir('i-cdb'), true)")
+        self.clicar('.folha [data-a="tr-tudo"]')
+        self.clicar('.folha [data-a="tr-para"][data-v="i-tes"]')
+        self.outro("d.investimentos[1].valor += d.investimentos[0].valor; d.investimentos[0].valor = 0;")
+        self.clicar('.folha-pe [data-a="tr-ok"]')
+        self.assertEqual((self.aviso(), self.valores()), (MUDARAM, [0, 1500]), "o dinheiro não se multiplica")
+        self.assertEqual(self.folha(), "Transferir de CDB Azul")
+        self.assertIn("Tudo (R$ 0)", self.folha_texto(), "a janela mostra o que há agora")
+        self.clicar('.folha-pe [data-a="tr-ok"]')
+        self.assertIn("Passa do valor de hoje (R$ 0,00).", self.folha_texto())
+        self.assertEqual(self.valores(), [0, 1500])
+
+    def test_transferir_do_que_o_outro_apagou(self):
+        self.abrir(investimentos=[CDB, TES])
+        self._cru("(T.abrirTransferir('i-cdb'), true)")
+        self.digitar("#tr-v", "20000")
+        self.clicar('.folha [data-a="tr-para"][data-v="i-tes"]')
+        self.outro("d.investimentos = d.investimentos.filter(i => i.id !== 'i-tes');")
+        self.clicar('.folha-pe [data-a="tr-ok"]')
+        self.assertEqual((self.aviso(), self.valores(), self.folha()), (MUDARAM, [1000], "Transferir de CDB Azul"), "o destino sumiu: escolhe outro")
+        self.outro("d.investimentos = [];")
+        self._cru("(T.S.d.investimentos.push(a), true)", TES)  # a tela de antes
+        self.clicar('.folha [data-a="tr-apagar"][data-v=""]') if self.conta('.folha [data-a="tr-apagar"]') else None
+        self._cru("(T.TR.para = 'i-tes', true)")
+        self.clicar('.folha-pe [data-a="tr-ok"]')
+        self.assertEqual((self.aviso(), self.valores(), self.folha()), (SUMIU, [], None))
+
+    def test_o_mesmo_aporte_confirmado_nos_dois(self):
+        """O Apliquei, a janela do lançamento e o Aplicar mais com baixa no aporte do mês."""
+        paguei = """const i = d.investimentos.find(x => x.id === 'i-cdb'); i.valor = 1300; d.lancamentos.push({ id: 'x-beto', tipo: 'despesa', descricao: 'Aporte mensal', valor: 300,
+            categoria: 'c-investimentos', conta: 'k-ana', cartao: false, data: '2026-11-10', pago: true, obs: '', recorrencia: 'r-apo', competencia: '2026-11', aporte: true, investimento: 'i-cdb' });"""
+
+        def apliquei():
+            self._cru("(T.abrirPagar('v:r-apo:2026-11'), true)")
+            return '.folha-pe [data-a="pg-ok"]'
+
+        def lancamento():
+            self.editar("v:r-apo:2026-11")
+            self._cru("(Object.assign(T.LF, { pago: true, investimento: 'i-cdb' }), T.pintarFolha(), true)")
+            return '.folha [data-a="lf-salvar"]:not([data-mais])'
+
+        def aplicar():
+            self._cru("(T.abrirAplicar('i-cdb'), true)")
+            self.digitar("#ap-v", "30000")
+            self.assertEqual(self._cru("T.AP.destino"), "v:r-apo:2026-11")
+            return '.folha-pe [data-a="ap-ok"]'
+        for abre in (apliquei, lancamento, aplicar):
+            with self.subTest(abre.__name__):
+                self.abrir(investimentos=[CDB, TES], recorrencias=[APORTE])
+                botao = abre()
+                self.outro(paguei)
+                self.clicar(botao)
+                self.assertEqual((self.aviso(), self.folha()), ("Esse aporte já foi confirmado em outro aparelho.", None))
+                self.assertEqual((self.valores(), len(self.dados()["lancamentos"])), ([1300, 500], 1), "soma uma vez no investimento")
+
+    def test_aplicar_no_que_o_outro_apagou(self):
+        self.abrir(investimentos=[CDB, TES], recorrencias=[APORTE])
+        self._cru("(T.abrirAplicar('i-cdb'), true)")
+        self.digitar("#ap-v", "10000")
+        self.outro("d.investimentos = d.investimentos.filter(i => i.id !== 'i-cdb');")
+        self.clicar('.folha-pe [data-a="ap-ok"]')
+        self.assertEqual((self.aviso(), self.folha(), self.valores(), self.dados()["lancamentos"]), (SUMIU, None, [500], []), "o investimento não volta")
+        # no Apliquei, a janela fica: dá para escolher outro investimento
+        self.abrir(investimentos=[CDB, TES], recorrencias=[APORTE])
+        self._cru("(T.abrirPagar('v:r-apo:2026-11'), true)")
+        self.outro("d.investimentos = d.investimentos.filter(i => i.id !== 'i-cdb');")
+        self.clicar('.folha-pe [data-a="pg-ok"]')
+        self.assertEqual((self.aviso(), self.folha(), self.valores(), self.dados()["lancamentos"]), (SUMIU, "Confirmar aporte", [500], []))
+
+    def test_os_dois_dizem_quanto_tem_agora(self):
+        """O total novo, visto no app do banco pelos dois: o aporte é a diferença para o que já está lançado."""
+        self.abrir(investimentos=[CDB, TES])
+        self._cru("(T.abrirAplicar('i-cdb'), true)")
+        self.clicar('.folha [data-a="ap-modo"][data-v="total"]')
+        self.digitar("#ap-v", "150000")
+        self.outro("d.investimentos[0].valor = 1400;")
+        self.clicar('.folha-pe [data-a="ap-ok"]')
+        self.assertEqual((self.valores(), [x["valor"] for x in self.dados()["lancamentos"]]), ([1500, 500], [100]))
+        self._cru("(T.abrirAplicar('i-cdb'), true)")
+        self.clicar('.folha [data-a="ap-modo"][data-v="total"]')
+        self.digitar("#ap-v", "160000")
+        self.outro("d.investimentos[0].valor = 1600;")
+        self.clicar('.folha-pe [data-a="ap-ok"]')
+        self.assertEqual((self.aviso(), self.valores(), len(self.dados()["lancamentos"])), (MUDARAM, [1600, 500], 1), "o outro já tinha posto")
+
+    def conferir(self, itens=(), invs=()):
+        """A conferência do que a IA leu, aberta."""
+        self._cru("(T.abrirIA('caixa'), T.iaResultado(a), true)", {"lancamentos": list(itens), "investimentos": list(invs)})
+        self.esperar()
+
+    def test_a_mesma_fatura_conferida_nos_dois(self):
+        feira = "d.lancamentos.push({ id: 'x-feira', tipo: 'despesa', descricao: 'Feira', valor: 40, categoria: '', conta: '', cartao: false, data: '2026-11-02', pago: true, obs: '' });"
+        pao = feira.replace("x-feira", "x-pao").replace("Feira", "Pão").replace("40", "12")
+        self.abrir()
+        self.conferir([lido("Feira", 40), lido("Pão", 12)])
+        self.outro(feira + pao)
+        self.clicar('.folha-pe [data-a="ia-salvar"]')
+        self.assertEqual((self.aviso(), self.folha(), len(self.dados()["lancamentos"])), (FEITO, None, 2), "tudo já estava lá")
+        # só uma das linhas: as outras continuam marcadas, e ela mostra que já foi lançada
+        self.abrir()
+        self.conferir([lido("Feira", 40), lido("Pão", 12)])
+        self.outro(feira)
+        self.clicar('.folha-pe [data-a="ia-salvar"]')
+        self.assertEqual((self.aviso(), len(self.dados()["lancamentos"])), (MUDARAM, 1))
+        self.assertEqual(self._cru("T.IAS.itens.map(i => [i.marcado, i.dup])"), [[False, True], [True, False]])
+        self.assertEqual(self.conta('.folha .ia-item.off'), 1, "a janela já mostra")
+        self.clicar('.folha-pe [data-a="ia-salvar"]')
+        self.assertEqual(sorted(x["descricao"] for x in self.dados()["lancamentos"]), ["Feira", "Pão"])
+        # quem marca de novo quer lançar mesmo assim
+        self.abrir()
+        self.conferir([lido("Feira", 40), lido("Pão", 12)])
+        self.outro(feira)
+        self.clicar('.folha-pe [data-a="ia-salvar"]')
+        self.clicar('.folha [data-a="ia-marca"]')
+        self.clicar('.folha-pe [data-a="ia-salvar"]')
+        self.assertEqual(sorted(x["descricao"] for x in self.dados()["lancamentos"]), ["Feira", "Feira", "Pão"])
+
+    def test_o_que_a_ia_leu_e_vai_para_o_fixo(self):
+        self.abrir(recorrencias=[LUZ])
+        self.conferir([lido("Luz", 180)])
+        self._cru("(Object.assign(T.IAS.itens[0], { fixo: 'r-luz', fixoNome: 'Luz', fixoMes: '2026-11' }), true)")
+        self.outro("""d.lancamentos.push({ id: 'x-beto', tipo: 'despesa', descricao: 'Luz', valor: 180, categoria: '', conta: 'k-ana', cartao: false, data: '2026-11-10', pago: true, obs: '',
+            recorrencia: 'r-luz', competencia: '2026-11' });""")
+        self.clicar('.folha-pe [data-a="ia-salvar"]')
+        self.assertEqual((self.aviso(), self.folha(), len(self.dados()["lancamentos"])), (FEITO, None, 1))
+
+    def test_o_investimento_que_a_ia_leu_nos_dois(self):
+        self.abrir(investimentos=[CDB])
+        self.conferir(invs=[lido_inv("CDB Azul", aporte=200, existente="i-cdb"), lido_inv("LCA Azul", valor=700)])
+        self.outro("d.investimentos[0].valor = 1200; d.investimentos.push(Object.assign({}, d.investimentos[0], { id: 'x-lca', nome: 'LCA Azul', valor: 700 }));")
+        self.clicar('.folha-pe [data-a="ia-salvar"]')
+        self.assertEqual((self.aviso(), self.folha(), self.valores()), (FEITO, None, [1200, 700]))
+        # o saldo lido por inteiro não soma: pode gravar de novo
+        self.abrir(investimentos=[CDB])
+        self.conferir(invs=[lido_inv("CDB Azul", valor=1250, existente="i-cdb")])
+        self.outro("d.investimentos[0].valor = 1200;")
+        self.clicar('.folha-pe [data-a="ia-salvar"]')
+        self.assertEqual((self.folha(), self.valores()), (None, [1250]))
+
+    def test_a_conversa_confirmada_nos_dois(self):
+        self.abrir()
+        self._cru("""(T.CH = { msgs: [{ id: 'm1', acoes: { lancamentos: a }, estado: {} }] }, window.__de = T.api.chatAcao, T.api.chatAcao = async () => ({ mensagens: null }), true)""",
+                  [lido("Feira", 40), lido("Pão", 12)])
+        self.addCleanup(self._cru, "(T.api.chatAcao = window.__de, T.CH = null, T.fecharFolha(true), true)")
+        self.outro("d.lancamentos.push({ id: 'x-feira', tipo: 'despesa', descricao: 'Feira', valor: 40, categoria: '', conta: '', cartao: false, data: '2026-11-02', pago: true, obs: '' });")
+        self._cru("(T.confirmarAcaoChat('m1', 'lancamentos'), true)")
+        self.esperar()
+        self.assertEqual((self.aviso(), self.folha()), (MUDARAM, "Conferir lançamentos"), "abre a conferência, com a que falta marcada")
+        self.assertEqual(self._cru("T.IAS.itens.map(i => i.marcado)"), [False, True])
+        self._cru("(T.fecharFolha(true), true)")
+        self.outro("d.lancamentos.push({ id: 'x-pao', tipo: 'despesa', descricao: 'Pão', valor: 12, categoria: '', conta: '', cartao: false, data: '2026-11-02', pago: true, obs: '' });")
+        self._cru("(T.S.d.lancamentos = [], T.confirmarAcaoChat('m1', 'lancamentos'), true)")
+        self.esperar()
+        self.assertEqual((self.aviso(), self.folha(), len(self.dados()["lancamentos"])), (FEITO, None, 2))
+        self.assertEqual(self._cru("T.CH.msgs[0].estado"), {"lancamentos": "feito"})
+
+    def test_o_plano_anual_confirmado_nos_dois(self):
+        fixo = {"id": "r-str", "tipo": "despesa", "descricao": "Streaming", "valor": 40, "categoria": "", "conta": "k-ana", "cartao": False, "obs": "", "dia": 22, "inicio": "2026-01", "fim": None}
+        dica = {"id": "d1", "rid": "r-str", "origem": "fixo", "nome": "Streaming", "descricao": "Streaming", "valor": 40, "conta": "k-ana", "cartao": False, "categoria": "", "dia": 22,
+                "fonte": "https://site.exemplo/", "dominio": "site.exemplo", "moeda": "BRL", "anual": 400, "preco_anual": 400, "estimado": False}
+        anual = """d.recorrencias[0].fim = '2026-10'; d.recorrencias.push({ id: 'x-anual', tipo: 'despesa', descricao: 'Streaming', valor: 400, categoria: '', conta: 'k-ana', cartao: false,
+            obs: '', dia: 22, inicio: '2026-11', fim: null, freq: 'anual' });"""
+        for outro, aviso, ficam in ((anual, "Essa assinatura já mudou para anual em outro aparelho.", ["r-str", "x-anual"]),
+                                    ("d.recorrencias = [];", "Essa dica não está mais disponível.", [])):
+            with self.subTest(aviso):
+                self.abrir(recorrencias=[fixo])
+                self._cru("(T.S.dicas = { dicas: [a], assinaturas: [] }, T.abrirDicaAnual('d1'), true)", dica)
+                self.outro(outro)
+                self.clicar('.folha-pe [data-a="da-ok"]')
+                self.assertEqual((self.aviso(), self.folha(), [r["id"] for r in self.dados()["recorrencias"]]), (aviso, None, ficam))
+        # um anual do mesmo nome que já havia antes não impede
+        self.abrir(recorrencias=[fixo, dict(fixo, id="r-velho", freq="anual", inicio="2024-03", fim="2025-02")])
+        self._cru("(T.S.dicas = { dicas: [a], assinaturas: [] }, T.abrirDicaAnual('d1'), true)", dica)
+        self.clicar('.folha-pe [data-a="da-ok"]')
+        self.assertEqual((self.aviso(), len(self.dados()["recorrencias"])), ("Pronto: agora é anual", 3))
+
+    def test_o_que_o_outro_tirou_de_dentro_nao_volta(self):
+        """A janela grava o cadastro inteiro: a conta e o uso que o outro tirou voltavam com ela."""
+        self.abrir()
+        self._cru("(T.abrirBanco('b-azul'), true)")
+        self.esperar()
+        self.outro("d.bancos[0].contas = d.bancos[0].contas.filter(c => c.id !== 'k-beto');")
+        self.preencher("#b-nome", "Banco Azul Claro")
+        self.clicar('[data-a="b-salvar"]:not([data-mais])')
+        b = self.dados()["bancos"][0]
+        self.assertEqual((b["nome"], [k["id"] for k in b["contas"]]), ("Banco Azul Claro", ["k-ana"]))
+        ben = {"id": "bf", "nome": "Sala VIP", "qtd": 6, "usos": [{"id": "u1", "data": "2026-10-01", "qtd": 1}, {"id": "u2", "data": "2026-10-05", "qtd": 2}]}
+        self.abrir(beneficios=[ben])
+        self.outro("d.beneficios[0].usos = d.beneficios[0].usos.filter(u => u.id !== 'u1');")
+        self.salvar("d.beneficios[0] = Object.assign(JSON.parse('%s'), { nome: 'Sala VIP do aeroporto' });" % json.dumps(ben))
+        b = self.dados()["beneficios"][0]
+        self.assertEqual((b["nome"], [u["id"] for u in b["usos"]]), ("Sala VIP do aeroporto", ["u2"]))
+        # quem mudou a conta que o outro tirou fica com ela
+        self.abrir()
+        self._cru("(T.abrirBanco('b-azul'), T.FB.contas[1].pessoa = 'Beto e Ana', T.pintarFolha(), true)")
+        self.outro("d.bancos[0].contas = d.bancos[0].contas.filter(c => c.id !== 'k-beto');")
+        self.clicar('[data-a="b-salvar"]:not([data-mais])')
+        self.assertEqual([k["pessoa"] for k in self.dados()["bancos"][0]["contas"]], ["Ana", "Beto e Ana"])
 
     def test_comecar_do_zero_apaga_tudo_mesmo(self):
         self.abrir(lancamentos=[desp("l1", "Dentista", 300)])

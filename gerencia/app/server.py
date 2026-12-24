@@ -152,6 +152,7 @@ OP_FAIXA = {"op_cdi": (50.0, 300.0), "op_pre": (1.0, 60.0), "op_ipca": (0.0, 30.
 # Conferir sozinho: de quanto em quanto tempo os preços das assinaturas são conferidos de novo na página oficial
 DICAS_FREQ = {"semana": 7, "quinzena": 15, "mes": 30}
 AVISOS_VISTOS_MAX = 100  # 1.192.0: quantos avisos já abertos ficam guardados (avisos_vistos)
+PEDIDOS_MAX = 20  # 1.192.0: os números das últimas gravações da tela (o pedido do put_state)
 HORA_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 LISTAS = ("bancos", "investimentos", "historico", "lancamentos", "recorrencias", "categorias", "beneficios", "metas", "horas")
 
@@ -292,6 +293,9 @@ def normalizar(d):
     vistos = aj.get("avisos_vistos") if isinstance(aj.get("avisos_vistos"), list) else []  # 1.192.0: o número do Agora
     aj["avisos_vistos"] = list(dict.fromkeys(x for x in vistos if isinstance(x, str) and 0 < len(x) <= 160))[-AVISOS_VISTOS_MAX:]
     horas.limpar_ajustes(aj)
+    pedidos = [x for x in d["pedidos"] if isinstance(x, str) and 0 < len(x) <= 40][-PEDIDOS_MAX:] if isinstance(d.get("pedidos"), list) else []
+    if pedidos:
+        base["pedidos"] = pedidos
     base["horas"] = horas.limpar_lances(base["horas"])
     calc.realinhar_feriados(base, date.today().isoformat()[:7])  # 1.165.0: o fixo que caía num feriado vai para o dia útil
     try:
@@ -5930,7 +5934,7 @@ NOVOS = [{"tipo": "despesa", "nome": "Despesa", "ic": "receipt"}, {"tipo": "rece
          {"tipo": "fixo", "nome": "Fixo", "ic": "repeat"}, {"tipo": "banco", "nome": "Banco", "ic": "landmark"},
          {"tipo": "beneficio", "nome": "Benefício", "ic": "gift"}, {"tipo": "oportunidade", "nome": "Oportunidade", "ic": "target"},
          # 1.181.0 (o dono: "no correria da parte do gerencia ter a opção de adicionar categorias"): a Nova categoria (de gasto)
-         {"tipo": "categoria", "nome": "Categoria", "ic": "layers"}]
+         {"tipo": "categoria", "nome": "Categoria", "ic": "tag"}]
 NOVO_HORAS = {"tipo": "horas", "nome": "Horas trabalhadas", "ic": "clock"}  # 1.150.0: só com o Salário por hora ligado
 
 
@@ -6629,27 +6633,28 @@ class Handler(BaseHTTPRequestHandler):
                 return self.baixar(gerar_zip(ler_certo()), "application/zip", nome_arquivo("zip"))
             if p == "/api/versoes":
                 return self.enviar(200, listar_versoes())
+            # 1.192.0: com os dados que não abriram, nenhum relatório nem PDF da casa vazia (ler_certo)
             if p == "/relatorio.pdf":
-                d = ler()
+                d = ler_certo()
                 return self.baixar(gerar_relatorio_pdf(d, bens_relatorio(d), (q.get("detalhar") or [""])[0] == "1", self.quem_usa()),
                                    "application/pdf", nome_relatorio())
             if p == "/relatorio-oportunidades.pdf":  # 1.143.0
-                mostrar, d = (q.get("mostrar") or ["tudo"])[0], ler()
+                mostrar, d = (q.get("mostrar") or ["tudo"])[0], ler_certo()
                 return self.baixar(gerar_relatorio_ob_pdf(d, mostrar), "application/pdf", nome_relatorio_ob(mostrar))
             if p == "/relatorio-graficos.pdf":  # 1.166.0; 1.189.0: horas=1, o apontamento das horas
-                return self.baixar(gerar_relatorio_graficos_pdf(ler(), uso_ler(), (q.get("horas") or [""])[0] == "1"), "application/pdf",
+                return self.baixar(gerar_relatorio_graficos_pdf(ler_certo(), uso_ler(), (q.get("horas") or [""])[0] == "1"), "application/pdf",
                                    nome_relatorio_graficos())
             if p in ("/relatorio-graficos", "/relatorio-graficos.html"):
-                return self.enviar(200, gerar_relatorio_graficos(ler(), (q.get("tema") or [None])[0], (q.get("parte") or [""])[0] == "1",
+                return self.enviar(200, gerar_relatorio_graficos(ler_certo(), (q.get("tema") or [None])[0], (q.get("parte") or [""])[0] == "1",
                                                                  uso_ler(), (q.get("horas") or [""])[0] == "1", (q.get("larg") or [None])[0]),
                                    "text/html; charset=utf-8")
             if p == "/api/graficos/uso":  # 1.166.0: o uso do limite mês a mês, para o gráfico dos Cartões
                 return self.enviar(200, {"meses": graficos.uso_da_tela(uso_ler())})
             if p in ("/relatorio-oportunidades", "/relatorio-oportunidades.html"):
-                return self.enviar(200, gerar_relatorio_ob(ler(), (q.get("tema") or [None])[0], (q.get("mostrar") or ["tudo"])[0],
+                return self.enviar(200, gerar_relatorio_ob(ler_certo(), (q.get("tema") or [None])[0], (q.get("mostrar") or ["tudo"])[0],
                                                            (q.get("parte") or [""])[0] == "1"), "text/html; charset=utf-8")
             if p in ("/relatorio", "/relatorio.html"):
-                d = ler()
+                d = ler_certo()
                 corpo = gerar_relatorio(d, (q.get("tema") or [None])[0], bens_relatorio(d), (q.get("detalhar") or [""])[0] == "1",
                                         self.quem_usa(), (q.get("parte") or [""])[0] == "1")
                 if q.get("baixar"):
@@ -6841,8 +6846,14 @@ class Handler(BaseHTTPRequestHandler):
                 rev = int(rev)
             except (ValueError, OverflowError):
                 raise ValueError("rev inválida.") from None
+            # 1.192.0: o número desta gravação. A resposta que se perde na rede deixa a mudança guardada sem a tela saber: antes da
+            # seguinte ela pergunta se o número está aqui (o persistir do app.js), e o mesmo pedido de novo não grava outra vez
+            pedido, guardados = corpo.get("pedido"), atual.get("pedidos") or []
+            if isinstance(pedido, str) and pedido in guardados:
+                return self.enviar(200, com_aviso(atual))
             if rev != atual["rev"]:
                 return self.enviar(409, com_aviso(atual))
+            atual["pedidos"] = guardados + [pedido]  # o normalizar tira o que não é um número destes
             antes = publicado_antes(atual)
             for k in CAMPOS_USUARIO:
                 if k in corpo:

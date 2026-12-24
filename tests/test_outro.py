@@ -145,6 +145,13 @@ class TestFerramentas(unittest.TestCase):
         self.erro("de 2 a 120 meses", "novo_fixo", **novo, repete="meses")
         self.erro("de 2 a 120 meses", "novo_fixo", **novo, repete="meses", cada=300)
         self.erro("mensal, anual ou meses", "novo_fixo", **novo, repete="semanal")
+        # o cada sem o repete meses: antes, o fixo ficava de todo mês sem dizer nada
+        for a, fica in (({"cada": 3}, ("meses", 3)), ({"cada": 3, "repete": "mensal"}, ("meses", 3)), ({"cada": 12}, ("anual", None)), ({"cada": 1}, (None, None)),
+                        ({"cada": 1, "repete": "anual"}, ("anual", None)), ({"cada": 12, "repete": "anual"}, ("anual", None))):
+            self.usar("novo_fixo", **novo, **a)
+            r = self.d["recorrencias"][-1]
+            self.assertEqual((r.get("freq"), r.get("cada")), fica, a)
+        self.erro("a cada 2 anos é repete meses com cada 24", "novo_fixo", **novo, repete="anual", cada=2)
 
     def test_os_fixos_nas_leituras(self):
         self.d["recorrencias"] += [copy.deepcopy(TRES), dict(DOIS_ANOS, descricao="Deezer anual")]

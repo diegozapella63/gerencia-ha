@@ -223,6 +223,7 @@ _ABRIR = """async (a) => {
   // 1.192.0: no celular, o Filtros e o Agrupar por começam fechados na primeira vez; nos testes, o aparelho é de quem já abriu os dois
   // (a primeira vez é do test_tela_layout_1192)
   try { for (const k of ['agrupar-fechado', 'filtros-fechado']) localStorage.setItem('gerencia.' + k, JSON.stringify(Object.fromEntries(['relatorio', 'relob', 'relgr', 'invest', 'caixa', 'fluxo', 'graficos', 'categorias'].map(x => [x, false])))); } catch (e) { /* ok */ }
+  T.FALTA.clear(); T.SEM_REDE.fazer.clear();  // 1.192.0: o que não chegou num teste não fica no próximo
   T.S.usoAberto = false;  // 1.171.0: os Últimos pedidos abertos num teste não abrem no próximo
   let rev = 0;
   try { await T.api.save({ rev: -1 }); } catch (e) { rev = e.d.rev; }

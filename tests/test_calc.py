@@ -581,6 +581,21 @@ class TestContas1192(unittest.TestCase):
         d["lancamentos"].append({"tipo": "despesa", "valor": 5, "data": "2026-12-01", "pago": True})  # sem o id
         calc.carimbar_pagos(d, {}, self.HOJE)
 
+    def test_desfazer_a_mudanca_de_uma_compra_paga(self):
+        """O Fecha dia mudou depois de paga: mudar a compra de dia e desfazer traz de volta a fatura em que ela foi paga."""
+        d = self.dados([self.compra("2026-11-12", id="a", pago=True)])
+        calc.faturas_antigas(d)
+        foto = dict(d["lancamentos"][0])
+        d["bancos"][0]["contas"][0]["fechamento"] = 10
+        antes = calc.pagos_de(d)
+        d["lancamentos"][0]["data"] = "2026-11-20"  # a tela grava o dia novo com a fatura de antes
+        calc.carimbar_pagos(d, antes, self.HOJE)
+        self.assertEqual(d["lancamentos"][0]["fatura"], "2027-01-05", "o dia novo, com o fechamento de agora")
+        antes = calc.pagos_de(d)
+        d["lancamentos"][0] = foto
+        calc.carimbar_pagos(d, antes, self.HOJE)
+        self.assertEqual(d["lancamentos"][0]["fatura"], "2026-12-05")
+
     # ---- GE-F07: o que é pago antes de vencer sai do saldo na hora
     def test_pago_antes_de_vencer(self):
         d = self.dados([{"id": "sal", "tipo": "receita", "descricao": "Salário", "valor": 3000, "data": "2026-12-05", "pago": True},

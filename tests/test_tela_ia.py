@@ -1521,11 +1521,12 @@ class TestCardsDaIAEmMais(TelaIA):
                          "custo_tipos": {"chat": {"usd": 0.004, "tokens": 1900}, "ler": {"usd": 0.246, "tokens": 27300}}},
                "days": [{"day": f"2026-11-0{d}", "calls": d % 4} for d in range(1, 8)],
                "recent": [{"at": "2026-11-07T09:00:00-03:00", "kind": "ler", "entity": "ai_task.google_ai_task", "result": "ok", "seconds": 2, "tokens": 800}]}
-        self.js("(T.S.d.ajustes.ia_entidade = 'ai_task.google_ai_task', T.S.uso = a, T.S.usoEm = Date.now(), T.render(), true)", uso)
+        # usoSel: o dia que um teste de antes, na mesma página, tenha escolhido
+        self.js("(T.S.d.ajustes.ia_entidade = 'ai_task.google_ai_task', T.S.uso = a, T.S.usoSel = null, T.S.usoEm = Date.now(), T.render(), true)", uso)
         partes = self.js("""[...document.querySelectorAll('#uso-ia :is(.uso-tiles, .uso-chart, .uso-dias, .uso-cap, .uso-sec, .uso-tipos, .uso-agrupar, .uso-custo, .uso-onde, .uso-ult)')]
           .map(e => e.classList[0] === 'uso-sec' ? e.textContent.trim().slice(0, 12) : e.classList.contains('uso-agrupar') ? 'uso-agrupar' : e.classList[0])""")
         # 1.184.0 (o dono: "tirar fora esse em 7 dias de todos os apps"): sem o Em 7 dias; o Agrupar por antes da lista do custo
-        self.assertEqual(partes, ["uso-tiles", "uso-chart", "uso-dias", "uso-cap", "Custo pelo C", "uso-tiles", "uso-agrupar", "uso-custo",
+        self.assertEqual(partes, ["uso-tiles", "uso-chart", "uso-dias", "Custo pelo C", "uso-tiles", "uso-agrupar", "uso-custo",
                                   "uso-onde", "uso-ult"])
         self.assertEqual(self.js("[...document.querySelectorAll('#uso-ia .uso-tile.din')].map(t => t.innerText.replace(/\\s+/g, ' ').trim())"),
                          ["Hoje US$ 0 menos de 1 centavo", "7 dias US$ 0,09", "Este mês US$ 0,25"])
@@ -1584,7 +1585,7 @@ class TestCardsDaIAEmMais(TelaIA):
         self.js("(T.S.uso = a, T.S.usoEm = Date.now(), T.render(), true)", uso)
         tiles = self.js("[...document.querySelectorAll('#uso-ia .uso-tile')].map(t => [t.querySelector('.uk').textContent, t.querySelector('.v').textContent, t.querySelector('.s').textContent])")
         self.assertEqual(tiles, [["Hoje", "3", "1 com erro"], ["7 dias", "5", "2 recusados pelo limite"], ["Este mês", "9", "1 recusado pelo limite"]])
-        self.assertEqual(_limpo(self.texto("#uso-ia .uso-cap")), "Hoje: 3 pedidos, 1 com erro.")
+        self.assertEqual(self.conta("#uso-ia .uso-cap"), 0, "o de hoje já está no quadrinho Hoje")
         self.assertEqual(self.js("document.querySelector('#uso-ia .uso-chart').getAttribute('aria-label')"), "Pedidos à IA nos últimos 7 dias")
         self.clicar('#uso-ia [data-a="uso-dia"][data-v="2026-11-01"]')
         self.assertEqual(_limpo(self.texto("#uso-ia .uso-cap")), "Dom, 01/11: 2 pedidos, 1 com erro, 1 recusado pelo limite.")

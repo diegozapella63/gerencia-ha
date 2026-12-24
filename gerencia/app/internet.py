@@ -2,7 +2,7 @@
 
 O endereço vem da pessoa (Ler página dos benefícios e das milhas, a página de ofertas do banco), da IA (o site de um benefício,
 de onde veio uma oferta) ou de um redirecionamento: só abre o que é da internet (nada do roteador, do Home Assistant, de
-127.0.0.1 ou de 169.254…), cada redirecionamento é conferido de novo e a conexão vai no IP conferido (um DNS que muda de
+127.0.0.1 ou de 169.254…), cada redirecionamento é conferido de novo e a conexão vai nos IPs conferidos (um DNS que muda de
 resposta não leva o pedido para a casa). Só http e https. Só biblioteca padrão.
 """
 import http.client
@@ -20,19 +20,19 @@ class EnderecoBloqueado(urllib.error.URLError):
     pass
 
 
-def ip_conferido(host, porta):
-    """O IP da internet para abrir este nome: todos os endereços dele têm de ser da internet."""
+def ips_conferidos(host, porta):
+    """Os IPs da internet para abrir este nome, na ordem do DNS: todos os endereços dele têm de ser da internet."""
     try:
         ips = list(dict.fromkeys(i[4][0] for i in socket.getaddrinfo(host, porta, proto=socket.IPPROTO_TCP)))
     except (OSError, UnicodeError, ValueError):
         raise EnderecoBloqueado(f"não achei o endereço de {host}") from None
     if not ips or not all(ipaddress.ip_address(i.split("%")[0]).is_global for i in ips):
         raise EnderecoBloqueado(f"{host} não é um endereço da internet")
-    return ips[0]
+    return ips
 
 
-def _ip_do_pedido(req):
-    """O IP conferido do pedido (None nos testes, com as páginas de mentira, ou passando por um proxy, que abre ele mesmo)."""
+def _ips_do_pedido(req):
+    """Os IPs conferidos do pedido (None nos testes, com as páginas de mentira, ou passando por um proxy, que abre ele mesmo)."""
     sp = urllib.parse.urlsplit(req.full_url)
     try:
         porta = sp.port or (443 if sp.scheme == "https" else 80)
@@ -42,28 +42,38 @@ def _ip_do_pedido(req):
         raise EnderecoBloqueado("só http e https")
     if REDE_LOCAL_TESTE:
         return None
-    ip = ip_conferido(sp.hostname, porta)
+    ips = ips_conferidos(sp.hostname, porta)
     proxiado = getattr(req, "_tunnel_host", None) or req.selector.lower().startswith(("http://", "https://"))
-    return None if proxiado else ip
+    return None if proxiado else ips
 
 
-def _conexao_no_ip(base, ip):
+def _ligar(ips, porta, *r):
+    """Um endereço de cada vez, como o socket.create_connection faz com os de um nome: o primeiro pode ser IPv6, numa casa sem ele."""
+    for ip in ips[:-1]:
+        try:
+            return socket.create_connection((ip, porta), *r)
+        except OSError:
+            continue
+    return socket.create_connection((ips[-1], porta), *r)
+
+
+def _conexao_nos_ips(base, ips):
     class Conexao(base):
         def __init__(self, *a, **k):
             super().__init__(*a, **k)
-            if ip:  # o nome continua no Host e no certificado; só o IP é o conferido
-                self._create_connection = lambda end, *r: socket.create_connection((ip, end[1]), *r)
+            if ips:  # o nome continua no Host e no certificado; só o IP é o conferido
+                self._create_connection = lambda end, *r: _ligar(ips, end[1], *r)
     return Conexao
 
 
 class _Http(urllib.request.HTTPHandler):
     def http_open(self, req):
-        return self.do_open(_conexao_no_ip(http.client.HTTPConnection, _ip_do_pedido(req)), req)
+        return self.do_open(_conexao_nos_ips(http.client.HTTPConnection, _ips_do_pedido(req)), req)
 
 
 class _Https(urllib.request.HTTPSHandler):
     def https_open(self, req):
-        return self.do_open(_conexao_no_ip(http.client.HTTPSConnection, _ip_do_pedido(req)), req, context=self._context)
+        return self.do_open(_conexao_nos_ips(http.client.HTTPSConnection, _ips_do_pedido(req)), req, context=self._context)
 
 
 class _Redireciona(urllib.request.HTTPRedirectHandler):

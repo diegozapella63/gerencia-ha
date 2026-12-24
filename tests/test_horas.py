@@ -492,6 +492,11 @@ class TestFerramentas(unittest.TestCase):
             with self.assertRaisesRegex(F.ErroFerramenta, erro):
                 chamar("nao_trabalhei", a, d)
         self.assertEqual(d["ajustes"]["hora_folgas"], ["2026-12-02", "2026-12-07"], "o erro não grava")
+        for a in ({}, {"datas": []}, {"datas": None}, {"datas": [], "desfazer": True}):
+            with self.assertRaisesRegex(F.ErroFerramenta, "Falta dizer os dias"):
+                chamar("nao_trabalhei", a, d)
+        t = chamar("nao_trabalhei", {"datas": ["2026-12-03"], "desfazer": "false"}, d)[0]
+        self.assertEqual(t, "Não trabalhei: qui, 03/12.", "só o true desfaz")
         with self.assertRaisesRegex(F.ErroFerramenta, "desligado"):
             chamar("nao_trabalhei", {"datas": ["2026-12-02"]}, casa(hora_on=False))
 

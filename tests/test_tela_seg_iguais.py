@@ -2,7 +2,8 @@
 (o PADROES.md, «Escolhas em botões»; o dono, com o print do De onde vem e do Tipo do Editar benefício: "e esses botões
 tortos? o que já combinamos?"). Nas telas e nas janelas, no celular, no celular estreito e no computador. Dados inventados
 (Ana, Beto, Banco Azul). 1.192.0: com o Outro, há grupos de cinco; os que não cabem numa linha ficam em 3 + 2 ou 2 + 2 + 1, como
-o Agrupar por do Caixa desde a 1.187.1: iguais em cada linha, e toda linha cheia até a borda («sem vão no fim da linha»)."""
+o Agrupar por do Caixa desde a 1.187.1, e o Tipo do lançamento, no celular, em 2 + 1: iguais em cada linha, e toda linha cheia
+até a borda («sem vão no fim da linha»)."""
 import unittest
 
 from tests.tela_base import Tela, base, BANCOS
@@ -11,7 +12,7 @@ from tests.test_tela_datas import INV
 MEDIR = """() => [...document.querySelectorAll('.seg:not(.bc-abas)')].filter(s => s.offsetParent).map(s => {
   const bs = [...s.children].filter(b => b.tagName === 'BUTTON' && b.offsetParent);
   const sr = s.getBoundingClientRect(), qs = bs.map(b => b.getBoundingClientRect()), linhas = [];
-  for (const q of qs) { const l = bs.length === 5 && linhas.find(x => Math.abs(x[0].top - q.top) < 3) || (bs.length !== 5 && linhas[0]); l ? l.push(q) : linhas.push([q]); }
+  for (const q of qs) { const varias = bs.length === 3 || bs.length === 5, l = varias ? linhas.find(x => Math.abs(x[0].top - q.top) < 3) : linhas[0]; l ? l.push(q) : linhas.push([q]); }
   const mesma = l => Math.max(...l.map(q => q.width)) - Math.min(...l.map(q => q.width)) <= 1.5, fim = Math.max(...qs.map(q => q.right));
   return { onde: bs.map(b => b.textContent.replace(/\\s+/g, ' ').trim()).join(' | '),
     iguais: linhas.every(l => mesma(l) && (linhas.length < 2 || Math.max(...l.map(q => q.right)) > fim - 1.5)),

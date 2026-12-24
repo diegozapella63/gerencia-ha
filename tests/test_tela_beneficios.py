@@ -91,9 +91,9 @@ class TestLista(TelaBen):
         # 1.157.0: no título do cartão, à direita (numa tela estreita, só o ícone: o nome no aria-label)
         b = "#beneficios > .mais-head > .dobrar-tudo.dt-rot"
         self.pg.wait_for_selector(b + ":not([hidden])")
-        # 1.184.1: o nome vem logo depois de o botão aparecer (na bateria inteira, às vezes ainda None)
+        # 1.184.1: o nome vem logo depois de o botão aparecer; 1.192.0: a espera já confere, sem ler de novo (a tela pode
+        # desenhar outra vez no meio, e o botão novo passa um instante sem o nome)
         self.pg.wait_for_function("(document.querySelector('#beneficios .dt-rot') || {}).ariaLabel === 'Fechar tudo'", timeout=5000)
-        self.assertEqual(self.pg.get_attribute(b, "aria-label"), "Fechar tudo")
         self.assertEqual(self.js("getComputedStyle(document.querySelector('#beneficios .painel-lead')).maxWidth"), "none")
         self.clicar(b)
         self.assertEqual(self.conta("#beneficios > .ben-grupo.shut"), 1)

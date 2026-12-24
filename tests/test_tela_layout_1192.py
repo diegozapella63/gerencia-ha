@@ -268,7 +268,8 @@ class TestSelecionar(_Telas):
         topo = self.caixas(".mwg-topo")
         if not topo:
             self.skipTest("a lista não rolou o bastante para o botão aparecer")
-        self.assertLessEqual(topo[0]["bottom"], self.caixas(".selbar")[0]["top"] + 1, "o botão fica por cima da barra")
+        vao = self.caixas(".selbar")[0]["top"] - topo[0]["bottom"]
+        self.assertTrue(-1 <= vao <= 20, f"o botão fica logo acima da barra, sem subir demais: {vao:.0f} px")
 
 
 class TestRespiro(_Telas):
@@ -517,6 +518,42 @@ class TestNoCelularEstreito(_Telas):
         self.assertEqual((round(a["height"]), round(b["height"]), round(a["top"])), (round(b["height"]), round(a["height"]), round(b["top"])), "os dois do mesmo tamanho, na mesma linha")
         self.assertTrue(self.js("(b => { const s = b.querySelector('small'), n = [...b.querySelector('small').parentElement.childNodes].find(x => x.nodeType === 3), r = document.createRange(); r.selectNode(n); "
                                 "return s.getBoundingClientRect().top >= r.getBoundingClientRect().bottom - 2; })(document.querySelectorAll('#op-dicas .quem-p')[1])"), "o «sem celular» na linha de baixo")
+
+
+class TestUltimaEscolha(_Telas):
+    """O dono, com o print do Tipo do InventarIA: "botões devem ocupar a largura inteira da tela". A última escolha, quando sobra
+    sozinha na linha, ocupa a linha toda (o PADROES.md, «Escolhas em botões»): no celular, nenhuma grade de escolhas acaba com um
+    vão no fim."""
+
+    # as grades cuja última linha não chega à borda: [os três primeiros nomes, o que falta em px]
+    VAO = """() => [...document.querySelectorAll('.chips:not(.rola), .seg:not(.bc-abas)')].filter(g => g.offsetParent).map(g => {
+      const q = g.getBoundingClientRect(), s = getComputedStyle(g), fim = q.right - parseFloat(s.paddingRight) - parseFloat(s.borderRightWidth);
+      const bs = [...g.children].filter(b => b.offsetParent).map(b => b.getBoundingClientRect()), base = Math.max(...bs.map(b => b.top));
+      const falta = fim - Math.max(...bs.filter(b => Math.abs(b.top - base) < 3).map(b => b.right));
+      return [[...g.children].slice(0, 3).map(b => b.textContent.trim()).join(' | '), Math.round(falta)]; }).filter(x => x[1] > 1)"""
+
+    def test_sem_vao_no_fim_da_ultima_linha(self):
+        ruins = []
+        for w in (390, 320):
+            self.largura(w)
+            self.abrir(self.casa())
+            self.js("(T.S.d.ajustes.horas = true, true)")
+            for abrir, onde in (("T.abrirBanco('b-azul')", "Editar banco"), ("T.abrirBanco(null)", "Novo banco"), ("T.abrirBeneficio(null)", "Novo benefício"),
+                                ("(T.abrirBeneficio(null), T.FBEN.tipo = 'milhas', T.pintarFolha())", "Novo benefício, milhas"),
+                                ("T.abrirLancamento(null, { tipo: 'despesa' })", "Nova despesa"), ("T.abrirLancamento(null, { tipo: 'receita' })", "Novo recebimento"),
+                                ("T.abrirInvestimento(null)", "Novo investimento"), ("(T.abrirMeta(null), T.FMETA.tipo = 'gasto', T.pintarFolha())", "Nova oportunidade")):
+                self.js("(T.fecharFolha && T.fecharFolha(true), true)")
+                self.js(f"({abrir}, true)")
+                self.esperar()
+                self.js("(window.semCorte.conferir(document), true)")
+                ruins += [[w, onde, *x] for x in self.pg.evaluate(self.VAO)]
+            self.js("(T.fecharFolha && T.fecharFolha(true), true)")
+            for ui in ({"tab": "caixa"}, {"tab": "investimentos"}, {"tab": "mais", "maisTela": "graficos"}, {"tab": "mais", "maisTela": "relatorio"},
+                       {"tab": "mais", "maisTela": "config", "maisAba": "opcoes"}, {"tab": "mais", "maisTela": "config", "maisAba": "aparencia"}):
+                self.em(**ui)
+                self.js("(window.semCorte.conferir(document), true)")
+                ruins += [[w, str(ui), *x] for x in self.pg.evaluate(self.VAO)]
+        self.assertEqual(ruins, [])
 
 
 class TestIconeDosBotoes(_Telas):

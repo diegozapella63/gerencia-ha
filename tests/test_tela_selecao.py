@@ -49,10 +49,10 @@ class Selecao(Tela):
         self.assertEqual(self.textos(".ss-opt.on"), ["Padrão do Home Assistant"], "a atual marcada")
         cores = self.js("""(() => { const s = document.querySelector('.ss-sheet'), c = getComputedStyle(document.documentElement);
           return [getComputedStyle(s).backgroundColor, getComputedStyle(s.querySelector('.ss-opt.on svg')).color,
-                  c.getPropertyValue('--card').trim(), c.getPropertyValue('--accent').trim()]; })()""")
+                  c.getPropertyValue('--card').trim(), c.getPropertyValue('--accent-text').trim()]; })()""")
         hexa = lambda h: "rgb(%d, %d, %d)" % tuple(int(h.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
         self.assertEqual(cores[0], hexa(cores[2]), "o fundo das janelas do app")
-        self.assertEqual(cores[1], hexa(cores[3]), "a marca na cor do app")
+        self.assertEqual(cores[1], hexa(cores[3]), "a marca na cor da letra do app, que se lê no claro (1.192.0)")
         bx = self.pg.locator(".ss-sheet").bounding_box()
         self.assertLess(abs(bx["y"] + bx["height"] - self.ALTURA), 2, "de baixo para cima")
 
@@ -198,7 +198,7 @@ class Procurar(Tela):
         self.assertTrue(self.pg.locator(".ss-limpa").is_visible(), "o X com algo escrito")
         campo.fill("piscina")
         self.assertEqual(self.visiveis(), [])
-        self.assertEqual(self.texto(".ss-nada"), "Nada encontrado.")
+        self.assertEqual(self.texto(".ss-nada"), "Nada com esse nome. Tente outra palavra.")
         self.pg.locator(".ss-limpa").click()
         self.assertEqual(len(self.visiveis()), 10, "o X limpa e a lista volta inteira (com o Escolha)")
         self.assertFalse(self.pg.locator(".ss-limpa").is_visible())

@@ -233,6 +233,30 @@ class TestLancar(unittest.TestCase):
         with self.assertRaisesRegex(F.ErroFerramenta, "parcela_atual"):
             chamar("lancar", {"tipo": "despesa", "descricao": "X", "valor": 1, "parcelas": 3, "parcela_atual": 5}, d)
 
+    def test_parcelado_pelo_total(self):
+        """1.192.0: com o valor_total, as parcelas somam o total da compra, com a diferença na última, como na tela."""
+        for total, n, cada, ultima in ((100, 3, 33.33, 33.34), (64.35, 3, 21.45, 21.45), (10, 3, 3.33, 3.34), (0.05, 3, 0.01, 0.03), (1234.56, 7, 176.36, 176.40)):
+            d = dados()
+            antes = len(d["lancamentos"])
+            t, _ = chamar("lancar", {"tipo": "despesa", "descricao": "Mercado", "valor": round(total / n, 2) or 0.01, "valor_total": total, "parcelas": n,
+                                     "data": "2026-11-12", "conta": "cc", "cartao": True}, d)
+            novos = d["lancamentos"][antes:]
+            self.assertEqual([x["valor"] for x in novos], [cada] * (n - 1) + [ultima], total)
+            self.assertAlmostEqual(sum(x["valor"] for x in novos), total, places=2)
+            self.assertEqual(", a última de " in t, cada != ultima, t)
+        # da terceira em diante: as que faltam da mesma divisão, e não o total de novo
+        d = dados()
+        antes = len(d["lancamentos"])
+        chamar("lancar", {"tipo": "despesa", "descricao": "Sofá", "valor": 33.33, "valor_total": 100, "parcelas": 3, "parcela_atual": 2,
+                          "data": "2026-11-12", "conta": "cc", "cartao": True}, d)
+        self.assertEqual([(x["parcela"], x["valor"]) for x in d["lancamentos"][antes:]], [("2/3", 33.33), ("3/3", 33.34)])
+        base = {"tipo": "despesa", "descricao": "X", "valor": 1, "conta": "cc", "cartao": True}
+        for extra, frase in (({"valor_total": 100}, "só em parcelas"), ({"valor_total": 0, "parcelas": 3}, "inválido"),
+                             ({"valor_total": 0.02, "parcelas": 3}, "pequeno demais")):
+            with self.assertRaisesRegex(F.ErroFerramenta, frase):
+                chamar("lancar", dict(base, **extra), d)
+        self.assertEqual(len(d["lancamentos"]), antes + 2, "o que deu erro não entra")
+
     def test_aporte_e_aviso_de_repetido(self):
         d = dados()
         chamar("lancar", {"tipo": "despesa", "descricao": "Aplicação", "valor": 500, "categoria": "c-investimentos"}, d)
@@ -1098,6 +1122,18 @@ class TestLote2(unittest.TestCase):
         with self.assertRaisesRegex(F.ErroFerramenta, "não tem cartão"):
             d["bancos"][0]["contas"].append({"id": "c-sem", "pessoa": "Beto"})
             chamar("editar_lancamento", {"id": "l-sal", "conta": "c-sem", "cartao": True}, d)
+
+    def test_1_192_mudar_o_dia_de_uma_compra_paga(self):
+        """A resposta conta a fatura do dia novo (dizia a de antes, e a tela mostrava a outra)."""
+        d = dados()
+        x = {"id": "c-paga", "tipo": "despesa", "descricao": "Livraria", "valor": 50, "categoria": "", "conta": "cc", "cartao": True, "data": "2026-11-08",
+             "pago": True, "fatura": "2026-12-10"}
+        d["lancamentos"].append(x)
+        agora, antes = chamar("editar_lancamento", {"id": "c-paga", "data": "2026-09-10"}, d)[0].split(" Antes: ")
+        self.assertIn("fatura de 10/12/2026", antes)
+        self.assertIn(f"fatura de {calc.fatura_de(calc.mapa_contas(d)['cc'], date(2026, 9, 10)).strftime('%d/%m/%Y')}", agora)
+        x["fatura"] = "2026-12-10"
+        self.assertIn("fatura de 10/12/2026", chamar("editar_lancamento", {"id": "c-paga", "obs": "presente"}, d)[0].split(" Antes: ")[0], "sem mudar o dia, fica a fatura em que foi paga")
 
     def test_1_192_o_estorno_na_fatura_do_email(self):
         d = dados()

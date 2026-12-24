@@ -34,9 +34,13 @@ class TestIAReal(unittest.TestCase):
         S.IA_MOCK, S.TOKEN, S.HA_API = self._salvo
         self.ha.fechar()
 
+    def pedidos(self):
+        """Os pedidos à IA (o app também fala com o Home Assistant por outros motivos, como os sensores)."""
+        return [json.loads(p[3]) for p in self.ha.pedidos if p[1] == "/services/ai_task/generate_data?return_response"]
+
     def pedido(self):
-        """O último pedido à IA (o app também fala com o Home Assistant por outros motivos, como os sensores)."""
-        return json.loads([p for p in self.ha.pedidos if p[1] == "/services/ai_task/generate_data?return_response"][-1][3])
+        """O último pedido à IA."""
+        return self.pedidos()[-1]
 
     def test_texto(self):
         r = S.ia_ler({"modo": "auto", "dica": "caixa", "texto": "farmácia 32,50"})
@@ -116,7 +120,7 @@ class TestIAReal(unittest.TestCase):
         self.responder = lambda p: (400, {"message": "This entity does not support attachments"})
         with self.assertRaisesRegex(ValueError, "^A IA não respondeu. Tente de novo.$"):
             S.ia_ler({"modo": "auto", "anexo": {"b64": B64}})
-        self.assertEqual(len(self.ha.pedidos), 1)
+        self.assertEqual(len(self.pedidos()), 1)
         self.assertIn("does not support attachments", S.resumo_uso()["recent"][0]["error"], "o texto técnico fica no Uso da IA")
 
     def test_sem_cota_no_pdf_nao_pede_de_novo_nem_manda_tentar_um_print(self):
@@ -125,7 +129,7 @@ class TestIAReal(unittest.TestCase):
         with self.assertRaises(ValueError) as cm:
             S.ia_ler({"modo": "auto", "anexo": {"b64": self.pdf("Fatura de exemplo: Farmacia 32,50 em 01/11; Mercado 120,00 em 03/11")}})
         self.assertEqual(str(cm.exception), "A IA chegou ao limite de uso por agora. Tente de novo mais tarde.")
-        self.assertEqual(len(self.ha.pedidos), 1)
+        self.assertEqual(len(self.pedidos()), 1)
 
     def test_home_assistant_parado(self):
         """1.192.0 (FA-X27): parado ou reiniciando, a pessoa sabe que é ele; o motivo técnico fica no Uso da IA."""

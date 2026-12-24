@@ -256,6 +256,8 @@ FERRAMENTAS = [
      "entrada": _obj({"tipo": {"type": "string", "enum": ["despesa", "receita"]},
                       "descricao": {"type": "string", "description": "Curta, como a pessoa escreveria."},
                       "valor": {"type": "number", "exclusiveMinimum": 0, "description": "Em reais; em parcelas, o valor de cada uma."},
+                      "valor_total": {"type": "number", "exclusiveMinimum": 0,
+                                      "description": "Só em parcelas, o total da compra: o app divide, e a diferença dos centavos fica na última."},
                       "moeda": {"type": "string", "enum": ["USD", "EUR", "GBP"],
                                 "description": "Só quando o valor está em dólar, euro ou libra: vira reais pela cotação de hoje do Banco Central."},
                       "data": {"type": "string", "description": "AAAA-MM-DD; sem data, hoje. Em parcelas, a data da parcela atual."},
@@ -1177,6 +1179,17 @@ def _lancar(d, a, hoje):
         raise ErroFerramenta("parcelas: de 2 a 120.")
     if total and not 1 <= atual <= total:
         raise ErroFerramenta("parcela_atual: de 1 até o total de parcelas.")
+    # 1.192.0: com o total da compra (a nota do InventarIA manda), as parcelas somam o total, como na tela: R$ 100,00 em 3 vezes
+    # entrava como 3 de R$ 33,33. Os centavos da diferença ficam na última
+    ultima = valor
+    if a.get("valor_total") is not None:
+        if not total:
+            raise ErroFerramenta("valor_total: só em parcelas. Sem parcelas, use valor.")
+        cents = round(_valor(a.get("valor_total"), "valor_total") * 100)
+        if cents < total:
+            raise ErroFerramenta("valor_total: pequeno demais para tantas parcelas.")
+        valor = base["valor"] = cents // total / 100
+        ultima = round((cents - cents // total * (total - 1)) / 100, 2)
     iguais = [x for x in d.get("lancamentos", []) if not x.get("pulado") and x.get("data") == data.isoformat()
               and abs(calc.num(x.get("valor")) - valor) < 0.005 and _norm(x.get("descricao")) == _norm(desc)]
     novos = []
@@ -1185,6 +1198,7 @@ def _lancar(d, a, hoje):
         for p in range(atual, total + 1):
             dt = calc._data_mes(data.year, data.month + (p - atual), data.day).isoformat()
             novos.append(dict(base, id=integracao.uid(), data=dt, parcela=f"{p}/{total}", grupo=grupo, pago=False))
+        novos[-1]["valor"] = ultima
         novos[0]["pago"] = a["pago"] if isinstance(a.get("pago"), bool) else _pago_pela_data(d, novos[0], hoje)
     else:
         l = dict(base, id=integracao.uid(), data=data.isoformat())
@@ -1194,7 +1208,8 @@ def _lancar(d, a, hoje):
     if len(novos) == 1:
         txt = "Lançado: " + _descrever(d, novos[0], contas) + f". id: {novos[0]['id']}"
     else:
-        txt = (f"Lançadas {len(novos)} parcelas de {_brl(valor)} ({novos[0]['parcela']} a {novos[-1]['parcela']}), de "
+        txt = (f"Lançadas {len(novos)} parcelas de {_brl(valor)}{'' if ultima == valor else f', a última de {_brl(ultima)}'} "
+               f"({novos[0]['parcela']} a {novos[-1]['parcela']}), de "
                f"{_dm(novos[0]['data'])} a {_dm(novos[-1]['data'])}. A primeira: " + _descrever(d, novos[0], contas)
                + ". ids: " + ", ".join(x["id"] for x in novos))
     if iguais:
@@ -1282,6 +1297,8 @@ def _editar(d, a, hoje):
     if l.get("pulado"):
         raise ErroFerramenta("Esse lançamento foi apagado deste mês.")
     x = _real(d, l)
+    if any(k in novo and (novo[k] or "") != (x.get(k) or "") for k in ("data", "conta", "cartao")):
+        x.pop("fatura", None)  # 1.192.0: a compra paga que mudou de dia ou de cartão vai para a fatura de agora
     x.update(novo)
     if x.get("aporte"):
         x["cartao"] = False
@@ -1603,11 +1620,15 @@ def _novo_fixo(d, a, hoje):
     cartao = tipo == "despesa" and a.get("cartao") is True
     if cartao and not (calc.mapa_contas(d).get(conta) or {}).get("cartao"):
         raise ErroFerramenta("Essa conta não tem cartão de crédito." if conta else "Diga a conta do cartão de crédito.")
-    repete = a.get("repete") or "mensal"
+    repete, cada = a.get("repete") or "mensal", a.get("cada")
     if repete not in ("mensal", "anual", "meses"):
         raise ErroFerramenta("repete: mensal, anual ou meses (de tantos em tantos meses, com o cada).")
+    if repete == "mensal" and cada not in (None, "", 1):  # 1.192.0: o cada sem o meses: o fixo ficava de todo mês, calado
+        repete = "meses"
+    if repete == "anual" and cada not in (None, "", 1, 12):
+        raise ErroFerramenta("repete anual é todo ano, sem o cada: a cada 2 anos é repete meses com cada 24.")
     try:
-        freq = calc.repeticao(repete, a.get("cada"))
+        freq = calc.repeticao(repete, cada)
     except ValueError:
         raise ErroFerramenta("cada: de 2 a 120 meses (24 = a cada 2 anos).") from None
     r = {"id": "r-" + integracao.uid(), "tipo": tipo, "descricao": desc, "valor": valor, "categoria": cat, "conta": conta, "cartao": cartao,
@@ -1827,9 +1848,12 @@ def _nao_trabalhei(d, a, hoje):
     """1.192.0: o Não trabalhei e o Desfazer dele. As folgas ficam nos ajustes das horas (horas.limpar_folgas)."""
     _sem_horas(d)
     v = a.get("datas") if isinstance(a.get("datas"), list) else [a.get("datas")]
+    v = [x for x in v if x not in (None, "")]
+    if not v:
+        raise ErroFerramenta("Falta dizer os dias (datas).")
     dias = sorted({_data(x, hoje, "data", padrao=False) for x in v})
     livres = horas.folgas(d)
-    if a.get("desfazer"):
+    if a.get("desfazer") is True:
         mud = [x.isoformat() for x in dias if x.isoformat() in livres]
         if not mud:
             raise ErroFerramenta("Nenhum desses dias está como Não trabalhei. Veja os dias em gerencia_horas.")

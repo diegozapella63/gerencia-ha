@@ -1540,7 +1540,7 @@ class TestIntegracoes(TelaMais):
         tiles = self.js("[...document.querySelectorAll('#uso-ia .uso-tile')].map(t => [t.querySelector('.uk').textContent, t.querySelector('.v').textContent])")
         self.assertEqual(tiles, [["Hoje", "5"], ["7 dias", "16"], ["Este mês", "38"]])
         self.assertEqual(self.conta("#uso-ia .uso-bar"), 7, "uma barra por dia")
-        self.assertEqual(self.js("document.querySelector('#uso-ia .uso-cap').textContent"), "Hoje: 5 pedidos, 1 recusado pelo limite.")
+        self.assertEqual(self.conta("#uso-ia .uso-cap"), 0, "o de hoje já está no quadrinho Hoje")
         self.clicar("#uso-ia .uso-bar", 3)
         self.assertEqual(self.js("document.querySelector('#uso-ia .uso-cap').textContent"), "Sex, 30/10: 2 pedidos, 1 com erro.", "tocar num dia mostra o dele")
         # a chamada com erro diz o motivo, embaixo dela
@@ -2189,10 +2189,15 @@ class TestOpcoesDicas(TelaMais):
         self.abrir_opcoes({"dicas_aviso": True}, pessoas=[])
         self.pg.wait_for_function("() => !document.querySelector('#op-dicas .nota').textContent.includes('Procurando')")
         self.assertEqual(self.texto("#op-dicas .nota"), "Nenhuma pessoa da casa no Home Assistant.")
-        self.trocar_api("avisoPessoas", "async () => { throw new Error('rede') }")
+        self.trocar_api("avisoPessoas", "async () => ({ pessoas: null })")
         self.js("(T.S.avisoPessoas = undefined, T.S.avisoPedido = null, T.render(), true)")
         self.pg.wait_for_function("() => !document.querySelector('#op-dicas .nota').textContent.includes('Procurando')")
         self.assertEqual(self.texto("#op-dicas .nota"), "Não consegui ver as pessoas da casa.")
+        # 1.192.0: o pedido que nem chegou diz o que houve, com o Tentar de novo
+        self.trocar_api("avisoPessoas", "async () => { throw new Error('O GerencIA parou.') }")
+        self.js("(T.S.avisoPessoas = undefined, T.S.avisoPedido = null, T.render(), true)")
+        self.pg.wait_for_selector('#op-dicas [data-a="falta-de-novo"]')
+        self.assertEqual(self.texto("#op-dicas .status"), "O GerencIA parou.")
 
 
 class TestAtalhosParaMais(TelaMais):
@@ -2499,7 +2504,7 @@ class TestMaisSobre(TelaMais):
             ("InventarIA", "inventario-ha", "Inventário da casa: cômodos, itens e valores."),
             ("EconomIA", "economia-ha", "Lista de compras com o melhor preço perto de casa."),
             ("MemorIA", "memoria-ha", "Cadernos de anotação que abrem na hora certa."),
-            ("OdisseIA", "odisseia", "Filmes, séries e jogos: o que ver, jogar e onde."),
+            ("OdisseIA", "odisseia", "Filmes, séries, jogos e livros da casa."),
             ("CorrerIA", "correria-ha", "Pergunte e peça a qualquer app, na Conversa ou no WhatsApp.")]
 
     def versao(self):

@@ -185,6 +185,11 @@ const P = {
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4"/>',
   'mic': '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>',
   'smartphone': '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+  // 1.192.0: os desenhos combinados dos 8 apps (a tabela dos ícones do PADROES.md)
+  'clipboard-list': '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+  'gauge': '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+  'activity': '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
+  'tag': '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
   'contrast': '<circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/>',
   'palette': '<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>',
   'blocks': '<path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2"/><rect x="14" y="2" width="8" height="8" rx="1"/>',
@@ -219,8 +224,8 @@ const P = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   bank: '<path d="M3 9.5 12 4l9 5.5"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
-  download: '<path d="M12 4v11m-5-5 5 5 5-5"/><path d="M5 20h14"/>',
-  upload: '<path d="M12 16V5m-5 5 5-5 5 5"/><path d="M5 20h14"/>',
+  download: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+  upload: '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
   file: '<path d="M14 3H6v18h12V7l-4-4Z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
   clip: '<path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 1 1 5.7 5.7l-8.6 8.6a2 2 0 0 1-2.8-2.8l8-8"/>',
   archive: '<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10h14V9M10 13h4"/>',
@@ -440,6 +445,7 @@ function normalizar(d) {
     indices: Object.assign({}, INDICES_PADRAO, d.indices || {}),
     ajustes,
     historico: Array.isArray(d.historico) ? d.historico : [],
+    pedidos: lista(d.pedidos),  // 1.192.0: os números das últimas gravações (o pedido do persistir)
     dados: d.dados || {},  // 1.192.0: o arquivo dos dados que não abriu ({voltou} ou {nao_abriu}, do servidor)
   };
 }
@@ -620,13 +626,16 @@ function gerarExemplo() {
 /* ------------------------------------------------------------------ API */
 /* 1.192.0 (a revisão final, FA-C01): todo pedido ao servidor sai daqui. Sem rede, o fetch dá um erro do navegador, em inglês
    («Failed to fetch»), e com o app parado ou reiniciando o Home Assistant responde 502: a pessoa lê o que houve e o que fazer.
-   semRede: a tela que não carregou diz só o começo (curto), com o Tentar de novo, e carrega sozinha na volta (o quandoVoltar) */
-const FORA_DO_AR = { rede: ['Sem conexão com o Home Assistant.', 'Tente de novo.'], app: ['O GerencIA não respondeu.', 'Espere um pouco e tente de novo.'] };
+   semRede: a tela que não carregou diz só o começo (curto), com o Tentar de novo, e carrega sozinha na volta (o quandoVoltar).
+   O GerencIA responde em JSON (só o relatório vem numa página, com 200): um erro numa página, ou uma página no lugar dos dados
+   («Unexpected token '<'»), é do Home Assistant ou do endereço de fora da casa */
+const FORA_DO_AR = { rede: ['Sem conexão com o Home Assistant.', 'Tente de novo.'], app: ['O GerencIA não respondeu.', 'Espere um pouco e tente de novo.'],
+  sessao: ['A sessão do Home Assistant expirou.', 'Recarregue a página.'] };
 const foraDoAr = k => Object.assign(new Error(FORA_DO_AR[k].join(' ')), { semRede: true, curto: FORA_DO_AR[k][0] });
 async function pedir(url, op) {
   let r;
   try { r = await fetch(url, op); } catch (e) { throw e && e.name === 'AbortError' ? e : foraDoAr('rede'); }
-  if ([502, 503, 504].includes(r.status) && !/json/.test(r.headers.get('Content-Type') || '')) throw foraDoAr('app');
+  if (!r.ok && !/json/.test(r.headers.get('Content-Type') || '')) throw foraDoAr(r.status === 401 || r.status === 403 ? 'sessao' : 'app');
   return r;
 }
 // o que não deu certo (antes) e o porquê; sem conexão ou com os dados que não abriram, a frase do porquê já diz tudo
@@ -651,8 +660,26 @@ document.addEventListener('visibilitychange', conferirVolta);
 // 1.192.0: a busca que não acha nada diz o mesmo em toda tela (a frase dos 8 apps), com o Limpar embaixo (o que o X do campo faz)
 const nadaAchado = (acao, onde = '') => `Nada com esse nome${onde}. Tente outra palavra.<br><br><button type="button" class="btn out" ${acao}>${ic('x')}Limpar</button>`;
 const falhaHtml = (texto, acao) => `<div class="vazio">${esc(texto)}<br><br><button type="button" class="btn out" ${acao}>${ic('refresh')}Tentar de novo</button></div>`;
+/* 1.192.0 (a conferência: «cada tela diz o que houve»): o que um cartão ou uma janela pede sozinho e não chegou fica em FALTA, com a frase.
+   Antes, um dizia «Nenhuma senha cadastrada.», outro ficava em Carregando… para sempre. O lugar dele mostra a frase com o Tentar de novo, não
+   pede de novo a cada desenho e, sem conexão, se completa sozinho na volta. */
+const FALTA = new Map();  // o nome do pedido -> { texto, pedir }
+function faltou(nome, e, pedir) {
+  FALTA.set(nome, { texto: e.semRede ? e.curto : e.message, pedir });
+  if (e.semRede) quandoVoltar(nome, () => pedirDeNovo(nome));
+}
+function pedirDeNovo(nome) {
+  const x = FALTA.get(nome);
+  FALTA.delete(nome);
+  SEM_REDE.fazer.delete(nome);
+  if (x) x.pedir();
+}
+const deNovo = nome => `data-a="falta-de-novo" data-v="${nome}"`;
+const faltaCartao = nome => FALTA.has(nome) ? `<div class="status manual">${esc(FALTA.get(nome).texto)}</div>
+    <button class="btn out" ${deNovo(nome)}>${ic('refresh')}Tentar de novo</button>` : '';
+const faltaJanela = nome => FALTA.has(nome) ? falhaHtml(FALTA.get(nome).texto, deNovo(nome)) : '';
 async function jsonOk(r) {
-  if (r.ok) return r.json();
+  if (r.ok) return r.json().catch(e => { throw e && e.name === 'AbortError' ? e : foraDoAr('app'); });
   let msg = `Erro ${r.status}`, codigo = '';
   try { const j = await r.json(); msg = j.erro || msg; codigo = j.codigo || ''; } catch (e) { /* sem corpo */ }
   throw Object.assign(new Error(msg), { codigo });
@@ -1025,8 +1052,10 @@ function juntarDado(antes, meu, dele, refeito, topo) {
   const q = [antes, meu, dele, refeito];
   if (q.every(comIds)) {
     const [A, M, D, R] = q.map(porId);
-    const out = refeito.map(x => A.has(x.id) && M.has(x.id) && D.has(x.id) ? juntarDado(A.get(x.id), M.get(x.id), D.get(x.id), x) : x);
-    // o que o outro criou dentro do que a janela gravou inteiro (mais uma conta no mesmo banco) continua
+    // o que o outro tirou de dentro do que a janela gravou inteiro (uma conta do banco), sem mudança daqui, continua fora
+    const saiu = x => !topo && !D.has(x.id) && A.has(x.id) && M.has(x.id) && mesmoDado(A.get(x.id), M.get(x.id));
+    const out = refeito.filter(x => !saiu(x)).map(x => A.has(x.id) && M.has(x.id) && D.has(x.id) ? juntarDado(A.get(x.id), M.get(x.id), D.get(x.id), x) : x);
+    // e o que ele criou lá dentro (mais uma conta no mesmo banco) continua
     if (!topo) out.push(...dele.filter(x => !A.has(x.id) && !R.has(x.id)));
     // o outro apagou justamente o que a pessoa acabou de mudar: volta, com a mudança
     const mudei = meu.filter(x => A.has(x.id) && !mesmoDado(A.get(x.id), x));
@@ -1057,31 +1086,81 @@ function juntarMudanca(antes, meu, dele, refeito) {
   return refeito;
 }
 
+/* 1.192.0: a gravação que ficou sem resposta (a rede do celular caiu depois de o servidor gravar). A pessoa lê «Tente de novo» e
+   toca de novo: sem isto, a despesa entrava duas vezes e a transferência saía em dobro. Cada gravação leva um número (pedido), e o
+   servidor guarda os dos últimos; antes da seguinte, a tela pergunta se o que ficou sem resposta está lá. Está e é a mesma mudança:
+   é ela, e nada é gravado de novo. Está e é outra: a tela mostra a de antes, e a pessoa confere. */
+let PERDIDO = null;  // {id, antes, depois, folha}
+const MUDOU_LA = 'Os dados mudaram em outro aparelho. Confira e tente de novo.', ANTES_SALVA = 'A mudança de antes foi salva. Confira e tente de novo.';
+// dentro de um mut: a mudança não cabe nos dados de agora (o outro aparelho já fez, ou tirou o que ela mudava). A frase vai no aviso;
+// com fecha, a janela fecha; sem, ela continua, desenhada com os dados de agora
+const INV_SUMIU = 'Esse investimento foi apagado em outro aparelho.';
+const recusar = (frase = MUDOU_LA, fecha = false) => { throw Object.assign(new Error(frase), { recusa: true, fecha }); };
+function mesmaMudanca(antes, a, b) {  // os ids novos e a hora do relógio mudam a cada vez: não contam
+  const texto = d => JSON.stringify(CAMPOS_DADOS.map(k => d[k] ?? null)), velho = texto(antes);
+  const sem = d => {
+    let t = texto(d).replace(/"\d{4}-\d\d-\d\dT\d\d:\d\d[^"]*"/g, '"agora"');
+    const novos = [...new Set([...t.matchAll(/"(?:id|grupo)":"([^"]+)"/g)].map(m => m[1]))].filter(x => !velho.includes(`"${x}"`));
+    novos.forEach((x, n) => { t = t.split(x).join('novo ' + n); });
+    return t;
+  };
+  return sem(a) === sem(b);
+}
 /* Grava a mudança (mut) e mostra ok. Com desfazer, o aviso ganha o Desfazer (para os Apagar): true volta as listas como
    estavam; uma função é a mudança contrária (1.192.0). calado: o que o app grava sozinho não avisa nada, nem o erro, e só mexe no
    número do Agora. O mut pode rodar mais de uma vez (outro aparelho gravou antes): o que ele soma sai dos dados que recebe, e não
-   de uma conta feita fora dele. */
+   de uma conta feita fora dele, e o recusar() dele para tudo. */
 function persistir(mut, ok, desfazer, calado = false) {
-  fila = fila.then(async () => {
+  fila = fila.catch(() => {}).then(async () => {
     const mudar = d => { const n = clone(d); mut(n); if (!n._zerar) aplicarHoras(n); return n; };  // 1.150.0: as horas no salário (o servidor faz o mesmo ao gravar)
+    const parar = (frase, dele, fecha = false) => {
+      if (dele) { S.d = dele; render(); if (FOLHA && !fecha && !calado) pintarFolha(); }
+      if (!calado) toast(frase);
+      return fecha;
+    };
     const vista = S.d;
-    let base = vista, novo = mudar(base), salvo;
+    let base = vista, novo, salvo, perdido = calado ? null : PERDIDO;
+    // a gravação sem resposta está nos dados do servidor? 'feita': é esta mesma mudança; 'outra': a pessoa confere antes
+    const achar = dele => {
+      const p = perdido;
+      if (!p || !dele.pedidos.includes(p.id)) return '';
+      const vi = vista.pedidos.includes(p.id);  // a tela já mostrava a de antes: noutra janela, é uma mudança nova
+      PERDIDO = perdido = null;
+      if (vi && p.folha !== FOLHA) return '';
+      try { if (mesmaMudanca(p.antes, mudar(p.antes), p.depois)) { base = p.antes; salvo = dele; return 'feita'; } } catch (e) { /* não cabe nos dados de antes: é outra */ }
+      return vi ? '' : 'outra';
+    };
+    if (perdido) {
+      let dele;
+      try { dele = normalizar(await api.state()); } catch (e) { return parar(naoDeu('Não consegui salvar.', e)); }
+      if (achar(dele) === 'outra') return parar(ANTES_SALVA, dele);
+    }
+    if (!salvo) try { novo = mudar(base); } catch (e) { if (!e.recusa) throw e; return parar(e.message, null, e.fecha); }
     for (let vez = 1; !salvo; vez++) {
-      const corpo = { rev: base.rev };
+      const id = uid(), corpo = { rev: base.rev, pedido: id };
       for (const k of CAMPOS_DADOS) corpo[k] = novo[k];
       if (novo._hist) { corpo.substituir_historico = true; corpo.historico = novo._hist; }
       if (novo._zerar) corpo.zerar = true;  // Começar do zero: uma cópia em Versões anteriores antes, sem esperar os 10 minutos
       try { salvo = await api.save(corpo); }
       catch (e) {
-        if (!e.conflito) { if (!calado) toast(naoDeu('Não consegui salvar.', e)); return false; }
+        if (!e.conflito) {
+          if (!calado) PERDIDO = { id, antes: clone(base), depois: clone(novo), folha: FOLHA };
+          return parar(naoDeu('Não consegui salvar.', e));
+        }
+        const dele = normalizar(e.d), qual = achar(dele);
+        if (qual === 'feita') break;
+        if (qual === 'outra') return parar(ANTES_SALVA, dele);
         const antes = base, meu = novo;
-        base = S.d = normalizar(e.d);
-        try { novo = vez < 4 && juntarMudanca(antes, meu, base, mudar(base)); } catch (e2) { novo = null; }
-        if (!novo) { render(); if (!calado) toast('Os dados mudaram em outro aparelho. Confira e tente de novo.'); return false; }
+        base = S.d = dele;
+        try { novo = vez < 4 && juntarMudanca(antes, meu, base, mudar(base)); }
+        catch (e2) { if (e2.recusa) return parar(e2.message, base, e2.fecha); novo = null; }
+        if (!novo) return parar(MUDOU_LA, base);
         if (!novo._zerar) aplicarHoras(novo);
       }
     }
-    const foto = desfazer === true ? fotografia(base) : null;
+    if (!calado) PERDIDO = null;
+    // a resposta perdida: só há Desfazer se ninguém gravou depois dela
+    const foto = desfazer === true && (novo || salvo.rev === base.rev + 1) ? fotografia(base) : null;
     S.d = normalizar(salvo);
     if (calado && base === vista) { pintarNav(); pintarLado(); return true; }
     if (JAN.aberta) JAN.salvou = true;  // 1.121.0: a janela do CorrerIA avisa salvo ao fechar
@@ -1089,7 +1168,7 @@ function persistir(mut, ok, desfazer, calado = false) {
     if (ok && foto) {
       const depois = fotografia(S.d);
       toast(ok, { rotulo: 'Desfazer', fazer: () => persistir(d => desfazerPara(d, foto, depois), 'Desfeito') });
-    } else if (ok) toast(ok, typeof desfazer === 'function' ? { rotulo: 'Desfazer', fazer: () => persistir(desfazer, 'Desfeito') } : null);
+    } else if (ok) toast(typeof ok === 'function' ? ok() : ok, typeof desfazer === 'function' ? { rotulo: 'Desfazer', fazer: () => persistir(desfazer, 'Desfeito') } : null);
     agendarDicas();
     return true;
   });
@@ -1160,10 +1239,13 @@ function dadosDaParte(t) {
 }
 // 1.192.0 (o dono: "tirar o de quem é do filtro de relatóprios"): o Relatório é da casa toda, na tela e no PDF; o De quem fica nos
 // Gráficos e nas listas. Sem nenhum bem, não sobra o que escolher: só o Baixar PDF
+// 1.192.0: com os dados que não abriram, o PDF sairia da casa vazia: desligado, com o porquê no lugar do relatório
+const botaoPdf = (href, nome) => S.d.dados.nao_abriu ? `<button class="btn pri" disabled>${ic('download', 'ic-s')}Baixar PDF</button>`
+  : `<a class="btn pri" data-a="rel-pdf" href="${href}" download="${esc(nome)}">${ic('download', 'ic-s')}Baixar PDF</a>`;
 const temBensRel = () => bensOn() || S.d.investimentos.some(i => i.tipo === 'bens' && i.titular !== 'terceiros');
 function telaRelatorio() {
   const e = REL.escolhas || { tem_bens: temBensRel(), rotulo_det: 'Detalhar bens', pdf: 'patrimonio.pdf' }, q = relQuery(false);
-  const pdf = `<a class="btn pri" data-a="rel-pdf" href="relatorio.pdf${q ? `?${esc(q)}` : ''}" download="${esc(e.pdf)}">${ic('download', 'ic-s')}Baixar PDF</a>`;
+  const pdf = botaoPdf(`relatorio.pdf${q ? `?${esc(q)}` : ''}`, e.pdf);
   if (!e.tem_bens) return `<div class="rel-tools rel-so-pdf">${pdf}</div><div id="rel-corpo" class="rel-corpo"></div>`;
   // 1.127.0 (o dono: "o relatório do gerencia está com 3 linhas, criar a parte de filtros igual o padrão das outras telas e
   // principalmente do inventaria"; "o baixar pdf deve ficar do lado igual nos outros apps"): o Detalhar no Filtros, num cartão
@@ -1190,7 +1272,7 @@ function telaRelatorioOB() {
   const val = (MOSTRAR_OB.find(([k]) => k === REL_OB.mostrar) || MOSTRAR_OB[0])[1];
   return `<div class="rel-tools">
     <div class="card alto-lista">${filtrosHtml('relob', val, corpo)}</div>
-    <a class="btn pri" data-a="rel-pdf" href="relatorio-oportunidades.pdf?${esc(relObQuery(false))}" download="${esc(e.pdf)}">${ic('download', 'ic-s')}Baixar PDF</a>
+    ${botaoPdf(`relatorio-oportunidades.pdf?${esc(relObQuery(false))}`, e.pdf)}
   </div><div id="rel-corpo" class="rel-corpo"></div>`;
 }
 // 1.166.0: Mais › Relatório › Gráficos, os mesmos dos Gráficos (o servidor desenha pelo graficos.py): o Baixar PDF e a parte
@@ -1213,7 +1295,7 @@ const relGrQuery = parte => {
    fim da parte e do PDF */
 function telaRelatorioGraf() {
   const e = REL_GR.escolhas || { pdf: 'graficos.pdf' }, h = horasCfg().ligado;
-  const pdf = `<a class="btn pri" data-a="rel-pdf" href="relatorio-graficos.pdf${h && REL_GR.horas ? '?horas=1' : ''}" download="${esc(e.pdf)}">${ic('download', 'ic-s')}Baixar PDF</a>`;
+  const pdf = botaoPdf(`relatorio-graficos.pdf${h && REL_GR.horas ? '?horas=1' : ''}`, e.pdf);
   if (!h) return `<div class="rel-tools rel-so-pdf">${pdf}</div><div id="rel-corpo" class="rel-corpo"></div>`;
   const corpo = `<div class="linha-sw rel-det rel-horas"><div>${tituloLinha('clock', 'Apontamento de horas')}<span>As horas lançadas, dia a dia, no relatório e no PDF.</span></div><button class="sw${REL_GR.horas ? ' on' : ''}" data-a="relgr-horas" role="switch" aria-checked="${REL_GR.horas}" aria-label="Apontamento de horas"></button></div>`;
   return `<div class="rel-tools">
@@ -1250,15 +1332,16 @@ function pintarParteRel(R, aba, url, query, mudou) {
   if (R.chave !== chave) {
     R.chave = chave; R.falhou = '';
     if (!R.html) R.html = REL_AVISO('Abrindo o relatório…');
-    pedir(url + '?' + chave).then(r => (r.ok ? r.text() : Promise.reject(new Error(r.status)))).then(t => {
+    pedir(url + '?' + chave).then(r => (r.ok ? r.text() : jsonOk(r))).then(t => {
       if (R.chave !== chave) return;
-      const antes = R.escolhas;
+      const antes = R.escolhas, escolhas = dadosDaParte(t);
+      if (!escolhas) throw foraDoAr('app');  // 1.192.0: outra página no lugar dele (a de entrar, a de um endereço que mudou)
       R.html = t;
-      R.escolhas = dadosDaParte(t);
-      if (R.escolhas && mudou(antes, R.escolhas)) render(); else pintarParteRel(R, aba, url, query, mudou);
+      R.escolhas = escolhas;
+      if (mudou(antes, escolhas)) render(); else pintarParteRel(R, aba, url, query, mudou);
     }).catch(e => {
       if (R.chave !== chave) return;
-      R.html = ''; R.falhou = e.semRede ? e.curto : 'Não consegui abrir o relatório.';
+      R.html = ''; R.falhou = e.semRede ? e.curto : e.codigo === 'nao_abriu' ? NAO_ABRIU : 'Não consegui abrir o relatório.';
       if (e.semRede) quandoVoltar('relatorio', relDeNovo);
       pintarParteRel(R, aba, url, query, mudou);
     });
@@ -1335,7 +1418,7 @@ const iconeApp = () => `<svg class="app-ic" viewBox="0 0 32 32" aria-hidden="tru
 // status: [classe, texto] da linha embaixo do título (sem ele, a dos índices; false, sem a linha);
 // volta: numa tela de Mais, o caminho de volta para o menu no alto ("‹ Mais"), como no InventarIA
 // 1.71.0 (padrão da família): o título de cada tela com o ícone (o da aba de baixo ou o da linha do Mais), como as seções
-const ICONE_TELA = { Agora: 'clock', Caixa: 'fluxo', Investimentos: 'trend', Mais: 'dots', Bancos: 'bank', Fixos: 'repeat', Categorias: 'layers', 'Índices e oportunidades': 'trend', 'Benefícios': 'gift', 'Configurações': 'sliders', Sobre: 'info', 'Relatório': 'file', 'Gráficos': 'chart-column' };
+const ICONE_TELA = { Agora: 'clock', Caixa: 'fluxo', Investimentos: 'trend', Mais: 'dots', Bancos: 'bank', Fixos: 'repeat', Categorias: 'tag', 'Índices e oportunidades': 'trend', 'Benefícios': 'gift', 'Configurações': 'sliders', Sobre: 'info', 'Relatório': 'clipboard-list', 'Gráficos': 'chart-column' };
 function cabecalho(titulo, acoes = '', status = null, volta = false) {
   const [cls, txt] = status || syncInfo();
   return `<header class="cab"><div class="cab-topo"><p class="eyebrow"><button type="button" class="brand marca" data-a="tab" data-v="inicio" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${iconeApp()}Gerenc<span>IA</span></button>${S.usuario ? `<span class="eb-sep"> · </span>Olá, ${esc(S.usuario.split(' ')[0])}` : ''}</p>${botaoChat()}${botaoFalar()}</div>
@@ -1578,7 +1661,8 @@ function avisoIndices(I, h) {
 function pedirPrevisao() {
   if (S.previsaoRev === S.d.rev) return;
   S.previsaoRev = S.d.rev;
-  api.previsao().then(p => { S.previsao = p && p.mes === compHoje() ? p : null; if (S.ui.tab === 'inicio' && !FOLHA) render(); }).catch(() => { S.previsao = null; });
+  api.previsao().then(p => { S.previsao = p && p.mes === compHoje() ? p : null; if (S.ui.tab === 'inicio' && !FOLHA) render(); })
+    .catch(e => { S.previsao = null; if (e.semRede) quandoVoltar('previsao', () => { S.previsaoRev = null; pedirPrevisao(); }); });
 }
 function linhaPrevisao() {
   const p = S.previsao;
@@ -1912,7 +1996,7 @@ function grafEvolucao(lista) {
   // filtros, com a borda e card do filtro"): o Horizonte no alto, no cartão do Filtros (fecha pelo título, como ele)
   const outroAnos = !HZ_FIXOS.includes(u.gAnos);
   const hz = `<div class="chips c5">${HZ_FIXOS.map(a =>
-    `<button class="chip${u.gAnos === a ? ' on' : ''}" data-a="g" data-k="gAnos" data-v="${a}">${ic('calendar', 'ic-s')}${a === 1 ? '1 ano' : a + ' anos'}</button>`).join('')}<button class="chip${outroAnos ? ' on' : ''}" data-a="g-anos-outro" aria-label="Outro horizonte">${ic('sliders', 'ic-s')}${outroAnos ? u.gAnos + ' anos' : 'Outro'}</button></div>`;
+    `<button class="chip${u.gAnos === a ? ' on' : ''}" data-a="g" data-k="gAnos" data-v="${a}">${ic('calendar', 'ic-s')}${a === 1 ? '1 ano' : a + ' anos'}</button>`).join('')}<button class="chip${outroAnos ? ' on' : ''}" data-a="g-anos-outro" aria-label="Outro horizonte">${ic('edit', 'ic-s')}${outroAnos ? u.gAnos + ' anos' : 'Outro'}</button></div>`;
   let html = `<div class="card alto-lista hz-card">${filtrosHtml('horizonte', anosTxt, hz, 'Horizonte', 'calendar')}</div>
   <div class="graf-card">
     <div class="stat-duo"><div><span>${soBens ? 'Bens hoje' : 'Hoje'}</span><b>${brl(soBens ? b0 : pj.pts[0].valor, 0)}</b>${CACHE.bens && !soBens ? `<small class="neutro">mais ${brl(b0, 0)} em bens</small>` : ''}</div>
@@ -2400,7 +2484,8 @@ function carimbarPagos(d, antes) {
     if (!l.pago || l.pulado) { delete l.fatura; delete l.pago_em; continue; }
     const era = antes.get(l.id);
     if (era && era[0] === chavePago(l)) { if (era[1] && !l.fatura) l.fatura = era[1]; continue; }
-    if (era || !l.fatura) { const f = faturaEm(l, d, p); if (f) l.fatura = f; else delete l.fatura; }
+    // a fatura que veio diferente da gravada é a do Desfazer: fica
+    if (!l.fatura || (era && l.fatura === era[1])) { const f = faturaEm(l, d, p); if (f) l.fatura = f; else delete l.fatura; }
     if (!l.pago_em && (l.fatura || l.data) > hj) l.pago_em = hj;
   }
 }
@@ -2450,9 +2535,28 @@ const porTempo = t => t.replace(/^todo /, 'por ');  // depois de um valor: por m
 // todo dia 10; todo ano em março, dia 10; a cada 3 meses, dia 10
 const quandoFixo = r => { const n = mesesFixo(r); return n === 1 ? `todo dia ${r.dia}` : `${cadaTxt(n)}${n % 12 ? '' : ` em ${MESES_LONGOS[+String(r.inicio).slice(5, 7) - 1]}`}, dia ${r.dia}`; };
 // A recorrência acontece na competência ym? Todo mês; no mês em que começou, todo ano; ou de tantos em tantos meses, contados do começo.
+const difYm = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + +b.slice(5, 7) - +a.slice(5, 7);  // de um mês ao outro
 function ativaEm(r, ym) {
   const ini = r.inicio || '9999-99', n = mesesFixo(r);
-  return ini <= ym && !(r.fim && r.fim < ym) && (n === 1 || ((+ym.slice(0, 4) - +ini.slice(0, 4)) * 12 + +ym.slice(5, 7) - +ini.slice(5, 7)) % n === 0);
+  return ini <= ym && !(r.fim && r.fim < ym) && (n === 1 || difYm(ini, ym) % n === 0);
+}
+/* 1.192.0: a data de um fixo de tantos em tantos meses levada para outro mês, no Salvar todas as vezes: antes, só o dia mudava. As vezes
+   que faltam andam a mesma distância. A que já passou sem pagar fica no mês dela, e a que já foi paga, com a data de quando foi. */
+function andarFixo(d, antes, r, ymc, salto) {
+  const de = ymc < ymHoje() ? ymc : ymHoje(), da = ym => d.lancamentos.find(l => l.recorrencia === r.id && l.competencia === ym);
+  let ym = antes.inicio;
+  for (let l; ativaEm(antes, ym) && (l = da(ym), ym < de || (l && (l.pago || l.pulado))); ym = addYm(ym, mesesFixo(antes))) {
+    if (!l) d.lancamentos.push(materializar(Object.assign(ocorrencia(r, ym), { data: dataFixo(antes, ym) })));
+  }
+  if (!ativaEm(antes, ym)) return;  // o fixo já acabou: não falta nenhuma
+  r.inicio = addYm(ym, salto);
+  if (r.fim) r.fim = addYm(r.fim, salto);
+  for (const l of d.lancamentos) {
+    if (l.recorrencia !== r.id || !(l.competencia >= ym)) continue;
+    const vai = addYm(l.competencia, salto);
+    if (!l.pago && !l.pulado && String(l.data || '').slice(0, 10) === dataFixo(antes, l.competencia)) l.data = dataFixo(r, vai);
+    l.competencia = vai;
+  }
 }
 // o fixo ainda acontece depois do mês ym? 12 meses à frente, ou uma volta inteira do de 2 anos
 function aindaVale(r, ym) {
@@ -2750,7 +2854,7 @@ function navMes(ym) {
     <button class="icbtn" data-a="cx-mes" data-v="1" aria-label="Próximo mês">${ic('chev')}</button></div>`;
 }
 
-const CX_ABAS = [['lista', 'Lançamentos', 'list-checks'], ['fluxo', 'Fluxo', 'fluxo'], ['categorias', 'Categorias', 'chart-column']];
+const CX_ABAS = [['lista', 'Lançamentos', 'list-checks'], ['fluxo', 'Fluxo', 'fluxo'], ['categorias', 'Categorias', 'tag']];
 function telaCaixa() {
   const u = S.ui;
   let html = cabecalho('Caixa', `<button class="icbtn" data-a="olho" aria-label="${S.oculto ? 'Mostrar' : 'Esconder'} valores">${ic(S.oculto ? 'eyeOff' : 'eye')}</button>`);
@@ -2844,7 +2948,7 @@ function caixaLista() {
 // 1.156.0 (o dono, com o print do Agrupar por do Caixa: "ter a opção nenhum no Caixa"): o Nenhum por último (o PADROES.md), a lista
 // sem os dias em cima, cada linha com a data. 1.163.0 (o dono: "Abrir e fechar tudo deve sempre aparecer, mesmo quando
 // marcado nenhum"): a lista toda num grupo só, Lançamentos, que fecha como os outros (com o Abrir tudo ao lado do Procurar)
-const CX_AGRUPAR = [['data', 'Data', 'calendar'], ['categoria', 'Categoria', 'layers'], ['conta', 'Conta', 'bank'], ['situacao', 'Situação', 'clock'], ['nenhum', 'Nenhum', 'x']];
+const CX_AGRUPAR = [['data', 'Data', 'calendar'], ['categoria', 'Categoria', 'tag'], ['conta', 'Conta', 'bank'], ['situacao', 'Situação', 'clock'], ['nenhum', 'Nenhum', 'x']];
 const cxAgrupar = () => { const v = store.get('agrupar', {}).caixa; return CX_AGRUPAR.some(o => o[0] === v) ? v : 'data'; };
 // 1.192.0 (quem abre a tela quer ver a lista: no celular, a primeira tela inteira era só dos filtros): na primeira vez, sem a
 // barra lateral, o Filtros e o Agrupar por do alto de uma lista começam fechados, com o escolhido ao lado do nome; no
@@ -2865,7 +2969,7 @@ function agruparHtml(chave, opcoes, atual, attrs) {
 // 1.109.2 (PADROES.md, «O alto das listas»: embaixo da busca, o Filtros e o Agrupar por, cada um uma linha que fecha): o
 // bloco dos filtros, com o escolhido ao lado do nome quando fechado (o aparelho lembra)
 // (1.148.0: o mesmo bloco, com outro nome e ícone, para o Horizonte da Evolução)
-function filtrosHtml(chave, val, corpo, titulo = 'Filtros', icone = 'sliders') {
+function filtrosHtml(chave, val, corpo, titulo = 'Filtros', icone = 'sliders-horizontal') {
   const shut = altoFechado('filtros-fechado', chave);
   return `<div class="agrupar filtros${shut ? ' fechado' : ''}"><button class="agrupar-l" id="filtros-${chave}" tabindex="-1" data-a="filtros-dobra" data-v="${chave}" aria-expanded="${!shut}">${ic(icone, 'ic-s')}<span>${titulo}</span>${shut ? `<span class="agrupar-val">· ${esc(val)}</span>` : ''}</button>
     ${shut ? '' : `<div class="filtros-corpo">${corpo}</div>`}</div>`;
@@ -2886,7 +2990,7 @@ function gruposCaixa(entradas, como, hj) {
     // 1.156.0 (o dono, com o print do Agrupar por em Data: "quando é por data não aparece o abrir tudo/fechar tudo"): cada
     // dia é um grupo que fecha, como os outros, na ordem dos dias
     if (como === 'data') { const d = pData(k); return [`${k === hj ? 'Hoje' : DIAS_SEMANA[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}`, 'calendar', k === hj ? 'var(--accent)' : '#B5B9C2']; }
-    if (como === 'categoria') return k === '_ajuste' ? ['Ajuste de saldo', 'sliders', '#B5B9C2'] : k ? [catDe(k).nome, 'layers', corCat({ categoria: k })] : ['Sem categoria', 'layers', '#B5B9C2'];
+    if (como === 'categoria') return k === '_ajuste' ? ['Ajuste de saldo', 'sliders', '#B5B9C2'] : k ? [catDe(k).nome, 'tag', corCat({ categoria: k })] : ['Sem categoria', 'tag', '#B5B9C2'];
     if (como === 'conta') { const c = contaDe(k); return c ? [nomeConta(c), c.cartao ? 'card' : 'bank', corOk(bancoDe(c.banco)?.cor) || '#B5B9C2'] : ['Sem conta', 'wallet', '#B5B9C2']; }
     if (como === 'nenhum') return ['Lançamentos', 'list-checks', 'var(--accent)'];
     return { atras: ['Atrasados', 'alert', 'var(--danger)'], pend: ['A pagar e receber', 'clock', 'var(--terc)'], pago: ['Pagos e recebidos', 'check', 'var(--good)'] }[k];
@@ -3144,7 +3248,7 @@ function serieFluxo() {
 function periodosFluxo(seg = false) {
   const u = S.ui, outroOn = u.cxPeriodo === 'outro';
   const per = [['passado', 'Último ano'], ['meio', 'Meio a meio'], ['futuro', 'Próximo ano'], ['outro', outroOn ? rotPeriodo(...mesesFluxo()) : 'Outro']];
-  const bt = ([k, n]) => `<button class="${seg ? '' : 'chip'}${u.cxPeriodo === k ? (seg ? 'on' : ' on') : ''}" data-a="cx-periodo" data-v="${k}"${k === 'outro' ? ' aria-label="Outro período"' : ''}>${ic(k === 'outro' ? 'sliders' : 'calendar', 'ic-s')}${n}</button>`;
+  const bt = ([k, n]) => `<button class="${seg ? '' : 'chip'}${u.cxPeriodo === k ? (seg ? 'on' : ' on') : ''}" data-a="cx-periodo" data-v="${k}"${k === 'outro' ? ' aria-label="Outro período"' : ''}>${ic(k === 'outro' ? 'edit' : 'calendar', 'ic-s')}${n}</button>`;
   return [(per.find(p => p[0] === u.cxPeriodo) || per[1])[1], seg ? `<div class="seg g-per">${per.map(bt).join('')}</div>` : `<div class="chips c4">${per.map(bt).join('')}</div>`];
 }
 function caixaFluxo() {
@@ -3725,7 +3829,8 @@ function secaoSubiu(s, campo) {
 }
 // o uso do limite mês a mês (o /data/cartoes_uso.json que o servidor guarda)
 function carregarUsoCartoes() {
-  api.usoCartoes().then(r => { S.usoCartoes = r; if (maisTela() === 'graficos') render(); }).catch(() => { S.usoCartoes = { meses: {} }; });
+  api.usoCartoes().then(r => { S.usoCartoes = r; if (maisTela() === 'graficos') render(); })
+    .catch(e => { S.usoCartoes = { meses: {} }; if (e.semRede) quandoVoltar('usoCartoes', carregarUsoCartoes); });
 }
 // 1.166.0: em que gasto a categoria conta nos indicadores do CorrerIA (o indicador_de do graficos.py, pelo nome)
 const IND_RE = {
@@ -3737,7 +3842,7 @@ const IND_NOMES = [['', 'Automático'], ['mercado', 'Mercado'], ['farmacia', 'Fa
 const indicadorPeloNome = nome => { const t = semAcento(nome); return Object.keys(IND_RE).find(k => t && IND_RE[k].test(t)) || ''; };
 const numG = (icone, nome, valor, sub = '', tom = '') => `<div class="g-num${tom ? ' ' + tom : ''}"><span class="g-num-ic" aria-hidden="true">${ic(icone)}</span><span class="g-num-n">${nome}</span><b>${valor}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
 function telaGraficos() {
-  if (S.cotacoes === undefined && !S.cotacoesPedido) carregarCotacoes();
+  if (S.cotacoes === undefined && !S.cotacoesPedido && !FALTA.has('cotacoes')) carregarCotacoes();
   const u = S.ui, d = S.d, temInv = d.investimentos.length > 0 || bensOn();
   const olho = `<button class="icbtn" data-a="olho" aria-label="${S.oculto ? 'Mostrar' : 'Esconder'} valores">${ic(S.oculto ? 'eyeOff' : 'eye')}</button>`;
   let html = cabecalho(MAIS_TELAS.graficos, olho, false, 'lateral');
@@ -3783,7 +3888,7 @@ function telaGraficos() {
     }
     if (S.cotacoes && S.cotacoes.tem && S.cotacoes.cota) {
       const b3Html = `<div class="g-cota-item"><div class="g-cota-nome"><b>Cotações da B3 (brapi.dev)</b><small>${S.cotacoes.papeis ? plural(S.cotacoes.papeis, 'investimento com código', 'investimentos com código') : 'Chave ativa'}</small></div>${cotaBrapiHtml(S.cotacoes.cota)}</div>`;
-      C.cotas = `<section class="card inv-sec g-sec" id="g-cotas"><div class="rot">${rotIc('trend')}<span class="rot-t">Cotas das integrações</span></div>${b3Html}</section>`;
+      C.cotas = `<section class="card inv-sec g-sec" id="g-cotas"><div class="rot">${rotIc('gauge')}<span class="rot-t">Cotas das integrações</span></div>${b3Html}</section>`;
     }
     const usoH = cardUsoIAG(S.uso);  // 1.185.0: o Uso da IA, só com custo neste mês
     if (usoH) C.uso_ia = usoH;
@@ -3800,7 +3905,7 @@ const GRAF_CARTOES = [['resumo', 'layers', 'Resumo'], ['renda', 'percent', 'Rend
   ['subiu3', 'trend', 'O que mais subiu em 3 meses'],
   ['sobra', 'wallet', 'Quanto sobrou'], ['horas', 'clock', 'Horas × previsão'], ['cartoes', 'card', 'Cartões'],
   ['fluxo', 'chart', 'Fluxo de caixa mensal'], ['saldo', 'wallet', 'Saldo em caixa'], ['evolucao', 'trend', 'Evolução do patrimônio'],
-  ['cotas', 'trend', 'Cotas das integrações'], ['uso_ia', 'ia', 'Uso da IA']];
+  ['cotas', 'gauge', 'Cotas das integrações'], ['uso_ia', 'ia', 'Uso da IA']];
 const GRAF_IDS = GRAF_CARTOES.map(c => c[0]);
 // 1.177.0 (o dono: «no agora do inventaria e gerencia, colocar ordem dos cards, igual tem no cronologia, resolvia»): os cartões
 // do Agora que mudam de ordem, o calc.AGORA_CARTOES (o placar, o Procurar e o Resumo ficam fixos no alto); a ordem e os
@@ -3947,7 +4052,7 @@ function periodoCat() {
 function caixaCategorias() {
   const [de, ate] = periodoCat(), p = CAT_PER.some(([k]) => k === S.ui.catPer) && (S.ui.catPer !== 'outro' || ymOk(S.ui.catMes)) ? S.ui.catPer : 'mes';
   const rot = k => k === 'outro' && p === 'outro' ? maiuscula(nomeMes(de)) : CAT_PER.find(x => x[0] === k)[1];
-  const chips = `<div class="chips c4">${CAT_PER.map(([k]) => `<button class="chip${p === k ? ' on' : ''}" data-a="cat-per" data-v="${k}"${k === 'outro' ? ' aria-label="Outro mês"' : ''}>${ic(k === 'outro' ? 'sliders' : 'calendar', 'ic-s')}${rot(k)}</button>`).join('')}</div>`;
+  const chips = `<div class="chips c4">${CAT_PER.map(([k]) => `<button class="chip${p === k ? ' on' : ''}" data-a="cat-per" data-v="${k}"${k === 'outro' ? ' aria-label="Outro mês"' : ''}>${ic(k === 'outro' ? 'edit' : 'calendar', 'ic-s')}${rot(k)}</button>`).join('')}</div>`;
   return '<div class="dobrar-linha cx-dobrar"><button type="button" class="dobrar-tudo" data-cabecas=".card.cx-sec > .rot" data-escopo="#app" hidden></button></div>'
     + `<div class="card alto-lista per-card">${filtrosHtml('categorias', rot(p), chips)}</div>`
     + cxCategoriasTipo(de, 'despesa', 'cx-', ate) + cxCategoriasTipo(de, 'receita', 'cx-', ate);
@@ -4661,11 +4766,14 @@ function salvarLanc(alcance, eOutro) {
   const catsNovas = f.catsNovas.filter(c => c.id === f.categoria);
   const novo = !f.id;
   persistir(d => {
+    let salto = 0;
     d.categorias.push(...catsNovas);
     if (apo && !d.categorias.some(c => c.id === 'c-investimentos')) d.categorias.push(clone(CATEGORIAS_PADRAO.find(c => c.id === 'c-investimentos')));
     if (invAp) {
       const inv = d.investimentos.find(i => i.id === invAp.id);
-      if (inv) Object.assign(inv, { valor: round2(valorHoje(inv, hoje(), d) + valorAp), data_valor: iso(hoje()), atualizado_em: new Date().toISOString() });
+      if (!novo) conferirAporte(d, f);
+      if (!inv) recusar(INV_SUMIU);
+      Object.assign(inv, { valor: round2(valorHoje(inv, hoje(), d) + valorAp), data_valor: iso(hoje()), atualizado_em: new Date().toISOString() });
       const rr = f.recorrencia && d.recorrencias.find(x => x.id === f.recorrencia);
       if (rr) rr.investimento = invAp.id;
     }
@@ -4707,18 +4815,21 @@ function salvarLanc(alcance, eOutro) {
       // um fixo do dia 31 aparece no dia 30 num mês de 30 dias (e o do sábado, na segunda): se a data não mudou, o dia do
       // fixo continua o mesmo
       const igual = r && dataFixo(r, ymc) === f.data, dia = igual ? r.dia : +f.data.slice(8, 10);
+      const mudouData = r && f.data !== (f.virtual ? dataFixo(r, ymc) : d.lancamentos.find(y => y.id === f.id)?.data);
+      if (mudouData && mesesFixo(r) > 1) salto = difYm(ymc, ymDe(f.data));
       if (r) semDesc(Object.assign(r, { descricao: base.descricao, valor: travada ? r.valor : base.valor, categoria: base.categoria, conta: base.conta, cartao: base.cartao, obs: base.obs, dia },
         base.partes ? { partes: clone(base.partes) } : {}, base.descontos ? { descontos: clone(base.descontos) } : {}, base.vinculo ? { vinculo: base.vinculo } : {}));
       if (r) {
         if (FDS.includes(f.fds)) r.fds = f.fds; else delete r.fds;
         // 1.152.0: mudou o dia ou o fim de semana: este mês (se a data era a do fixo) e os já lançados e não pagos seguem
-        if (antes.dia !== r.dia || (antes.fds || '') !== (r.fds || '')) {
+        if (salto) andarFixo(d, antes, r, ymc, salto);
+        else if (antes.dia !== r.dia || (antes.fds || '') !== (r.fds || '')) {
           if (igual) base.data = dataFixo(r, ymc);
           realinharFixo(d, antes, r, ymc);
         }
       }
     }
-    const mat = Object.assign({}, base, { recorrencia: f.recorrencia, competencia: f.competencia });
+    const mat = Object.assign({}, base, { recorrencia: f.recorrencia, competencia: salto ? addYm(f.competencia, salto) : f.competencia });
     if (f.virtual) {
       if (alcance === 'este' || base.pago) d.lancamentos.push(recFinal = materializar(mat)); else recFinal = mat;
     } else {
@@ -4806,16 +4917,22 @@ function confirmarPagar() {
   persistir(d => mutPagar(d, l, valor, inv0), ehRec(l) ? 'Recebimento confirmado' : inv0 ? `Aplicado em ${inv0.nome}` : apo ? 'Aporte confirmado' : 'Pagamento confirmado')
     .then(ok => { if (!ok) return; if (chat) { fecharFolha(false, true); marcarAcaoChat(chat.id, chat.chave); } else fecharFolha(); });
 }
+// 1.192.0: o mesmo aporte (o lançamento, ou o fixo do mês) confirmado nos dois aparelhos somava duas vezes no investimento
+function conferirAporte(d, l) {
+  const x = d.lancamentos.find(y => l.recorrencia ? y.recorrencia === l.recorrencia && y.competencia === l.competencia : y.id === l.id);
+  if (x && x.pago && !x.pulado) recusar('Esse aporte já foi confirmado em outro aparelho.', true);
+}
 // paga (ou recebe) um lançamento, ou o fixo do mês ainda não lançado; com investimento, o aporte soma nele
 function mutPagar(d, l, valor, inv0) {
   let x;
+  if (inv0) { conferirAporte(d, l); if (!d.investimentos.some(i => i.id === inv0.id)) recusar(INV_SUMIU); }
   const extra = inv0 ? { investimento: inv0.id } : {};
   if (l.virtual) d.lancamentos.push(x = materializar(l, Object.assign({ valor: round2(valor), pago: true }, extra)));
   else { x = d.lancamentos.find(y => y.id === l.id); if (x) Object.assign(x, { pago: true, valor: round2(valor) }, extra); }
   baixaVinculados(d, x);
   if (inv0) {
     const inv = d.investimentos.find(i => i.id === inv0.id);
-    if (inv) definirValor(inv, round2(valorHoje(inv, hoje(), d) + valor), iso(hoje()));
+    definirValor(inv, round2(valorHoje(inv, hoje(), d) + valor), iso(hoje()));
     const r = l.recorrencia && d.recorrencias.find(y => y.id === l.recorrencia);
     if (r) r.investimento = inv0.id;
   }
@@ -5048,8 +5165,30 @@ function erroMicrofone(err) {
 
 const vozPronta = () => iaOn() && !!(S.voz && S.voz.pronta) && (DEMO || !S.ia || S.ia.pronta !== false);
 function carregarVoz() {
-  if (!iaOn()) { S.voz = null; return; }
-  api.vozStatus().then(v => { S.voz = v; if (!FOLHA) render(); }).catch(e => { S.voz = { pronta: false, motivo: e.message }; });
+  if (!iaOn()) { S.voz = null; return Promise.resolve({ pronta: false }); }
+  FALTA.delete('voz');
+  return api.vozStatus().then(v => (S.voz = v), e => {
+    S.voz = null;
+    if (e.semRede) faltou('voz', e, carregarVoz); else S.voz = { pronta: false, motivo: e.message };
+    return { pronta: false, motivo: e.message };
+  }).then(v => { if (!FOLHA) render(); return v; });
+}
+// a situação da IA: pedida ao abrir o Mais e no Verificar de novo (um pedido de cada vez)
+function carregarIA() {
+  FALTA.delete('ia');
+  if (!S.iaPedido) {
+    S.iaPedido = api.iaStatus().then(st => (S.ia = st), e => { faltou('ia', e, carregarIA); return { pronta: false, motivo: e.message }; })
+      .then(st => { S.iaPedido = null; if (S.ui.tab === 'mais') render(); return st; });
+  }
+  return S.iaPedido;
+}
+// o Uso da IA, das Configurações e dos Gráficos: de novo depois de 30 s; nos Gráficos, desenha de novo só se o cartão mudou
+const usoVelho = () => iaOn() && !S.usoPedido && !FALTA.has('uso') && (!S.uso || Date.now() - (S.usoEm || 0) > 30000);
+function carregarUso() {
+  const antes = maisTela() === 'graficos' ? cardUsoIAG(S.uso) : null;
+  S.usoPedido = true;
+  api.iaUso().then(u => { S.uso = u; }, e => { if (!S.uso) faltou('uso', e, carregarUso); })
+    .then(() => { S.usoPedido = false; S.usoEm = Date.now(); if (maisTela() === 'graficos' ? cardUsoIAG(S.uso) !== antes : S.ui.tab === 'mais') render(); });
 }
 const botaoFalar = () => vozPronta() ? `<button class="mic-top" data-a="falar" aria-label="Falar: adicionar lançamento falando" title="Falar">${ic('mic')}<span class="top-lbl">Falar</span></button>` : '';
 
@@ -5422,7 +5561,7 @@ function iasDoChat(a) {
     situacao: 'auto', futuras: true, ouvido: '', saldos: false, pessoa: '', soInvest: false, so: '',
     itens: a.g === 'lancamentos' ? clone(a.lista).map(it => Object.assign({ marcado: true }, it)) : [],
     invs: a.g === 'investimentos' ? clone(a.lista).map(it => Object.assign({ marcado: true }, it, { dono: donoDe(it.dono) })) : [],
-    chat: { id: a.m.id, chave: a.chave } };
+    chat: { id: a.m.id, chave: a.chave }, vistos: iaVistos() };
   if (IAS.itens.length) prepararRevisaoCaixa();
   return IAS;
 }
@@ -5442,8 +5581,13 @@ function confirmarAcaoChat(mid, chave) {
   if (s.itens.some(i => i.dup)) { abrirFolha(montarIA, () => { IAS = null; }, true); return; }
   const ml = s.itens.filter(i => i.marcado), mi = s.invs.filter(i => i.marcado);
   const msg = ml.length ? (ml.length > 1 ? `${ml.length} lançamentos lançados` : 'Lançado') : mi.length > 1 ? 'Investimentos atualizados' : mi[0]?.aporte > 0 && !(mi[0]?.valor > 0) ? 'Aporte aplicado' : 'Investimento atualizado';
-  persistir(d => { if (ml.length) aplicarIACaixa(d, ml); if (mi.length) aplicarIAInvest(d, mi); }, msg)
-    .then(ok => { if (IAS === s) IAS = null; if (ok) marcarAcaoChat(mid, chave); });
+  persistir(d => { conferirRepetidos(d, s, ml, mi); if (ml.length) aplicarIACaixa(d, ml); if (mi.length) aplicarIAInvest(d, mi); }, msg)
+    .then(ok => {
+      // 1.192.0: o outro aparelho já lançou uma parte: a conferência abre com o que falta marcado
+      if (!ok && IAS === s && [...s.itens, ...s.invs].some(i => i.dup)) { abrirFolha(montarIA, () => { IAS = null; }, true); return; }
+      if (IAS === s) IAS = null;
+      if (ok) marcarAcaoChat(mid, chave);
+    });
 }
 // na prévia, sem IA: respostas de exemplo com os dados da tela (como a IA simulada do servidor, chat.simulado)
 const CHAT_DEMO = [];
@@ -5750,6 +5894,7 @@ function iaResultado(r) {
   if (!lanc.length && !invs.length) { s.etapa = 'entrada'; s.erro = s.saldos ? 'A IA não encontrou nenhum saldo. Tente outro print ou cole a lista.' : s.soInvest ? 'A IA não encontrou investimento. Tente outra imagem ou cole o texto.' : 'A IA não encontrou gasto, recebimento, conta nem investimento. Tente outra imagem ou cole o texto.'; pintarFolha(); return; }
   s.itens = lanc.map((it, k) => Object.assign({ marcado: true, _k: k }, it)); // _k: a linha na leitura (a fatura que fica para conferir)
   s.invs = invs.map((it, k) => Object.assign({ marcado: true, _k: k }, it));
+  s.vistos = iaVistos();
   if (s.itens.length) prepararRevisaoCaixa();
   s.etapa = 'revisao';
   pintarFolha();
@@ -5778,6 +5923,29 @@ function semPagamentosFatura(lanc) {
   const l = (lanc || []).filter(x => x && typeof x === 'object'), m = cartaoMaioria(l);
   return l.filter(x => !ehPagamentoFatura(x, m));
 }
+// a linha lida é igual a um destes lançamentos (o mesmo valor, até 2 dias de diferença e o mesmo começo do nome), ou ao fixo do mês já pago
+const pareceLancado = (ls, it) => ls.some(l => l.tipo === it.tipo && Math.abs((+l.valor || 0) - it.valor) < 0.01 &&
+  Math.abs(diasEntre(pData(l.data) || hoje(), pData(it.data) || hoje())) <= 2 && semAcento(l.descricao).slice(0, 4) === semAcento(it.descricao).slice(0, 4));
+const fixoLancado = (ls, it) => ls.some(l => l.recorrencia === it.fixo && l.competencia === it.fixoMes && !l.pulado && l.pago && Math.abs((+l.valor || 0) - it.valor) < 0.01);
+/* 1.192.0: a mesma leitura (a fatura do e-mail, a foto da Conversa) conferida em dois aparelhos. O que o outro lançou depois que a
+   conferência abriu aqui (vistos: o que havia nessa hora) não entra de novo: a linha fica desmarcada, e a pessoa confere; se era tudo,
+   está feito. */
+const iaVistos = () => ({ lanc: new Set(S.d.lancamentos.map(l => l.id)), inv: new Map(S.d.investimentos.map(i => [i.id, valorHoje(i)])) });
+function conferirRepetidos(d, s, ml, mi) {
+  if (!s.vistos) return;
+  const novos = d.lancamentos.filter(l => !s.vistos.lanc.has(l.id));
+  const lancou = it => pareceLancado(novos, it) || fixoLancado(d.lancamentos, it);
+  const aplicou = it => {
+    const ex = it.existente && d.investimentos.find(i => i.id === it.existente);
+    if (ex) return it.aporte > 0 && !(it.valor > 0) && Math.abs(valorHoje(ex) - s.vistos.inv.get(ex.id) - it.aporte) < 0.01;  // o saldo lido não soma: pode gravar de novo
+    return d.investimentos.some(i => !s.vistos.inv.has(i.id) && semAcento(i.nome) === semAcento(it.nome) && Math.abs((+i.valor || 0) - it.valor) < 0.01);
+  };
+  const rep = [...ml.filter(it => !it.dup && lancou(it)), ...mi.filter(it => !it.dup && aplicou(it))];
+  if (!rep.length) return;
+  for (const it of rep) Object.assign(it, { dup: true, marcado: false });
+  if (rep.length < ml.length + mi.length) recusar();
+  recusar('Já foi salvo em outro aparelho.', true);
+}
 function prepararRevisaoCaixa() {
   const s = IAS;
   const cartao = s.itens.filter(i => i.cartao).length > s.itens.length / 2;
@@ -5803,10 +5971,8 @@ function prepararRevisaoCaixa() {
     if (!it.categoria) it.categoria = it.tipo === 'receita' ? 'c-outros-receb' : 'c-outros-gastos';
     // 1.157.0: o Salário (fixo, sempre lá) não é a sobra de um recebimento que a IA não soube dizer
     if (!S.d.categorias.some(c => c.id === it.categoria)) it.categoria = S.d.categorias.find(c => c.tipo === it.tipo && c.id !== SALARIO)?.id || '';
-    const dup = S.d.lancamentos.some(l => l.tipo === it.tipo && Math.abs((+l.valor || 0) - it.valor) < 0.01 &&
-      Math.abs(diasEntre(pData(l.data) || hoje(), pData(it.data) || hoje())) <= 2 && semAcento(l.descricao).slice(0, 4) === semAcento(it.descricao).slice(0, 4));
-    it.dup = dup;
-    if (dup) it.marcado = false;
+    it.dup = pareceLancado(S.d.lancamentos, it);
+    if (it.dup) it.marcado = false;
     // o pagamento da própria fatura (a IA marca, ou o nome diz: Pagamento online, pagamento recebido...): fica desmarcado, no fim
     it.desconsiderado = ehPagamentoFatura(it, cartao);
     if (it.desconsiderado) it.marcado = false;
@@ -5815,8 +5981,8 @@ function prepararRevisaoCaixa() {
   // conta e na categoria dele; já lançada e paga com o mesmo valor, parece já lançada
   const r = s.fixoEmail && S.d.recorrencias.find(x => x.id === s.fixoEmail), alvo = r && s.itens.find(i => i.tipo === 'despesa');
   if (alvo) {
-    const ym = ymDe(alvo.data), m = S.d.lancamentos.find(l => l.recorrencia === r.id && l.competencia === ym && !l.pulado);
-    Object.assign(alvo, { fixo: r.id, fixoNome: r.descricao, fixoMes: ym, dup: !!(m && m.pago && Math.abs((+m.valor || 0) - alvo.valor) < 0.01) });
+    Object.assign(alvo, { fixo: r.id, fixoNome: r.descricao, fixoMes: ymDe(alvo.data) });
+    alvo.dup = fixoLancado(S.d.lancamentos, alvo);
     if (r.categoria && S.d.categorias.some(c => c.id === r.categoria)) alvo.categoria = r.categoria;
     if (r.conta && contaDe(r.conta)) { alvo.conta = r.conta; alvo.noCartao = !!r.cartao && !!contaDe(r.conta).cartao; }
     alvo.marcado = !alvo.dup;
@@ -5921,6 +6087,7 @@ async function salvarIA(eOutro) {
   let msg = [ml.length ? plural(ml.length, 'lançamento', 'lançamentos') : '', mi.length ? plural(mi.length, 'investimento', 'investimentos') : ''].filter(Boolean).join(' e ') + ' pela IA';
   if (s.saldos) { const ap = mi.map(difSaldo).filter(x => x && x.dif > 0).reduce((a, x) => a + x.dif, 0); msg = `${plural(mi.length, 'saldo atualizado', 'saldos atualizados')}${ap > 0 ? ` · aportes ${brl(ap, 0)}` : ''}`; }
   persistir(d => {
+    conferirRepetidos(d, s, ml, mi);
     if (ml.length) aplicarIACaixa(d, ml);
     if (mi.length) aplicarIAInvest(d, mi);
   }, outro ? ADICIONADO : msg).then(ok => {
@@ -6006,7 +6173,7 @@ function revisaoInvest() {
         <div class="ia-item-x">
           <select class="inp ia-cat" data-iav="existente" data-i="${k}" aria-label="Investimento">${opcoesInvSaldo(it.existente)}</select>
           ${linha ? `<span class="ia-atualiza">${linha}</span>` : `<span class="ia-atualiza novo">Novo investimento${donoNovo(it) ? ` de ${esc(donoNovo(it))}` : ''}${s.saldos || s.soInvest ? `, com ${brl(it.valor)}` : ''}</span>`}
-          ${it.confianca === 'baixa' ? '<span><em>Confira os números</em></span>' : ''}
+          ${it.dup ? '<span><em>Já foi salvo em outro aparelho</em></span>' : it.confianca === 'baixa' ? '<span><em>Confira os números</em></span>' : ''}
           <button class="link" data-a="iai-revisar" data-i="${k}">${ic('edit', 'ic-s')}Revisar antes</button></div></div>`;
     }).join('')}</div>`;
 }
@@ -6104,6 +6271,13 @@ document.addEventListener('drop', ev => {
 // Assinaturas conferidas na página oficial (feito no servidor, com a IA do Home Assistant)
 // e categorias acima da média (dos seus próprios lançamentos).
 let dicasTimer = null, dicasPedido = null, dicasAgenda = null;
+// 1.192.0: as dicas, as oportunidades e as promoções que não chegaram: o que havia continua na tela, e o Conferir agora volta a ser tocado
+// (ficava em Conferindo…, desligado, até recarregar o app)
+function naoConferiu(nome, e, pediu, carregar) {
+  if (S[nome]) { S[nome].conferindo = false; if (pediu !== undefined) toast(e.message); }
+  if (!S[nome] || e.semRede) faltou(nome, e, () => carregar());
+  if (!FOLHA && S.ui.tab === 'mais') render();
+}
 function carregarDicas(forcar) {
   if (dicasPedido && !forcar) return dicasPedido;
   dicasPedido = (forcar ? api.dicasConferir() : api.dicas()).then(r => {
@@ -6111,7 +6285,7 @@ function carregarDicas(forcar) {
     clearTimeout(dicasTimer);
     if (r.conferindo) dicasTimer = setTimeout(() => carregarDicas(), 6000);
     if (!FOLHA && (S.ui.tab === 'inicio' || S.ui.tab === 'mais')) render();
-  }).catch(() => {}).finally(() => { dicasPedido = null; });
+  }).catch(e => naoConferiu('dicas', e, forcar, carregarDicas)).finally(() => { dicasPedido = null; });
   return dicasPedido;
 }
 function agendarDicas() { clearTimeout(dicasAgenda); dicasAgenda = setTimeout(() => carregarDicas(), 1200); }
@@ -6243,6 +6417,7 @@ function cardDicasMais() {
   if (S.d.ajustes.dicas === false) return h + `<div class="status manual">Desligadas em Mais › Configurações › Opções.</div></section>`;
   // conferir o plano anual depende da IA; as dicas de categoria acima da média, não
   if (!iaOn()) return h + `<div class="status manual">Com a IA desligada, os planos anuais não são conferidos.</div></section>`;
+  if (!st && FALTA.has('dicas')) return h + faltaCartao('dicas') + '</section>';
   if (!st) h += `<p class="sr-only">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:52%"></div><div class="skel-bar" style="width:86%"></div></div>`;
   else if (!subs.length) h += `<div class="status manual">Nenhuma dessas assinaturas nos seus fixos ou faturas.</div>`;
   else {
@@ -6283,7 +6458,7 @@ function abrirDicaAnual(id) {
   const hj = iso(hoje());
   let data = dataNoMes(ymHoje(), x.dia);
   if (data <= hj) data = dataNoMes(addYm(ymHoje(), 1), x.dia);
-  DA = { x, valor: x.preco_anual, data, erro: '' };
+  DA = { x, valor: x.preco_anual, data, erro: '', vistos: new Set(S.d.recorrencias.map(r => r.id)) };
   abrirFolha(montarDicaAnual);
 }
 function ecoDA() {
@@ -6304,12 +6479,15 @@ function montarDicaAnual() {
   return { titulo: `${esc(x.nome)} no plano anual`, corpo, pe: `<button class="btn pri" data-a="da-ok">${ic('calendar')}Mudar para anual</button>` };
 }
 function confirmarDicaAnual() {
-  const { x } = DA;
+  const { x, vistos } = DA;
   if (!(DA.valor > 0)) { DA.erro = 'Coloque o valor.'; pintarFolha(); return; }
   if (!pData(DA.data)) { DA.erro = 'Data inválida.'; pintarFolha(); return; }
   const ym = ymDe(DA.data);
   persistir(d => {
-    const r = x.rid ? d.recorrencias.find(y => y.id === x.rid) : null;
+    const r = x.rid ? d.recorrencias.find(y => y.id === x.rid) : null, nome = semAcento((r || x).descricao || x.nome);
+    // 1.192.0: a mesma dica confirmada nos dois aparelhos deixava dois anuais
+    if (d.recorrencias.some(y => !vistos.has(y.id) && y.freq === 'anual' && semAcento(y.descricao) === nome)) recusar('Essa assinatura já mudou para anual em outro aparelho.', true);
+    if (x.rid && !r) recusar('Essa dica não está mais disponível.', true);
     if (r) {
       if (ym <= r.inicio) d.recorrencias = d.recorrencias.filter(y => y.id !== r.id); else r.fim = addYm(ym, -1);
       d.lancamentos = d.lancamentos.filter(l => !(l.recorrencia === r.id && l.competencia >= ym && !l.pago));
@@ -6552,7 +6730,7 @@ function cardIA() {
   const s = S.ia;
   let st;
   if (DEMO) st = ['', 'Na prévia, a leitura por IA é simulada.'];
-  else if (!s) st = ['manual', 'Verificando a IA do Home Assistant…'];
+  else if (!s) st = FALTA.has('ia') ? ['erro', esc(FALTA.get('ia').texto)] : ['manual', 'Verificando a IA do Home Assistant…'];
   else if (s.pronta) st = ['', `Pronta. Usando ${s.selecionada ? esc((s.entidades.find(e => e.id === s.selecionada) || {}).nome || s.selecionada) : 'a IA padrão do Home Assistant'}.`];
   else st = ['erro', esc(s.motivo || 'A IA não está pronta.')];
   const ents = (s && s.entidades) || [];
@@ -6589,7 +6767,7 @@ function cardIA() {
 // 1.84.0: a Memória da IA (Integrações, depois do IA): uma lista só, da casa, compartilhada por todos os apps (fica na
 // pasta share); escrever uma frase, ver a lista, apagar
 function carregarMemoria() {
-  api.memoria().then(r => { S.mem = r; if (!FOLHA) render(); }).catch(() => { S.mem = { lista: [], erro: true }; if (!FOLHA) render(); });
+  api.memoria().then(r => { S.mem = r; }, e => faltou('mem', e, carregarMemoria)).then(() => { if (!FOLHA) render(); });
 }
 function cardMemoria() {
   if (!S.mem && !S.memPedida) { S.memPedida = true; carregarMemoria(); }
@@ -6601,14 +6779,14 @@ function cardMemoria() {
       <textarea id="mem-texto" class="inp" rows="1" maxlength="240" placeholder="Padaria é sempre Alimentação"></textarea></div>
     <button class="btn nova larga mem-salvar" data-a="mem-add">${ic('plus', 'ic-s')}Adicionar na memória</button>
     ${lista.length > 1 ? campoBusca('mem', 'Procurar na memória') : ''}
-    ${!m ? '<p class="painel-lead mem-vazio">Carregando…</p>' : lista.length ? `<div class="mem-lista">${lista.map(x => `<div class="senha-l"><span><b>${esc(x.texto)}</b><small>${esc(quando(x))}</small></span>
+    ${!m ? faltaCartao('mem') || '<p class="painel-lead mem-vazio">Carregando…</p>' : lista.length ? `<div class="mem-lista">${lista.map(x => `<div class="senha-l"><span><b>${esc(x.texto)}</b><small>${esc(quando(x))}</small></span>
       <button class="icbtn" data-a="mem-del" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar">${ic('trash')}</button></div>`).join('')}</div>` : ''}
   </section>`;
 }
 function cardFalar() {
   const v = S.voz, s = S.ia, falas = (v && v.opcoes) || [], motor = S.d.ajustes.voz_motor || '';
   // o microfone só aparece com a IA pronta (vozPronta): com ela fora do ar, não diz que está pronto
-  const st = DEMO ? ['', 'Pronto para ouvir', 'Na prévia, a fala é simulada.'] : !v ? ['manual', 'Verificando…', '']
+  const st = DEMO ? ['', 'Pronto para ouvir', 'Na prévia, a fala é simulada.'] : !v ? (FALTA.has('voz') ? ['erro', esc(FALTA.get('voz').texto), ''] : ['manual', 'Verificando…', ''])
     : v.pronta && s && s.pronta === false ? ['manual', 'Sem fala para texto', 'Só com a IA pronta.']
     : v.pronta ? ['', 'Pronto para ouvir', `Transcreve com ${esc(v.nome || 'a fala para texto do Home Assistant')}.${v.escolha_sumiu ? ' O escolhido não foi encontrado: usando o automático.' : ''}`]
     : ['erro', 'Sem fala para texto', esc(v.motivo || '')];
@@ -6647,7 +6825,11 @@ function aplicarEmails(r) {
 function carregarEmails(forcar) {
   if (!pendentesOn()) { S.emails = null; return Promise.resolve(null); }
   if (S.emailsPedido) return S.emailsPedido;
-  S.emailsPedido = api.emails(forcar).then(r => r, () => S.emails || null).then(r => { S.emailsPedido = null; return aplicarEmails(r); });
+  const falhou = e => {
+    if (!S.emails) faltou('emails', e, carregarEmails); else if (e.semRede) quandoVoltar('emails', () => carregarEmails());
+    return S.emails || null;
+  };
+  S.emailsPedido = api.emails(forcar).then(r => r, falhou).then(r => { S.emailsPedido = null; return aplicarEmails(r); });
   return S.emailsPedido;
 }
 function emailAcao(acao, id, msg) {
@@ -6702,7 +6884,7 @@ function cardEmail() {
   if (!on) return h + '</section>';
   // a conta de e-mail é a integração IMAP do Home Assistant
   const C = E ? E.contas : undefined;
-  if (!E) h += `<div class="status manual">Procurando as contas de e-mail…</div>`;
+  if (!E) h += faltaCartao('emails') || `<div class="status manual">Procurando as contas de e-mail…</div>`;
   else if (!C) h += `<div class="status manual">Não consegui ver as contas de e-mail do Home Assistant.</div>`;
   else if (!C.length) h += `<div class="status manual">Nenhuma conta de e-mail no Home Assistant. Adicione a integração IMAP: no Gmail, imap.gmail.com, porta 993, com uma senha de app.</div>`;
   else h += `<div class="status${C.every(c => c.ok) && E.conectada ? '' : ' manual'}">${C.map(c => esc(c.nome) + (c.ok ? '' : ' (com erro no Home Assistant)')).join(' · ')}${E.conectada ? '' : ' · conectando…'}</div>`
@@ -6883,10 +7065,11 @@ function fixosDeLuz(escolhido) {
     .map(r => ({ id: r.id, nome: r.descricao || 'Fixo' })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 function cardEnergia() {
-  if (S.energia === undefined) carregarEnergia();
+  if (S.energia === undefined && !FALTA.has('energia')) carregarEnergia();
   const E = S.energia;
   let corpo;
-  if (!E) corpo = `<p class="sr-only">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:48%"></div><div class="skel-bar" style="width:84%"></div></div>`;
+  if (!E && FALTA.has('energia')) corpo = faltaCartao('energia');
+  else if (!E) corpo = `<p class="sr-only">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:48%"></div><div class="skel-bar" style="width:84%"></div></div>`;
   else if (!E.disponivel) corpo = `<div class="status manual">Só dentro do Home Assistant.</div>`;
   else {
     const op = (lista, v, vazio) => `<option value=""${v ? '' : ' selected'}>${vazio}</option>` + lista.map(x => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}>${esc(x.nome)}</option>`).join('');
@@ -6927,7 +7110,8 @@ function opcoesPrecoLuz() {
 }
 function carregarEnergia() {
   if (S.energiaPedido) return;
-  S.energiaPedido = api.energia().then(r => r, () => null).then(r => { S.energia = r || { disponivel: false }; if (r) S.luzFixo = r.ligado ? r.fixo || '' : ''; S.energiaPedido = null; if (S.ui.maisTela === 'config') render(); });
+  S.energiaPedido = api.energia().then(r => { S.energia = r; S.luzFixo = r.ligado ? r.fixo || '' : ''; }, e => faltou('energia', e, carregarEnergia))
+    .then(() => { S.energiaPedido = null; if (S.ui.maisTela === 'config') render(); });
 }
 let enT = null, enPedido = null;  // o campo que espera para ser guardado e o pedido a caminho (os testes esperam os dois)
 function energiaAcao(corpo, ok) {
@@ -6944,11 +7128,11 @@ function cotaBrapiHtml(cota) {
   return `<div class="api-cota${tom}"><div class="api-cota-top"><span class="api-cota-k">Usado neste mês</span><b class="api-cota-v">${u.toLocaleString('pt-BR')} de ${lim.toLocaleString('pt-BR')} consultas</b><span class="api-cota-r">restam ${rest.toLocaleString('pt-BR')}</span></div><div class="api-cota-bar" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`;
 }
 function cardCotacoes() {
-  if (S.cotacoes === undefined) carregarCotacoes();
+  if (S.cotacoes === undefined && !FALTA.has('cotacoes')) carregarCotacoes();
   const C = S.cotacoes;
   const brapi = site('https://brapi.dev', 'brapi');
   let corpo;
-  if (!C) corpo = `<div class="status manual">Carregando…</div>`;
+  if (!C) corpo = faltaCartao('cotacoes') || `<div class="status manual">Carregando…</div>`;
   else if (!C.tem) corpo = `<div class="campo">${rotuloCampo('lock', 'Chave da brapi', 'brapi-token')}
       <input class="inp" id="brapi-token" type="password" autocomplete="off" value="${esc(S.cotRasc || '')}" placeholder="Cole a chave aqui">
       <div class="ajuda">Grátis, criada no site da ${brapi}.</div></div>
@@ -6967,16 +7151,17 @@ function cardCotacoes() {
 }
 function carregarCotacoes() {
   if (S.cotacoesPedido) return;
-  S.cotacoesPedido = api.cotacoes().then(r => r, () => null).then(r => { S.cotacoes = r || { tem: false, fim: '', papeis: 0 }; S.cotacoesPedido = null; if (S.ui.maisTela === 'config' || S.ui.maisTela === 'graficos') render(); });
+  S.cotacoesPedido = api.cotacoes().then(r => { S.cotacoes = r; }, e => faltou('cotacoes', e, carregarCotacoes))
+    .then(() => { S.cotacoesPedido = null; if (S.ui.maisTela === 'config' || S.ui.maisTela === 'graficos') render(); });
 }
 function cotacoesAcao(corpo, ok) {
   return api.cotacoesMudar(corpo).then(r => { S.cotacoes = r; if (r.tem) S.cotRasc = ''; toast(r.erro || ok); if (!DEMO) return api.state().then(d => { S.d = normalizar(d); }); })
     .catch(e => toast(e.message)).then(() => render());
 }
 function cardSenhas() {
-  if (S.senhas === undefined) carregarSenhas();
+  if (S.senhas === undefined && !FALTA.has('senhas')) carregarSenhas();
   const L = S.senhas;
-  const linhas = !L ? `<div class="status manual">Carregando…</div>`
+  const linhas = !L ? faltaCartao('senhas') || `<div class="status manual">Carregando…</div>`
     : !L.length ? `<p class="nota" style="margin:0">Nenhuma senha cadastrada.</p>`
     : `<div class="senhas">${L.map(x => `<div class="senha-l">${ic('lock', 'ic-s')}<span><b>${esc(x.nome)}</b><small>${esc(x.fim)}</small></span>
         <button class="icbtn" data-a="senha-apagar" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar a senha ${esc(x.nome)}">${ic('trash')}</button></div>`).join('')}</div>`;
@@ -6987,7 +7172,8 @@ function cardSenhas() {
 }
 function carregarSenhas() {
   if (S.senhasPedido) return;
-  S.senhasPedido = api.senhas().then(r => r.senhas, () => null).then(l => { S.senhas = l || []; S.senhasPedido = null; if (S.ui.maisTela === 'config') render(); });
+  S.senhasPedido = api.senhas().then(r => { S.senhas = r.senhas || []; }, e => faltou('senhas', e, carregarSenhas))
+    .then(() => { S.senhasPedido = null; if (S.ui.maisTela === 'config') render(); });
 }
 let FS = null;
 function abrirSenhaNova() {
@@ -7033,7 +7219,7 @@ const grupoCartao = (g, cab, corpo) => `<div class="bc-grupo" data-grupo="${g}">
 // 1.100.0: a cotação de hoje da moeda do cartão global (a PTAX de venda do Banco Central), embaixo da Moeda
 function carregarCambio() {
   if (S.cambioPedido) return;
-  S.cambioPedido = api.cambio().then(r => r, () => null).then(r => { S.cambio = r || { moedas: {} };
+  S.cambioPedido = api.cambio().then(r => r, e => { if (e.semRede) quandoVoltar('cambio', () => { S.cambioPedido = null; carregarCambio(); }); return null; }).then(r => { S.cambio = r || { moedas: {} };
     document.querySelectorAll('.bc-moeda-c').forEach(c => { const on = c.querySelector('.bc-moeda .on'); if (on && !c.querySelector('.bc-cambio')) c.insertAdjacentHTML('beforeend', linhaCambio(on.dataset.v)); });
   });
 }
@@ -7377,7 +7563,7 @@ const maisLead = t => `<p class="painel-lead">${t}</p>`;
 const chave = (k, on, rotulo, acao = 'ajuste') => `<button class="sw${on ? ' on' : ''}" data-a="${acao}" data-k="${k}" role="switch" aria-checked="${on}" aria-label="${esc(rotulo)}"></button>`;
 const DESLIGADAS_PADRAO = new Set(['dicas_aviso', 'email', 'email_aviso', 'correria', 'op_aviso', 'hora_on', 'en_aviso', 'ben_auto', 'hora_aviso']);
 // 1.71.0 (padrão da família): toda linha com título tem um ícone pequeno antes dele
-const ICONE_LINHA = { 'ias-guardar': 'lock', 'iac-futuras': 'card', ia: 'ia', email: 'mail', op_aviso: 'send', en_aviso: 'send', sensores: 'chart-column', cor_dia: 'calendar', dicas: 'percent',
+const ICONE_LINHA = { 'ias-guardar': 'lock', 'iac-futuras': 'card', ia: 'ia', email: 'mail', op_aviso: 'send', en_aviso: 'send', sensores: 'activity', cor_dia: 'calendar', dicas: 'percent',
   prever_dia: 'fluxo', corrigir: 'refresh', dicas_auto: 'clock', dicas_aviso: 'send', email_aviso: 'send', oportunidades: 'target', bens: 'sofa', correria: 'zap', integracao: 'calendar-days', hora_on: 'clock', ben_auto: 'ia', hora_aviso: 'send' };
 const tituloLinha = (icone, titulo) => `<b>${ic(icone, 'ic-s')}${titulo}</b>`;
 // 1.192.0: o título de um campo é um só em toda tela (PADROES.md: 14 px, peso 500, na cor secundária, com o ícone de 18 px);
@@ -7485,7 +7671,7 @@ function telaMais() {
     return `${cabecalho('Sobre', '', false, true)}<div class="mais-painel sb-pagina">${maisSobre()}</div>`;
   } else {
     const aba = maisAba();
-    if (aba === 'integracoes') status = !iaOn() ? ['manual', 'IA desligada'] : DEMO ? ['', 'IA simulada na prévia'] : !S.ia ? ['manual', 'Verificando a IA…'] : S.ia.pronta ? ['', 'IA pronta'] : ['erro', S.ia.motivo || 'IA não está pronta'];
+    if (aba === 'integracoes') status = !iaOn() ? ['manual', 'IA desligada'] : DEMO ? ['', 'IA simulada na prévia'] : !S.ia ? (FALTA.has('ia') ? ['erro', FALTA.get('ia').texto] : ['manual', 'Verificando a IA…']) : S.ia.pronta ? ['', 'IA pronta'] : ['erro', S.ia.motivo || 'IA não está pronta'];
     const fns = { integracoes: maisIntegracoes, dados: maisDados, aparencia: maisAparencia, opcoes: maisOpcoes };
     // 1.112.0 (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO"): o botão do
     // dobrartudo.js (o mesmo em todos os apps), à direita, na linha da busca (1.113.1)
@@ -7529,12 +7715,12 @@ function menuMais() {
     // 1.145.0 (o dono, com o Caixa da barra lateral e o do Mais: "o caixa está duplicado ali"): os ajustes do Caixa têm o nome deles
     // 1.157.0 (o dono, com o print de Fixos e categorias: "aqui vai virar só fixos"; "CATEGORIAS DEVE estar em aba exclusiva")
     ['caixa', 'repeat', 'Fixos', 'Os gastos e recebimentos de todo mês.'],
-    ['categorias', 'layers', 'Categorias', 'O nome e a cor de cada categoria.'],
+    ['categorias', 'tag', 'Categorias', 'O nome e a cor de cada categoria.'],
     // 1.192.0: o nome do que há na tela (Invest é a aba dos seus investimentos)
     ['invest', 'trend', MAIS_TELAS.invest, 'O CDI e a Selic, onde investir e como economizar.'],
     ['beneficios', 'gift', 'Benefícios', 'Salas VIP, créditos e vantagens dos seus planos e cartões.'],
     ['graficos', 'chart-column', 'Gráficos', 'Fluxo de caixa, gastos e patrimônio.'],
-    ['relatorio', 'file', 'Relatório', 'Patrimônio, benefícios e oportunidades, em PDF.'],
+    ['relatorio', 'clipboard-list', 'Relatório', 'Patrimônio, benefícios e oportunidades, em PDF.'],
     ['config', 'sliders', 'Configurações', 'Integrações, dados, aparência e opções.'],
     ['sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.'],
   ];
@@ -7555,7 +7741,7 @@ const PRODUTOS = [
   ['InventarIA', 'inventario-ha', 'package', 'Inventário da casa: cômodos, itens e valores.'],
   ['EconomIA', 'economia-ha', 'receipt', 'Lista de compras com o melhor preço perto de casa.'],
   ['MemorIA', 'memoria-ha', 'book-open', 'Cadernos de anotação que abrem na hora certa.'],
-  ['OdisseIA', 'odisseia', 'clapperboard', 'Filmes, séries e jogos: o que ver, jogar e onde.'],
+  ['OdisseIA', 'odisseia', 'clapperboard', 'Filmes, séries, jogos e livros da casa.'],
   ['CorrerIA', 'correria-ha', 'chat', 'Pergunte e peça a qualquer app, na Conversa ou no WhatsApp.'],
 ];
 // "GerencIA" com o "IA" na cor de destaque, numa peça só (o nome não quebra)
@@ -7704,7 +7890,7 @@ function carregarOport(forcar) {
     clearTimeout(oportTimer);
     if (r.conferindo) oportTimer = setTimeout(() => carregarOport(), 2500);
     if (!FOLHA && maisTela() === 'invest') render();
-  }).catch(e => { S.oport = S.oport || { titulos: [], ofertas: [], paginas: [], tesouro: { erro: e.message } }; if (!FOLHA && maisTela() === 'invest') render(); })
+  }).catch(e => naoConferiu('oport', e, forcar, carregarOport))
     .finally(() => { oportPedido = null; });
   return oportPedido;
 }
@@ -7768,10 +7954,12 @@ function inputAlvo(grupo) {
 function cardOportunidades() {
   if (!oportOn()) return '';  // 1.167.0: desligadas (Configurações › Opções › Oportunidades), somem do Invest e da busca
   const O = S.oport;
-  if (O === undefined) carregarOport();
+  if (O === undefined && !FALTA.has('oport')) carregarOport();
   const ops = O ? [...(O.titulos || []), ...(iaOn() ? O.ofertas || [] : [])] : [];
   let h = `<section class="card" id="oportunidades">${maisCab('target', 'Oportunidades', '', dobrarRot('.op-grupo .op-grupo-h', '#oportunidades'))}
-    ${maisLead(`Taxas de hoje do ${site('https://www.tesourodireto.com.br/', 'Tesouro Direto')}${iaOn() ? ' e dos seus bancos' : ''}, perto do seu alvo e dos seus investimentos. Sem alvo, vale o que render mais que os seus.`)}
+    ${maisLead(`Taxas de hoje do ${site('https://www.tesourodireto.com.br/', 'Tesouro Direto')}${iaOn() ? ' e dos seus bancos' : ''}, perto do seu alvo e dos seus investimentos. Sem alvo, vale o que render mais que os seus.`)}`;
+  if (!O && FALTA.has('oport')) return h + faltaCartao('oport') + '</section>';
+  h += `
     <label class="op-sim"><span>Simular com</span><span class="pref mini larga"><span>R$</span><input data-op-simular inputmode="decimal" value="${NF0.format(+S.d.ajustes.op_simular || 10000)}" aria-label="Valor da simulação, em reais"></span></label>`;
   let escondidas = 0;
   // os grupos fecham pelo título, e o Abrir tudo e o Fechar tudo no título do cartão (o aparelho lembra)
@@ -8214,7 +8402,7 @@ function carregarPromos(forcar) {
     clearTimeout(promosTimer);
     if (r && r.conferindo) promosTimer = setTimeout(() => carregarPromos(), 3000);
     if (!FOLHA && (S.ui.tab === 'inicio' || maisTela() === 'beneficios')) render(); else conferirNumero();
-  }).catch(() => { S.promos = S.promos || null; }).finally(() => { promosPedido = null; });
+  }).catch(e => naoConferiu('promos', e, forcar, carregarPromos)).finally(() => { promosPedido = null; });
   return promosPedido;
 }
 const promoNova = (x, h = hoje()) => !!x.visto && diasEntre(pData(x.visto), h) < 7;
@@ -8229,7 +8417,8 @@ function linhaPromo(x) {
 }
 function blocoPromos() {
   const P = S.promos;
-  if (P === undefined) carregarPromos();
+  if (P === undefined && !FALTA.has('promos')) carregarPromos();
+  if (!P && promosOn() && FALTA.has('promos')) return `<section class="card promo-grupo" id="promocoes">${maisCab('percent', 'Assinaturas em promoção')}${faltaCartao('promos')}</section>`;
   if (!P || !P.ligado) return '';
   const lista = P.promocoes || [], servs = P.servicos || [];
   const sem = servs.filter(x => !['ok', 'pendente'].includes(x.status)), lidas = servs.filter(x => x.status === 'ok').length;
@@ -8374,7 +8563,7 @@ function avisosBeneficios(h) {
   const vencem = S.d.beneficios.filter(ehMilhas).map(b => ({ b, v: milhasDe(b, hj).vence })).filter(x => x.v && diasEntre(hj, pData(x.v.data)) <= 60)
     .map(({ b, v }) => ({ k: `milhas:${b.id}:${v.data}`, t: `${nomeMilhas(b)}: ${NF0.format(v.qtd)} em ${fDataC(pData(v.data))}` }));
   // assinaturas em promoção que apareceram nos últimos 7 dias (1.64.0)
-  if (promosOn() && S.promos === undefined) carregarPromos();
+  if (promosOn() && S.promos === undefined && !FALTA.has('promos')) carregarPromos();
   const novas = promosOn() && S.promos && S.promos.ligado ? (S.promos.promocoes || []).filter(x => promoNova(x, hj)) : [];
   if (novas.length) {
     const n = new Set(novas.map(x => x.nome)).size, k = x => String(x.id || `promo:${x.nome}:${x.preco}`);
@@ -9081,7 +9270,7 @@ function maisIntegracoes() {
   ];
   // a ordem da família: os outros apps › CorrerIA › IA › Falar › Uso da IA › (as faturas por e-mail) › Sensores
   return cardOutrosApps(a) + cardBens(a) + cardCorreria(a) + cardIA() + (iaOn() ? cardMemoria() + cardFalar() + cardUsoIA() + cardEmail() + cardSenhas() : '') + cardEnergia() + cardSalarioHora() + cardCotacoes() + `
-    <section class="card" id="sensores">${maisCab('chart-column', 'Sensores no Home Assistant')}
+    <section class="card" id="sensores">${maisCab('activity', 'Sensores no Home Assistant')}
       ${linhaChave('sensores', sens, 'Criar sensores', 'O que o GerencIA acompanha aparece no Home Assistant, para usar em painéis e automações.')}
       ${sens ? `<div class="sub-op"><div class="sub-box sensor-list">${lista.map(([e, o]) => `<div class="sensor-row"><code>${e}</code><span>${esc(o)}</span></div>`).join('')}</div></div>` : ''}
     </section>`;
@@ -9190,7 +9379,7 @@ function custoUso(u) {
 function cardUsoIA() {
   const u = S.uso;
   let corpo;
-  if (!u) corpo = `<div class="status manual">Carregando…</div>`;
+  if (!u) corpo = faltaCartao('uso') || `<div class="status manual">Carregando…</div>`;
   else if (!u.today || !(u.days || []).length) corpo = `<div class="status manual">Sem dados de uso ainda.</div>`;
   else {
     const hojeK = u.days[u.days.length - 1].day;
@@ -9218,7 +9407,7 @@ function cardUsoIA() {
     corpo = `<div class="uso-cols"><div class="uso-hist"><div class="uso-tiles">${tile('Hoje', u.today)}${tile('7 dias', u.week)}${tile('Este mês', u.month)}</div>
       <div class="uso-chart" role="group" aria-label="Pedidos à IA nos últimos 7 dias">${barras}</div>
       <div class="uso-dias" aria-hidden="true">${u.days.map(x => `<span>${x.day === hojeK ? 'hoje' : diaSem(x.day)}</span>`).join('')}</div>
-      <p class="uso-cap" aria-live="polite">${diaLongo(sel.day)}: <b>${plural(sel.calls || 0, 'pedido', 'pedidos')}</b>${sel.errors ? `, ${sel.errors} com erro` : ''}${sel.quota ? `, ${sel.quota} ${sel.quota > 1 ? 'recusados' : 'recusado'} pelo limite` : ''}.</p>
+      ${/* 1.192.0: só do outro dia escolhido: os números de hoje já estão no quadrinho */ sel.day === hojeK ? '' : `<p class="uso-cap" aria-live="polite">${diaLongo(sel.day)}: <b>${plural(sel.calls || 0, 'pedido', 'pedidos')}</b>${sel.errors ? `, ${sel.errors} com erro` : ''}${sel.quota ? `, ${sel.quota} ${sel.quota > 1 ? 'recusados' : 'recusado'} pelo limite` : ''}.</p>`}
       ${/* 1.184.0: sem o Em 7 dias (o dono: "agora que tem o agrupar que mostra token e número de pedidos, isso aqui me pareceu desnecessário… tirar fora esse em 7 dias de todos os apps") */ ''}
       ${custoUso(u)}
       ${provedoresIA(u)}</div>
@@ -9421,12 +9610,12 @@ const DICAS_FREQ = { semana: ['Toda semana', 7], quinzena: ['A cada 15 dias', 15
 const freqDicas = v => DICAS_FREQ[v] ? v : Object.keys(DICAS_FREQ).find(k => DICAS_FREQ[k][1] === +v) || +v;
 function quemRecebe(chave = 'dicas_para', testar = true, tipo = '') {
   const P = S.avisoPessoas;
-  if (P === undefined) carregarPessoasAviso();
+  if (P === undefined && !FALTA.has('pessoas')) carregarPessoasAviso();
   const para = new Set(S.d.ajustes[chave] || []);
   const eu = P && P.pessoas ? P.pessoas.find(p => p.eu) : null;
   const porque = !P || !P.pessoas ? (P && P.erro) || '' : !eu ? 'Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).' : !eu.celular ? 'Nenhum celular ligado a você no Home Assistant.' : '';
   let h = `<div class="campo"><label>${ic('users', 'ic-s')}Quem recebe</label>`;
-  if (P === undefined) h += `<p class="nota">Procurando as pessoas da casa…</p>`;
+  if (P === undefined) h += faltaCartao('pessoas') || `<p class="nota">Procurando as pessoas da casa…</p>`;
   else if (!P || !P.pessoas) h += `<p class="nota">${esc((P && P.erro) || 'Não consegui ver as pessoas da casa.')}</p>`;
   else if (!P.pessoas.length) h += `<p class="nota">Nenhuma pessoa da casa no Home Assistant.</p>`;
   else {
@@ -9441,8 +9630,8 @@ function quemRecebe(chave = 'dicas_para', testar = true, tipo = '') {
 }
 function carregarPessoasAviso() {
   if (S.avisoPedido) return S.avisoPedido;
-  S.avisoPedido = api.avisoPessoas().then(r => r, () => ({ pessoas: null }))
-    .then(r => { S.avisoPessoas = r; S.avisoPedido = null; if (S.ui.maisTela === 'config') render(); return r; });
+  S.avisoPedido = api.avisoPessoas().then(r => (S.avisoPessoas = r), e => { faltou('pessoas', e, carregarPessoasAviso); return { pessoas: null }; })
+    .then(r => { S.avisoPedido = null; if (S.ui.maisTela === 'config') render(); return r; });
   return S.avisoPedido;
 }
 
@@ -9503,13 +9692,13 @@ function abrirFolha(montar, aoFechar, sobre) {
 // senão, vem das palavras do título (a primeira regra que bate)
 const ICONE_FOLHA = [[/^Apagar/, 'trash'], [/^Restaurar|^Versões/, 'archive-restore'], [/^Importar/, 'upload'], [/Falar/, 'mic'],
   [/^Conversa$/, 'chat'], [/^Colar/, 'clipboard-paste'], [/^Escolher fotos|^Imagem/, 'image'], [/IA|^Lendo/, 'ia'],
-  [/^Confirmar/, 'check'], [/fatura|^Pagar/, 'card'], [/saldo/i, 'wallet'], [/categoria/, 'blocks'], [/banco/i, 'bank'],
+  [/^Confirmar/, 'check'], [/fatura|^Pagar/, 'card'], [/saldo/i, 'wallet'], [/categoria/, 'tag'], [/banco/i, 'bank'],
   [/oportunidade/i, 'target'], [/milhas/i, 'plane'], [/benefício/i, 'gift'], [/^Aplicar/, 'plus'], [/^Transferir/, 'swap'],
   [/^Horizonte/, 'trend'], [/^Período/, 'calendar'], [/^Adicionar/, 'plus'], [/^Revisar|^Conferir/, 'list-checks'],
   [/remetente|E-mail|@/, 'mail'], [/fix[oa]/, 'repeat'], [/senha/i, 'lock'], [/^Bens/, 'sofa'], [/investimento|Aporte|aporte/, 'trend'],
   [/recebimento|Recebimento/, 'plus'], [/despesa|Despesa|parcela/, 'minus'], [/plano anual/, 'percent']];
 // e a janela de uma caixa de seleção (selectsheet.js), com o ícone do que se escolhe (sem um, o do título da caixa)
-const ICONE_CAIXA = { 'lf-vinc': 'receipt', categoria: 'blocks', contasel: 'bank', existente: 'trend', 'iae-tipo': 'layers', 'iae-idx': 'percent',
+const ICONE_CAIXA = { 'lf-vinc': 'receipt', categoria: 'tag', contasel: 'bank', existente: 'trend', 'iae-tipo': 'layers', 'iae-idx': 'percent',
   'frem-fixo': 'repeat', 'op-hora': 'clock', nivel: 'gift', cartao_nivel: 'card', 'ia-ent': 'chat', 'ia-fotos': 'camera', 'ia-pesquisa': 'search' };
 if (window.__selectSheet) window.__selectSheet.icon = sel => {
   const k = ICONE_CAIXA[sel.id] || ICONE_CAIXA[sel.dataset.iai] || ICONE_CAIXA[sel.dataset.iav] || ICONE_CAIXA[sel.dataset.fbcs];
@@ -9524,7 +9713,7 @@ const ICONE_CAMPO = [[/^opções$/i, 'toggle-right'], [/^cor\b/i, 'palette'], [/
   [/cole|mensagem/i, 'clipboard-paste'], [/valor|quanto|r\$|rendimento|cobrança|saldo|limite|preço|moeda/i, 'wallet'],
   [/meses|anos|data|vence|venc|fecha|dia\b|quando|período/i, 'calendar'], [/hor[aá]/i, 'clock'], [/banco|conta\b/i, 'bank'],
   [/cartão|cartões|fatura/i, 'card'], [/fixo|repet|parcela|assinatura/i, 'repeat'], [/de quem|pessoa|titular|quem/i, 'user'],
-  [/tipo|categoria|grupo/i, 'blocks'], [/caminho/i, 'smartphone'], [/e-mail|remetente/i, 'mail'], [/nível/i, 'gift']];
+  [/categoria/i, 'tag'], [/tipo|grupo/i, 'blocks'], [/caminho/i, 'smartphone'], [/e-mail|remetente/i, 'mail'], [/nível/i, 'gift']];
 const iconeCampo = t => (ICONE_CAMPO.find(([re]) => re.test(String(t || ''))) || [0, 'edit'])[1];
 function iconesCampos(raiz) {
   // 1.192.0: e o dos campos lado a lado (Fecha dia e Vence dia, Saldo e Nível, Para quem e Limite)
@@ -9660,7 +9849,7 @@ function pintarSair() {
   if (!SAIR || !root) return;
   root.insertAdjacentHTML('beforeend', `<div class="sair-fundo" data-a="sair-ficar"><div class="sair-caixa" role="alertdialog" aria-modal="true" aria-labelledby="sair-t" data-a="sair-nada">
     <h2 id="sair-t"><span class="folha-ic" aria-hidden="true">${ic('alert')}</span>Salvar as mudanças?</h2>
-    <p>Você mudou e ainda não salvou.</p>
+    <p>Você mudou e não salvou.</p>
     <div class="btns-2"><button class="btn perigo" data-a="sair-descartar">${ic('x')}Descartar</button><button class="btn pri" data-a="sair-salvar">${ic('check')}Salvar</button></div></div></div>`);
 }
 // o X, o Cancelar, o fundo e o Esc: com mudança, pergunta antes (true: a pergunta abriu)
@@ -9831,26 +10020,31 @@ function aplicarAjuda(atual) {
 }
 function confirmarAplicar() {
   const a = AP, inv0 = S.d.investimentos.find(i => i.id === a.inv);
-  if (!inv0) return;
+  if (!inv0) { AP = null; fecharFolha(); toast(INV_SUMIU); return; }
   if (a.modo === 'total' && a.total > 0 && !(a.valor > 0)) { a.erro = `O total precisa ser maior que os ${brl(valorHoje(inv0))} de hoje.`; pintarFolha(); return; }
   if (!(a.valor > 0)) { a.erro = a.modo === 'total' ? 'Coloque o total.' : 'Coloque o valor.'; pintarFolha(); return; }
   const pl = aportesPendentes().find(l => l.id === a.destino);
   const hj = iso(hoje());
+  let posto = a.valor;
   persistir(d => {
     const inv = d.investimentos.find(i => i.id === a.inv);
-    if (!inv) return;
-    definirValor(inv, a.modo === 'total' ? round2(a.total) : round2(valorHoje(inv, hoje(), d) + a.valor), hj);
+    if (!inv) recusar(INV_SUMIU, true);
+    if (pl) conferirAporte(d, pl);
+    const antes = valorHoje(inv, hoje(), d);
+    posto = round2(a.modo === 'total' ? a.total - antes : a.valor);  // o total de agora: o aporte é a diferença para o que o outro deixou
+    if (!(posto > 0.005)) recusar();
+    definirValor(inv, a.modo === 'total' ? round2(a.total) : round2(antes + a.valor), hj);
     if (pl) {
-      if (pl.virtual) d.lancamentos.push(materializar(pl, { valor: round2(a.valor), pago: true, investimento: inv.id }));
-      else { const x = d.lancamentos.find(y => y.id === pl.id); if (x) Object.assign(x, { valor: round2(a.valor), pago: true, investimento: inv.id }); }
+      if (pl.virtual) d.lancamentos.push(materializar(pl, { valor: posto, pago: true, investimento: inv.id }));
+      else { const x = d.lancamentos.find(y => y.id === pl.id); if (x) Object.assign(x, { valor: posto, pago: true, investimento: inv.id }); }
       const r = pl.recorrencia && d.recorrencias.find(x => x.id === pl.recorrencia);
       if (r && !r.investimento) r.investimento = inv.id;
     } else if (a.destino === 'novo') {
       if (!d.categorias.some(c => c.id === 'c-investimentos')) d.categorias.push(clone(CATEGORIAS_PADRAO.find(c => c.id === 'c-investimentos')));
-      d.lancamentos.push({ id: uid(), tipo: 'despesa', aporte: true, descricao: `Aporte: ${inv.nome}`, valor: round2(a.valor), categoria: 'c-investimentos',
+      d.lancamentos.push({ id: uid(), tipo: 'despesa', aporte: true, descricao: `Aporte: ${inv.nome}`, valor: posto, categoria: 'c-investimentos',
         conta: a.conta || '', cartao: false, data: a.data || hj, pago: (a.data || hj) <= hj, obs: '', investimento: inv.id });
     }
-  }, `Aplicado ${brl(a.valor, 0)} em ${inv0.nome}`).then(ok => { if (ok) { AP = null; fecharFolha(); } });
+  }, () => `Aplicado ${brl(posto, 0)} em ${inv0.nome}`).then(ok => { if (ok) { AP = null; fecharFolha(); } });
 }
 
 // O novo valor de hoje de um investimento. Num bem separado por categoria, o valor de hoje é a soma das partes: elas
@@ -9915,7 +10109,7 @@ function montarTransferir() {
 }
 function confirmarTransferir() {
   const t = TR, de0 = S.d.investimentos.find(i => i.id === t.de), para0 = S.d.investimentos.find(i => i.id === t.para);
-  if (!de0) return;
+  if (!de0) { fecharFolha(); toast(INV_SUMIU); return; }
   const atual = round2(valorHoje(de0));
   if (!(t.valor > 0) || t.valor > atual + 0.005) { t.erro = 'valor'; pintarFolha(); return; }
   if (!para0) { t.erro = 'para'; pintarFolha(); return; }
@@ -9923,8 +10117,10 @@ function confirmarTransferir() {
   const hj = iso(hoje()), agora = new Date().toISOString();
   persistir(d => {
     const de = d.investimentos.find(i => i.id === t.de), para = d.investimentos.find(i => i.id === t.para);
-    if (!de || !para) return;
-    const resta = Math.max(0, round2(valorHoje(de, hoje(), d) - t.valor));
+    if (!de) recusar(INV_SUMIU, true);
+    const tem = round2(valorHoje(de, hoje(), d));
+    if (!para || t.valor > tem + 0.005) recusar();  // o outro já passou o dinheiro, ou apagou o destino
+    const resta = Math.max(0, round2(tem - t.valor));
     definirValor(para, round2(valorHoje(para, hoje(), d) + t.valor), hj);
     if (apagar && resta < 0.005) d.investimentos = d.investimentos.filter(i => i.id !== de.id);
     else definirValor(de, resta, hj);
@@ -9940,13 +10136,13 @@ function camposBens(f) {
     return `<div class="campo"><div class="lbl">Valor por categoria</div><div class="bens-partes">${catsBens().map(([k, n]) =>
       `<label class="bens-tx"><span>${esc(n)}<small>${rotPerda(taxaBem(k))}</small></span><span class="pref mini larga"><span>R$</span><input data-fparte="${k}" inputmode="numeric" value="${f.partes && f.partes[k] ? NF2.format(f.partes[k]) : ''}" placeholder="0,00" aria-label="Valor em ${esc(n)}"></span></label>`).join('')}</div>
       <div class="ajuda" id="partes-soma">Total: <b>${brl(soma)}</b>. As taxas ficam em Configurações › Opções.</div>
-      <button type="button" class="link" data-a="f-dividir" data-v="">${ic('layers', 'ic-s')}Usar uma categoria só</button></div>`;
+      <button type="button" class="link" data-a="f-dividir" data-v="">${ic('tag', 'ic-s')}Usar uma categoria só</button></div>`;
   }
   const cs = catsBens(), extra = f.categoria_bem && !cs.some(c => c[0] === f.categoria_bem) ? [[f.categoria_bem, nomeCatBem(f.categoria_bem)]] : [];
   return `<div class="campo"><div class="lbl">Categoria</div><div class="chips" style="margin:0">${[...cs, ...extra].map(([k, n]) =>
       `<button class="chip${(f.categoria_bem || 'outros') === k ? ' on' : ''}" data-a="f-set" data-k="categoria_bem" data-v="${k}">${ic('sofa', 'ic-s')}${n}</button>`).join('')}</div>
       <div class="ajuda">${rotPerda(taxaBem(f.categoria_bem || 'outros'))}. As taxas ficam em Configurações › Opções.</div>
-      <button type="button" class="link" data-a="f-dividir" data-v="1">${ic('layers', 'ic-s')}Separar o valor por categoria</button></div>`;
+      <button type="button" class="link" data-a="f-dividir" data-v="1">${ic('tag', 'ic-s')}Separar o valor por categoria</button></div>`;
 }
 
 // 1.99.0: um papel da bolsa (ação, fundo imobiliário, ETF, BDR): com o código e a quantidade, o valor é a quantidade vezes a
@@ -10116,18 +10312,19 @@ function abrirIndice(k) {
 }
 
 /* --------- backups (1.107.0, PADROES.md: "o restaurar backup deve estar dentro de um botão de backups, igual o ver versões") */
-// a lista para a janela, um pedido de cada vez; o que não veio (sem conexão) fica escrito nela, e não «Nenhum backup»
+// a lista para a janela, um pedido de cada vez; o que não veio (sem conexão) fica escrito nela (FALTA), e não «Nenhum backup»
 function pedirBackups() {
   if (S.backups != null || S.bkPedido) return;
-  S.bkPedido = true; S.bkErro = '';
-  api.backups().then(b => { S.backups = b; }, e => { S.bkErro = e.message; }).then(() => { S.bkPedido = false; if (FOLHA) pintarFolha(); });
+  S.bkPedido = true;
+  FALTA.delete('backups');
+  api.backups().then(b => { S.backups = b; }, e => faltou('backups', e, pedirBackups)).then(() => { S.bkPedido = false; if (FOLHA) pintarFolha(); });
 }
 function abrirBackups() {
   abrirFolha(() => {
     const bks = S.backups;
     return {
       titulo: 'Backups', icone: 'archive',
-      corpo: !DEMO && bks == null ? (S.bkErro ? `<p class="msg-erro">${esc(S.bkErro)}</p>` : '<p style="color:var(--muted)">Carregando…</p>')
+      corpo: !DEMO && bks == null ? faltaJanela('backups') || '<p style="color:var(--muted)">Carregando…</p>'
         : !(bks || []).length ? '<p style="color:var(--muted)">Nenhum backup. Toque em Criar backup.</p>'
           : bks.slice(0, 10).map(b => {
             const dt = new Date(b.quando);
@@ -10151,10 +10348,12 @@ function oQueSai(d) {
 // e cada versão diz o que tem dentro: os lançamentos primeiro
 const oQueTem = v => [v.lancamentos && plural(v.lancamentos, 'lançamento', 'lançamentos'), v.investimentos && plural(v.investimentos, 'investimento', 'investimentos'), v.investimentos && brl(v.total, 0)].filter(Boolean);
 function abrirVersoes() {
-  let lista = null, erro = null;
+  let lista = null;
+  const pedir = () => api.versoes().then(l => { lista = l; }, e => faltou('versoes', e, pedir)).then(() => { if (FOLHA) pintarFolha(); });
+  FALTA.delete('versoes');
   abrirFolha(() => ({
     titulo: 'Versões anteriores',
-    corpo: erro ? `<p class="msg-erro">${esc(erro)}</p>` : lista == null ? '<p style="color:var(--muted)">Carregando…</p>'
+    corpo: lista == null ? faltaJanela('versoes') || '<p style="color:var(--muted)">Carregando…</p>'
       : !lista.length ? '<p style="color:var(--muted)">Nenhuma versão anterior. A primeira aparece depois que você mudar alguma coisa.</p>'
         : lista.map(v => {
           const q = v.quando ? new Date(v.quando) : null;
@@ -10164,7 +10363,7 @@ function abrirVersoes() {
             <button class="btn peq" data-a="restaurar" data-v="${esc(v.nome)}">${ic('archive-restore', 'ic-s')}Restaurar</button></div>`;
         }).join(''),
   }));
-  api.versoes().then(l => { lista = l; pintarFolha(); }).catch(e => { erro = e.message; pintarFolha(); });
+  pedir();
 }
 
 /* ------------------------------------------------------------------ render */
@@ -10218,7 +10417,7 @@ function pintarLado() {
     ${/* 1.157.0 (o dono, com o print do Caixa na barra lateral: "tira esse cara em vermelho ali"): sem o número das atrasadas */ ''}    ${link('caixa', 'Caixa', 'fluxo')}
     ${link('investimentos', 'Investimentos', 'wallet')}
     ${/* 1.120.0 (o PADROES.md, «Tela grande»: o Relatório na barra lateral; o Mais não repete) */ ''}<button class="side-link" data-a="mais-tela" data-v="graficos" data-caminho="/graficos"${maisTela() === 'graficos' ? ' aria-current="page"' : ''}>${ic('chart-column')}<span>Gráficos</span></button>
-    <button class="side-link" data-a="mais-tela" data-v="relatorio" data-caminho="/relatorio"${maisTela() === 'relatorio' ? ' aria-current="page"' : ''}>${ic('file')}<span>Relatório</span></button>
+    <button class="side-link" data-a="mais-tela" data-v="relatorio" data-caminho="/relatorio"${maisTela() === 'relatorio' ? ' aria-current="page"' : ''}>${ic('clipboard-list')}<span>Relatório</span></button>
     ${/* 1.145.0: o Relatório de oportunidades e benefícios é uma aba do Relatório (sem a linha Oportunidades) */ ''}
     ${link('mais', 'Mais', 'dots')}</nav>`;
   const pb = new Map();
@@ -10515,23 +10714,10 @@ function render() {
   ajustarTextos();
   requestAnimationFrame(ajustarTextos);
   // um pedido de cada vez: enquanto a resposta não chega, redesenhar Mais não pede de novo
-  if (S.ui.tab === 'mais' && !S.ia && !S.iaPedido && !DEMO && iaOn()) {
-    S.iaPedido = true;
-    api.iaStatus().then(st => { S.ia = st; if (S.ui.tab === 'mais') render(); }).catch(() => {}).finally(() => { S.iaPedido = false; });
-  }
-  if (maisTela() === 'config' && (maisAba() === 'integracoes' || temBusca('config')) && iaOn() && !S.usoPedido && (!S.uso || Date.now() - (S.usoEm || 0) > 30000)) {
-    S.usoPedido = true;
-    api.iaUso().then(u => { S.uso = u; }).catch(() => { if (!S.uso) S.uso = { today: null, days: [] }; })
-      .finally(() => { S.usoPedido = false; S.usoEm = Date.now(); if (S.ui.tab === 'mais') render(); });
-  }
-  // 1.185.0: o Uso da IA dos Gráficos lê o mesmo uso (de novo depois de 30 s); desenha de novo só se o cartão mudou
-  if (maisTela() === 'graficos' && iaOn() && !S.usoPedido && (!S.uso || Date.now() - (S.usoEm || 0) > 30000)) {
-    S.usoPedido = true;
-    const antes = cardUsoIAG(S.uso);
-    api.iaUso().then(u => { S.uso = u; }).catch(() => { if (!S.uso) S.uso = { today: null, days: [] }; })
-      .finally(() => { S.usoPedido = false; S.usoEm = Date.now(); if (maisTela() === 'graficos' && cardUsoIAG(S.uso) !== antes) render(); });
-  }
-  if (maisTela() === 'config' && (maisAba() === 'dados' || temBusca('config')) && !S.bkErro) pedirBackups();
+  if (S.ui.tab === 'mais' && !S.ia && !S.iaPedido && !DEMO && iaOn() && !FALTA.has('ia')) carregarIA();
+  // 1.185.0: o Uso da IA dos Gráficos lê o mesmo uso das Configurações
+  if ((maisTela() === 'graficos' || (maisTela() === 'config' && (maisAba() === 'integracoes' || temBusca('config')))) && usoVelho()) carregarUso();
+  if (maisTela() === 'config' && (maisAba() === 'dados' || temBusca('config')) && !FALTA.has('backups')) pedirBackups();
   if (foco) { const el = $(`[data-ui="${foco}"]`); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) { /* ok */ } } }
   aplicarBuscas();  // 1.110.0
   focoInvest();  // 1.127.0
@@ -10867,8 +11053,9 @@ document.addEventListener('click', ev => {
       api.memoriaMudar(a === 'mem-add' ? { acao: 'nova', texto: ($('#mem-texto') || {}).value || '' } : { acao: 'apagar', id: el.dataset.v })
         .then(r => { S.mem = r; render(); toast(a === 'mem-add' ? 'A IA vai lembrar' : 'Apagado da memória'); }).catch(e => toast(e.message));
       break;
-    case 'voz-verificar': S.voz = null; render(); api.vozStatus().then(v => { S.voz = v; render(); toast(v.pronta ? 'Fala para texto atualizada' : (v.motivo || 'Sem fala para texto')); }).catch(e => { S.voz = { pronta: false, motivo: e.message }; render(); }); break;
-    case 'ia-verificar': S.ia = null; carregarVoz(); render(); api.iaStatus().then(st => { S.ia = st; render(); toast(st.pronta ? 'IA pronta' : (st.motivo || 'IA não está pronta')); }).catch(e => toast(e.message)); break;
+    case 'falta-de-novo': pedirDeNovo(v); if (FOLHA) pintarFolha(); else render(); break;
+    case 'voz-verificar': S.voz = null; carregarVoz().then(x => toast(x.pronta ? 'Fala para texto atualizada' : (x.motivo || 'Sem fala para texto'))); render(); break;
+    case 'ia-verificar': S.ia = null; carregarVoz(); carregarIA().then(st => toast(st.pronta ? 'IA pronta' : (st.motivo || 'IA não está pronta'))); render(); break;
     case 'f-foto-add':
       escolherArquivo('image/*').then(async file => {
         if (!file) return;
@@ -10936,6 +11123,7 @@ document.addEventListener('click', ev => {
         }
       }).then(ok => {
         if (!ok) return;
+        FALTA.clear();  // a chave muda o que a tela pede
         if (k === 'ia') { S.ia = null; S.uso = null; S.emails = undefined; carregarVoz(); render(); }
         if (k === 'dicas') carregarDicas();
         if (k === 'oportunidades') { S.oport = undefined; S.promos = undefined; render(); }
@@ -11152,12 +11340,20 @@ document.addEventListener('click', ev => {
       // valeria o dia da compra: a fatura aberta virava contas atrasadas e a paga mudava de mês no Caixa)
       const alvo = FB.id, ks = new Set((S.d.bancos.find(b => b.id === alvo)?.contas || []).map(c => c.id)), doBanco = l => !l.pulado && ks.has(l.conta);
       const ls = S.d.lancamentos.filter(doBanco), compras = new Map(ls.filter(l => l.cartao).map(l => [l.id, dataCaixa(l)]));
+      // e o fixo que já caiu numa fatura (a compra dele não está lançada) vira a conta do vencimento dela
+      const doFixo = lancamentosEntre(addYm(compHoje(), -2), addYm(compHoje(), 3)).filter(l => l.virtual && l.cartao && ks.has(l.conta) && l.data <= iso(hoje()) && l.dc !== l.data);
       const ns = [S.d.investimentos.filter(i => i.banco === alvo).length, ls.length, S.d.recorrencias.filter(doBanco).length];
       const o = [['investimento', 'investimentos'], ['lançamento', 'lançamentos'], ['fixo', 'fixos']].map((x, k) => ns[k] && plural(ns[k], ...x)).filter(Boolean);
-      confirmar({ titulo: 'Apagar banco?', texto: o.length ? `${juntarE(o)} ${ns.reduce((a, b) => a + b, 0) === 1 ? 'fica' : 'ficam'} sem banco. Dá para escolher outro depois.${ls.some(l => l.cartao && !l.pago) ? ' As compras da fatura aberta viram contas a pagar no vencimento dela.' : ''}` : 'O banco sai da lista.', botao: 'Apagar', perigo: true,
+      confirmar({ titulo: 'Apagar banco?', texto: o.length ? `${juntarE(o)} ${ns.reduce((a, b) => a + b, 0) === 1 ? 'fica' : 'ficam'} sem banco. Dá para escolher outro depois.${doFixo.length || ls.some(l => l.cartao && !l.pago) ? ' As compras da fatura aberta viram contas a pagar no vencimento dela.' : ''}` : 'O banco sai da lista.', botao: 'Apagar', perigo: true,
         acao: () => persistir(d => {
           d.bancos = d.bancos.filter(b => b.id !== alvo);
           d.investimentos.forEach(i => { if (i.banco === alvo) i.banco = ''; });
+          for (const l of doFixo) {
+            if (d.lancamentos.some(x => x.recorrencia === l.recorrencia && x.competencia === l.competencia)) continue;
+            const x = materializar(l);
+            compras.set(x.id, l.dc);
+            d.lancamentos.push(x);
+          }
           for (const l of d.lancamentos) {
             const v = ks.has(l.conta) && compras.get(l.id);
             if (v && v !== l.data) { l.obs = [l.obs, `Compra de ${fData(pData(l.data))}`].filter(Boolean).join(' · '); l.data = v; }
@@ -11560,7 +11756,11 @@ const bensOn = () => S.d.ajustes.bens !== false && !!(S.bens && S.bens.ok && S.b
 function carregarBens(forcar) {
   if (S.d.ajustes.bens === false) { S.bens = null; return; }
   (forcar ? api.bensAtualizar() : api.bens()).then(r => { S.bens = r; if (!FOLHA || FOLHA.montar === montarBens) { if (FOLHA) pintarFolha(); render(); } })
-    .catch(e => { S.bens = { ok: false, motivo: e.message }; });
+    .catch(e => {
+      S.bens = { ok: false, motivo: e.semRede ? e.curto : e.message };
+      if (e.semRede) quandoVoltar('bens', () => carregarBens());
+      if (FOLHA && FOLHA.montar === montarBens) pintarFolha(); else if (!FOLHA && maisTela() === 'config') render();
+    });
 }
 function cardBens(a) {
   const b = S.bens, on = a.bens !== false;

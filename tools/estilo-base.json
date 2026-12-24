@@ -5,17 +5,10 @@
    "caixinha|type=\"checkbox\"": 1,
    "letra|18.5px": 2
   },
-  "gerencia/app/www/selectsheet.js": {
-   "letra|17px": 1
-  },
   "gerencia/app/www/styles.css": {
    "letra|0.9em": 1,
    "letra|11px": 1,
-   "letra|17px": 11,
    "letra|18px": 5,
-   "letra|19px": 12,
-   "letra|21px": 9,
-   "letra|22px": 2,
    "letra|24px": 1,
    "letra|25px": 3,
    "letra|26px": 1,

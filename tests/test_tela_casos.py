@@ -2558,8 +2558,8 @@ class TestUltimosCasos(Casos):
         self.js("(T.AP = null, true)")
         self.js("(window.__d = T.S.d, T.S.d = null, T.render(), T.S.d = window.__d, true)")
         self.js("(T.api.iaUso = async () => { throw new Error('x'); }, T.S.uso = undefined, T.S.usoPedido = false, Object.assign(T.S.ui, { tab: 'mais', maisTela: 'config', maisAba: 'integracoes' }), T.render(), true)")
-        self.pg.wait_for_function("() => !!window.GERENCIA_TESTE.S.uso")
-        self.assertEqual(self.js("T.S.uso"), {"today": None, "days": []})
+        self.pg.wait_for_function("() => document.querySelector('#uso-ia [data-a=\"falta-de-novo\"]')")
+        self.assertEqual(self.js("[T.S.uso === undefined, T.FALTA.get('uso').texto]"), [True, "x"], "1.192.0: o que houve, e não «Sem dados de uso»")
         self.js("(Object.assign(T.S.ui, { tab: 'agora', maisTela: '' }), T.S.uso = undefined, T.render(), true)")
 
     def test_leitura_do_caixa_sem_categoria_do_tipo(self):

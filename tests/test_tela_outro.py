@@ -18,6 +18,14 @@ DOIS_ANOS = {"id": "r-24", "tipo": "despesa", "descricao": "Revisão do carro", 
 HORAS = {"hora_on": True, "hora_fixo": "r-sal", "hora_valor": 50, "hora_mes": 160}
 VIP = {"id": "bn-vip", "nome": "Sala VIP", "origem": "conta:k-ana", "tipo": "contagem", "total": 6, "renova": "dias", "cada": 15, "desde": "2026-10-20", "usos": []}
 META = {"id": "mt-1", "tipo": "gasto", "origem": "conta:k-ana", "valor": 9000, "periodo": "meses", "cada": 3, "ganha": "Sala VIP"}
+
+
+def lanc_fixo(ident, ym, data, pago):
+    """Uma vez do Condomínio já lançada."""
+    return {"id": ident, "tipo": "despesa", "descricao": "Condomínio", "valor": 300, "categoria": "", "conta": "k-verde", "cartao": False, "data": data, "pago": pago, "obs": "",
+            "recorrencia": "r-3", "competencia": ym}
+
+
 # o que não cabe no botão (a letra a menos de 3 px da borda), o que não tem 50 px e o respiro de cima do número
 MEDIDAS = """(() => { const fora = [];
   for (const b of document.querySelectorAll('.seg:has(.on) > button')) { if (!b.getClientRects().length || !b.closest('.campo, .sub-box')?.querySelector('.outro-n')) continue;
@@ -167,6 +175,59 @@ class TestRepetir(_Outro):
         self.clicar('#folhas [data-a="escolha"]')
         self.assertEqual([(x["competencia"], x["pulado"]) for x in self.dados()["lancamentos"]], [("2027-02", True)])
         self.assertEqual(self.js("T.proximaVez(T.S.d.recorrencias[0])"), "2026-11-10", "a de novembro continua")
+
+    def mudar_o_mes(self, data, ident="r-3", **campos):
+        """Abre a próxima vez do fixo, leva a data para outro mês e toca em Salvar todas as vezes."""
+        self.clicar(f'#fixos-outros [data-id="{ident}"], #fixos-ano [data-id="{ident}"]')
+        self.preencher("#lf-data", data)
+        self.clicar('#folhas .folha-pe .btn:has-text("Salvar tod")')
+        return self.dados()["recorrencias"][0]
+
+    def test_a_data_em_outro_mes_leva_as_proximas_vezes(self):
+        """Antes, só o dia mudava: o de fevereiro levado para 20 de março ficava em 20 de fevereiro."""
+        self.abrir(base(bancos=BANCOS, recorrencias=[TRES]), ui={"tab": "mais", "maisTela": "caixa"})
+        r = self.mudar_o_mes("2027-03-20")
+        self.assertEqual((r["inicio"], r["dia"]), ("2026-12", 20), "a de novembro, que falta, também anda um mês")
+        self.assertEqual([ym for ym in ("2026-08", "2026-11", "2026-12", "2027-01", "2027-02", "2027-03", "2027-06") if calc.ativa_em(r, ym)], ["2026-12", "2027-03", "2027-06"])
+        self.assertEqual(self.dados()["lancamentos"][0] | {"id": ""}, {"id": "", "tipo": "despesa", "descricao": "Condomínio", "valor": 300, "categoria": "", "conta": "k-verde", "cartao": False,
+                         "data": "2026-08-10", "pago": False, "obs": "", "recorrencia": "r-3", "competencia": "2026-08"}, "a de agosto, que passou sem pagar, fica no mês dela")
+        self.assertEqual(self.js("T.proximaVez(T.S.d.recorrencias[0])"), "2026-12-20")
+
+    def test_o_que_ja_foi_pago_fica_no_mes_dele(self):
+        ls = [lanc_fixo("l-ago", "2026-08", "2026-08-10", True), lanc_fixo("l-nov", "2026-11", "2026-11-10", True), lanc_fixo("l-fev", "2027-02", "2027-02-10", False)]
+        self.abrir(base(bancos=BANCOS, recorrencias=[dict(TRES, fim="2027-08")], lancamentos=ls), ui={"tab": "mais", "maisTela": "caixa"})
+        r = self.mudar_o_mes("2027-03-15")
+        self.assertEqual((r["inicio"], r["dia"], r["fim"]), ("2027-03", 15, "2027-09"), "são as mesmas vezes, um mês depois")
+        self.assertEqual([(x["id"], x["competencia"], x["data"]) for x in self.dados()["lancamentos"]],
+                         [("l-ago", "2026-08", "2026-08-10"), ("l-nov", "2026-11", "2026-11-10"), ("l-fev", "2027-03", "2027-03-15")])
+        self.assertEqual(self.js("T.lancamentosEntre('2026-08', '2027-06').map(l => l.dc)"), ["2026-08-10", "2026-11-10", "2027-03-15", "2027-06-15"], "nada em dobro")
+
+    def test_a_ja_paga_adiantada_guarda_a_vez_dela(self):
+        self.abrir(base(bancos=BANCOS, recorrencias=[TRES], lancamentos=[lanc_fixo("l-ago", "2026-08", "2026-08-10", True), lanc_fixo("l-fev", "2027-02", "2026-11-01", True)]),
+                   ui={"tab": "mais", "maisTela": "caixa"})
+        self.js("(T.abrirLancamento('v:r-3:2026-11'), true)")
+        self.preencher("#lf-data", "2026-12-10")
+        self.clicar('#folhas .folha-pe .btn:has-text("Salvar todas as vezes")')
+        self.assertEqual(self.js("T.lancamentosEntre('2026-08', '2027-07').map(l => [l.dc, l.pago])"), [["2026-08-10", True], ["2026-11-01", True], ["2026-12-10", False], ["2027-06-10", False]])
+
+    def test_o_de_todo_ano_muda_de_mes(self):
+        self.abrir(base(bancos=BANCOS, recorrencias=[dict(TRES, descricao="IPVA", freq="anual", cada=None, inicio="2027-01")]), ui={"tab": "mais", "maisTela": "caixa"})
+        r = self.mudar_o_mes("2027-02-05")
+        self.assertEqual((r["inicio"], r["dia"], self.js("T.proximaVez(T.S.d.recorrencias[0])")), ("2027-02", 5, "2027-02-05"))
+        # e para antes
+        r = self.mudar_o_mes("2026-12-28")
+        self.assertEqual((r["inicio"], r["dia"]), ("2026-12", 28))
+        self.assertEqual(self.dados()["lancamentos"], [])
+
+    def test_a_ultima_ja_paga_nao_traz_outra(self):
+        """Um fixo que acabou, com tudo pago: mudar a data de uma paga muda só ela."""
+        self.abrir(base(bancos=BANCOS, recorrencias=[dict(TRES, fim="2026-08")], lancamentos=[lanc_fixo("l-ago", "2026-08", "2026-08-10", True)]))
+        self.js("(T.abrirLancamento('l-ago'), true)")
+        self.preencher("#lf-data", "2026-09-10")
+        self.clicar('#folhas .folha-pe .btn:has-text("Salvar todas as vezes")')
+        r = self.dados()["recorrencias"][0]
+        self.assertEqual((r["inicio"], r["fim"]), ("2026-08", "2026-08"))
+        self.assertEqual([(x["competencia"], x["data"]) for x in self.dados()["lancamentos"]], [("2026-08", "2026-09-10")])
 
     def test_parar_a_partir_de(self):
         self.abrir(base(bancos=BANCOS, recorrencias=[TRES]), ui={"tab": "mais", "maisTela": "caixa"})

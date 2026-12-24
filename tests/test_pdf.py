@@ -105,10 +105,12 @@ class TestTexto(unittest.TestCase):
         d.texto(0, 0, None)
         self.assertEqual(ler_pdf(d.bytes()), [[]])
 
-    def test_o_que_nao_cabe_em_winansi_vira_interrogacao(self):
+    def test_o_que_nao_cabe_em_winansi_vira_interrogacao_e_o_emoji_sai(self):
+        """1.192.0: o emoji sai com o espaço dele (a letra do PDF não tem o desenho); outra letra de fora continua «?»."""
         d = pdf.Documento()
         d.texto(0, 0, "Casa 🏠")
-        self.assertEqual(ler_pdf(d.bytes())[0], ["Casa ?"])
+        d.texto(0, 20, "Casa 家")
+        self.assertEqual(ler_pdf(d.bytes())[0], ["Casa", "Casa ?"])
 
     def test_negrito_cor_e_posicao(self):
         d = pdf.Documento()
@@ -141,6 +143,7 @@ class TestMedidas(unittest.TestCase):
     def test_simbolos(self):
         self.assertAlmostEqual(pdf.largura("…", 10), 10)
         self.assertAlmostEqual(pdf.largura("·", 10), 2.78)
+        self.assertAlmostEqual(pdf.largura("R$\xa01", 10), pdf.largura("R$ 1", 10), msg="o espaço que não parte mede como o comum")
         self.assertAlmostEqual(pdf.largura("中", 10), 5.56, msg="o que não conhece mede como uma letra comum")
 
     def test_cortar(self):

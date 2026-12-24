@@ -62,22 +62,22 @@ def _nomes(tabela):
 
 class TestIpConferido(unittest.TestCase):
     def test_da_internet(self):
-        with _nomes({"banco.exemplo": ["8.8.8.8", "2001:4860:4860::8888"]}):
-            self.assertEqual(internet.ip_conferido("banco.exemplo", 443), "8.8.8.8")
+        with _nomes({"banco.exemplo": ["8.8.8.8", "2001:4860:4860::8888", "8.8.8.8"]}):
+            self.assertEqual(internet.ips_conferidos("banco.exemplo", 443), ["8.8.8.8", "2001:4860:4860::8888"])
 
     def test_da_casa_nao(self):
         for ip in ("127.0.0.1", "192.168.0.1", "10.0.0.5", "172.30.32.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1%eth0",
                    "::ffff:192.168.0.1"):
             with self.subTest(ip), _nomes({"site.exemplo": [ip]}), self.assertRaises(internet.EnderecoBloqueado):
-                internet.ip_conferido("site.exemplo", 80)
+                internet.ips_conferidos("site.exemplo", 80)
 
     def test_um_da_casa_no_meio_ja_nao_abre(self):
         with _nomes({"site.exemplo": ["8.8.8.8", "192.168.0.1"]}), self.assertRaises(internet.EnderecoBloqueado):
-            internet.ip_conferido("site.exemplo", 80)
+            internet.ips_conferidos("site.exemplo", 80)
 
     def test_nome_que_nao_existe(self):
         with _nomes({}), self.assertRaises(internet.EnderecoBloqueado):
-            internet.ip_conferido("nada.exemplo", 80)
+            internet.ips_conferidos("nada.exemplo", 80)
 
 
 class TestAbrir(unittest.TestCase):
@@ -90,10 +90,10 @@ class TestAbrir(unittest.TestCase):
         t.start()
         self.addCleanup(t.stop)
 
-    def publico(self):
+    def publico(self, *ips):
         """site.exemplo passa como da internet e leva ao servidor de mentira; os outros nomes são conferidos de verdade."""
-        de_verdade = internet.ip_conferido
-        return mock.patch.object(internet, "ip_conferido", lambda host, porta: "127.0.0.1" if host == "site.exemplo" else de_verdade(host, porta))
+        de_verdade = internet.ips_conferidos
+        return mock.patch.object(internet, "ips_conferidos", lambda host, porta: list(ips or ["127.0.0.1"]) if host == "site.exemplo" else de_verdade(host, porta))
 
     def test_o_endereco_da_casa_nao_recebe_o_pedido(self):
         for url in (self.dentro + "/oi", f"http://localhost:{self.p.porta}/oi", f"http://[::1]:{self.p.porta}/oi", f"http://2130706433:{self.p.porta}/oi"):
@@ -110,6 +110,20 @@ class TestAbrir(unittest.TestCase):
         with self.publico(), internet.abrir(urllib.request.Request(f"http://site.exemplo:{self.p.porta}/oi", headers={"User-Agent": "x"}), timeout=5) as r:
             self.assertEqual(r.read().decode(), "Olá")
         self.assertEqual(self.p.pedidos, [("/oi", f"site.exemplo:{self.p.porta}")])
+
+    def test_o_primeiro_endereco_sem_caminho(self):
+        """Um nome com IPv6 e IPv4, na casa sem IPv6: o segundo endereço abre (antes, «Network is unreachable»)."""
+        de_verdade = socket.create_connection
+
+        def ligar(end, *r):
+            if ":" in end[0]:
+                raise OSError(101, "Network is unreachable")
+            return de_verdade(end, *r)
+        with mock.patch.object(internet.socket, "create_connection", ligar):
+            with self.publico("2001:4860:4860::8888", "127.0.0.1"), internet.abrir(f"http://site.exemplo:{self.p.porta}/oi", timeout=5) as r:
+                self.assertEqual(r.read().decode(), "Olá")
+            with self.publico("2001:4860:4860::8888"), self.assertRaisesRegex(urllib.error.URLError, "unreachable"):
+                internet.abrir(f"http://site.exemplo:{self.p.porta}/oi", timeout=5)
 
     def test_o_redirecionamento_e_conferido_de_novo(self):
         self.p.rotas.update({"/outra": ("ir", f"http://site.exemplo:{self.p.porta}/oi"), "/casa": ("ir", self.dentro + "/oi"),

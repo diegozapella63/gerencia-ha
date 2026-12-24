@@ -33,9 +33,12 @@ SERVIDOR = r"""
   const padrao = {
     'GET api/state': () => [200, estado()],
     'PUT api/state': c => {
+      const guardados = srv.d.pedidos || [];
+      if (c.pedido && guardados.includes(c.pedido)) return [200, estado()];
       if (c.rev !== srv.d.rev) return [409, estado()];
-      for (const k of ['bancos', 'investimentos', 'ajustes', 'exemplo', 'lancamentos', 'recorrencias', 'categorias']) if (k in c) srv.d[k] = c[k];
+      for (const k of ['bancos', 'investimentos', 'ajustes', 'exemplo', 'lancamentos', 'recorrencias', 'categorias', 'beneficios', 'metas', 'horas']) if (k in c) srv.d[k] = c[k];
       if (c.substituir_historico) srv.d.historico = c.historico || [];
+      if (c.pedido) srv.d.pedidos = [...guardados, c.pedido].slice(-20);
       srv.d.rev++;
       return [200, estado()];
     },
@@ -82,6 +85,7 @@ SERVIDOR = r"""
       const r = srv.resp[chave] || srv.resp['*'];
       if (r && r.cai) throw new TypeError('Failed to fetch');  // sem rede, o erro do navegador
       const [status, json] = r ? [r.status || 200, r.corpo] : padrao[chave] ? padrao[chave](corpo) : [404, { erro: 'Rota não existe: ' + chave }];
+      if (srv.perder === chave) { srv.perder = ''; throw new TypeError('Failed to fetch'); }  // o pedido chegou e valeu; a resposta é que se perdeu
       const txt = json === undefined ? '' : typeof json === 'string' ? json : JSON.stringify(json);
       return new Response(txt, { status, headers: { 'Content-Type': typeof json === 'string' ? 'text/html' : 'application/json' } });
     };
@@ -233,7 +237,7 @@ class TelaServidor(TelaSistema):
     DEMO = False
 
     def setUp(self):
-        self.js("(Object.assign(window.__srv, { resp: {}, segurar: {}, ultimo: null }), true)")
+        self.js("(Object.assign(window.__srv, { resp: {}, segurar: {}, ultimo: null, perder: '' }), true)")
 
     def abrir(self, d=None, ui=None, bens=None):
         super().abrir(d, ui, bens)
@@ -345,8 +349,8 @@ class TestApiServidor(TelaServidor):
 
     def test_erro_sem_mensagem_vira_erro_com_o_numero(self):
         self.abrir(base())
-        self.responder("GET api/dicas", 502)  # sem corpo (o proxy do Home Assistant caiu)
-        self.responder("GET api/bens", 404, "<html>Não encontrado</html>")  # uma página, não JSON
+        self.responder("GET api/dicas", 502)  # sem corpo
+        self.responder("GET api/bens", 404, {})
         self.responder("GET api/backups", 500, {"detalhe": "sem a chave erro"})
         self.assertEqual(self.erro_de("T.api.dicas()"), "Erro 502")
         self.assertEqual(self.erro_de("T.api.bens()"), "Erro 404")
@@ -499,7 +503,7 @@ class TestTelaComServidor(TelaServidor):
         self.clicar('#ia [data-a="ia-verificar"]')  # Verificar de novo, ainda esperando
         self.assertEqual(self.pedidos("api/voz/status"), [["GET", "api/voz/status"]], "Verificar de novo pergunta também pela fala")
         self.assertEqual(self.soltar("GET api/voz/status"), 1)
-        self.assertGreaterEqual(self.soltar("GET api/ia/status"), 2, "o pedido de quando abriu e o do Verificar de novo")
+        self.assertEqual(self.soltar("GET api/ia/status"), 1, "o Verificar de novo espera a resposta do pedido que já foi")
         self.assertEqual(self.esperar_aviso("IA"), "IA pronta")
         st = [_limpo(t) for t in self.textos("#ia .status, #falar .status")]
         self.assertEqual(st[0], "Pronta. Usando a IA padrão do Home Assistant.")
@@ -2067,10 +2071,94 @@ class TestSemConexao1192(TelaServidor):
             self.assertEqual(self.js(f"{chamada}.then(() => null, e => [e.message, e.semRede])"), [self.SEM, True], chamada)
         self.clicar('#backup [data-a="backup"]')
         self.assertEqual(self.esperar_aviso("conexão"), self.SEM)
-        self.js("(T.S.backups = null, T.S.bkErro = '', true)")
-        self.clicar('#backup [data-a="ver-backups"]')
-        self.pg.wait_for_function("document.querySelector('#folhas .msg-erro')")
-        self.assertEqual(self.texto("#folhas .msg-erro"), self.SEM, "e não «Nenhum backup»")
+
+    TUDO = {"ia": True, "email": True, "email_aviso": True, "correria": True, "dicas": True, "dicas_aviso": True, "op_aviso": True, "energia": True, "promos": True, "bens": True}
+    # o que a casa responde quando a conexão volta (o resto é o do servidor de mentira)
+    VOLTA = {"GET api/oportunidades": {"titulos": [], "ofertas": [], "paginas": [], "tesouro": {"dia": "2026-11-02", "em": "2026-11-02T08:00:00-03:00"}, "conferindo": False},
+             "GET api/dicas": {"dicas": [], "assinaturas": [], "conferindo": False, "catalogo": ["Claude"], "atualizado": "2026-11-02T08:00:00-03:00"},
+             "GET api/promocoes": {"ligado": True, "conferindo": False, "promocoes": [], "servicos": [], "atualizado": "2026-11-02T08:00:00-03:00"},
+             "GET api/emails": {"contas": [], "itens": [], "conectada": True, "procura": {}}, "GET api/memoria-ia": {"lista": []}, "GET api/cotacoes": {"tem": False, "fim": "", "papeis": 0}, "GET api/senhas": {"senhas": []},
+             "GET api/energia": {"disponivel": True, "ligado": False, "fixo": "", "sensor": "", "medidores": [], "preco": 0, "extra": 0, "onde": "", "ultimo": None, "erro": ""},
+             "GET api/avisos/pessoas": {"pessoas": [{"id": "ana", "nome": "Ana", "eu": True, "celular": True}]}}
+    CAMPOS = ["ia", "voz", "uso", "mem", "memPedida", "emails", "senhas", "energia", "cotacoes", "oport", "promos", "dicas", "avisoPessoas", "backups"]
+
+    def voltar_a_rede(self):
+        self.cair(False)
+        for rota, corpo in self.VOLTA.items():
+            self.responder(rota, 200, corpo)
+        self.js("(window.dispatchEvent(new Event('online')), true)")
+
+    def tearDown(self):
+        self.js("(window.__srv.resp = {}, T.FALTA && T.FALTA.clear(), true)")
+        super().tearDown()
+
+    def test_cada_cartao_diz_o_que_houve_e_se_completa_na_volta(self):
+        """Antes, uns diziam o que não era verdade («Nenhuma senha cadastrada.», «0 ofertas»), outros ficavam em Carregando… até recarregar o app."""
+        self.abrir(base(bancos=BANCOS, investimentos=[CDB], ajustes=self.TUDO))
+        falsos = ("Nenhuma senha", "Só dentro do Home Assistant", "Sem dados de uso", "0 ofertas", "Carregando", "Verificando", "Procurando as", "Chave da brapi", "Como configurar")
+        for tela, aba, cartoes in (("invest", "", ("#oportunidades", "#dicas")), ("beneficios", "", ("#promocoes",)), ("config", "opcoes", ("#op-dicas",)),
+                                   ("config", "integracoes", ("#ia", "#falar", "#memoria-ia", "#email", "#cotacoes", "#energia", "#senhas-pdf", "#uso-ia"))):
+            with self.subTest(tela=tela, aba=aba):
+                self.cair()
+                self.js("(a[2].forEach(k => { delete T.S[k]; }), Object.assign(T.S.ui, { tab: 'mais', maisTela: a[0], maisAba: a[1] }), T.carregarDicas(), T.carregarVoz(), T.render(), true)",
+                        [tela, aba, self.CAMPOS])
+                for c in cartoes:
+                    self.pg.wait_for_function("c => (document.querySelector(c)?.textContent || '').includes('Sem conexão com o Home Assistant.')", arg=c)
+                    t = self.texto(c)
+                    self.assertEqual([x for x in falsos if x in t], [], c)
+                    self.assertEqual(len([b for b in self.textos(c + " button.out") if b in ("Tentar de novo", "Verificar de novo")]), 1, c)
+                self.voltar_a_rede()
+                for c in cartoes:
+                    self.pg.wait_for_function("c => !/Sem conexão|Tentar de novo|Carregando|Verificando a/.test(document.querySelector(c).textContent)", arg=c)
+                self.js("(window.__srv.resp = {}, true)")
+
+    def test_o_tentar_de_novo_de_um_cartao(self):
+        """Um erro do servidor (não a falta de rede) também tem o botão, e não é pedido de novo a cada desenho."""
+        self.abrir(base(bancos=BANCOS, ajustes=self.TUDO))
+        self.responder("GET api/senhas", 500, {"erro": "Não consegui ler as senhas."})
+        self.js("(delete T.S.senhas, true)")
+        self.ir_mais("config", "integracoes")
+        self.pg.wait_for_function("document.querySelector('#senhas-pdf [data-a=\"falta-de-novo\"]')")
+        self.assertIn("Não consegui ler as senhas.", self.texto("#senhas-pdf"))
+        self.limpar_pedidos()
+        self.js("(T.render(), T.render(), true)")
+        self.assertEqual(self.pedidos("api/senhas"), [])
+        self.responder("GET api/senhas", 200, {"senhas": [{"id": "s1", "nome": "CPF da Ana", "fim": "••••45"}]})
+        self.clicar('#senhas-pdf [data-a="falta-de-novo"]')
+        self.pg.wait_for_function("document.querySelector('#senhas-pdf .senha-l')")
+        self.assertEqual(self.conta('#senhas-pdf [data-a="falta-de-novo"]'), 0)
+
+    def test_versoes_e_backups_se_completam_na_volta(self):
+        self.abrir(base(), ui={"tab": "mais", "maisTela": "config", "maisAba": "dados"})
+        versao = {"nome": "a", "quando": "2026-11-02T09:00:00", "motivo": "auto", "lancamentos": 2, "investimentos": 0, "total": 0}
+        copia = {"nome": "gerencia-2026-11-01.json", "quando": "2026-11-01T09:00:00", "tamanho": 2048}
+        for abre, rota, lista in (('#versoes [data-a="versoes"], [data-a="versoes"]', "GET api/versoes", [versao]), ('#backup [data-a="ver-backups"]', "GET api/backups", [copia])):
+            with self.subTest(rota):
+                self.cair()
+                self.js("(delete T.S.backups, true)")
+                self.clicar(abre)
+                self.pg.wait_for_function("document.querySelector('#folhas .vazio')")
+                self.assertEqual([x for x in self.texto("#folhas .vazio").split("\n") if x.strip()], ["Sem conexão com o Home Assistant.", "Tentar de novo"], "e não «Nenhum backup»")
+                self.clicar('#folhas [data-a="falta-de-novo"]')
+                self.pg.wait_for_function("document.querySelector('#folhas .vazio')")
+                self.cair(False)
+                self.responder(rota, 200, lista)
+                self.js("(window.dispatchEvent(new Event('online')), true)")
+                self.pg.wait_for_function("document.querySelectorAll('#folhas .versao-row').length === 1")
+                self.js("(T.fecharFolha(true), true)")
+
+    def test_o_conferir_agora_que_nao_foi_volta_a_ser_tocado(self):
+        """Sem conexão, o botão ficava em «Conferindo…», desligado, até recarregar o app."""
+        self.abrir(base(bancos=BANCOS, investimentos=[CDB], ajustes=self.TUDO))
+        self.cair()
+        for tela, acao, campo, rota in (("invest", "op-conferir", "oport", "GET api/oportunidades"), ("invest", "dicas-conferir", "dicas", "GET api/dicas"),
+                                        ("beneficios", "promo-conferir", "promos", "GET api/promocoes")):
+            with self.subTest(acao):
+                self.js("(T.S[a[0]] = a[1], Object.assign(T.S.ui, { tab: 'mais', maisTela: a[2] }), T.render(), true)", [campo, self.VOLTA[rota], tela])
+                self.clicar(f'#app [data-a="{acao}"]')
+                self.assertEqual(self.esperar_aviso("conexão"), self.SEM)
+                self.pg.wait_for_function("a => { const b = document.querySelector(`#app [data-a=\"${a}\"]`); return !b.disabled && b.textContent.trim() === 'Conferir agora'; }", arg=acao)
+                self.js("(document.getElementById('toast').classList.remove('on'), true)")
 
     def test_o_app_parado_ou_reiniciando(self):
         """O Home Assistant responde 502, com um texto dele, enquanto o GerencIA reinicia (a atualização)."""
@@ -2081,6 +2169,28 @@ class TestSemConexao1192(TelaServidor):
         self.responder("PUT api/state", 503, {"erro": "Disco cheio"})
         self.js("(T.persistir(d => { d.ajustes.cor = 'coral'; }, 'Salvo'), true)")
         self.assertEqual(self.esperar_aviso("Disco"), "Não consegui salvar. Disco cheio", "o erro do GerencIA continua o dele")
+
+    def test_uma_pagina_no_lugar_dos_dados(self):
+        """O GerencIA responde sempre em JSON. Uma página no lugar (a de entrar, a do túnel de fora com a casa sem internet, a de um
+        endereço que mudou), com 200 ou com um erro, diz o que houve. (Antes, «Unexpected token '<'» ou «Erro 530».)"""
+        self.abrir(base())
+        parado, sessao = "O GerencIA não respondeu. Espere um pouco e tente de novo.", "A sessão do Home Assistant expirou. Recarregue a página."
+        pagina = "<!DOCTYPE html><html><body>Entrar</body></html>"
+        for status, frase in ((200, parado), (530, parado), (500, parado), (404, parado), (401, sessao), (403, sessao)):
+            self.js("(window.__srv.resp['*'] = { status: a[0], corpo: a[1] }, true)", [status, pagina])
+            for chamada in ("T.api.state()", "T.api.save({ rev: 1 })", "T.api.backup()", "T.api.iaLer({ texto: 'x' })", "T.api.chatEnviar({ texto: 'oi' })"):
+                self.assertEqual(self.js(f"{chamada}.then(() => null, e => [e.message, e.semRede])"), [frase, True], (status, chamada))
+        self.cair(False)
+        self.assertEqual(self.js("T.api.state().then(d => !!d.ajustes)"), True, "de volta, tudo como antes")
+
+    def test_abrir_com_uma_pagina_no_lugar_dos_dados(self):
+        erros = []
+        falha = json.dumps({"GET api/state": {"status": 200, "corpo": "<html>Entrar</html>"}})
+        pg = self.nova_pagina(erros, f"if (window.name !== 'pagina') {{ window.name = 'pagina'; window.__srvInicio = {falha}; }}")
+        self.addCleanup(pg.close)
+        pg.wait_for_function("document.querySelector('#app .vazio')")
+        self.assertEqual([x for x in pg.inner_text("#app .vazio").split("\n") if x.strip()], ["O GerencIA não respondeu.", "Tentar de novo"])
+        self.assertEqual(erros, [])
 
     def test_abrir_sem_rede_e_carregar_na_volta(self):
         erros = []
@@ -2106,7 +2216,7 @@ class TestSemConexao1192(TelaServidor):
                 [{"tab": "mais", "maisTela": "config", "maisAba": a} for a in ("integracoes", "dados", "aparencia", "opcoes")]
         achou = set()
         for ui in telas:
-            self.js("(a[1].forEach(k => { delete T.S[k]; }), T.S.bkErro = '', Object.assign(T.S.ui, { maisTela: '' }, a[0]), window.__srv.pedidos = [], T.render(), true)", [ui, lidos])
+            self.js("(a[1].forEach(k => { delete T.S[k]; }), T.FALTA.clear(), Object.assign(T.S.ui, { maisTela: '' }, a[0]), window.__srv.pedidos = [], T.render(), true)", [ui, lidos])
             self.pg.wait_for_timeout(350)
             n = {}
             for m, rota in self.pedidos():
@@ -2116,7 +2226,7 @@ class TestSemConexao1192(TelaServidor):
         self.assertGreaterEqual(len(achou), 9, "as telas buscaram o que é delas: %s" % sorted(achou))
 
     def test_o_relatorio_tem_onde_tocar_e_abre_sozinho(self):
-        folha = '<style>p{margin:0}</style><p id="parte">O relatório</p>'
+        folha = '<style>p{margin:0}</style><main class="relatorio" data-escolhas="{}"><p id="parte">O relatório</p></main>'
         self.abrir(base())
         self.cair()
         self.js("(T.irPara('mais', null, 'relatorio'), true)")
@@ -2139,6 +2249,188 @@ class TestSemConexao1192(TelaServidor):
         self.js("(T.S.ui.relAba = 'graficos', T.render(), true)")
         self.pg.wait_for_function("document.querySelector('#rel-corpo .vazio')")
         self.assertEqual([x for x in self.texto("#rel-corpo").split("\n") if x.strip()], ["Não consegui abrir o relatório.", "Tentar de novo"])
+        # uma página que não é a do relatório (a de entrar): não entra no lugar dele
+        self.responder("GET relatorio-graficos", 200, "<html><body>Entrar</body></html>")
+        self.clicar('#rel-corpo [data-a="rel-de-novo"]')
+        self.pg.wait_for_function("(document.querySelector('#rel-corpo .vazio')?.textContent || '').includes('não respondeu')")
+        self.assertEqual([x for x in self.texto("#rel-corpo").split("\n") if x.strip()], ["O GerencIA não respondeu.", "Tentar de novo"])
+
+
+class TestRespostaPerdida1192(TelaServidor):
+    """1.192.0 (a conferência): o servidor gravou, e a resposta se perdeu (a rede do celular piscou). A pessoa lê «Tente de novo» e toca
+    de novo: a mudança é uma só. (Antes, a despesa entrava duas vezes e a transferência saía em dobro.)"""
+    SEM = "Sem conexão com o Home Assistant. Tente de novo."
+    ANTES = "A mudança de antes foi salva. Confira e tente de novo."
+    SALVAR = '#folhas [data-a="lf-salvar"]:not([data-mais])'
+    AGUA = {"id": "l-agua", "tipo": "despesa", "descricao": "Água", "valor": 90, "categoria": "", "conta": "k-verde", "cartao": False, "data": "2026-11-02",
+            "pago": False, "obs": ""}
+
+    def casa(self, **mais):
+        d = dict(bancos=BANCOS, investimentos=[CDB, RESERVA], lancamentos=[self.AGUA])
+        d.update(mais)
+        self.abrir(base(**d), ui={"tab": "caixa"})
+
+    def perder(self):
+        self.js("(window.__srv.perder = 'PUT api/state')")
+
+    def guardado(self):
+        """O que o servidor tem, sem os ids."""
+        d = self._cru("JSON.parse(JSON.stringify(window.__srv.d))")
+        return {"rev": d["rev"], "lancamentos": sorted((l["descricao"], l["valor"], l["pago"]) for l in d["lancamentos"]), "fixos": [r["descricao"] for r in d["recorrencias"]],
+                "horas": [(h["data"], h["horas"]) for h in d.get("horas") or []], "invest": {i["id"]: i["valor"] for i in d["investimentos"]}}
+
+    def nova(self, valor="1000", descricao="Pão novo", mais="{}"):
+        self.js("(T.abrirLancamento(null, { tipo: 'despesa' }), true)")
+        self.digitar("#lf-valor", valor)
+        self.preencher("#lf-desc", descricao)
+        self.js("(Object.assign(T.LF, %s), T.pintarFolha(), true)" % mais)
+
+    def test_o_segundo_toque_nao_faz_de_novo(self):
+        def horas():
+            self.casa(recorrencias=[SALARIO], ajustes={"corrigir": True, "hora_on": True, "hora_fixo": "r-sal", "hora_valor": 50, "hora_mes": 200})
+            self.js("(T.abrirHoras(null), true)")
+            self.digitar("#hf-horas", "8")
+
+        def transferir():
+            self.js("(T.abrirTransferir('cdb-azul'), true)")
+            self.digitar("#tr-v", "20000")
+            self.clicar('#folhas [data-a="tr-para"][data-v="res-verde"]')
+
+        def aplicar():
+            self.js("(T.abrirAplicar('res-verde'), true)")
+            self.digitar("#ap-v", "10000")
+            self.clicar('#folhas [data-a="ap-destino"][data-v="novo"]')
+
+        def ajustar():
+            self.js("(T.abrirAjuste(), true)")
+            self.digitar("#aj-v", "77700")
+        casos = (("despesa", self.nova, self.SALVAR, "Lançado"),
+                 ("3 parcelas", lambda: self.nova("9000", "Tênis novo", "{ repete: 'parcelado', vezes: 3 }"), self.SALVAR, "3 parcelas lançadas"),
+                 ("fixo", lambda: self.nova("7000", "Academia nova", "{ repete: 'mensal' }"), self.SALVAR, "Fixo cadastrado"),
+                 ("horas", horas, '#folhas [data-a="horas-salvar"]:not([data-mais])', "8 h lançadas"),
+                 ("transferir", transferir, '#folhas [data-a="tr-ok"]', "Transferido"),
+                 ("aplicar", aplicar, '#folhas [data-a="ap-ok"]', "Aplicado"),
+                 ("paguei", lambda: self.js("(T.abrirPagar('l-agua'), true)"), '#folhas [data-a="pg-ok"]', "Pagamento confirmado"),
+                 ("ajustar", ajustar, '#folhas [data-a="aj-ok"]', "Saldo ajustado"))
+        for nome, abre, botao, ok in casos:
+            with self.subTest(nome):
+                self.casa()
+                abre()
+                antes = self.guardado()
+                self.perder()
+                self.clicar(botao)
+                self.assertEqual(self.esperar_aviso("conexão"), self.SEM)
+                self.assertIsNotNone(self.folha(), "a janela fica, com o que foi digitado")
+                uma = self.guardado()
+                self.assertEqual(uma["rev"], antes["rev"] + 1, "o servidor gravou")
+                self.assertNotEqual(uma, dict(antes, rev=uma["rev"]))
+                self.clicar(botao)
+                self.esperar_aviso(ok)
+                self.assertIsNone(self.folha())
+                self.assertEqual(self.guardado(), uma, "uma vez só")
+                self.assertEqual(self.js("T.S.d.rev"), uma["rev"], "a tela mostra o que está guardado")
+                self.nova("300", "Café")  # e a próxima entra como sempre
+                self.clicar(self.SALVAR)
+                self.assertEqual(self.guardado()["rev"], uma["rev"] + 1)
+        self.js("(T.fecharFolha(true), true)")
+
+    def test_apagar_e_desfazer(self):
+        self.casa()
+        self.perder()
+        apagar = "(T.persistir(d => { d.lancamentos = d.lancamentos.filter(l => l.id !== 'l-agua'); }, 'Lançamento apagado', true), true)"
+        self.js(apagar)
+        self.esperar_aviso("conexão")
+        self.assertEqual(self.guardado()["lancamentos"], [])
+        self.js(apagar)
+        self.esperar_aviso("Lançamento apagado")
+        self.clicar("#toast button")
+        self.esperar_aviso("Desfeito")
+        self.assertEqual(self.guardado()["lancamentos"], [("Água", 90, False)], "o Desfazer conhece o que havia antes")
+
+    def test_outra_mudanca_confere_antes(self):
+        """A pessoa muda o valor antes de tocar de novo: a de antes aparece na tela, e ela decide."""
+        self.casa()
+        self.nova()
+        self.perder()
+        self.clicar(self.SALVAR)
+        self.esperar_aviso("conexão")
+        self.digitar("#lf-valor", "1200")
+        self.clicar(self.SALVAR)
+        self.assertEqual(self.esperar_aviso("antes"), self.ANTES)
+        self.assertIsNotNone(self.folha())
+        self.assertEqual([l["valor"] for l in self.dados()["lancamentos"]], [90, 10], "a tela já mostra a de R$ 10")
+        self.clicar(self.SALVAR)
+        self.esperar_aviso("Lançado")
+        self.assertEqual([x[1] for x in self.guardado()["lancamentos"]], [10, 12, 90])
+
+    def test_o_pedido_que_nao_chegou(self):
+        self.casa()
+        self.nova()
+        self.js("(window.__srv.resp['*'] = { cai: true }, true)")
+        self.clicar(self.SALVAR)
+        self.esperar_aviso("conexão")
+        self.limpar_pedidos()
+        self.clicar(self.SALVAR)  # ainda sem rede: nem o que há agora ele consegue ler
+        self.assertEqual((self.esperar_aviso("conexão"), self.pedidos()), (self.SEM, [["GET", "api/state"]]))
+        self.js("(delete window.__srv.resp['*'], true)")
+        self.clicar(self.SALVAR)
+        self.esperar_aviso("Lançado")
+        self.assertEqual([x[0] for x in self.guardado()["lancamentos"]], ["Pão novo", "Água"])
+        self.limpar_pedidos()
+        self.nova("300", "Café")
+        self.clicar(self.SALVAR)
+        self.assertEqual(self.pedidos("api/state"), [["PUT", "api/state"]], "resolvido: a próxima não pergunta nada")
+
+    def test_o_pedido_que_chega_atrasado(self):
+        """O primeiro pedido cai no servidor entre a pergunta e a gravação do segundo toque: vem o conflito, e a mudança já está lá."""
+        self.casa()
+        self.nova()
+        self.js("(window.__srv.resp['PUT api/state'] = { cai: true }, true)")
+        self.clicar(self.SALVAR)
+        self.esperar_aviso("conexão")
+        self.js("""(() => { delete window.__srv.resp['PUT api/state'];
+            const perdido = window.__srv.pedidos.filter(p => p.metodo === 'PUT').pop().corpo, de = T.api.state;
+            T.api.state = async () => { const d = await de(); T.api.state = de; await T.api.save(perdido); return d; }; return true; })()""")
+        self.clicar(self.SALVAR)
+        self.esperar_aviso("Lançado")
+        self.assertEqual([x[0] for x in self.guardado()["lancamentos"]], ["Pão novo", "Água"], "uma vez só")
+
+    def test_a_tela_ja_mostrava_a_de_antes(self):
+        """A pessoa fecha a janela e lança de novo. Se a de antes não apareceu, é ela; se já está à vista na lista (a tela confere a
+        cada 20 s), é outra igual."""
+        for vista, ficam in ((False, ["Suco", "Água"]), (True, ["Suco", "Suco", "Água"])):
+            with self.subTest(vista=vista):
+                self.casa()
+                self.nova("500", "Suco")
+                self.perder()
+                self.clicar(self.SALVAR)
+                self.esperar_aviso("conexão")
+                self.js("(T.fecharFolha(true), true)")
+                if vista:
+                    self.js("(window.__srv.aCada20s(), true)")
+                    self.pg.wait_for_function("window.GERENCIA_TESTE.S.d.lancamentos.length === 2")
+                self.nova("500", "Suco")
+                self.clicar(self.SALVAR)
+                self.esperar_aviso("Lançado")
+                self.assertEqual([x[0] for x in self.guardado()["lancamentos"]], ficam)
+
+    def test_o_que_o_app_grava_sozinho_nao_atrapalha(self):
+        self.casa()
+        self.nova()
+        self.perder()
+        self.clicar(self.SALVAR)
+        self.esperar_aviso("conexão")
+        self.js("(T.persistir(d => { d.ajustes.avisos_vistos = ['x']; }, '', null, true), true)")
+        self.esperar()
+        self.clicar(self.SALVAR)
+        self.esperar_aviso("Lançado")
+        self.assertEqual([x[0] for x in self.guardado()["lancamentos"]], ["Pão novo", "Água"])
+
+    def test_um_erro_numa_gravacao_nao_trava_as_outras(self):
+        self.casa()
+        self.assertEqual(self.js("T.persistir(() => { throw new Error('quebrou'); }, 'Salvo').then(() => 'foi', e => e.message)"), "quebrou")
+        self.js("(T.persistir(d => { d.ajustes.cor = 'coral'; }, 'Salvo'), true)")
+        self.assertEqual(self.esperar_aviso("Salvo"), "Salvo")
 
 
 class TestRelatorioDaCasaToda1192(TelaServidor):
@@ -2179,7 +2471,7 @@ class TestRelatorioNaLarguraDaTela1192(TelaServidor):
         larguras = "window.__srv.pedidos.filter(p => p.rota === 'relatorio-graficos').map(p => +new URLSearchParams(p.busca).get('larg'))"
         self.addCleanup(lambda: self.pg.set_viewport_size({"width": 390, "height": 844}))
         self.abrir(base())
-        self.responder("GET relatorio-graficos", 200, '<p id="parte">Os gráficos</p>')
+        self.responder("GET relatorio-graficos", 200, '<main class="relatorio" data-escolhas="{}"><p id="parte">Os gráficos</p></main>')
         self.js("(T.S.ui.relAba = 'graficos', T.irPara('mais', null, 'relatorio'), true)")
         self.pg.wait_for_function("(e => e && e.shadowRoot && e.shadowRoot.querySelector('#parte'))(document.getElementById('rel-corpo'))")
         self.assertEqual(self.js(larguras), [390 - 32 - 34], "a tela menos o respiro da página e o do cartão")
@@ -2238,6 +2530,19 @@ class TestDadosQueNaoAbriram1192(TelaServidor):
         self.responder("PUT api/state", 400, {"erro": nao, "codigo": "nao_abriu"})
         self.js("(T.persistir(d => { d.ajustes.cor = 'coral'; }, 'Salvo'), true)")
         self.assertEqual(self.esperar_aviso("abrir os dados"), nao)
+
+    def test_o_relatorio_diz_que_os_dados_nao_abriram(self):
+        """Antes, saía o relatório (e o PDF) de uma casa vazia, com R$ 0,00 de patrimônio."""
+        nao = "Não consegui abrir os dados guardados, e nada foi gravado. Restaure um backup ou importe um arquivo em Mais › Configurações › Dados."
+        for aba, rota in (("patrimonio", "relatorio"), ("graficos", "relatorio-graficos"), ("ob", "relatorio-oportunidades")):
+            with self.subTest(aba):
+                self.com({"nao_abriu": True}, bancos=[], categorias=[])
+                self.responder("GET " + rota, 400, {"erro": nao, "codigo": "nao_abriu"})
+                self.js("(T.S.ui.relAba = a, T.irPara('mais', null, 'relatorio'), true)", aba)
+                self.pg.wait_for_function("document.querySelector('#rel-corpo .vazio')")
+                self.assertEqual([x for x in self.texto("#rel-corpo").split("\n") if x.strip()],
+                                 ["Não consegui abrir os dados guardados. Nada foi apagado. Restaure um backup ou importe um arquivo.", "Tentar de novo"])
+                self.assertEqual((self.textos("#app .rel-tools .btn[disabled]"), self.conta("#app .rel-tools a")), (["Baixar PDF"], 0), "nenhum PDF da casa vazia")
 
     def test_a_pagina_abre_no_agora(self):
         erros = []

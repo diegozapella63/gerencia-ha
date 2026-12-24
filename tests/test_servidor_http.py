@@ -103,6 +103,23 @@ class TestHTTP(unittest.TestCase):
         self.assertEqual((novo["rev"], len(novo["bancos"]), novo["schema"]), (d["rev"] + 1, 1, 1), "só os campos do usuário; lixo sai")
         self.assertEqual(self.s.get("/api/rev")[2]["rev"], novo["rev"])
 
+    def test_o_numero_de_cada_gravacao(self):
+        """1.192.0: a resposta que se perde na rede. A tela pergunta, pelo número (pedido), se a mudança dela ficou guardada; o mesmo
+        pedido de novo (o navegador repete o que não teve resposta) não grava outra vez nem dá conflito."""
+        d = self.estado(pedido="g1", bancos=[{"id": "b1", "nome": "Banco Azul"}])
+        self.assertEqual((d["pedidos"], self.estado()["pedidos"]), (["g1"], ["g1"]))
+        velho = dict(d, rev=d["rev"] - 1, bancos=[])
+        st, _, r = self.s.put("/api/state", dict(velho, pedido="g1"))
+        self.assertEqual((st, r["rev"], len(r["bancos"])), (200, d["rev"], 1), "já está guardado: volta o que há agora")
+        st, _, r = self.s.put("/api/state", dict(velho, pedido="g2"))
+        self.assertEqual((st, r["pedidos"]), (409, ["g1"]), "o conflito conta quais entraram, e o recusado não entra")
+        for n in range(30):
+            d = self.estado(pedido=f"n{n}")
+        self.assertEqual(d["pedidos"], [f"n{n}" for n in range(10, 30)], "os últimos 20")
+        for lixo in (7, "", "x" * 41, ["g1"], None, True):
+            self.assertEqual(self.estado(pedido=lixo)["pedidos"], d["pedidos"], lixo)
+        self.assertEqual(self.estado(pedidos=["de fora"])["pedidos"], d["pedidos"], "a lista é do servidor")
+
     def test_cor_do_dia_ligada_por_padrao_e_desligada_quando_escolhida(self):
         d = self.estado()
         self.assertIs(d["ajustes"]["cor_dia"], True, "ligada sem ninguém escolher")
@@ -147,6 +164,9 @@ class TestHTTP(unittest.TestCase):
 
     def test_relatorio_em_pdf_para_baixar(self):
         """Baixar PDF: um arquivo de verdade (o app do Home Assistant no Android não imprime a página)."""
+        antes = self.estado()  # o teste põe o investimento dele (os outros da classe rodam em qualquer ordem)
+        self.estado(investimentos=[{"id": "ip", "nome": "CDB Exemplo", "tipo": "cdb", "valor": 1000, "indexador": "parado"}])
+        self.addCleanup(lambda: self.s.put("/api/state", dict(antes, rev=self.estado()["rev"])))
         st, cab, corpo = self.s.get("/relatorio.pdf?quem=terceiros")  # o quem= de antes não filtra mais
         self.assertEqual(st, 200)
         self.assertEqual(cab["Content-Type"], "application/pdf")
@@ -639,6 +659,9 @@ class TestDadosEstragados1192(unittest.TestCase):
         for rota in ("json", "csv", "lancamentos", "zip"):
             self.assertEqual(self.s.get("/api/export/" + rota)[::2], (400, {"erro": nao, "codigo": "nao_abriu"}), rota)
         self.assertEqual(self.s.post("/api/backup", {})[::2], (400, {"erro": nao, "codigo": "nao_abriu"}), "o backup guardaria a casa vazia")
+        for rota in ("relatorio", "relatorio?parte=1", "relatorio.pdf", "relatorio-oportunidades", "relatorio-oportunidades.pdf", "relatorio-graficos",
+                     "relatorio-graficos.pdf"):
+            self.assertEqual(self.s.get("/" + rota)[::2], (400, {"erro": nao, "codigo": "nao_abriu"}), rota + ": seria o relatório de uma casa vazia")
         self.assertEqual(self.s.post("/api/chat", {"texto": "Quanto gastei?"})[0], 400)
         # os outros apps: o erro, e não «nenhuma conta»; os arquivos deles ficam
         fora = "Os dados do GerencIA não abriram. No GerencIA, restaure um backup em Mais › Configurações › Dados."

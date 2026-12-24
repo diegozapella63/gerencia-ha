@@ -2,7 +2,8 @@
 celular: "os textos nunca devem cortar nos botões, em todos os apps, coloca no padrão"). Com a letra do celular maior (aqui,
 a letra dos botões em 21 px), o semcorte.js (o mesmo arquivo dos outros apps) leva o nome para a linha de baixo, com o
 ícone, e, se preciso, diminui a letra até 80%; só então a fileira perde o ícone (1.163.0, o dono: "Botões devem ter
-ícone"). Com a letra de volta ao normal, os botões voltam ao de sempre. Dados inventados (Ana, Beto, Banco Azul)."""
+ícone"), e a letra volta ao maior tamanho que cabe sem ele (1.192.0). Com a letra de volta ao normal, os botões voltam ao
+de sempre. Dados inventados (Ana, Beto, Banco Azul)."""
 import unittest
 
 from tests.tela_base import Tela, base, BANCOS
@@ -55,10 +56,17 @@ class TestSemCorte(Tela):
         fileira = self.pg.evaluate(AJUDADOS, "#sc-teste > button")
         # 1.163.0: primeiro a linha de baixo e a letra menor (uma palavra sozinha só cabe assim), até 80%; o ícone sai só
         # depois disso, e a fileira inteira fica igual
-        self.assertTrue(all("sc-quebra" in f[1] and f[2] and 16.8 <= float(f[2][:-2]) < 21 for f in fileira), f"a letra menor, até 80%: {fileira}")
-        # 1.185.0: o style.fontSize vem como «16.8px» (o navegador tira o zero); sem o ícone em cima do texto num celular estreito
-        # (o PADROES.md, «Proibido» 2), a fileira de dois chega ao passo 3 (sem os ícones), sempre com a letra em 80%
-        self.assertTrue(all("sc-sem-ic" not in f[1] or abs(float(f[2][:-2]) - 16.8) < 0.01 for f in fileira), f"sem o ícone só com a letra em 80%: {fileira}")
+        self.assertTrue(all("sc-quebra" in f[1] and f[2] and 16.8 <= float(f[2][:-2]) <= 21 for f in fileira), f"a letra menor, até 80%: {fileira}")
+        # 1.192.0: sem os ícones, a letra é a maior que cabe (ficava em 80%, com lugar sobrando): com o ícone de volta na mesma
+        # letra, um nome corta; e, sem ele, 5% a mais também cortaria
+        self.assertTrue(all("sc-sem-ic" in f[1] for f in fileira), f"a fileira de dois não cabe com os ícones nem em 80%: {fileira}")
+        maior = self.pg.evaluate("""() => { const bs = [...document.querySelectorAll('#sc-teste > button')], corta = () => bs.some(b => b.scrollWidth > b.clientWidth + 1);
+          const antes = bs.map(b => b.style.fontSize), sem = corta();
+          bs.forEach(b => b.classList.remove('sc-sem-ic')); const com = corta(); bs.forEach(b => b.classList.add('sc-sem-ic'));
+          bs.forEach(b => b.style.setProperty('font-size', parseFloat(b.style.fontSize) + 21 * 0.05 + 'px', 'important')); const mais = corta();
+          bs.forEach((b, i) => b.style.setProperty('font-size', antes[i], 'important')); return [sem, com, mais, parseFloat(antes[0])]; }""")
+        self.assertEqual(maior[:2], [False, True], f"sem o ícone cabe, com ele não: {maior}")
+        self.assertTrue(maior[2] or maior[3] == 21, f"a maior letra que cabe: {maior}")
         self.assertEqual(len({(f[1], f[2]) for f in fileira}), 1, f"a fileira igual: {fileira}")
         # a letra volta ao normal: com a largura de novo, tudo volta ao de sempre
         self.pg.evaluate(NORMAL)
@@ -88,8 +96,8 @@ class TestSemCorte(Tela):
         self.assertEqual(self.pg.evaluate(ICONES, "#sc-duas > button"), [["Adicionar e abrir outro", alturas[0], True], ["Adicionar", alturas[1], True]],
                          "com o ícone e na altura de antes")
         estreita = self.pg.evaluate(AJUDADOS, "#sc-estreita > button")
-        self.assertTrue(all(f[1].startswith("sc-sem-ic sc-quebra") and float(f[2][:-2]) == round(letra * 0.8, 2) for f in estreita),
-                        f"a letra em 80% e, só então, sem o ícone (e, se nem assim, a palavra quebra): {estreita}")
+        self.assertTrue(all(f[1] == "sc-sem-ic sc-quebra sc-parte" and float(f[2][:-2]) == round(letra * 0.8, 2) for f in estreita),
+                        f"nem sem o ícone cabe com a letra em 80%: a palavra quebra: {estreita}")
 
     def test_1_163_o_pe_da_nova_despesa_com_os_icones(self):
         """1.163.0 (o dono, com o print do Adicionar e lançar outro e do Adicionar sem os ícones num celular: "Cadê os ícones no

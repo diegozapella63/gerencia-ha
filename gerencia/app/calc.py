@@ -788,6 +788,7 @@ def sem_negativo(ent, sai):
 # 1.192.0: mudar o Fecha dia do cartão não mexe no que já foi pago. A compra paga guarda a fatura em que ficou (fatura, o
 # vencimento dela), e o que é pago antes de vencer guarda o dia (pago_em), para sair do saldo já. O salvar do server.py compara
 # com o que estava gravado: só o que passou a pago, ou o pago que mudou de data, de conta ou de cartão, ganha a fatura de agora.
+# Se ele chega com outra fatura que não a gravada, é a de antes voltando (o Desfazer), e vale ela.
 def _chave_pago(l):
     return str(l.get("data") or "")[:10], l.get("conta") or "", bool(l.get("cartao"))
 
@@ -822,7 +823,7 @@ def carimbar_pagos(data, antes, hoje=None):
             if era[1] and not l.get("fatura"):  # a página aberta antes da atualização grava sem ela
                 l["fatura"] = era[1]
             continue
-        if era or not l.get("fatura"):
+        if not l.get("fatura") or (era and l["fatura"] == era[1]):
             l.pop("fatura", None)
             if l.get("cartao") and (contas.get(l.get("conta")) or {}).get("cartao") and parse_data(l.get("data")):
                 l["fatura"] = data_caixa(l, contas, data).isoformat()

@@ -267,6 +267,29 @@ class TestOQueSai(_Telas):
         self.ir("inicio")
         self.assertNotIn("atrasada", self.tela())
 
+    def test_apagar_o_banco_guarda_o_vencimento_do_fixo_no_cartao(self):
+        """O fixo que já caiu na fatura aberta virava conta atrasada, no dia da compra."""
+        fixo = dict(id="r-str", tipo="despesa", descricao="Streaming Mais", valor=45, categoria="", conta="k-ana", cartao=True, dia=28, inicio="2026-09", fim=None, obs="")
+        pago = dict(lanc("l-set", "Streaming Mais", 45, "2026-09-28", True, conta="k-ana", cartao=True, recorrencia="r-str", competencia="2026-09"), fatura="2026-11-05")
+        self.abrir(base(bancos=BANCOS, recorrencias=[fixo], lancamentos=[pago]), ui={"tab": "mais", "maisTela": "bancos"})
+        conta = "['2026-10', '2026-12'].map(m => { const r = T.resumoMes(m); return [r.saiu, r.aSair]; })"
+        antes = self.js(conta)
+        self.clicar('[data-a="banco"][data-id="b-azul"]')
+        self.clicar('#folhas [data-a="b-excluir"]')
+        self.assertEqual(self.texto("#folhas .folha-corpo"), "1 lançamento e 1 fixo ficam sem banco. Dá para escolher outro depois. "
+                         "As compras da fatura aberta viram contas a pagar no vencimento dela.")
+        self.clicar('#folhas [data-a="confirmar"]')
+        novo = [x for x in self.dados()["lancamentos"] if x["id"] != "l-set"]
+        self.assertEqual([(x["data"], x["competencia"], x["recorrencia"], x["pago"], x["conta"], x["cartao"], x["obs"]) for x in novo],
+                         [("2026-12-05", "2026-10", "r-str", False, "", False, "Compra de 28/10/2026")])
+        self.assertEqual(self.js(conta)[0], antes[0], "outubro não ganha uma conta atrasada")
+        self.ir("inicio")
+        self.assertNotIn("atrasada", self.tela())
+        self.clicar('#toast button')
+        self.esperar()
+        self.assertEqual([x["id"] for x in self.dados()["lancamentos"]], ["l-set"], "o Desfazer tira o que o apagar lançou")
+        self.assertEqual((self.dados()["bancos"][0]["id"], self.dados()["recorrencias"][0]["conta"]), ("b-azul", "k-ana"))
+
     def test_apagar_um_banco_sem_nada(self):
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "bancos"})
         self.clicar('[data-a="banco"][data-id="b-verde"]')
