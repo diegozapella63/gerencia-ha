@@ -79,8 +79,8 @@ with sync_playwright() as p:
 
     novo("ben-novo")
     pg.wait_for_selector('#folhas .imp-campo')
-    ordem = pg.evaluate("[...document.querySelectorAll('#folhas .folha-corpo > *')].map(c => c.matches('.imp-campo') ? 'ia' : c.matches('.ben-explicar') ? 'explicar' : '').filter(Boolean)")
-    igual(ordem, ["ia", "explicar"], "a leitura no alto, o Explicar no fim")
+    ordem = pg.evaluate("[...document.querySelectorAll('#folhas .folha-corpo > *')].map(c => c.querySelector('#fben-nome') ? 'nome' : c.matches('.imp-campo') ? 'ia' : c.matches('.ben-explicar') ? 'explicar' : '').filter(Boolean)")
+    igual(ordem, ["nome", "ia", "explicar"], "o Nome em primeiro, a leitura depois dele, o Explicar no fim")
     pg.screenshot(path=f"{SP}/shots/ben-novo-escuro.png")
     pg.click('[data-a="origem-modo"][data-v="conta"]')  # 1.135.0: Nenhum, Conta ou Fixo; depois a conta
     pg.click('[data-a="fben-origem"][data-v="conta:k-ana"]')
@@ -114,7 +114,7 @@ with sync_playwright() as p:
     foto(pg, "#metas", f"{SP}/shots/ben-oportunidades-escuro.png")
     novo("meta-nova")
     pg.wait_for_selector('#folhas .imp-campo')
-    igual(pg.evaluate("document.querySelector('#folhas .folha-corpo > .campo').matches('.imp-campo')"), True, "a Nova oportunidade com a leitura no alto")
+    igual(pg.evaluate("document.querySelector('#folhas .folha-corpo > .campo + .campo').matches('.imp-campo')"), True, "a Nova oportunidade com a leitura logo depois do O que ganha")
     pg.screenshot(path=f"{SP}/shots/ben-nova-oportunidade-escuro.png")
     pg.click('#folhas .folha-cab [data-a="fechar"]')
     pg.wait_for_timeout(300)

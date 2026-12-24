@@ -2088,7 +2088,7 @@ class TestOpcoesDicas(TelaMais):
         self.abrir_opcoes()
         self.assertEqual(self.textos("#op-dicas .linha-sw b"), ["Conferir sozinho", "Avisar no celular"])
         self.assertEqual(self.texto("#op-dicas .linha-sw span"), "O app confere cada assinatura nova assim que você a põe.")
-        self.assertEqual(self.textos("#op-dicas .op-freq button"), ["Toda semana", "A cada 15 dias", "Todo mês"])
+        self.assertEqual(self.textos("#op-dicas .op-freq button"), ["Toda semana", "A cada 15 dias", "Todo mês", "Outro"])
         self.assertEqual(self.textos("#op-dicas .op-freq button.on"), ["Todo mês"], "começa em todo mês (como antes)")
         self.assertEqual(self.conta("#op-dicas .quem-p"), 0, "o aviso começa desligado")
 

@@ -2043,6 +2043,7 @@ input[readonly] { opacity: .8; }
 .chip, .chips:not(.rola) > .chip { min-height: var(--altura); }
 .chips.rola > .chip { padding: 0 16px; }
 .inp, select.inp, .pref, .pref.mini { min-height: var(--altura); }
+.pref > .inp { min-height: 0; }  /* 1.192.0: o Saldo das milhas ficava com 52 px, 2 px acima do Nível ao lado */
 select.inp { text-overflow: ellipsis; }  /* 1.192.0: a escolha que não cabe acaba em «…», e não no meio da letra */
 .seg { min-height: var(--altura); align-items: stretch; }
 .seg button { padding-top: 0; padding-bottom: 0; }

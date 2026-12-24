@@ -275,12 +275,12 @@ class TestLerComIA(TelaBen):
 
     def test_texto_conferir_e_cadastrar(self):
         self.abrir_ben([VIP])
-        # 1.142.0: a leitura com IA nos quadrinhos do alto do Novo benefício (o Explicar com IA, embaixo); 1.174.0 (o dono: "novo
+        # 1.142.0: a leitura com IA nos quadrinhos do Novo benefício (1.192.0: depois do Nome) (o Explicar com IA, embaixo); 1.174.0 (o dono: "novo
         # beneficio tira fora, já tem o adicionar lá em cima"): sem o Novo benefício no fim da lista, ele vem do Adicionar
         self.assertEqual(self.textos('#beneficios > .btn'), [])
         self.assertEqual(self.conta('[data-a="ben-ler"]'), 0)
         self.novo()
-        self.assertTrue(self.js("document.querySelector('#folhas .folha-corpo .campo').matches('.imp-campo')"), "a leitura no alto")
+        self.assertTrue(self.js("document.querySelector('#folhas .folha-corpo .campo + .campo').matches('.imp-campo')"), "a leitura logo depois do Nome")
         self.assertEqual(self.textos('#folhas .imp-tile'), ["Colar mensagem", "Escolher fotos ou PDF", "Digitalizar com\xa0IA"])
         self.assertTrue(self.js("""(() => { const c = [...document.querySelectorAll('#folhas .folha-corpo > *')]; return c.indexOf(document.querySelector('#folhas .ben-explicar')) === c.length - 1; })()"""), "o Explicar no fim")
         self.origem("fben", "conta:k-ana")
@@ -1024,7 +1024,7 @@ class TestMilhas(TelaBen):
         # 1.142.0 (o dono: "não entendi pq editar benefício vira editar milha, é tudo benefício"): o mesmo título
         self.assertEqual(self.folha(), "Novo benefício")
         self.assertEqual(self.js("[...document.querySelectorAll('#folhas .folha-corpo > .campo')].slice(0, 3).map(c => c.matches('.imp-campo') ? 'ia' : c.querySelector('#fben-nome') ? 'nome' : c.querySelector('[data-k=\"tipo\"]') ? 'tipo' : '?')"),
-                         ["ia", "nome", "tipo"], "a leitura no alto, o Nome e o Tipo nos mesmos lugares")
+                         ["nome", "ia", "tipo"], "o Nome em primeiro, a leitura e o Tipo nos mesmos lugares")
         self.preencher("#fben-nome", "Voa Mais")
         self.preencher("#fben-pessoa", "Ana")
         # o print da conta (aqui, o texto dele): saldo, nível, qualificáveis e o que vence
@@ -1399,7 +1399,7 @@ class TestEditarComIA1143(TelaBen):
         self.abrir_ben([VIP])
         self.clicar('#app [data-a="ben-editar"]')
         self.assertEqual(self.folha(), "Editar benefício")
-        self.assertTrue(self.js("document.querySelector('#folhas .folha-corpo .campo').matches('.imp-campo')"), "a leitura no alto")
+        self.assertTrue(self.js("document.querySelector('#folhas .folha-corpo .campo + .campo').matches('.imp-campo')"), "a leitura logo depois do Nome")
         self.ler("10 acessos à sala VIP por ano, com 1 acompanhante")
         self.assertEqual(self.folha(), "Editar benefício", "volta para o benefício, sem cadastrar outro")
         self.assertEqual(self.esperar_aviso("Lido"), "Lido: quantos, observação. Confira e salve.")

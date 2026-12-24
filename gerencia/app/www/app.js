@@ -4424,10 +4424,10 @@ function campoInvestimentoAporte(o, chave = 'lf-inv') {
 }
 
 // Adicionar › Nova despesa e Novo investimento: trazer de mensagem, arquivo ou fala, em quadrinhos tracejados
-// no alto da janela, como no ResolvIA e no CronologIA (Ler com IA mora aqui, não no cabeçalho).
+// logo depois do nome, como no ResolvIA e no CronologIA (Ler com IA mora aqui, não no cabeçalho).
 // 1.142.0 (o dono: "ta meio confuso o novo beneficio, hora aparece explicar com IA hora aparece LER com IA, fazer igual
 // resolvia, o adicionar já mostra lá no topo as opções com IA"): também no Novo benefício (modo ben), nas milhas (milhas)
-// e na Nova oportunidade (metas), sempre no alto; a leitura dos benefícios (abrirLerBeneficios) abre por cima da janela
+// e na Nova oportunidade (metas), sempre no mesmo lugar; a leitura dos benefícios (abrirLerBeneficios) abre por cima da janela
 const MODOS_BEN = ['ben', 'milhas', 'metas'];
 function tilesIA(modo) {
   if (!iaOn()) return '';
@@ -4514,7 +4514,11 @@ function montarFormLanc() {
   const msg = k => f.erros[k] ? `<div class="msg-erro">${f.erros[k]}</div>` : '';
   const apo = !rec && !!f.aporte;
   const titulo = f.ajuste ? 'Ajuste de saldo' : f.confirmando ? 'Confirmar recebimento' : f.id ? (rec ? 'Recebimento' : apo ? 'Aporte' : 'Despesa') : (rec ? 'Novo recebimento' : apo ? 'Novo aporte' : 'Nova despesa');
-  let c = '';
+  // 1.192.0 (o dono: "os nomes principais de algo nunca podem ser retraidos, pois eles são o minimo básico, revisar em todos
+  // os APPS"; "deixar o nome por primeiro"): em toda janela, o nome (aqui, a Descrição) antes do Trazer e do resto
+  const sugest = [...new Set(S.d.lancamentos.filter(l => l.tipo === f.tipo && !l.ajuste).map(l => l.descricao))].slice(-60);
+  let c = `<div class="campo"><label for="lf-desc">Descrição</label><textarea id="lf-desc" class="inp grow" rows="1" data-lf="descricao" placeholder="${rec ? 'Ex.: Salário, Pix do João' : apo ? 'Ex.: Aporte nos investimentos, Tesouro do mês' : 'Ex.: Mercado, Aluguel, iFood'}" data-sug="dl-desc" autocomplete="off">${esc(f.descricao)}</textarea>
+    <datalist id="dl-desc">${sugest.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>`;
   // 1.148.0 (o dono, com o print do Novo aporte: "Veja que aporte não trás a parte da IA, deve trazer também"): também no
   // Novo aporte (a leitura do caixa já entende «apliquei 500 no CDB»: a saída como aporte e o investimento)
   if (!f.id && !f.ajuste) c += tilesIA('caixa');
@@ -4543,9 +4547,6 @@ function montarFormLanc() {
       ? `<div class="campo lf-luz lf-hora"><label for="lf-valor">${rotValor}</label><div class="pref grande travado"><span>R$</span><input id="lf-valor" readonly aria-readonly="true" inputmode="none" value="${f.valor ? NF2.format(f.valor) : ''}" placeholder="0,00">${ic('lock', 'ic-s')}</div>
         <div class="ajuda com-ic">${ic('clock', 'ic-s')}<span>${ajudaHora(f)}</span></div></div>`
       : `<div class="campo"><label for="lf-valor">${rotValor}</label><div class="pref grande${err('valor')}"><span>R$</span><input id="lf-valor" data-lf="valor" aria-required="true" inputmode="numeric" value="${f.valor ? NF2.format(f.valor) : ''}" placeholder="0,00"></div>${msg('valor')}</div>`;
-  const sugest = [...new Set(S.d.lancamentos.filter(l => l.tipo === f.tipo && !l.ajuste).map(l => l.descricao))].slice(-60);
-  c += `<div class="campo"><label for="lf-desc">Descrição</label><textarea id="lf-desc" class="inp grow" rows="1" data-lf="descricao" placeholder="${rec ? 'Ex.: Salário, Pix do João' : apo ? 'Ex.: Aporte nos investimentos, Tesouro do mês' : 'Ex.: Mercado, Aluguel, iFood'}" data-sug="dl-desc" autocomplete="off">${esc(f.descricao)}</textarea>
-    <datalist id="dl-desc">${sugest.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>`;
   if (!f.ajuste && !apo) {
     c += `<div class="campo"><div class="lbl">Categoria</div><div class="chips" style="margin:0">${cats.map(k =>
       `<button class="chip${f.categoria === k.id ? ' on' : ''}" data-a="lf-set" data-k="categoria" data-v="${k.id}" style="--c:${corOk(k.cor) || '#B5B9C2'}"><span class="bol"></span>${esc(k.nome)}</button>`).join('')}</div>`;
@@ -4728,7 +4729,7 @@ function salvarLanc(alcance, eOutro) {
     if (!ok) return;
     if (eOutro) {
       LF = Object.assign({}, LF, { id: null, valor: 0, descricao: '', obs: '', obsAberta: false, repete: 'nao', erros: {}, pagoMexido: false, catsNovas: [], partes: [], descontos: [], descAberto: false, recibo: null, ligadosNovos: [], recorrencia: null, virtual: false });
-      depoisDoOutro('#lf-valor');
+      depoisDoOutro('#lf-desc');
     } else fecharFolha();
   });
 }
@@ -6043,7 +6044,8 @@ function revisarItemHTML() {
   const valor = `<div class="campo"><label for="iae-v">${ex ? 'Saldo de agora' : 'Valor de hoje'}</label><div class="pref grande"><span>R$</span><input id="iae-v" data-iae="valor" inputmode="numeric" value="${r.valor ? NF2.format(r.valor) : ''}" placeholder="0,00"></div>
       ${ex ? `<div class="ajuda">${esc(ex.nome)}: ${brl(valorHoje(ex))} hoje.</div>` : ''}</div>`;
   let corpo = valor;
-  if (!ex) corpo += `<div class="campo"><label for="iae-nome">Nome</label><textarea id="iae-nome" class="inp grow" rows="1" data-iae="nome" autocomplete="off">${esc(r.nome)}</textarea></div>
+  if (!ex) corpo = `<div class="campo"><label for="iae-nome">Nome</label><textarea id="iae-nome" class="inp grow" rows="1" data-iae="nome" autocomplete="off">${esc(r.nome)}</textarea></div>
+      ${valor}
       <div class="campo"><label for="iae-banco">Banco</label><input id="iae-banco" class="inp" data-iae="banco" value="${esc(r.banco)}" data-sug="dl-iae-bancos" autocomplete="off">
         <datalist id="dl-iae-bancos">${[...new Set([...S.d.bancos.map(b => b.nome), ...BANCOS_COMUNS])].map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
       <div class="campos-2"><div class="campo"><label for="iae-tipo">Tipo</label><select id="iae-tipo" class="inp" data-iae="tipo">${TIPOS.map(t => `<option value="${t.id}"${t.id === r.tipo ? ' selected' : ''}>${esc(t.nome)}</option>`).join('')}</select></div>
@@ -8301,7 +8303,8 @@ function abrirMeta(id) {
     const rot = { investido: 'Investimento pedido', gasto: 'Gasto pedido', plano: 'Preço do plano' }[f.tipo];
     return {
       titulo: f.id ? 'Editar oportunidade' : 'Nova oportunidade',
-      corpo: `${f.id ? '' : tilesIA('metas')}<div class="campo"><label for="fmeta-ganha">O que ganha</label><input id="fmeta-ganha" class="inp${f.erro === 'ganha' ? ' erro' : ''}" data-fmeta="ganha" aria-required="true" value="${esc(f.ganha)}" autocomplete="off"></div>
+      corpo: `<div class="campo"><label for="fmeta-ganha">O que ganha</label><input id="fmeta-ganha" class="inp${f.erro === 'ganha' ? ' erro' : ''}" data-fmeta="ganha" aria-required="true" value="${esc(f.ganha)}" autocomplete="off"></div>
+        ${f.id ? '' : tilesIA('metas')}
         <div class="campo"><div class="lbl">Como</div>${seg('tipo', [['investido', 'Investindo'], ['gasto', 'Gastando'], ['plano', 'Outro plano']])}</div>
         ${f.tipo === 'plano' ? `<div class="campo"><div class="lbl" id="fmeta-origem-l">Qual assinatura<span class="fl-val">· ${esc(f.origem ? origemBeneficio({ origem: f.origem }).nome : 'Nenhuma')}</span></div>${selectFixos(f.origem, 'fmeta-origem', 'Qual assinatura')}</div>`
           : `<div class="campo"><div class="lbl" id="fmeta-origem-l">Qual conta</div>${chipsContas(f.origem, 'fmeta-origem')}</div>`}
@@ -8462,7 +8465,7 @@ function soltarMilhas(f) {
     venc_qtd: lotes[0] ? lotes[0].qtd : '', venc_data: lotes[0] ? lotes[0].data : '', vencem_mais: lotes.slice(1), saldo_antes: f.saldo });
 }
 const numInt = v => Math.round(numDinheiro(v) || 0);
-function corpoMilhas(f, seg, tipo = '') {
+function corpoMilhas(f, seg, depoisDoNome) {
   const m = milhasDe({ saldo: numInt(f.saldo), saldo_em: numInt(f.saldo) !== numInt(f.saldo_antes) ? iso(hoje()) : f.saldo_em, usos: f.usos, resgates: f.resgates,
     proximo: { nivel: f.prox_nivel, pede: numInt(f.prox_pede), tem: numInt(f.prox_tem), unidade: f.prox_unidade } });
   const p = m.proximo, mil = v => String(v ?? '') === '' ? '' : NF0.format(numInt(v));
@@ -8472,7 +8475,7 @@ function corpoMilhas(f, seg, tipo = '') {
   const lista = (rot, itens) => itens.length ? `<div class="campo"><div class="lbl">${rot}<span class="fl-val">· ${itens.length}</span></div><ul class="mil-lista">${itens.join('')}</ul></div>` : '';
   return `<div class="campo"><label for="fben-nome">Nome</label><textarea id="fben-nome" rows="1" class="inp grow${f.erro === 'nome' ? ' erro' : ''}" data-fben="nome" aria-required="true" placeholder="Nome do programa" data-sug="dl-mil" autocomplete="off">${esc(f.nome)}</textarea>
       <datalist id="dl-mil">${SUG_MILHAS.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
-    ${tipo}
+    ${depoisDoNome}
     <div class="campo"><label for="fben-pessoa">De quem</label><input id="fben-pessoa" class="inp" data-fben="pessoa" value="${esc(f.pessoa || '')}" placeholder="Ex.: Ana" data-sug="dl-mil-p" autocomplete="off">
       <datalist id="dl-mil-p">${pessoasContas().map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
     <div class="campo" data-junta><div class="lbl">Saldo e nível</div><div class="duo"><div><label for="fben-saldo">Saldo</label><div class="pref${f.erro === 'saldo' ? ' erro' : ''}">${inp('fben-saldo', 'saldo', f.saldo, '12.300')}<span>milhas</span></div></div>
@@ -8530,20 +8533,22 @@ function abrirBeneficio(id, sobre = false, ini = null) {
     // criar e nas milhas, onde ela atualiza o saldo), o Explicar com IA embaixo; e (o dono: "não entendi pq editar benefício
     // vira editar milha, é tudo benefício") o mesmo título para todo tipo, com o Nome e o Tipo nos mesmos lugares
     // 1.143.0 (o dono: "deixa habilitado ali da ia também para vantagem saldo e quantidade"): no Editar benefício também, de
-    // todo tipo; o que a IA lê vai para o formulário, para conferir e salvar (como nas milhas: aplicarBen)
+    // todo tipo; o que a IA lê vai para o formulário, para conferir e salvar (como nas milhas: aplicarBen). 1.192.0: logo
+    // depois do Nome, que passou a ser o primeiro de toda janela
     const titulo = f.id ? 'Editar benefício' : 'Novo benefício', ia = tilesIA(ehMilhas(f) ? 'milhas' : 'ben');
     if (ehMilhas(f)) {
       return { titulo,
         // 1.139.0 (o dono: "quando seleciono milha a tela buga e não deixa eu alterar o tipo de volta até fechar e abrir"):
         // o Tipo some só num programa de milhas já salvo; um benefício que virou Milhas na janela pode voltar
-        corpo: `${ia}${corpoMilhas(f, seg, f.era === 'milhas' ? '' : tipos)}`,
+        corpo: corpoMilhas(f, seg, ia + (f.era === 'milhas' ? '' : tipos)),
         pe: `${f.id ? lixeiraPe('fben-excluir') : botaoOutro('fben-salvar')}<button class="btn pri" data-a="fben-salvar">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>` };
     }
     const usos = (f.usos || []).filter(u => { const d = pData(u.data); return c && d && d >= pData(c.inicio) && (!c.fim || d < pData(c.fim)); });
     return {
       titulo,
-      corpo: `${ia}<div class="campo"><label for="fben-nome">Nome</label><textarea id="fben-nome" rows="1" class="inp grow${f.erro === 'nome' ? ' erro' : ''}" data-fben="nome" aria-required="true" placeholder="Ex.: Sala VIP" data-sug="dl-ben" autocomplete="off">${esc(f.nome)}</textarea>
+      corpo: `<div class="campo"><label for="fben-nome">Nome</label><textarea id="fben-nome" rows="1" class="inp grow${f.erro === 'nome' ? ' erro' : ''}" data-fben="nome" aria-required="true" placeholder="Ex.: Sala VIP" data-sug="dl-ben" autocomplete="off">${esc(f.nome)}</textarea>
           <datalist id="dl-ben">${SUG_BEN.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
+        ${ia}
         ${tipos}
         ${escolhaOrigem(f, 'fben', 'De onde vem')}
         ${campoCartoesBen(f)}
@@ -9966,9 +9971,10 @@ function montarFormInv() {
 </div>` : '';
   // dinheiro em espécie e bens: sem banco, sem rendimento, sem vencimento (bens perdem a taxa da categoria)
   const especie = f.tipo === 'dinheiro' || f.tipo === 'bens', oculto = especie ? ' hidden' : '';
-  // 1.146.0 (o dono: "Nome bota acima de quem é"): o nome primeiro, como nas outras janelas
-  let c = `${aplicar}${!f.id && !f.duplicando && !f.daIA ? tilesIA('invest') : ''}
-    <div class="campo"><label for="f-nome">Nome</label><textarea id="f-nome" rows="1" class="inp grow" data-f="nome" placeholder="${f.tipo === 'bens' ? 'Ex.: Carro da mãe' : especie ? 'Ex.: Dinheiro em casa' : 'Ex.: CDB 2028'}" autocomplete="off">${esc(f.nome)}</textarea></div>
+  // 1.146.0 (o dono: "Nome bota acima de quem é"): o nome primeiro, como nas outras janelas (1.192.0: também antes do Trazer,
+  // do Aplicar mais e do Transferir)
+  let c = `<div class="campo"><label for="f-nome">Nome</label><textarea id="f-nome" rows="1" class="inp grow" data-f="nome" placeholder="${f.tipo === 'bens' ? 'Ex.: Carro da mãe' : especie ? 'Ex.: Dinheiro em casa' : 'Ex.: CDB 2028'}" autocomplete="off">${esc(f.nome)}</textarea></div>
+    ${aplicar}${!f.id && !f.duplicando && !f.daIA ? tilesIA('invest') : ''}
     <div class="campo"><div class="lbl">De quem</div>
     <div class="seg dono-seg">
       <button class="${f.titular !== 'terceiros' ? 'on' : ''}" data-a="f-set" data-k="titular" data-v="meu">${ic('user', 'ic-s')}Meu</button>
@@ -10389,7 +10395,7 @@ function textoCampo(c) {
 }
 // 1.127.1 (o dono, na Nova senha: "opcao de fechar tudo e de retrair aqui"; à pergunta, "Todos menos o nome"): numa janela,
 // todo campo com título fecha, também os de texto, menos o nome do que se cria (o PADROES.md: "O nome do que se cria não fecha")
-const NOME_CAMPO = '#lf-valor, #sn-nome, #b-nome, #cat-nome, #fmeta-ganha, #frem-nome, #iae-nome, #f-nome, #lf-desc, #nb-nome, [data-fben="nome"]';
+const NOME_CAMPO = '#lf-valor, #sn-nome, #b-nome, #cat-nome, #fmeta-ganha, #frem-nome, #iae-nome, #f-nome, #lf-desc, [data-fben="nome"]';
 const nomeDoTitulo = t => [...t.childNodes].filter(n => n.nodeType === 3 || (n.nodeType === 1 && !n.matches('.fl-val, .opc') && n.tagName !== 'svg')).map(n => n.textContent).join('').trim();
 // sem nada escolhido: «Sem categoria», «Ninguém» (Quem…), «Nenhuma» (uma palavra feminina) ou «Nenhum», como nos outros apps
 function vazioDe(titulo) {
