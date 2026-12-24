@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.193.0
+
+- **Dados**: **Importar**, **Versões anteriores**, **Ver backups** e **Começar do zero** aparecem só para quem administra o Home Assistant. Exportar e criar backup continuam para todos.
+
 ## 1.192.1
 
 - **Se cair no fim de semana ou feriado**: no celular, os três botões mostram o nome inteiro em até duas linhas. O terceiro fica embaixo, na largura toda.

@@ -2574,6 +2574,70 @@ class TestDadosQueNaoAbriram1192(TelaServidor):
         self.assertEqual((pg.evaluate("window.GERENCIA_TESTE.S.ui.tab"), erros), ("inicio", []))
 
 
+class TestSoQuemAdministra1193(TelaServidor):
+    """1.193.0 (o combinado dos 8 apps; o dono: "sim para todos"): quem não administra o Home Assistant não vê o Importar, as Versões
+    anteriores, o Começar do zero nem o Ver backups; sem saber quem é, tudo aparece (o servidor confere)."""
+    TODOS = ["exportar", "backup", "importar", "versoes", "onde", "zerar"]
+
+    def na_casa(self, usuario, dados=None, tela="dados", **mais):
+        """O app dentro do Home Assistant, com essa pessoa: no Agora ou em Configurações › Dados."""
+        self.js("(window.parent = { document: { querySelector: s => s === 'home-assistant' ? { hass: { themes: { darkMode: true }, user: a } } : null } }, true)", usuario)
+        self.addCleanup(lambda: self.js("(window.parent = window, true)"))
+        self.abrir(base(**mais))
+        self.js("(window.__srv.d.dados = a, T.S.d.dados = JSON.parse(JSON.stringify(a)), T.S.ui.tab = 'inicio', T.render(), true)", dados or {})
+        self.addCleanup(lambda: self.js("(delete window.__srv.d.dados, T.S.d.dados = {}, true)"))
+        if tela == "dados":
+            self.js("(T.irPara('mais', null, 'config'), T.S.ui.maisAba = 'dados', T.render(), true)")
+
+    def cartoes(self):
+        return self.js("[...document.querySelectorAll('#app .mais-painel > section.card')].map(s => s.id)")
+
+    def test_quem_nao_administra(self):
+        self.addCleanup(self.pg.set_viewport_size, {"width": self.LARGURA, "height": self.ALTURA})
+        for largura in (320, 390, 1280):
+            with self.subTest(largura=largura):
+                self.pg.set_viewport_size({"width": largura, "height": 800})
+                self.na_casa({"id": "u-beto", "is_admin": False}, investimentos=[CDB])
+                self.assertEqual(self.cartoes(), ["exportar", "backup", "onde"])
+                self.assertEqual(self.textos("#backup .btn"), ["Criar backup"])
+                self.assertNotRegex(self.texto("#app .mais-painel"), "Apagar tudo|Importar|Versões anteriores|Ver backups")
+                bt, cartao = (self.js("(() => { const r = document.querySelector(a).getBoundingClientRect(); return [r.left, r.width]; })()", s) for s in ("#backup .btn", "#backup"))
+                self.assertAlmostEqual(bt[1], 280 if largura == 1280 else cartao[1] - 2 * (bt[0] - cartao[0]), delta=1.5, msg="sozinho, como os outros botões do cartão")
+                self.assertTrue(self.js("document.documentElement.scrollWidth <= innerWidth"))
+
+    def test_quem_administra_e_quem_nao_se_sabe(self):
+        for usuario in ({"id": "u-ana", "is_admin": True}, {"id": "u-ana"}, None):
+            with self.subTest(usuario=usuario):
+                self.na_casa(usuario, investimentos=[CDB])
+                self.assertEqual(self.cartoes(), self.TODOS)
+                self.assertEqual(self.textos("#backup .btn"), ["Criar backup", "Ver backups"])
+
+    def test_o_agora_de_quem_nao_administra(self):
+        """O Vamos começar sem o Importar backup, e o aviso dos dados que não abriram diz a quem pedir, sem um botão que não vai funcionar."""
+        frase = "Os dados não abriram Não consegui abrir os dados guardados. Nada foi apagado. "
+        for adm in (False, True):
+            with self.subTest(adm=adm):
+                eu = {"id": "u-1", "is_admin": adm}
+                self.na_casa(eu, tela="agora", bancos=[], categorias=[])
+                self.assertEqual("Importar backup" in self.textos(".comeco .btn"), adm)
+                self.na_casa(eu, {"nao_abriu": True}, "agora", bancos=[], categorias=[])
+                self.assertEqual(self.limpo("#dados-aviso"), frase + ("Restaure um backup ou importe um arquivo. Ver backups" if adm else "Quem administra o Home Assistant pode restaurar uma versão."))
+                self.js("(T.irPara('mais', null, 'config'), T.S.ui.maisAba = 'dados', T.render(), true)")
+                self.assertIn("importe um arquivo." if adm else "Quem administra o Home Assistant pode restaurar uma versão.", self.limpo("#nao-abriu"))
+                self.na_casa(eu, {"voltou": "2026-10-31T22:10:00"}, "agora", investimentos=[CDB])
+                self.assertEqual(self.textos("#dados-aviso .btn"), ["Entendi", "Ver versões"] if adm else ["Entendi"])
+
+    def test_a_recusa_do_servidor_aparece_inteira(self):
+        """Sem saber quem é, os botões aparecem; o servidor recusa, e a tela diz a frase dele, sem o «Não consegui salvar.» antes."""
+        so = "Só quem administra o Home Assistant "
+        self.na_casa(None, investimentos=[CDB])
+        self.responder("PUT api/state", 403, {"erro": so + "apaga tudo.", "codigo": "so_adm"})
+        self.clicar('#zerar [data-a="apagar-tudo"]')
+        self.pg.locator("#folhas .btn.perigo", has_text="Apagar tudo").click()
+        self.assertEqual(self.esperar_aviso("apaga tudo."), so + "apaga tudo.")
+        self.assertEqual(self.js("T.S.d.investimentos.length"), 1, "nada saiu da tela")
+        self.assertEqual([self.js("T.naoDeu(a, { message: 'x', codigo: 'so_adm' })", x) for x in ("Não consegui importar.", "Não consegui restaurar.")], ["x", "x"])
+
 
 if __name__ == "__main__":
     unittest.main()

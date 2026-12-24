@@ -279,6 +279,12 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   leva isso junto, e restaurar cria de novo. O texto diz isso numa frase; o **Apagar tudo**, com o contorno e o texto em
   vermelho.
 - Restaurar, Importar e Apagar tudo pedem a confirmação antes; depois, o aviso curto («Versão restaurada»).
+- **Só quem administra** o Home Assistant importa, restaura e apaga tudo (a revisão da primeira versão; o dono: "sim para
+  todos"). Para os outros, a tela não mostra o Importar, as Versões anteriores, o Começar do zero nem o Ver backups
+  (`hass.user.is_admin`; sem saber quem é, aparecem), e o servidor confere antes de tudo (o `administra.py`, igual nos cinco
+  em Python, e o `lib/administra.js`, igual nos três em Node: a lista dos usuários do Home Assistant). A recusa: «Só quem
+  administra o Home Assistant importa dados.», «… restaura uma cópia.», «… apaga tudo.»; sem a resposta dele, «Não consegui
+  conferir quem administra o Home Assistant. Espere um pouco e tente de novo.». Exportar e Criar backup são de todos.
 
 **Seções e ícones**
 - Cada seção principal é um cartão (fundo, borda, cantos arredondados), sem linha no fim. Entre as linhas de opções não

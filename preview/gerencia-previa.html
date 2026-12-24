@@ -4278,7 +4278,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.192.1';
+const VERSAO = '1.193.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -4902,7 +4902,7 @@ async function pedir(url, op) {
   return r;
 }
 // o que não deu certo (antes) e o porquê; sem conexão ou com os dados que não abriram, a frase do porquê já diz tudo
-const naoDeu = (antes, e) => e && (e.semRede || e.codigo === 'nao_abriu') ? e.message : antes + ' ' + ((e && e.message) || '');
+const naoDeu = (antes, e) => e && (e.semRede || e.codigo === 'nao_abriu' || e.codigo === 'so_adm') ? e.message : antes + ' ' + ((e && e.message) || '');
 // o que falhou sem conexão se refaz sozinho: a cada 5 segundos, com a tela à vista, e quando o aparelho diz que a rede voltou
 const SEM_REDE = { fazer: new Map(), t: null };
 function quandoVoltar(nome, fazer) {
@@ -5451,6 +5451,17 @@ function temaHA() {
   }
   return window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
 }
+/* 1.193.0 (o combinado dos 8 apps; o dono: "sim para todos"): importar, restaurar e começar do zero são de quem administra o Home
+   Assistant. Para os outros, esses cartões e botões não aparecem; sem saber quem é, aparecem, e o servidor decide */
+function administra() {
+  for (const w of [window.parent, window.top]) {
+    try {
+      const ha = w && w !== window && w.document.querySelector('home-assistant');
+      if (ha && ha.hass && ha.hass.user && ha.hass.user.is_admin === false) return false;
+    } catch (e) { /* fora do Home Assistant */ }
+  }
+  return true;
+}
 // Na prévia, o modo automático respeita o tema escolhido no visualizador.
 const TEMA_HOST = document.documentElement.getAttribute('data-theme');
 // a cor que vale agora: a do dia (só um "desligado" explícito desliga) ou a escolhida em Aparência
@@ -5604,7 +5615,7 @@ function pintarParteRel(R, aba, url, query, mudou) {
       if (mudou(antes, escolhas)) render(); else pintarParteRel(R, aba, url, query, mudou);
     }).catch(e => {
       if (R.chave !== chave) return;
-      R.html = ''; R.falhou = e.semRede ? e.curto : e.codigo === 'nao_abriu' ? NAO_ABRIU : 'Não consegui abrir o relatório.';
+      R.html = ''; R.falhou = e.semRede ? e.curto : e.codigo === 'nao_abriu' ? naoAbriu() : 'Não consegui abrir o relatório.';
       if (e.semRede) quandoVoltar('relatorio', relDeNovo);
       pintarParteRel(R, aba, url, query, mudou);
     });
@@ -6029,14 +6040,15 @@ function avisoExemplo() {
 
 /* 1.192.0 (a revisão final, FA-X24): o arquivo dos dados estragou. O app voltou sozinho à última versão que abre (o cartão fica até
    alguém da casa tocar em Entendi) ou, sem nenhuma, não grava nada por cima até restaurar, importar ou começar do zero. */
-const NAO_ABRIU = 'Não consegui abrir os dados guardados. Nada foi apagado. Restaure um backup ou importe um arquivo.';
+const naoAbriu = () => `Não consegui abrir os dados guardados. Nada foi apagado. ${administra() ? 'Restaure um backup ou importe um arquivo.' : 'Quem administra o Home Assistant pode restaurar uma versão.'}`;
 function cardDadosAviso() {
-  const a = S.d.dados, q = a.voltou ? new Date(a.voltou) : null;
+  const a = S.d.dados, q = a.voltou ? new Date(a.voltou) : null, dono = administra();
   if (!a.nao_abriu && (!q || isNaN(q))) return '';
   return `<section class="card dados-aviso" id="dados-aviso"><div class="rot">${rotIc('alert', 'aviso')}<span class="rot-t">Os dados não abriram</span></div>
-    ${maisLead(a.nao_abriu ? NAO_ABRIU : `O arquivo dos dados estragou. Voltei à versão de ${fData(q)}, ${q.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. O que mudou depois dela se perdeu.`)}
-    ${a.nao_abriu ? `<button class="btn out" data-a="ver-backups">${ic('archive-restore')}Ver backups</button>`
-    : `<div class="btns-2"><button class="btn out" data-a="dados-entendi">${ic('check')}Entendi</button><button class="btn out" data-a="versoes">${ic('archive-restore')}Ver versões</button></div>`}</section>`;
+    ${maisLead(a.nao_abriu ? naoAbriu() : `O arquivo dos dados estragou. Voltei à versão de ${fData(q)}, ${q.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. O que mudou depois dela se perdeu.`)}
+    ${a.nao_abriu ? (dono ? `<button class="btn out" data-a="ver-backups">${ic('archive-restore')}Ver backups</button>` : '')
+    : dono ? `<div class="btns-2"><button class="btn out" data-a="dados-entendi">${ic('check')}Entendi</button><button class="btn out" data-a="versoes">${ic('archive-restore')}Ver versões</button></div>`
+      : `<button class="btn out" data-a="dados-entendi">${ic('check')}Entendi</button>`}</section>`;
 }
 
 function telaBoasVindas() {
@@ -6049,7 +6061,7 @@ function telaBoasVindas() {
       <button class="btn nova" data-a="lanc-novo" data-v="receita">${ic('plus')}Cadastrar salário e gastos fixos</button>
       <button class="btn out" data-a="novo-inv">${ic('wallet')}Cadastrar investimento</button>
       <button class="btn out" data-a="ia" data-v="caixa">${ic('ia')}Ler fatura ou print com IA</button>
-      <button class="btn out" data-a="importar">${ic('upload')}Importar backup</button>
+      ${administra() ? `<button class="btn out" data-a="importar">${ic('upload')}Importar backup</button>` : ''}
       <button class="link" data-a="carregar-exemplo">${ic('eye', 'ic-s')}Ver com dados de exemplo</button>
     </div></div>`;
 }
@@ -13733,33 +13745,33 @@ function cardUsoIAG(u) {
 function maisDados() {
   // Exportar como no InventarIA, no ResolvIA e no CronologIA: uma linha por arquivo, o que ele tem e o botão
   // 1.192.0: com os dados que não abriram, o Exportar e o Criar backup guardariam a casa vazia: desligados, com o porquê em cima
-  const ruim = S.d.dados.nao_abriu;
+  const ruim = S.d.dados.nao_abriu, dono = administra(), criar = `<button class="btn pri" data-a="backup"${ruim ? ' disabled' : ''}>${ic('archive')}Criar backup</button>`;
   const exp = (fmt, icone, titulo, texto, rotulo) => `<li><div class="ot">${tituloLinha(icone, titulo)}<span>${texto}</span></div>${DEMO || ruim
     ? `<button class="btn peq" data-a="demo-arq"${ruim ? ' disabled' : ''}>${ic('download', 'ic-s')}${rotulo}</button>`
     : `<a class="btn peq" href="api/export/${fmt}" download>${ic('download', 'ic-s')}${rotulo}</a>`}</li>`;
   return `${ruim ? `<section class="card" id="nao-abriu">${maisCab('alert', 'Os dados não abriram')}
-      ${maisLead(NAO_ABRIU)}${maisLead('Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma cópia vazia.')}</section>
+      ${maisLead(naoAbriu())}${maisLead('Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma cópia vazia.')}</section>
     ` : ''}<section class="card" id="exportar">${maisCab('download', 'Exportar')}
             <ul class="opts">
         ${exp('lancamentos', 'receipt', 'Lançamentos (CSV)', 'Um lançamento por linha, para Excel ou Google Planilhas.', 'Baixar CSV')}
         ${exp('csv', 'trend', 'Investimentos (CSV)', 'Um investimento por linha.', 'Baixar CSV')}
         ${exp('json', 'braces', 'Dados completos (JSON)', 'Todos os campos.', 'Baixar JSON')}
-        ${exp('zip', 'archive', 'Tudo (ZIP)', 'Dados, planilhas e imagens. É o que o Importar traz de volta. As chaves das Integrações não vão junto.', 'Baixar ZIP')}
+        ${exp('zip', 'archive', 'Tudo (ZIP)', `Dados, planilhas e imagens.${dono ? ' É o que o Importar traz de volta.' : ''} As chaves das Integrações não vão junto.`, 'Baixar ZIP')}
       </ul></section>
     <section class="card" id="backup">${maisCab('archive', 'Backup na pasta share')}
       ${maisLead('Cópia completa em <code>share/gerencia</code>. Os backups do Home Assistant também incluem o GerencIA.')}
-      <div class="btns-2 bk-acoes"><button class="btn pri" data-a="backup"${ruim ? ' disabled' : ''}>${ic('archive')}Criar backup</button><button class="btn" data-a="ver-backups">${ic('archive-restore')}Ver backups</button></div></section>
-    <section class="card" id="importar">${maisCab('upload', 'Importar')}
+      ${dono ? `<div class="btns-2 bk-acoes">${criar}<button class="btn" data-a="ver-backups">${ic('archive-restore')}Ver backups</button></div>` : criar}</section>
+    ${dono ? `<section class="card" id="importar">${maisCab('upload', 'Importar')}
       ${maisLead('Um .zip ou .json exportado pelo GerencIA. Antes, o app guarda uma cópia do que existe hoje.')}
       <button class="btn" data-a="importar">${ic('upload')}Escolher arquivo</button></section>
     <section class="card" id="versoes">${maisCab('archive-restore', 'Versões anteriores')}
       ${maisLead('O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero.')}
-      <button class="btn" data-a="versoes">${ic('archive-restore')}Ver versões</button></section>
+      <button class="btn" data-a="versoes">${ic('archive-restore')}Ver versões</button></section>` : ''}
     <section class="card" id="onde">${maisCab('database', 'Onde ficam os dados')}
       ${maisLead('Na pasta <code>/data</code> do app, que entra no backup do Home Assistant. Sem internet, só os índices, a IA e as dicas param.')}</section>
-    <section class="card" id="zerar">${maisCab('trash', 'Começar do zero')}
+    ${dono ? `<section class="card" id="zerar">${maisCab('trash', 'Começar do zero')}
       ${maisLead('Apaga os lançamentos, os fixos, os investimentos, os bancos, os benefícios, a conversa com a IA e as faturas do e-mail para conferir. As configurações ficam. Antes, o app guarda uma cópia em Versões anteriores.')}
-      <button class="btn perigo" data-a="apagar-tudo">${ic('trash')}Apagar tudo</button></section>`;
+      <button class="btn perigo" data-a="apagar-tudo">${ic('trash')}Apagar tudo</button></section>` : ''}`;
 }
 const tamanhoTxt = n => n >= 1048576 ? `${(n / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 

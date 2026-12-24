@@ -29,6 +29,7 @@ from urllib.parse import urlparse, parse_qs
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import calc  # noqa: E402
+import administra  # noqa: E402
 import integracao  # noqa: E402
 import assinaturas  # noqa: E402
 import voz  # noqa: E402
@@ -55,7 +56,7 @@ import central_ia  # noqa: E402
 import pessoas_cor  # noqa: E402
 import internet  # noqa: E402
 
-VERSAO = "1.192.1"
+VERSAO = "1.193.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -6451,6 +6452,17 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(403, "Use o GerencIA pelo painel do Home Assistant.")
         return False
 
+    def recusado(self, acao, corpo_lido=False):
+        """1.193.0 (o combinado dos 8 apps; o dono: "sim para todos"): importar, restaurar e apagar tudo (zerar), só quem administra
+        o Home Assistant. Quem não administra recebe a recusa daqui (True), antes de o app olhar o que veio: o corpo é lido e jogado
+        fora, para quem ainda manda um arquivo receber a frase, e não a conexão fechada no meio."""
+        nao = administra.recusa(lambda comando: voz._ws_comando(HA_WS, TOKEN, comando), str(self.headers.get("X-Remote-User-Id") or ""), acao, DEV) if acao else None
+        if nao:
+            if not corpo_lido:
+                self._descartar(self.tamanho(), MAX_CORPO * 4)
+            self.enviar(nao[0], {"erro": nao[1], "codigo": "so_adm"})
+        return bool(nao)
+
     def quem_usa(self):
         """O nome de quem está usando o app, que o ingress do Home Assistant informa ("" fora dele)."""
         return self.headers.get("X-Remote-User-Display-Name") or self.headers.get("X-Remote-User-Name") or ""
@@ -6504,11 +6516,15 @@ class Handler(BaseHTTPRequestHandler):
         if n > teto:
             self.close_connection = True
 
-    def corpo(self, grande="Arquivo grande demais."):
+    def tamanho(self):
+        """O tamanho do corpo do pedido; -1 quando o Content-Length não é um número."""
         try:
-            n = int(self.headers.get("Content-Length") or 0)
+            return int(self.headers.get("Content-Length") or 0)
         except ValueError:
-            n = -1
+            return -1
+
+    def corpo(self, grande="Arquivo grande demais."):
+        n = self.tamanho()
         if n < 0:
             raise ValueError("Pedido inválido.")
         if n > MAX_CORPO:
@@ -6701,7 +6717,10 @@ class Handler(BaseHTTPRequestHandler):
         p = self.caminho()
         try:
             if p == "/api/state":
-                return self.put_state(self.corpo_json())
+                corpo = self.corpo_json()
+                if corpo.get("zerar") is True and self.recusado("zerar", corpo_lido=True):
+                    return None
+                return self.put_state(corpo)
             if p == "/api/indices":
                 return self.put_indices(self.corpo_json())
             return self.enviar(404, {"erro": "não encontrado"})
@@ -6717,6 +6736,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.permitido():
             return
         p = self.caminho()
+        if self.recusado({"/api/importar": "importar", "/api/versoes/restaurar": "restaurar", "/api/backups/restaurar": "restaurar"}.get(p)):
+            return
         try:
             if p == "/api/indices/atualizar":
                 return self.enviar(200, com_aviso(atualizar_indices()))
