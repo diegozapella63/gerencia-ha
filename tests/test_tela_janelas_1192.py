@@ -254,5 +254,59 @@ class TestCampoFechado(_Janelas):
         self.assertEqual(self.js("[...document.querySelectorAll('#folhas .dobra-c > .lbl')].map(l => [getComputedStyle(l).display, l.querySelectorAll('svg').length])"), [["block", 1]] * 4)
 
 
+# as fileiras de botões de escolha que não vão de um lado ao outro do campo. As que dividem a linha com outra coisa (o Perde ou
+# Valoriza ao lado do %) ficam de fora, e a última linha de uma grade pode ter menos botões, do mesmo tamanho dos de cima
+FILEIRAS_CURTAS = """(() => {
+  const ve = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden', q = e => e.getBoundingClientRect(), sai = [];
+  const raiz = [...document.querySelectorAll('#folhas .folha')].at(-1) || document.querySelector('#app');
+  for (const f of raiz.querySelectorAll('.seg, .chips, [role="radiogroup"]')) {
+    const bs = [...f.querySelectorAll('button')].filter(ve), p = f.parentElement;
+    if (!ve(f) || !bs.length || [...p.children].some(x => x !== f && ve(x) && Math.min(q(x).bottom, q(f).bottom) - Math.max(q(x).top, q(f).top) > 6)) continue;
+    const c = getComputedStyle(p), larg = p.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight);
+    const linha = bs.filter(b => Math.abs(q(b).top - q(bs[0]).top) < 8), vai = Math.max(...linha.map(b => q(b).right)) - Math.min(...linha.map(b => q(b).left));
+    if (q(f).width < larg - 2 || vai < larg - 14) sai.push([bs[0].textContent.trim().slice(0, 24), Math.round(vai), Math.round(larg)]);
+  }
+  return sai; })()"""
+
+
+class TestLarguraToda(_Janelas):
+    """O dono: "botões devem ocupar a largura inteira da tela."""
+    TELAS = (dict(tab="caixa", cxModo="lista"), dict(tab="caixa", cxModo="fluxo"), dict(tab="caixa", cxModo="categorias"), dict(tab="investimentos", sec="lista"), dict(tab="investimentos", sec="evolucao"),
+             dict(tab="mais", maisTela="graficos"), dict(tab="mais", maisTela="relatorio", relAba="ob"), dict(tab="mais", maisTela="config", maisAba="aparencia"),
+             dict(tab="mais", maisTela="config", maisAba="opcoes"), dict(tab="mais", maisTela="config", maisAba="integracoes"), dict(tab="mais", maisTela="config", maisAba="dados"))
+    MAIS = ("T.abrirTransferir('i-cdb')", "T.abrirAplicar('i-cdb')", "T.abrirHoras(null)", "T.abrirPeriodo()", "T.abrirMesCat()")
+
+    def test_nas_janelas(self):
+        self.abrir(self.casa(ajustes={"hora_on": True, "hora_valor": 50}))
+        for cod in [j[0] for j in JANELAS] + list(self.MAIS):
+            self.janela(cod)
+            for w in (390, 320, 1000, 1280):
+                with self.subTest(janela=cod, largura=w):
+                    self.largura(w)
+                    self.pg.wait_for_timeout(60)  # as fileiras se arrumam na largura nova
+                    self.assertEqual(self.js(FILEIRAS_CURTAS), [])
+
+    def test_nas_telas(self):
+        self.abrir(self.casa(ajustes={"hora_on": True, "hora_valor": 50}))
+        for w in (390, 320, 1000, 1280):
+            self.largura(w)
+            for ui in self.TELAS:
+                with self.subTest(tela=ui, largura=w):
+                    self.em(**ui)
+                    self.assertEqual(self.js(FILEIRAS_CURTAS), [])
+
+    def test_o_tudo_da_transferencia(self):
+        """Sozinho na linha, parava em 280 px."""
+        self.abrir(self.casa())
+        for w in (390, 320, 1280):
+            self.largura(w)
+            with self.subTest(largura=w):
+                self.janela("T.abrirTransferir('i-cdb')")
+                self.assertEqual(self.js("(q => [Math.round(q('.pref').width - q('[data-a=\"tr-tudo\"]').width), Math.round(q('[data-a=\"tr-tudo\"]').height) >= 44])(s => document.querySelector('#folhas .folha-corpo > .campo ' + s).getBoundingClientRect())"),
+                                 [0, True], "a mesma largura do valor em cima")
+                self.clicar('#folhas [data-a="tr-tudo"]')
+                self.assertEqual(self.conta('#folhas [data-a="tr-tudo"].on'), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

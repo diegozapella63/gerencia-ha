@@ -2830,7 +2830,6 @@ textarea.inp.obs-txt { margin-top: 10px; resize: vertical; }
 .da-intro.curta { margin: 0 0 14px; }
 .da-intro.junta { margin: 0 0 8px; }
 .seg.mini.sob, .chips.sob { margin: 10px 0 0; }
-.chips.sob:has(> .chip:only-child) { max-width: 280px; }  /* 1.192.0: o Tudo da Transferência, sozinho na linha */
 .chips.desc-rapidos { margin: 6px 0 0; }
 .linha-sw.idx-sw { margin-bottom: 12px; }
 .ajuda.topo { margin: 0 0 8px; }
