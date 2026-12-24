@@ -134,8 +134,8 @@ class TestRelatorios(unittest.TestCase):
     def test_patrimonio(self):
         from tests import test_servidor_mais as T
         S, d = T.S, T.com_bens(T.carteira())
-        r = S.dados_relatorio(d, "todos", inventario=T.CASA)
-        cores = self.icones(S.gerar_relatorio_pdf(d, "todos", T.CASA))
+        r = S.dados_relatorio(d, inventario=T.CASA)
+        cores = self.icones(S.gerar_relatorio_pdf(d, T.CASA))
         self.assertEqual(len(cores), len(r["resumo"]) + len(r["secoes"]) + (1 if r["bancos"] else 0), "os números, as seções e Por banco")
         cor = " ".join(f"{c:.3f}" for c in pdf.cor_rgb(r["cor_letra"]))
         self.assertEqual(set(cores), {cor}, "na cor do app")

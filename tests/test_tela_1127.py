@@ -140,28 +140,41 @@ class TestAltoECampos(_TelaInvest):
 
 
 class TestRelatorioFiltros(_TelaInvest):
-    def relatorio(self):
-        self.abrir(base(bancos=BANCOS, investimentos=INVS))
+    CARRO = dict(id="i-carro", nome="Carro", tipo="bens", valor=40000, indexador="deprecia", taxa=15, data_valor="2026-10-30")
+
+    def relatorio(self, *mais, bens=None):
+        self.abrir(base(bancos=BANCOS, investimentos=INVS + list(mais)), bens=bens)
         if self.LARGURA >= 1000:  # no computador, o Relatório fica na barra lateral
             self.clicar('#lado .side-link[data-v="relatorio"]')
         else:
             self.ir_mais("relatorio")
 
     def test_filtros_num_cartao_e_o_pdf_embaixo_no_celular(self):
-        self.relatorio()
-        self.assertEqual(self.conta('#app .rel-tools > .card.alto-lista > .agrupar.filtros .filtros-corpo > .g-fil-g > .seg.rel-quem'), 1)
-        self.assertEqual(self.textos('#app .rel-quem button'), ["Todos", "Meus", "De terceiros"])
-        self.assertEqual(self.conta('#app .rel-quem button svg'), 3, "cada escolha com o ícone")
+        self.relatorio(self.CARRO)
+        # 1.192.0 (o dono: "tirar o de quem é do filtro de relatóprios"): no Filtros, só o Detalhar
+        self.assertEqual(self.conta('#app .rel-tools > .card.alto-lista > .agrupar.filtros .filtros-corpo > *'), 1)
+        self.assertEqual(self.texto('#app .rel-tools .filtros-corpo > .linha-sw.rel-det > div').split("\n"), ["Detalhar bens", "Um bem por linha, no relatório e no PDF."])
         card = self.js("(() => { const r = document.querySelector('#app .rel-tools > .card').getBoundingClientRect(); return [r.left, r.right, r.bottom]; })()")
         pdf = self.js("(() => { const r = document.querySelector('#app [data-a=\"rel-pdf\"]').getBoundingClientRect(); return [r.left, r.right, r.top]; })()")
         self.assertAlmostEqual(pdf[0], card[0], delta=1)
         self.assertAlmostEqual(pdf[1], card[1], delta=1)
         self.assertGreaterEqual(pdf[2], card[2], "no celular, o Baixar PDF embaixo do Filtros")
         # fechado, o escolhido ao lado do nome
-        self.clicar('#app [data-a="rel-quem"][data-v="meus"]')
-        self.clicar('#filtros-relatorio')
-        self.assertEqual(self.texto('#app .rel-tools .agrupar-val'), "· Meus")
-        self.clicar('#filtros-relatorio')
+        for liga, href, val in ((True, "relatorio.pdf?detalhar=1", "· Bens detalhados"), (False, "relatorio.pdf", "· Bens resumidos")):
+            self.clicar('#app [data-a="rel-det"]')
+            self.assertEqual(self.js("document.querySelector('#app [data-a=\"rel-det\"]').getAttribute('aria-checked')"), str(liga).lower())
+            self.assertEqual(self.js("document.querySelector('#app [data-a=\"rel-pdf\"]').getAttribute('href')"), href)
+            self.clicar('#filtros-relatorio')
+            self.assertEqual(self.texto('#app .rel-tools .agrupar-val'), val)
+            self.clicar('#filtros-relatorio')
+
+    def test_1192_sem_bens_so_o_baixar_pdf(self):
+        self.relatorio()
+        self.assertEqual((self.conta('#app .rel-tools.rel-so-pdf > a.btn.pri[data-a="rel-pdf"]'), self.conta('#app .rel-tools > *')), (1, 1), "sem o que escolher, sem o Filtros")
+        self.relatorio(dict(self.CARRO, titular="terceiros", terceiro="Beto"))
+        self.assertEqual(self.conta('#app .rel-tools > *'), 1, "o carro do Beto fica na parte dele: nada para detalhar")
+        self.relatorio(bens=BENS)
+        self.assertEqual(self.conta('#app .rel-tools [data-a="rel-det"]'), 1, "com os bens do InventarIA")
 
 
 class TestRelatorioComputador(TestRelatorioFiltros):
@@ -175,7 +188,7 @@ class TestRelatorioComputador(TestRelatorioFiltros):
         # 1.148.0 (o dono: "Coloca o baixar PDF abaixo dos filtros"): embaixo do cartão, à direita, com 280 px, nas duas abas
         for aba in ("patrimonio", "ob"):
             with self.subTest(aba=aba):
-                self.relatorio()
+                self.relatorio(self.CARRO)
                 if aba == "ob":
                     self.clicar('#app [data-a="rel-aba"][data-v="ob"]')
                 card = self.js("(() => { const r = document.querySelector('#app .rel-tools > .card').getBoundingClientRect(); return [r.right, r.bottom]; })()")
@@ -203,8 +216,9 @@ class TestAltoMesmaAltura(_TelaInvest):
     def test_filtro_do_relatorio_do_mesmo_tamanho(self):
         self.abrir(base(bancos=BANCOS, investimentos=INVS))
         self.clicar('#lado .side-link[data-v="relatorio"]')
+        self.clicar('#app [data-a="rel-aba"][data-v="ob"]')  # 1.192.0: o De quem saiu; o Mostrar tem o mesmo desenho
         larg = self.js("[...document.querySelectorAll('#app .rel-quem button')].map(b => Math.round(b.getBoundingClientRect().width))")
-        self.assertEqual(len(set(larg)), 1, larg)
+        self.assertEqual((len(larg), len(set(larg))), (3, 1), larg)
 
 
 class TestPares1163(_TelaInvest):

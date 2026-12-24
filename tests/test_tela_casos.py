@@ -298,10 +298,10 @@ class TestToquesDiretos(Casos):
         self.js("(T.S.d.ajustes.ia = true, true)")
         self.tocar("relatorio")
         self.assertEqual(self.js("T.S.ui.maisTela"), "relatorio")
-        self.tocar("rel-quem", v="meu")
         self.tocar("rel-det")
-        self.assertEqual(self.js("[T.REL.quem, T.REL.detalhar]"), ["meu", True])
+        self.assertIs(self.js("T.REL.detalhar"), True)
         self.tocar("rel-det")
+        self.assertIs(self.js("T.REL.detalhar"), False)
 
     def test_nova_despesa_e_categoria_nova(self):
         self.tocar("fixo-novo")

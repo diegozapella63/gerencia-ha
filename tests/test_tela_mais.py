@@ -2023,9 +2023,9 @@ class TestRelatorioNoTema(TelaMais):
         finally:
             pg.close()
 
-    def test_relatorio_filtro_e_botoes_no_celular(self):
-        """390 px: Voltar e Baixar PDF do mesmo tamanho, lado a lado; Todos, Meus e De terceiros do mesmo tamanho, o
-        escolhido marcado; nada sai da tela. Com o filtro, só os investimentos de quem foi escolhido."""
+    def test_relatorio_botoes_no_celular(self):
+        """390 px: Voltar e Baixar PDF do mesmo tamanho, lado a lado; nada sai da tela. 1.192.0 (o dono: "tirar o de quem é do
+        filtro de relatóprios"): a casa toda, sem o Todos, Meus e De terceiros."""
         import os
         from tests.base import importar_servidor
         S = importar_servidor()
@@ -2033,8 +2033,9 @@ class TestRelatorioNoTema(TelaMais):
         d["investimentos"] = [{"id": "1", "nome": "CDB Azul", "valor": 1000, "indexador": "parado"},
                               {"id": "2", "nome": "Poupança do Beto", "valor": 1218500, "indexador": "parado", "titular": "terceiros", "terceiro": "Beto"}]
         arq = os.path.join(pasta_temp(), "relatorio.html")
-        with open(arq, "wb") as f:
-            f.write(S.gerar_relatorio(d, "escuro", "terceiros"))
+        www = "file:///" + os.path.join(RAIZ, "gerencia", "app", "www", "").replace("\\", "/").lstrip("/")
+        with open(arq, "wb") as f:  # com a letra do app, como na página do servidor
+            f.write(S.gerar_relatorio(d, "escuro").replace(b"<head>", b'<head><base href="' + www.encode() + b'">', 1))
         pg = self.ctx.new_page()
         try:
             pg.set_viewport_size({"width": 390, "height": 844})
@@ -2044,20 +2045,19 @@ class TestRelatorioNoTema(TelaMais):
             self.assertEqual([c[0] for c in caixas], ["Voltar", "Baixar PDF"])
             self.assertEqual(caixas[0][1:], caixas[1][1:], "mesmo tamanho e alinhados")
             self.assertEqual(pg.evaluate("[...document.querySelectorAll('.barra a > svg.i, section > h2 .hic > svg.i')].length"), 2 + pg.evaluate("document.querySelectorAll('section > h2').length"), "1.72.0: Voltar, Baixar PDF e cada seção com o ícone")
-            filtro = pg.evaluate("[...document.querySelectorAll('.filtro a')].map(a => [a.textContent, Math.round(a.getBoundingClientRect().width), a.className])")
-            self.assertEqual([f[0] for f in filtro], ["Todos", "Meus", "De terceiros"])
-            self.assertEqual(len({f[1] for f in filtro}), 1, f"os três do mesmo tamanho: {filtro}")
-            self.assertEqual([f[2] for f in filtro], ["", "", "on"])
-            self.assertEqual(pg.locator("h2").all_inner_texts()[0].split("\n")[0], "De Beto")
-            self.assertEqual(pg.locator("text=CDB Azul").count(), 0)
-            self.assertEqual(espacos(pg.inner_text(".resumo")), "De terceiros\nR$ 1.218.500,00")
+            self.assertEqual(pg.locator("nav").count(), 0)
+            self.assertEqual([h.split("\n")[0] for h in pg.locator("h2").all_inner_texts()], ["Seu dinheiro", "De Beto", "Por banco"])
+            self.assertEqual(espacos(pg.inner_text(".resumo")), "Patrimônio\nR$ 1.000,00\nDe terceiros\nR$ 1.218.500,00")
+            folga = pg.evaluate("""[...document.querySelectorAll('.resumo > div')].map(c => { const r = document.createRange(); r.selectNodeContents(c.querySelector('b'));
+              return Math.round(c.getBoundingClientRect().right - r.getBoundingClientRect().right); })""")
+            self.assertGreaterEqual(min(folga), 12, f"o número, mesmo de um milhão, dentro do cartão: {folga}")
             # o cabeçalho dos relatórios dos apps: o ícone, o app, o título e a linha de baixo, sem nada cortado
             self.assertEqual(pg.inner_text(".cab h1"), "Relatório")
             self.assertEqual(pg.inner_text(".cab .app"), "GerencIA · finanças")
             self.assertEqual(" ".join(pg.inner_text(".marca").split()), "CorrerIA Code DESENVOLVIMENTO DE SOFTWARES")
             self.assertEqual(pg.evaluate("document.querySelector('main').lastElementChild.className"), "marca", "a marca é a última coisa")
             self.assertNotEqual(pg.evaluate("getComputedStyle(document.querySelector('.marca .raio')).transform"), "none", "o raio inclinado, como no Sobre")
-            self.assertTrue(pg.inner_text(".cab p").startswith("De terceiros · 1 investimento"))
+            self.assertTrue(pg.inner_text(".cab p").startswith("2 investimentos · "))
             caixa = pg.evaluate("(c => { const r = c.getBoundingClientRect(), i = c.querySelector('.ic').getBoundingClientRect(); return [r.left, r.right, i.width] })(document.querySelector('.cab'))")
             self.assertEqual(caixa[2], 52, "o ícone inteiro")
             self.assertLessEqual(caixa[1], 390 - 16 + 0.5, "o cabeçalho cabe na tela")
@@ -2413,7 +2413,7 @@ class TestMenuMais(TelaMais):
         self.clicar('#app .menu-row[data-v="relatorio"]')
         self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.maisTela]"), ["mais", "relatorio"])
         self.assertEqual(self.texto("#app .uplink").strip(), "Mais")
-        self.assertIn("Baixar PDF", self.texto("#app .rel-tools"))
+        self.assertEqual(self.texto("#app .rel-tools").strip(), "Baixar PDF")
         self.assertEqual(self.js("document.getElementById('rel-corpo').shadowRoot.querySelector('p').textContent"), "Na prévia, o relatório não abre.")
         self.clicar("#app .uplink")
         self.assertTrue(self.no_menu(), "o ‹ Mais volta ao menu")
@@ -2468,7 +2468,7 @@ class TestMenuMais(TelaMais):
         self.pg.set_viewport_size({"width": self.LARGURA, "height": self.ALTURA})
         # a aba fica guardada: de volta ao Relatório, a mesma; o caminho de antes (relob) abre nela
         self.clicar('#app .rel-abas [data-v="patrimonio"]')
-        self.assertIn("relatorio.pdf?", self.js("document.querySelector('#app .rel-tools a').getAttribute('href')"))
+        self.assertEqual(self.js("document.querySelector('#app .rel-tools a').getAttribute('href')"), "relatorio.pdf")
         self.js("T.irPara('mais', null, 'relob')")
         self.assertEqual(self.js("[T.S.ui.maisTela, T.S.ui.relAba]"), ["relatorio", "ob"])
         self.assertIn("relatorio-oportunidades.pdf?", self.js("document.querySelector('#app .rel-tools a').getAttribute('href')"))

@@ -972,9 +972,6 @@ def restaurar_backup(nome):
 
 # ---------------------------------------------------------------- relatório
 
-QUEM = {"todos": "Todos", "meus": "Meus", "terceiros": "De terceiros"}
-
-
 def bens_relatorio(d):
     """Os itens do InventarIA para o relatório, quando Bens no InventarIA está ligado: {"itens", "categorias", "aviso"}.
     Instalado mas sem responder: sem itens, com o aviso; não instalado: nada (como no Início)."""
@@ -992,18 +989,17 @@ COLUNAS_INVEST = ["Investimento", "Banco", "Rendimento", "Vencimento"]
 COLUNAS_BENS = ["Bem", "Cômodo", "Por ano", "Informado em"]
 
 
-def dados_relatorio(d, quem="todos", agora=None, inventario=None, detalhar=False, usuario=""):
-    """O que vai no Relatório de patrimônio (na página e no PDF). quem: todos, meus ou terceiros. inventario: os itens do
-    InventarIA (bens_relatorio), que entram em Bens junto com os bens cadastrados aqui (os seus; não em De terceiros).
+def dados_relatorio(d, agora=None, inventario=None, detalhar=False, usuario=""):
+    """O que vai no Relatório de patrimônio (na página e no PDF): a casa toda (1.192.0, o dono: "tirar o de quem é do filtro
+    de relatóprios"; o De quem fica nos Gráficos e nas listas). inventario: os itens do InventarIA (bens_relatorio), que entram
+    em Bens junto com os bens cadastrados aqui.
     Patrimônio é o mesmo do Início: os seus investimentos e os bens; o dinheiro de terceiros fica à parte.
     detalhar: os bens um por um; sem ele, uma linha para os imóveis e outra para os outros bens (Detalhar bens e imóveis).
     usuario: o nome de quem abriu (do Home Assistant), para a conta dos investimentos de antes num banco com várias pessoas."""
-    quem = quem if quem in QUEM else "todos"
     ind = d["indices"]
     corrigir = calc.corrige_valores(d)
     bancos = {b.get("id"): b for b in d["bancos"]}
-    invs = [i for i in d["investimentos"]
-            if quem == "todos" or (quem == "terceiros") == (i.get("titular") == "terceiros")]
+    invs = d["investimentos"]
     vh = {id(i): calc.valor_hoje(i, ind, corrigir) for i in invs}
     # quanto muda por mês e o valor em 1 e em 5 anos (com as taxas de hoje, sem aportes, antes do IR)
     fut = {id(i): {"mes": calc.valor_em(i, ind, 1 / 12, corrigir) - calc.valor_em(i, ind, 0, corrigir),
@@ -1043,7 +1039,7 @@ def dados_relatorio(d, quem="todos", agora=None, inventario=None, detalhar=False
     seus = [i for i in invs if meu(i) and not e_bem(i)]
     if seus:
         secoes.append(secao("Seu dinheiro", [linha_inv(i) for i in seus], COLUNAS_INVEST))
-    itens_casa = ((inventario or {}).get("itens") or []) if quem != "terceiros" else []
+    itens_casa = (inventario or {}).get("itens") or []
     da_casa = [linha_casa(it) for it in itens_casa]
     meus_bens = [i for i in invs if meu(i) and e_bem(i)]
     bens_seus = [linha_inv(i) for i in meus_bens] + da_casa
@@ -1092,16 +1088,15 @@ def dados_relatorio(d, quem="todos", agora=None, inventario=None, detalhar=False
               f"Selic {calc.fmt_pct(calc.num(ind.get('selic')))}% a.a., IPCA {calc.fmt_pct(calc.num(ind.get('ipca')))}% em 12 meses."
               if corrigir else "Valores de hoje: o último valor informado de cada investimento.") + " Antes do imposto de renda."
     com_bens = ([("Investido", investido)] if investido else []) + [("Bens", v_bens)] if v_bens else []
-    resumo = {"todos": [("Patrimônio", investido + v_bens)] + com_bens + [("De terceiros", terc)],
-              "meus": [("Patrimônio", investido + v_bens)] + com_bens, "terceiros": [("De terceiros", terc)]}[quem]
-    return {"quem": quem, "gerado": (agora or datetime.now()).strftime("%d/%m/%Y às %H:%M"),
+    # quem não guarda dinheiro de outras pessoas não vê um «De terceiros R$ 0,00»
+    resumo = [("Patrimônio", investido + v_bens)] + com_bens + ([("De terceiros", terc)] if terc else [])
+    return {"gerado": (agora or datetime.now()).strftime("%d/%m/%Y às %H:%M"),
             "quantidade": sum(1 for i in invs if not e_bem(i)), "n_bens": sum(1 for i in invs if e_bem(i)) + len(da_casa),
             "total": total_bancos, "resumo": resumo, "secoes": secoes, "rodape": rodape, **calc.cores(d["ajustes"]),
             "bancos": [(n, v, v / total_bancos * 100 if total_bancos else 0) for n, v in sorted(por_banco.items(), key=lambda x: -x[1])],
-            "aviso": ((inventario or {}).get("aviso") or "") if quem != "terceiros" else "",
+            "aviso": (inventario or {}).get("aviso") or "",
             "detalhar": bool(detalhar), "tem_bens": bool(bens_seus), "tem_imoveis": tem_imoveis,
-            "vazio": {"todos": "Nenhum investimento cadastrado.", "meus": "Nenhum investimento seu.",
-                      "terceiros": "Nenhum investimento de outras pessoas."}[quem]}
+            "vazio": "Nenhum investimento cadastrado."}
 
 
 def _contagem(r):
@@ -1117,9 +1112,9 @@ def _n_invest(n):
     return f"{n} investimento{'' if n == 1 else 's'}"
 
 
-def nome_relatorio(quem):
-    """patrimonio-AAAA-MM-DD.pdf (todos) ou com -meus / -terceiros; outra coisa no pedido vale como todos."""
-    return f"patrimonio-{date.today().isoformat()}" + (f"-{quem}" if quem in ("meus", "terceiros") else "") + ".pdf"
+def nome_relatorio():
+    """patrimonio-AAAA-MM-DD.pdf"""
+    return f"patrimonio-{date.today().isoformat()}.pdf"
 
 
 # o ícone do app (icon.svg), com o $ na cor do app
@@ -1129,7 +1124,6 @@ ICONE_SVG = ('<svg class="ic" viewBox="0 0 64 64" aria-hidden="true"><rect width
              '<text x="20.5" y="41.5" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="700" font-size="25" text-anchor="middle" fill="#f3f5f8">R</text>'
              '<text x="43.5" y="41.5" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="700" font-size="25" text-anchor="middle" fill="var(--a)">$</text>'
              '<rect x="10" y="31.3" width="44" height="1.4" fill="#05070a"/></svg>')
-FILTRO_SUB = {"todos": "", "meus": "Só os seus · ", "terceiros": "De terceiros · "}
 # no fim do relatório, a marca da CorrerIA Code como no Mais › Sobre (a mesma do ResolvIA e do InventarIA): o raio no
 # quadrado inclinado na cor do app, Correr IA Code e DESENVOLVIMENTO DE SOFTWARES
 RAIO = [(13, 2), (3, 14), (12, 14), (11, 22), (21, 10), (12, 10)]  # o zap do Lucide, numa caixa de 24
@@ -1190,6 +1184,7 @@ CSS_RELATORIO = """.cab{display:flex;gap:14px;align-items:center;background:var(
 .resumo div{display:grid;grid-template-columns:30px minmax(0,1fr);gap:6px 10px;align-items:center;background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:10px 12px}
 .resumo div > b{grid-column:1/-1;display:block;font:700 26px/1.1 "Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
 .resumo .rt{min-width:0;font-size:14px;font-weight:600;line-height:1.2;color:var(--fg);overflow-wrap:anywhere}
+.resumo div > b.longo{font-size:21px}
 .resumo div.com-anel{grid-template-columns:30px minmax(0,1fr) auto}
 .resumo .com-anel .rt{grid-column:2/-1}
 .resumo .com-anel > b{grid-column:1/3}
@@ -1260,20 +1255,18 @@ def valor_junto(pagina):
 
 
 @valor_junto
-def gerar_relatorio(d, tema=None, quem="todos", inventario=None, detalhar=False, usuario="", parte=False):
+def gerar_relatorio(d, tema=None, inventario=None, detalhar=False, usuario="", parte=False):
     """O relatório de patrimônio em HTML, para ver; Baixar PDF leva ao mesmo relatório em PDF (o app do Home Assistant no
     Android não imprime a página). tema: "claro" ou "escuro" (o app manda o que está usando); sem ele, vale o de
-    Mais › Aparência e, no automático, o do Home Assistant ou do aparelho. No papel é sempre claro. quem: todos, meus ou
-    terceiros. inventario: os itens do InventarIA (bens_relatorio). detalhar: os bens um por um (senão, imóveis e bens
-    em duas linhas); o interruptor da página começa desligado e vai junto no filtro e no Baixar PDF.
+    Mais › Aparência e, no automático, o do Home Assistant ou do aparelho. No papel é sempre claro. inventario: os itens do
+    InventarIA (bens_relatorio). detalhar: os bens um por um (senão, imóveis e bens em duas linhas); o interruptor da página
+    começa desligado e vai junto no Baixar PDF.
     O cabeçalho é o dos relatórios dos outros apps (o do ResolvIA): o ícone, o app, o título, a contagem e quando;
     no pé, só quem faz o app."""
     tema = tema if tema in ("claro", "escuro") else d["ajustes"].get("tema") if d["ajustes"].get("tema") in ("claro", "escuro") else None
     attr_tema = {"claro": ' data-theme="light"', "escuro": ' data-theme="dark"'}.get(tema, "")
-    r = dados_relatorio(d, quem, inventario=inventario, detalhar=detalhar, usuario=usuario)
+    r = dados_relatorio(d, inventario=inventario, detalhar=detalhar, usuario=usuario)
     e = html.escape
-    q_det = "&detalhar=1" if r["detalhar"] else ""
-    q_tema = f"&tema={tema}" if tema else ""
 
     partes = []
     for s in r["secoes"]:
@@ -1294,29 +1287,27 @@ def gerar_relatorio(d, tema=None, quem="todos", inventario=None, detalhar=False,
 <table><thead><tr><th>Banco</th><th class=n>Valor</th><th class=n>Parte</th></tr></thead><tbody>{bancos_html}</tbody></table></section>""")
     if not r["secoes"]:
         partes.append(f'<p class="vazio">{e(r["vazio"])}</p>')
-    # trocar o filtro não empilha páginas: o Voltar (e o do celular) volta direto ao app
-    filtro = "".join(f'<a href="relatorio?quem={k}{q_det}{q_tema}" onclick="location.replace(this.href);return false"'
-                     f'{" class=on aria-current=page" if k == r["quem"] else ""}>{n}</a>' for k, n in QUEM.items())
     resumo = "".join(quadro_resumo(n, calc.fmt_brl(v)) for n, v in r["resumo"])
     notas = "".join(f"<p>{e(n)}</p>" for n in notas_relatorio(r))
     rotulo_det = "Detalhar bens e imóveis" if r["tem_imoveis"] else "Detalhar bens"
-    detalhe = (f'<a class="det" role="switch" aria-checked="{"true" if r["detalhar"] else "false"}" href="relatorio?quem={r["quem"]}'
-               f'{"" if r["detalhar"] else "&detalhar=1"}{q_tema}" onclick="location.replace(this.href);return false">'
+    # o Detalhar não empilha páginas: o Voltar (e o do celular) volta direto ao app
+    troca = "&".join(([] if r["detalhar"] else ["detalhar=1"]) + ([f"tema={tema}"] if tema else []))
+    detalhe = (f'<a class="det" role="switch" aria-checked="{"true" if r["detalhar"] else "false"}" href="relatorio{"?" + troca if troca else ""}"'
+               f' onclick="location.replace(this.href);return false">'
                f'<span>{rotulo_det}</span><i class="sw{" on" if r["detalhar"] else ""}"></i></a>') if r["tem_bens"] else ""
     cabecalho = (f'<header class="cab">{ICONE_SVG}<div><div class="app"><span class="wm">Gerenc<b>IA</b></span> · finanças</div>'
                  f'<h1>Relatório</h1>'
-                 f'<p>{FILTRO_SUB[r["quem"]]}{e(_contagem(r))} · {r["gerado"]}</p></div></header>')
+                 f'<p>{e(_contagem(r))} · {r["gerado"]}</p></div></header>')
 
-    claro = f"--at:{r['cor_letra']};" "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--seg:#e9edf1"
-    escuro = "--at:var(--a);--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051;--seg:#0b0f14"
+    claro = f"--at:{r['cor_letra']};" "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2"
+    escuro = "--at:var(--a);--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051"
     # no automático, sem o tema do app: o do Home Assistant (a página abre dentro dele) ou o do aparelho
     if parte:
         # 1.120.0 (o dono: "pq o relatório do inventaria trás e deixa o menu lateral…"; "Igual ao InventarIA"): a parte que vai
-        # dentro da tela do app (num Shadow DOM: o visual fica só dela), no tema do app; o app desenha o alto da tela, o De
-        # quem, o Detalhar e o Baixar PDF, com o que vem em data-escolhas
+        # dentro da tela do app (num Shadow DOM: o visual fica só dela), no tema do app; o app desenha o alto da tela, o Detalhar
+        # e o Baixar PDF, com o que vem em data-escolhas
         aviso_html = f'<p class="aviso">{e(r["aviso"])}</p>' if r["aviso"] else ""
-        escolhas = {"quem": r["quem"], "detalhar": bool(r["detalhar"]), "tem_bens": bool(r["tem_bens"]), "rotulo_det": rotulo_det,
-                    "pdf": nome_relatorio(r["quem"])}
+        escolhas = {"detalhar": bool(r["detalhar"]), "tem_bens": bool(r["tem_bens"]), "rotulo_det": rotulo_det, "pdf": nome_relatorio()}
         return (f'<style>:host{{display:block;--a:{r["cor"]};{escuro if tema == "escuro" else claro};color:var(--fg);'
                 f'font:15px/1.45 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}}\n*{{box-sizing:border-box}}\nmain{{display:block}}\n'
                 f'{CSS_RELATORIO}</style><main class="relatorio" data-escolhas="{e(json.dumps(escolhas, ensure_ascii=False))}">'
@@ -1340,9 +1331,6 @@ if(typeof m==='boolean')document.documentElement.setAttribute('data-theme',m?'da
 @media (hover:hover) and (pointer:fine){{*::-webkit-scrollbar{{width:10px;height:10px}}*::-webkit-scrollbar-track,*::-webkit-scrollbar-corner{{background:transparent}}*::-webkit-scrollbar-thumb{{background:color-mix(in srgb,currentColor 22%,transparent);border:3px solid transparent;border-radius:99px;background-clip:padding-box}}*::-webkit-scrollbar-button{{display:none}}@supports not selector(::-webkit-scrollbar){{*{{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,currentColor 25%,transparent) transparent}}}}}}
 body{{font:15px/1.45 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:var(--bg);margin:0;padding:20px 16px 48px}}
 main{{max-width:860px;margin:0 auto}}
-.filtro{{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--seg);border:1px solid var(--linha);margin:0 0 8px}}
-.filtro a{{flex:1;text-align:center;padding:8px 6px;border-radius:9px;color:var(--mut);text-decoration:none;font-weight:600;font-size:14px}}
-.filtro a.on{{background:var(--card);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.15)}}
 .barra{{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px}}
 .barra a{{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;font:inherit;font-size:14px;font-weight:600;padding:8px 10px;border-radius:12px;border:1px solid var(--borda);background:var(--card);color:var(--fg);text-decoration:none}}
 .barra a.pri{{background:var(--a);border-color:transparent;color:#0b0f14}}
@@ -1352,10 +1340,9 @@ main{{max-width:860px;margin:0 auto}}
 .det .sw.on{{background:var(--a)}}
 .det .sw.on::after{{left:21px}}
 {CSS_RELATORIO}
-@media print{{:root,:root[data-theme],:root:not([data-theme="light"]){{{claro};--bg:#fff;color-scheme:light}} .barra,.filtro,.det{{display:none}} body{{padding:0}} section,.marca{{break-inside:avoid-page}} .cab,section,.resumo div{{border-color:#d6dbe2}} .raio{{box-shadow:none}}}}
+@media print{{:root,:root[data-theme],:root:not([data-theme="light"]){{{claro};--bg:#fff;color-scheme:light}} .barra,.det{{display:none}} body{{padding:0}} section,.marca{{break-inside:avoid-page}} .cab,section,.resumo div{{border-color:#d6dbe2}} .raio{{box-shadow:none}}}}
 </style></head><body><main>
-<nav class="filtro" aria-label="De quem">{filtro}</nav>
-<div class="barra"><a href="./" onclick="if(history.length>1){{history.back();return false}}">{svg_rel("back")}<span>Voltar</span></a><a class="pri" href="relatorio.pdf?quem={r['quem']}{q_det}" download="{nome_relatorio(r['quem'])}" onclick="{BAIXAR}">{svg_rel("download")}<span>Baixar PDF</span></a></div>
+<div class="barra"><a href="./" onclick="if(history.length>1){{history.back();return false}}">{svg_rel("back")}<span>Voltar</span></a><a class="pri" href="relatorio.pdf{'?detalhar=1' if r['detalhar'] else ''}" download="{nome_relatorio()}" onclick="{BAIXAR}">{svg_rel("download")}<span>Baixar PDF</span></a></div>
 {detalhe}
 {cabecalho}
 <div class="resumo">{resumo}</div>{f'<p class="aviso">{e(r["aviso"])}</p>' if r["aviso"] else ""}
@@ -1438,11 +1425,11 @@ def _pdf_pe(doc, M, DIR, COR, LETRA):
             doc.texto(DIR, fy + 4, f"página {k + 1} de {n}", 8, False, MUT, "direita")
 
 
-def gerar_relatorio_pdf(d, quem="todos", inventario=None, detalhar=False, usuario=""):
+def gerar_relatorio_pdf(d, inventario=None, detalhar=False, usuario=""):
     """O mesmo relatório em PDF (A4 deitada, sempre claro), para baixar e compartilhar: o cabeçalho dos relatórios dos
     apps (o ícone, GerencIA, o título, a contagem e quando, como no ResolvIA), o resumo, os investimentos e os bens (com
     quanto mudam por mês e o valor em 1 e em 5 anos), a divisão por banco e, no pé de cada página, quem faz o app e a página."""
-    r = dados_relatorio(d, quem, inventario=inventario, detalhar=detalhar, usuario=usuario)
+    r = dados_relatorio(d, inventario=inventario, detalhar=detalhar, usuario=usuario)
     doc = pdf.Documento("Relatório · GerencIA", deitada=True)
     TXT, MUT, LIN, LIN2, CARTAO = (0.08, 0.10, 0.13), (0.36, 0.40, 0.45), (0.85, 0.87, 0.90), (0.92, 0.93, 0.95), pdf.cor_rgb("#f6f7f9")
     COR, LETRA = pdf.cor_rgb(r["cor"]), pdf.cor_rgb(r["cor_letra"])
@@ -1462,7 +1449,7 @@ def gerar_relatorio_pdf(d, quem="todos", inventario=None, detalhar=False, usuari
     def topo(primeira=False, continua=None):
         """O alto da página: na primeira, o cartão com o app (como no ResolvIA); nas outras, uma linha com o nome."""
         if primeira:
-            y[0] = _pdf_cartao(doc, M, W, COR, LETRA, "Relatório", f"{FILTRO_SUB[r['quem']]}{_contagem(r)} · {r['gerado']}")
+            y[0] = _pdf_cartao(doc, M, W, COR, LETRA, "Relatório", f"{_contagem(r)} · {r['gerado']}")
             return
         doc.texto(M, 42, "Relatório · GerencIA", 9, False, MUT)
         y[0] = 68
@@ -1816,7 +1803,8 @@ def quadro_resumo(nome, valor):
     topo = f'<span class="hic">{svg_rel(IC_RESUMO.get(nome, "trend"))}</span><span class="rt">{e(nome)}</span>'
     if m:
         return f'<div class="com-anel">{topo}<b>{m[1]}</b>{anel_rel(int(m[1]), int(m[2]))}</div>'
-    return f"<div>{topo}<b>{e(str(valor))}</b></div>"
+    # um milhão ou mais (R$ 1.218.500,00) não cabia no cartão de duas colunas do celular: a letra um pouco menor
+    return f"<div>{topo}<b{' class=longo' if len(str(valor)) > 14 else ''}>{e(str(valor))}</b></div>"
 
 
 # o que só este relatório tem: a barra embaixo do nome, a etiqueta do que passa e, no celular, a 3ª coluna embaixo do nome
@@ -4978,12 +4966,20 @@ def _idade_s(iso):
         return 1e12
 
 
+def _abrir_tesouro():
+    """A tabela Investir do site do Tesouro. O endereço é fixo, não vem da pessoa nem da IA: nos testes visuais
+    (GERENCIA_TESOURO), pode ser o arquivo de exemplo, que o _abrir_url recusa."""
+    if TESOURO_URL.startswith("file:"):
+        return urllib.request.urlopen(TESOURO_URL, timeout=25)
+    return _abrir_url(TESOURO_URL, "text/csv,*/*")
+
+
 def atualizar_tesouro(c):
     """As taxas de hoje do Tesouro Direto: a tabela Investir do site; sem ela, os dados abertos (do dia útil anterior,
     no máximo duas vezes por dia). Falhando tudo, ficam as últimas, com o erro."""
     t = dict(c.get("tesouro") or {})
     try:
-        with _abrir_url(TESOURO_URL, "text/csv,*/*") as r:
+        with _abrir_tesouro() as r:
             titulos = oportunidades.ler_investir(r.read(2 * 1024 * 1024))
         if not oportunidades.do_tesouro(titulos):
             raise ValueError("a tabela veio sem títulos")
@@ -6634,9 +6630,9 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/versoes":
                 return self.enviar(200, listar_versoes())
             if p == "/relatorio.pdf":
-                quem, d = (q.get("quem") or ["todos"])[0], ler()
-                return self.baixar(gerar_relatorio_pdf(d, quem, bens_relatorio(d), (q.get("detalhar") or [""])[0] == "1", self.quem_usa()),
-                                   "application/pdf", nome_relatorio(quem))
+                d = ler()
+                return self.baixar(gerar_relatorio_pdf(d, bens_relatorio(d), (q.get("detalhar") or [""])[0] == "1", self.quem_usa()),
+                                   "application/pdf", nome_relatorio())
             if p == "/relatorio-oportunidades.pdf":  # 1.143.0
                 mostrar, d = (q.get("mostrar") or ["tudo"])[0], ler()
                 return self.baixar(gerar_relatorio_ob_pdf(d, mostrar), "application/pdf", nome_relatorio_ob(mostrar))
@@ -6654,8 +6650,8 @@ class Handler(BaseHTTPRequestHandler):
                                                            (q.get("parte") or [""])[0] == "1"), "text/html; charset=utf-8")
             if p in ("/relatorio", "/relatorio.html"):
                 d = ler()
-                corpo = gerar_relatorio(d, (q.get("tema") or [None])[0], (q.get("quem") or ["todos"])[0], bens_relatorio(d),
-                                        (q.get("detalhar") or [""])[0] == "1", self.quem_usa(), (q.get("parte") or [""])[0] == "1")
+                corpo = gerar_relatorio(d, (q.get("tema") or [None])[0], bens_relatorio(d), (q.get("detalhar") or [""])[0] == "1",
+                                        self.quem_usa(), (q.get("parte") or [""])[0] == "1")
                 if q.get("baixar"):
                     return self.baixar(corpo, "text/html; charset=utf-8", nome_arquivo("html"))
                 return self.enviar(200, corpo, "text/html; charset=utf-8")

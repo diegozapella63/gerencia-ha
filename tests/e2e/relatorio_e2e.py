@@ -1,9 +1,8 @@
 """Relatório de patrimônio com o servidor de verdade e o InventarIA ao lado (dados de exemplo, inventados): abre de Mais no
-tema do app (1.120.0: numa tela do app, com a barra lateral e o ‹ Mais), com o cabeçalho dos relatórios dos apps (o ícone, GerencIA, a contagem e quando) e, no pé, a CorrerIA Code; o filtro Todos /
-Meus / De terceiros troca o resumo e as seções e fica no endereço com o tema, sem empilhar páginas; os bens (os cadastrados
-no GerencIA e os itens do InventarIA) entram em Bens, com Bens no InventarIA ligado, numa linha ou detalhados; Baixar PDF baixa um arquivo de verdade (num quadro, como no Home Assistant, pela página de cima)
-(patrimonio-AAAA-MM-DD-terceiros.pdf), com o mesmo cabeçalho, as colunas Por mês, Em 1 ano e Em 5 anos e só o que foi
-filtrado; Voltar volta ao app. Capturas no escuro (celular) e no claro, e das páginas do PDF quando há o pdftoppm."""
+tema do app (1.120.0: numa tela do app, com a barra lateral e o ‹ Mais), com o cabeçalho dos relatórios dos apps (o ícone, GerencIA, a contagem e quando) e, no pé, a CorrerIA Code; a casa toda, sem o
+De quem (1.192.0, o dono: "tirar o de quem é do filtro de relatóprios"); os bens (os cadastrados
+no GerencIA e os itens do InventarIA) entram em Bens, com Bens no InventarIA ligado, numa linha ou detalhados, e trocar o Detalhar não empilha páginas; Baixar PDF baixa um arquivo de verdade (num quadro, como no Home Assistant, pela página de cima)
+(patrimonio-AAAA-MM-DD.pdf), com o mesmo cabeçalho e as colunas Por mês, Em 1 ano e Em 5 anos; Voltar volta ao app. Capturas no escuro (celular) e no claro, e das páginas do PDF quando há o pdftoppm."""
 import sys, json, re, zlib, shutil, subprocess, urllib.request
 from datetime import date
 from playwright.sync_api import sync_playwright
@@ -61,10 +60,8 @@ with sync_playwright() as p:
     sim(re.fullmatch(r'\d+ investimentos em \d+ bancos · \d+ bens · \d\d/\d\d/\d{4} às \d\d:\d\d', pg.inner_text('#rel-corpo .cab p')), 'a contagem e quando', pg.inner_text('#rel-corpo .cab p'))
     igual(pg.locator('#rel-corpo .cab .ic').count(), 1, 'o ícone do app')
     igual(pg.locator('.rel-tools a.btn').inner_text().strip(), 'Baixar PDF', 'o Baixar PDF em cima')
-    fl = caixas(pg, '.rel-tools .rel-quem button')
-    igual([c[0] for c in fl], ['Todos', 'Meus', 'De terceiros'], 'o filtro')
-    igual(len({c[1] for c in fl}), 1, 'os três do mesmo tamanho')
-    igual(pg.inner_text('.rel-quem button[aria-pressed="true"]'), 'Todos', 'começa em Todos')
+    pg.click('#filtros-relatorio'); pg.wait_for_timeout(200)  # 1.192.0: no celular, o Filtros começa fechado, com o escolhido ao lado
+    igual([pg.locator('.rel-tools .rel-quem').count(), pg.locator('.rel-tools .filtros-corpo > *').count()], [0, 1], 'no Filtros, só o Detalhar: sem o De quem')
     igual(pg.locator('#rel-corpo .resumo .rt').all_inner_texts(), ['Patrimônio', 'Investido', 'Bens', 'De terceiros'], 'o resumo, como no Início')
     # 1.155.0 (o dono: "o mesmo vale para resumos dos relatórios, para todos os apps"): cada número com o ícone e o nome em cima
     igual(pg.locator('#rel-corpo .resumo > div > .hic svg').count(), 4, 'um ícone em cada número')
@@ -79,8 +76,10 @@ with sync_playwright() as p:
     sem(secao(), 'Televisão', 'sem detalhar: sem os itens')
     igual(pg.get_attribute('.rel-det .sw', 'aria-checked'), 'false', 'Detalhar começa desligado')
     pg.screenshot(path=f'{SP}/shots/relatorio-todos.png', full_page=True)
+    n0 = pg.evaluate('history.length')
     pg.click('.rel-det .sw'); pg.wait_for_timeout(1000)
     igual(pg.get_attribute('.rel-det .sw', 'aria-checked'), 'true', 'Detalhar ligado')
+    igual(pg.evaluate('history.length'), n0, 'trocar o Detalhar não empilha páginas')
     for nome in ['Televisão 55"', 'Sofá 3 lugares'] + [i['nome'] for i in bens_aqui]:
         tem(secao(), nome, f'Bens detalhados: {nome}')
     tem(secao(), 'perde 20% a.a.', 'Bens: a taxa da categoria')
@@ -88,37 +87,24 @@ with sync_playwright() as p:
     sim(not pg.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth"), 'nada sai da tela (390 px)')
     pg.screenshot(path=f'{SP}/shots/relatorio-todos-detalhado.png', full_page=True)
     pg.click('.rel-det .sw'); pg.wait_for_timeout(800)
-    # Meus: o filtro não empilha páginas
-    n0 = pg.evaluate('history.length')
-    pg.click('.rel-quem button:has-text("Meus")'); pg.wait_for_timeout(1000)
-    igual(pg.evaluate('history.length'), n0, 'trocar o filtro não empilha páginas')
-    igual(pg.inner_text('.rel-quem button[aria-pressed="true"]'), 'Meus', 'Meus marcado')
-    tem(pg.inner_text('#rel-corpo .cab p'), 'Só os seus · ', 'o cabeçalho diz o filtro')
-    igual(pg.locator('#rel-corpo .resumo .rt').all_inner_texts(), ['Patrimônio', 'Investido', 'Bens'], 'Meus: sem o de terceiros')
-    sem(pg.inner_text('#rel-corpo main'), terc[0]['nome'], 'nada de terceiros')
-    # De terceiros
-    pg.click('.rel-quem button:has-text("De terceiros")'); pg.wait_for_timeout(1000)
-    igual(pg.inner_text('.rel-quem button[aria-pressed="true"]'), 'De terceiros', 'De terceiros marcado')
-    igual(pg.locator('#rel-corpo .resumo .rt').all_inner_texts(), ['De terceiros'], 'De terceiros: só o de terceiros')
-    sem(pg.inner_text('#rel-corpo main'), 'Seu dinheiro', 'sem a sua seção')
-    sem(pg.inner_text('#rel-corpo main'), 'Televisão', 'sem os bens da casa (são seus)')
-    pg.screenshot(path=f'{SP}/shots/relatorio-terceiros.png', full_page=True)
+    # a casa toda: o seu dinheiro e o de cada pessoa
+    for i in meus[:3] + terc:
+        tem(pg.inner_text('#rel-corpo main'), i['nome'], f'a casa toda: {i["nome"]}')
     # Baixar PDF
     with pg.expect_download(timeout=30000) as dl:  # um download: o arquivo é feito no servidor e pode passar dos 8 s
         pg.click('.rel-tools a.btn')
     arq = dl.value
-    igual(arq.suggested_filename, f'patrimonio-{date.today().isoformat()}-terceiros.pdf', 'o PDF baixa com o nome do filtro')
-    caminho = f'{SP}/shots/relatorio-terceiros.pdf'; arq.save_as(caminho)
+    igual(arq.suggested_filename, f'patrimonio-{date.today().isoformat()}.pdf', 'o PDF baixa com a data no nome')
+    caminho = f'{SP}/shots/relatorio-baixado.pdf'; arq.save_as(caminho)
     corpo = open(caminho, 'rb').read()
     sim(corpo.startswith(b'%PDF-1.4') and corpo.rstrip().endswith(b'%%EOF'), 'é um PDF')
     t = textos_pdf(corpo)
     igual(t[2:6], ['Gerenc', 'IA', '· finanças', 'Relatório'], 'PDF: o cabeçalho dos relatórios dos apps')
-    tem(t[6], 'De terceiros · ', 'PDF: o filtro no cabeçalho')
+    sim(re.fullmatch(r'\d+ investimentos em \d+ bancos · \d+ bens · \d\d/\d\d/\d{4} às \d\d:\d\d', t[6]), 'PDF: a contagem e quando no cabeçalho', t[6])
     for col in ('Valor hoje', 'Por mês', 'Em 1 ano', 'Em 5 anos'):
         tem(' | '.join(t), col, f'PDF: coluna {col}')
-    for i in terc:
+    for i in meus[:3] + terc:
         tem(' | '.join(t), i['nome'][:20], f'PDF: {i["nome"]}')
-    sem(' | '.join(t), meus[0]['nome'], 'PDF: nada seu')
     tem(' | '.join(t[-5:]), 'Correr | IA |  Code | DESENVOLVIMENTO DE SOFTWARES', 'PDF: o pé da página')
     if shutil.which('pdftoppm'):
         subprocess.run(['pdftoppm', '-r', '80', '-png', caminho, f'{SP}/shots/relatorio-pdf'], check=False)
@@ -136,14 +122,14 @@ with sync_playwright() as p:
     sim(pg.locator('#app .menu-list').count() == 1 and pg.locator('#rel-corpo').count() == 0, 'Voltar: de volta ao Mais')
     # num quadro, como no Home Assistant: o app do Home Assistant no Android só baixa o que a página de cima pede, então o
     # Baixar PDF põe o link lá e clica (como o Home Assistant faz com os backups)
-    pg.evaluate("""() => { document.documentElement.innerHTML = '<body style="margin:0"><iframe id="ha" src="relatorio?quem=meus" style="width:390px;height:800px;border:0"></iframe></body>';
+    pg.evaluate("""() => { document.documentElement.innerHTML = '<body style="margin:0"><iframe id="ha" src="relatorio" style="width:390px;height:800px;border:0"></iframe></body>';
       document.addEventListener('click', (e) => { if (e.target.download) window.__top = [e.target.href, e.target.download, e.target.target]; }, true); }""")
     fr = pg.frame_locator('#ha')
     fr.locator('.barra a.pri').wait_for()
     with pg.expect_download(timeout=30000) as dl2:  # um download: o arquivo é feito no servidor e pode passar dos 8 s
         fr.locator('.barra a.pri').click()
     topo = pg.evaluate('window.__top')
-    sim(topo and '/relatorio.pdf?quem=meus' in topo[0] and topo[1].endswith('-meus.pdf') and topo[2] == '_blank', 'num quadro: o link vai para a página de cima', topo)
+    sim(topo and topo[0].endswith('/relatorio.pdf') and topo[1] == f'patrimonio-{date.today().isoformat()}.pdf' and topo[2] == '_blank', 'num quadro: o link vai para a página de cima', topo)
     sim(open(dl2.value.path(), 'rb').read(5) == b'%PDF-', 'num quadro: o PDF baixa', dl2.value.suggested_filename)
     igual(fr.locator('.barra a.pri').inner_text().strip(), 'Baixando…', 'num quadro: diz que está baixando')
     # Bens no InventarIA desligado: os itens de lá saem do relatório (os cadastrados aqui ficam)
@@ -156,13 +142,16 @@ with sync_playwright() as p:
     # no claro
     pg2 = b.new_page(viewport={'width': 390, 'height': 844}, color_scheme='light', device_scale_factor=2)
     pg2.set_default_timeout(8000)
-    pg2.goto(B + 'relatorio?tema=claro&quem=meus'); pg2.wait_for_timeout(400)
+    pg2.goto(B + 'relatorio?tema=claro&quem=meus'); pg2.wait_for_timeout(400)  # o endereço de antes abre a casa toda
     igual(pg2.evaluate("getComputedStyle(document.body).backgroundColor"), 'rgb(250, 250, 250)', 'claro: o fundo claro do Home Assistant (1.78.0)')
     igual(pg2.evaluate("getComputedStyle(document.querySelector('.cab')).backgroundColor"), 'rgb(255, 255, 255)', 'claro: o cabeçalho branco')
-    igual(pg2.inner_text('.filtro a.on'), 'Meus', 'claro: Meus marcado')
+    igual(pg2.locator('nav').count(), 0, 'claro: sem o De quem')
+    tem(pg2.inner_text('main'), terc[0]['nome'], 'claro: a casa toda')
     pg2.screenshot(path=f'{SP}/shots/relatorio-claro.png', full_page=True)
     # 1.120.0: no computador, o Relatório na barra lateral (e fora do Mais), com a barra à vista na tela dele; o foco do
     # clique sem o contorno, o do Tab com ele
+    d = st(); d['ajustes']['bens'] = True
+    req(B, 'api/state', d, 'PUT')  # com os bens de volta, o Detalhar de novo no Filtros
     pg3 = b.new_page(viewport={'width': 1280, 'height': 900}, color_scheme='light')
     pg3.set_default_timeout(8000)
     pg3.on('pageerror', lambda e: erros.append(str(e)))
@@ -182,7 +171,7 @@ with sync_playwright() as p:
     igual(pg3.locator('#app .menu-row[data-v="relatorio"]').is_visible(), False, 'computador: o Mais não repete o Relatório')
     pg3.click('#lado .side-link[data-v="relatorio"]')
     pg3.locator('#rel-corpo .cab h1').wait_for()
-    pg3.click('.rel-quem button:has-text("Meus")'); pg3.wait_for_timeout(600)
+    pg3.click('.rel-det .sw'); pg3.wait_for_timeout(600)
     foco = pg3.evaluate("[document.activeElement.tagName, getComputedStyle(document.activeElement).outlineStyle, document.documentElement.dataset.foco]")
     igual(foco[1:], ['none', 'ponteiro'], 'computador: depois do clique, sem o contorno do foco')
     pg3.keyboard.press('Tab'); pg3.wait_for_timeout(400)
@@ -203,7 +192,7 @@ with sync_playwright() as p:
         else:
             sim(len({x[0] for x in sec}) == 1 and all(x[2] > 800 for x in sec) and all(sec[i + 1][1] > sec[i][1] for i in range(len(sec) - 1)),
                 f'computador, {nome}: uma seção por linha, na largura toda', sec)
-    pg3.click('.rel-quem button:has-text("Todos")'); pg3.wait_for_timeout(700)
+    pg3.click('.rel-det .sw'); pg3.wait_for_timeout(700)
     colunas('Patrimônio', True)
     pg3.screenshot(path=f'{SP}/shots/relatorio-computador-colunas.png', full_page=True)
     pg3.click('#app .rel-abas [data-v="graficos"]'); pg3.locator('#rel-corpo section').first.wait_for(); pg3.wait_for_timeout(700)

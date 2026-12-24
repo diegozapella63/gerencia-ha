@@ -2063,8 +2063,8 @@ select.inp { text-overflow: ellipsis; }  /* 1.192.0: a escolha que não cabe aca
   .top-acts .icbtn { width: 50px; }
   .top-acts .btn.nova { font-size: 14px; }
 }
-/* 1.127.0: o Todos, o Meus e o De terceiros do mesmo tamanho (1.192.0: os do Relatório, dos Investimentos e dos Gráficos, e o
-   Mostrar do Relatório de benefícios). No celular, onde «De terceiros» e «Oportunidades» não cabem em três colunas, um embaixo
+/* 1.127.0: o Todos, o Meus e o De terceiros do mesmo tamanho (1.192.0: os dos Investimentos e dos Gráficos, e o Mostrar do
+   Relatório de benefícios). No celular, onde «De terceiros» e «Oportunidades» não cabem em três colunas, um embaixo
    do outro, com o ícone e a letra de sempre (a regra da 1.188.0) */
 .seg.rel-quem { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 520px) {
@@ -2411,9 +2411,9 @@ html:not([data-foco="teclado"]) :focus-visible,
 html:not([data-foco="teclado"]) :has(> input:focus-visible) { outline: none !important; }
 
 /* 1.120.0 (o dono: "pq o relatório do inventaria trás e deixa o menu lateral…"; "Igual ao InventarIA"): a tela do Relatório
-   de patrimônio, como a do InventarIA: o De quem, o Detalhar e o Baixar PDF em cima e, embaixo, o relatório (#rel-corpo);
+   de patrimônio, como a do InventarIA: o Detalhar e o Baixar PDF em cima e, embaixo, o relatório (#rel-corpo);
    no computador, o Relatório fica na barra lateral e sai do Mais */
-/* 1.127.0: o Filtros num cartão (o De quem e o Detalhar) e o Baixar PDF: embaixo no celular, ao lado no computador */
+/* 1.127.0: o Filtros num cartão (o Detalhar) e o Baixar PDF: embaixo no celular, ao lado no computador */
 .rel-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; }
 .rel-tools > .card.alto-lista { margin: 0; }
 .rel-tools .seg { margin: 0; }

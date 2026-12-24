@@ -1,5 +1,6 @@
 """Abrir uma página sem entrar na rede da casa (1.192.0, GE-F09): o internet.py e o Ler página dos benefícios.
 Nada aqui sai para a internet: os nomes e os endereços são de mentira e as páginas ficam num servidor desta máquina."""
+import pathlib
 import socket
 import threading
 import unittest
@@ -147,6 +148,14 @@ class TestLerPagina(unittest.TestCase):
             S.beneficios_ler({"texto": f"http://127.0.0.1:{p.porta}/config"})
         self.assertEqual(p.pedidos, [])
         self.assertFalse(S._site_abre("file:///etc/passwd"))
+
+    def test_a_tabela_de_exemplo_do_tesouro_abre(self):
+        """Os testes visuais leem as taxas de um arquivo: o endereço do Tesouro é fixo, não vem da pessoa nem da IA."""
+        arq = pathlib.Path(__file__).resolve().parent / "e2e" / "fixtures" / "tesouro-investir.csv"
+        with mock.patch.object(S, "TESOURO_URL", arq.as_uri()):
+            t = S.atualizar_tesouro({})["tesouro"]
+        self.assertEqual((t["fonte"], t["erro"]), ("investir", None))
+        self.assertGreater(len(t["titulos"]), 5)
 
 
 if __name__ == "__main__":

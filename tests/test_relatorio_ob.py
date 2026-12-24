@@ -205,7 +205,7 @@ class TestResumoComIcones1155(unittest.TestCase):
 
     def test_patrimonio(self):
         h = S.gerar_relatorio(S.vazio(), "claro").decode()
-        self.assertEqual([n for n, _ in re.findall(self.QUADRO, h)], ["Patrimônio", "De terceiros"])
+        self.assertEqual([n for n, _ in re.findall(self.QUADRO, h)], ["Patrimônio"], "1.192.0: sem o De terceiros R$ 0,00")
         self.assertIn(S.svg_rel("wallet"), h, "o Patrimônio com a carteira")
         self.assertNotIn('class="anel', h)
 
@@ -215,6 +215,8 @@ class TestResumoComIcones1155(unittest.TestCase):
         self.assertNotIn("stroke-dasharray", S.quadro_resumo("Metas que já dão", "0 de 3"), "sem nenhuma, só o fundo")
         self.assertIn('class="anel longo"', S.quadro_resumo("Metas que já dão", "12 de 100"), "a letra menor com mais de 5 letras")
         self.assertIn('class="anel ok"', S.quadro_resumo("X", "0 de 0"), "sem nenhuma, nada falta")
+        self.assertIn("<b class=longo>", S.quadro_resumo("Patrimônio", "R$\u00a01.218.500,00"), "um milhão cabe no cartão do celular")
+        self.assertIn("<b>R$", S.quadro_resumo("Patrimônio", "R$\u00a0999.999,99"))
         estranho = S.quadro_resumo("<b>", "<script>")
         self.assertIn('<span class="rt">&lt;b&gt;</span><b>&lt;script&gt;</b>', estranho)
         self.assertIn(S.svg_rel("trend"), estranho, "um nome sem ícone próprio fica com o de sempre")

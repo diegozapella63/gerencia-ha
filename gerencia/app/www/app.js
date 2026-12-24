@@ -1142,12 +1142,12 @@ if (!DEMO) setInterval(() => { if (S.d && temaAqui() === 'auto') aplicarTema(); 
 // o relatório (uma página do servidor) abre no mesmo tema que o app está usando agora
 /* 1.120.0 (o dono: "pq o relatório do inventaria trás e deixa o menu lateral e quando eu faço isso no do memoria e no do
    resolvia ele faz totalmente diferente?"; à escolha: "Igual ao InventarIA"): Mais › Relatório de patrimônio é uma tela do
-   app (S.ui.maisTela 'relatorio'), com a barra lateral e o ‹ Mais: em cima, o De quem, o Detalhar e o Baixar PDF (o PDF
+   app (S.ui.maisTela 'relatorio'), com a barra lateral e o ‹ Mais: em cima, o Detalhar e o Baixar PDF (o PDF
    continua o do servidor); embaixo, a parte que o servidor faz (relatorio?parte=1) num Shadow DOM só dela (#rel-corpo): o
    visual do relatório não mexe no do app. REL: a escolha, a parte que chegou e as escolhas dela (data-escolhas). */
-const REL = { quem: 'todos', detalhar: false, chave: null, html: '', escolhas: null };
+const REL = { detalhar: false, chave: null, html: '', escolhas: null };
 const relQuery = (parte) => {
-  const q = new URLSearchParams({ quem: REL.quem });
+  const q = new URLSearchParams();
   if (REL.detalhar) q.set('detalhar', '1');
   if (parte) { q.set('parte', '1'); q.set('tema', document.documentElement.dataset.theme === 'light' ? 'claro' : 'escuro'); }
   return q.toString();
@@ -1158,18 +1158,20 @@ function dadosDaParte(t) {
   if (!m) return null;
   try { return JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')); } catch (e) { return null; }
 }
+// 1.192.0 (o dono: "tirar o de quem é do filtro de relatóprios"): o Relatório é da casa toda, na tela e no PDF; o De quem fica nos
+// Gráficos e nas listas. Sem nenhum bem, não sobra o que escolher: só o Baixar PDF
+const temBensRel = () => bensOn() || S.d.investimentos.some(i => i.tipo === 'bens' && i.titular !== 'terceiros');
 function telaRelatorio() {
-  const e = REL.escolhas || { quem: REL.quem, detalhar: REL.detalhar, tem_bens: false, rotulo_det: 'Detalhar bens', pdf: 'patrimonio.pdf' };
-  const quem = [['todos', 'Todos', 'layers'], ['meus', 'Meus', 'user'], ['terceiros', 'De terceiros', 'users']];
+  const e = REL.escolhas || { tem_bens: temBensRel(), rotulo_det: 'Detalhar bens', pdf: 'patrimonio.pdf' }, q = relQuery(false);
+  const pdf = `<a class="btn pri" data-a="rel-pdf" href="relatorio.pdf${q ? `?${esc(q)}` : ''}" download="${esc(e.pdf)}">${ic('download', 'ic-s')}Baixar PDF</a>`;
+  if (!e.tem_bens) return `<div class="rel-tools rel-so-pdf">${pdf}</div><div id="rel-corpo" class="rel-corpo"></div>`;
   // 1.127.0 (o dono: "o relatório do gerencia está com 3 linhas, criar a parte de filtros igual o padrão das outras telas e
-  // principalmente do inventaria"; "o baixar pdf deve ficar do lado igual nos outros apps"): o De quem e o Detalhar no
-  // Filtros, num cartão (o alto das listas), e o Baixar PDF ao lado, com 280 px no computador
-  const corpo = `${grupoFil('user', 'De quem', segQuem(REL.quem, 'rel-quem', null, quem))}
-    ${e.tem_bens ? `<div class="linha-sw rel-det"><div>${tituloLinha('sofa', esc(e.rotulo_det))}</div>${`<button class="sw${REL.detalhar ? ' on' : ''}" data-a="rel-det" role="switch" aria-checked="${REL.detalhar}" aria-label="${esc(e.rotulo_det)}"></button>`}</div>` : ''}`;
-  const val = [(quem.find(([k]) => k === REL.quem) || quem[0])[1], e.tem_bens && REL.detalhar ? e.rotulo_det : ''].filter(Boolean).join(' · ');
+  // principalmente do inventaria"; "o baixar pdf deve ficar do lado igual nos outros apps"): o Detalhar no Filtros, num cartão
+  // (o alto das listas), e o Baixar PDF ao lado, com 280 px no computador
+  const corpo = `<div class="linha-sw rel-det"><div>${tituloLinha('sofa', esc(e.rotulo_det))}<span>Um bem por linha, no relatório e no PDF.</span></div><button class="sw${REL.detalhar ? ' on' : ''}" data-a="rel-det" role="switch" aria-checked="${REL.detalhar}" aria-label="${esc(e.rotulo_det)}"></button></div>`;
   return `<div class="rel-tools">
-    <div class="card alto-lista">${filtrosHtml('relatorio', val, corpo)}</div>
-    <a class="btn pri" data-a="rel-pdf" href="relatorio.pdf?${esc(relQuery(false))}" download="${esc(e.pdf)}">${ic('download', 'ic-s')}Baixar PDF</a>
+    <div class="card alto-lista">${filtrosHtml('relatorio', REL.detalhar ? 'Bens detalhados' : 'Bens resumidos', corpo)}</div>
+    ${pdf}
   </div><div id="rel-corpo" class="rel-corpo"></div>`;
 }
 /* 1.143.0 (o dono: "do mesmo jeito que temos o relatório de patrimonio, quero um relatório de oportunidades e
@@ -3363,7 +3365,7 @@ function desenharSaldo() {
    e os gráficos do Caixa e do Investimentos, cada um num cartão que fecha; no computador, em linhas de dois (1.174.0). Trocar o filtro
    desenha a tela de uma vez, sem esperar nada do servidor: nada pisca (o PADROES.md, «Trocar o filtro não pisca»). */
 const QUEM_G = [['todos', 'Todos', 'layers'], ['meus', 'Meus', 'user'], ['terc', 'De terceiros', 'users']];
-// 1.192.0: as escolhas do De quem, iguais nos Investimentos (com quantos há de cada um), nos Gráficos e no Relatório
+// 1.192.0: as escolhas do De quem, iguais nos Investimentos (com quantos há de cada um) e nos Gráficos, e as do Mostrar do Relatório
 function segQuem(atual, acao, conta, opcoes = QUEM_G) {
   const sel = (opcoes.find(o => o[0] === atual) || opcoes[0])[0];
   return `<div class="seg rel-quem">${opcoes.map(([k, n, i]) => `<button class="${sel === k ? 'on' : ''}" data-a="${acao}" data-v="${k}" aria-pressed="${sel === k}">${ic(i, 'ic-s')}<span>${n}</span>${conta ? ` <small>${conta[k]}</small>` : ''}</button>`).join('')}</div>`;
@@ -10985,7 +10987,6 @@ document.addEventListener('click', ev => {
       break;
     case 'relatorio': irPara('mais', null, 'relatorio'); break;
     case 'graficos': irPara('mais', null, 'graficos'); break;  // 1.159.0  // 1.120.0: a tela do relatório
-    case 'rel-quem': REL.quem = v; render(); break;
     case 'rel-det': REL.detalhar = !REL.detalhar; render(); break;
     case 'relgr-horas': REL_GR.horas = !REL_GR.horas; render(); break;  // 1.189.0
     case 'relob-mostrar': REL_OB.mostrar = v; render(); break;  // 1.143.0

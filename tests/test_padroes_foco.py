@@ -113,12 +113,12 @@ class Relatorio(unittest.TestCase):
             self.assertIn(pedaco, parte)
         m = re.search(r'<main class="relatorio" data-escolhas="([^"]*)">', parte)
         esc = json.loads(m.group(1).replace("&quot;", '"').replace("&#x27;", "'").replace("&amp;", "&"))
-        self.assertEqual((esc["quem"], esc["detalhar"]), ("todos", False))
+        self.assertEqual(esc, {"detalhar": False, "tem_bens": False, "rotulo_det": "Detalhar bens", "pdf": esc["pdf"]}, "1.192.0: sem o De quem")
         self.assertTrue(esc["pdf"].startswith("patrimonio-"))
         self.assertIn("--bg:var(--ha-bg-light", S.gerar_relatorio(d, "claro", parte=True).decode())
-        # a página do servidor continua igual
+        # a página do servidor continua com os botões dela
         pagina = S.gerar_relatorio(d, "claro").decode()
-        self.assertTrue(pagina.startswith("<!doctype html>") and '<nav class="filtro"' in pagina and ".cab{display:flex;gap:14px;" in pagina)
+        self.assertTrue(pagina.startswith("<!doctype html>") and '<div class="barra">' in pagina and ".cab{display:flex;gap:14px;" in pagina)
 
 
 if __name__ == "__main__":

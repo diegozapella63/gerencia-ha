@@ -1769,7 +1769,7 @@ class TestFormularios(TelaSistema):
         self.assertEqual(self.folha(), "Nova despesa", "a janela continua aberta")
         self.assertEqual((self.pg.input_value("#lf-valor"), self.pg.input_value("#lf-desc"), self.conta('#folhas [data-lf="obs"]')), ("", "", 0),
                          "valor, descrição e observação limpos")
-        self.assertEqual(self.js("document.activeElement.id"), "lf-valor", "pronto para digitar o próximo valor")
+        self.assertEqual(self.js("document.activeElement.id"), "lf-desc", "1.192.0: o nome é o primeiro campo, pronto para o próximo lançamento")
         self.assertEqual(self.limpo('#folhas [data-a="lf-conta"].on'), "Banco Verde · Ana", "a conta continua")
         self.digitar("#lf-valor", "1200")
         self.preencher("#lf-desc", "Padaria")
@@ -2139,6 +2139,37 @@ class TestSemConexao1192(TelaServidor):
         self.js("(T.S.ui.relAba = 'graficos', T.render(), true)")
         self.pg.wait_for_function("document.querySelector('#rel-corpo .vazio')")
         self.assertEqual([x for x in self.texto("#rel-corpo").split("\n") if x.strip()], ["Não consegui abrir o relatório.", "Tentar de novo"])
+
+
+class TestRelatorioDaCasaToda1192(TelaServidor):
+    """1.192.0 (o dono: "tirar o de quem é do filtro de relatóprios"): o pedido e o PDF sem o quem=; com bens, o Detalhar."""
+
+    def parte(self, bens):
+        e = {"detalhar": False, "tem_bens": bens, "rotulo_det": "Detalhar bens e imóveis", "pdf": "patrimonio-2026-11-02.pdf"}
+        return '<main data-escolhas="%s"><p id="parte">O relatório</p></main>' % json.dumps(e, ensure_ascii=False).replace('"', "&quot;")
+
+    def link(self):
+        return self.js("(a => [a.getAttribute('href'), a.getAttribute('download')])(document.querySelector('#app .rel-tools a'))")
+
+    def test_o_pedido_e_o_pdf(self):
+        buscas = "window.__srv.pedidos.filter(p => p.rota === 'relatorio').map(p => p.busca)"
+        self.abrir(base(ajustes={"tema": "escuro"}))
+        self.responder("GET relatorio", 200, self.parte(True))
+        self.js("(T.S.ui.relAba = 'patrimonio', T.irPara('mais', null, 'relatorio'), true)")
+        self.pg.wait_for_selector("#app .rel-tools [data-a='rel-det']")  # veio com bens: o Filtros aparece
+        self.assertEqual((self.js(buscas), self.link()), (["parte=1&tema=escuro"], ["relatorio.pdf", "patrimonio-2026-11-02.pdf"]))
+        self.assertEqual(self.texto("#app .rel-tools .rel-det b"), "Detalhar bens e imóveis", "o nome vem do servidor")
+        self.clicar("#app [data-a='rel-det']")
+        self.pg.wait_for_function("(%s).length === 2" % buscas)
+        self.assertEqual((self.js(buscas)[1], self.link()[0]), ("detalhar=1&parte=1&tema=escuro", "relatorio.pdf?detalhar=1"))
+        self.clicar("#app [data-a='rel-det']")
+        self.pg.wait_for_function("(%s).length === 3" % buscas)
+        # sem nenhum bem: nada para escolher, só o Baixar PDF
+        self.responder("GET relatorio", 200, self.parte(False))
+        self.js("(T.REL.chave = null, T.REL.escolhas = null, T.render(), true)")
+        self.pg.wait_for_function("(%s).length === 4" % buscas)
+        self.pg.wait_for_timeout(150)
+        self.assertEqual((self.conta("#app .rel-tools > *"), self.link()), (1, ["relatorio.pdf", "patrimonio-2026-11-02.pdf"]))
 
 
 class TestRelatorioNaLarguraDaTela1192(TelaServidor):

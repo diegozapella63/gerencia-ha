@@ -96,8 +96,8 @@ class TestTituloDaTela(_Telas):
 
 @unittest.skipUnless(sync_playwright, "precisa do playwright")
 class TestDeQuem(_Telas):
-    """A mesma escolha com o mesmo nome (De quem: Todos, Meus, De terceiros) e o mesmo desenho nos Investimentos, nos Gráficos e no
-    Relatório; no Filtros, cada grupo com o ícone e o nome."""
+    """A mesma escolha com o mesmo nome (De quem: Todos, Meus, De terceiros) e o mesmo desenho nos Investimentos e nos Gráficos; no
+    Filtros, cada grupo com o ícone e o nome."""
 
     def medir(self):
         return self.js("""(() => { const r = e => e.getBoundingClientRect(), g = [...document.querySelectorAll('#app .filtros-corpo > .g-fil-g')], bs = [...document.querySelectorAll('#app .seg.rel-quem > button')];
@@ -106,13 +106,12 @@ class TestDeQuem(_Telas):
             linhas: new Set(bs.map(b => Math.round(r(b).top))).size, comIcone: bs.every(b => r(b.querySelector('svg')).width > 0), letra: [...new Set(bs.map(b => getComputedStyle(b).fontSize))],
             cortados: bs.filter(b => b.scrollWidth > b.clientWidth + 1).length, passa: document.documentElement.scrollWidth > innerWidth }; })()""")
 
-    def test_o_mesmo_nome_e_o_mesmo_desenho_nas_tres_telas(self):
+    def test_o_mesmo_nome_e_o_mesmo_desenho_nas_duas_telas(self):
         d = base(bancos=BANCOS, investimentos=INVS, recorrencias=[FIXO], lancamentos=[lanc("l1", "Mercado", 100, "2026-11-01")])
         for larg, linhas in ((1280, 1), (390, 3), (320, 3)):
             self.largura(larg)
             for tela, ui, nomes in (("investimentos", {"tab": "investimentos"}, ["De quem", "Banco"]),
-                                    ("graficos", {"tab": "mais", "maisTela": "graficos"}, ["Período do caixa", "De quem"]),
-                                    ("relatorio", {"tab": "mais", "maisTela": "relatorio"}, ["De quem"])):
+                                    ("graficos", {"tab": "mais", "maisTela": "graficos"}, ["Período do caixa", "De quem"])):
                 with self.subTest(tela, larg=larg):
                     self.abrir(d, ui=ui)
                     m = self.medir()
@@ -131,6 +130,24 @@ class TestDeQuem(_Telas):
         self.assertIn("· De terceiros · Todos os bancos", self.texto("#app .alto-lista .agrupar-val"))
         self.clicar('#filtros-invest')
         self.assertEqual(self.textos('#app .card.alto-lista [data-a="inv-agrupar"]'), ["Banco", "De quem", "Vencimento", "Nenhum"])
+
+    def test_o_relatorio_e_da_casa_toda(self):
+        """O dono: "tirar o de quem é do filtro de relatóprios". Nem com os Investimentos filtrados; o De quem fica nos Gráficos e
+        nas listas."""
+        carro = dict(id="i4", nome="Carro", tipo="bens", valor=40000, indexador="deprecia", taxa=15, data_valor="2026-10-30")
+        d = base(bancos=BANCOS, investimentos=INVS + [carro], recorrencias=[FIXO], ajustes={"hora_on": True, "hora_valor": 50})
+        for larg in (1280, 390, 320):
+            self.largura(larg)
+            for aba, grupos, chaves, pdf in (("patrimonio", [], ["Detalhar bens"], "relatorio.pdf"), ("graficos", [], ["Apontamento de horas"], "relatorio-graficos.pdf"),
+                                             ("ob", ["Mostrar"], [], "relatorio-oportunidades.pdf?mostrar=tudo")):
+                with self.subTest(aba, larg=larg):
+                    self.abrir(d, ui={"tab": "mais", "maisTela": "relatorio", "relAba": aba, "filtro": "terc"})
+                    m = self.medir()
+                    self.assertEqual((m["nomes"], self.textos("#app .rel-tools .linha-sw b"), m["passa"]), (grupos, chaves, False))
+                    self.assertNotIn("De quem", self.texto("#app"))
+                    self.assertEqual(self.js("document.querySelector('#app [data-a=\"rel-pdf\"]').getAttribute('href')"), pdf)
+            self.abrir(d, ui={"tab": "mais", "maisTela": "graficos"})
+            self.assertEqual(self.medir()["botoes"], ["Todos", "Meus", "De terceiros"], "nos Gráficos, continua")
 
     def test_o_mostrar_do_relatorio_de_beneficios(self):
         self.abrir(base(bancos=BANCOS, investimentos=INVS), ui={"tab": "mais", "maisTela": "relatorio"})

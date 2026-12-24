@@ -64,6 +64,8 @@ with sync_playwright() as p:
     sim(titulos[:2] == ['Benefícios', 'Milhas'] and 'Pós-fixado' in titulos, 'os benefícios e as oportunidades', titulos)
     tem(pg.inner_text('#rel-corpo main'), 'Sala VIP de teste', 'o benefício')
     tem(pg.inner_text('#rel-corpo main'), 'restam 3', 'o que resta')
+    igual(pg.inner_text('#filtros-relob .agrupar-val'), '· Tudo', '1.192.0: no celular, o Filtros começa fechado, com o escolhido ao lado')
+    pg.click('#filtros-relob'); pg.wait_for_timeout(200)
     igual(pg.locator('.rel-quem button').all_inner_texts(), ['Tudo', 'Benefícios', 'Oportunidades'], 'o Mostrar')
     larg = pg.evaluate("[...document.querySelectorAll('.rel-quem button')].map(b => Math.round(b.getBoundingClientRect().width))")
     igual(len(set(larg)), 1, 'os três do mesmo tamanho')

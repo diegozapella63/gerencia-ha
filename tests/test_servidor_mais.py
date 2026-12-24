@@ -634,7 +634,7 @@ class TestImagensBackupsVersoes(unittest.TestCase):
                 self.assertIn(f":root{{--a:{cheia};", claro)
                 self.assertIn(f"--at:{letra};--bg:", claro)
                 self.assertIn("--at:var(--a);--bg:", escuro)
-                r = S.dados_relatorio(d, "todos")
+                r = S.dados_relatorio(d)
                 self.assertEqual((r["cor"], r["cor_letra"]), (cheia, letra), "o PDF usa as duas")
 
     def relatorio(self, tema=None, ajuste="auto"):
@@ -726,39 +726,38 @@ def textos(pdf_bytes):
     return [t for pagina in ler_pdf(pdf_bytes) for t in pagina]
 
 
-class TestRelatorioFiltro(unittest.TestCase):
-    """Relatório de patrimônio: Todos, Meus ou De terceiros (no resumo, nas seções, no Por banco e no PDF)."""
+def so_meus(d):
+    """A mesma casa sem o dinheiro de outras pessoas."""
+    d["investimentos"] = [i for i in d["investimentos"] if i.get("titular") != "terceiros"]
+    return d
+
+
+class TestRelatorioDaCasaToda(unittest.TestCase):
+    """Relatório de patrimônio: a casa toda, no resumo, nas seções, no Por banco e no PDF (1.192.0, o dono: "tirar o de quem é
+    do filtro de relatóprios"; o De quem fica nos Gráficos e nas listas)."""
 
     def test_todos(self):
         r = S.dados_relatorio(carteira())
-        self.assertEqual(r["quem"], "todos")
+        self.assertNotIn("quem", r)
         self.assertEqual((r["quantidade"], r["n_bens"]), (5, 0))
         self.assertEqual(r["resumo"], [("Patrimônio", 2600), ("De terceiros", 2300)], "o patrimônio é o seu, como no Início")
         self.assertEqual([s["titulo"] for s in r["secoes"]], ["Seu dinheiro", "De Beto", "De Mãe"], "o seu primeiro, depois cada pessoa")
         self.assertEqual([l["nome"] for l in r["secoes"][0]["linhas"]], ["CDB Azul 2", "CDB Azul 1", "Tesouro Selic"], "do maior para o menor")
         self.assertEqual(r["total"], 4900, "Por banco com todos os investimentos")
 
-    def test_so_os_meus(self):
-        r = S.dados_relatorio(carteira(), "meus")
+    def test_por_banco_com_o_dinheiro_de_todos(self):
+        r = S.dados_relatorio(carteira())
+        self.assertEqual(r["bancos"], [("Banco Azul", 4100, 4100 / 4900 * 100), ("Corretora Verde", 500, 500 / 4900 * 100), ("Sem banco", 300, 300 / 4900 * 100)])
+        self.assertAlmostEqual(sum(b[2] for b in r["bancos"]), 100)
+
+    def test_so_com_o_seu_dinheiro(self):
+        r = S.dados_relatorio(so_meus(carteira()))
         self.assertEqual((r["quantidade"], r["total"]), (3, 2600))
-        self.assertEqual(r["resumo"], [("Patrimônio", 2600)])
+        self.assertEqual(r["resumo"], [("Patrimônio", 2600)], "sem o De terceiros R$ 0,00")
         self.assertEqual([s["titulo"] for s in r["secoes"]], ["Seu dinheiro"])
         self.assertEqual(r["bancos"], [("Banco Azul", 2100, 2100 / 2600 * 100), ("Corretora Verde", 500, 500 / 2600 * 100)])
 
-    def test_de_terceiros(self):
-        r = S.dados_relatorio(carteira(), "terceiros")
-        self.assertEqual(r["resumo"], [("De terceiros", 2300)])
-        self.assertEqual([s["titulo"] for s in r["secoes"]], ["De Beto", "De Mãe"])
-        self.assertEqual([b[0] for b in r["bancos"]], ["Banco Azul", "Sem banco"])
-        self.assertAlmostEqual(sum(b[2] for b in r["bancos"]), 100)
-
-    def test_pedido_desconhecido_vale_todos(self):
-        self.assertEqual(S.dados_relatorio(carteira(), "<script>")["quem"], "todos")
-
     def test_sem_nada_para_mostrar(self):
-        d = dados(investimentos=[{"id": "1", "nome": "CDB Azul", "valor": 10, "indexador": "parado"}])
-        self.assertEqual(S.dados_relatorio(d, "terceiros")["vazio"], "Nenhum investimento de outras pessoas.")
-        self.assertEqual(S.dados_relatorio(dados(), "meus")["vazio"], "Nenhum investimento seu.")
         self.assertEqual(S.dados_relatorio(dados())["vazio"], "Nenhum investimento cadastrado.")
         self.assertEqual(S.dados_relatorio(dados())["bancos"], [])
 
@@ -768,7 +767,9 @@ class TestRelatorioFiltro(unittest.TestCase):
 
     def test_contagem(self):
         self.assertEqual(S._contagem(S.dados_relatorio(carteira())), "5 investimentos em 2 bancos")
-        self.assertEqual(S._contagem(S.dados_relatorio(carteira(), "terceiros")), "2 investimentos em 1 banco", "Sem banco não conta")
+        d = carteira()
+        d["investimentos"] = [i for i in d["investimentos"] if i.get("titular") == "terceiros"]
+        self.assertEqual(S._contagem(S.dados_relatorio(d)), "2 investimentos em 1 banco", "Sem banco não conta")
         self.assertEqual(S._contagem(S.dados_relatorio(com_bens(carteira()), inventario=CASA)), "5 investimentos em 2 bancos · 4 bens")
         self.assertEqual(S._contagem(S.dados_relatorio(dados(), inventario=CASA)), "2 bens", "só bens: sem os investimentos")
         self.assertEqual(S._contagem(S.dados_relatorio(dados())), "0 investimentos")
@@ -784,36 +785,29 @@ class TestRelatorioFiltro(unittest.TestCase):
 
     def test_nome_do_arquivo(self):
         hoje = date.today().isoformat()
-        self.assertEqual(S.nome_relatorio("todos"), f"patrimonio-{hoje}.pdf")
-        self.assertEqual(S.nome_relatorio("meus"), f"patrimonio-{hoje}-meus.pdf")
-        self.assertEqual(S.nome_relatorio("terceiros"), f"patrimonio-{hoje}-terceiros.pdf")
-        self.assertEqual(S.nome_relatorio('x"\r\nSet-Cookie: a=1'), f"patrimonio-{hoje}.pdf", "nada do pedido entra no nome")
+        self.assertEqual(S.nome_relatorio(), f"patrimonio-{hoje}.pdf")
 
-    def test_pagina_tem_o_filtro_e_guarda_o_tema(self):
-        h = S.gerar_relatorio(carteira(), "escuro", "meus").decode()
-        self.assertIn('<nav class="filtro" aria-label="De quem">', h)
-        self.assertIn('<a href="relatorio?quem=todos&tema=escuro" onclick="location.replace(this.href);return false">Todos</a>', h,
-                      "trocar o filtro não empilha páginas (o Voltar volta ao app)")
-        self.assertIn('<a href="relatorio?quem=meus&tema=escuro" onclick="location.replace(this.href);return false" class=on aria-current=page>Meus</a>', h)
-        self.assertIn('href="relatorio?quem=terceiros&tema=escuro"', h)
-        self.assertIn("CDB Azul 1", h)
-        self.assertNotIn("Poupança da Mãe", h)
-        self.assertNotIn("De Mãe", h)
+    def test_pagina_sem_o_de_quem(self):
+        for tema in ("escuro", "claro", None):
+            with self.subTest(tema=tema):
+                h = S.gerar_relatorio(com_bens(carteira()), tema, CASA).decode()
+                for nada in ("De quem", "quem=", "filtro", ">Meus<", "Só os seus"):
+                    self.assertNotIn(nada, h)
+                for nome in ("CDB Azul 1", "Tesouro Selic", "Poupança da Mãe", "LCI do Beto"):
+                    self.assertIn(nome, h)
+                self.assertIn(f"<h2><span><span class=hic>{S.svg_rel('user')}</span>De Mãe</span><b>R$\u00a02.000,00</b></h2>", h)
 
     def test_pagina_sem_tema_nos_links(self):
-        h = S.gerar_relatorio(carteira(), None, "terceiros").decode()
-        self.assertIn('href="relatorio?quem=todos" ', h)
-        self.assertIn("class=on aria-current=page>De terceiros</a>", h)
-        self.assertIn(f"<h2><span><span class=hic>{S.svg_rel('user')}</span>De Mãe</span><b>R$\u00a02.000,00</b></h2>", h)
-        self.assertNotIn("CDB Azul", h)
+        self.assertIn('href="relatorio?detalhar=1" onclick', S.gerar_relatorio(com_bens(carteira()), None, CASA).decode())
+        self.assertIn('href="relatorio" onclick', S.gerar_relatorio(com_bens(carteira()), None, CASA, detalhar=True).decode())
 
     def test_cabecalho_como_o_dos_outros_apps(self):
         """O cabeçalho do ResolvIA: o ícone, Gerenc + IA na cor do app, "finanças", o título, a contagem e quando (a data
         só aqui); no pé, só quem faz o app."""
-        h = S.gerar_relatorio(carteira(), "claro", "meus").decode()
+        h = S.gerar_relatorio(carteira(), "claro").decode()
         self.assertIn('<header class="cab"><svg class="ic"', h)
         self.assertIn('<span class="wm">Gerenc<b>IA</b></span> · finanças</div><h1>Relatório</h1>', h)  # 1.173.2: só Relatório
-        self.assertRegex(h, r"<p>Só os seus · 3 investimentos em 2 bancos · \d\d/\d\d/\d{4} às \d\d:\d\d</p></div></header>")
+        self.assertRegex(h, r"<p>5 investimentos em 2 bancos · \d\d/\d\d/\d{4} às \d\d:\d\d</p></div></header>")
         # 1.34.0: no fim, a marca da CorrerIA Code como no Mais › Sobre (a mesma do ResolvIA e do InventarIA)
         self.assertIn('<footer class="marca"><span class="raio" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 2L3 14L12 14L11 22L21 10L12 10Z"/></svg></span>'
                       '<span><b class="nome">Correr<i>IA</i> Code</b><small>desenvolvimento de softwares</small></span></footer>\n</main>', h)
@@ -825,20 +819,20 @@ class TestRelatorioFiltro(unittest.TestCase):
 
     def test_baixar_pdf_em_vez_de_imprimir(self):
         """O app do Home Assistant no Android não imprime a página: o botão baixa o PDF feito pelo servidor."""
-        h = S.gerar_relatorio(carteira(), "claro", "terceiros").decode()
-        self.assertIn(f'<a class="pri" href="relatorio.pdf?quem=terceiros" download="patrimonio-{date.today().isoformat()}-terceiros.pdf" onclick="{S.BAIXAR}">{S.svg_rel("download")}<span>Baixar PDF</span></a></div>', h)
+        h = S.gerar_relatorio(carteira(), "claro").decode()
+        self.assertIn(f'<a class="pri" href="relatorio.pdf" download="patrimonio-{date.today().isoformat()}.pdf" onclick="{S.BAIXAR}">{S.svg_rel("download")}<span>Baixar PDF</span></a></div>', h)
         # 1.72.0: Baixando… no lugar das palavras, o ícone fica
         self.assertIn("this.querySelector('span')||this", S.BAIXAR)
         # 1.33.1: no app do Home Assistant no Android, o download vai pela página de cima (o do quadro não acontece)
         self.assertTrue(S.BAIXAR.startswith("try{var d=window.top.document") and '"' not in S.BAIXAR)
         self.assertNotIn("print()", h)
-        self.assertIn(".barra,.filtro,.det{display:none}", h, "no papel, sem botões nem filtro")
+        self.assertIn(".barra,.det{display:none}", h, "no papel, sem botões")
 
     def test_pagina_vazia(self):
-        h = S.gerar_relatorio(carteira(), None, "terceiros")
+        h = S.gerar_relatorio(carteira(), None)
         self.assertNotIn(b'class="vazio"', h)
-        h = S.gerar_relatorio(dados(), None, "meus").decode()
-        self.assertIn('<p class="vazio">Nenhum investimento seu.</p>', h)
+        h = S.gerar_relatorio(dados(), None).decode()
+        self.assertIn('<p class="vazio">Nenhum investimento cadastrado.</p>', h)
         self.assertNotIn("Por banco", h)
 
 
@@ -859,10 +853,10 @@ class TestRelatorioBens(unittest.TestCase):
         self.assertLess(carro["mes"], 0, "o carro perde por mês")
         self.assertEqual(r["resumo"], [("Patrimônio", 142600), ("Investido", 2600), ("Bens", 140000), ("De terceiros", 2300)])
         self.assertEqual(r["total"], 4900, "Por banco sem os bens")
-        self.assertNotIn("Sem banco", [b[0] for b in S.dados_relatorio(com_bens(carteira()), "meus")["bancos"]])
+        self.assertNotIn("Sem banco", [b[0] for b in S.dados_relatorio(so_meus(com_bens(carteira())))["bancos"]])
 
     def test_itens_do_inventaria(self):
-        r = S.dados_relatorio(com_bens(carteira()), "meus", inventario=CASA, detalhar=True)
+        r = S.dados_relatorio(com_bens(carteira()), inventario=CASA, detalhar=True)
         linhas = r["secoes"][1]["linhas"]
         self.assertEqual([l["nome"] for l in linhas], ["Terreno", "Carro da Ana", "TV da sala", "Geladeira"], "do maior para o menor")
         tv = linhas[2]
@@ -873,7 +867,7 @@ class TestRelatorioBens(unittest.TestCase):
         self.assertEqual(r["n_bens"], 4)
 
     def test_sem_detalhar_uma_linha_de_imoveis_e_outra_de_bens(self):
-        r = S.dados_relatorio(com_bens(carteira()), "meus", inventario=CASA)
+        r = S.dados_relatorio(com_bens(carteira()), inventario=CASA)
         bens_ = r["secoes"][1]
         self.assertEqual(bens_["titulo"], "Bens e imóveis")
         self.assertEqual([(l["nome"], l["tipo"]) for l in bens_["linhas"]], [("Imóveis", "1 item"), ("Bens", "3 itens")])
@@ -887,7 +881,7 @@ class TestRelatorioBens(unittest.TestCase):
         self.assertEqual(outros["rendimento"], f"perde {S.calc.fmt_pct(round((1 - outros['ano1'] / outros['valor']) * 100, 1))}% a.a.")
         self.assertAlmostEqual(bens_["total"], 147700)
         self.assertEqual(r["n_bens"], 4, "a contagem continua item por item")
-        d = S.dados_relatorio(com_bens(carteira()), "meus", inventario=CASA, detalhar=True)
+        d = S.dados_relatorio(com_bens(carteira()), inventario=CASA, detalhar=True)
         for k in ("total", "mes", "ano1", "ano5"):
             self.assertAlmostEqual(bens_[k], d["secoes"][1][k], msg=f"o mesmo total detalhado ou não: {k}")
 
@@ -896,7 +890,7 @@ class TestRelatorioBens(unittest.TestCase):
         d["investimentos"].append({"id": "s", "nome": "Sítio", "valor": 300000, "indexador": "deprecia", "taxa": 0, "tipo": "bens",
                                    "data_valor": date.today().isoformat(),
                                    "partes": [{"categoria": "imoveis", "valor": 250000, "taxa": -3}, {"categoria": "veiculos", "valor": 50000, "taxa": 15}]})
-        linhas = S.dados_relatorio(d, "meus")["secoes"][1]["linhas"]
+        linhas = S.dados_relatorio(d)["secoes"][1]["linhas"]
         self.assertEqual([(l["nome"], l["tipo"], round(l["valor"])) for l in linhas], [("Imóveis", "1 item", 250000), ("Bens", "1 item", 50000)])
 
     def test_sem_imoveis_so_bens(self):
@@ -906,23 +900,22 @@ class TestRelatorioBens(unittest.TestCase):
         self.assertFalse(r["tem_imoveis"])
 
     def test_interruptor_de_detalhar_na_pagina(self):
-        h = S.gerar_relatorio(com_bens(carteira()), "escuro", "meus", CASA).decode()
-        self.assertIn('<a class="det" role="switch" aria-checked="false" href="relatorio?quem=meus&detalhar=1&tema=escuro" '
+        h = S.gerar_relatorio(com_bens(carteira()), "escuro", CASA).decode()
+        self.assertIn('<a class="det" role="switch" aria-checked="false" href="relatorio?detalhar=1&tema=escuro" '
                       'onclick="location.replace(this.href);return false"><span>Detalhar bens e imóveis</span><i class="sw"></i></a>', h)
-        self.assertIn('href="relatorio.pdf?quem=meus"', h)
-        h = S.gerar_relatorio(com_bens(carteira()), "escuro", "meus", CASA, detalhar=True).decode()
-        self.assertIn('aria-checked="true" href="relatorio?quem=meus&tema=escuro"', h, "ligado: tocar desliga")
-        self.assertIn('href="relatorio.pdf?quem=meus&detalhar=1"', h, "o PDF vem detalhado também")
-        self.assertIn('href="relatorio?quem=todos&detalhar=1&tema=escuro"', h, "o filtro mantém o detalhe")
+        self.assertIn('href="relatorio.pdf"', h)
+        h = S.gerar_relatorio(com_bens(carteira()), "escuro", CASA, detalhar=True).decode()
+        self.assertIn('aria-checked="true" href="relatorio?tema=escuro"', h, "ligado: tocar desliga")
+        self.assertIn('href="relatorio.pdf?detalhar=1"', h, "o PDF vem detalhado também")
         self.assertIn("<span>Detalhar bens</span>", S.gerar_relatorio(dados(), inventario=CASA).decode(), "sem imóveis")
         self.assertNotIn('class="det"', S.gerar_relatorio(carteira()).decode(), "sem bens, sem o interruptor")
-        self.assertIn(".barra,.filtro,.det{display:none}", h, "no papel, sem o interruptor")
+        self.assertIn(".barra,.det{display:none}", h, "no papel, sem o interruptor")
 
     def test_pdf_resumido_ou_detalhado(self):
-        t = textos(S.gerar_relatorio_pdf(com_bens(carteira()), "meus", CASA))
+        t = textos(S.gerar_relatorio_pdf(com_bens(carteira()), CASA))
         self.assertIn("3 itens", t)
         self.assertNotIn("TV da sala", t)
-        t = textos(S.gerar_relatorio_pdf(com_bens(carteira()), "meus", CASA, detalhar=True))
+        t = textos(S.gerar_relatorio_pdf(com_bens(carteira()), CASA, detalhar=True))
         self.assertIn("TV da sala", t)
         self.assertNotIn("3 itens", t)
 
@@ -934,14 +927,15 @@ class TestRelatorioBens(unittest.TestCase):
         d = com_bens(carteira())
         d["investimentos"].append({"id": "x", "nome": "Moto do Beto", "valor": 9000, "indexador": "deprecia", "taxa": 15, "tipo": "bens",
                                    "titular": "terceiros", "terceiro": "Beto", "data_valor": "2026-01-01"})
-        r = S.dados_relatorio(d, "terceiros", inventario=CASA)
-        self.assertEqual([s["titulo"] for s in r["secoes"]], ["De Beto", "De Mãe"], "sem Bens (os da casa são seus)")
-        moto = next(l for l in r["secoes"][0]["linhas"] if l["nome"] == "Moto do Beto")
+        r = S.dados_relatorio(d, inventario=CASA, detalhar=True)
+        self.assertEqual([s["titulo"] for s in r["secoes"]], ["Seu dinheiro", "Bens e imóveis", "De Beto", "De Mãe"])
+        self.assertNotIn("Moto do Beto", [l["nome"] for l in r["secoes"][1]["linhas"]], "os Bens são os seus")
+        moto = next(l for l in r["secoes"][2]["linhas"] if l["nome"] == "Moto do Beto")
         self.assertEqual((moto["rendimento"], moto["vencimento"]), ("perde 15% a.a.", ""), "sem a data na coluna Vencimento")
         self.assertNotIn("Sem banco", [b[0] for b in r["bancos"] if b[1] == 9000])
 
     def test_sem_investimentos_sem_investido_zero(self):
-        r = S.dados_relatorio(dados(), "meus", inventario=CASA)
+        r = S.dados_relatorio(dados(), inventario=CASA)
         self.assertEqual([n for n, _ in r["resumo"]], ["Patrimônio", "Bens"], "sem o Investido R$ 0,00")
 
     def test_so_bens(self):
@@ -957,7 +951,6 @@ class TestRelatorioBens(unittest.TestCase):
         self.assertIn('<p class="aviso">Não consegui ler o InventarIA: os bens da casa ficaram de fora.</p>',
                       S.gerar_relatorio(carteira(), inventario=aviso).decode())
         self.assertIn("Não consegui ler o InventarIA: os bens da casa ficaram de fora.", textos(S.gerar_relatorio_pdf(carteira(), inventario=aviso)))
-        self.assertNotIn("InventarIA", S.gerar_relatorio(carteira(), quem="terceiros", inventario=aviso).decode(), "em De terceiros, nada da casa")
 
     def test_pagina_com_as_colunas_dos_bens(self):
         h = S.gerar_relatorio(com_bens(carteira()), inventario=CASA, detalhar=True).decode()
@@ -1065,23 +1058,16 @@ class TestRelatorioPdf(unittest.TestCase):
         self.assertIn("Bens: perdem ou ganham por ano a taxa da categoria (Configurações › Opções), contada desde a data informada.", t)
         self.assertEqual(t[t.index("Patrimônio") + 1:t.index("Patrimônio") + 2], ["R$ 150.300,00"])
 
-    def test_so_os_meus(self):
-        t = textos(S.gerar_relatorio_pdf(carteira(), "meus"))
-        self.assertRegex(t[6], r"^Só os seus · 3 investimentos em 2 bancos · ")
-        self.assertNotIn("Poupança da Mãe", t)
-        self.assertNotIn("De terceiros", t)
-
-    def test_de_terceiros(self):
-        t = textos(S.gerar_relatorio_pdf(carteira(), "terceiros", CASA))
-        self.assertRegex(t[6], r"^De terceiros · 2 investimentos em 1 banco · ")
-        self.assertNotIn("CDB Azul 1", t)
-        self.assertNotIn("Seu dinheiro", t)
-        self.assertNotIn("TV da sala", t, "os bens da casa são seus")
+    def test_1192_a_casa_toda(self):
+        t = textos(S.gerar_relatorio_pdf(com_bens(carteira()), CASA, detalhar=True))
+        self.assertRegex(t[6], r"^5 investimentos em 2 bancos · 4 bens · ", "sem dizer de quem")
+        for nome in ("Seu dinheiro", "CDB Azul 1", "TV da sala", "De terceiros", "De Mãe", "Poupança da Mãe", "De Beto", "LCI do Beto"):
+            self.assertIn(nome, t)
 
     def test_vazio(self):
-        t = textos(S.gerar_relatorio_pdf(dados(), "meus"))
-        self.assertIn("Nenhum investimento seu.", t)
-        self.assertRegex(t[6], r"^Só os seus · 0 investimentos · ")
+        t = textos(S.gerar_relatorio_pdf(dados()))
+        self.assertIn("Nenhum investimento cadastrado.", t)
+        self.assertRegex(t[6], r"^0 investimentos · ")
         self.assertNotIn("Por banco", t)
         self.assertFalse(any(x.startswith("Por mês, em 1 ano") for x in t), "sem a nota das colunas")
 
@@ -1112,7 +1098,7 @@ class TestRelatorioPdf(unittest.TestCase):
         valor = re.compile(r"^R\$ [\d.]+,\d\d$")
         for n in range(1, 48):
             for quem in ("todos", "meus"):
-                pgs = lugares_pdf(S.gerar_relatorio_pdf(carteira(n), quem))
+                pgs = lugares_pdf(S.gerar_relatorio_pdf(so_meus(carteira(n)) if quem == "meus" else carteira(n)))
                 for k, pg in enumerate(pgs):
                     with self.subTest(n=n, quem=quem, folha=k + 1):
                         corpo = [t for t in pg if t[1] < 595.28 - 50]
@@ -1133,7 +1119,7 @@ class TestRelatorioPdf(unittest.TestCase):
         self.assertNotIn("text-transform:uppercase;letter-spacing:.04em", h, "o alto da tabela em frase normal, como nos outros apps")
 
     def test_uma_pagina_sem_numero(self):
-        p = ler_pdf(S.gerar_relatorio_pdf(carteira(), "meus"))
+        p = ler_pdf(S.gerar_relatorio_pdf(so_meus(carteira())))
         self.assertEqual(len(p), 1)
         self.assertEqual(p[0][-1], "DESENVOLVIMENTO DE SOFTWARES", "uma página só: sem o número")
 

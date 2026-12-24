@@ -141,16 +141,20 @@ class TestHTTP(unittest.TestCase):
         self.assertIn(b"CDB Exemplo", html)
         self.assertIn("attachment", self.s.get("/relatorio?baixar=1")[1]["Content-Disposition"])
         self.assertIn(b'data-theme="dark"', self.s.get("/relatorio?tema=escuro")[2], "o relatório no tema do app")
-        self.assertIn(b"class=on aria-current=page>De terceiros</a>", self.s.get("/relatorio?quem=terceiros")[2])
+        # 1.192.0 (o dono: "tirar o de quem é do filtro de relatóprios"): o endereço de antes, com o quem=, abre a casa toda
+        st, _, html = self.s.get("/relatorio?quem=terceiros")
+        self.assertEqual((st, b"CDB Exemplo" in html, b"De quem" in html), (200, True, False))
 
     def test_relatorio_em_pdf_para_baixar(self):
         """Baixar PDF: um arquivo de verdade (o app do Home Assistant no Android não imprime a página)."""
-        st, cab, corpo = self.s.get("/relatorio.pdf?quem=meus")
+        st, cab, corpo = self.s.get("/relatorio.pdf?quem=terceiros")  # o quem= de antes não filtra mais
         self.assertEqual(st, 200)
         self.assertEqual(cab["Content-Type"], "application/pdf")
-        self.assertRegex(cab["Content-Disposition"], r'^attachment; filename="patrimonio-\d{4}-\d{2}-\d{2}-meus\.pdf"$')
+        self.assertRegex(cab["Content-Disposition"], r'^attachment; filename="patrimonio-\d{4}-\d{2}-\d{2}\.pdf"$')
         self.assertTrue(corpo.startswith(b"%PDF-1.4") and corpo.endswith(b"%%EOF\n"))
-        self.assertTrue(any(t.startswith("Só os seus · ") for p in ler_pdf(corpo) for t in p))
+        t = [t for p in ler_pdf(corpo) for t in p]
+        self.assertIn("Seu dinheiro", t)
+        self.assertRegex(t[6], r"^\d+ investimentos? ", "sem dizer de quem")
         self.assertRegex(self.s.get("/relatorio.pdf")[1]["Content-Disposition"], r'filename="patrimonio-\d{4}-\d{2}-\d{2}\.pdf"$')
 
     def test_relatorio_sabe_quem_abriu(self):
@@ -169,7 +173,7 @@ class TestHTTP(unittest.TestCase):
 
     def test_relatorio_detalhado(self):
         self.assertEqual(self.s.get("/relatorio?detalhar=1")[0], 200)
-        st, _, corpo = self.s.get("/relatorio.pdf?detalhar=1&quem=meus")
+        st, _, corpo = self.s.get("/relatorio.pdf?detalhar=1")
         self.assertEqual(st, 200)
         self.assertTrue(corpo.startswith(b"%PDF"))
 
