@@ -72,7 +72,7 @@ class TestRecursos(unittest.TestCase):
 
 
 class TestListaDasFerramentas(unittest.TestCase):
-    DO_RECURSO = ("horas", "lancar_horas", "apagar_horas", "dicas", "dispensar_dica", "oportunidades", "regra_remetente",
+    DO_RECURSO = ("horas", "lancar_horas", "apagar_horas", "nao_trabalhei", "dicas", "dispensar_dica", "oportunidades", "regra_remetente",
                   "faturas_do_email", "lancar_fatura_do_email", "ignorar_fatura_do_email", "ler_arquivo",
                   "identificar_beneficios", "procurar_beneficios")
 

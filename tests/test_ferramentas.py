@@ -45,7 +45,7 @@ class TestLista(unittest.TestCase):
                                  "editar_lancamento", "alterar_lancamentos", "apagar_lancamento", "marcar_pago", "atualizar_investimento",
                                  "transferir_investimento", "apagar_investimento", "novo_investimento",
                                  "ajustar_saldo", "lancar_fatura_do_email", "ignorar_fatura_do_email", "editar_fixo", "encerrar_fixo",
-                                 "usar_beneficio", "novo_beneficio", "editar_beneficio", "nova_meta", "editar_meta", "novo_programa_milhas", "atualizar_milhas", "nova_categoria", "editar_categoria", "editar_banco", "depreciacao", "regra_remetente", "dispensar_dica", "lancar_horas", "apagar_horas", "salario_por_hora", "mes_fecha", "novo_banco", "novo_fixo"])
+                                 "usar_beneficio", "novo_beneficio", "editar_beneficio", "nova_meta", "editar_meta", "novo_programa_milhas", "atualizar_milhas", "nova_categoria", "editar_categoria", "editar_banco", "depreciacao", "regra_remetente", "dispensar_dica", "lancar_horas", "apagar_horas", "nao_trabalhei", "salario_por_hora", "mes_fecha", "novo_banco", "novo_fixo"])
         for f in fs:
             self.assertRegex(f["nome"], r"^[a-z0-9_]{1,40}$")
             self.assertTrue(f["titulo"] and f["descricao"])
@@ -378,6 +378,8 @@ class TestInvestimentos(unittest.TestCase):
         self.assertEqual(d["recorrencias"][-1]["freq"], "anual")
         with self.assertRaisesRegex(F.ErroFerramenta, "Falta data"):
             chamar("novo_fixo", {"tipo": "despesa", "descricao": "X", "valor": 1}, d)
+        chamar("novo_fixo", {"tipo": "despesa", "descricao": "Aluguel", "valor": 900, "data": "hoje"}, d)
+        self.assertEqual(d["recorrencias"][-1]["dia"], HOJE.day, "1.192.0: «hoje» dizia «Falta data.»")
 
 
 class TestBordas(unittest.TestCase):

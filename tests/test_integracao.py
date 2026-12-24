@@ -506,6 +506,13 @@ class TestAvisos(unittest.TestCase):
         self.assertEqual(av["indices"]["texto"], "O Banco Central não responde desde 10/11")
         invs[2]["vencimento"] = "2026-11-17"
         self.assertEqual(next(a for a in I.avisos(d, [], HOJE) if a["id"] == "inv:vence")["titulo"], "Vence amanhã")
+        # 1.192.0: todos os do dia numa linha (aparecia só o primeiro), e o dia e a véspera ao mesmo tempo
+        vence = lambda: [(a["id"], a["titulo"], a["dias"], a["texto"]) for a in I.avisos(d, [], HOJE) if a["tipo"] == "vence"]
+        frase = "%s · decida para onde vai o dinheiro"
+        invs[2]["vencimento"] = "2026-11-16"
+        self.assertEqual(vence(), [("inv:vence", "Vencem amanhã", 1, frase % "LCI Verde, CDB Lilás")])
+        invs[2]["vencimento"] = "2026-11-15"
+        self.assertEqual(vence(), [("inv:vence", "Vence hoje", 0, frase % "CDB Lilás"), ("inv:vence:1", "Vence amanhã", 1, frase % "LCI Verde")])
         invs[1]["vencimento"] = invs[2]["vencimento"] = "2026-12-01"
         self.assertNotIn("inv:vence", {a["id"] for a in I.avisos(d, [], HOJE)}, "1.69.0: em 16 dias ainda não avisa (só na véspera)")
         invs[1]["vencimento"] = invs[2]["vencimento"] = "2027-01-01"

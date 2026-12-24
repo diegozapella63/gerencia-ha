@@ -82,6 +82,7 @@ FERRAMENTAS = [
      "entrada": _obj({})},
     {"nome": "agora", "titulo": "O que vale agora", "grava": False,
      "descricao": "Em poucas linhas, o que precisa de atenção agora: as contas atrasadas, as que vencem hoje e nos próximos 3 dias, "
+                  "os dias sem horas (com o Salário por hora ligado), "
                   "os avisos da Agora (faturas para conferir, investimento que vence, valores sem atualizar) e os sinais vermelhos "
                   "dos Gráficos (renda comprometida, mês no vermelho, cartão perto do limite). Para os ids e os "
                   "detalhes, use gerencia_resumo ou gerencia_contas_a_pagar.",
@@ -223,7 +224,7 @@ FERRAMENTAS = [
     # 1.150.0: o Salário por hora (as que gravam ficam com as outras dele, mais abaixo)
     {"nome": "horas", "titulo": "Horas trabalhadas", "grava": False,
      "descricao": "O Salário por hora: as horas lançadas no mês (com o id de cada linha), a média por dia útil, a previsão do mês "
-                  "e quanto vai no salário, que entra no mês seguinte. Sem mês, o de agora.",
+                  "e quanto vai no salário, que entra no mês seguinte; e os dias sem horas e os marcados com Não trabalhei. Sem mês, o de agora.",
      "entrada": _obj({"mes": {"type": "string", "description": "AAAA-MM. Padrão: o mês de agora."}})},
     {"nome": "conferir_agora", "titulo": "Conferir agora", "grava": True,
      "descricao": "Manda o app conferir de novo, agora, em segundo plano (os botões Conferir e Atualizar da tela): o_que dicas (os preços "
@@ -466,6 +467,13 @@ FERRAMENTAS = [
     {"nome": "apagar_horas", "titulo": "Apagar horas lançadas", "grava": True, "apaga": True,
      "descricao": "Apaga uma linha de horas do Salário por hora, pelo id (de gerencia_horas) ou pela data, quando o dia tem uma só.",
      "entrada": _obj({"id": {"type": "string"}, "data": {"type": "string", "description": "AAAA-MM-DD."}})},
+    # 1.192.0: o Não trabalhei da janela Dias sem horas (e o Desfazer dele, no Ver horas)
+    {"nome": "nao_trabalhei", "titulo": "Marcar dias em que não trabalhou", "grava": True,
+     "descricao": "O Não trabalhei do Salário por hora: tira os dias dos dias sem horas (folga, férias). Não muda a previsão nem o "
+                  "salário. Com desfazer, os dias voltam a contar.",
+     "entrada": _obj({"datas": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 62,
+                                "description": "AAAA-MM-DD, hoje ou ontem; até hoje."},
+                      "desfazer": {"type": "boolean"}}, ["datas"])},
     {"nome": "salario_por_hora", "titulo": "Ligar ou ajustar o Salário por hora", "grava": True,
      "descricao": "Liga ou desliga o Salário por hora e muda o fixo de recebimento que vem das horas, o valor da hora e a "
                   "estimativa de horas do mês (o que vale antes de lançar).",
@@ -503,7 +511,7 @@ POR_NOME = {f["nome"]: f for f in FERRAMENTAS}
 # 1.167.0 (o dono, na revisão das configurações: «Sim, todos»): a lista segue as chaves, como o toolList do ResolvIA. A
 # ferramenta de um recurso desligado (o recursos do correria.json, server.recursos) sai da lista; o pedido dela continua
 # recusado no servidor. Sem os recursos, todas.
-DO_RECURSO = {"horas": "horas", "lancar_horas": "horas", "apagar_horas": "horas", "dicas": "dicas", "dispensar_dica": "dicas",
+DO_RECURSO = {"horas": "horas", "lancar_horas": "horas", "apagar_horas": "horas", "nao_trabalhei": "horas", "dicas": "dicas", "dispensar_dica": "dicas",
               "oportunidades": "oportunidades", "regra_remetente": "email", "faturas_do_email": "ia",
               "lancar_fatura_do_email": "ia", "ignorar_fatura_do_email": "ia", "ler_arquivo": "ia",
               "identificar_beneficios": "ia", "procurar_beneficios": "ia"}
@@ -563,9 +571,9 @@ def _json(v):
 
 def _data(v, hoje, campo="data", padrao=True):
     s = str(v or "").strip().lower()
-    if not s or s == "hoje":
-        if padrao:
-            return hoje
+    if s == "hoje" or (not s and padrao):  # 1.192.0: o «hoje» vale também onde a data é obrigatória (dizia «Falta data.»)
+        return hoje
+    if not s:
         raise ErroFerramenta(f"Falta {campo}.")
     if s == "ontem":
         return hoje - timedelta(days=1)
@@ -946,14 +954,25 @@ def texto_agora(d, hoje, avisos=(), sinais=()):
     if e["pronto"]:
         # 1.150.0 (o dono: "também criar no agora do correria a opção de colocar as horas trabalhadas"): o novo abre o
         # Lançar horas do GerencIA pelo Adicionar do CorrerIA
-        hoje_tem = any(str(x.get("data") or "") == hoje.isoformat() for x in horas.lances(d))
+        faltam = horas.dias_sem_horas(d, hoje)
+        if faltam:  # 1.192.0: a linha dos Avisos do Agora, com os dias
+            itens.append((0, "~h", {"texto": _dias_sem_horas(len(faltam)), "detalhe": _lista_dias(faltam), "tom": "atrasado", "tipo": "horas"}))
         det = (f"{horas.fmt_h(e['horas'])} h lançadas · previsão de {horas.fmt_h(e['previsao'])} h · {_brl(e['projetado'])}"
                if e["horas"] else f"nenhuma hora lançada · estimativa de {horas.fmt_h(e['previsao'])} h")
-        sem = hoje.weekday() < 5 and not hoje_tem
+        sem = calc.dia_util(hoje) and horas.falta_hoje(d, hoje.isoformat())
         itens.append((1 if sem else 2, "~h", {"texto": f"Horas de {horas.nome_mes(e['mes'])}", "detalhe": ("hoje sem horas · " if sem else "") + det,
                                               **({"tom": "hoje"} if sem else {}), "tipo": "horas", "novo": "horas"}))
     itens.sort(key=lambda x: (x[0], x[1]))
     return _json({"linhas": [x[2] for x in itens[:AGORA_MAX]], "total": len(itens)})
+
+
+def _dias_sem_horas(n):
+    return "1 dia sem horas" if n == 1 else f"{n} dias sem horas"
+
+
+def _lista_dias(dias, n=5):
+    """1.192.0: «seg, 21/12 · ter, 22/12», os n primeiros e quantos mais."""
+    return " · ".join([_dia_h(x) for x in dias[:n]] + ([f"mais {len(dias) - n}"] if len(dias) > n else []))
 
 
 def _contas_a_pagar(d, a, hoje):
@@ -1741,6 +1760,13 @@ def _horas(d, a, hoje):
         out += [f"- {_dia_h(x['data'])}: {horas.fmt_h(x['horas'])} h" + (f" · {x['obs']}" if x.get("obs") else "") + f" · id: {x['id']}" for x in linhas]
     else:
         out.append("Nenhuma hora lançada nesse mês.")
+    # 1.192.0: o que a tela mostra nos Avisos do Agora e no Ver horas
+    faltam = [x for x in horas.dias_sem_horas(d, hoje) if x[:7] == ym]
+    if faltam:
+        out.append(f"{_dias_sem_horas(len(faltam))}: {_lista_dias(faltam, 62)}.")
+    livres = sorted(x for x in horas.folgas(d) if x[:7] == ym)
+    if livres:
+        out.append(f"Não trabalhei: {_lista_dias(livres, 62)}.")
     return "\n".join(out)
 
 
@@ -1786,6 +1812,30 @@ def _apagar_horas(d, a, hoje):
     d["horas"] = [y for y in ls if y is not x]
     horas.aplicar(d, hoje, integracao.uid)
     return f"Apagadas {horas.fmt_h(x['horas'])} h de {_dia_h(x['data'])}."
+
+
+def _nao_trabalhei(d, a, hoje):
+    """1.192.0: o Não trabalhei e o Desfazer dele. As folgas ficam nos ajustes das horas (horas.limpar_folgas)."""
+    _sem_horas(d)
+    v = a.get("datas") if isinstance(a.get("datas"), list) else [a.get("datas")]
+    dias = sorted({_data(x, hoje, "data", padrao=False) for x in v})
+    livres = horas.folgas(d)
+    if a.get("desfazer"):
+        mud = [x.isoformat() for x in dias if x.isoformat() in livres]
+        if not mud:
+            raise ErroFerramenta("Nenhum desses dias está como Não trabalhei. Veja os dias em gerencia_horas.")
+        d["ajustes"]["hora_folgas"] = horas.limpar_folgas(sorted(livres - set(mud)))
+        return f"Desfeito o Não trabalhei: {_lista_dias(mud, 62)}."
+    if dias[-1] > hoje:
+        raise ErroFerramenta("Só dá para marcar até hoje.")
+    com = {str(x.get("data") or "")[:10] for x in horas.lances(d)}
+    fora = [f"{_dia_h(x.isoformat())} ({'com horas lançadas' if x.isoformat() in com else 'fim de semana ou feriado'})"
+            for x in dias if x.isoformat() in com or not calc.dia_util(x)]
+    mud = [x.isoformat() for x in dias if x.isoformat() not in com and calc.dia_util(x)]
+    if not mud:
+        raise ErroFerramenta(f"Nada para marcar: {', '.join(fora)}.")
+    d["ajustes"]["hora_folgas"] = horas.limpar_folgas(sorted(livres | set(mud)))
+    return f"Não trabalhei: {_lista_dias(mud, 62)}." + (f" Ficaram de fora: {', '.join(fora)}." if fora else "")
 
 
 def _salario_por_hora(d, a, hoje):
@@ -2978,7 +3028,7 @@ def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None, lu
            "novo_programa_milhas": _novo_programa_milhas,
            "atualizar_milhas": _atualizar_milhas, "nova_categoria": _nova_categoria, "novo_banco": _novo_banco,
            "editar_categoria": _editar_categoria, "editar_banco": _editar_banco,
-           "lancar_horas": _lancar_horas, "apagar_horas": _apagar_horas, "salario_por_hora": _salario_por_hora, "mes_fecha": _mes_fecha,
+           "lancar_horas": _lancar_horas, "apagar_horas": _apagar_horas, "nao_trabalhei": _nao_trabalhei, "salario_por_hora": _salario_por_hora, "mes_fecha": _mes_fecha,
            "beneficios_sozinho": _ben_sozinho}[nome]
     texto = faz(d, a, hoje)
     horas.aplicar(d, hoje, integracao.uid)  # 1.150.0: o salário pelas horas, como a tela (um fixo mudado, um mês recebido)

@@ -128,6 +128,7 @@ AJUSTES_PADRAO = {"tema": "auto", "cor": "#62B5FF", "cor_dia": True, "corrigir":
                   "mes_fecha": "ultimo", "mes_dia": calc.FECHA_DIA_PADRAO, "mes_fixo": "",
                   "hora_on": False, "hora_fixo": "", "hora_valor": 0, "hora_mes": horas.ESTIMATIVA_PADRAO,
                   "hora_aviso": False, "hora_aviso_hora": horas.AVISO_HORA, "hora_aviso_dias": list(horas.AVISO_DIAS), "hora_aviso_para": [],
+                  "hora_folgas": [],  # 1.192.0: os dias marcados com Não trabalhei
                   # 1.158.0: a Conta de luz busca o preço do kWh sozinha a cada en_cada dias (0: nunca) e avisa quem está em
                   # en_para quando ele muda
                   "en_cada": 0, "en_aviso": False, "en_para": [],
@@ -137,6 +138,9 @@ AJUSTES_PADRAO = {"tema": "auto", "cor": "#62B5FF", "cor_dia": True, "corrigir":
                   "graficos_ordem": [], "graficos_ocultos": [],
                   # 1.177.0: Agora › Ordem dos cartões, do mesmo jeito
                   "agora_ordem": [], "agora_ocultos": [],
+                  # 1.192.0: os avisos sem o que resolver aqui (promoção, milhas, benefício para usar) que a pessoa já abriu:
+                  # continuam na lista, fora do número do Agora
+                  "avisos_vistos": [],
                   # 1.167.0 (o dono, na revisão das configurações: «Sim, todos»): as Oportunidades ligam e desligam a busca
                   # do Tesouro e das páginas dos bancos, a leitura delas pela IA, as assinaturas em promoção e o aviso
                   "oportunidades": True}
@@ -149,6 +153,7 @@ OP_FAIXA = {"op_cdi": (50.0, 300.0), "op_pre": (1.0, 60.0), "op_ipca": (0.0, 30.
 DICAS_FREQ = {"semana": 7, "quinzena": 15, "mes": 30}
 EN_CADA = (0, 7, 15, 30)  # 1.158.0: de quantos em quantos dias a IA busca o preço do kWh sozinha (0: nunca)
 BEN_DIAS = (7, 15, 30)  # 1.164.0: de quantos em quantos dias a IA procura os benefícios sozinha
+AVISOS_VISTOS_MAX = 100  # 1.192.0: quantos avisos já abertos ficam guardados (avisos_vistos)
 HORA_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 LISTAS = ("bancos", "investimentos", "historico", "lancamentos", "recorrencias", "categorias", "beneficios", "metas", "horas")
 
@@ -278,6 +283,8 @@ def normalizar(d):
     if calc.ordem_graficos(aj["agora_ordem"], calc.AGORA_CARTOES) == list(calc.AGORA_CARTOES):
         aj["agora_ordem"] = []
     aj["agora_ocultos"] = calc.cartoes_graficos(aj.get("agora_ocultos"), calc.AGORA_CARTOES)
+    vistos = aj.get("avisos_vistos") if isinstance(aj.get("avisos_vistos"), list) else []  # 1.192.0: o número do Agora
+    aj["avisos_vistos"] = list(dict.fromkeys(x for x in vistos if isinstance(x, str) and 0 < len(x) <= 160))[-AVISOS_VISTOS_MAX:]
     horas.limpar_ajustes(aj)
     base["horas"] = horas.limpar_lances(base["horas"])
     calc.realinhar_feriados(base, date.today().isoformat()[:7])  # 1.165.0: o fixo que caía num feriado vai para o dia útil

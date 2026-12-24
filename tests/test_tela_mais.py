@@ -2773,7 +2773,7 @@ class TestComputador(TelaMais):
         # 1.157.0 (o dono: "tira esse cara em vermelho ali"): o Caixa da barra lateral sem o número das contas atrasadas
         self.abrir(base(bancos=BANCOS, lancamentos=LANC))
         self.assertEqual(self.texto('#lado [data-v="caixa"]'), "Caixa")
-        self.assertEqual(self.conta('#lado .side-badge'), 0)
+        self.assertEqual(self.conta('#lado [data-v="caixa"] .side-badge'), 0, "1.192.0: o número em vermelho é só o do Agora")
         self.assertEqual(self.conta('#lado [data-a="buscar"]'), 0, "sem investimentos, sem o Buscar")
 
     def test_bancos_e_pessoas_na_barra_lateral_abrem_a_carteira_filtrada(self):

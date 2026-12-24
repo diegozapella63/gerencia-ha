@@ -63,7 +63,8 @@ class TestAjustesELances(unittest.TestCase):
         aj = {"hora_on": "sim", "hora_fixo": 3, "hora_valor": -1, "hora_mes": 800}
         horas.limpar_ajustes(aj)
         self.assertEqual(aj, {"hora_on": False, "hora_fixo": "", "hora_valor": 0, "hora_mes": 160,  # 1.191.0: e o aviso das horas
-                              "hora_aviso": False, "hora_aviso_hora": "18:00", "hora_aviso_dias": [1, 2, 3, 4, 5]})
+                              "hora_aviso": False, "hora_aviso_hora": "18:00", "hora_aviso_dias": [1, 2, 3, 4, 5],
+                              "hora_folgas": []})  # 1.192.0: o Não trabalhei
         aj = {"hora_on": True, "hora_fixo": "r" * 50, "hora_valor": 52.555, "hora_mes": 180}
         horas.limpar_ajustes(aj)
         self.assertEqual((aj["hora_fixo"], aj["hora_valor"], aj["hora_mes"]), ("r" * 40, 52.56, 180))
@@ -166,6 +167,81 @@ class TestMes(unittest.TestCase):
         self.assertEqual(horas.estado(d, HOJE)["entra"], "2027-01-08")
         d["lancamentos"][0]["pulado"] = True
         self.assertEqual(horas.estado(d, HOJE)["entra"], "2027-01-05", "pulado: o dia do fixo")
+
+
+class TestDiasSemHoras(unittest.TestCase):
+    """1.192.0 (o dono: "mostrar […] se falta apontamento de horas em dia que deveria ter horas apontadas (dias de semana)"): os
+    dias da linha dos Avisos e do número do Agora. A mesma conta na tela: tests/test_tela_numero.py."""
+
+    def dias(self, hoje, *lances, d=None, **aj):
+        d = d or casa(**aj)
+        d["horas"] = [lance(x, 8) if isinstance(x, str) else x for x in lances]
+        return horas.dias_sem_horas(d, hoje)
+
+    def recebido(self, ym, **mais):
+        d = casa()
+        d["lancamentos"] = [dict({"id": "l1", "tipo": "receita", "valor": 1, "data": ym + "-05", "recorrencia": "r-sal", "competencia": ym}, **mais)]
+        return d
+
+    def test_so_os_dias_uteis_ate_ontem(self):
+        self.assertEqual(self.dias(HOJE, "2026-12-01", "2026-12-03"), ["2026-12-02", "2026-12-04"], "o sábado, o domingo e a segunda de hoje, fora")
+        self.assertEqual(self.dias(date(2026, 12, 5), "2026-12-01", "2026-12-03"), ["2026-12-02", "2026-12-04"], "a sexta já passou")
+        self.assertEqual(self.dias(date(2026, 12, 4), "2026-12-01", "2026-12-03"), ["2026-12-02"], "a sexta de hoje ainda não")
+        self.assertEqual(self.dias(HOJE, *[f"2026-12-0{n}" for n in range(1, 5)]), [])
+
+    def test_o_feriado_fica_de_fora(self):
+        self.assertEqual(self.dias(date(2026, 11, 4), "2026-10-29"), ["2026-10-30", "2026-11-03"], "02/11 é Finados")
+        self.assertEqual(self.dias(date(2026, 12, 29), "2026-12-23", d=self.recebido("2026-12", pago=True)), ["2026-12-24", "2026-12-28"], "25/12, o Natal")
+
+    def test_nunca_antes_do_primeiro_dia_com_horas(self):
+        self.assertEqual(self.dias(HOJE), [], "nenhuma hora lançada: nada")
+        self.assertEqual(self.dias(date(2026, 12, 23), "2026-12-22"), [], "quem começou ontem não abre com o mês inteiro")
+        self.assertEqual(self.dias(date(2026, 12, 23), "2026-12-18"), ["2026-12-21", "2026-12-22"])
+
+    def test_o_mes_passado_enquanto_o_salario_dele_nao_entrou(self):
+        so_dez = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]
+        self.assertEqual(self.dias(HOJE, "2026-11-26", *so_dez), ["2026-11-27", "2026-11-30"], "o salário de dezembro ainda não entrou")
+        self.assertEqual(self.dias(HOJE, "2026-11-26", *so_dez, d=self.recebido("2026-12")), ["2026-11-27", "2026-11-30"], "lançado e não recebido")
+        for mais in ({"pago": True}, {"pulado": True}):
+            self.assertEqual(self.dias(HOJE, "2026-11-26", *so_dez, d=self.recebido("2026-12", **mais)), [], mais)
+        self.assertEqual(self.dias(HOJE, "2026-11-26", *so_dez, d=self.recebido("2027-01", pago=True)), ["2026-11-27", "2026-11-30"], "o de janeiro é o das horas de dezembro")
+        d = casa()
+        d["recorrencias"][0]["fim"] = "2026-11"
+        self.assertEqual(self.dias(HOJE, "2026-11-26", *so_dez, d=d), [], "o fixo acabou: não há salário por entrar")
+        self.assertEqual(self.dias(HOJE, "2026-10-29", *so_dez)[0], "2026-11-03", "nunca os de dois meses atrás")
+
+    def test_as_viradas(self):
+        self.assertEqual(self.dias(date(2027, 1, 4), "2026-12-29"), ["2026-12-30", "2026-12-31"], "01/01 é feriado; 2 e 3, o fim de semana")
+        self.assertEqual(self.dias(date(2027, 3, 1), "2027-02-25"), ["2027-02-26"])
+        self.assertEqual(self.dias(date(2036, 3, 3), "2036-02-27"), ["2036-02-28", "2036-02-29"], "o ano bissexto")
+        self.assertEqual(self.dias(date(2028, 3, 1), "2028-02-25"), [], "28 e 29/02/2028 são o Carnaval")
+        self.assertEqual(self.dias(date(2026, 12, 1), "2026-11-27"), ["2026-11-30"])
+
+    def test_so_ligado_e_pronto(self):
+        for aj in ({"hora_on": False}, {"hora_fixo": ""}, {"hora_fixo": "r-luz"}, {"hora_valor": 0}):
+            self.assertEqual(self.dias(HOJE, "2026-12-01", **aj), [], aj)
+
+    def test_o_mes_lancado_de_uma_vez(self):
+        self.assertEqual(self.dias(HOJE, "2026-12-01", lance("2026-12-04", 24)), ["2026-12-02", "2026-12-03"], "24 h cabem num dia")
+        self.assertEqual(self.dias(HOJE, "2026-12-01", lance("2026-12-04", 40)), [], "o total da semana cobre os outros dias")
+        self.assertEqual(self.dias(HOJE, "2026-11-25", lance("2026-11-30", 160), "2026-12-01"), ["2026-12-02", "2026-12-03", "2026-12-04"], "só o mês do total")
+
+    def test_nao_trabalhei(self):
+        self.assertEqual(self.dias(HOJE, "2026-12-01", hora_folgas=["2026-12-02", "2026-12-04"]), ["2026-12-03"])
+        d = casa(hora_folgas=["2026-12-07"])
+        self.assertFalse(horas.falta_hoje(d, "2026-12-07"), "o aviso das horas do dia também não chega")
+        self.assertTrue(horas.falta_hoje(d, "2026-12-08"))
+        antes = horas.estado(casa(), HOJE)
+        self.assertEqual({k: v for k, v in horas.estado(d, HOJE).items()}, antes, "a previsão e o salário não mudam")
+
+    def test_as_folgas_limpas(self):
+        ruim = ["2026-12-04", "2026-12-02", "2026-12-02", "2026-02-30", "04/12/2026", 3, None, ["2026-12-01"]]
+        self.assertEqual(horas.limpar_folgas(ruim), ["2026-12-02", "2026-12-04"])
+        for v in (None, "2026-12-02", {}, 3):
+            self.assertEqual(horas.limpar_folgas(v), [])
+        muitas = [(date(2024, 1, 1) + timedelta(days=n)).isoformat() for n in range(500)]
+        self.assertEqual(horas.limpar_folgas(muitas), muitas[-horas.MAX_FOLGAS:], "as últimas")
+        self.assertEqual(horas.folgas({}), set())
 
 
 class TestAplicar(unittest.TestCase):
@@ -375,6 +451,46 @@ class TestFerramentas(unittest.TestCase):
         self.assertNotIn("tom", linha)
         self.assertNotIn("tom", linha_de(casa(), date(2026, 12, 6)), "domingo: sem o hoje sem horas")
         self.assertNotIn("horas", [x["tipo"] for x in json.loads(F.texto_agora(casa(hora_on=False), HOJE))["linhas"]])
+        self.assertNotIn("tom", linha_de(casa(), date(2026, 11, 2)), "Finados: também não")
+        self.assertNotIn("tom", linha_de(casa(hora_folgas=["2026-12-07"])), "Não trabalhei hoje")
+
+    def test_1_192_os_dias_sem_horas(self):
+        def linhas(d, hoje=HOJE):
+            return [x for x in json.loads(F.texto_agora(d, hoje))["linhas"] if x["tipo"] == "horas"]
+        d = casa()
+        d["horas"] = [lance("2026-12-01", 8), lance("2026-12-03", 8), lance("2026-12-04", 8)]
+        self.assertEqual(linhas(d)[0], {"texto": "1 dia sem horas", "detalhe": "qua, 02/12", "tom": "atrasado", "tipo": "horas"})
+        self.assertEqual(linhas(d)[1]["texto"], "Horas de dezembro", "a de hoje continua")
+        self.assertEqual(linhas(d, date(2026, 12, 15))[0]["detalhe"], "qua, 02/12 · seg, 07/12 · ter, 08/12 · qua, 09/12 · qui, 10/12 · mais 2")
+        self.assertEqual(linhas(d, date(2026, 12, 15))[0]["texto"], "7 dias sem horas")
+        t = chamar("horas", {}, d)[0]
+        self.assertIn("\n1 dia sem horas: qua, 02/12.", t)
+        self.assertNotIn("Não trabalhei", t)
+        t, mudou = chamar("nao_trabalhei", {"datas": ["2026-12-02"]}, d)
+        self.assertEqual((t, mudou), ("Não trabalhei: qua, 02/12.", True))
+        self.assertEqual(d["ajustes"]["hora_folgas"], ["2026-12-02"])
+        self.assertEqual(len(linhas(d)), 1, "saiu do Agora")
+        t = chamar("horas", {}, d)[0]
+        self.assertIn("\nNão trabalhei: qua, 02/12.", t)
+        self.assertNotIn("sem horas", t)
+        self.assertNotIn("Não trabalhei", chamar("horas", {"mes": "2026-11"}, d)[0], "a de outro mês não")
+
+    def test_1_192_nao_trabalhei(self):
+        d = casa()
+        d["horas"] = [lance("2026-12-01", 8)]
+        t = chamar("nao_trabalhei", {"datas": ["2026-12-03", "2026-12-01", "02/12/2026", "2026-12-05", "hoje", "2026-12-03"]}, d)[0]
+        self.assertEqual(t, "Não trabalhei: qua, 02/12 · qui, 03/12 · seg, 07/12. Ficaram de fora: ter, 01/12 (com horas lançadas), sáb, 05/12 (fim de semana ou feriado).")
+        self.assertEqual(d["ajustes"]["hora_folgas"], ["2026-12-02", "2026-12-03", "2026-12-07"])
+        t = chamar("nao_trabalhei", {"datas": ["2026-12-03", "2026-12-04"], "desfazer": True}, d)[0]
+        self.assertEqual(t, "Desfeito o Não trabalhei: qui, 03/12.")
+        self.assertEqual(d["ajustes"]["hora_folgas"], ["2026-12-02", "2026-12-07"])
+        for a, erro in (({"datas": ["2026-12-03"], "desfazer": True}, "Nenhum desses dias"), ({"datas": ["2026-12-08"]}, "até hoje"),
+                        ({"datas": ["2026-12-05", "2026-12-06"]}, "Nada para marcar: sáb, 05/12"), ({"datas": ["ontem x"]}, "inválida")):
+            with self.assertRaisesRegex(F.ErroFerramenta, erro):
+                chamar("nao_trabalhei", a, d)
+        self.assertEqual(d["ajustes"]["hora_folgas"], ["2026-12-02", "2026-12-07"], "o erro não grava")
+        with self.assertRaisesRegex(F.ErroFerramenta, "desligado"):
+            chamar("nao_trabalhei", {"datas": ["2026-12-02"]}, casa(hora_on=False))
 
     def test_resumo_da_conversa(self):
         d = casa()
@@ -397,6 +513,20 @@ class TestServidor(unittest.TestCase):
         self.assertEqual(d["horas"], [lance("2026-12-01", 8)])
         aj = S.normalizar({"ajustes": {"mes_fecha": "x", "mes_dia": 12.5}})["ajustes"]
         self.assertEqual((aj["mes_fecha"], aj["mes_dia"], aj["hora_mes"]), ("ultimo", 10, 160))
+        self.assertEqual((aj["hora_folgas"], aj["avisos_vistos"]), ([], []))
+
+    def test_1_192_as_folgas_e_os_vistos(self):
+        """As folgas e o «já vi» dos avisos ficam nos ajustes: limpos ao gravar, no arquivo que se baixa e no backup."""
+        muitos = [f"promo:{n}" for n in range(130)]
+        aj = S.normalizar({"ajustes": {"hora_folgas": ["2026-12-02", "x", "2026-12-01", "2026-12-02"], "avisos_vistos": muitos + ["promo:129", "", 3, None, "y" * 161]}})["ajustes"]
+        self.assertEqual(aj["hora_folgas"], ["2026-12-01", "2026-12-02"])
+        self.assertEqual(aj["avisos_vistos"], muitos[-100:], "sem repetir; os últimos 100")
+        for ruim in (None, "a", {}, 3):
+            self.assertEqual(S.normalizar({"ajustes": {"avisos_vistos": ruim, "hora_folgas": ruim}})["ajustes"]["avisos_vistos"], [])
+        d = S.normalizar(casa(hora_folgas=["2026-12-02"], avisos_vistos=["promo:a"]))
+        S.salvar(d, versao=False)
+        lido = S.ler()["ajustes"]
+        self.assertEqual((lido["hora_folgas"], lido["avisos_vistos"]), (["2026-12-02"], ["promo:a"]))
 
     def test_na_hora_e_no_correria(self):
         hoje = date.today()
@@ -416,6 +546,8 @@ class TestServidor(unittest.TestCase):
         with open(os.path.join(S.SHARE_DIR, "correria.json"), encoding="utf-8") as f:
             self.assertNotIn("horas", [n["tipo"] for n in json.load(f)["novos"]], "desligado pela conversa: some do Adicionar do CorrerIA")
         self.assertFalse(S.horas_na_hora(hoje))
+        with self.assertRaises((ValueError, LookupError)):  # 1.192.0: desligado, a ferramenta também sai
+            S.usar_ferramenta({"nome": "nao_trabalhei", "argumentos": {"datas": ["hoje"]}, "cliente": "WhatsApp"})
         r = S.usar_ferramenta({"nome": "agora", "argumentos": {}, "cliente": "CorrerIA"})
         self.assertNotIn('"novo": "horas"', r["texto"])
 

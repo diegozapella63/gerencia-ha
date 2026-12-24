@@ -29,7 +29,7 @@ A primeira instalação leva alguns minutos, porque o app é montado no próprio
 
 ## O que tem
 
-- **Agora** com um placar de plaquinhas que viram, como num painel de cotações, na cor do app: o seu patrimônio (investimentos e bens) e quanto rende por mês, com o caixa do mês, o gasto previsto no mês, as dicas e os avisos logo abaixo.
+- **Agora** com um placar de plaquinhas que viram, como num painel de cotações, na cor do app: o seu patrimônio (investimentos e bens) e quanto rende por mês, com o caixa do mês, o gasto previsto no mês, as dicas e os avisos logo abaixo. No menu, um número em vermelho diz quanto espera uma ação sua.
 - **Caixa do mês**: quanto entrou, quanto saiu, o que falta pagar e o saldo previsto para o fim do mês.
 - **Recebimentos e despesas** com categoria, conta e cartão de cada pessoa, e o **Selecionar** para mudar ou apagar vários de uma vez. A categoria vem sozinha, pelo que a casa costuma lançar. O **Agrupar por** junta por data, categoria, conta ou situação.
 - **Fixos** todo mês ou todo ano, com valor padrão: o salário pode vir maior ou menor num mês sem mudar o padrão.

@@ -14,7 +14,7 @@ estimativa (os meses mais à frente). A mesma conta do app.js (estadoHoras, apli
 import calendar
 import copy
 import re
-from datetime import date
+from datetime import date, timedelta
 
 import calc
 
@@ -22,6 +22,8 @@ MAX_HORAS = 744  # numa linha: até um mês inteiro (quem lança o total do mês
 MAX_VALOR = 100000.0  # o valor da hora
 MAX_MES = 744.0  # a estimativa do mês
 MAX_LANCES = 5000
+MAX_DIA = 24  # 1.192.0: acima disto numa linha, é o total de vários dias
+MAX_FOLGAS = 400  # 1.192.0: os dias marcados com Não trabalhei
 MAX_OBS = 200
 ESTIMATIVA_PADRAO = 160
 AVISO_HORA = "18:00"  # 1.191.0: o aviso das horas do dia
@@ -83,6 +85,19 @@ def limpar_ajustes(aj):
     ds = aj.get("hora_aviso_dias")
     ds = sorted({x for x in ds if isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= 6}) if isinstance(ds, list) else []
     aj["hora_aviso_dias"] = ds or list(AVISO_DIAS)
+    aj["hora_folgas"] = limpar_folgas(aj.get("hora_folgas"))
+
+
+def limpar_folgas(v):
+    """1.192.0: os dias marcados com Não trabalhei (AAAA-MM-DD): só os que existem, sem repetir, em ordem; os últimos MAX_FOLGAS."""
+    v = v if isinstance(v, list) else []
+    return sorted({x for x in v if isinstance(x, str) and _DATA_RE.match(x) and calc.parse_data(x)})[-MAX_FOLGAS:]
+
+
+def folgas(d):
+    """Os dias marcados com Não trabalhei."""
+    v = (d.get("ajustes") or {}).get("hora_folgas")
+    return {x for x in v if isinstance(x, str)} if isinstance(v, list) else set()
 
 
 def hora_de_avisar(aj, agora):
@@ -94,8 +109,8 @@ def hora_de_avisar(aj, agora):
 
 
 def falta_hoje(d, hoje):
-    """1.191.0: nenhuma linha de horas com a data de hoje (AAAA-MM-DD)?"""
-    return not any(isinstance(x, dict) and x.get("data") == hoje for x in d.get("horas") or [])
+    """1.191.0: nenhuma linha de horas com a data de hoje (AAAA-MM-DD)? 1.192.0: o dia marcado com Não trabalhei não falta."""
+    return hoje not in folgas(d) and not any(x.get("data") == hoje for x in lances(d))
 
 
 def limpar_lances(lista):
@@ -176,6 +191,32 @@ def estado(d, hoje=None):
     return dict(c, **me, fixo_nome=str((r or {}).get("descricao") or ""), pronto=bool(c["ligado"] and r and v > 0),
                 para=calc._ym_mais(me["mes"], 1), entra=_entra(d, r, calc._ym_mais(me["mes"], 1)) if r else "", atual=calc._r2(me["horas"] * v), projetado=calc._r2(me["previsao"] * v),
                 anterior={"mes": ant, "horas": h_ant, "valor": calc._r2(h_ant * v)})
+
+
+def dias_sem_horas(d, hoje=None):
+    """1.192.0 (o dono: "mostrar […] se falta apontamento de horas em dia que deveria ter horas apontadas (dias de semana)"): os
+    dias úteis sem nenhuma hora lançada, do mais antigo ao mais novo, até ontem. São os deste mês e, enquanto o salário das
+    horas do mês passado não foi recebido (nem pulado), os do mês passado também. Ficam de fora os dias até o primeiro com
+    horas (quem começou ontem não abre devendo o mês), os marcados com Não trabalhei e o mês com uma linha acima de 24 h (o
+    total da semana ou do mês). A mesma conta do diasSemHoras do app.js, que põe também o de hoje depois do horário do aviso."""
+    hoje = hoje or date.today()
+    c = config(d)
+    r = _fixo(d, c)
+    com = {str(x.get("data") or "")[:10] for x in lances(d)} - {""}
+    if not (c["ligado"] and r and c["valor"] > 0 and com):
+        return []
+    ym = hoje.isoformat()[:7]
+    x = next((l for l in d.get("lancamentos") or [] if isinstance(l, dict) and l.get("recorrencia") == r["id"] and l.get("competencia") == ym), None)
+    aberto = calc.ativa_em(r, ym) and not (x and (x.get("pago") or x.get("pulado")))
+    totais = {str(x.get("data") or "")[:7] for x in lances(d) if calc.num(x.get("horas")) > MAX_DIA}
+    fora, primeiro = com | folgas(d), min(com)
+    dia, out = date.fromisoformat((calc._ym_mais(ym, -1) if aberto else ym) + "-01"), []
+    while dia < hoje:
+        s = dia.isoformat()
+        if s > primeiro and s not in fora and s[:7] not in totais and calc.dia_util(dia):
+            out.append(s)
+        dia += timedelta(days=1)
+    return out
 
 
 def nome_mes(ym):

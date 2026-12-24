@@ -109,8 +109,8 @@ function taxaBem(k) {
 const INDICES_PADRAO = { cdi: 13.65, selic: 13.75, ipca: 4.58, tr: 0.17, auto: true, fonte: 'padrao', atualizado_em: null, datas: {}, erro: null };
 const AJUSTES_PADRAO = { tema: 'auto', cor: '#62B5FF', cor_dia: true, corrigir: true, sensores: false, sensores_v: 2, ia_entidade: '', ia_fotos: '', ia_pesquisa: '', voz_motor: '', bens: true, bens_taxas: {}, dicas_fora: [], integracao: true, ia: true, dicas: true, prever_dia: true,
   op_cdi: null, op_pre: null, op_ipca: null, op_aviso: false, op_para: [], op_hora: '10:00', op_dias: 1, op_simular: 10000,
-  mes_fecha: 'ultimo', mes_dia: 10, mes_fixo: '', hora_on: false, hora_fixo: '', hora_valor: 0, hora_mes: 160, hora_aviso: false, hora_aviso_hora: '18:00', hora_aviso_dias: [1, 2, 3, 4, 5], hora_aviso_para: [], en_cada: 0, en_aviso: false, en_para: [],
-  ben_auto: false, ben_dias: 30, ben_hora: '10:00', ben_para: [], oportunidades: true, graficos_ordem: [], graficos_ocultos: [], agora_ordem: [], agora_ocultos: [] };
+  mes_fecha: 'ultimo', mes_dia: 10, mes_fixo: '', hora_on: false, hora_fixo: '', hora_valor: 0, hora_mes: 160, hora_aviso: false, hora_aviso_hora: '18:00', hora_aviso_dias: [1, 2, 3, 4, 5], hora_aviso_para: [], hora_folgas: [], en_cada: 0, en_aviso: false, en_para: [],
+  ben_auto: false, ben_dias: 30, ben_hora: '10:00', ben_para: [], oportunidades: true, graficos_ordem: [], graficos_ocultos: [], agora_ordem: [], agora_ocultos: [], avisos_vistos: [] };
 
 /* ------------------------------------------------------------------ util */
 const $ = (s, el = document) => el.querySelector(s);
@@ -417,9 +417,14 @@ function salarioFixo(cats) {
   else { const k = cats.findIndex(c => c && c.tipo === 'receita'); cats.splice(k < 0 ? cats.length : k, 0, clone(CATEGORIAS_PADRAO.find(c => c.id === SALARIO))); }
   return cats;
 }
+// 1.192.0: os dias marcados com Não trabalhei (o limpar_folgas do horas.py) e os avisos já vistos (o normalizar do server.py)
+const limparFolgas = v => [...new Set((Array.isArray(v) ? v : []).filter(x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) && iso(pData(x)) === x))].sort().slice(-400);
+const limparVistos = v => [...new Set((Array.isArray(v) ? v : []).filter(x => typeof x === 'string' && x && x.length <= 160))].slice(-100);
 function normalizar(d) {
   d = d || {};
   const lista = v => Array.isArray(v) ? v : [];
+  const ajustes = Object.assign({}, AJUSTES_PADRAO, d.ajustes || {});
+  Object.assign(ajustes, { hora_folgas: limparFolgas(ajustes.hora_folgas), avisos_vistos: limparVistos(ajustes.avisos_vistos) });
   return {
     schema: 1, rev: d.rev || 0, exemplo: !!d.exemplo,
     bancos: lista(d.bancos).map(b => Object.assign({}, b, {
@@ -433,7 +438,7 @@ function normalizar(d) {
     metas: lista(d.metas),
     horas: lista(d.horas),
     indices: Object.assign({}, INDICES_PADRAO, d.indices || {}),
-    ajustes: Object.assign({}, AJUSTES_PADRAO, d.ajustes || {}),
+    ajustes,
     historico: Array.isArray(d.historico) ? d.historico : [],
     dados: d.dados || {},  // 1.192.0: o arquivo dos dados que não abriu ({voltou} ou {nao_abriu}, do servidor)
   };
@@ -1051,12 +1056,15 @@ function juntarMudanca(antes, meu, dele, refeito) {
   return refeito;
 }
 
-/* Grava a mudança (mut) e mostra ok. Com desfazer, o aviso ganha o Desfazer (para os Apagar). O mut pode rodar mais de uma vez
-   (outro aparelho gravou antes): o que ele soma sai dos dados que recebe, e não de uma conta feita fora dele. */
-function persistir(mut, ok, desfazer) {
+/* Grava a mudança (mut) e mostra ok. Com desfazer, o aviso ganha o Desfazer (para os Apagar): true volta as listas como
+   estavam; uma função é a mudança contrária (1.192.0). calado: o que o app grava sozinho não avisa nada, nem o erro, e só mexe no
+   número do Agora. O mut pode rodar mais de uma vez (outro aparelho gravou antes): o que ele soma sai dos dados que recebe, e não
+   de uma conta feita fora dele. */
+function persistir(mut, ok, desfazer, calado = false) {
   fila = fila.then(async () => {
     const mudar = d => { const n = clone(d); mut(n); if (!n._zerar) aplicarHoras(n); return n; };  // 1.150.0: as horas no salário (o servidor faz o mesmo ao gravar)
-    let base = S.d, novo = mudar(base), salvo;
+    const vista = S.d;
+    let base = vista, novo = mudar(base), salvo;
     for (let vez = 1; !salvo; vez++) {
       const corpo = { rev: base.rev };
       for (const k of CAMPOS_DADOS) corpo[k] = novo[k];
@@ -1064,22 +1072,23 @@ function persistir(mut, ok, desfazer) {
       if (novo._zerar) corpo.zerar = true;  // Começar do zero: uma cópia em Versões anteriores antes, sem esperar os 10 minutos
       try { salvo = await api.save(corpo); }
       catch (e) {
-        if (!e.conflito) { toast(naoDeu('Não consegui salvar.', e)); return false; }
+        if (!e.conflito) { if (!calado) toast(naoDeu('Não consegui salvar.', e)); return false; }
         const antes = base, meu = novo;
         base = S.d = normalizar(e.d);
         try { novo = vez < 4 && juntarMudanca(antes, meu, base, mudar(base)); } catch (e2) { novo = null; }
-        if (!novo) { render(); toast('Os dados mudaram em outro aparelho. Confira e tente de novo.'); return false; }
+        if (!novo) { render(); if (!calado) toast('Os dados mudaram em outro aparelho. Confira e tente de novo.'); return false; }
         if (!novo._zerar) aplicarHoras(novo);
       }
     }
-    const foto = desfazer ? fotografia(base) : null;
+    const foto = desfazer === true ? fotografia(base) : null;
     S.d = normalizar(salvo);
+    if (calado && base === vista) { pintarNav(); pintarLado(); return true; }
     if (JAN.aberta) JAN.salvou = true;  // 1.121.0: a janela do CorrerIA avisa salvo ao fechar
     render();
     if (ok && foto) {
       const depois = fotografia(S.d);
       toast(ok, { rotulo: 'Desfazer', fazer: () => persistir(d => desfazerPara(d, foto, depois), 'Desfeito') });
-    } else if (ok) toast(ok);
+    } else if (ok) toast(ok, typeof desfazer === 'function' ? { rotulo: 'Desfazer', fazer: () => persistir(desfazer, 'Desfeito') } : null);
     agendarDicas();
     return true;
   });
@@ -1276,9 +1285,11 @@ function conferirCorDoDia() {
   if (!S.d || !corDiaOn() || numeroDoDia() === diaDaCor) return;
   if (maisTela() === 'config' && maisAba() === 'aparencia') render(); else aplicarTema();
 }
-setInterval(conferirCorDoDia, 60000);
-window.addEventListener('focus', conferirCorDoDia);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) conferirCorDoDia(); });
+// 1.192.0: e o número do Agora também muda sozinho (virou o dia, passou o horário do aviso das horas, chegou uma promoção)
+function cadaMinuto() { conferirCorDoDia(); conferirNumero(); }
+setInterval(cadaMinuto, 60000);
+window.addEventListener('focus', cadaMinuto);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) cadaMinuto(); });
 try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', aplicarTema); } catch (e) { /* antigo */ }
 
 /* ------------------------------------------------------------------ peças */
@@ -1395,7 +1406,7 @@ function telaInicio() {
       cols: [['Entrou', brl(r.entrou, 0), 'ent'], ['Saiu', brl(r.saiu, 0), 'sai'], [...sobrou(r.sobra), true]] })}<div class="ini-lado">${buscaAgora()}</div></div>`;
     if (q) return html + achadosAgora(q);
     // sem investimentos, o placar é o caixa: sem o Caixa do mês
-    return html + cartoesAgora({ horas: cardHoras() || null, fim: cardFimDoMes(), caixa: null, dicas: dicasAgora(), avisos: avisosInicio(h) });
+    return html + cartoesAgora({ horas: cardHoras() || null, fim: cardFimDoMes(), caixa: null, dicas: dicasAgora(), avisos: cardAvisos(avisosAgora(h)) });
   }
 
   // o patrimônio é só o seu: investimentos seus e, com o InventarIA, os bens da casa (o dinheiro de terceiros fica de fora)
@@ -1457,38 +1468,55 @@ function telaInicio() {
 
   // o dinheiro de terceiros fica no Invest (filtro Terceiros), fora do Início (desde a 1.47.0)
 
-  // avisos
-  const av = avisosCaixa(h);
-  const vencidos = d.investimentos.filter(i => { const v = pData(i.vencimento); return v && v < h; });
-  if (vencidos.length) {
-    av.push(`<button class="op" data-a="inv" data-id="${vencidos[0].id}"><div class="op-ic alerta">${ic('alert')}</div>
-      <div class="op-t"><b>${vencidos.length === 1 ? 'Um investimento venceu' : `${vencidos.length} investimentos venceram`}</b><span>${esc(vencidos.map(i => i.nome).join(', '))}</span></div>${ic('chev', 'chev')}</button>`);
-  }
-  const breve = comVenc.filter(x => diasEntre(h, x.dt) <= 1); // 1.69.0: o aviso só na véspera e no dia (antes: 30 dias)
-  if (breve.length) {
-    const x = breve[0];
-    av.push(`<button class="op" data-a="inv" data-id="${x.i.id}"><div class="op-ic terc">${ic('calendar')}</div>
-      <div class="op-t"><b>Vence ${quandoVence(diasEntre(h, x.dt))}</b><span>${esc(x.i.nome)} · decida para onde vai o dinheiro</span></div>
-      <div class="op-n">${brl(valorHoje(x.i), 0)}</div>${ic('chev', 'chev')}</button>`);
-  }
-  const velhos = d.investimentos.filter(i => i.indexador !== 'parado' && diasEntre(pData(i.data_valor) || h, h) > 60);
-  if (velhos.length) {
-    av.push(`<button class="op" data-a="inv" data-id="${velhos[0].id}"><div class="op-ic neutro">${ic('clock')}</div>
-      <div class="op-t"><b>Atualize os valores</b><span>${velhos.length === 1 ? esc(velhos[0].nome) + ' está' : velhos.length + ' investimentos estão'} sem atualizar há mais de 2 meses</span></div>
-      <div class="op-n">${velhos.length}</div>${ic('chev', 'chev')}</button>`);
-  }
-  // Avisos são só o que pede uma ação (1.56.1): os índices ficam em Mais › Invest e só entram aqui parados há mais de
-  // 3 dias (o Banco Central sem responder), para conferir ou digitar à mão; sem nada a fazer, nenhum cartão
-  const avI = avisoIndices(d.indices, h);
-  if (avI) av.push(avI);
-  av.push(...avisosBeneficios(h));  // 1.63.0: também com investimentos (as milhas que vencem, o benefício para usar)
   // 1.148.0 / 1.149.0 / 1.152.0: as Horas, o Fim do mês, o Caixa do mês e as Dicas, os Avisos por último (a ordem de sempre)
   return html + cartoesAgora({ horas: cardHoras() || null, fim: temCaixa() ? cardFimDoMes() : null, caixa: temCaixa() ? cardCaixaInicio() : null,
-    dicas: dicasAgora(), avisos: cardAvisos(av) });
+    dicas: dicasAgora(), avisos: cardAvisos(avisosAgora(h)) });
 }
 // os investimentos que ainda vão vencer, o mais perto primeiro
 const vencendo = h => S.d.investimentos.map(i => ({ i, dt: pData(i.vencimento) })).filter(x => x.dt && x.dt >= h).sort((a, b) => a.dt - b.dt);
-const cardAvisos = av => av.length ? `<div class="card flush avisos"><div class="rot">${rotIc('alert', 'aviso')}<span class="rot-t">Avisos</span></div>${av.join('')}</div>` : '';
+const cardAvisos = av => av.length ? `<div class="card flush avisos"><div class="rot">${rotIc('alert', 'aviso')}<span class="rot-t">Avisos</span></div>${av.map(x => x.html).join('')}</div>` : '';
+/* 1.192.0 (o dono, com o print do Agora no menu do lado: "aqui no agora do gerencia, mostrar ops vencidos, se falta apontametno
+   de horas em dia que deveria ter horas apontadas (dias de semana)..."; "avisos pendentes de verifcação"; e a regra da família:
+   "vamos entender aquele numero que aparece no agora em vermelho por: tudo que eu preciso tomar alguma ação"): os Avisos e o
+   número em vermelho do Agora (no menu do lado e na barra de baixo) saem desta lista, e um nunca discorda do outro. Cada aviso
+   é {n, html}: n é quanto ele soma no número, 0 no que só avisa (a conta dos próximos dias, a fatura que a IA está lendo). */
+function avisosAgora(h = hoje()) {
+  if (!S.d || (!S.d.investimentos.length && !temCaixa())) return [];
+  return [...avisosEmail(), ...avisosCaixa(h), ...avisosHoras(), ...avisosInv(h), ...avisosBeneficios(h)];
+}
+// uma linha dos Avisos: o ícone (com a cor), o título, a frase e, no fim, o valor
+const aviso = (n, acao, tom, icone, titulo, texto, valor = '') => ({ n, html: `<button class="op" ${acao}><div class="op-ic ${tom}">${ic(icone)}</div>
+  <div class="op-t"><b>${titulo}</b><span>${esc(texto)}</span></div>${valor}${ic('chev', 'chev')}</button>` });
+// o número: com os Avisos escondidos na Ordem dos cartões, nenhum
+const numeroAgora = () => !S.d || cartoesGraf(S.d.ajustes.agora_ocultos, AGORA_IDS).includes('avisos') ? 0 : avisosAgora().reduce((a, x) => a + x.n, 0);
+let NUMERO = 0;  // o que está à vista (o pintarNav)
+const seloAgora = () => NUMERO ? `<span class="side-badge" aria-hidden="true">${NUMERO > 99 ? '99+' : NUMERO}</span>` : '';
+const falaAgora = () => NUMERO ? ` aria-label="Agora: ${NUMERO === 1 ? '1 item precisa' : `${NUMERO} itens precisam`} de atenção"` : '';
+// de minuto em minuto e ao voltar para o app (cadaMinuto): o número mudou?
+function conferirNumero() {
+  if (!S.d || numeroAgora() === NUMERO) return;
+  if (S.ui.tab === 'inicio' && !FOLHA) render(); else { pintarNav(); pintarLado(); }
+}
+// os dos investimentos: os que venceram, os que vencem hoje (os de amanhã avisam, sem contar), os que estão sem atualizar e os
+// índices parados. 1.69.0: o que vai vencer só avisa na véspera e no dia; 1.192.0: todos os do dia, e não só o primeiro
+function avisosInv(h) {
+  const l = S.d.investimentos, nomes = xs => xs.map(i => i.nome).join(', '), do1 = xs => `data-a="inv" data-id="${xs[0].id}"`;
+  if (!l.length) return [];
+  const av = [], vencidos = l.filter(i => { const v = pData(i.vencimento); return v && v < h; });
+  if (vencidos.length) av.push(aviso(vencidos.length, do1(vencidos), 'alerta', 'alert', vencidos.length === 1 ? 'Um investimento venceu' : `${vencidos.length} investimentos venceram`, nomes(vencidos)));
+  for (const dias of [0, 1]) {
+    const xs = vencendo(h).filter(x => diasEntre(h, x.dt) === dias).map(x => x.i);
+    if (xs.length) av.push(aviso(dias ? 0 : xs.length, do1(xs), 'terc', 'calendar', `${xs.length === 1 ? 'Vence' : 'Vencem'} ${quandoVence(dias)}`,
+      `${nomes(xs)} · decida para onde vai o dinheiro`, `<div class="op-n">${brl(xs.reduce((a, i) => a + valorHoje(i), 0), 0)}</div>`));
+  }
+  const velhos = l.filter(i => i.indexador !== 'parado' && diasEntre(pData(i.data_valor) || h, h) > 60);
+  if (velhos.length) av.push(aviso(velhos.length, do1(velhos), 'neutro', 'clock', 'Atualize os valores', `${velhos.length === 1 ? velhos[0].nome + ' está' : velhos.length + ' investimentos estão'} sem atualizar há mais de 2 meses`,
+    `<div class="op-n">${velhos.length}</div>`));
+  // Avisos são só o que pede uma ação (1.56.1): os índices ficam em Mais › Invest e só entram aqui parados há mais de
+  // 3 dias (o Banco Central sem responder), para conferir ou digitar à mão; sem nada a fazer, nenhum cartão
+  const ind = avisoIndices(S.d.indices, h);
+  return ind ? av.concat({ n: 1, html: ind }) : av;
+}
 // as Dicas existem com o caixa e a opção ligada; sem dica hoje, o cartão fica de fora, mas a Ordem dos cartões o mostra
 const dicasAgora = () => temCaixa() && S.d.ajustes.dicas !== false ? cardDicas() : null;
 // 1.177.0: o Procurar do Agora, igual aos outros do app (o do Caixa: a lupa, «Procurar» e o X no fim, com algo escrito), com o
@@ -1627,32 +1655,21 @@ function cardCaixaInicio() {
       ${linha('sob', 'wallet', ...sobrou(r.sobra), `previsto ${brlG(r.previsto)}`, ringHtml)}${balHtml}</div>
     <div class="cx-card-pes">${linhaPrevisao()}<button class="cx-card-pe cx-saldo-pe" data-a="tab" data-v="caixa"><span>Saldo hoje <b>${brl(saldoCaixa(), 0)}</b> · ${compOn() ? 'em ' + diaMes(fimComp(ym)) : 'fim do mês'} <b>${brl(saldoPrevisto(ym), 0)}</b></span>${ic('chev', 'chev')}</button></div></div>`;
 }
+// as contas e as faturas sem pagar, uma por nome. 1.192.0: as de hoje numa linha própria, para o número do Agora (as atrasadas e
+// as de hoje) ser o que se lê; as dos próximos 5 dias só avisam
 function avisosCaixa(h) {
-  const av = avisosEmail();
-  if (!temCaixa()) return av;
+  if (!temCaixa()) return [];
   const hj = iso(h);
   const pend = lancamentosEntre(addYm(compHoje(), -2), addYm(compHoje(), 1)).filter(l => !l.pago && !l.ajuste && !ehEntrada(l) && !l.vinculo && !l.desconto);
   const nomes = l => l.cartao && contaDe(l.conta)?.cartao ? 'Fatura ' + nomeConta(contaDe(l.conta)) : l.descricao;
   const agrupar = lista => { const m = new Map(); for (const l of lista) { const k = nomes(l); m.set(k, (m.get(k) || 0) + valorSaida(l)); }
     return new Map([...m].filter(x => x[1] > 0.004)); };  // a fatura só com estorno não é conta a pagar
-  const atras = agrupar(pend.filter(l => l.dc < hj));
-  if (atras.size) {
-    const soma = [...atras.values()].reduce((a, b) => a + b, 0);
-    av.push(`<button class="op" data-a="cx-ir" data-v="pendentes"><div class="op-ic alerta">${ic('alert')}</div>
-      <div class="op-t"><b>${atras.size === 1 ? 'Uma conta atrasada' : `${atras.size} contas atrasadas`}</b><span>${esc([...atras.keys()].join(', '))}</span></div>
-      <div class="op-n alerta">${brl(soma, 0)}</div>${ic('chev', 'chev')}</button>`);
-  }
-  const breve = agrupar(pend.filter(l => l.dc >= hj && diasEntre(h, pData(l.dc)) <= 5));
-  if (breve.size) {
-    const soma = [...breve.values()].reduce((a, b) => a + b, 0);
-    av.push(`<button class="op" data-a="cx-ir" data-v="pendentes"><div class="op-ic terc">${ic('calendar')}</div>
-      <div class="op-t"><b>Vence nos próximos 5 dias</b><span>${esc([...breve.keys()].join(', '))}</span></div>
-      <div class="op-n">${brl(soma, 0)}</div>${ic('chev', 'chev')}</button>`);
-  }
-  return av;
-}
-function avisosInicio(h) {
-  return cardAvisos(avisosCaixa(h).concat(avisosBeneficios(h)));
+  const linha = (m, n, tom, icone, titulo) => m.size ? [aviso(n, 'data-a="cx-ir" data-v="pendentes"', tom, icone, titulo, [...m.keys()].join(', '),
+    `<div class="op-n${tom === 'alerta' ? ' alerta' : ''}">${brl([...m.values()].reduce((a, b) => a + b, 0), 0)}</div>`)] : [];
+  const atras = agrupar(pend.filter(l => l.dc < hj)), deHoje = agrupar(pend.filter(l => l.dc === hj)), breve = agrupar(pend.filter(l => l.dc > hj && diasEntre(h, pData(l.dc)) <= 5));
+  return [...linha(atras, atras.size, 'alerta', 'alert', atras.size === 1 ? 'Uma conta atrasada' : `${atras.size} contas atrasadas`),
+    ...linha(deHoje, deHoje.size, 'terc', 'calendar', deHoje.size === 1 ? 'Uma conta vence hoje' : `${deHoje.size} contas vencem hoje`),
+    ...linha(breve, 0, 'terc', 'calendar', 'Vence nos próximos 5 dias')];
 }
 
 function avisoExemplo() {
@@ -4110,6 +4127,46 @@ function ajudaHora(f) {
 // o salário deste mês do fixo, com as horas do mês passado (o cardFixos mostra ele no lugar do valor padrão)
 const horasDoFixo = rid => horasCfg().ligado && rid === horasCfg().fixo ? S.d.lancamentos.find(l => l.recorrencia === rid && l.competencia === ymHoje() && !l.pulado && /(?:^| · )Horas: /.test(l.obs || '')) : null;
 
+// 1.192.0 (o dono: "se falta apontametno de horas em dia que deveria ter horas apontadas (dias de semana)"): os dias úteis sem
+// nenhuma hora lançada, a mesma conta do dias_sem_horas do horas.py, com o de hoje depois do Horário do aviso das horas
+function horaDeAvisar(a, agora) {
+  if (a.hora_aviso !== true || !(a.hora_aviso_dias || [1, 2, 3, 4, 5]).includes(agora.getDay())) return false;
+  const [h, m] = String(a.hora_aviso_hora || '18:00').split(':').map(Number);
+  return agora.getHours() * 60 + agora.getMinutes() >= h * 60 + m;
+}
+function diasSemHoras(agora = new Date()) {
+  const d = S.d, c = horasCfg(d), r = fixoHoras(d, c), ls = listaHoras(d).filter(x => x.data), com = new Set(ls.map(x => String(x.data).slice(0, 10)));
+  if (!(c.ligado && r && c.valor > 0 && com.size)) return [];
+  const hj = iso(agora), ym = hj.slice(0, 7), x = d.lancamentos.find(l => l.recorrencia === r.id && l.competencia === ym);
+  // os do mês passado também, enquanto o salário deles (o deste mês) não foi recebido nem pulado
+  const aberto = ativaEm(r, ym) && !(x && (x.pago || x.pulado)), ate = horaDeAvisar(d.ajustes, agora) ? somaDia(hj, 1) : hj;
+  // acima de 24 h numa linha é o total da semana ou do mês: ele cobre os outros dias
+  const totais = new Set(ls.filter(l => +l.horas > 24).map(l => String(l.data).slice(0, 7))), fora = new Set([...com, ...(d.ajustes.hora_folgas || [])]), primeiro = [...com].sort()[0], out = [];
+  for (let s = `${aberto ? addYm(ym, -1) : ym}-01`; s < ate; s = somaDia(s, 1)) if (s > primeiro && !fora.has(s) && !totais.has(s.slice(0, 7)) && diaUtil(s)) out.push(s);
+  return out;
+}
+const diaCurtoH = s => `${DIAS_SEMANA[pData(s).getDay()]}., ${diaMes(s)}`;
+const diaLongoH = s => { const dt = pData(s); return `${maiuscula(DIAS_SEMANA[dt.getDay()])}, ${dt.getDate()} de ${MESES[dt.getMonth()]}`; };
+function avisosHoras() {
+  const l = diasSemHoras(), n = l.length;
+  return n ? [aviso(n, 'data-a="horas-dias"', 'alerta', 'clock', plural(n, 'dia sem horas', 'dias sem horas'), junta([...l.slice(0, 5).map(diaCurtoH), n > 5 ? `mais ${n - 5}` : '']))] : [];
+}
+// a janela do aviso: um dia por linha. Lançar abre o Lançar horas naquele dia, por cima; Não trabalhei tira o dia da conta (a
+// folga, em hora_folgas), sem mudar a previsão nem o salário. Sem mais nenhum dia, a janela fecha
+function montarDiasSemHoras() {
+  const l = diasSemHoras(), bt = (a, s, i, t) => `<button class="btn out" data-a="${a}" data-v="${s}" aria-label="${t}: ${diaCurtoH(s)}">${ic(i)}${t}</button>`;
+  return { titulo: 'Dias sem horas', icone: 'clock',
+    corpo: l.map(s => `<div class="hd-dia"><b>${diaLongoH(s)}</b><div class="btns-2">${bt('horas-nova', s, 'plus', 'Lançar')}${bt('horas-folga', s, 'coffee', 'Não trabalhei')}</div></div>`).join('') || '<p class="nota">Nenhum dia sem horas.</p>',
+    pe: l.length > 1 ? `<button class="btn out larga" data-a="horas-folga">${ic('coffee')}Não trabalhei nos ${l.length} dias</button>` : '' };
+}
+const tirarFolgas = (d, dias) => { d.ajustes.hora_folgas = limparFolgas(d.ajustes.hora_folgas).filter(s => !dias.includes(s)); };
+function naoTrabalhei(dias) {
+  if (!dias.length) return;
+  persistir(d => { d.ajustes.hora_folgas = limparFolgas([...(d.ajustes.hora_folgas || []), ...dias]); },
+    dias.length === 1 ? `Não trabalhei em ${diaMes(dias[0])}` : `Não trabalhei em ${dias.length} dias`, d => tirarFolgas(d, dias))
+    .then(ok => { if (ok && FOLHA && FOLHA.montar === montarDiasSemHoras && !diasSemHoras().length) fecharFolha(); });
+}
+
 // o cartão do Agora: a previsão do mês, quanto dá no salário, o que já foi lançado e os botões
 function cardHoras() {
   const e = estadoHoras();
@@ -4131,7 +4188,7 @@ let HF = null;
 function abrirHoras(id, ym, sobre) {
   const x = id ? listaHoras().find(y => y.id === id) : null;
   if (id && !x) { toast('Essa linha de horas não existe mais.'); return; }
-  const hj = iso(hoje()), data = x ? x.data : ym && ym < hj.slice(0, 7) ? dataNoMes(ym, 31) : hj;
+  const hj = iso(hoje()), data = x ? x.data : pData(ym) ? ym : ym && ym < hj.slice(0, 7) ? dataNoMes(ym, 31) : hj;  // 1.192.0: ou o dia
   HF = { id: x ? x.id : null, horas: x ? fmtH(x.horas) : '', data, obs: x ? x.obs || '' : '', erro: '',
     ini: x && x.ini || '', fim: x && x.fim || '', pausa: x && x.pausa != null ? x.pausa : 60 };
   abrirFolha(montarHoras, () => { HF = null; }, sobre);
@@ -4201,7 +4258,8 @@ function salvarHoras(eOutro) {
     if (i >= 0) d.horas[i] = o; else d.horas.push(o);
   }, id ? 'Horas salvas' : outro ? ADICIONADO : `${fmtH(n)} h lançadas`, true).then(ok => {
     if (!ok) return;
-    if (!outro) { fecharFolha(false, true); return; }
+    // 1.192.0: por cima dos Dias sem horas, volta para eles; lançado o último, os dois fecham
+    if (!outro) { const de = PILHA[PILHA.length - 1]; fecharFolha(false, !(de && de.montar === montarDiasSemHoras && !diasSemHoras().length)); return; }
     HF = { id: null, horas: '', data: f.data, obs: f.obs, erro: '', ini: '', fim: '', pausa: f.pausa };  // 1.163.0: as próximas no mesmo dia e com a mesma observação
     depoisDoOutro('#hf-horas');
   });
@@ -4220,7 +4278,8 @@ function montarVerHoras() {
   const e = atual ? estadoHoras() : null, uteis = uteisAte(a, m, new Date(a, m, 0).getDate());
   const r = fixoHoras(S.d, c), entra = r ? entraHoras(S.d, r, addYm(ym, 1)) : '';
   const linhas = listaHoras().filter(x => String(x.data).slice(0, 7) === ym).sort((x, y) => String(y.data).localeCompare(String(x.data)));
-  const dia = s => { const dt = pData(s); return `${maiuscula(DIAS_SEMANA[dt.getDay()])}, ${dt.getDate()} de ${MESES[dt.getMonth()]}`; };
+  // 1.192.0: os dias marcados com Não trabalhei, no meio das horas, com o Desfazer (o dia com horas mostra as horas)
+  const folgas = (S.d.ajustes.hora_folgas || []).filter(s => s.slice(0, 7) === ym && !linhas.some(x => x.data === s)).map(s => ({ data: s, folga: true }));
   const nums = atual
     ? `<div><span>Lançadas</span><b>${fmtH(tot)} h</b><small>${brl(e.atual, 0)}</small></div><div><span>Por dia útil</span><b>${e.media ? fmtH(e.media) + ' h' : '–'}</b><small>${e.uteis} de ${e.uteis_mes} dias</small></div>
       <div><span>Previsão</span><b>${fmtH(e.previsao)} h</b><small>${brl(e.projetado, 0)}</small></div>`
@@ -4230,9 +4289,11 @@ function montarVerHoras() {
       <div class="mes-nome">${ic('calendar', 'ic-s')}${maiuscula(nomeMes(ym))}</div>
       <button class="icbtn" data-a="hv-mes" data-v="1" aria-label="Próximo mês"${atual ? ' disabled' : ''}>${ic('chev')}</button></div>
     <div class="cx-resumo hr-nums">${nums}</div>
-    ${linhas.length ? `<div class="hv-lista">${linhas.map(x => `<button class="op" data-a="horas-editar" data-id="${esc(x.id)}"><span class="op-ic ok">${ic('clock')}</span>
-      <span class="op-t"><b>${dia(x.data)}</b>${x.obs ? `<span>${esc(x.obs)}</span>` : ''}</span><span class="op-n ent">${fmtH(x.horas)} h</span>${ic('chev', 'chev')}</button>`).join('')}</div>`
-      : `<p class="nota">Nenhuma hora lançada em ${nomeMesH(ym)}.</p>`}`;
+    ${linhas.length ? '' : `<p class="nota">Nenhuma hora lançada em ${nomeMesH(ym)}.</p>`}
+    ${linhas.length || folgas.length ? `<div class="hv-lista">${[...linhas, ...folgas].sort((x, y) => String(y.data).localeCompare(String(x.data))).map(x => x.folga
+      ? `<div class="op"><span class="op-ic neutro">${ic('coffee')}</span><span class="op-t"><b>${diaLongoH(x.data)}</b><span>Não trabalhei</span></span><button class="btn peq" data-a="horas-folga-tirar" data-v="${x.data}" aria-label="Desfazer: ${diaCurtoH(x.data)}">${ic('back', 'ic-s')}Desfazer</button></div>`
+      : `<button class="op" data-a="horas-editar" data-id="${esc(x.id)}"><span class="op-ic ok">${ic('clock')}</span>
+      <span class="op-t"><b>${diaLongoH(x.data)}</b>${x.obs ? `<span>${esc(x.obs)}</span>` : ''}</span><span class="op-n ent">${fmtH(x.horas)} h</span>${ic('chev', 'chev')}</button>`).join('')}</div>` : ''}`;
   return { titulo: `Horas de ${nomeMesH(ym)}`, icone: 'clock', corpo,
     pe: `<button class="btn nova larga" data-a="horas-nova" data-v="${ym}">${ic('plus')}Lançar horas</button>` };
 }
@@ -6531,10 +6592,10 @@ function avisosEmail() {
   return emailsPendentes().map(it => {
     const t = it.estado === 'conferir' ? totalEmail(it) : 0;
     const cls = it.estado === 'erro' ? ' alerta' : it.estado === 'senha' ? ' neutro' : ' terc';
-    return `<button class="op" data-a="email-abrir" data-v="${esc(it.id)}"${it.estado === 'lendo' ? ' disabled' : ''}><div class="op-ic${cls}">${ic(it.estado === 'senha' ? 'lock' : it.estado === 'erro' ? 'alert' : doEmail(it) ? 'mail' : 'chat')}</div>
+    return { n: it.estado === 'lendo' ? 0 : 1, html: `<button class="op" data-a="email-abrir" data-v="${esc(it.id)}"${it.estado === 'lendo' ? ' disabled' : ''}><div class="op-ic${cls}">${ic(it.estado === 'senha' ? 'lock' : it.estado === 'erro' ? 'alert' : doEmail(it) ? 'mail' : 'chat')}</div>
       <div class="op-t">${doEmail(it) ? `<b>Fatura ${esc(it.de || it.endereco)}</b><span>Por e-mail · ${esc(resumoEmail(it))}</span>`
         : `<b>Enviado por ${esc(it.de)}</b><span>Pelo WhatsApp · ${esc(resumoEmail(it))}</span>`}</div>
-      ${t > 0 ? `<div class="op-n">${brl(t, 0)}</div>` : ''}${it.estado === 'lendo' ? '<span class="giro peq"></span>' : ic('chev', 'chev')}</button>`;
+      ${t > 0 ? `<div class="op-n">${brl(t, 0)}</div>` : ''}${it.estado === 'lendo' ? '<span class="giro peq"></span>' : ic('chev', 'chev')}</button>` };
   });
 }
 // tocar no aviso: a conferência do que a IA leu; com senha, o PDF com o campo da senha; com erro, lê de novo
@@ -8073,7 +8134,7 @@ function carregarPromos(forcar) {
     S.promos = r;
     clearTimeout(promosTimer);
     if (r && r.conferindo) promosTimer = setTimeout(() => carregarPromos(), 3000);
-    if (!FOLHA && (S.ui.tab === 'inicio' || maisTela() === 'beneficios')) render();
+    if (!FOLHA && (S.ui.tab === 'inicio' || maisTela() === 'beneficios')) render(); else conferirNumero();
   }).catch(() => { S.promos = S.promos || null; }).finally(() => { promosPedido = null; });
   return promosPedido;
 }
@@ -8209,31 +8270,45 @@ function salvarMeta(eOutro) {
       depoisDoOutro('#fmeta-ganha');
     });
 }
-// os avisos do Início: o que sobrou para usar e vence em até 30 dias, e o que vai parar porque o pagamento acabou
+// os avisos do Início: o que sobrou para usar e vence em até 30 dias, e o que vai parar porque o pagamento acabou.
+// 1.192.0: a promoção, as milhas e o benefício para usar não têm o que resolver aqui: somam no número do Agora até a pessoa abrir
+// os Benefícios (o verAvisos guarda em avisos_vistos, que vale em todos os aparelhos) e de novo quando mudam. A chave de cada um
+// diz qual é e até quando (ou o preço, no id da promoção)
 function avisosBeneficios(h) {
-  const av = [], hj = h, usar = [], param = [];
+  const av = [], hj = h, usar = [], param = [], vistos = new Set(S.d.ajustes.avisos_vistos), porVer = l => l.filter(x => !vistos.has(x.k)).length;
   for (const b of S.d.beneficios) {
     if (ehMilhas(b)) continue;
     const c = cicloBeneficio(b, hj), o = origemBeneficio(b);
     if (!o.ativa && b.origem) param.push(`${b.nome}: ${o.tipo === 'fixo' ? 'o fixo ' + o.nome + ' acabou' : 'a conta saiu de Bancos'}`);
-    else if (c.restante > 0 && !c.vencido && c.ate && diasEntre(hj, pData(c.ate)) <= 30) usar.push(`${b.nome} (${qtdBen(b, c.restante)}) até ${fDataC(pData(c.ate))}`);
+    else if (c.restante > 0 && !c.vencido && c.ate && diasEntre(hj, pData(c.ate)) <= 30) usar.push({ k: `usar:${b.id}:${c.ate}`, t: `${b.nome} (${qtdBen(b, c.restante)}) até ${fDataC(pData(c.ate))}` });
   }
-  const linha = (icone, tom, titulo, itens) => `<button class="op" data-a="mais-tela" data-v="beneficios"><div class="op-ic ${tom}">${ic(icone)}</div>
-    <div class="op-t"><b>${titulo}</b><span>${esc(itens.join(', '))}</span></div>${ic('chev', 'chev')}</button>`;
+  const linha = (n, icone, tom, titulo, itens, chaves = []) => Object.assign(aviso(n, 'data-a="mais-tela" data-v="beneficios"', tom, icone, titulo, itens.join(', ')), { chaves });
   // milhas que vencem em até 60 dias (1.63.0)
   const vencem = S.d.beneficios.filter(ehMilhas).map(b => ({ b, v: milhasDe(b, hj).vence })).filter(x => x.v && diasEntre(hj, pData(x.v.data)) <= 60)
-    .map(({ b, v }) => `${nomeMilhas(b)}: ${NF0.format(v.qtd)} em ${fDataC(pData(v.data))}`);
+    .map(({ b, v }) => ({ k: `milhas:${b.id}:${v.data}`, t: `${nomeMilhas(b)}: ${NF0.format(v.qtd)} em ${fDataC(pData(v.data))}` }));
   // assinaturas em promoção que apareceram nos últimos 7 dias (1.64.0)
   if (promosOn() && S.promos === undefined) carregarPromos();
   const novas = promosOn() && S.promos && S.promos.ligado ? (S.promos.promocoes || []).filter(x => promoNova(x, hj)) : [];
   if (novas.length) {
-    const n = new Set(novas.map(x => x.nome)).size;
-    av.push(linha('percent', '', n === 1 ? 'Assinatura em promoção' : `${n} assinaturas em promoção`, novas.slice(0, 5).map(x => `${x.nome}: ${brlFora(x.preco)} por mês${x.meses ? ' ' + mesesTxt(x.meses) : ''}`)));
+    const n = new Set(novas.map(x => x.nome)).size, k = x => String(x.id || `promo:${x.nome}:${x.preco}`);
+    av.push(linha(new Set(novas.filter(x => !vistos.has(k(x))).map(x => x.nome)).size, 'percent', '', n === 1 ? 'Assinatura em promoção' : `${n} assinaturas em promoção`,
+      novas.slice(0, 5).map(x => `${x.nome}: ${brlFora(x.preco)} por mês${x.meses ? ' ' + mesesTxt(x.meses) : ''}`), novas.map(k)));
   }
-  if (vencem.length) av.push(linha('plane', 'terc', vencem.length === 1 ? 'Milhas que vencem' : `Milhas que vencem em ${vencem.length} programas`, vencem));
-  if (usar.length) av.push(linha('gift', 'terc', usar.length === 1 ? 'Benefício para usar' : `${usar.length} benefícios para usar`, usar));
-  if (param.length) av.push(linha('alert', 'alerta', param.length === 1 ? 'Benefício que vai parar' : `${param.length} benefícios que vão parar`, param));
+  const datas = (l, ...r) => { if (l.length) av.push(linha(porVer(l), ...r, l.map(x => x.t), l.map(x => x.k))); };
+  datas(vencem, 'plane', 'terc', vencem.length === 1 ? 'Milhas que vencem' : `Milhas que vencem em ${vencem.length} programas`);
+  datas(usar, 'gift', 'terc', usar.length === 1 ? 'Benefício para usar' : `${usar.length} benefícios para usar`);
+  if (param.length) av.push(linha(param.length, 'alert', 'alerta', param.length === 1 ? 'Benefício que vai parar' : `${param.length} benefícios que vão parar`, param));
   return av;
+}
+// abriu os Benefícios: o que estava nos Avisos fica visto. Grava calado; a mesma chave só vai de novo depois de um minuto (sem
+// conexão, ela tenta outra vez num desenho seguinte)
+const VENDO = new Map();
+function verAvisos() {
+  const vistos = new Set(S.d.ajustes.avisos_vistos), agora = Date.now();
+  const novas = avisosBeneficios(hoje()).flatMap(x => x.chaves).filter(k => !vistos.has(k) && !(agora - VENDO.get(k) < 60000));
+  if (!novas.length) return;
+  novas.forEach(k => VENDO.set(k, agora));
+  persistir(d => { d.ajustes.avisos_vistos = limparVistos([...(d.ajustes.avisos_vistos || []), ...novas]); }, '', null, true);
 }
 // de onde vem: os fixos de despesa e as contas e cartões dos bancos (a origem que saiu continua na lista)
 // 1.135.0 (o dono: "qual conta parece estar mostrando cartões, conta é conta"; "se eu ter vários e varios fixos, vai mostrar 200
@@ -10003,9 +10078,10 @@ function attrsAdicionar() {
   return c ? `aria-label="Adicionar: ${c.toLowerCase()}" title="${c}"` : 'aria-label="Adicionar" title="Adicionar"';
 }
 function pintarNav() {
+  NUMERO = numeroAgora();
   $('#nav .in').innerHTML = ABAS.map(([k, n, i]) => k === 'add'
     ? `<button class="add" data-a="novo" ${attrsAdicionar()}><span class="pill">${ic('plus')}</span></button>`
-    : `<button class="${S.ui.tab === k ? 'on' : ''}" data-a="tab" data-v="${k}" ${S.ui.tab === k ? 'aria-current="page"' : ''}>${ic(i)}${n}</button>`).join('');
+    : `<button class="${S.ui.tab === k ? 'on' : ''}" data-a="tab" data-v="${k}" ${S.ui.tab === k ? 'aria-current="page"' : ''}${k === 'inicio' ? falaAgora() : ''}>${ic(i)}${n}${k === 'inicio' ? seloAgora() : ''}</button>`).join('');
 }
 
 // Computador (1000 px ou mais): barra lateral no lugar das abas de baixo, como no ResolvIA, no CronologIA e no InventarIA.
@@ -10025,7 +10101,7 @@ function pintarLado() {
   const itemAberto = naCarteira && ((u.banco && u.filtro === 'todos') || (u.filtro === 'terc' && u.pessoa && !u.banco));
   // 1.113.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
   const noRel = tab === 'mais' && (maisTela() === 'relatorio' || maisTela() === 'graficos');
-  const link = (k, n, i, extra = '') => `<button class="side-link" data-a="tab" data-v="${k}" data-caminho="/${k === 'inicio' ? 'agora' : k}"${tab === k && !(k === 'investimentos' && itemAberto) && !(k === 'mais' && noRel) ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${extra}</button>`;
+  const link = (k, n, i) => `<button class="side-link" data-a="tab" data-v="${k}" data-caminho="/${k === 'inicio' ? 'agora' : k}"${tab === k && !(k === 'investimentos' && itemAberto) && !(k === 'mais' && noRel) ? ' aria-current="page"' : ''}${k === 'inicio' ? falaAgora() : ''}>${ic(i)}<span>${n}</span>${k === 'inicio' ? seloAgora() : ''}</button>`;
   let h = `<button type="button" class="side-brand marca" data-a="tab" data-v="inicio" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${iconeApp()}Gerenc<span>IA</span></button><nav class="side-nav" aria-label="Seções">
     ${link('inicio', 'Agora', 'clock')}
     ${/* 1.127.1 (o dono: "eliminar o Buscar do gerencia… pq ele nada mais abre do que os investimentos"): sem o Buscar; a tecla / continua */ ''}
@@ -10339,6 +10415,7 @@ function render() {
   focoInvest();  // 1.127.0
   pintarRelatorio();  // 1.120.0
   if (FOLHA) pintarFolha();
+  if (maisTela() === 'beneficios') verAvisos();  // 1.192.0
 }
 
 // Uma tela de Mais ocupa uma entrada no histórico ({ tela }): o Voltar do celular (ou do navegador) volta para onde
@@ -10760,7 +10837,10 @@ document.addEventListener('click', ev => {
       persistir(d => { d.ajustes.hora_aviso_dias = [...ds].sort((x, y) => x - y); }, 'Dias salvos');
       break;
     }
-    case 'horas-nova': abrirHoras(null, v || null, !!(FOLHA && FOLHA.montar === montarVerHoras)); break;
+    case 'horas-nova': abrirHoras(null, v || null, !!(FOLHA && [montarVerHoras, montarDiasSemHoras].includes(FOLHA.montar))); break;
+    case 'horas-dias': abrirFolha(montarDiasSemHoras); break;
+    case 'horas-folga': naoTrabalhei(v ? [v] : diasSemHoras()); break;
+    case 'horas-folga-tirar': persistir(d => tirarFolgas(d, [v]), 'Desfeito'); break;
     case 'horas-editar': abrirHoras(id, null, !!(FOLHA && FOLHA.montar === montarVerHoras)); break;
     case 'horas-ver': abrirVerHoras(); break;
     case 'horas-salvar': salvarHoras(!!el.dataset.mais); break;

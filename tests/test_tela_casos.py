@@ -1044,12 +1044,12 @@ class TestDicasEBeneficiosNaTela(Casos):
         self.assertNotIn("r-novo", [r["id"] for r in self.dados()["recorrencias"]], "o fixo nem começou: sai")
 
     def test_avisos_dos_beneficios(self):
-        t = self.html("T.avisosBeneficios(T.hoje()).join('')")
+        t = self.html("T.avisosBeneficios(T.hoje()).map(x => x.html).join('')")
         for s in ("2 benefícios que vão parar", "Seguro: o fixo", "Lounge: a conta saiu de Bancos", "2 benefícios para usar", "Sala VIP (2) até 20/11",
                   "Crédito (US$ 50)", "Milhas que vencem em 2 programas", "Voa Mais · Ana: 1.000 em 15/12"):
             self.assertIn(s, t)
         self.js("(T.S.d.beneficios = T.S.d.beneficios.filter(b => ['bn-a', 'bn-c', 'bn-m1'].includes(b.id)), true)")
-        t = self.html("T.avisosBeneficios(T.hoje()).join('')")
+        t = self.html("T.avisosBeneficios(T.hoje()).map(x => x.html).join('')")
         for s in ("Benefício que vai parar", "Benefício para usar", "Milhas que vencem"):
             self.assertIn(s, t)
 

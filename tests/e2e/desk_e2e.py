@@ -30,7 +30,7 @@ with sync_playwright() as p:
     lado = pg.inner_text('#lado')
     for t in ('Agora', 'Caixa', 'Investimentos', 'Mais', 'Bancos', 'De terceiros'):
         tem(lado, t, f'barra lateral: {t}')
-    igual(pg.locator('#lado .side-badge').count(), 0, 'barra lateral: o Caixa sem o número das atrasadas (1.157.0)')
+    igual(pg.locator('#lado [data-v="caixa"] .side-badge').count(), 0, 'barra lateral: o Caixa sem o número das atrasadas (1.157.0)')
     bancos = pg.locator('#lado [data-a="lado-banco"]')
     igual(sorted(bancos.nth(i).get_attribute('data-v') for i in range(bancos.count())), sorted(x['id'] for x in st['bancos']), 'barra lateral: os bancos')
     vs = [mil(t) for t in bancos.all_inner_texts()]

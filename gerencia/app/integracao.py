@@ -223,10 +223,6 @@ def _dd_mm(d):
     return f"{d.day:02d}/{d.month:02d}"
 
 
-def _quando_vence(dias):
-    return "venceu" if dias < 0 else "hoje" if dias == 0 else "amanhã" if dias == 1 else f"em {dias} dias"
-
-
 def _qtd_beneficio(b, v):
     if b.get("tipo") == "saldo":
         txt = calc.fmt_num(v, 2)
@@ -269,12 +265,13 @@ def avisos(d, emails_itens=(), hoje=None, promos=()):
         out.append({"id": "inv:vencidos", "tipo": "venceu", "caminho": "/agora",
                     "titulo": "Um investimento venceu" if len(vencidos) == 1 else f"{len(vencidos)} investimentos venceram",
                     "texto": ", ".join(str(i.get("nome") or "") for i in vencidos)})
-    breve = sorted(((calc.parse_data(i.get("vencimento")), i) for i in invs if (calc.parse_data(i.get("vencimento")) or date.min) >= hoje),
-                   key=lambda x: x[0])
-    if breve and (breve[0][0] - hoje).days <= 1:  # 1.69.0: só na véspera e no dia (igual à Agora daqui)
-        dias = (breve[0][0] - hoje).days
-        out.append({"id": "inv:vence", "tipo": "vence", "titulo": f"Vence {_quando_vence(dias)}", "dias": dias, "caminho": "/agora",
-                    "texto": f"{breve[0][1].get('nome') or ''} · decida para onde vai o dinheiro"})
+    # 1.69.0: só no dia e na véspera (igual à Agora daqui); 1.192.0: todos os do dia, e não só o primeiro
+    for dias in (0, 1):
+        do_dia = [i for i in invs if calc.parse_data(i.get("vencimento")) == hoje + timedelta(days=dias)]
+        if do_dia:
+            out.append({"id": f"inv:vence:{dias}" if any(a["id"] == "inv:vence" for a in out) else "inv:vence", "tipo": "vence", "dias": dias,
+                        "titulo": f"{'Vence' if len(do_dia) == 1 else 'Vencem'} {'amanhã' if dias else 'hoje'}", "caminho": "/agora",
+                        "texto": f"{', '.join(str(i.get('nome') or '') for i in do_dia)} · decida para onde vai o dinheiro"})
     velhos = [i for i in invs if i.get("indexador") != "parado" and (hoje - (calc.parse_data(i.get("data_valor")) or hoje)).days > 60]
     if velhos:
         out.append({"id": "inv:valores", "tipo": "valores", "titulo": "Atualize os valores", "n": len(velhos), "caminho": "/agora",

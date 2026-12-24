@@ -35,7 +35,7 @@
   --placar-tile-a: #262d37; --placar-tile-b: #1b2129; --placar-fresta: #05070a;
   --placar-brilho: rgba(255, 255, 255, .07); --placar-sombra: rgba(0, 0, 0, .55);
   --terc: #F5B14C;
-  --danger: #FF7A6B;
+  --danger: #FF7A6B; --on-danger: #1a0806;
   --good: #4CD3A5;
   --entra: var(--good);
   --sai: var(--danger);
@@ -52,7 +52,7 @@
   color-scheme: light;
   --bg: var(--ha-bg-light, #fafafa); --card: var(--ha-card-light, #ffffff);
   --text: #121820; --text-2: #3d4754; --muted: #5f6977;
-  --terc: #8a4c00; --danger: #b03023; --good: #0a6a48; --apo: #1f6ac4;
+  --terc: #8a4c00; --danger: #b03023; --on-danger: #ffffff; --good: #0a6a48; --apo: #1f6ac4;
   --placar-bg: #e6eaf0; --placar-borda: #cdd4de; --placar-ink: #121820; --placar-muted: #5c6673;
   --placar-tile-a: #ffffff; --placar-tile-b: #f1f4f8; --placar-fresta: #c2cad5;
   --placar-brilho: rgba(255, 255, 255, .9); --placar-sombra: rgba(20, 30, 45, .2);
@@ -67,7 +67,7 @@
     color-scheme: light;
     --bg: var(--ha-bg-light, #fafafa); --card: var(--ha-card-light, #ffffff);
     --text: #121820; --text-2: #3d4754; --muted: #5f6977;
-    --terc: #8a4c00; --danger: #b03023; --good: #0a6a48; --apo: #1f6ac4;
+    --terc: #8a4c00; --danger: #b03023; --on-danger: #ffffff; --good: #0a6a48; --apo: #1f6ac4;
     --placar-bg: #e6eaf0; --placar-borda: #cdd4de; --placar-ink: #121820; --placar-muted: #5c6673;
     --placar-tile-a: #ffffff; --placar-tile-b: #f1f4f8; --placar-fresta: #c2cad5;
     --placar-brilho: rgba(255, 255, 255, .9); --placar-sombra: rgba(20, 30, 45, .2);
@@ -642,9 +642,13 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 }
 #nav .in { max-width: 600px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; }
 #nav .add { gap: 4px; }
-#nav button { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); font: 500 12px/1.2 var(--font); padding: 4px 0; white-space: nowrap; min-width: 0; }
+#nav button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); font: 500 12px/1.2 var(--font); padding: 4px 0; white-space: nowrap; min-width: 0; }
 #nav button.on { color: var(--text); }
 #nav button.on svg { color: var(--accent-text); }
+/* 1.192.0: o número em vermelho do Agora, no menu do lado e na barra de baixo (o desenho do ResolvIA) */
+.side-badge { margin-left: auto; flex: none; box-sizing: border-box; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 11px;
+  background: var(--danger); color: var(--on-danger); font: 600 13px/20px var(--font-d); text-align: center; font-variant-numeric: tabular-nums; }
+#nav .side-badge { position: absolute; top: 0; left: calc(50% + 5px); margin: 0; box-shadow: 0 0 0 2px var(--nav); }
 /* Adicionar só com o + (1.58.0, em todos os apps da família): o botão já se destaca, sem o texto embaixo */
 #nav .add { color: var(--text); align-self: stretch; justify-content: center; }
 #nav .add span.pill {
@@ -1034,7 +1038,7 @@ details summary { list-style-position: inside; }
   .mais-painel .card > .btn:not(.peq), .mais-painel .sub-box > .btn:not(.peq), .mais-painel .opts .btn, .mais-painel .dica-btns .btn { width: 250px; flex: none; }
 }
 /* 1.107.0: Criar backup e Ver backups lado a lado, do mesmo tamanho (a linha toda no celular; 250 px cada no computador) */
-.mais-painel .btns-2.bk-acoes .btn, .dados-aviso .btns-2 .btn { min-height: var(--altura); font-size: 15px; border-radius: var(--r-ctl, 12px); justify-content: center; white-space: nowrap; padding: 8px 10px; }
+.mais-painel .btns-2.bk-acoes .btn, .dados-aviso .btns-2 .btn, .hd-dia .btns-2 .btn { min-height: var(--altura); font-size: 15px; border-radius: var(--r-ctl, 12px); justify-content: center; white-space: nowrap; padding: 8px 10px; }
 /* 1.163.0 (o dono: "Botões devem ter ícone"): no celular estreito, o ícone fica e o nome que não cabe vai em duas linhas
    justas, dentro dos 50 px */
 @media (max-width: 359px) { .mais-painel .btns-2.bk-acoes .btn { white-space: normal; line-height: 1.12; padding-top: 3px; padding-bottom: 3px; text-wrap: balance; } }
@@ -2570,6 +2574,12 @@ header.cab::after {
 .hv-nav { margin: 0 0 12px; }
 .hv-lista { display: flex; flex-direction: column; }
 .hv-lista > .op + .op { border-top: 1px solid var(--line); }
+/* 1.192.0: os Dias sem horas, um por linha: no celular, os dois botões embaixo do dia; com lugar, na mesma linha */
+.hd-dia { display: grid; gap: 8px 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.hd-dia:first-child { padding-top: 0; }
+.hd-dia:last-child { padding-bottom: 0; border-bottom: 0; }
+.hd-dia > b { font-weight: 600; }
+@media (min-width: 600px) { .hd-dia { grid-template-columns: minmax(0, 1fr) 328px; } }
 .hr-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
 .hr-2 .campo { min-width: 0; margin: 0; }
 .hr-2 .pref input { min-width: 0; width: 100%; }
