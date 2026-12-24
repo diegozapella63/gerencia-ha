@@ -25,11 +25,12 @@ with sync_playwright() as p:
     tirar("inicio.png")
     pg.click('#nav [data-v="caixa"]')
     pg.wait_for_timeout(400)
-    pg.get_by_role("button", name="Fluxo", exact=True).first.click()
+    pg.click('#app [data-a="cx-modo"][data-v="fluxo"]')
     tirar("caixa.png")
     pg.click('#nav [data-v="investimentos"]')
     pg.wait_for_timeout(400)
-    pg.get_by_role("button", name="Evolução", exact=True).first.click()
+    # a Evolução é um cartão da mesma tela, embaixo da Carteira
+    pg.evaluate("document.querySelector('#inv-evolucao').scrollIntoView({ block: 'start', behavior: 'instant' }); scrollBy({ top: -18, behavior: 'instant' })")
     tirar("invest.png")
     # Conversar com a IA, no Início: uma pergunta e um gasto, com o cartão de Confirmar
     pg.click('#nav [data-v="inicio"]')

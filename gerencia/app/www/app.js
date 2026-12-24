@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.193.1';
+const VERSAO = '1.193.2';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -1908,7 +1908,7 @@ function telaInvest() {
   const como = invAgrupar(), agrupa = !!(l.length || bensCard);
   // o Abrir tudo dos grupos, no título da Carteira, à direita (o PADROES.md: quando ele fecha só o que está dentro de um cartão)
   html += `<section class="card inv-sec" id="inv-carteira"><div class="rot">${rotIc('wallet')}<span class="rot-t">Carteira</span><b>${brl(soma + (bensCard ? S.bens.hoje || 0 : 0), 0)}</b>${agrupa ? '<button type="button" class="dobrar-tudo dt-rot" data-cabecas="#inv-carteira .inv-grupo > .cx-grupo-h" data-escopo="#inv-carteira" hidden></button>' : ''}</div>
-    <div class="resumo-lista"><span>${junta([plural(l.length, 'investimento', 'investimentos'), `rende ≈ ${brl(mes, 0)}/mês`, bensCard && `mais ${brl(S.bens.hoje || 0, 0)} em bens`])}</span><b>${brl(soma, 0)}</b></div>
+    <div class="resumo-lista"><span>${junta([plural(l.length, 'investimento', 'investimentos'), `rende ≈ ${brl(mes, 0)}/mês`, bensCard && `mais ${brl(S.bens.hoje || 0, 0)} em bens`])}</span>${bensCard && S.bens.hoje ? `<b>${brl(soma, 0)}</b>` : ''}</div>
     ${agrupa ? gruposCarteira(l, como, bensCard) : `<div class="vazio">${q ? nadaAchado('data-a="busca-limpar"') : 'Nenhum investimento com esse filtro. Escolha outro em Filtros.'}</div>`}</section>`;
   const g = listaGraf();
   const sec = (id, icone, titulo, corpo, tom = '') => `<section class="card inv-sec" id="inv-${id}"><div class="rot">${rotIc(icone, tom)}<span class="rot-t">${titulo}</span></div>${corpo}</section>`;
@@ -5494,6 +5494,26 @@ function textoTela() {
   const app = $('#app');
   return app ? app.innerText.replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim().slice(0, 3000) : '';
 }
+/* 1.193.2 (a revisão final): a resposta que se perde no caminho (o celular bloqueou com a IA pensando, a rede trocou, o endereço de
+   fora da casa cortou a espera): o servidor já fez o que foi pedido e guardou. A tela manda de novo, com o mesmo número, e ele faz
+   uma vez só (o uma_vez.py). Se nem assim vier, o texto volta para o campo, e o Enviar leva o mesmo número */
+const CHAT_ESPERAS = [600, 1800, 4000];
+let chatPerdida = null;  // {oQue, pedido}: a mensagem que ficou sem resposta
+async function chatMandar(corpo) {
+  const oQue = JSON.stringify([corpo.texto, (corpo.anexos || []).map(a => [a.nome, a.b64.length])]);
+  const pedido = chatPerdida && chatPerdida.oQue === oQue ? chatPerdida.pedido : Date.now().toString(36) + Math.random().toString(36).slice(2);
+  for (let i = 0; ; i++) {
+    try {
+      const r = await api.chatEnviar({ ...corpo, pedido });
+      chatPerdida = null;
+      return r;
+    } catch (e) {
+      chatPerdida = e.semRede ? { oQue, pedido } : null;
+      if (!e.semRede || e.curto === FORA_DO_AR.sessao[0] || i >= CHAT_ESPERAS.length) throw e;
+      await new Promise(ok => setTimeout(ok, CHAT_ESPERAS[i]));
+    }
+  }
+}
 async function enviarChat(texto, fala) {
   const s = CH;
   texto = String(texto || '').trim();
@@ -5505,7 +5525,7 @@ async function enviarChat(texto, fala) {
   try {
     const corpo = { texto, tela: textoTela(), aba: S.ui.tab, fala: !!fala };
     if (anexos.length) corpo.anexos = anexos.map(a => ({ nome: a.nome, b64: a.dataUrl }));
-    const r = await api.chatEnviar(corpo);
+    const r = await chatMandar(corpo);
     if (CH !== s) return;
     s.msgs = r.mensagens || [];
   } catch (e) {

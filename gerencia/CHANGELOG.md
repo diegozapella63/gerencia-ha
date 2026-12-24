@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.193.2
+
+- **Conversa**: se a conexão cai enquanto a IA pensa, como ao bloquear o celular, a resposta aparece quando ela volta. Antes, a mensagem voltava para o campo, e mandar de novo a punha em dobro.
+- **Barra do lado**, no computador: o nome comprido de um banco ou de uma pessoa aparece inteiro, em duas linhas.
+- **Carteira**, em Investimentos: o total aparece uma vez só, no título. A soma sem os bens da casa aparece quando os bens estão na conta.
+
 ## 1.193.1
 
 - **Falar**: quando o Home Assistant não responde, como ao reiniciar, o cartão diz isso e volta sozinho. Antes, dizia que a casa não tinha fala para texto e mostrava os passos para instalar.

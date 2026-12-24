@@ -2793,6 +2793,19 @@ class TestComputador(TelaMais):
         self.assertEqual(self.js("[...document.querySelectorAll('#lado [aria-current=\"page\"]')].map(e => e.querySelector('.sl-nome').textContent)"), ["Carla"],
                          "só a pessoa aberta fica marcada")
 
+    def test_o_nome_inteiro_na_barra_lateral(self):
+        """1.193.2 (o dono: "os nomes principais de algo nunca podem ser retraidos… revisar em todos os APPS"): o banco e a pessoa
+        de nome comprido passam para a linha de baixo, com o ícone no meio e o valor inteiro."""
+        banco = "Banco Cooperativo dos Trabalhadores do Vale"
+        self.abrir(base(bancos=[dict(BANCOS[0], nome=banco), *BANCOS[1:]], investimentos=INVS))
+        self.assertIn(banco, self.js("[...document.querySelectorAll('#lado [data-a=\"lado-banco\"] .sl-nome')].map(s => s.textContent)"))
+        for larga in (False, True):
+            if larga:
+                self.js("(document.head.insertAdjacentHTML('beforeend', '<style>* { letter-spacing: .3px !important }</style>'), true)")
+            self.assertEqual(self.js("""[...document.querySelectorAll('#lado .side-item')].flatMap(l => { const c = l.getBoundingClientRect();
+              return [...l.querySelectorAll('span, b')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible' || r.right > c.right + 1 || r.bottom > c.bottom + 1); })
+                .map(e => e.className + ': ' + e.textContent.trim()); })"""), [], f"nada cortado nem para fora da linha (letra larga: {larga})")
+
     def test_tecla_barra_abre_a_busca(self):
         self.abrir(base(bancos=BANCOS, investimentos=INVS))
         self.pg.keyboard.press("/")

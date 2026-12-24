@@ -104,7 +104,9 @@ class _TelaInvest(Tela):
         return self.textos('#app .inv:not(.inv-ro) .inv-nome')
 
     def resumo(self):
-        return self.texto('#app .resumo-lista span'), self.texto('#app .resumo-lista b')
+        # 1.193.2: a soma dos investimentos só quando ela não é o total do título (com os bens da casa na conta)
+        soma = '#app .resumo-lista b'
+        return self.texto('#app .resumo-lista span'), self.texto(soma if self.conta(soma) else '#inv-carteira > .rot b')
 
     def stat(self):
         """Os pares de números (Hoje e Em N anos; Total e Rende por mês): [(rótulo, valor, nota)]."""

@@ -55,8 +55,9 @@ import energia  # noqa: E402
 import central_ia  # noqa: E402
 import pessoas_cor  # noqa: E402
 import internet  # noqa: E402
+import uma_vez  # noqa: E402
 
-VERSAO = "1.193.1"
+VERSAO = "1.193.2"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -4479,7 +4480,16 @@ def chat_acoes(cruas, d):
 CHAT_MAX_ARQ = 6
 
 
+# 1.193.2 (a revisão final): com a resposta perdida no caminho (o celular bloqueou com a IA pensando, a rede trocou), a tela manda
+# de novo com o mesmo número, e a mensagem não entra em dobro na conversa nem vai duas vezes à IA
+CHAT_UMA_VEZ = uma_vez.UmaVez()
+
+
 def chat_enviar(corpo, usuario=None):
+    return CHAT_UMA_VEZ.fazer("chat", corpo.get("pedido"), lambda: _chat_enviar(corpo, usuario), lambda: {"mensagens": CHAT.ler()})
+
+
+def _chat_enviar(corpo, usuario):
     d = ler_certo()
     if not ia_ligada(d):
         raise ValueError("A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações.")

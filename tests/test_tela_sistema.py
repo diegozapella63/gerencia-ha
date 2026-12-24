@@ -2143,6 +2143,44 @@ class TestSemConexao1192(TelaServidor):
         self.js("(T.fecharFolha(true), true)")
         self.assertEqual(self.js("[T.FALTA.has('chat'), T.SEM_REDE.fazer.has('chat')]"), [False, False])
 
+    PERDE = """n => { const f = window.fetch; window.__perde = n;
+      window.fetch = async (u, o) => { const r = await f(u, o); if (String(u).endsWith('api/chat') && o && o.method === 'POST' && window.__perde-- > 0) throw new TypeError('Failed to fetch'); return r; };
+      return true; }"""
+
+    def enviadas(self):
+        return self.js("window.__srv.pedidos.filter(p => p.rota === 'api/chat' && p.metodo === 'POST').map(p => [p.corpo.texto, p.corpo.pedido])")
+
+    def test_a_resposta_da_conversa_que_se_perde_no_caminho(self):
+        """1.193.2: o celular bloqueou com a IA pensando: a mensagem voltava para o campo como se não tivesse ido, e mandar de novo a
+        punha em dobro. A tela manda de novo sozinha, com o mesmo número (o servidor responde uma vez só)."""
+        self.abrir(base(ajustes={"ia": True}))
+        self.js("(T.abrirChat(), true)")
+        self.pg.wait_for_selector("#ch-txt")
+        self.pg.evaluate(self.PERDE, 1)
+        self.pg.fill("#ch-txt", "Quanto sobra?")
+        self.pg.click('[data-a="ch-enviar"]')
+        self.pg.wait_for_selector("#folhas .ch-msg.ia >> text=Anotado.")
+        ids = self.enviadas()
+        self.assertEqual(([t for t, _ in ids], len({p for _, p in ids}), bool(ids[0][1])), (["Quanto sobra?"] * 2, 1, True), "o mesmo número nas duas")
+        self.assertEqual((self.pg.input_value("#ch-txt"), self.conta("#folhas .ch-msg.eu")), ("", 1))
+        # nenhuma volta: o texto fica no campo, com a frase, e o Enviar de novo leva o mesmo número
+        self.js("(window.__srv.pedidos.length = 0, window.__perde = 4, true)")
+        self.pg.fill("#ch-txt", "E no mês que vem?")
+        self.pg.click('[data-a="ch-enviar"]')
+        self.pg.wait_for_function("document.querySelector('#ch-txt').value === 'E no mês que vem?'", timeout=20000)
+        self.assertIn("Sem conexão com o Home Assistant. Tente de novo.", self.texto("#folhas"))
+        self.assertEqual(len(self.enviadas()), 4)
+        self.pg.click('[data-a="ch-enviar"]')
+        self.pg.wait_for_function("document.querySelector('#ch-txt').value === ''")
+        self.assertEqual((len(self.enviadas()), len({p for _, p in self.enviadas()})), (5, 1))
+        # um erro do app não se repete: a frase aparece na hora
+        self.js("(window.__srv.pedidos.length = 0, true)")
+        self.responder("POST api/chat", 400, {"erro": "A IA está desligada."})
+        self.pg.fill("#ch-txt", "Oi")
+        self.pg.click('[data-a="ch-enviar"]')
+        self.pg.wait_for_function("document.querySelector('#ch-txt').value === 'Oi'")
+        self.assertEqual(len(self.enviadas()), 1)
+
     def test_o_tentar_de_novo_de_um_cartao(self):
         """Um erro do servidor (não a falta de rede) também tem o botão, e não é pedido de novo a cada desenho."""
         self.abrir(base(bancos=BANCOS, ajustes=self.TUDO))

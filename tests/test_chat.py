@@ -341,6 +341,18 @@ class TestEnviarSimulado(unittest.TestCase):
         self.assertEqual(len(S.chat_estado()["mensagens"]), 2)
         self.assertEqual(S.resumo_uso()["today"]["kinds"].get("chat", 0) >= 1, True, "conta no uso da IA como conversa")
 
+    def test_a_resposta_que_se_perdeu_nao_dobra_a_mensagem(self):
+        """1.193.2: o celular bloqueou com a IA pensando, e a resposta não chegou: a tela manda de novo, com o mesmo número."""
+        usos = lambda: S.resumo_uso()["today"]["kinds"].get("chat", 0)
+        r = S.chat_enviar({"texto": "gastei 45 no mercado", "pedido": "n1"})
+        n = usos()
+        self.assertEqual(S.chat_enviar({"texto": "gastei 45 no mercado", "pedido": "n1"}), r)
+        self.assertEqual((len(S.chat_estado()["mensagens"]), usos()), (2, n), "a mensagem não entra em dobro, e a IA não responde outra vez")
+        self.assertEqual(len(S.chat_enviar({"texto": "gastei 45 no mercado", "pedido": "n2"})["mensagens"]), 4, "outro número é outra mensagem")
+        with self.assertRaisesRegex(ValueError, "Escreva uma mensagem"):
+            S.chat_enviar({"texto": " ", "pedido": "n3"})
+        self.assertEqual(len(S.chat_enviar({"texto": "oi", "pedido": "n3"})["mensagens"]), 6, "a que deu erro pode ir de novo")
+
     def test_erros(self):
         with self.assertRaisesRegex(ValueError, "Escreva uma mensagem"):
             S.chat_enviar({"texto": "   "})
