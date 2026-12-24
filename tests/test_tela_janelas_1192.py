@@ -295,6 +295,21 @@ class TestLarguraToda(_Janelas):
                     self.em(**ui)
                     self.assertEqual(self.js(FILEIRAS_CURTAS), [])
 
+    def test_o_campo_sozinho_na_linha(self):
+        """No Novo benefício, o Quantos ocupava metade da linha, com a outra metade vazia; com o Valor, a moeda fica ao lado."""
+        self.abrir(self.casa())
+        for w in (390, 1280):
+            self.largura(w)
+            with self.subTest(largura=w):
+                self.janela("T.abrirBeneficio(null)")
+                larg = "['#fben-nome', '.pref:has(#fben-total)'].map(s => Math.round(document.querySelector('#folhas ' + s).getBoundingClientRect().width))"
+                nome, total = self.js(larg)
+                self.assertEqual(total, nome)
+                self.clicar('#folhas [data-k="tipo"][data-v="saldo"]')
+                nome, total = self.js(larg)
+                self.assertEqual(self.js("[...document.querySelectorAll('#folhas [data-k=\"moeda\"]')].map(b => b.textContent.trim())"), ["Reais", "Dólares"])
+                self.assertLess(total, nome / 2, "o valor e a moeda dividem a linha")
+
     def test_o_tudo_da_transferencia(self):
         """Sozinho na linha, parava em 280 px."""
         self.abrir(self.casa())

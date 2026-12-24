@@ -8553,9 +8553,9 @@ function abrirBeneficio(id, sobre = false, ini = null) {
         ${tipos}
         ${escolhaOrigem(f, 'fben', 'De onde vem')}
         ${campoCartoesBen(f)}
-        ${conta ? `<div class="campo"><label for="fben-total">${f.tipo === 'saldo' ? 'Valor' : 'Quantos'}</label><div class="duo">
+        ${conta ? `<div class="campo"><label for="fben-total">${f.tipo === 'saldo' ? 'Valor' : 'Quantos'}</label>${f.tipo === 'saldo' ? '<div class="duo">' : ''}
             <div class="pref${f.erro === 'total' ? ' erro' : ''}">${f.tipo === 'saldo' ? `<span>${MOEDA_BEN[f.moeda] || 'R$'}</span>` : ''}<input id="fben-total" inputmode="decimal" data-fben="total" value="${esc(String(f.total ?? '').replace('.', ','))}" placeholder="${f.tipo === 'saldo' ? '100' : '6'}"></div>
-            ${f.tipo === 'saldo' ? seg('moeda', [['BRL', 'Reais'], ['USD', 'Dólares']]) : '<div></div>'}</div></div>
+            ${f.tipo === 'saldo' ? seg('moeda', [['BRL', 'Reais'], ['USD', 'Dólares']]) + '</div>' : ''}</div>
           <div class="campo"><div class="lbl">Renova</div>${seg('renova', [['mes', 'Todo mês'], ['ano', 'Todo ano'], ['nunca', 'Não renova']],
             btOutro(outro, `role="radio" aria-checked="${outro}" data-a="fben-seg" data-k="renova" data-v="outro"`, maiuscula(renovaTxt(renovaForm(f)))))}
             ${outro ? outroForm(f, 'fben', 'fben-seg', ['dias', 'meses'], { erro: f.erro === 'cada' }) : ''}</div>` : ''}
@@ -10375,7 +10375,10 @@ const textoBotao = b => [...b.childNodes].filter(n => n.nodeType === 3 || (n.nod
 // 1.192.0: um campo com várias partes diz, fechado, o que elas formam: «07:30 às 17:30, 1 h de pausa» (dizia só a pausa) e as
 // pessoas de um banco (dizia a primeira e o nome da aba aberta)
 const DIZ_CAMPO = {
-  horario: () => { const p = pausaDe(HF); return minDe(HF.ini) != null && minDe(HF.fim) != null ? `${HF.ini} às ${HF.fim}, ${p ? pausaTxt(p) + ' de' : 'sem'} pausa` : ''; },
+  horario: () => {
+    const p = pausaDe(HF), a = minDe(HF.ini), b = minDe(HF.fim);
+    return a == null || b == null ? '' : `${hhmm(a)} às ${hhmm(b)}${p == null ? '' : `, ${p ? pausaTxt(p) + ' de' : 'sem'} pausa`}`;
+  },
   pessoas: () => [...new Set(FB.contas.map(k => String(k.pessoa || '').trim()).filter(Boolean))].join(', '),
 };
 function valorCampo(c) {
