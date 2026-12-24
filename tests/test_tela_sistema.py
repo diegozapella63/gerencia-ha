@@ -2007,7 +2007,7 @@ class TestCasosDeCanto(TelaSistema):
         self.assertEqual((self.folha(), self.js("T.LF.tipo")), ("Novo recebimento", "receita"))
         self.voltar()
         self.ir_mais("caixa")
-        self.assertIn("Ao lançar, escolha Repetir: Todo mês ou Todo ano.", self.texto("#fixos"), "sem fixos, o card explica")
+        self.assertIn("Ao lançar, escolha Repetir: Todo mês, Todo ano ou Outro.", self.texto("#fixos"), "sem fixos, o card explica")
         self.clicar('#fixos [data-a="fixo-novo"]')  # 1.157.0: o Novo fixo, em laranja
         self.assertEqual((self.js("T.LF.tipo"), self.js("T.LF.repete")), ("despesa", "mensal"))
 

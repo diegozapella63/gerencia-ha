@@ -295,7 +295,7 @@ class TestBotoesQueCabem(_Telas):
         self.assertEqual(self.pg.evaluate(medir, '#folhas [data-a="tr-tudo"]'), [["14px", False, True]])
         self.fechar_tudo()
         self.ir_mais("config", "opcoes")
-        self.assertEqual(self.pg.evaluate(medir, '#op-ben [data-a="ben-dias"]'), [["14px", False, True]] * 3)
+        self.assertEqual(self.pg.evaluate(medir, '#op-ben [data-a="ben-dias"]'), [["14px", False, True]] * 4)
 
 
 if __name__ == "__main__":

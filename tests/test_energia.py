@@ -245,8 +245,9 @@ class Servidor(Base):
             S.salvar(d, versao=False)
             return S.ler()["ajustes"]
         self.assertEqual(ajustes(ia=True, en_cada=7, en_aviso=True, en_para=["person.ana", "person.ana", "luz", 3])["en_para"], ["person.ana"])
-        for ruim in (9, True, "7"):
-            self.assertEqual(ajustes(en_cada=ruim)["en_cada"], 0, "só Nunca, 7, 15 ou 30")
+        self.assertEqual(ajustes(en_cada=9)["en_cada"], 9, "1.192.0: o Outro aceita o número livre")
+        for ruim in (-1, 366, 7.5, True, "7"):
+            self.assertEqual(ajustes(en_cada=ruim)["en_cada"], 0, "fora de 1 a 365 dias, nunca")
         self.assertEqual(ajustes(en_cada=30, en_aviso="sim")["en_aviso"], False)
         ajustes(en_cada=7, en_aviso=True)
         self.assertFalse(S.energia_preco_na_hora(), "sem a cidade, não busca")

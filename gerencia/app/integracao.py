@@ -7,10 +7,12 @@ GerencIA que ficam lá, então a chave não abre nada que já não estivesse abe
 
 Rotas:
   GET  /api/integracao/contas?de=AAAA-MM-DD&ate=AAAA-MM-DD   contas a pagar (e pagas) no período, os avisos do Início
-                                                             (avisos) e o endereço do app no Home Assistant (painel)
+                                                             (avisos), o endereço do app no Home Assistant (painel) e o
+                                                             que o repete da nova aceita (repete)
   POST /api/integracao/pagar     {id, valor?}                 dá baixa, como o "Paguei" do app
   POST /api/integracao/desfazer  {id}                         volta para "a pagar"
-  POST /api/integracao/nova      {descricao, valor, vencimento, repete: nao|mensal|anual, categoria?}
+  POST /api/integracao/nova      {descricao, valor, vencimento, repete: nao|mensal|anual|meses, cada?, categoria?}
+                                 cada: com o repete meses, de quantos em quantos meses (2 a 120; 24 = a cada 2 anos)
 """
 import hmac
 import json
@@ -209,7 +211,8 @@ def listar(d, de, ate, hoje=None):
     # 1.93.1: com a cor, para o Adicionar › Conta do CronologIA mostrar as categorias em botões, na cor de cada uma
     categorias = [{"id": c.get("id"), "nome": c.get("nome", ""), **({"cor": c["cor"]} if c.get("cor") else {})} for c in d.get("categorias", [])
                   if c.get("tipo", "despesa") == "despesa"]
-    return {"hoje": hoje.isoformat(), "contas": out, "categorias": categorias}
+    # 1.192.0: o que o repete da nova aceita, para o CronologIA só oferecer o Outro quando este GerencIA entende
+    return {"hoje": hoje.isoformat(), "contas": out, "categorias": categorias, "repete": list(calc.REPETE)}
 
 
 # ---------------------------------------------------------------- avisos
@@ -414,10 +417,8 @@ def nova(d, corpo):
     tipo = "receita" if corpo.get("tipo") == "receita" else "despesa"
     obs = " ".join(str(corpo.get("obs") or "").split())[:200]
     base = {"tipo": tipo, "descricao": desc, "valor": valor, "categoria": cat, "conta": "", "cartao": False, "obs": obs}
-    if repete in ("mensal", "anual"):
-        r = dict(base, id="r-" + uid(), dia=venc.day, inicio=venc.isoformat()[:7], fim=None)
-        if repete == "anual":
-            r["freq"] = "anual"
+    if repete in ("mensal", "anual", "meses"):
+        r = dict(base, id="r-" + uid(), dia=venc.day, inicio=venc.isoformat()[:7], fim=None, **calc.repeticao(repete, corpo.get("cada")))
         d["recorrencias"].append(r)
         return f"v:{r['id']}:{venc.isoformat()[:7]}"
     l = dict(base, id=uid(), data=venc.isoformat(), pago=corpo.get("pago") is True)

@@ -468,7 +468,7 @@ class TestRelatorio(unittest.TestCase):
         self.assertNotIn("Horas de ", sem, "desligada de início")
         com = S.gerar_relatorio_graficos(S.ler(), "claro", parte=True, com_horas=True).decode()
         self.assertIn("</span>Horas de ", com)
-        self.assertIn("<td>07:30 às 17:30 (60 min de pausa)</td><td class=n>9 h</td><td>Projeto Azul</td>", com)
+        self.assertIn("<td>07:30 às 17:30 (1 h de pausa)</td><td class=n>9 h</td><td>Projeto Azul</td>", com)
         tx = [t for pg in ler_pdf(S.gerar_relatorio_graficos_pdf(S.ler(), None, com_horas=True)) for t in pg]
         self.assertTrue(any(t.startswith("Horas de ") for t in tx) and "9 h" in tx and any(t.startswith("Total: 9 h") for t in tx), tx[-12:])
         self.assertFalse(any(t.startswith("Horas de ") for t in ler_pdf(S.gerar_relatorio_graficos_pdf(S.ler()))[-1]))

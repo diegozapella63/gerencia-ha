@@ -130,7 +130,7 @@ class TestSubOpcoes(Tela):
           return [b.closest('section').id, (de.querySelector('.sw') || {}).dataset?.k || '', Math.round(r.left - rc.left), parseFloat(getComputedStyle(b).borderTopWidth) > 0]; })""")
         self.assertEqual([x[:2] for x in q], [["op-dicas", "dicas_auto"], ["op-dicas", "dicas_aviso"], ["op-email", "email_aviso"], ["op-oport", "op_aviso"]])
         self.assertTrue(all(x[2] >= 20 and x[3] for x in q), f"recuados e com a borda: {q}")
-        self.assertEqual(self.conta('#op-dicas .sub-box [data-a="dicas-freq"]'), 3)
+        self.assertEqual(self.conta('#op-dicas .sub-box [data-a="dicas-freq"]'), 4)
         self.assertEqual(self.conta('#op-dicas .sub-box [data-a="aviso-testar"]'), 1)
         self.assertEqual(self.conta('#op-oport .sub-box [data-op-hora]'), 1)
         # 1.71.2: o que cada seção faz, no começo dela

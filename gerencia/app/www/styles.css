@@ -2252,13 +2252,14 @@ select.inp { text-overflow: ellipsis; }  /* 1.192.0: a escolha que não cabe aca
    para duas linhas, com o ícone, em vez de o semcorte.js diminuir a letra (o Agrupar por do Investimentos ficava com uns
    11 px). Quatro opções em 2 × 2 e cinco em 3 + 2; com 360 px ou menos, as três de nomes longos em 2 + 1 e as cinco em
    2 + 2 + 1. A última sozinha ocupa a linha toda (sem vão no fim); cada botão com os 50 px, como numa linha só. Saiu o
-   13 px do De quanto em quanto tempo das Dicas a 360 px (em 2 + 1, cabe em 14 px). */
+   13 px do De quanto em quanto tempo das Dicas a 360 px (em 2 + 1, cabe em 14 px). 1.192.0: as cinco valem também nas
+   escolhas de tempo, que ganharam o Outro no fim (o Repetir, o A cada). */
 @media (max-width: 600px) {
   .seg.mini:not(.bc-abas):has(> button:nth-child(4):last-child), .seg.agrupar-seg:has(> button:nth-child(4):last-child), .chips.c4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .seg.agrupar-seg:has(> button:nth-child(5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .seg.agrupar-seg:has(> button:nth-child(5):last-child) > button { grid-column: span 2; }
-  .seg.agrupar-seg:has(> button:nth-child(5):last-child) > button:nth-child(n+4) { grid-column: span 3; }
-  .seg.mini:not(.bc-abas):has(> button:nth-child(4):last-child) > button, .seg.agrupar-seg:has(> button:nth-child(4)) > button { min-height: var(--altura); }
+  .seg:is(.mini, .agrupar-seg):has(> button:nth-child(5):last-child) { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .seg:is(.mini, .agrupar-seg):has(> button:nth-child(5):last-child) > button { grid-column: span 2; }
+  .seg:is(.mini, .agrupar-seg):has(> button:nth-child(5):last-child) > button:nth-child(n+4) { grid-column: span 3; }
+  .seg.mini:not(.bc-abas):has(> button:nth-child(4)) > button, .seg.agrupar-seg:has(> button:nth-child(4)) > button { min-height: var(--altura); }
 }
 @media (max-width: 360px) {
   .seg.tipo-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2268,13 +2269,14 @@ select.inp { text-overflow: ellipsis; }  /* 1.192.0: a escolha que não cabe aca
      diferentes), cada uma com 50 px, com o ícone e a letra de sempre */
   /* 1.188.1: também o Como da Nova oportunidade e do Novo benefício (Investindo, Gastando, Outro plano): no GitHub, com as
      letras do Linux, a 320 px não cabiam e a letra caía para 13 px */
-  .seg.tipo-seg:has(> button:nth-child(3):last-child), .seg.op-freq,
-  /* 1.192.0: também a Situação da conferência (Automática, Tudo pago, Tudo pendente) e o A cada dos Benefícios */
-  .seg.mini:has(> button:is([data-a="fmeta-seg"], [data-a="fben-seg"], [data-a="iac-sit"], [data-a="ben-dias"]):nth-child(3):last-child) { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .seg.op-freq > button, .seg.mini:has(> button:is([data-a="fmeta-seg"], [data-a="fben-seg"], [data-a="iac-sit"], [data-a="ben-dias"]):nth-child(3):last-child) > button { min-height: var(--altura); }
-  .seg.agrupar-seg:has(> button:nth-child(5):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .seg.agrupar-seg:has(> button:nth-child(5):last-child) > button, .seg.agrupar-seg:has(> button:nth-child(5):last-child) > button:nth-child(n+4) { grid-column: auto; }
-  .seg.agrupar-seg:has(> button:nth-child(5):last-child) > button:last-child { grid-column: 1 / -1; }
+  .seg.tipo-seg:has(> button:nth-child(3):last-child),
+  /* 1.192.0: também a Situação da conferência (Automática, Tudo pago, Tudo pendente) e o Se cair no fim de semana ou feriado
+     (o nome em três linhas encostava nas bordas do botão) */
+  .seg.mini:has(> button:is([data-a="fmeta-seg"], [data-a="fben-seg"], [data-a="iac-sit"], [data-k="fds"]):nth-child(3):last-child) { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .seg.mini:has(> button:is([data-a="fmeta-seg"], [data-a="fben-seg"], [data-a="iac-sit"], [data-k="fds"]):nth-child(3):last-child) > button { min-height: var(--altura); }
+  .seg:is(.mini, .agrupar-seg):has(> button:nth-child(5):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .seg:is(.mini, .agrupar-seg):has(> button:nth-child(5):last-child) > button, .seg:is(.mini, .agrupar-seg):has(> button:nth-child(5):last-child) > button:nth-child(n+4) { grid-column: auto; }
+  .seg:is(.mini, .agrupar-seg):has(> button:nth-child(5):last-child) > button:last-child { grid-column: 1 / -1; }
 }
 .cx-grupo { margin: 0 0 6px; }
 /* 1.178.0 (o dono, com o print do Atrasados e o do ResolvIA: «está sem bordas no gerencia e o padrão é ter bordas»): cada grupo
@@ -2540,12 +2542,22 @@ header.cab::after {
 .comp-seg > button { white-space: normal; line-height: 1.15; text-align: center; padding-top: 4px; padding-bottom: 4px; }  /* duas linhas cabem nos 50 px */
 /* nos celulares de 320 px, o ícone sai (como o semcorte.js faz) e o nome fica em duas linhas, nos 50 px */
 @media (max-width: 359px), (min-width: 1000px) and (max-width: 1079px) { .comp-seg > button > svg { display: none; } }
-/* 1.192.0: num notebook estreito (1000 px, em duas colunas), o quadro das opções tem a largura do de um celular de 320 px: as
-   escolhas ficam uma embaixo da outra, como lá (lado a lado, cada botão ia a quatro linhas) */
-.sub-box:has(> .op-freq), .sub-box:has(> .ben-dias) { container-type: inline-size; }
+/* 1.192.0: as buscas sozinhas das Configurações, com o Outro, são quatro ou cinco escolhas num quadro estreito também no computador
+   (em duas colunas): duas por linha, ou três e duas; no quadro de 320 px (e no do notebook de 1000 px), as de nome comprido ficam
+   uma embaixo da outra */
+.sub-box:has(> .op-freq), .sub-box:has(> .ben-dias), .en-cada { container-type: inline-size; }
+@container (max-width: 440px) {
+  #op-dicas .op-freq, #op-ben .ben-dias > .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #energia .en-cada > .seg { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  #energia .en-cada > .seg > button { grid-column: span 2; }
+  #energia .en-cada > .seg > button:nth-child(n+4) { grid-column: span 3; }
+  :is(#op-dicas .op-freq, #op-ben .ben-dias > .seg, #energia .en-cada > .seg) > button { min-height: var(--altura); }
+}
 @container (max-width: 250px) {
-  .seg.op-freq, .ben-dias > .seg.mini { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .seg.op-freq > button, .ben-dias > .seg.mini > button { min-height: var(--altura); }
+  #op-dicas .op-freq { grid-template-columns: minmax(0, 1fr); }
+  #energia .en-cada > .seg { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #energia .en-cada > .seg > button:nth-child(n) { grid-column: auto; }
+  #energia .en-cada > .seg > button:last-child { grid-column: 1 / -1; }
 }
 
 /* 1.150.0: Salário por hora. No Agora, o cartão das horas do mês na cor do que entra: a previsão grande, quanto dá no
@@ -2808,7 +2820,8 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .sep.sep-fluxo { margin: 14px 0; }
 .linha-sw.sw-fluxo { margin: 0; }
 p.conf-txt { margin: 0 0 4px; color: var(--text-2); }
-.duo.duo-vezes { margin-top: 10px; }
+.duo.duo-vezes, .outro-n, .campo > .pref + .seg { margin-top: 10px; }
+.seg:has(+ .outro-n) { margin-bottom: 0; }
 textarea.inp.obs-txt { margin-top: 10px; resize: vertical; }
 .ajuda.colar { margin: 10px 0 0; }
 .btn.larga.em-baixo { margin-top: 8px; }

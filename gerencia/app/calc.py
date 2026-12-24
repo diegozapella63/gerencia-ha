@@ -858,12 +858,77 @@ def descontos_de(l):
     return out
 
 
+# 1.192.0 (o dono: "todos esses casos deve ter uma opção 'Outros' para que a pessoa tenha a libverdade total de indicar a
+# cada quantos dias ela quer fazer/ quantas horas, etc..."): o Outro do Repetir é o fixo de tantos em tantos meses, guardado
+# com freq "meses" e o cada (24 = a cada 2 anos). O todo mês (sem freq) e o todo ano (anual) continuam como eram. O mesmo
+# formato vale no /api/integracao/nova (o CronologIA).
+REPETE = ("nao", "mensal", "anual", "meses")
+OUTRO_ATE = {"dias": 365, "meses": 120}  # a faixa do número do Outro: de 1 a tanto
+
+
+def numero_outro(un, n):
+    """O número do Outro (un: dias ou meses), inteiro e na faixa; fora dela, um ValueError que diz qual é."""
+    n = 0 if isinstance(n, (bool, str)) else num(n)
+    if not 1 <= n <= OUTRO_ATE[un] or n != int(n):
+        raise ValueError(f"De 1 a {OUTRO_ATE[un]} {un}.")
+    return int(n)
+
+
+def cada_meses(n):
+    """todo mês, todo ano, a cada 3 meses, a cada 2 anos. O cadaTxt do app.js."""
+    if n in (1, 12):
+        return "todo ano" if n == 12 else "todo mês"
+    return f"a cada {n // 12} anos" if n % 12 == 0 else f"a cada {n} meses"
+
+
+def por_tempo(t):
+    """Depois de um valor, «por mês» no lugar de «todo mês»: 6 usos por ano, 6 usos a cada 6 meses. O porTempo do app.js."""
+    return re.sub("^todo ", "por ", t)
+
+
+def meses_fixo(r):
+    """De quantos em quantos meses o fixo acontece: 1 (todo mês), 12 (todo ano) ou o cada do Outro. O mesesFixo do app.js."""
+    if r.get("freq") == "anual":
+        return 12
+    try:
+        return numero_outro("meses", r.get("cada")) if r.get("freq") == "meses" else 1
+    except ValueError:
+        return 1
+
+
+def repeticao(repete, cada=None):
+    """O que o fixo guarda do Repetir: {} (mensal), {"freq": "anual"} ou {"freq": "meses", "cada": N}. De 1 em 1 e de 12 em 12
+    meses são o todo mês e o todo ano de sempre; fora da faixa, um ValueError que diz qual é."""
+    n = numero_outro("meses", cada) if repete == "meses" else 12 if repete == "anual" else 1
+    return {} if n == 1 else {"freq": "anual"} if n == 12 else {"freq": "meses", "cada": n}
+
+
+def quando_fixo(r):
+    """Quando o fixo acontece: todo dia 10; todo ano, dia 10/03; a cada 3 meses, dia 10; a cada 2 anos, dia 10/03."""
+    n, dia = meses_fixo(r), r.get("dia")
+    if n == 1:
+        return f"todo dia {dia}"
+    return f"{cada_meses(n)}, dia {dia}" + (f"/{str(r.get('inicio') or '')[5:7]}" if n % 12 == 0 else "")
+
+
 def ativa_em(r, ym):
-    """A recorrência acontece na competência `ym`? Mensal: todo mês; anual: no mês do início, todo ano."""
+    """A recorrência acontece na competência `ym`? Todo mês; no mês do início, todo ano; ou de tantos em tantos meses,
+    contados do início."""
     ini = str(r.get("inicio") or "9999-99")
     if ini > ym or (r.get("fim") and str(r["fim"]) < ym):
         return False
-    return r.get("freq") != "anual" or ini[5:7] == ym[5:7]
+    n = meses_fixo(r)
+    if n == 1:
+        return True
+    try:
+        return ((int(ym[:4]) - int(ini[:4])) * 12 + int(ym[5:7]) - int(ini[5:7])) % n == 0
+    except ValueError:  # um início estragado não acontece em mês nenhum
+        return False
+
+
+def ainda_vale(r, ym):
+    """O fixo ainda acontece depois do mês `ym`? Olha 12 meses à frente, ou uma volta inteira do de 2 anos. O aindaVale do app.js."""
+    return any(ativa_em(r, _ym_mais(ym, k)) for k in range(1, max(12, meses_fixo(r)) + 1))
 
 
 def ocorrencias_mes(data, ym):
@@ -1172,14 +1237,43 @@ def mais_meses(d, n):
     return date(a, m, min(d.day, calendar.monthrange(a, m)[1]))
 
 
+def renovacao(renova, cada=None):
+    """O que o benefício guarda do Renova: {"renova": "mes" | "ano" | "nunca"} ou, no Outro (1.192.0), {"renova": "dias" |
+    "meses", "cada": N}. De 1 em 1 e de 12 em 12 meses são o mes e o ano; fora da faixa, um ValueError que diz qual é."""
+    if renova not in OUTRO_ATE:
+        return {"renova": renova if renova in ("mes", "ano") else "nunca"}
+    n = numero_outro(renova, cada)
+    return {"renova": {1: "mes", 12: "ano"}[n]} if renova == "meses" and n in (1, 12) else {"renova": renova, "cada": n}
+
+
+def passo_beneficio(b):
+    """De quanto em quanto tempo o benefício renova: ("meses", 1), ("dias", 15)… ou None, no que não renova."""
+    r = b.get("renova")
+    if r in ("mes", "ano"):
+        return "meses", 1 if r == "mes" else 12
+    try:
+        return (r, numero_outro(r, b.get("cada"))) if r in OUTRO_ATE else None
+    except ValueError:
+        return None
+
+
+def renova_txt(b):
+    """todo mês, todo ano, a cada 6 meses, a cada 15 dias; vazio no que não renova. O renovaTxt do app.js."""
+    un, n = passo_beneficio(b) or ("", 0)
+    return cada_meses(n) if un == "meses" else "todo dia" if n == 1 else f"a cada {n} dias" if n else ""
+
+
 def ciclo_beneficio(b, hoje=None):
-    """O período de agora de um benefício (cicloBeneficio no app.js): começa em "desde" e renova todo mês, todo ano ou
-    nunca. {"inicio", "fim" (a próxima renovação, ou None), "usado" (os usos do período), "restante" (contagem e
+    """O período de agora de um benefício (cicloBeneficio no app.js): começa em "desde" e renova todo mês, todo ano, de
+    tantos em tantos dias ou meses, ou nunca. {"inicio", "fim" (a próxima renovação, ou None), "usado" (os usos do período), "restante" (contagem e
     saldo; vantagem: None), "ate" (o último dia para usar o que sobrou: antes de renovar ou da validade), "vencido"}."""
     hoje = hoje or date.today()
     ancora = parse_data(b.get("desde")) or hoje
-    passo = {"mes": 1, "ano": 12}.get(b.get("renova"))
-    if passo:
+    un, passo = passo_beneficio(b) or ("", 0)
+    if un == "dias":
+        inicio = ancora + timedelta(days=max(0, (hoje - ancora).days // passo) * passo)
+        fim = inicio + timedelta(days=passo)
+    elif passo:
         k = 0
         while mais_meses(ancora, (k + 1) * passo) <= hoje:
             k += 1
@@ -1359,9 +1453,8 @@ def gasto_conta(data, conta_id, cartoes, hoje=None, meses=3):
 
 
 def mensal_recorrencia(r):
-    """Quanto um fixo custa por mês (o anual dividido por 12)."""
-    v = num(r.get("valor"))
-    return v / 12 if r.get("freq") == "anual" else v
+    """Quanto um fixo custa por mês (o anual dividido por 12; o de 3 em 3 meses, por 3)."""
+    return num(r.get("valor")) / meses_fixo(r)
 
 
 def metas_conta(data):
@@ -1375,16 +1468,25 @@ def metas_conta(data):
     return out
 
 
+def periodo_meta(periodo, cada=None):
+    """O que a oportunidade guarda do Período: {"periodo": "mes" | "ano"} ou, no Outro (1.192.0), {"periodo": "meses", "cada": N}."""
+    r = repeticao({"ano": "anual"}.get(periodo, periodo), cada)
+    return {"periodo": "meses", "cada": r["cada"]} if "cada" in r else {"periodo": "ano" if r else "mes"}
+
+
+def meses_meta(m):
+    """De quantos meses é o valor de um gasto ou de um plano: 1 (por mês), 12 (por ano) ou o cada do Outro."""
+    return meses_fixo({"freq": {"ano": "anual"}.get(m.get("periodo"), m.get("periodo")), "cada": m.get("cada")})
+
+
 def progresso_meta(m, data, hoje=None):
     """Quanto falta para uma oportunidade (progressoMeta no app.js). investido: o que a conta tem no banco; gasto: o gasto
-    médio por mês no cartão (o valor por ano vira por mês); plano: quanto o plano custa a mais por mês que o fixo de
+    médio por mês no cartão (o valor por ano, ou a cada 3 meses, vira por mês); plano: quanto o plano custa a mais por mês que o fixo de
     agora. {"tem", "pede", "falta", "pct", "ja" (já dá), "sem" (sem como saber: "origem", "cartao", "faturas")}."""
     tipo, o = m.get("tipo"), str(m.get("origem") or "")
     pede = num(m.get("valor"))
-    if tipo == "gasto" and m.get("periodo") == "ano":
-        pede /= 12
-    if tipo == "plano" and m.get("periodo") == "ano":
-        pede /= 12
+    if tipo in ("gasto", "plano"):
+        pede /= meses_meta(m)
     out = {"tem": None, "pede": _r2(pede), "falta": _r2(pede), "pct": 0.0, "ja": False, "sem": ""}
     if tipo in ("investido", "gasto"):
         conta = mapa_contas(data).get(o[6:]) if o.startswith("conta:") else None
@@ -1427,17 +1529,14 @@ def progresso_meta(m, data, hoje=None):
 
 def origem_beneficio(b, data, hoje=None):
     """De onde vem o benefício (origemBeneficio no app.js): {"tipo": "fixo" | "conta" | "", "nome", "ativa"}. Um fixo
-    que não acontece mais nos próximos 12 meses, ou uma conta que saiu de Bancos, não está mais ativa."""
+    que não acontece mais (ainda_vale), ou uma conta que saiu de Bancos, não está mais ativa."""
     hoje = hoje or date.today()
     o = str(b.get("origem") or "")
     if o.startswith("fixo:"):
         r = next((x for x in data.get("recorrencias") or [] if x.get("id") == o[5:]), None)
         if not r:
             return {"tipo": "fixo", "nome": "Fixo apagado", "ativa": False}
-        ym = hoje.isoformat()[:7]
-        a, m = int(ym[:4]), int(ym[5:7])
-        proximos = [f"{a + (m - 1 + k) // 12:04d}-{(m - 1 + k) % 12 + 1:02d}" for k in range(1, 13)]
-        return {"tipo": "fixo", "nome": r.get("descricao") or "Fixo", "ativa": any(ativa_em(r, y) for y in proximos)}
+        return {"tipo": "fixo", "nome": r.get("descricao") or "Fixo", "ativa": ainda_vale(r, hoje.isoformat()[:7])}
     if o.startswith("conta:"):
         for bc in data.get("bancos") or []:
             for c in bc.get("contas") or []:

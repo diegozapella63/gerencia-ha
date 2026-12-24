@@ -799,20 +799,21 @@ function apiDemo() {
         { id: 'microsoft365', nome: 'Microsoft 365', re: /microsoft ?365|office ?365/i, fonte: 'https://www.microsoft.com/pt-br/microsoft-365/buy/compare-all-microsoft-365-products', dominio: 'microsoft.com', planos: [{ plano: 'Personal', moeda: 'BRL', mensal: 51, anual: 509 }, { plano: 'Family', moeda: 'BRL', mensal: 60, anual: 599 }] },
       ];
       const dolar = 5.04, assinaturas = [], dicas = [];
-      const anuais = new Set(d.recorrencias.filter(r => r.freq === 'anual' && !r.fim).map(r => (F.find(x => x.re.test(r.descricao || '')) || {}).id));
+      const anuais = new Set(d.recorrencias.filter(r => mesesFixo(r) >= 12 && !r.fim).map(r => (F.find(x => x.re.test(r.descricao || '')) || {}).id));
       for (const r of d.recorrencias) {
         if (r.tipo === 'receita' || r.fim) continue;
         const f = F.find(x => x.re.test(r.descricao || ''));
-        if (!f || (r.freq !== 'anual' && anuais.has(f.id))) continue;
-        const b = { chave: 'r:' + r.id, rid: r.id, origem: 'fixo', servico: f.id, nome: f.nome, descricao: r.descricao, valor: +r.valor, freq_anual: r.freq === 'anual',
+        const n = mesesFixo(r), valor = round2(+r.valor * (n < 12 ? 1 : 12) / n);  // por mês, ou por ano
+        if (!f || (n < 12 && anuais.has(f.id))) continue;
+        const b = { chave: 'r:' + r.id, rid: r.id, origem: 'fixo', servico: f.id, nome: f.nome, descricao: r.descricao, valor, freq_anual: n >= 12,
           conta: r.conta, cartao: !!r.cartao, categoria: r.categoria, dia: r.dia, fonte: f.fonte, dominio: f.dominio, conferido: '2026-10-18' };
         if (b.freq_anual) { assinaturas.push(Object.assign(b, { status: 'ja_anual', texto: 'Já está no plano anual.' })); continue; }
-        const p = f.planos.find(q => { const k = r.valor / (q.mensal * (q.moeda === 'USD' ? dolar : 1)); return q.moeda === 'USD' ? k >= 0.97 && k <= 1.25 : k >= 0.95 && k <= 1.06; });
+        const p = f.planos.find(q => { const k = valor / (q.mensal * (q.moeda === 'USD' ? dolar : 1)); return q.moeda === 'USD' ? k >= 0.97 && k <= 1.25 : k >= 0.95 && k <= 1.06; });
         if (!p) { assinaturas.push(Object.assign(b, { status: 'plano_nao_bate', texto: 'O valor que você paga não bate com nenhum plano da página.' })); continue; }
-        const pc = 1 - p.anual / (12 * p.mensal), eco = round2(12 * r.valor * pc);
+        const pc = 1 - p.anual / (12 * p.mensal), eco = round2(12 * valor * pc);
         if (pc < 0.03 || eco < 10) { assinaturas.push(Object.assign(b, { status: 'sem_vantagem', texto: 'O plano anual custa quase o mesmo que pagar por mês.' })); continue; }
         const x = Object.assign(b, { status: 'ok', texto: 'Dá para economizar no plano anual.', plano: p.plano, moeda: p.moeda, mensal: p.mensal, anual: p.anual, pct: Math.round(pc * 1000) / 10,
-          economia_ano: eco, preco_anual: p.moeda === 'BRL' ? p.anual : round2(12 * r.valor * (1 - pc)), estimado: p.moeda !== 'BRL' });
+          economia_ano: eco, preco_anual: p.moeda === 'BRL' ? p.anual : round2(12 * valor * (1 - pc)), estimado: p.moeda !== 'BRL' });
         assinaturas.push(x);
         dicas.push(Object.assign({ id: 'anual:' + x.chave }, x));
       }
@@ -1959,7 +1960,7 @@ function aporteInfo(ap) {
       <div class="btns-2"><button class="btn out" data-a="aporte-novo">${ic('plus', 'ic-s')}Cadastrar aporte</button></div>`;
   }
   const r = fx[0], conta = r.conta ? contaDe(r.conta) : null;
-  const quando = fx.length > 1 ? `${fx.length} aportes fixos nas contas a pagar` : `${r.freq === 'anual' ? `todo ano em ${MESES_LONGOS[+String(r.inicio).slice(5, 7) - 1]}, dividido por 12` : `todo dia ${r.dia}`}${conta ? `, saindo de ${esc(nomeConta(conta))}` : ''}`;
+  const quando = fx.length > 1 ? `${fx.length} aportes fixos nas contas a pagar` : `${mesesFixo(r) > 1 ? `${quandoFixo(r).replace(/, dia .*$/, '')}, dividido por ${mesesFixo(r)}` : `todo dia ${r.dia}`}${conta ? `, saindo de ${esc(nomeConta(conta))}` : ''}`;
   return `<div class="aporte-info"><b>${brl(ap)}</b><span>${quando[0].toUpperCase() + quando.slice(1)}.</span></div>
     ${ms.length > 1 ? grafAporte(ms, ap) : vazioG('O gráfico aparece depois de 2 meses de aportes.')}
     <div class="btns-2 ap-acoes"><button class="btn" data-a="aporte-ajustar">${ic('edit', 'ic-s')}${fx.length > 1 ? 'Ver os aportes' : 'Mudar o aporte'}</button>
@@ -2434,22 +2435,48 @@ function ocorrencia(r, ym) {
   o.dc = dataCaixa(o);
   return o;
 }
-// A recorrência acontece na competência ym? Mensal: todo mês; anual: no mês em que começou, todo ano.
+// 1.192.0 (o dono: "todos esses casos deve ter uma opção 'Outros' para que a pessoa tenha a libverdade total de indicar a cada
+// quantos dias ela quer fazer/ quantas horas, etc..."): o Outro do Repetir é o fixo de tantos em tantos meses, guardado com
+// freq 'meses' e o cada (24 = a cada 2 anos). As contas são as do calc.py: meses_fixo, repeticao, cada_fixo, ativa_em, ainda_vale
+const OUTRO_ATE = { minutos: 600, horas: 10, dias: 365, meses: 120, anos: 10 };  // o número do Outro: de 1 a tanto
+const numeroOutro = (v, un) => Number.isInteger(v) && v >= 1 && v <= OUTRO_ATE[un] ? v : 0;
+const mesesFixo = r => r.freq === 'anual' ? 12 : r.freq === 'meses' && numeroOutro(r.cada, 'meses') || 1;
+const repeticao = n => n === 12 ? { freq: 'anual' } : n > 1 ? { freq: 'meses', cada: n } : {};
+const cadaTxt = n => n === 1 ? 'todo mês' : n === 12 ? 'todo ano' : n % 12 ? `a cada ${n} meses` : `a cada ${n / 12} anos`;
+const diasTxt = n => n === 1 ? 'todo dia' : `a cada ${n} dias`;
+const porTempo = t => t.replace(/^todo /, 'por ');  // depois de um valor: por mês, por ano, a cada 3 meses
+// todo dia 10; todo ano em março, dia 10; a cada 3 meses, dia 10
+const quandoFixo = r => { const n = mesesFixo(r); return n === 1 ? `todo dia ${r.dia}` : `${cadaTxt(n)}${n % 12 ? '' : ` em ${MESES_LONGOS[+String(r.inicio).slice(5, 7) - 1]}`}, dia ${r.dia}`; };
+// A recorrência acontece na competência ym? Todo mês; no mês em que começou, todo ano; ou de tantos em tantos meses, contados do começo.
 function ativaEm(r, ym) {
-  const ini = r.inicio || '9999-99';
-  return ini <= ym && !(r.fim && r.fim < ym) && (r.freq !== 'anual' || ini.slice(5) === ym.slice(5));
+  const ini = r.inicio || '9999-99', n = mesesFixo(r);
+  return ini <= ym && !(r.fim && r.fim < ym) && (n === 1 || ((+ym.slice(0, 4) - +ini.slice(0, 4)) * 12 + +ym.slice(5, 7) - +ini.slice(5, 7)) % n === 0);
+}
+// o fixo ainda acontece depois do mês ym? 12 meses à frente, ou uma volta inteira do de 2 anos
+function aindaVale(r, ym) {
+  for (let k = Math.max(12, mesesFixo(r)); k > 0; k--) if (ativaEm(r, addYm(ym, k))) return true;
+  return false;
 }
 function proximaYm(r) {
   let ym = addYm(ymHoje(), 1) < (r.inicio || '') ? r.inicio : addYm(ymHoje(), 1);
-  for (let k = 0; k < 12 && !ativaEm(r, ym); k++) ym = addYm(ym, 1);
+  for (let k = 0; k < Math.max(12, mesesFixo(r)) && !ativaEm(r, ym); k++) ym = addYm(ym, 1);
   return ym;
 }
+// a próxima data do fixo, de hoje em diante; o que acabou não tem
+function proximaVez(r) {
+  const hj = iso(hoje());
+  let ym = ymHoje() < (r.inicio || '') ? r.inicio : ymHoje();
+  for (let k = 0; k <= Math.max(12, mesesFixo(r)); k++, ym = addYm(ym, 1)) if (ativaEm(r, ym) && dataFixo(r, ym) >= hj) return dataFixo(r, ym);
+  return '';
+}
+// 2 de fevereiro; 2 de fevereiro de 2028 (o ano, só quando não é este)
+const diaExtenso = d => `${+d.slice(8, 10)} de ${MESES_LONGOS[+d.slice(5, 7) - 1]}${d.slice(0, 4) === iso(hoje()).slice(0, 4) ? '' : ` de ${d.slice(0, 4)}`}`;
 // Aporte: um tipo de conta a pagar, o compromisso de aplicar nos seus investimentos. Os aportes fixos
-// (todo mês, ou todo ano dividido por 12) somam o aporte por mês da projeção na aba Invest.
+// (todo mês, todo ano dividido por 12, ou a cada 3 meses dividido por 3) somam o aporte por mês da projeção na aba Invest.
 const recPorId = () => memo('recId', () => new Map(S.d.recorrencias.map(r => [r.id, r])));
 const ehAporte = l => !!(l.aporte || (l.recorrencia && recPorId().get(l.recorrencia)?.aporte));
 const aportesFixos = () => S.d.recorrencias.filter(r => r.aporte && (!r.fim || r.fim >= ymHoje()));
-const aporteMensal = () => round2(aportesFixos().reduce((s, r) => s + (+r.valor || 0) / (r.freq === 'anual' ? 12 : 1), 0));
+const aporteMensal = () => round2(aportesFixos().reduce((s, r) => s + mensalRec(r), 0));
 function novoAporte() {
   abrirLancamento(null, { tipo: 'despesa', aporte: true, categoria: 'c-investimentos', repete: 'mensal', cartao: false });
 }
@@ -4057,6 +4084,8 @@ function horasDe(v) {
 }
 // «7,5», «172» (uma casa, sem o «,0»): o mesmo do fmt_h do horas.py
 const fmtH = h => { const t = (Math.floor(round2(h) * 10 + 0.5) / 10).toFixed(1).replace('.', ','); return t.endsWith(',0') ? t.slice(0, -2) : t; };
+// 1.192.0: as horas de uma linha como foram lançadas («9,25»: 7:30 às 17:30 com 45 min de pausa); o mesmo do fmt_lance do horas.py
+const horasTxt = h => String(round2(h)).replace('.', ',');
 const nomeMesH = ym => MESES_LONGOS[+ym.slice(5, 7) - 1];
 const diasUteisTxt = n => `${n} ${n === 1 ? 'dia útil' : 'dias úteis'}`;
 function horasCfg(d = S.d) {
@@ -4189,14 +4218,18 @@ function abrirHoras(id, ym, sobre) {
   const x = id ? listaHoras().find(y => y.id === id) : null;
   if (id && !x) { toast('Essa linha de horas não existe mais.'); return; }
   const hj = iso(hoje()), data = x ? x.data : pData(ym) ? ym : ym && ym < hj.slice(0, 7) ? dataNoMes(ym, 31) : hj;  // 1.192.0: ou o dia
-  HF = { id: x ? x.id : null, horas: x ? fmtH(x.horas) : '', data, obs: x ? x.obs || '' : '', erro: '',
-    ini: x && x.ini || '', fim: x && x.fim || '', pausa: x && x.pausa != null ? x.pausa : 60 };
+  const pausa = x && x.pausa != null ? +x.pausa : 60, outro = !PAUSAS.some(([v]) => v === pausa);
+  HF = { id: x ? x.id : null, horas: x ? horasTxt(x.horas) : '', data, obs: x ? x.obs || '' : '', erro: '',
+    ini: x && x.ini || '', fim: x && x.fim || '', pausa, outro, ...naUnidade(outro ? pausa : 45, ['minutos', 'horas']) };
   abrirFolha(montarHoras, () => { HF = null; }, sobre);
 }
 /* 1.189.0 (o dono: "horas trabalhadas podem ser calculadas com hora início e com pausa almoço — exemplo: comecei 07h30,
    parei 17h30, 1h de almoço, o tempo você já aponta nele"): com o Início e o Fim, as Horas saem do horário menos a pausa
    (o Fim antes do Início passa da meia-noite). «7:30», «7h30», «0730» e «7» valem. */
 const PAUSAS = [[0, 'Sem pausa', 'x'], [30, '30 min', 'coffee'], [60, '1 h', 'coffee'], [90, '1h30', 'coffee']];
+const pausaTxt = n => n < 60 ? `${n} min` : `${Math.floor(n / 60)}${n % 60 ? 'h' + String(n % 60).padStart(2, '0') : ' h'}`;
+// 1.192.0: a pausa em minutos: a pronta ou a do Outro (f.outro); com o número fora da faixa, null, e as horas não mudam
+const pausaDe = f => f.outro ? cadaForm(f) || null : +f.pausa || 0;
 function minDe(v) {
   const m = /^(\d{1,2})(?:[:h]?(\d{2}))?h?$/.exec(String(v || '').trim().toLowerCase().replace(/\s/g, ''));
   if (!m) return null;
@@ -4205,16 +4238,16 @@ function minDe(v) {
 }
 const hhmm = n => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
 function horasDoHorario(f) {
-  const a = minDe(f.ini), b = minDe(f.fim);
-  if (a == null || b == null) return null;
-  const d = (b > a ? b - a : b - a + 1440) - (+f.pausa || 0);
+  const a = minDe(f.ini), b = minDe(f.fim), p = pausaDe(f);
+  if (a == null || b == null || p == null) return null;
+  const d = (b > a ? b - a : b - a + 1440) - p;
   return d > 0 ? round2(d / 60) : null;
 }
 // o Horas segue o horário, sem desenhar a folha de novo (o cursor fica no campo)
 function seguirHorario() {
   const n = horasDoHorario(HF);
   if (n == null) return;
-  HF.horas = fmtH(n);
+  HF.horas = horasTxt(n);
   const el = $('#hf-horas');
   if (el && document.activeElement !== el) el.value = HF.horas;
 }
@@ -4224,10 +4257,10 @@ function previaHoras() {
   const d2 = Object.assign({}, S.d, { horas: listaHoras().filter(y => y.id !== f.id).concat([{ id: '_', data: f.data, horas: n }]) }), c = horasCfg();
   if (ym === ymHoje()) {
     const e = estadoHoras(d2);
-    return `Com estas ${fmtH(n)} h, ${nomeMesH(ym)} fica com <b>${fmtH(e.horas)} h em ${diasUteisTxt(e.uteis)}</b>${e.media ? `, ${fmtH(e.media)} h por dia` : ''}. Previsão de ${fmtH(e.previsao)} h, ${brl(e.projetado, 0)} no salário de ${nomeMesH(ym)}.`;
+    return `Com estas ${horasTxt(n)} h, ${nomeMesH(ym)} fica com <b>${fmtH(e.horas)} h em ${diasUteisTxt(e.uteis)}</b>${e.media ? `, ${fmtH(e.media)} h por dia` : ''}. Previsão de ${fmtH(e.previsao)} h, ${brl(e.projetado, 0)} no salário de ${nomeMesH(ym)}.`;
   }
   const t = horasDoMes(ym, d2);
-  return `Com estas ${fmtH(n)} h, ${nomeMesH(ym)} fica com <b>${fmtH(t)} h</b>, ${brl(round2(t * c.valor), 0)} no salário de ${nomeMesH(ym)}.`;
+  return `Com estas ${horasTxt(n)} h, ${nomeMesH(ym)} fica com <b>${fmtH(t)} h</b>, ${brl(round2(t * c.valor), 0)} no salário de ${nomeMesH(ym)}.`;
 }
 function montarHoras() {
   const f = HF, p = previaHoras();
@@ -4237,7 +4270,9 @@ function montarHoras() {
       <div class="pref"><span>Início</span><input id="hf-ini" data-hf="ini" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="07:30" value="${esc(f.ini)}" aria-label="Início"></div>
       <div class="pref"><span>Fim</span><input id="hf-fim" data-hf="fim" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="17:30" value="${esc(f.fim)}" aria-label="Fim"></div></div>
       <div class="lbl hf-pausa-l">${ic('coffee', 'ic-s')}Pausa</div>
-      <div class="seg mini hf-pausa" role="radiogroup" aria-label="Pausa">${PAUSAS.map(([v, t, i]) => `<button type="button" class="${+f.pausa === v ? 'on' : ''}" role="radio" aria-checked="${+f.pausa === v}" data-a="hf-pausa" data-v="${v}">${ic(i, 'ic-s')}${t}</button>`).join('')}</div>
+      <div class="seg mini hf-pausa" role="radiogroup" aria-label="Pausa">${PAUSAS.map(([v, t, i]) => { const on = !f.outro && +f.pausa === v; return `<button type="button" class="${on ? 'on' : ''}" role="radio" aria-checked="${on}" data-a="hf-pausa" data-v="${v}">${ic(i, 'ic-s')}${t}</button>`; }).join('')}
+        ${btOutro(f.outro, `role="radio" aria-checked="${!!f.outro}" data-a="hf-pausa" data-v="outro"`, cadaForm(f) && pausaTxt(cadaForm(f)))}</div>
+      ${f.outro ? outroForm(f, 'hf', 'hf-pausa', ['minutos', 'horas'], { antes: '', erro: f.erroCada }) : ''}
       <div class="ajuda">Com o início e o fim, as horas saem sozinhas.</div></div>
     ${campoData('hf-data', `${ic('calendar', 'ic-s')}Dia`, f.data, 'data-hf="data"', { tipo: 'passado', max: iso(hoje()) })}
     <div class="campo"><label for="hf-obs">${ic('edit', 'ic-s')}Observação</label><textarea id="hf-obs" class="inp grow" rows="1" data-hf="obs" maxlength="200" placeholder="Ex.: projeto, cliente">${esc(f.obs)}</textarea></div>
@@ -4251,16 +4286,17 @@ function salvarHoras(eOutro) {
   if (!pData(f.data) || f.data > iso(hoje())) { f.erro = 'Escolha um dia até hoje.'; pintarFolha(); return; }
   const obs = String(f.obs || '').replace(/\s+/g, ' ').trim().slice(0, 200), id = f.id;
   // 1.189.0: o horário fica junto, para a próxima edição (só quando as horas são as dele)
-  const a = minDe(f.ini), b = minDe(f.fim), hor = a != null && b != null && horasDoHorario(f) === n ? { ini: hhmm(a), fim: hhmm(b), pausa: +f.pausa || 0 } : {};
+  const a = minDe(f.ini), b = minDe(f.fim), hor = a != null && b != null && horasDoHorario(f) === n ? { ini: hhmm(a), fim: hhmm(b), pausa: pausaDe(f) } : {};
+  if (a != null && b != null && pausaDe(f) == null) { f.erroCada = true; pintarFolha(); return; }
   persistir(d => {
     d.horas = listaHoras(d);
     const o = Object.assign({ id: id || uid(), data: f.data, horas: n }, hor, obs ? { obs } : {}), i = id ? d.horas.findIndex(y => y.id === id) : -1;
     if (i >= 0) d.horas[i] = o; else d.horas.push(o);
-  }, id ? 'Horas salvas' : outro ? ADICIONADO : `${fmtH(n)} h lançadas`, true).then(ok => {
+  }, id ? 'Horas salvas' : outro ? ADICIONADO : `${horasTxt(n)} h lançadas`, true).then(ok => {
     if (!ok) return;
     // 1.192.0: por cima dos Dias sem horas, volta para eles; lançado o último, os dois fecham
     if (!outro) { const de = PILHA[PILHA.length - 1]; fecharFolha(false, !(de && de.montar === montarDiasSemHoras && !diasSemHoras().length)); return; }
-    HF = { id: null, horas: '', data: f.data, obs: f.obs, erro: '', ini: '', fim: '', pausa: f.pausa };  // 1.163.0: as próximas no mesmo dia e com a mesma observação
+    HF = { id: null, horas: '', data: f.data, obs: f.obs, erro: '', ini: '', fim: '', pausa: f.pausa, outro: f.outro, cada: f.cada, cadaUn: f.cadaUn };  // 1.163.0: as próximas no mesmo dia e com a mesma observação
     depoisDoOutro('#hf-horas');
   });
 }
@@ -4293,7 +4329,7 @@ function montarVerHoras() {
     ${linhas.length || folgas.length ? `<div class="hv-lista">${[...linhas, ...folgas].sort((x, y) => String(y.data).localeCompare(String(x.data))).map(x => x.folga
       ? `<div class="op"><span class="op-ic neutro">${ic('coffee')}</span><span class="op-t"><b>${diaLongoH(x.data)}</b><span>Não trabalhei</span></span><button class="btn peq" data-a="horas-folga-tirar" data-v="${x.data}" aria-label="Desfazer: ${diaCurtoH(x.data)}">${ic('back', 'ic-s')}Desfazer</button></div>`
       : `<button class="op" data-a="horas-editar" data-id="${esc(x.id)}"><span class="op-ic ok">${ic('clock')}</span>
-      <span class="op-t"><b>${diaLongoH(x.data)}</b>${x.obs ? `<span>${esc(x.obs)}</span>` : ''}</span><span class="op-n ent">${fmtH(x.horas)} h</span>${ic('chev', 'chev')}</button>`).join('')}</div>` : ''}`;
+      <span class="op-t"><b>${diaLongoH(x.data)}</b>${x.obs ? `<span>${esc(x.obs)}</span>` : ''}</span><span class="op-n ent">${horasTxt(x.horas)} h</span>${ic('chev', 'chev')}</button>`).join('')}</div>` : ''}`;
   return { titulo: `Horas de ${nomeMesH(ym)}`, icone: 'clock', corpo,
     pe: `<button class="btn nova larga" data-a="horas-nova" data-v="${ym}">${ic('plus')}Lançar horas</button>` };
 }
@@ -4357,7 +4393,7 @@ function abrirLancamento(id, preset) {
     LF = { id: l.id, virtual: !!l.virtual, recorrencia: l.recorrencia || null, competencia: l.competencia || null, grupo: l.grupo || null,
       parcela: l.parcela || null, ajuste: !!l.ajuste, tipo: l.tipo, valor: +l.valor || 0, descricao: l.descricao || '', categoria: l.categoria || '',
       data: l.data, pago: !!l.pago, pagoMexido: true, conta: l.conta || '', cartao: !!l.cartao, obs: l.obs || '', obsAberta: !!l.obs,
-      repete: 'nao', vezes: 12, erros: {}, catsNovas: [],
+      repete: 'nao', vezes: 12, cada: '3', cadaUn: 'meses', erros: {}, catsNovas: [],
       partes: clone(l.partes || []), descontos: clone(l.descontos || []), descAberto: String(id).startsWith('d:'), recibo: null, lendoRecibo: false,
       vinculo: l.vinculo || '', ligadosNovos: [], aporte: ehAporte(l), pagoOrig: !!l.pago, valorOrig: +l.valor || 0,
       faturaPaga: l.pago && l.fatura ? [chavePago(l), l.fatura] : null,
@@ -4367,7 +4403,7 @@ function abrirLancamento(id, preset) {
   } else {
     const tipo = preset?.tipo || 'despesa';
     LF = Object.assign({ id: null, tipo, valor: 0, descricao: '', categoria: '', data: iso(hoje()), pago: true, pagoMexido: false,
-      obs: '', obsAberta: false, repete: 'nao', vezes: 10, erros: {}, catsNovas: [],
+      obs: '', obsAberta: false, repete: 'nao', vezes: 10, cada: '3', cadaUn: 'meses', erros: {}, catsNovas: [],
       partes: [], descontos: [], descAberto: false, recibo: null, lendoRecibo: false, vinculo: '', ligadosNovos: [], pagoOrig: false, investimento: '', fds: '' }, ultimaConta(tipo), preset || {});
   }
   abrirFolha(montarFormLanc);
@@ -4411,15 +4447,50 @@ function luzTravada(f) {
 }
 // o lançamento deste mês do fixo da luz, com a projeção que o atualizar_energia escreve
 const luzDoMes = rid => S.d.lancamentos.find(l => l.recorrencia === rid && l.competencia === ymHoje() && !l.pulado && /(?:^| · )Energia: /.test(l.obs || ''));
-// 1.152.0: Se cair no fim de semana, no fixo novo (Todo mês, Todo ano) e no que já existe (vale no Todos os meses).
+// 1.192.0: o Repetir da janela: o que se repete, de quantos em quantos meses, e os nomes de cada caso no pé e nos avisos
+const repeteFixo = f => ['mensal', 'anual', 'meses'].includes(f.repete);
+const mesesForm = f => f.repete === 'anual' ? 12 : f.repete === 'meses' && cadaForm(f) || 1;
+const nomesFixo = n => n === 1 ? ['deste mês', 'Salvar só este mês', 'Salvar todos os meses', 'este mês'] : n === 12 ? ['deste ano', 'Salvar só este ano', 'Salvar todos os anos', 'este ano']
+  : ['desta vez', 'Salvar só esta vez', 'Salvar todas as vezes', 'esta vez'];
+// 1.192.0 (o PADROES.md, «O Outro em toda escolha de tempo»): o Outro, com o lápis, no fim das opções; marcado, o número e, quando
+// há mais de uma, a unidade em botões, logo abaixo. O data-diz é o escolhido em palavras: o título fechado nunca diz só «Outro»
+const btOutro = (on, attrs, diz) => `<button type="button" class="${on ? 'on' : ''}" ${on && diz != null ? `data-diz="${esc(diz || 'Nenhum')}" ` : ''}${attrs}>${ic('edit', 'ic-s')}Outro</button>`;
+function numOutro(valor, attrs, { antes = 'A cada', depois = '', unidades = '', erro = '', ajuda = '' } = {}) {
+  const campo = `<div class="pref${erro ? ' erro' : ''}">${antes ? `<span>${antes}</span>` : ''}<input inputmode="numeric" maxlength="3" autocomplete="off" value="${esc(String(valor || ''))}" ${attrs}>${depois ? `<span>${depois}</span>` : ''}</div>`;
+  return `<div class="outro-n">${unidades ? `<div class="duo">${campo}<div><div class="seg mini" role="radiogroup" aria-label="Unidade">${unidades}</div></div></div>` : campo}${erro ? `<div class="msg-erro">${erro}</div>` : ''}${ajuda ? `<div class="ajuda">${ajuda}</div>` : ''}</div>`;
+}
+// numa janela: f.cada é o que foi digitado e f.cadaUn a unidade (form: o data- do campo; acao: a dos botões). cadaForm dá o
+// número como fica guardado (em minutos, dias ou meses; 0: fora da faixa) e naUnidade faz o caminho de volta (24 meses: 2 anos)
+const UN_VALE = { horas: 60, anos: 12 };
+const cadaForm = f => numeroOutro(/^\d+$/.test(f.cada) ? +f.cada : 0, f.cadaUn) * (UN_VALE[f.cadaUn] || 1);
+const faixaOutro = un => `De 1 a ${OUTRO_ATE[un]} ${un}.`;
+function naUnidade(n, uns) {
+  const [un, maior] = uns;
+  return UN_VALE[maior] && n % UN_VALE[maior] === 0 ? { cada: String(n / UN_VALE[maior]), cadaUn: maior } : { cada: String(n), cadaUn: un };
+}
+function outroForm(f, form, acao, uns, { antes = 'A cada', erro = false, ajuda = '' } = {}) {
+  const un = u => `<button type="button" class="${f.cadaUn === u ? 'on' : ''}" role="radio" aria-checked="${f.cadaUn === u}" data-a="${acao}" data-k="cadaUn" data-v="${u}">${ic(uns[0] === 'minutos' ? 'clock' : 'calendar', 'ic-s')}${maiuscula(u)}</button>`;
+  return numOutro(f.cada, `id="${form}-cada" data-${form}="cada" aria-label="${antes ? 'A cada quantos' : f.cadaUn === 'horas' ? 'Quantas' : 'Quantos'} ${f.cadaUn}"`,
+    { antes, unidades: uns.map(un).join(''), erro: erro ? faixaOutro(f.cadaUn) : '', ajuda });
+}
+const digitarCada = (f, el) => { f.cada = el.value = el.value.replace(/\D/g, '').slice(0, 3); pintarFolhaDepois(); };
+// nas Configurações, que gravam na hora: tocar no Outro começa em 10 dias, e o número grava ao sair dele (data-outro-dias)
+function escolhaDias(k, acao, prontas, vale, rotulo, antes = '', cls = '') {
+  const outro = !prontas.some(([v]) => v === vale);
+  return `<div class="seg mini${cls}" data-sc-grade role="radiogroup" aria-label="${rotulo}">${prontas.map(([v, t]) =>
+    `<button class="${v === vale ? 'on' : ''}" role="radio" aria-checked="${v === vale}" data-a="${acao}" data-v="${v}">${ic(v ? 'calendar' : 'x', 'ic-s')}${t}</button>`).join('')}${
+    btOutro(outro, `role="radio" aria-checked="${outro}" data-a="${acao}" data-v="${outro ? vale : 10}"`)}</div>${
+    outro ? numOutro(vale, `data-outro-dias="${k}" aria-label="A cada quantos dias"`, { antes, depois: vale === 1 ? 'dia' : 'dias' }) : ''}`;
+}
+// 1.152.0: Se cair no fim de semana, no fixo novo (Todo mês, Todo ano, Outro) e no que já existe (vale no Salvar todos os meses).
 // O exemplo é a próxima vez que o dia cai num sábado, domingo ou feriado (1.165.0), a partir do mês da data.
 function campoFds(f, r) {
-  const v = FDS.includes(f.fds) ? f.fds : '', anual = r ? r.freq === 'anual' : f.repete === 'anual';
+  const v = FDS.includes(f.fds) ? f.fds : '', passo = r ? mesesFixo(r) : mesesForm(f);
   const dia = r ? +r.dia || 1 : +String(f.data).slice(8, 10) || 1, ym0 = ymDe(f.data);
   const b = (k, icone, txt) => `<button class="${v === k ? 'on' : ''}" data-a="lf-set" data-k="fds" data-v="${k}">${ic(icone, 'ic-s')}${txt}</button>`;
   let ex = '';
-  for (let k = 0; v && !ex && k < (anual ? 8 : 12); k++) {
-    const ym = addYm(ym0, anual ? k * 12 : k), d0 = dataNoMes(ym, dia), w = pData(d0).getDay(), fer = feriado(d0);
+  for (let k = 0; v && !ex && k < (passo > 1 ? 8 : 12); k++) {
+    const ym = addYm(ym0, k * passo), d0 = dataNoMes(ym, dia), w = pData(d0).getDay(), fer = feriado(d0);
     if (diaUtil(d0)) continue;
     const d1 = ajustaFds(d0, v), ano = ym.slice(0, 4) !== iso(hoje()).slice(0, 4) ? ` de ${ym.slice(0, 4)}` : '';
     ex = `Em ${MESES_LONGOS[+ym.slice(5) - 1]}${ano}, o dia ${+d0.slice(8)} ${fer && w !== 0 && w !== 6 ? `é feriado (${fer})` : `cai num ${DIAS_LONGOS[w]}`}: fica para ${DIAS_LONGOS[pData(d1).getDay()]}, ${+d1.slice(8)}${d1.slice(0, 7) !== d0.slice(0, 7) ? ` de ${MESES_LONGOS[+d1.slice(5, 7) - 1]}` : ''}.`;
@@ -4427,7 +4498,7 @@ function campoFds(f, r) {
   const mudou = r && v !== (FDS.includes(r.fds) ? r.fds : '');
   return `<div class="campo lf-fds"><div class="lbl">Se cair no fim de semana ou feriado</div><div class="seg mini" style="margin:0">
     ${b('', 'calendar', 'No mesmo dia')}${b('seg', 'chev', 'No dia útil seguinte')}${b('sex', 'back', 'No dia útil anterior')}</div>
-    ${ex || mudou ? `<div class="ajuda">${ex}${ex && mudou ? ' ' : ''}${mudou ? `Vale no Salvar todos os ${anual ? 'anos' : 'meses'}.` : ''}</div>` : ''}</div>`;
+    ${ex || mudou ? `<div class="ajuda">${ex}${ex && mudou ? ' ' : ''}${mudou ? `Vale no ${nomesFixo(passo)[2]}.` : ''}</div>` : ''}</div>`;
 }
 function montarFormLanc() {
   const f = LF, rec = f.tipo === 'receita', hj = iso(hoje());
@@ -4452,17 +4523,17 @@ function montarFormLanc() {
     c += `<div class="campo"><div class="lbl">Tipo</div><div class="seg tipo-seg" style="margin:0"><button class="${!rec && !apo ? 'on sai-on' : ''}" data-a="lf-tipo" data-v="despesa">${ic('minus', 'ic-s')}Despesa</button>
       <button class="${rec ? 'on ent-on' : ''}" data-a="lf-tipo" data-v="receita">${ic('plus', 'ic-s')}Recebimento</button>
       <button class="${apo ? 'on apo-on' : ''}" data-a="lf-tipo" data-v="aporte">${ic('wallet', 'ic-s')}Aporte</button></div></div>`;
-    if (apo) c += `<div class="aviso-fixo">${ic('wallet', 'ic-s')}<span>${f.repete === 'mensal' || f.repete === 'anual' ? 'Entra no aporte por mês da projeção.' : 'Para entrar na projeção, escolha Todo mês.'}</span></div>`;
+    if (apo) c += `<div class="aviso-fixo">${ic('wallet', 'ic-s')}<span>${repeteFixo(f) ? 'Entra no aporte por mês da projeção.' : 'Para entrar na projeção, escolha Todo mês.'}</span></div>`;
   }
-  const anualR = r && r.freq === 'anual';
-  if (r && r.aporte) c += `<div class="aviso-fixo">${ic('wallet', 'ic-s')}<span>Aporte nos seus investimentos, ${anualR ? `todo ano em ${MESES_LONGOS[+r.inicio.slice(5) - 1]}, dia ${r.dia}` : `todo dia ${r.dia}`}${fdsTxt(r)}. Valor padrão ${brl(r.valor)}; ele soma o aporte por mês da projeção na aba Invest.</span></div>`;
-  else if (r && r.vinculo && !rec) c += `<div class="aviso-fixo">${ic('repeat', 'ic-s')}<span>Gasto fixo, descontado de ${esc(recPorId().get(r.vinculo)?.descricao || 'um recebimento')} todo mês. Valor padrão ${brl(r.valor)}.</span></div>`;
-  else if (r) c += `<div class="aviso-fixo">${ic('repeat', 'ic-s')}<span>${rec ? 'Recebimento' : 'Gasto'} fixo, ${anualR ? `todo ano em ${MESES_LONGOS[+r.inicio.slice(5) - 1]}, dia ${r.dia}` : `todo dia ${r.dia}`}${fdsTxt(r)}. ${!rec && r.id === S.luzFixo ? 'O valor vem do consumo de energia.' : rec && horasCfg().ligado && r.id === horasCfg().fixo ? 'O valor vem das horas que você lança.' : `Valor padrão ${brl(r.valor)}.`} ${f.virtual ? (anualR ? 'Falta confirmar este ano.' : 'Falta confirmar este mês.') : ''}</span></div>`;
+  const nomesR = r && nomesFixo(mesesFixo(r));
+  if (r && r.aporte) c += `<div class="aviso-fixo">${ic('wallet', 'ic-s')}<span>Aporte nos seus investimentos, ${quandoFixo(r)}${fdsTxt(r)}. Valor padrão ${brl(r.valor)}; ele soma o aporte por mês da projeção na aba Invest.</span></div>`;
+  else if (r && r.vinculo && !rec) c += `<div class="aviso-fixo">${ic('repeat', 'ic-s')}<span>Gasto fixo, descontado de ${esc(recPorId().get(r.vinculo)?.descricao || 'um recebimento')} ${cadaTxt(mesesFixo(r))}. Valor padrão ${brl(r.valor)}.</span></div>`;
+  else if (r) c += `<div class="aviso-fixo">${ic('repeat', 'ic-s')}<span>${rec ? 'Recebimento' : 'Gasto'} fixo, ${quandoFixo(r)}${fdsTxt(r)}. ${!rec && r.id === S.luzFixo ? 'O valor vem do consumo de energia.' : rec && horasCfg().ligado && r.id === horasCfg().fixo ? 'O valor vem das horas que você lança.' : `Valor padrão ${brl(r.valor)}.`} ${f.virtual ? `Falta confirmar ${nomesR[3]}.` : ''}</span></div>`;
   if (f.parcela) c += `<div class="aviso-fixo">${ic('calendar', 'ic-s')}<span>Parcela ${esc(f.parcela)}</span></div>`;
   const comPartes = false;
   const brutoTxt = rec && (f.descontos.length || f.descAberto) ? 'bruto' : '';
   const rotValor = f.repete === 'parcelado' ? 'Valor total' : comPartes ? 'Bruto (soma dos créditos)'
-    : ['Valor', brutoTxt, r ? (anualR ? 'deste ano' : 'deste mês') : ''].filter(Boolean).join(' ');
+    : ['Valor', brutoTxt, r ? nomesR[0] : ''].filter(Boolean).join(' ');
   c += comPartes
     ? `<div class="campo"><div class="lbl">${rotValor}</div><div class="pref grande lido"><span>R$</span><b id="lf-bruto">${NF2.format(somaPartes(f.partes))}</b></div>${msg('valor')}</div>`
     : luzTravada(f)
@@ -4510,20 +4581,23 @@ function montarFormLanc() {
   }
   }
   if (!f.id) {
+    const outro = f.repete === 'meses', nCada = cadaForm(f);
     c += `<div class="campo"><div class="lbl">Repetir</div><div class="seg mini" style="margin:0">
       <button class="${f.repete === 'nao' ? 'on' : ''}" data-a="lf-set" data-k="repete" data-v="nao">${ic('calendar')}Uma vez</button>
       <button class="${f.repete === 'mensal' ? 'on' : ''}" data-a="lf-set" data-k="repete" data-v="mensal">${ic('repeat')}Todo mês</button>
       <button class="${f.repete === 'anual' ? 'on' : ''}" data-a="lf-set" data-k="repete" data-v="anual">${ic('repeat')}Todo ano</button>
-      <button class="${f.repete === 'parcelado' ? 'on' : ''}" data-a="lf-set" data-k="repete" data-v="parcelado">${ic('card')}Parcelado</button></div>`;
+      <button class="${f.repete === 'parcelado' ? 'on' : ''}" data-a="lf-set" data-k="repete" data-v="parcelado">${ic('card')}Parcelado</button>
+      ${btOutro(outro, 'data-a="lf-set" data-k="repete" data-v="meses"', nCada && maiuscula(cadaTxt(nCada)))}</div>`;
     if (f.repete === 'mensal') c += `<div class="ajuda">Todo dia ${+f.data.slice(8, 10)}, a partir de ${MESES_LONGOS[+f.data.slice(5, 7) - 1]}.</div>`;
     if (f.repete === 'anual') c += `<div class="ajuda">Todo ano em ${+f.data.slice(8, 10)} de ${MESES_LONGOS[+f.data.slice(5, 7) - 1]}.</div>`;
+    if (outro) c += outroForm(f, 'lf', 'lf-set', ['meses', 'anos'], { erro: f.erros.cada, ajuda: nCada && pData(f.data) ? `Depois desta, em ${diaExtenso(somaMeses(f.data, nCada))}.` : '' });
     if (f.repete === 'parcelado') {
       const n = +f.vezes || 0;
       c += `<div class="duo duo-vezes"><div class="pref${err('vezes')}"><input data-lf="vezes" inputmode="numeric" value="${f.vezes || ''}" placeholder="10"><span>vezes</span></div>
         <div class="ajuda" style="margin:0;align-self:center">${n >= 2 && f.valor ? `${n}x de <b>${brl(parcelaDe(f.valor, n))}</b>` : ''}</div></div>${msg('vezes')}`;
     }
     c += `</div>`;
-    if (f.repete === 'mensal' || f.repete === 'anual') c += campoFds(f, null);
+    if (repeteFixo(f)) c += campoFds(f, null);
   }
   c += `<div class="campo">${botaoObs(f, 'lf-obs')}
     ${f.obsAberta ? `<textarea class="inp obs-txt" data-lf="obs" rows="3" placeholder="Algo para lembrar">${esc(f.obs)}</textarea>` : ''}</div>`;
@@ -4539,8 +4613,7 @@ function montarFormLanc() {
   // 1.131.2 (o dono: "os botões verdes de gravar, devem mostrar Adicionar, se de fato estou adicionando, se não deve mostrar
   // SALVAR"): o novo e o duplicado com o Adicionar; 1.163.0: o Adicionar e lançar outro só no novo (no duplicado, não)
   if (!f.id) pe = `${f.duplicando ? '' : botaoOutro('lf-salvar', 'Adicionar e lançar outro')}<button class="btn pri" data-a="lf-salvar">${ic('plus')}Adicionar</button>`;
-  else if (f.recorrencia) pe = anualR ? `${lix}<button class="btn" data-a="lf-salvar" data-v="este">${ic('calendar')}Salvar só este ano</button><button class="btn pri" data-a="lf-salvar" data-v="todos">${ic('calendar')}Salvar todos os anos</button>`
-    : `${lix}<button class="btn" data-a="lf-salvar" data-v="este">${ic('calendar-days')}Salvar só este mês</button><button class="btn pri" data-a="lf-salvar" data-v="todos">${ic('calendar')}Salvar todos os meses</button>`;
+  else if (f.recorrencia) pe = `${lix}<button class="btn" data-a="lf-salvar" data-v="este">${ic('calendar-days')}${(nomesR || nomesFixo(1))[1]}</button><button class="btn pri" data-a="lf-salvar" data-v="todos">${ic('calendar')}${(nomesR || nomesFixo(1))[2]}</button>`;
   else pe = `${lix}<button class="btn" data-a="lf-duplicar">${ic('copy', 'ic-s')}Duplicar</button><button class="btn pri" data-a="lf-salvar">${ic('check')}Salvar</button>`;
   return { titulo, corpo: c, pe };
 }
@@ -4552,6 +4625,7 @@ function salvarLanc(alcance, eOutro) {
   f.erros = {};
   if (!(f.valor > 0) && !travada) f.erros.valor = 'Coloque o valor.';  // travado, o valor vem do consumo (zero no começo do mês)
   if (!f.id && f.repete === 'parcelado' && !(+f.vezes >= 2 && +f.vezes <= 120)) f.erros.vezes = 'De 2 a 120 vezes.';
+  if (!f.id && f.repete === 'meses' && !cadaForm(f)) f.erros.cada = true;
   if (!pData(f.data)) f.erros.valor = f.erros.valor || 'Data inválida.';
   const aplicando = f.tipo !== 'receita' && !!f.aporte && !!f.pago && !f.pagoOrig;
   f.erroInv = aplicando && invsDoAporte().length && !invsDoAporte().some(i => i.id === f.investimento) ? 'Escolha em qual investimento o aporte foi aplicado.' : '';
@@ -4593,10 +4667,10 @@ function salvarLanc(alcance, eOutro) {
       if (rr) rr.investimento = invAp.id;
     }
     if (novo) {
-      if (f.repete === 'mensal' || f.repete === 'anual') {
+      if (repeteFixo(f)) {
         const r = { id: 'r-' + uid(), tipo: base.tipo, descricao: base.descricao, valor: base.valor, categoria: base.categoria, conta: base.conta,
           cartao: base.cartao, obs: base.obs, dia: +f.data.slice(8, 10), inicio: ymDe(f.data), fim: null };
-        if (f.repete === 'anual') r.freq = 'anual';
+        Object.assign(r, repeticao(mesesForm(f)));
         if (FDS.includes(f.fds)) r.fds = f.fds;
         if (base.partes) r.partes = clone(base.partes);
         if (base.descontos) r.descontos = clone(base.descontos);
@@ -4606,7 +4680,7 @@ function salvarLanc(alcance, eOutro) {
         d.recorrencias.push(r);
         const mat = Object.assign({}, base, { recorrencia: r.id, competencia: ymDe(f.data) });
         if (base.pago) d.lancamentos.push(recFinal = materializar(mat)); else recFinal = mat;
-        if (rec && f.repete === 'mensal') ridRec = r.id;
+        if (rec) ridRec = r.id;
       } else if (f.repete === 'parcelado') {
         const n = +f.vezes, cada = parcelaDe(base.valor, n), g = 'g-' + uid();
         for (let k = 0; k < n; k++) {
@@ -4650,7 +4724,7 @@ function salvarLanc(alcance, eOutro) {
       recFinal = x;
     }
     if (rec && ridRec && recFinal) { criarLigados(d, f, ridRec, recFinal); baixaVinculados(d, recFinal); }
-  }, novo ? (apo && f.repete === 'mensal' ? 'Aporte cadastrado: todo mês, também na projeção' : f.repete === 'mensal' ? 'Fixo cadastrado: aparece todo mês' : f.repete === 'anual' ? 'Fixo cadastrado: aparece todo ano' : f.repete === 'parcelado' ? `${f.vezes} parcelas lançadas` : 'Lançado') : 'Salvo').then(ok => {
+  }, novo ? (repeteFixo(f) ? (apo ? `Aporte cadastrado: ${cadaTxt(mesesForm(f))}, também na projeção` : `Fixo cadastrado: aparece ${cadaTxt(mesesForm(f))}`) : f.repete === 'parcelado' ? `${f.vezes} parcelas lançadas` : 'Lançado') : 'Salvo').then(ok => {
     if (!ok) return;
     if (eOutro) {
       LF = Object.assign({}, LF, { id: null, valor: 0, descricao: '', obs: '', obsAberta: false, repete: 'nao', erros: {}, pagoMexido: false, catsNovas: [], partes: [], descontos: [], descAberto: false, recibo: null, ligadosNovos: [], recorrencia: null, virtual: false });
@@ -4665,11 +4739,11 @@ function excluirLanc() {
   if (f.recorrencia) {
     // apagar um fixo: só esta vez, parar daqui para frente (fica o que já foi) ou apagar o fixo inteiro com o que ele lançou
     const ym = f.competencia, rid = f.recorrencia;
-    const r0 = S.d.recorrencias.find(x => x.id === rid), anual = r0?.freq === 'anual';
+    const passo = mesesFixo(S.d.recorrencias.find(x => x.id === rid) || {}), anual = passo === 12;
     const lancados = S.d.lancamentos.filter(x => x.recorrencia === rid && !x.pulado).length;
-    const mes = anual ? `${MESES_LONGOS[+ym.slice(5) - 1]} de ${ym.slice(0, 4)}` : MESES_LONGOS[+ym.slice(5) - 1];
+    const mes = passo > 1 ? nomeMes(ym) : MESES_LONGOS[+ym.slice(5) - 1];
     escolher({
-      titulo: 'Apagar fixo', texto: `<b>${esc(f.descricao)}</b> é ${f.tipo === 'receita' ? 'um recebimento' : 'um gasto'} fixo, ${anual ? 'todo ano' : 'todo mês'}. O que você quer apagar?`,
+      titulo: 'Apagar fixo', texto: `<b>${esc(f.descricao)}</b> é ${f.tipo === 'receita' ? 'um recebimento' : 'um gasto'} fixo, ${cadaTxt(passo)}. O que você quer apagar?`,
       opcoes: [
         { rotulo: anual ? `Só o de ${ym.slice(0, 4)}` : `Só o de ${mes}`, acao: () => persistir(d => {
           if (f.virtual) d.lancamentos.push(materializar(Object.assign({}, f, { recorrencia: rid, competencia: ym }), { pulado: true }));
@@ -4715,7 +4789,7 @@ function abrirPagar(id, chat, valor) {
     titulo: ehRec(l) ? 'Confirmar recebimento' : ehAporte(l) ? 'Confirmar aporte' : 'Confirmar pagamento',
     corpo: `<p class="da-intro"><b style="color:var(--text)">${esc(l.descricao)}</b> · ${fData(pData(l.dc || l.data))}${r ? ` · fixo, padrão ${brl(r.valor)}` : ''}</p>
       <div class="campo"><label for="pg-v">Quanto ${ehRec(l) ? 'entrou' : ehAporte(l) ? 'você aplicou' : 'saiu'}</label><div class="pref grande"><span>R$</span><input id="pg-v" data-pg="valor" inputmode="numeric" value="${NF2.format(PG.valor)}"></div>
-      ${r ? `<div class="ajuda">Os próximos meses continuam com ${brl(r.valor)}.</div>` : ''}</div>
+      ${r ? `<div class="ajuda">${mesesFixo(r) > 1 ? 'As próximas vezes' : 'Os próximos meses'} continuam com ${brl(r.valor)}.</div>` : ''}</div>
       ${ehAporte(l) ? campoInvestimentoAporte({ get investimento() { return PG.inv; }, set investimento(x) { PG.inv = x; }, valor: PG.valor, erroInv: PG.erroInv }, 'pg-inv') : ''}`,
     pe: `<button class="btn pri" data-a="pg-ok">${ic('check')}${ehRec(l) ? 'Recebi' : ehAporte(l) ? 'Apliquei' : 'Paguei'}</button>`,
   }), null, !!chat);
@@ -6308,9 +6382,9 @@ function secaoDescontos(f) {
   h += `<div class="sub-lbl">${ic('repeat', 'ic-s')}Outros descontos ligados</div>`;
   if (lig.length) {
     h += lig.map(o => `<div class="lig-l">${o.existe ? ic('repeat', 'ic-s') : `<label class="lig-mk"><input type="checkbox" data-lfn="${o.i}"${o.sel ? ' checked' : ''} aria-label="Criar ${esc(o.descricao)}"><span class="mk" aria-hidden="true">${ic('check')}</span></label>`}
-      <span>${esc(o.descricao)}${o.existe ? (o.atualiza ? ' · valor do recibo neste mês' : '') : f.recorrencia || f.repete === 'mensal' || f.repete === 'anual' ? ' · nova despesa fixa ligada' : ' · despesa no mesmo dia'}</span><b>− ${brl(o.valor)}</b></div>`).join('');
+      <span>${esc(o.descricao)}${o.existe ? (o.atualiza ? ' · valor do recibo neste mês' : '') : f.recorrencia || repeteFixo(f) ? ' · nova despesa fixa ligada' : ' · despesa no mesmo dia'}</span><b>− ${brl(o.valor)}</b></div>`).join('');
   }
-  h += `<div class="ajuda">${f.recorrencia || f.repete === 'mensal'
+  h += `<div class="ajuda">${f.recorrencia || repeteFixo(f)
     ? 'Outros descontos (plano de saúde…): na despesa, em "Descontado de", escolha este recebimento.'
     : 'Para ligar outros descontos, o recebimento precisa ser fixo (Repetir: Todo mês).'}</div>`;
   if (!vazio) h += `<div class="desc-res" id="lf-desc-res">${resumoDescHTML(f)}</div>`;
@@ -6384,8 +6458,9 @@ function criarLigados(d, f, rid, rec) {
       if (m) { m.valor = n.valor; if (m.pulado) { delete m.pulado; m.pago = !!rec.pago; } }
       else d.lancamentos.push(materializar(Object.assign({}, r, { valor: n.valor, data: rec.data, recorrencia: r.id, competencia: ym, pago: !!rec.pago, conta: rec.conta || r.conta, cartao: false })));
     } else {
-      d.recorrencias.push({ id: 'r-' + uid(), tipo: 'despesa', descricao: n.descricao, valor: n.valor, categoria: n.categoria, conta: rec.conta || '', cartao: false,
-        obs: '', dia: +String(rec.data).slice(8, 10) || 1, inicio: ym, fim: null, vinculo: rid });
+      // 1.192.0: repete como o recebimento de que é descontada (o de todo ano, o de 3 em 3 meses)
+      d.recorrencias.push(Object.assign({ id: 'r-' + uid(), tipo: 'despesa', descricao: n.descricao, valor: n.valor, categoria: n.categoria, conta: rec.conta || '', cartao: false,
+        obs: '', dia: +String(rec.data).slice(8, 10) || 1, inicio: ym, fim: null, vinculo: rid }, repeticao(mesesFixo(d.recorrencias.find(x => x.id === rid) || {}))));
     }
   }
 }
@@ -6433,24 +6508,23 @@ function cardCategorias() {
   return card('categorias', 'despesa', 'trendDown', 'Gastos', 'Toque numa categoria para mudar o nome ou a cor.') + card('categorias-rec', 'receita', 'trend', 'Recebimentos', '');
 }
 // só os que ainda vão acontecer (um fixo parado some da lista; o que ele já lançou continua no caixa)
-function fixosAtivos() {
-  const ym = ymHoje();
-  return S.d.recorrencias.filter(r => { for (let k = 1; k <= 12; k++) if (ativaEm(r, addYm(ym, k))) return true; return false; });
-}
+const fixosAtivos = () => S.d.recorrencias.filter(r => aindaVale(r, ymHoje()));
 function cardFixos() {
   const ativos = fixosAtivos();
   // os que acabaram (o último mês já passou): no fim, recolhidos
   const encerrados = S.d.recorrencias.filter(r => !ativos.includes(r) && r.fim).sort((a, b) => String(b.fim).localeCompare(String(a.fim)));
   if (!ativos.length && !encerrados.length) return '';
-  const quando = r => (r.freq === 'anual' ? `Todo ano, ${r.dia} de ${MESES_LONGOS[+String(r.inicio).slice(5) - 1]}` : `Todo dia\u00a0${r.dia}`) + fdsTxt(r) + (r.fim ? ` · até ${nomeMes(r.fim, true)}` : '');
+  // 1.192.0: no de tantos em tantos meses, a próxima vez (o mês dela não se lê no «a cada 3 meses»)
+  const quando = r => (mesesFixo(r) === 12 ? `Todo ano, ${r.dia} de ${MESES_LONGOS[+String(r.inicio).slice(5) - 1]}` : mesesFixo(r) === 1 ? `Todo dia\u00a0${r.dia}`
+    : `${maiuscula(cadaTxt(mesesFixo(r)))}, ${proximaVez(r) ? 'próxima em ' + diaExtenso(proximaVez(r)) : `dia\u00a0${r.dia}`}`) + fdsTxt(r) + (r.fim ? ` · até ${nomeMes(r.fim, true)}` : '');
   // 1.142.0 (o dono: "integrei com a conta de luz, mas mostra zero aqui, no caixa mostra a conta de luz"): o fixo da Conta de
   // luz vale o que o lançamento do mês diz (a projeção pelo consumo, a mesma do Caixa), não o valor padrão
   const luzMes = r => luzDoMes(r.id), horaMes = r => horasDoFixo(r.id);
-  const valorFixo = r => { const m = r.freq !== 'anual' && (luzMes(r) || horaMes(r)); return m ? +m.valor || 0 : +r.valor || 0; };
+  const valorFixo = r => { const m = mesesFixo(r) === 1 && (luzMes(r) || horaMes(r)); return m ? +m.valor || 0 : +r.valor || 0; };
   const linha = r => `<button class="banco-row" data-a="fixo" data-id="${esc(r.id)}"><span class="ini" style="--c:${corCat(r)}">${esc((r.descricao || '?').slice(0, 1).toUpperCase())}</span>
     <div class="op-t"><b>${esc(r.descricao)}</b><span>${esc(junta([quando(r), r.conta && nomeConta(contaDe(r.conta)), r.conta && r.cartao && 'cartão', nBeneficios('fixo:' + r.id) && plural(nBeneficios('fixo:' + r.id), 'benefício', 'benefícios')]))}</span></div>
-    <span class="op-n ${r.tipo === 'receita' ? 'ent' : 'sai'}">${brl(valorFixo(r), 0)}<small>${r.freq === 'anual' ? 'por ano' : luzMes(r) ? (luzMes(r).pago ? 'este mês' : 'projeção') : horaMes(r) ? (horaMes(r).pago ? 'este mês' : 'pelas horas') : temDescontos(r) || (ehRec(r) && ligadosDoFixo(r).length) ? 'líquido ' + brl(liquidoFixo(r), 0) : 'padrão'}</small></span>${ic('chev', 'chev')}</button>`;
-  const mensais = ativos.filter(r => r.freq !== 'anual'), anuais = ativos.filter(r => r.freq === 'anual');
+    <span class="op-n ${r.tipo === 'receita' ? 'ent' : 'sai'}">${brl(valorFixo(r), 0)}<small>${mesesFixo(r) > 1 ? (mesesFixo(r) === 12 ? 'por ano' : 'por vez') : luzMes(r) ? (luzMes(r).pago ? 'este mês' : 'projeção') : horaMes(r) ? (horaMes(r).pago ? 'este mês' : 'pelas horas') : temDescontos(r) || (ehRec(r) && ligadosDoFixo(r).length) ? 'líquido ' + brl(liquidoFixo(r), 0) : 'padrão'}</small></span>${ic('chev', 'chev')}</button>`;
+  const mensais = ativos.filter(r => mesesFixo(r) === 1), anuais = ativos.filter(r => mesesFixo(r) === 12), outros = ativos.filter(r => ![1, 12].includes(mesesFixo(r)));
   const rec = mensais.filter(r => r.tipo === 'receita'), des = mensais.filter(r => r.tipo !== 'receita');
   const soma = l => l.reduce((s, r) => s + valorFixo(r), 0);
   // 1.157.0 (o dono, com o print dos Fixos: "separar recebimentos e gastos em cards diferentes"): um cartão para cada; os de
@@ -6458,6 +6532,7 @@ function cardFixos() {
   const cartoes = [];
   if (rec.length) cartoes.push(['fixos-rec', 'trend', 'Recebimentos', brl(soma(rec), 0) + ' por mês', rec]);
   if (des.length) cartoes.push(['fixos', 'trendDown', 'Gastos', brl(soma(des), 0) + ' por mês', des]);
+  if (outros.length) cartoes.push(['fixos-outros', 'repeat', 'De tempos em tempos', '', outros]);  // 1.192.0: a cada 3 meses, a cada 2 anos
   if (anuais.length) cartoes.push(['fixos-ano', 'calendar', 'Uma vez por ano', '', anuais]);
   if (!cartoes.length) cartoes.push(['fixos', 'repeat', 'Fixos', '', []]);
   return cartoes.map(([id, i, t, meta, l], k) => `<section class="card" id="${id}">${maisCab(i, t, meta)}
@@ -6839,9 +6914,8 @@ function cardEnergia() {
 // ele, o Avisar no celular de quem recebe quando o preço do kWh muda (en_aviso, en_para)
 const EN_CADA = [[0, 'Nunca'], [7, '7 dias'], [15, '15 dias'], [30, '30 dias']];
 function opcoesPrecoLuz() {
-  const a = S.d.ajustes, cada = EN_CADA.some(([n]) => n === a.en_cada) ? a.en_cada : 0;
-  let h = `<div class="campo en-cada">${rotuloCampo('refresh', 'Buscar o preço a cada')}<div class="seg mini" role="radiogroup" aria-label="Buscar o preço a cada">${EN_CADA.map(([n, t]) =>
-    `<button class="${n === cada ? 'on' : ''}" role="radio" aria-checked="${n === cada}" data-a="en-cada" data-v="${n}">${ic(n ? 'calendar' : 'x', 'ic-s')}${t}</button>`).join('')}</div></div>`;
+  const a = S.d.ajustes, cada = numeroOutro(a.en_cada, 'dias');
+  let h = `<div class="campo en-cada">${rotuloCampo('refresh', 'Buscar o preço a cada')}${escolhaDias('en_cada', 'en-cada', EN_CADA, cada, 'Buscar o preço a cada')}</div>`;
   if (cada) {
     h += linhaChave('en_aviso', a.en_aviso === true, 'Avisar no celular', 'Avisa quando o preço do kWh muda.');
     if (a.en_aviso === true) h += subOpcoes(quemRecebe('en_para', true, 'energia'));
@@ -7526,7 +7600,7 @@ function sugestoesBanco() {
 
 /* --------- Caixa: fixos, categorias e dicas */
 function maisCaixa() {
-  return cardFixos() || `<section class="card" id="fixos">${maisCab('repeat', 'Fixos')}${maisLead('Ao lançar, escolha Repetir: Todo mês ou Todo ano.')}
+  return cardFixos() || `<section class="card" id="fixos">${maisCab('repeat', 'Fixos')}${maisLead('Ao lançar, escolha Repetir: Todo mês, Todo ano ou Outro.')}
     <button class="btn nova larga" data-a="fixo-novo">${ic('plus')}Novo fixo</button></section>`;
 }
 
@@ -7756,19 +7830,18 @@ function opcoesOport() {
 }
 // 1.164.0 (o dono: "Onde configuro a busca automática a cada x tempo e para quem vai os novos benefícios via notificação?"):
 // o Procurar sozinho dos benefícios, como o aviso das oportunidades: o Horário, o A cada, Quem recebe e o Testar
-const BEN_DIAS = [7, 15, 30];
+const BEN_DIAS = [[7, '7 dias'], [15, '15 dias'], [30, '30 dias']];
 function opcoesBen() {
   if (!iaOn()) return '';
-  const a = S.d.ajustes, on = a.ben_auto === true, dias = BEN_DIAS.includes(a.ben_dias) ? a.ben_dias : 30;
+  const a = S.d.ajustes, on = a.ben_auto === true, dias = numeroOutro(a.ben_dias, 'dias') || 30;
   let h = `<section class="card" id="op-ben">${maisCab('gift', 'Benefícios')}
     ${maisLead('A IA procura o que cada cartão, conta e fixo dá. O que for novo fica em Mais › Benefícios para conferir.')}
-    ${linhaChave('ben_auto', on, 'Procurar sozinho', on ? `A cada ${dias} dias, a IA procura benefícios novos e avisa quem você escolheu.` : 'De tempos em tempos, a IA procura benefícios novos e avisa no celular.')}`;
+    ${linhaChave('ben_auto', on, 'Procurar sozinho', on ? `${maiuscula(diasTxt(dias))}, a IA procura benefícios novos e avisa quem você escolheu.` : 'De tempos em tempos, a IA procura benefícios novos e avisa no celular.')}`;
   if (on) {
     const hora = a.ben_hora || '10:00', horas = Array.from({ length: 48 }, (_, k) => `${String(k >> 1).padStart(2, '0')}:${k % 2 ? '30' : '00'}`);
     if (!horas.includes(hora)) horas.push(hora), horas.sort();
     h += subOpcoes(`<div class="campo"><label for="ben-hora">${ic('clock', 'ic-s')}Horário</label><select id="ben-hora" class="inp" data-ben-hora>${horas.map(x => `<option value="${x}"${x === hora ? ' selected' : ''}>${x}</option>`).join('')}</select></div>
-      <div class="campo ben-dias">${rotuloCampo('repeat', 'A cada')}<div class="seg mini" data-sc-grade role="radiogroup" aria-label="Procurar a cada">${BEN_DIAS.map(n =>
-        `<button class="${n === dias ? 'on' : ''}" role="radio" aria-checked="${n === dias}" data-a="ben-dias" data-v="${n}">${ic('calendar', 'ic-s')}${n} dias</button>`).join('')}</div></div>
+      <div class="campo ben-dias">${rotuloCampo('repeat', 'A cada')}${escolhaDias('ben_dias', 'ben-dias', BEN_DIAS, dias, 'Procurar a cada')}</div>
       ${quemRecebe('ben_para', true, 'beneficios')}`);
   }
   return h + '</section>';
@@ -7777,14 +7850,21 @@ const linhaChaveIdx = I => `<div class="linha-sw idx-sw"><div>${tituloLinha('ref
   <button class="sw${I.auto ? ' on' : ''}" data-a="indices-auto" role="switch" aria-checked="${!!I.auto}" aria-label="Atualizar sozinho"></button></div>`;
 
 /* --------- Benefícios: o que você ganha por pagar um plano (um fixo) ou ter uma conta ou um cartão (Mais › Bancos):
-   salas VIP (quantidade), créditos (saldo) ou vantagens. Cada um renova todo mês, todo ano ou não renova; Usei desconta.
-   A conta do período é a mesma do calc.py (ciclo_beneficio e origem_beneficio). */
+   salas VIP (quantidade), créditos (saldo) ou vantagens. Cada um renova todo mês, todo ano, de tantos em tantos dias ou meses
+   (1.192.0) ou não renova; Usei desconta. As contas são as do calc.py (passo_beneficio, renova_txt, ciclo_beneficio e origem_beneficio). */
+function passoBeneficio(b) {  // ['meses', 1], ['dias', 15]…; vazio, no que não renova
+  if (b.renova === 'mes' || b.renova === 'ano') return ['meses', b.renova === 'mes' ? 1 : 12];
+  const n = ['dias', 'meses'].includes(b.renova) && numeroOutro(b.cada, b.renova);
+  return n ? [b.renova, n] : [];
+}
+const renovaTxt = b => { const [un, n] = passoBeneficio(b); return !n ? '' : un === 'dias' ? diasTxt(n) : cadaTxt(n); };
 const somaDias = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 function maisMesesD(d, n) { const m = d.getMonth() + n, a = d.getFullYear() + Math.floor(m / 12), mm = ((m % 12) + 12) % 12; const ult = new Date(a, mm + 1, 0).getDate(); return new Date(a, mm, Math.min(d.getDate(), ult)); }
 function cicloBeneficio(b, h = hoje()) {
-  const ancora = pData(b.desde) || h, passo = { mes: 1, ano: 12 }[b.renova];
+  const ancora = pData(b.desde) || h, [un, passo] = passoBeneficio(b);
   let inicio = ancora, fim = null;
-  if (passo) { let k = 0; while (maisMesesD(ancora, (k + 1) * passo) <= h) k++; inicio = maisMesesD(ancora, k * passo); fim = maisMesesD(ancora, (k + 1) * passo); }
+  if (un === 'dias') { inicio = somaDias(ancora, Math.max(0, Math.floor(diasEntre(ancora, h) / passo)) * passo); fim = somaDias(inicio, passo); }
+  else if (passo) { let k = 0; while (maisMesesD(ancora, (k + 1) * passo) <= h) k++; inicio = maisMesesD(ancora, k * passo); fim = maisMesesD(ancora, (k + 1) * passo); }
   let usado = 0;
   for (const u of b.usos || []) { const d = pData(u && u.data); if (d && d >= inicio && (!fim || d < fim)) usado += +u.qtd || 0; }
   const validade = pData(b.validade), ates = [fim ? somaDias(fim, -1) : null, validade].filter(Boolean);
@@ -7811,10 +7891,7 @@ function origemBeneficio(b, d = S.d) {
   if (o.startsWith('fixo:')) {
     const r = d.recorrencias.find(x => x.id === o.slice(5));
     if (!r) return { tipo: 'fixo', nome: 'Fixo apagado', ativa: false };
-    const ym = ymHoje();
-    let ativa = false;
-    for (let k = 1; k <= 12 && !ativa; k++) ativa = ativaEm(r, addYm(ym, k));
-    return { tipo: 'fixo', nome: r.descricao || 'Fixo', ativa };
+    return { tipo: 'fixo', nome: r.descricao || 'Fixo', ativa: aindaVale(r, ymHoje()) };
   }
   if (o.startsWith('conta:')) {
     for (const bc of d.bancos) for (const c of bc.contas || []) if (c.id === o.slice(6)) {
@@ -7890,16 +7967,16 @@ function cartoesMeta(m, c) {
 const noCartoes = q => { q = q || ['credito']; return !q.length ? 'na conta' : q.includes('debito') ? (q.includes('credito') ? 'no débito e no crédito' : 'no débito') : 'no crédito'; };
 // 1.137.0: os cartões de uma oportunidade de investido (só para lembrar a qual cartão ela vale)
 const nomeCartoes = q => !(q || []).length ? '' : q.length > 1 ? 'cartões de débito e crédito' : q[0] === 'debito' ? 'cartão de débito' : 'cartão de crédito';
-const mensalRec = r => r.freq === 'anual' ? (+r.valor || 0) / 12 : +r.valor || 0;
+const mensalRec = r => (+r.valor || 0) / mesesFixo(r);
 // o próximo nível de cada conta (Próximo nível e Investimento pedido, em Editar banco) também é uma oportunidade de investir
 function metasConta(d = S.d) {
   return d.bancos.flatMap(b => (b.contas || []).filter(c => c && c.id && c.meta_nivel && +c.meta_valor > 0)
     .map(c => ({ id: 'nivel:' + c.id, origem: 'conta:' + c.id, tipo: 'investido', valor: +c.meta_valor, ganha: String(c.meta_nivel), nivel: true })));
 }
 // {tem, pede, falta, pct, ja (já dá), sem (sem como saber: origem, cartao ou faturas)}
+const mesesMeta = m => mesesFixo({ freq: m.periodo === 'ano' ? 'anual' : m.periodo, cada: m.cada });  // de quantos meses é o valor
 function progressoMeta(m, d = S.d, h = hoje()) {
-  const o = String(m.origem || ''), ano = m.periodo === 'ano' && (m.tipo === 'gasto' || m.tipo === 'plano');
-  const pede = (+m.valor || 0) / (ano ? 12 : 1);
+  const o = String(m.origem || ''), pede = (+m.valor || 0) / (m.tipo === 'gasto' || m.tipo === 'plano' ? mesesMeta(m) : 1);
   const out = { tem: null, pede: r2(pede), falta: r2(pede), pct: 0, ja: false, sem: '' };
   if (m.tipo === 'investido' || m.tipo === 'gasto') {
     const c = o.startsWith('conta:') ? contaDe(o.slice(6)) : null;
@@ -7931,7 +8008,6 @@ function progressoMeta(m, d = S.d, h = hoje()) {
 const MOEDA_BEN = { BRL: 'R$', USD: 'US$' };
 // 1.192.0: o saldo em dinheiro de um benefício também some com o olho fechado
 const qtdBen = (b, v) => b.tipo === 'saldo' ? `${MOEDA_BEN[b.moeda] || 'R$'}\u00a0${S.oculto ? OC : NF2.format(v).replace(/,00$/, '')}` : NF0.format(v);
-const RENOVA_TXT = { mes: 'por mês', ano: 'por ano', nunca: '' };
 const nBeneficios = origem => S.d.beneficios.filter(b => b.origem === origem).length;
 // 1.139.0: o cartão de que o benefício vem (Crédito Black, Débito), na linha dele
 function cartoesBen(b) {
@@ -7944,8 +8020,8 @@ const botaoRedondo = (a, icone, nome, attrs = '', cls = '') =>
   `<button type="button" class="btn peq out redondo${cls}" data-a="${a}" ${attrs} aria-label="${nome}" title="${nome}">${ic(icone)}<span class="bt-t">${nome}</span></button>`;
 function linhaBeneficio(b) {
   const c = cicloBeneficio(b), conta = c.restante != null;
-  const sub = [conta ? `${qtdBen(b, +b.total || 0)} ${RENOVA_TXT[b.renova] || ''}`.trim() : 'Vantagem', cartoesBen(b),
-    c.vencido ? `venceu em ${fData(pData(b.validade))}` : b.renova !== 'nunca' && c.fim ? `renova em ${fData(pData(c.fim))}` : c.ate ? `vale até ${fData(pData(c.ate))}` : '', b.obs || ''].filter(Boolean).join(' · ');
+  const sub = [conta ? `${qtdBen(b, +b.total || 0)} ${porTempo(renovaTxt(b))}`.trim() : 'Vantagem', cartoesBen(b),
+    c.vencido ? `venceu em ${fData(pData(b.validade))}` : c.fim ? `renova em ${fData(pData(c.fim))}` : c.ate ? `vale até ${fData(pData(c.ate))}` : '', b.obs || ''].filter(Boolean).join(' · ');
   const pct = conta && +b.total > 0 ? Math.min(100, (c.usado / +b.total) * 100) : 0;
   return `<div class="ben-row${c.vencido ? ' vencido' : ''}"><button class="ben-t" data-a="ben-editar" data-id="${esc(b.id)}"><b>${esc(b.nome)}</b><span>${esc(sub)}</span>${b.descricao ? `<small class="ben-desc">${esc(b.descricao)}</small>` : ''}
       ${conta ? `<span class="ben-barra" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></span>` : ''}</button>
@@ -8203,21 +8279,25 @@ let FMETA = null;
 function textoProgMeta(f) {
   const v = Math.round((numDinheiro(f.valor) || 0) * 100) / 100;
   if (!(v > 0) || !f.origem) return '';
-  const p = progressoMeta(Object.assign({}, f, { valor: v }));
+  const p = progressoMeta(Object.assign({}, f, periodoForm(f), { valor: v }));
   if (p.sem) return MSG_SEM_META[p.sem] + '.';
   if (f.tipo === 'plano') return `Você paga ${brl(p.tem)} por mês. ${p.ja ? 'Já paga isso.' : `São ${brl(p.falta)} a mais.`}`;
   return `${f.tipo === 'gasto' ? 'Sua média ' + noCartoes(f.cartoes) : 'Você tem aqui'}: ${brl(p.tem, 0)}${f.tipo === 'gasto' ? ' por mês' : ''}. ${p.ja ? 'Já dá.' : `Faltam ${brl(p.falta, 0)}.`}`;
 }
-const metaNova = () => ({ id: null, tipo: 'investido', origem: '', valor: '', periodo: 'mes', ganha: '', plano: '' });
+const metaNova = () => ({ id: null, tipo: 'investido', origem: '', valor: '', periodo: 'mes', cada: '3', cadaUn: 'meses', ganha: '', plano: '' });
+// 1.192.0: o período do valor, da janela para o guardado: por mês, por ano ou, no Outro, de quantos meses (R$ 5.000 a cada 3 meses)
+const periodoForm = f => { const r = f.periodo === 'meses' ? repeticao(cadaForm(f)) : { freq: f.periodo === 'ano' ? 'anual' : '' }; return r.cada ? { periodo: 'meses', cada: r.cada } : { periodo: r.freq === 'anual' ? 'ano' : 'mes' }; };
 function abrirMeta(id) {
   const m = id && S.d.metas.find(x => x.id === id);
-  FMETA = m ? clone(m) : metaNova();
+  FMETA = Object.assign(metaNova(), m ? clone(m) : {});
+  if (FMETA.periodo === 'meses') Object.assign(FMETA, mesesMeta(FMETA) > 1 ? naUnidade(FMETA.cada, ['meses', 'anos']) : { periodo: 'mes', cada: '3' });
   // 1.137.0: a nova começa no Nenhum; uma de gasto de antes, sem a lista, no crédito
   if (!Array.isArray(FMETA.cartoes)) FMETA.cartoes = m ? listaCartoes(m) : [];
   FMETA.erro = '';
   abrirFolha(() => {
     const f = FMETA, conta = f.origem.startsWith('conta:') ? contaDe(f.origem.slice(6)) : null;
-    const seg = (k, opts) => `<div class="seg mini" role="radiogroup">${opts.map(([v, t]) => `<button type="button" class="${f[k] === v ? 'on' : ''}" role="radio" aria-checked="${f[k] === v}" data-a="fmeta-seg" data-k="${k}" data-v="${v}">${ic(SEG_IC[v] || 'chev', 'ic-s')}${t}</button>`).join('')}</div>`;
+    const seg = (k, opts, fim = '') => `<div class="seg mini" role="radiogroup">${opts.map(([v, t]) => `<button type="button" class="${f[k] === v ? 'on' : ''}" role="radio" aria-checked="${f[k] === v}" data-a="fmeta-seg" data-k="${k}" data-v="${v}">${ic(SEG_IC[v] || 'chev', 'ic-s')}${t}</button>`).join('')}${fim}</div>`;
+    const outro = f.periodo === 'meses', nCada = cadaForm(f);
     const rot = { investido: 'Investimento pedido', gasto: 'Gasto pedido', plano: 'Preço do plano' }[f.tipo];
     return {
       titulo: f.id ? 'Editar oportunidade' : 'Nova oportunidade',
@@ -8227,9 +8307,11 @@ function abrirMeta(id) {
           : `<div class="campo"><div class="lbl" id="fmeta-origem-l">Qual conta</div>${chipsContas(f.origem, 'fmeta-origem')}</div>`}
         ${f.tipo !== 'plano' && conta && cartoesDaConta(conta).length ? `<div class="campo"><div class="lbl" id="fmeta-cartoes-l">Quais cartões</div>${chipsCartoes(f, conta)}</div>` : ''}
         ${f.tipo === 'plano' ? `<div class="campo"><label for="fmeta-plano">Plano</label><input id="fmeta-plano" class="inp" data-fmeta="plano" value="${esc(f.plano || '')}" placeholder="Ex.: 2 TB" autocomplete="off"></div>` : ''}
-        <div class="campo"><label for="fmeta-valor">${rot}</label><div class="duo">
+        <div class="campo"><label for="fmeta-valor">${rot}</label>
           <div class="pref${f.erro === 'valor' ? ' erro' : ''}"><span>R$</span><input id="fmeta-valor" inputmode="decimal" data-fmeta="valor" aria-required="true" value="${esc(typeof f.valor === 'number' ? NF2.format(f.valor).replace(/,00$/, '') : String(f.valor ?? ''))}" placeholder="${f.tipo === 'investido' ? '50.000' : f.tipo === 'gasto' ? '3.000' : '120'}"></div>
-          ${f.tipo === 'investido' ? '<div></div>' : seg('periodo', [['mes', 'Por mês'], ['ano', 'Por ano']])}</div>
+          ${f.tipo === 'investido' ? '' : seg('periodo', [['mes', 'Por mês'], ['ano', 'Por ano']],
+            btOutro(outro, `role="radio" aria-checked="${outro}" data-a="fmeta-seg" data-k="periodo" data-v="meses"`, nCada && maiuscula(porTempo(cadaTxt(nCada)))))
+            + (outro ? outroForm(f, 'fmeta', 'fmeta-seg', ['meses', 'anos'], { erro: f.erro === 'cada' }) : '')}
           <div class="ajuda" id="fmeta-st" aria-live="polite">${esc(textoProgMeta(f))}</div></div>`,
       pe: `${f.id ? lixeiraPe('fmeta-excluir') : botaoOutro('fmeta-salvar')}<button class="btn pri" data-a="fmeta-salvar">${f.id ? `${ic('check')}Salvar` : `${ic('plus')}Adicionar`}</button>`,
     };
@@ -8253,11 +8335,12 @@ function salvarMeta(eOutro) {
   const f = FMETA, ganha = String(f.ganha || '').trim().slice(0, 60), valor = Math.round((numDinheiro(f.valor) || 0) * 100) / 100;
   if (!ganha) { f.erro = 'ganha'; pintarFolha(); toast('Diga o que ganha.'); return; }
   if (!(valor > 0)) { f.erro = 'valor'; pintarFolha(); toast('Diga o valor.'); return; }
+  if (f.tipo !== 'investido' && f.periodo === 'meses' && !cadaForm(f)) { f.erro = 'cada'; pintarFolha(); return; }
   if (!f.origem) { toast(f.tipo === 'plano' ? 'Escolha a assinatura.' : 'Escolha a conta.'); return; }
   const c = f.tipo !== 'plano' ? contaDe(f.origem.slice(6)) : null, q = c ? cartoesMeta(f, c) : [];
   const m = { id: f.id || 'mt-' + uid(), tipo: f.tipo, origem: f.origem, valor, ganha };
   if (f.tipo === 'gasto' || q.length) m.cartoes = q;
-  if (f.tipo !== 'investido') m.periodo = f.periodo === 'ano' ? 'ano' : 'mes';
+  if (f.tipo !== 'investido') Object.assign(m, periodoForm(f));
   if (f.tipo === 'plano' && String(f.plano || '').trim()) m.plano = String(f.plano).trim().slice(0, 40);
   if (f.trecho) m.trecho = f.trecho;
   const outro = !f.id && !!eOutro;
@@ -8266,7 +8349,7 @@ function salvarMeta(eOutro) {
       if (!ok) return;
       if (!outro) { fecharFolha(false, true); return; }
       // 1.163.0: a próxima com o mesmo Como, a mesma conta (ou assinatura), os cartões e o período
-      FMETA = Object.assign(metaNova(), { tipo: f.tipo, origem: f.origem, periodo: f.periodo, cartoes: (f.cartoes || []).slice(), erro: '' });
+      FMETA = Object.assign(metaNova(), { tipo: f.tipo, origem: f.origem, periodo: f.periodo, cada: f.cada, cadaUn: f.cadaUn, cartoes: (f.cartoes || []).slice(), erro: '' });
       depoisDoOutro('#fmeta-ganha');
     });
 }
@@ -8411,11 +8494,22 @@ function corpoMilhas(f, seg, tipo = '') {
     <div class="campo"><label for="fben-obs">Observação</label><textarea id="fben-obs" class="inp grow" rows="1" data-fben="obs" placeholder="Ex.: 2 pontos por dólar no cartão" autocomplete="off">${esc(f.obs || '')}</textarea></div>
     ${resg.length ? `<div class="campo"><div class="lbl">Resgates depois do saldo<span class="fl-val">· ${resg.length}</span></div>${resg.map(u => `<div class="ben-uso"><span>${fData(pData(u.data))}</span><b>${esc(NF0.format(+u.qtd || 0))}</b><button class="icbtn" data-a="fben-uso-rm" data-v="${esc(u.id)}" aria-label="Tirar este resgate">${ic('x', 'ic-s')}</button></div>`).join('')}</div>` : ''}`;
 }
+// 1.192.0: o Renova na janela: o guardado de tantos em tantos dias ou meses abre com o Outro marcado; renovaForm volta ao guardado
+function soltarRenova(f) {
+  const [un, n] = passoBeneficio(f);
+  return Object.assign(f, n && f.renova === un ? { renova: 'outro', ...naUnidade(n, [un]) } : { renova: n ? f.renova : 'nunca', cada: '6', cadaUn: 'meses' });
+}
+function renovaForm(f) {
+  if (f.renova !== 'outro') return { renova: f.renova };
+  const n = cadaForm(f);
+  if (f.cadaUn === 'meses' && (n === 1 || n === 12)) return { renova: n === 1 ? 'mes' : 'ano' };
+  return n ? { renova: f.cadaUn, cada: n } : { renova: 'nunca' };
+}
 // sobre: aberto por cima de outra janela (a lista dos benefícios de uma conta, em Editar banco), volta para ela
 // um benefício novo (ini: o que já vem escolhido)
 function beneficioNovo(ini) {
   const f = Object.assign({ id: null, nome: '', origem: '', tipo: 'contagem', total: '', moeda: 'BRL', renova: 'ano', desde: iso(hoje()), validade: '', obs: '', usos: [] }, ini || {});
-  return Object.assign(ehMilhas(f) ? soltarMilhas(f) : f, { era: '', erro: '' });
+  return Object.assign(ehMilhas(f) ? soltarMilhas(f) : f.cada ? f : soltarRenova(f), { era: '', erro: '' });
 }
 function abrirBeneficio(id, sobre = false, ini = null) {
   const b = id && S.d.beneficios.find(x => x.id === id);
@@ -8423,12 +8517,13 @@ function abrirBeneficio(id, sobre = false, ini = null) {
   FBEN = b ? clone(b) : beneficioNovo(ini);
   if (b) {
     FBEN.era = b.tipo;  // 1.139.0: o tipo de antes (um programa de milhas já salvo não troca de tipo)
-    if (ehMilhas(FBEN)) soltarMilhas(FBEN);
+    if (ehMilhas(FBEN)) soltarMilhas(FBEN); else soltarRenova(FBEN);
     FBEN.erro = '';
   }
   abrirFolha(() => {
-    const f = FBEN, conta = f.tipo !== 'vantagem', c = f.id && !ehMilhas(f) ? cicloBeneficio(f) : null;
-    const seg = (k, opts) => `<div class="seg mini" role="radiogroup">${opts.map(([v, t]) => `<button type="button" class="${f[k] === v ? 'on' : ''}" role="radio" aria-checked="${f[k] === v}" data-a="fben-seg" data-k="${k}" data-v="${v}">${ic(SEG_IC[v] || 'chev', 'ic-s')}${t}</button>`).join('')}</div>`;
+    const f = FBEN, conta = f.tipo !== 'vantagem', c = f.id && !ehMilhas(f) ? cicloBeneficio({ ...f, ...renovaForm(f) }) : null;
+    const seg = (k, opts, fim = '') => `<div class="seg mini" role="radiogroup">${opts.map(([v, t]) => `<button type="button" class="${f[k] === v ? 'on' : ''}" role="radio" aria-checked="${f[k] === v}" data-a="fben-seg" data-k="${k}" data-v="${v}">${ic(SEG_IC[v] || 'chev', 'ic-s')}${t}</button>`).join('')}${fim}</div>`;
+    const outro = f.renova === 'outro';
     const tipos = `<div class="campo"><div class="lbl">Tipo</div>${seg('tipo', [['contagem', 'Quantidade'], ['saldo', 'Saldo'], ['vantagem', 'Vantagem'], ['milhas', 'Milhas']])}</div>`;
     // 1.142.0 (o dono: "fazer igual resolvia, o adicionar já mostra lá no topo as opções com IA"; "se explicar tem outra
     // finalidade, deixa ele sempre lá embaixo, mas a busca com IA deve ficar sempre acima"): a leitura com IA no alto (ao
@@ -8455,7 +8550,9 @@ function abrirBeneficio(id, sobre = false, ini = null) {
         ${conta ? `<div class="campo"><label for="fben-total">${f.tipo === 'saldo' ? 'Valor' : 'Quantos'}</label><div class="duo">
             <div class="pref${f.erro === 'total' ? ' erro' : ''}">${f.tipo === 'saldo' ? `<span>${MOEDA_BEN[f.moeda] || 'R$'}</span>` : ''}<input id="fben-total" inputmode="decimal" data-fben="total" value="${esc(String(f.total ?? '').replace('.', ','))}" placeholder="${f.tipo === 'saldo' ? '100' : '6'}"></div>
             ${f.tipo === 'saldo' ? seg('moeda', [['BRL', 'Reais'], ['USD', 'Dólares']]) : '<div></div>'}</div></div>
-          <div class="campo"><div class="lbl">Renova</div>${seg('renova', [['mes', 'Todo mês'], ['ano', 'Todo ano'], ['nunca', 'Não renova']])}</div>` : ''}
+          <div class="campo"><div class="lbl">Renova</div>${seg('renova', [['mes', 'Todo mês'], ['ano', 'Todo ano'], ['nunca', 'Não renova']],
+            btOutro(outro, `role="radio" aria-checked="${outro}" data-a="fben-seg" data-k="renova" data-v="outro"`, maiuscula(renovaTxt(renovaForm(f)))))}
+            ${outro ? outroForm(f, 'fben', 'fben-seg', ['dias', 'meses'], { erro: f.erro === 'cada' }) : ''}</div>` : ''}
         ${campoData('fben-desde', conta && f.renova !== 'nunca' ? 'Renova a partir de' : 'Desde', f.desde || '', 'data-fben="desde"', { tipo: 'livre' })}
         ${campoData('fben-validade', 'Vale até', f.validade || '', 'data-fben="validade"', { tipo: 'longe', opcional: true })}
         <div class="campo"><label for="fben-obs">Observação</label><textarea id="fben-obs" class="inp grow" rows="1" data-fben="obs" placeholder="Ex.: com 1 acompanhante" autocomplete="off">${esc(f.obs || '')}</textarea></div>
@@ -8553,7 +8650,7 @@ function gravarBeneficio(f, b, eOutro) {
       if (!ok) return;
       if (!outro) { fecharFolha(false, true); return; }
       FBEN = beneficioNovo(Object.assign({ tipo: f.tipo, origem: f.origem || '' }, f.origemModo != null ? { origemModo: f.origemModo } : {},
-        Array.isArray(f.cartoes) ? { cartoes: f.cartoes.slice() } : {}, ehMilhas(f) ? {} : { moeda: f.moeda, renova: f.renova }));
+        Array.isArray(f.cartoes) ? { cartoes: f.cartoes.slice() } : {}, ehMilhas(f) ? {} : { moeda: f.moeda, renova: f.renova, cada: f.cada, cadaUn: f.cadaUn }));
       depoisDoOutro('#fben-nome');
     });
 }
@@ -8562,7 +8659,8 @@ function salvarBeneficio(eOutro) {
   const f = FBEN, nome = String(f.nome || '').trim().slice(0, 60), conta = f.tipo !== 'vantagem', total = Math.round((numDinheiro(f.total) || 0) * 100) / 100;
   if (!nome) { f.erro = 'nome'; pintarFolha(); toast('Dê um nome ao benefício.'); return; }
   if (conta && !(total > 0)) { f.erro = 'total'; pintarFolha(); toast(f.tipo === 'saldo' ? 'Diga o valor.' : 'Diga quantos.'); return; }
-  const b = { id: f.id || 'bn-' + uid(), nome, origem: f.origem || '', tipo: f.tipo, renova: conta ? f.renova : 'nunca', desde: f.desde || iso(hoje()), usos: (f.usos || []).slice(-200) };
+  if (conta && f.renova === 'outro' && !cadaForm(f)) { f.erro = 'cada'; pintarFolha(); return; }
+  const b = { id: f.id || 'bn-' + uid(), nome, origem: f.origem || '', tipo: f.tipo, ...(conta ? renovaForm(f) : { renova: 'nunca' }), desde: f.desde || iso(hoje()), usos: (f.usos || []).slice(-200) };
   if (conta) b.total = total;
   if (f.tipo === 'saldo') b.moeda = f.moeda === 'USD' ? 'USD' : 'BRL';
   if (f.validade) b.validade = f.validade;
@@ -8640,7 +8738,7 @@ function botaoBen(origem, identificar = true) {
 }
 // em Editar banco, só nas contas já salvas
 const botaoBenConta = c => c.id && contas().some(k => k.id === c.id) ? botaoBen('conta:' + c.id) : '';
-const subBen = x => [x.tipo === 'vantagem' ? 'Vantagem' : `${qtdBen(x, +x.total || 0)} ${RENOVA_TXT[x.renova] || ''}`.trim(), x.obs || ''].filter(Boolean).join(' · ');
+const subBen = x => [x.tipo === 'vantagem' ? 'Vantagem' : `${qtdBen(x, +x.total || 0)} ${porTempo(renovaTxt(x))}`.trim(), x.obs || ''].filter(Boolean).join(' · ');
 function montarLerBeneficios() {
   const s = BLER, arq = s.arquivo;
   // 1.74.0: sem print, texto nem página, só a conta ou o fixo de De onde vêm: a IA usa o que sabe dele (o banco e o nível)
@@ -9287,13 +9385,12 @@ async function copiarCampo(id) {
 function opcoesDicas() {
   const a = S.d.ajustes;
   if (a.dicas === false || !iaOn()) return '';
-  const auto = a.dicas_auto !== false, aviso = a.dicas_aviso === true, freq = DICAS_FREQ[a.dicas_freq] ? a.dicas_freq : 'mes';
+  const auto = a.dicas_auto !== false, aviso = a.dicas_aviso === true, freq = DICAS_FREQ[a.dicas_freq] ? a.dicas_freq : numeroOutro(a.dicas_freq, 'dias') || 'mes';
   let h = `<section class="card" id="op-dicas">${maisCab('percent', 'Dicas de economia')}
     ${maisLead('A IA confere as assinaturas e mostra no Agora onde dá para economizar.')}
     ${linhaChave('dicas_auto', auto, 'Conferir sozinho', 'O app confere cada assinatura nova assim que você a põe.')}`;
   // de quanto em quanto tempo, como as escolhas do ResolvIA (a assinatura nova é conferida logo)
-  if (auto) h += subOpcoes(`<div class="seg mini op-freq" role="radiogroup" aria-label="De quanto em quanto tempo">${Object.entries(DICAS_FREQ).map(([k, [n]]) =>
-    `<button class="${k === freq ? 'on' : ''}" role="radio" aria-checked="${k === freq}" data-a="dicas-freq" data-v="${k}">${ic('calendar', 'ic-s')}${n}</button>`).join('')}</div>`);
+  if (auto) h += subOpcoes(escolhaDias('dicas_freq', 'dicas-freq', Object.entries(DICAS_FREQ).map(([k, [t]]) => [k, t]), freq, 'De quanto em quanto tempo', 'A cada', ' op-freq'));
   h += linhaChave('dicas_aviso', aviso, 'Avisar no celular', 'Avisa quando aparece uma dica nova.');
   if (aviso) h += subOpcoes(quemRecebe());
   return h + '</section>';
@@ -9309,7 +9406,9 @@ function opcoesEmail() {
 }
 // 1.71.0 (padrão da família): o que só vale com a chave de cima ligada fica num quadro recuado, logo abaixo dela
 const subOpcoes = corpo => `<div class="sub-op"><div class="sub-box">${corpo}</div></div>`;
-const DICAS_FREQ = { semana: ['Toda semana'], quinzena: ['A cada 15 dias'], mes: ['Todo mês'] };
+const DICAS_FREQ = { semana: ['Toda semana', 7], quinzena: ['A cada 15 dias', 15], mes: ['Todo mês', 30] };
+// 1.192.0: a frequência das dicas é uma das três ou, no Outro, os dias (os de uma das três voltam a ser ela)
+const freqDicas = v => DICAS_FREQ[v] ? v : Object.keys(DICAS_FREQ).find(k => DICAS_FREQ[k][1] === +v) || +v;
 function quemRecebe(chave = 'dicas_para', testar = true, tipo = '') {
   const P = S.avisoPessoas;
   if (P === undefined) carregarPessoasAviso();
@@ -9408,7 +9507,7 @@ if (window.__selectSheet) window.__selectSheet.icon = sel => {
 };
 // 1.72.0: o título de cada campo de uma janela (e de Mais) com o ícone pequeno antes, pelas palavras dele, quando o
 // campo ainda não traz o seu (o padrão da família: todo título de linha com ícone)
-const ICONE_CAMPO = [[/^cor\b/i, 'palette'], [/^o que se junta/i, 'plane'], [/^pede$/i, 'target'], [/^você tem$/i, 'check'], [/^nível do cartão/i, 'card'], [/^lançar todos/i, 'bank'], [/^no correria/i, 'chart-column'], [/^nível|^próximo nível/i, 'gift'], [/^descont/i, 'percent'], [/como pagou|onde entrou|de onde sai|^no caixa/i, 'wallet'], [/^situação/i, 'check'],
+const ICONE_CAMPO = [[/^cor\b/i, 'palette'], [/^repetir|^a cada/i, 'repeat'], [/^o que se junta/i, 'plane'], [/^pede$/i, 'target'], [/^você tem$/i, 'check'], [/^nível do cartão/i, 'card'], [/^lançar todos/i, 'bank'], [/^no correria/i, 'chart-column'], [/^nível|^próximo nível/i, 'gift'], [/^descont/i, 'percent'], [/como pagou|onde entrou|de onde sai|^no caixa/i, 'wallet'], [/^situação/i, 'check'],
   [/^liquidez/i, 'clock'], [/^vale para/i, 'mail'], [/^valor em/i, 'calendar'], [/^o que fazer/i, 'list-checks'], [/fim de semana/i, 'calendar'],
   [/^atalhos/i, 'zap'], [/ganha/i, 'gift'], [/investi/i, 'trend'], [/de onde v/i, 'bank'], [/a partir de|vale até/i, 'calendar'],
   [/^renova/i, 'repeat'], [/^imagens/i, 'image'], [/^como\b(?!\s+(é|pagou))/i, 'blocks'], [/^fotos/i, 'image'], [/^o que é/i, 'info'], [/senha/i, 'lock'], [/milhas/i, 'plane'], [/taxa|%|índice/i, 'percent'], [/página|endereço|link|^site/i, 'external-link'],
@@ -10263,7 +10362,7 @@ const SUB_C = 'small, .sub, .badge, .ajuda';
 const textoBotao = b => [...b.childNodes].filter(n => n.nodeType === 3 || (n.nodeType === 1 && !n.matches(SUB_C) && n.tagName !== 'svg'))
   .map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
 function valorCampo(c) {
-  const meu = el => el.closest('.campo') === c && !el.closest('.lbl');
+  const meu = el => el.closest('.campo') === c && !el.closest('.lbl, .outro-n');  // 1.192.0: o número do Outro já está no data-diz
   // 1.143.0 (o dono, com o print das milhas: "também deve ficar retraivel"): um campo que junta vários (Saldo e nível,
   // Próximo nível) diz o escrito em cada um, com a unidade e o rótulo curto (data-rot): «Ouro, pede 25.000, tem 3.200»
   if (c.hasAttribute('data-junta')) return [...c.querySelectorAll('input.inp, input[inputmode]')].filter(meu).map(i => {
@@ -10274,12 +10373,12 @@ function valorCampo(c) {
   }).filter(Boolean).join(', ');
   const v = [...c.querySelectorAll('.on, [aria-pressed="true"], [aria-checked="true"]')]
     .filter(b => meu(b) && b.matches('button, .chip, .op, [role="radio"]'))
-    .map(b => textoBotao(b) || b.getAttribute('title') || b.getAttribute('aria-label') || '').filter(Boolean);
+    .map(b => b.dataset.diz || textoBotao(b) || b.getAttribute('title') || b.getAttribute('aria-label') || '').filter(Boolean);
   return [...new Set([textoCampo(c), ...v].filter(Boolean))].join(', ');
 }
 // 1.127.1: o escrito num campo de texto (com o R$ da frente); a senha nunca aparece
 function textoCampo(c) {
-  const meu = el => el.closest('.campo') === c && !el.closest('.lbl');
+  const meu = el => el.closest('.campo') === c && !el.closest('.lbl, .outro-n');
   const i = [...c.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select')].find(meu);
   const lido = !i && [...c.querySelectorAll('.pref > b')].find(meu);
   const v = i ? String(i.tagName === 'SELECT' ? ((i.selectedOptions || [])[0] || {}).textContent || '' : i.value || '').replace(/\s+/g, ' ').trim() : lido ? lido.textContent.trim() : '';
@@ -10576,9 +10675,9 @@ document.addEventListener('click', ev => {
     case 'promo-conferir': if (S.promos) S.promos.conferindo = true; render(); carregarPromos(true); break;
     case 'op-testar': api.oportTestar().then(r => toast(r.passam ? 'Aviso enviado para o seu celular.' : 'Aviso enviado para o seu celular (nada no alvo agora).'), e => toast(e.message)); break;
     case 'dicas-voltar': persistir(d => { d.ajustes.dicas_fora = []; }, 'Dicas de volta'); break;
-    case 'dicas-freq': persistir(d => { d.ajustes.dicas_freq = v; }); break;
+    case 'dicas-freq': persistir(d => { d.ajustes.dicas_freq = freqDicas(v); }); break;
     case 'en-cada': persistir(d => { d.ajustes.en_cada = Number(v) || 0; }); break;
-    case 'ben-dias': persistir(d => { d.ajustes.ben_dias = BEN_DIAS.includes(Number(v)) ? Number(v) : 30; }, `A cada ${v} dias`); break;
+    case 'ben-dias': persistir(d => { d.ajustes.ben_dias = Number(v) || 30; }, `A cada ${v} dias`); break;
     case 'aviso-pessoa': { const k = ['email_para', 'op_para', 'en_para', 'ben_para', 'hora_aviso_para'].includes(el.dataset.k) ? el.dataset.k : 'dicas_para'; persistir(d => { const p = new Set(d.ajustes[k] || []); if (p.has(v)) p.delete(v); else p.add(v); d.ajustes[k] = [...p]; }); break; }
     case 'email-abrir': abrirEmail(v); break;
     case 'email-ignorar': { const id = IAS && IAS.email; fecharFolha(); if (id) emailAcao('ignorar', id, 'Fatura ignorada'); break; }
@@ -10642,7 +10741,7 @@ document.addEventListener('click', ev => {
       energiaAcao(on ? { ligado: false } : { fixo: v('#en-fixo') || '', sensor: v('#en-sensor') || '', preco: v('#en-preco') || '', extra: v('#en-extra') || '', ligado: true }, on ? 'Desligado' : 'Ligado'); break; }
     case 'en-atualizar': toast('Lendo o medidor…'); energiaAcao({ atualizar: true }, 'Conta de luz atualizada'); break;
     case 'en-buscar': { const onde = ($('#en-onde') || {}).value || ''; if (S.energia) S.energia.onde = onde; S.enBuscando = true; render(); energiaAcao({ buscar_preco: true, onde }, 'Preço do kWh preenchido'); break; }
-    case 'lf-set': LF[el.dataset.k] = v; if (el.dataset.k === 'categoria') LF.catAuto = false; pintarFolha(); break;
+    case 'lf-set': LF[el.dataset.k] = v; if (el.dataset.k === 'categoria') LF.catAuto = false; if (el.dataset.k === 'cadaUn') delete LF.erros.cada; pintarFolha(); break;
     case 'lf-pago': LF.pago = !!v; LF.pagoMexido = true; if ((luzTravada(LF) || horaTravada(LF)) && 'valorOrig' in LF) LF.valor = LF.valorOrig; pintarFolha(); break;
     case 'lf-conta': LF.conta = v; if (!contaDe(v)?.cartao) LF.cartao = false; LF.pagoMexido = LF.id ? LF.pagoMexido : false; pintarFolha(); break;
     case 'lf-cartao': LF.cartao = !!v; if (!LF.id) LF.pagoMexido = false; pintarFolha(); break;
@@ -10845,7 +10944,10 @@ document.addEventListener('click', ev => {
     case 'horas-ver': abrirVerHoras(); break;
     case 'horas-salvar': salvarHoras(!!el.dataset.mais); break;
     case 'horas-apagar': apagarHoras(); break;
-    case 'hf-pausa': if (HF) { HF.pausa = +v || 0; seguirHorario(); pintarFolha(); } break;
+    case 'hf-pausa': if (HF) {
+      if (el.dataset.k) HF.cadaUn = v; else { HF.outro = v === 'outro'; if (!HF.outro) HF.pausa = +v; }
+      HF.erroCada = false; seguirHorario(); pintarFolha();
+    } break;
     case 'hv-mes': if (HV) { const n = addYm(HV.ym, +v || 0); if (n <= ymHoje()) { HV.ym = n; pintarFolha(); } } break;
     case 'bens': abrirFolha(montarBens); break;
     case 'bens-atualizar': S.bens = null; render(); if (FOLHA) pintarFolha(); carregarBens(true); break;
@@ -11111,12 +11213,14 @@ document.addEventListener('input', ev => {
     if (BLER.erro) { BLER.erro = ''; $('.folha .msg-erro')?.remove(); }
     return;
   }
+  if (el.dataset.fmeta === 'cada' && FMETA) { digitarCada(FMETA, el); FMETA.erro = ''; return; }
   if (el.dataset.fmeta && FMETA) {
     FMETA[el.dataset.fmeta] = el.value;
     if (FMETA.erro && el.dataset.fmeta === FMETA.erro) { FMETA.erro = ''; el.classList.remove('erro'); el.parentElement.classList.remove('erro'); }
     const st = $('#fmeta-st'); if (st && el.dataset.fmeta === 'valor') st.textContent = textoProgMeta(FMETA);
     return;
   }
+  if (el.dataset.fben === 'cada' && FBEN) { digitarCada(FBEN, el); FBEN.erro = ''; return; }
   if (el.dataset.fben && FBEN) { FBEN[el.dataset.fben] = el.value; if (FBEN.erro && el.dataset.fben === FBEN.erro) { FBEN.erro = ''; el.classList.remove('erro'); el.parentElement.classList.remove('erro'); } return; }
   if (el.dataset.fbcs && FB) {
     const k = el.dataset.fbcs, i = el.dataset.i, c = FB.contas[+i];
@@ -11179,6 +11283,7 @@ document.addEventListener('input', ev => {
     if (b) b.textContent = 'Transferir' + (TR.valor ? ' ' + brl(TR.valor, 0) : '');
     return;
   }
+  if (el.dataset.hf === 'cada' && HF) { digitarCada(HF, el); HF.erroCada = false; seguirHorario(); return; }
   if (el.dataset.hf && HF) {
     HF[el.dataset.hf] = el.value;
     if (el.dataset.hf === 'ini' || el.dataset.hf === 'fim') seguirHorario();
@@ -11255,7 +11360,8 @@ document.addEventListener('input', ev => {
       delete LF.erros.valor;
       if (LF.descontos.length) atualizarDescontosVivo();
       if (LF.repete === 'parcelado') pintarFolhaDepois();
-    } else if (k === 'vezes') { LF.vezes = el.value.replace(/\D/g, '').slice(0, 3); el.value = LF.vezes; pintarFolhaDepois(); }
+    } else if (k === 'vezes') { LF.vezes = el.value.replace(/\D/g, '').slice(0, 3); el.value = LF.vezes; delete LF.erros.vezes; pintarFolhaDepois(); }
+    else if (k === 'cada') { digitarCada(LF, el); delete LF.erros.cada; }
     else if (k === 'descricao') {
       LF.descricao = el.value;
       // 1.98.0: enquanto a pessoa não escolhe, a categoria segue o que a casa costuma dar a essa descrição (catAuto); a conta, a do igual
@@ -11356,6 +11462,12 @@ document.addEventListener('change', ev => {
     if (v !== +S.d.ajustes.op_simular) persistir(d => { d.ajustes.op_simular = v; }, 'Simulação com ' + brl(v, 0));
     return;
   }
+  if (el.dataset.outroDias) {
+    const k = el.dataset.outroDias, n = numeroOutro(/^\d+$/.test(el.value.trim()) ? +el.value : 0, 'dias');
+    if (!n) { toast('Use de 1 a 365 dias.'); el.value = S.d.ajustes[k]; return; }
+    if (n !== S.d.ajustes[k]) persistir(d => { d.ajustes[k] = k === 'dicas_freq' ? freqDicas(n) : n; }, maiuscula(diasTxt(n)));
+    return;
+  }
   if (el.matches('[data-op-dias]')) {
     const n = parseInt(el.value, 10);
     if (!(n >= 1 && n <= 30)) { toast('Use de 1 a 30 dias.'); el.value = S.d.ajustes.op_dias || 1; return; }
@@ -11396,7 +11508,7 @@ let pfT;
 function pintarFolhaDepois() {
   clearTimeout(pfT);
   pfT = setTimeout(() => {
-    const ativo = document.activeElement, sel = ativo && ativo.dataset && (ativo.dataset.lf ? `[data-lf="${ativo.dataset.lf}"]` : null);
+    const ativo = document.activeElement, sel = ativo && ativo.dataset && (ativo.dataset.lf ? `[data-lf="${ativo.dataset.lf}"]` : ativo.id ? `#${ativo.id}` : null);
     const pos = ativo && ativo.selectionStart, dc = ativo && ativo.closest && ativo.closest('[data-dc]');
     pintarFolha();
     if (dc) dcFoco(dc.dataset.dc);
@@ -11639,7 +11751,7 @@ function nomeDoNovo() {
   for (const k of NOVOS[JAN.tipo][1]) {
     const novos = (S.d[k] || []).filter(x => x && !JAN.ids[k].has(x.id));
     const x = novos[novos.length - 1];
-    if (x) return String(x.descricao || x.nome || x.ganha || (x.horas ? fmtH(x.horas) + ' h' : '')).trim();
+    if (x) return String(x.descricao || x.nome || x.ganha || (x.horas ? horasTxt(x.horas) + ' h' : '')).trim();
   }
   return '';
 }

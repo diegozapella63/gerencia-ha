@@ -243,7 +243,7 @@ FERRAMENTAS = [
      "descricao": "Liga, desliga ou ajusta o Procurar sozinho dos benefícios: no horário, a cada 7, 15 ou 30 dias, a IA procura o "
                   "que cada cartão, conta e fixo dá; o que for novo fica em Mais › Benefícios para conferir e vai para o celular "
                   "de quem recebe (as pessoas são escolhidas na tela). Sem nada, diz como está.",
-     "entrada": _obj({"ligado": {"type": "boolean"}, "a_cada": {"type": "integer", "enum": [7, 15, 30]},
+     "entrada": _obj({"ligado": {"type": "boolean"}, "a_cada": {"type": "integer", "minimum": 1, "maximum": 365, "description": "De quantos em quantos dias."},
                       "horario": {"type": "string", "description": "HH:MM, de meia em meia hora (10:00, 10:30)."}})},
     {"nome": "fazer_backup", "titulo": "Fazer backup", "grava": True,
      "descricao": "Salva um backup dos dados do GerencIA na pasta share do Home Assistant (o Backup de Mais › Configurações › Dados). "
@@ -370,7 +370,8 @@ FERRAMENTAS = [
                       "tipo": {"type": "string", "enum": ["saldo", "contagem", "vantagem"]},
                       "total": {"type": "number", "exclusiveMinimum": 0, "description": "Saldo: o valor. Contagem: quantos. Vantagem: não tem."},
                       "moeda": {"type": "string", "enum": ["BRL", "USD"], "description": "Só num saldo; padrão BRL."},
-                      "renova": {"type": "string", "enum": ["mes", "ano", "nunca"], "description": "De quanto em quanto tempo volta ao total; padrão nunca."},
+                      "renova": {"type": "string", "enum": ["mes", "ano", "dias", "meses", "nunca"], "description": "De quanto em quanto tempo volta ao total; padrão nunca. dias e meses: de tantos em tantos, com o cada."},
+                      "cada": {"type": "integer", "minimum": 1, "maximum": 365, "description": "Com renova dias ou meses: de quantos em quantos (até 365 dias ou 120 meses; 24 meses = a cada 2 anos)."},
                       "validade": {"type": "string", "description": "AAAA-MM-DD: até quando vale (se tiver)."},
                       "origem": {"type": "string", "description": "De onde vem, se vier de um banco ou de um fixo cadastrado: o nome dele."},
                       "cartoes": _CARTOES_BEN,
@@ -380,17 +381,18 @@ FERRAMENTAS = [
                   "e o site, os cartões da conta) ou apaga (apagar true). Para anotar um uso, é o gerencia_usar_beneficio.",
      "entrada": _obj({"beneficio": {"type": "string", "description": "O id ou o nome do benefício."}, "nome": {"type": "string"},
                       "total": {"type": "number", "exclusiveMinimum": 0}, "moeda": {"type": "string", "enum": ["BRL", "USD"]},
-                      "renova": {"type": "string", "enum": ["mes", "ano", "nunca"]},
+                      "renova": {"type": "string", "enum": ["mes", "ano", "dias", "meses", "nunca"]}, "cada": {"type": "integer", "minimum": 1, "maximum": 365, "description": "Com renova dias ou meses: de quantos em quantos (até 365 dias ou 120 meses; 24 meses = a cada 2 anos)."},
                       "validade": {"type": "string", "description": "AAAA-MM-DD; vazio tira."}, "observacao": {"type": "string"},
                       "cartoes": _CARTOES_BEN, "descricao": _DESC_BEN, "site": _SITE_BEN, "apagar": {"type": "boolean"}}, ["beneficio"])},
     {"nome": "nova_meta", "titulo": "Nova oportunidade de benefício", "grava": True,
      "descricao": "Cadastra uma oportunidade em Mais › Benefícios: o que a pessoa ganha se chegar a um valor. tipo investido (ter "
-                  "tanto investido numa conta), gasto (gastar tanto pela conta por mês ou por ano: todo gasto da conta, ou só no débito, "
+                  "tanto investido numa conta), gasto (gastar tanto pela conta por mês, por ano ou em tantos meses: todo gasto da conta, ou só no débito, "
                   "no crédito ou nos dois: cartoes) ou plano (uma assinatura em que o plano acima custa tanto). O app mostra quanto falta.",
      "entrada": _obj({"tipo": {"type": "string", "enum": ["investido", "gasto", "plano"]},
                       "origem": {"type": "string", "description": "O nome do banco (investido e gasto) ou do fixo (plano)."},
                       "valor": {"type": "number", "exclusiveMinimum": 0}, "ganha": {"type": "string", "description": "O que ganha, como «Sala VIP ilimitada»."},
-                      "periodo": {"type": "string", "enum": ["mes", "ano"], "description": "No gasto e no plano; padrão mes."},
+                      "periodo": {"type": "string", "enum": ["mes", "ano", "meses"], "description": "No gasto e no plano; padrão mes. meses: com o cada."},
+                      "cada": {"type": "integer", "minimum": 2, "maximum": 120, "description": "Com periodo meses: de quantos meses é o valor (R$ 5.000 a cada 3 meses: 3)."},
                       "plano": {"type": "string", "description": "No tipo plano: o nome do plano acima."},
                       "cartoes": {"type": "array", "items": {"type": "string", "enum": ["debito", "credito"]},
                                   "description": "Os cartões da conta: no gasto, os que contam; no investido, a qual cartão vale. Vazio "
@@ -400,7 +402,7 @@ FERRAMENTAS = [
      "descricao": "Muda o valor, o que ganha ou o período de uma oportunidade de Mais › Benefícios, ou apaga (apagar true). As de agora "
                   "estão em gerencia_beneficios.",
      "entrada": _obj({"meta": {"type": "string", "description": "O id, ou o que ganha."}, "valor": {"type": "number", "exclusiveMinimum": 0},
-                      "ganha": {"type": "string"}, "periodo": {"type": "string", "enum": ["mes", "ano"]},
+                      "ganha": {"type": "string"}, "periodo": {"type": "string", "enum": ["mes", "ano", "meses"]}, "cada": {"type": "integer", "minimum": 2, "maximum": 120, "description": "Com periodo meses: de quantos meses é o valor (R$ 5.000 a cada 3 meses: 3)."},
                       "cartoes": {"type": "array", "items": {"type": "string", "enum": ["debito", "credito"]},
                                   "description": "No gasto e no investido; vazio: nenhum (no gasto, todo gasto da conta)."},
                       "apagar": {"type": "boolean"}}, ["meta"])},
@@ -495,12 +497,13 @@ FERRAMENTAS = [
                       "vence_dia": {"type": "integer", "minimum": 1, "maximum": 31}, "limite": {"type": "number", "exclusiveMinimum": 0},
                       "cartao_de_debito": {"type": "boolean", "description": "Padrão: true."}}, ["banco"])},
     {"nome": "novo_fixo", "titulo": "Novo fixo", "grava": True,
-     "descricao": "Cadastra um gasto ou recebimento que se repete todo mês (ou todo ano), como aluguel, salário ou IPVA. Aparece "
-                  "nas contas a pagar a cada mês.",
+     "descricao": "Cadastra um gasto ou recebimento que se repete: todo mês, todo ano ou de tantos em tantos meses, como aluguel, "
+                  "salário, IPVA ou o condomínio de 3 em 3 meses. Aparece nas contas a pagar quando chega a vez.",
      "entrada": _obj({"tipo": {"type": "string", "enum": ["despesa", "receita"]}, "descricao": {"type": "string"},
                       "valor": {"type": "number", "exclusiveMinimum": 0},
-                      "data": {"type": "string", "description": "A primeira vez (AAAA-MM-DD): o dia vale para os próximos meses."},
-                      "repete": {"type": "string", "enum": ["mensal", "anual"], "description": "Padrão: mensal."},
+                      "data": {"type": "string", "description": "A primeira vez (AAAA-MM-DD): o dia vale para as próximas."},
+                      "repete": {"type": "string", "enum": ["mensal", "anual", "meses"], "description": "Padrão: mensal. meses: de tantos em tantos meses, com o cada."},
+                      "cada": {"type": "integer", "minimum": 2, "maximum": 120, "description": "Com repete meses: de quantos em quantos meses (24 = a cada 2 anos)."},
                       "fim_de_semana": _FDS,
                       "categoria": {"type": "string"}, "conta": {"type": "string"}, "cartao": {"type": "boolean"}},
                      ["tipo", "descricao", "valor", "data"])},
@@ -1061,7 +1064,9 @@ def _cadastros(d):
     fixos = []
     for r in d.get("recorrencias", []):
         it = {"id": r.get("id"), "descricao": r.get("descricao", ""), "tipo": r.get("tipo", "despesa"), "valor": round(calc.num(r.get("valor")), 2),
-              "dia": r.get("dia"), "repete": "anual" if r.get("freq") == "anual" else "mensal", "desde": r.get("inicio")}
+              "dia": r.get("dia"), "repete": {1: "mensal", 12: "anual"}.get(calc.meses_fixo(r), "meses"), "desde": r.get("inicio")}
+        if it["repete"] == "meses":
+            it["cada"] = calc.meses_fixo(r)
         if calc.fds_de(r):
             it["fim_de_semana"] = {"seg": "seguinte", "sex": "anterior"}[calc.fds_de(r)]
         if r.get("fim"):
@@ -1577,9 +1582,9 @@ def _fds(v):
 
 
 def _quando_fixo(r):
-    """Todo dia 10 (no fim de semana ou feriado, no dia útil seguinte); todo ano em 10/03."""
-    dia = r.get("dia")
-    base = f"todo ano em {int(calc.num(dia, 1)):02d}/{str(r.get('inicio') or '')[5:7]}" if r.get("freq") == "anual" else f"todo dia {dia}"
+    """Todo dia 10 (no fim de semana ou feriado, no dia útil seguinte); todo ano em 10/03; a cada 3 meses, dia 10."""
+    base = (f"todo ano em {int(calc.num(r.get('dia'), 1)):02d}/{str(r.get('inicio') or '')[5:7]}" if calc.meses_fixo(r) == 12
+            else calc.quando_fixo(r))
     f = calc.fds_de(r)
     return base + (f" ({calc.FDS_TXT[f]})" if f else "")
 
@@ -1598,11 +1603,15 @@ def _novo_fixo(d, a, hoje):
     cartao = tipo == "despesa" and a.get("cartao") is True
     if cartao and not (calc.mapa_contas(d).get(conta) or {}).get("cartao"):
         raise ErroFerramenta("Essa conta não tem cartão de crédito." if conta else "Diga a conta do cartão de crédito.")
-    anual = a.get("repete") == "anual"
+    repete = a.get("repete") or "mensal"
+    if repete not in ("mensal", "anual", "meses"):
+        raise ErroFerramenta("repete: mensal, anual ou meses (de tantos em tantos meses, com o cada).")
+    try:
+        freq = calc.repeticao(repete, a.get("cada"))
+    except ValueError:
+        raise ErroFerramenta("cada: de 2 a 120 meses (24 = a cada 2 anos).") from None
     r = {"id": "r-" + integracao.uid(), "tipo": tipo, "descricao": desc, "valor": valor, "categoria": cat, "conta": conta, "cartao": cartao,
-         "obs": "", "dia": data.day, "inicio": data.isoformat()[:7], "fim": None}
-    if anual:
-        r["freq"] = "anual"
+         "obs": "", "dia": data.day, "inicio": data.isoformat()[:7], "fim": None, **freq}
     if a.get("fim_de_semana") is not None and _fds(a["fim_de_semana"]):
         r["fds"] = _fds(a["fim_de_semana"])
     if tipo == "despesa" and cat == "c-investimentos":
@@ -1680,7 +1689,7 @@ def _editar_fixo(d, a, hoje):
         raise ErroFerramenta("Diga o que muda: descricao, valor, dia, fim_de_semana, categoria, conta ou cartao.")
     if (antes.get("dia"), calc.fds_de(antes)) != (r.get("dia"), calc.fds_de(r)):
         calc.realinhar(d, antes, r, hoje.isoformat()[:7])  # 1.152.0: os meses já lançados e não pagos vão para o dia novo
-    quando = "todo ano" if r.get("freq") == "anual" else f"todo dia {r.get('dia')}"
+    quando = "todo ano" if calc.meses_fixo(r) == 12 else calc.quando_fixo(r)
     if calc.fds_de(r):
         quando += f" ({calc.FDS_TXT[calc.fds_de(r)]})"
     return (f"Fixo mudado ({', '.join(mud)}): {r.get('descricao')} · {_brl(calc.num(r.get('valor')))} · {quando}"
@@ -1757,7 +1766,7 @@ def _horas(d, a, hoje):
         out.append(f"Horas de {horas.nome_mes(ym)} de {ym[:4]}: {horas.fmt_h(tot)} h, {_brl(calc._r2(tot * c['valor']))} no salário{quando}.")
     if linhas:
         out.append("Lançadas:")
-        out += [f"- {_dia_h(x['data'])}: {horas.fmt_h(x['horas'])} h" + (f" · {x['obs']}" if x.get("obs") else "") + f" · id: {x['id']}" for x in linhas]
+        out += [f"- {_dia_h(x['data'])}: {horas.fmt_lance(x['horas'])} h" + (f" · {x['obs']}" if x.get("obs") else "") + f" · id: {x['id']}" for x in linhas]
     else:
         out.append("Nenhuma hora lançada nesse mês.")
     # 1.192.0: o que a tela mostra nos Avisos do Agora e no Ver horas
@@ -1790,7 +1799,7 @@ def _lancar_horas(d, a, hoje):
     tot = horas.do_mes(d, ym)
     fim = (f" Previsão de {horas.nome_mes(ym)}: {horas.fmt_h(e['previsao'])} h, {_brl(e['projetado'])} no salário."
            if ym == e["mes"] else f" Total de {horas.nome_mes(ym)}: {horas.fmt_h(tot)} h, {_brl(calc._r2(tot * c['valor']))}.")
-    return f"Lançadas {horas.fmt_h(h)} h em {_dia_h(o['data'])}." + fim + f" id: {o['id']}"
+    return f"Lançadas {horas.fmt_lance(h)} h em {_dia_h(o['data'])}." + fim + f" id: {o['id']}"
 
 
 def _apagar_horas(d, a, hoje):
@@ -1805,13 +1814,13 @@ def _apagar_horas(d, a, hoje):
         if not achados:
             raise ErroFerramenta(f"Nenhuma hora lançada em {_dm(dia)}.")
         if len(achados) > 1:
-            raise ErroFerramenta(f"{_dm(dia)} tem {len(achados)} linhas: diga o id (" + ", ".join(f"{horas.fmt_h(y['horas'])} h: {y['id']}" for y in achados) + ").")
+            raise ErroFerramenta(f"{_dm(dia)} tem {len(achados)} linhas: diga o id (" + ", ".join(f"{horas.fmt_lance(y['horas'])} h: {y['id']}" for y in achados) + ").")
         x = achados[0]
     else:
         raise ErroFerramenta("Diga o id (de gerencia_horas) ou a data.")
     d["horas"] = [y for y in ls if y is not x]
     horas.aplicar(d, hoje, integracao.uid)
-    return f"Apagadas {horas.fmt_h(x['horas'])} h de {_dia_h(x['data'])}."
+    return f"Apagadas {horas.fmt_lance(x['horas'])} h de {_dia_h(x['data'])}."
 
 
 def _nao_trabalhei(d, a, hoje):
@@ -1905,9 +1914,10 @@ def _ben_sozinho(d, a, hoje):
     aj = d.setdefault("ajustes", {})
     mud = []
     if a.get("a_cada") is not None:
-        if isinstance(a["a_cada"], bool) or a["a_cada"] not in (7, 15, 30):
-            raise ErroFerramenta("a_cada: 7, 15 ou 30 dias.")
-        aj["ben_dias"] = int(a["a_cada"])
+        try:
+            aj["ben_dias"] = calc.numero_outro("dias", a["a_cada"])
+        except ValueError:
+            raise ErroFerramenta("a_cada: de 1 a 365 dias.") from None
         mud.append(f"a cada {aj['ben_dias']} dias")
     if a.get("horario") is not None:
         h = str(a["horario"]).strip()
@@ -2011,9 +2021,17 @@ def _campos_beneficio(b, a, hoje, d=None):
         b["moeda"] = a.get("moeda") or b.get("moeda") or "BRL"
     else:
         b.pop("moeda", None)
-    if "renova" in a and a.get("renova") not in ("mes", "ano", "nunca"):
-        raise ErroFerramenta("renova: mes, ano ou nunca.")
-    b["renova"] = (a.get("renova") or b.get("renova") or "nunca") if conta else "nunca"
+    if "renova" in a and a.get("renova") not in ("mes", "ano", "dias", "meses", "nunca"):
+        raise ErroFerramenta("renova: mes, ano, dias ou meses (com o cada) ou nunca.")
+    renova = (a.get("renova") or b.get("renova") or "nunca") if conta else "nunca"
+    if a.get("cada") is not None and renova not in calc.OUTRO_ATE:
+        raise ErroFerramenta("cada: só com renova dias ou meses.")
+    try:
+        nova = calc.renovacao(renova, a["cada"] if a.get("cada") is not None else b.get("cada") if renova == b.get("renova") else None)
+    except ValueError as e:
+        raise ErroFerramenta(f"cada: {str(e)[0].lower()}{str(e)[1:]}") from None
+    b.pop("cada", None)
+    b.update(nova)
     if "validade" in a:
         if _texto(a.get("validade")):
             b["validade"] = _data(a.get("validade"), hoje, "validade", padrao=False).isoformat()
@@ -2046,7 +2064,7 @@ def _texto_beneficio(b):
         quanto = ("US$ " + calc.fmt_num(b["total"], 2)) if b.get("moeda") == "USD" else _brl(b["total"])
     else:
         quanto = calc.fmt_num(b["total"], 0) + (" uso" if b["total"] == 1 else " usos")
-    renova = {"mes": ", renova todo mês", "ano": ", renova todo ano"}.get(b.get("renova"), "")
+    renova = f", renova {calc.renova_txt(b)}" if calc.renova_txt(b) else ""
     cart = calc.nome_cartoes(b.get("cartoes"))
     return (f"{b['nome']}: {quanto}{renova}{', no ' + cart if cart else ''}{', vale até ' + _dm(b['validade']) if b.get('validade') else ''}"
             + (f". O que é: {b['descricao'].rstrip('.')}" if b.get("descricao") else ""))
@@ -2079,7 +2097,7 @@ def _editar_beneficio(d, a, hoje):
         return f"Benefício apagado: {b.get('nome')}."
     if b.get("tipo") == "milhas":
         raise ErroFerramenta(f"{b.get('nome')} é um programa de milhas: o saldo muda pelo gerencia_atualizar_milhas.")
-    if not any(k in a for k in ("nome", "total", "moeda", "renova", "validade", "observacao", "descricao", "site", "cartoes")):
+    if not any(k in a for k in ("nome", "total", "moeda", "renova", "cada", "validade", "observacao", "descricao", "site", "cartoes")):
         raise ErroFerramenta("Nada a mudar: mande nome, total, moeda, renova, validade, observacao, descricao, site ou cartoes (ou apagar true).")
     if "nome" in a:
         nome = _texto(a.get("nome"), 60)
@@ -2102,7 +2120,7 @@ def texto_arquivo_lido(o_que, r):
                 quanto = ("US$ " + calc.fmt_num(b.get("total") or 0, 2)) if b.get("moeda") == "USD" else _brl(b.get("total") or 0)
             else:
                 quanto = calc.fmt_num(b.get("total") or 0, 0) + " (contagem)"
-            renova = {"mes": ", renova todo mês", "ano": ", renova todo ano"}.get(b.get("renova"), "")
+            renova = f", renova {calc.renova_txt(b)}" if calc.renova_txt(b) else ""
             out.append(f"- {b.get('nome')}: {quanto}{renova} [tipo {b.get('tipo')}]" + (f"; o que é: {b['descricao']}" if b.get("descricao") else "")
                        + (f"; site: {b['url']}" if b.get("url") else "")
                        # 1.141.0: de onde vem (a conta ou o fixo), com o código para a origem do gerencia_novo_beneficio
@@ -2131,7 +2149,7 @@ SEM_COMO = {"origem": "a conta ou o fixo de onde vem saiu", "cartao": "a conta n
 def _metas(d, hoje):
     """1.117.0: as oportunidades de Mais › Benefícios (as cadastradas, o próximo nível das contas e o das milhas) com o
     andamento de cada uma: o calc.progresso_meta, o mesmo da tela. {metas: [{id, ganha, tipo, pede, tem, falta, pct, ja,
-    periodo?, plano?, programa?, sem_como_saber?}]}; o gasto e o plano por ano viram por mês, como na tela."""
+    periodo?, plano?, programa?, sem_como_saber?}]}; o gasto e o plano por ano (ou a cada 3 meses) viram por mês, como na tela."""
     ms = [m for m in d.get("metas", []) if isinstance(m, dict)] + calc.metas_conta(d) + calc.metas_milhas(d, hoje)
     mil = {b.get("id"): b for b in d.get("beneficios", []) if isinstance(b, dict) and b.get("id")}
     out = []
@@ -2194,7 +2212,7 @@ def _e_assinatura(d, r):
 def texto_assinaturas(d, hoje, planos=None):
     """1.118.0: as assinaturas nos fixos de despesa que valem agora (começou e não acabou, como o promocoes.de_quem_paga;
     sem os aportes), em JSON: {total_mes, assinaturas: [{nome, valor_mes, dia?, plano?}]}, da mais cara para a mais barata.
-    valor_mes: o calc.mensal_recorrencia (a anual dividida por 12); dia: o da cobrança, só nas mensais; plano: o que as dicas
+    valor_mes: o calc.mensal_recorrencia (a anual dividida por 12); dia: o da cobrança, só nas de todo mês; plano: o que as dicas
     acharam na página oficial (planos: {id do fixo: plano}, do dicas_estado do server.py)."""
     ym = hoje.isoformat()[:7]
     planos = planos or {}
@@ -2205,7 +2223,7 @@ def texto_assinaturas(d, hoje, planos=None):
             continue
         it = {"nome": str(r.get("descricao") or "").strip() or "Assinatura", "valor_mes": round(calc.mensal_recorrencia(r), 2)}
         dia = int(calc.num(r.get("dia")))
-        if r.get("freq") != "anual" and 1 <= dia <= 31:
+        if calc.meses_fixo(r) == 1 and 1 <= dia <= 31:
             it["dia"] = dia
         if planos.get(r.get("id")):
             it["plano"] = str(planos[r["id"]])
@@ -2242,10 +2260,25 @@ def _cartoes(a, conta):
     return [x for x in calc.CARTOES_META if x in q]
 
 
+def _periodo(a, m):
+    """O período de um gasto ou de um plano, conferido: por mês, por ano ou (1.192.0, o Outro) de tantos meses, com o cada."""
+    p = a.get("periodo") or m.get("periodo") or "mes"
+    if p not in ("mes", "ano", "meses"):
+        raise ErroFerramenta("periodo: mes, ano ou meses (com o cada).")
+    if a.get("cada") is not None and p != "meses":
+        raise ErroFerramenta("cada: só com periodo meses.")
+    try:
+        novo = calc.periodo_meta(p, a["cada"] if a.get("cada") is not None else m.get("cada"))
+    except ValueError:
+        raise ErroFerramenta("cada: de 2 a 120 meses.") from None
+    m.pop("cada", None)
+    m.update(novo)
+
+
 def _texto_meta(m):
     cart = calc.nome_cartoes(m.get("cartoes")) if m["tipo"] == "investido" else ""
     quanto = _brl(m["valor"]) + {"investido": " investidos" + (f" ({cart})" if cart else ""), "gasto": " gastos " + calc.no_cartoes(m.get("cartoes")), "plano": " no plano" + (f" {m['plano']}" if m.get("plano") else "")}[m["tipo"]]
-    por = {"mes": " por mês", "ano": " por ano"}.get(m.get("periodo"), "")
+    por = f" {calc.por_tempo(calc.cada_meses(calc.meses_meta(m)))}" if m.get("periodo") else ""
     return f"{m['ganha']}: com {quanto}{por}"
 
 
@@ -2271,9 +2304,7 @@ def _nova_meta(d, a, hoje):
     if tipo == "gasto" or cartoes:
         m["cartoes"] = cartoes
     if tipo != "investido":
-        if a.get("periodo") not in (None, "mes", "ano"):
-            raise ErroFerramenta("periodo: mes ou ano.")
-        m["periodo"] = "ano" if a.get("periodo") == "ano" else "mes"
+        _periodo(a, m)
     if tipo == "plano" and _texto(a.get("plano"), 40):
         m["plano"] = _texto(a.get("plano"), 40)
     ms.append(m)
@@ -2285,7 +2316,7 @@ def _editar_meta(d, a, hoje):
     if a.get("apagar") is True:
         d["metas"] = [x for x in d.get("metas", []) if x is not m]
         return f"Oportunidade apagada: {m.get('ganha')}."
-    if not any(k in a for k in ("valor", "ganha", "periodo", "cartoes")):
+    if not any(k in a for k in ("valor", "ganha", "periodo", "cada", "cartoes")):
         raise ErroFerramenta("Nada a mudar: mande valor, ganha, periodo ou cartoes (ou apagar true).")
     if "cartoes" in a:
         if m.get("tipo") not in ("gasto", "investido"):
@@ -2303,12 +2334,10 @@ def _editar_meta(d, a, hoje):
         if not ganha:
             raise ErroFerramenta("O que ganha não pode ficar vazio.")
         m["ganha"] = ganha
-    if "periodo" in a:
+    if "periodo" in a or "cada" in a:
         if m.get("tipo") == "investido":
             raise ErroFerramenta("Uma oportunidade do tipo investido não tem período.")
-        if a.get("periodo") not in ("mes", "ano"):
-            raise ErroFerramenta("periodo: mes ou ano.")
-        m["periodo"] = a["periodo"]
+        _periodo(a, m)
     return f"Oportunidade mudada: {_texto_meta(m)}."
 
 

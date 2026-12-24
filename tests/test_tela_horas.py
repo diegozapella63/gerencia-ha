@@ -194,7 +194,7 @@ class TestSalarioPorHora(Tela):
         self.ir("inicio")
         self.clicar('#horas [data-a="horas-nova"]')
         self.assertEqual(self.js("[...document.querySelectorAll('.hf-pausa button')].map(b => [b.textContent.trim(), b.classList.contains('on'), !!b.querySelector('svg')])"),
-                         [["Sem pausa", False, True], ["30 min", False, True], ["1 h", True, True], ["1h30", False, True]])
+                         [["Sem pausa", False, True], ["30 min", False, True], ["1 h", True, True], ["1h30", False, True], ["Outro", False, True]])
         self.digitar("#hf-ini", "0730")
         self.digitar("#hf-fim", "17:30")
         self.assertEqual(self.pg.input_value("#hf-horas"), "9", "das 07:30 às 17:30, menos 1 h")

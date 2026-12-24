@@ -180,7 +180,9 @@ def resumo(d, hoje=None, bens=None, extras=""):
     if fixos:
         L.append("\nFixos (descrição | tipo | valor | quando | categoria):")
         for r in fixos[:40]:
-            quando = f"todo ano, dia {r.get('dia')}/{str(r.get('inicio') or '')[5:7]}" if r.get("freq") == "anual" else f"todo dia {r.get('dia')}"
+            quando = calc.quando_fixo(r)
+            if calc.meses_fixo(r) not in (1, 12):  # 1.192.0: sem o começo, não dá para saber em que mês cai o de 3 em 3
+                quando += f", desde {str(r.get('inicio') or '')[5:7]}/{str(r.get('inicio') or '')[:4]}"
             if calc.fds_de(r):
                 quando += f" ({calc.FDS_TXT[calc.fds_de(r)]})"
             tipo = "aporte" if r.get("aporte") else "recebimento" if r.get("tipo") == "receita" else "gasto"

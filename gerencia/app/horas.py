@@ -65,6 +65,16 @@ def fmt_h(h):
     return t[:-2] if t.endswith(",0") else t
 
 
+def fmt_lance(h):
+    """1.192.0: «9,25», «7,5», «8»: as horas de uma linha como foram lançadas; o mesmo do horasTxt do app.js (os totais: fmt_h)."""
+    return f"{calc._r2(calc.num(h)):.2f}".rstrip("0").rstrip(".").replace(".", ",")
+
+
+def pausa_txt(n):
+    """A pausa como nos botões da tela: «45 min», «1 h», «1h30», «2 h»; o mesmo do pausaTxt do app.js."""
+    return f"{n} min" if n < 60 else f"{n // 60}h{n % 60:02d}" if n % 60 else f"{n // 60} h"
+
+
 def config(d):
     a = d.get("ajustes") or {}
     return {"ligado": a.get("hora_on") is True, "fixo": str(a.get("hora_fixo") or ""),
@@ -244,8 +254,8 @@ def apontamento(d, hoje):
         for x in xs:
             dt = calc.parse_data(x["data"])
             dia = f"{DIAS_CURTOS[dt.weekday()]}, {dt.day:02d}/{dt.month:02d}" if dt else str(x["data"])
-            hor = f"{x['ini']} às {x['fim']}" + (f" ({x['pausa']} min de pausa)" if x.get("pausa") else "") if x.get("ini") else ""
-            linhas.append((dia, hor, fmt_h(calc.num(x.get("horas"))) + " h", str(x.get("obs") or "")))
+            hor = f"{x['ini']} às {x['fim']}" + (f" ({pausa_txt(x['pausa'])} de pausa)" if x.get("pausa") else "") if x.get("ini") else ""
+            linhas.append((dia, hor, fmt_lance(x.get("horas")) + " h", str(x.get("obs") or "")))
         tot = do_mes(d, ym)
         out.append({"mes": f"{nome_mes(ym)} de {ym[:4]}", "linhas": linhas, "total": fmt_h(tot) + " h",
                     "salario": calc.fmt_brl(calc._r2(tot * c["valor"]), 0) if c["valor"] else ""})

@@ -539,7 +539,7 @@ class TestNovas1104(unittest.TestCase):
         self.erro("nova_meta", {"tipo": "investido", "origem": "Banco Roxo", "valor": 45, "ganha": "x"}, "o nome de um banco")
         self.erro("nova_meta", {"tipo": "outro", "origem": "Banco Azul", "valor": 45, "ganha": "x"}, "investido, gasto ou plano")
         self.erro("nova_meta", {"tipo": "investido", "origem": "Banco Azul", "valor": 45, "ganha": " "}, "Diga o que ganha")
-        self.erro("nova_meta", {"tipo": "gasto", "origem": "Banco Azul", "valor": 45, "ganha": "x", "periodo": "dia"}, "mes ou ano")
+        self.erro("nova_meta", {"tipo": "gasto", "origem": "Banco Azul", "valor": 45, "ganha": "x", "periodo": "dia"}, "mes, ano ou meses")
         # 1.135.0 (o dono: "pode ter gastos em débito"): os cartões da conta, o débito e o crédito
         self.erro("nova_meta", {"tipo": "gasto", "origem": "Banco Azul", "valor": 45, "ganha": "x", "cartoes": ["pix"]}, "debito, credito, os dois ou vazia")
         self.erro("nova_meta", {"tipo": "gasto", "origem": "Banco Azul", "valor": 45, "ganha": "x", "cartoes": "credito"}, "debito, credito, os dois ou vazia")
@@ -573,7 +573,7 @@ class TestNovas1104(unittest.TestCase):
         self.erro("editar_meta", {"meta": m["id"], "periodo": "ano"}, "não tem período")
         self.erro("editar_meta", {"meta": m["id"]}, "Nada a mudar")
         self.erro("editar_meta", {"meta": m["id"], "ganha": ""}, "não pode ficar vazio")
-        self.erro("editar_meta", {"meta": "4 telas", "periodo": "semana"}, "mes ou ano")
+        self.erro("editar_meta", {"meta": "4 telas", "periodo": "semana"}, "mes, ano ou meses")
         self.erro("editar_meta", {"meta": "nada disso", "apagar": True}, "Sala VIP ilimitada (" + m["id"] + ")")
         self.assertEqual(chamar("editar_meta", {"meta": m["id"], "apagar": True}, self.d)[0], "Oportunidade apagada: Sala VIP ilimitada.")
         self.assertEqual([x["ganha"] for x in self.d["metas"]], ["Anuidade zero", "4 telas"])

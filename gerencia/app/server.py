@@ -151,8 +151,6 @@ DESLIGADOS_NA_NOVA = {"integracao": False, "bens": False, "dicas": False, "oport
 OP_FAIXA = {"op_cdi": (50.0, 300.0), "op_pre": (1.0, 60.0), "op_ipca": (0.0, 30.0)}
 # Conferir sozinho: de quanto em quanto tempo os preços das assinaturas são conferidos de novo na página oficial
 DICAS_FREQ = {"semana": 7, "quinzena": 15, "mes": 30}
-EN_CADA = (0, 7, 15, 30)  # 1.158.0: de quantos em quantos dias a IA busca o preço do kWh sozinha (0: nunca)
-BEN_DIAS = (7, 15, 30)  # 1.164.0: de quantos em quantos dias a IA procura os benefícios sozinha
 AVISOS_VISTOS_MAX = 100  # 1.192.0: quantos avisos já abertos ficam guardados (avisos_vistos)
 HORA_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 LISTAS = ("bancos", "investimentos", "historico", "lancamentos", "recorrencias", "categorias", "beneficios", "metas", "horas")
@@ -187,6 +185,14 @@ def vazio():
     }
 
 
+def dias_ou(v, padrao):
+    """1.192.0: o Outro das buscas sozinhas (o preço do kWh, os benefícios e os planos das dicas) aceita de 1 a 365 dias."""
+    try:
+        return calc.numero_outro("dias", v)
+    except ValueError:
+        return padrao
+
+
 def normalizar(d):
     base = vazio()
     if not isinstance(d, dict):
@@ -214,7 +220,8 @@ def normalizar(d):
     aj["dicas_auto"] = aj.get("dicas_auto") is not False
     aj["dicas_aviso"] = aj.get("dicas_aviso") is True
     aj["dicas_hora"] = aj.get("dicas_hora") if HORA_RE.match(str(aj.get("dicas_hora") or "")) else AJUSTES_PADRAO["dicas_hora"]
-    aj["dicas_freq"] = aj.get("dicas_freq") if aj.get("dicas_freq") in DICAS_FREQ else AJUSTES_PADRAO["dicas_freq"]
+    n = dias_ou(aj.get("dicas_freq"), 0)  # 1.192.0: a semana, a quinzena, o mês ou, no Outro, os dias
+    aj["dicas_freq"] = next((k for k, v in DICAS_FREQ.items() if aj.get("dicas_freq") == k or n == v), n or AJUSTES_PADRAO["dicas_freq"])
     para = aj.get("dicas_para") if isinstance(aj.get("dicas_para"), list) else []
     aj["dicas_para"] = list(dict.fromkeys(p for p in para if isinstance(p, str) and avisos.PESSOA_RE.match(p)))[:20]
     # Faturas por e-mail: de quem (endereço ou o fim dele, como bancoazul.com.br) e quem recebe o aviso no celular
@@ -257,14 +264,13 @@ def normalizar(d):
     para = aj.get("hora_aviso_para") if isinstance(aj.get("hora_aviso_para"), list) else []  # 1.191.0: o aviso das horas do dia
     aj["hora_aviso_para"] = list(dict.fromkeys(p for p in para if isinstance(p, str) and avisos.PESSOA_RE.match(p)))[:20]
     # 1.158.0: o preço do kWh sozinho e o aviso dele
-    aj["en_cada"] = aj.get("en_cada") if aj.get("en_cada") in EN_CADA and not isinstance(aj.get("en_cada"), bool) else 0
+    aj["en_cada"] = dias_ou(aj.get("en_cada"), 0)  # de quantos em quantos dias (0: nunca)
     aj["en_aviso"] = aj.get("en_aviso") is True
     para = aj.get("en_para") if isinstance(aj.get("en_para"), list) else []
     aj["en_para"] = list(dict.fromkeys(p for p in para if isinstance(p, str) and avisos.PESSOA_RE.match(p)))[:20]
     # 1.164.0: o Procurar sozinho dos benefícios (Configurações › Opções › Benefícios)
     aj["ben_auto"] = aj.get("ben_auto") is True
-    bd = aj.get("ben_dias")
-    aj["ben_dias"] = int(bd) if bd in BEN_DIAS and not isinstance(bd, bool) else 30
+    aj["ben_dias"] = dias_ou(aj.get("ben_dias"), 30)
     aj["ben_hora"] = aj.get("ben_hora") if HORA_RE.match(str(aj.get("ben_hora") or "")) else AJUSTES_PADRAO["ben_hora"]
     para = aj.get("ben_para") if isinstance(aj.get("ben_para"), list) else []
     aj["ben_para"] = list(dict.fromkeys(p for p in para if isinstance(p, str) and avisos.PESSOA_RE.match(p)))[:20]
@@ -913,12 +919,12 @@ def gerar_csv_lancamentos(d):
                         calc.nome_conta(contas.get(l.get("conta"))), "", calc.fmt_num(x["valor"]),
                         "Pago" if l.get("pago") else "A pagar", "", "Sim" if l.get("recorrencia") else "", ""])
     for r in d["recorrencias"]:
-        anual = r.get("freq") == "anual"
-        quando = f"todo ano, dia {r.get('dia')}/{str(r.get('inicio') or '')[5:7]}" if anual else f"todo dia {r.get('dia')}"
-        w.writerow([quando, "", "Recebimento fixo" if r.get("tipo") == "receita" else "Aporte mensal" if r.get("aporte") else "Despesa fixa",
+        n = calc.meses_fixo(r)
+        w.writerow([calc.quando_fixo(r), "", "Recebimento fixo" if r.get("tipo") == "receita" else ("Aporte mensal" if n == 1 else "Aporte fixo") if r.get("aporte") else "Despesa fixa",
                     r.get("descricao", ""), cats.get(r.get("categoria"), ""), calc.nome_conta(contas.get(r.get("conta"))),
                     "Sim" if r.get("cartao") else "", calc.fmt_num(calc.num(r.get("valor"))),
-                    f"desde {r.get('inicio')}" + (f" até {r['fim']}" if r.get("fim") else ""), "", "Anual" if anual else "Sim", r.get("obs", "")])
+                    f"desde {r.get('inicio')}" + (f" até {r['fim']}" if r.get("fim") else ""), "",
+                    {1: "Sim", 12: "Anual"}.get(n) or f"A{calc.cada_meses(n)[1:]}", r.get("obs", "")])
     return ("\ufeff" + buf.getvalue()).encode("utf-8")
 
 
@@ -1648,9 +1654,9 @@ def dados_relatorio_ob(d, mostrar="tudo", agora=None, insumos=None):
             c, o = calc.ciclo_beneficio(b, hoje), calc.origem_beneficio(b, d, hoje)
             total = calc.num(b.get("total"))
             conta_b = c["restante"] is not None
-            quando = (f"renova em {_data_br(c['fim'])}" if b.get("renova") in ("mes", "ano") and c.get("fim")
+            quando = (f"renova em {_data_br(c['fim'])}" if c.get("fim")
                       else f"vale até {_data_br(c['ate'])}" if c.get("ate") else "")
-            per = " ".join(x for x in (_qtd_ben(b, total), {"mes": "por mês", "ano": "por ano"}.get(b.get("renova"), "")) if x) if conta_b else "Vantagem"
+            per = " ".join(x for x in (_qtd_ben(b, total), calc.por_tempo(calc.renova_txt(b))) if x) if conta_b else "Vantagem"
             if b.get("tipo") == "saldo" and b.get("moeda", "BRL") != "USD":
                 saldo += c["restante"] or 0
             linhas.append({"nome": str(b.get("nome") or ""), "sub": " ".join(str(b.get("descricao") or "").split())[:160],
@@ -4317,7 +4323,7 @@ def _lote_ben_rodar(lista, auto=False):
 
 # ---------- 1.164.0: o Procurar sozinho dos benefícios ----------
 # O dono: "Onde configuro a busca automática a cada x tempo e para quem vai os novos benefícios via notificação?". Com a
-# chave em Configurações › Opções › Benefícios e a IA ligada, no Horário (ben_hora), a cada 7, 15 ou 30 dias (ben_dias,
+# chave em Configurações › Opções › Benefícios e a IA ligada, no Horário (ben_hora), a cada tantos dias (ben_dias,
 # contando da última vez), o Procurar de todos dos dois grupos roda sozinho. Só fica para conferir a conta ou o fixo com
 # algo que ainda não está cadastrado; o que é novo de verdade (nem cadastrado, nem no achado de antes, ainda por conferir)
 # vai para os celulares de Quem recebe (ben_para). O dia da última vez fica em BEN_AUTO_ARQ, marcado antes de começar.
@@ -4667,7 +4673,7 @@ def assinaturas_do_usuario(d, hoje=None):
     out = []
     ja_anuais = set()
     for r in d["recorrencias"]:
-        serv = assinaturas.identificar(r.get("descricao")) if r.get("freq") == "anual" else None
+        serv = assinaturas.identificar(r.get("descricao")) if calc.meses_fixo(r) >= 12 else None
         if serv and not r.get("fim"):
             ja_anuais.add(serv["id"])
     for r in d["recorrencias"]:
@@ -4675,11 +4681,13 @@ def assinaturas_do_usuario(d, hoje=None):
         if r.get("tipo") == "receita" or r.get("fim"):
             continue
         serv = assinaturas.identificar(r.get("descricao"))
-        if not serv or (r.get("freq") != "anual" and serv["id"] in ja_anuais):
+        n = calc.meses_fixo(r)
+        if not serv or (n < 12 and serv["id"] in ja_anuais):
             continue
+        # 1.192.0: a de 3 em 3 meses vale a média por mês e a de 2 em 2 anos, por ano: a tela e a conta falam por mês ou por ano
         out.append({"chave": f"r:{r.get('id')}", "rid": r.get("id"), "origem": "fixo", "servico": serv["id"],
-                    "descricao": r.get("descricao", ""), "valor": round(calc.num(r.get("valor")), 2),
-                    "freq_anual": r.get("freq") == "anual", "conta": r.get("conta", ""), "cartao": bool(r.get("cartao")),
+                    "descricao": r.get("descricao", ""), "valor": round(calc.num(r.get("valor")) * (12 if n >= 12 else 1) / n, 2),
+                    "freq_anual": n >= 12, "conta": r.get("conta", ""), "cartao": bool(r.get("cartao")),
                     "categoria": r.get("categoria", ""), "dia": int(calc.num(r.get("dia")) or 1)})
     cobertos = {s["servico"] for s in out} | ja_anuais
     limite = (hoje - timedelta(days=100)).isoformat()
@@ -4721,8 +4729,9 @@ def _velha(fonte, forcar=False, dias_ok=30):
 
 
 def dias_dicas(d):
-    """De quantos em quantos dias o Conferir sozinho confere os preços: toda semana, a cada 15 dias ou todo mês."""
-    return DICAS_FREQ.get(d["ajustes"].get("dicas_freq"), 30)
+    """De quantos em quantos dias o Conferir sozinho confere os preços: toda semana, a cada 15 dias, todo mês ou os do Outro."""
+    f = d["ajustes"].get("dicas_freq")
+    return DICAS_FREQ.get(f) or dias_ou(f, 30)
 
 
 def _conferir(forcar, manual=False):
@@ -6226,14 +6235,12 @@ EMAIL_FERRAMENTAS = ("faturas_do_email", "lancar_fatura_do_email", "ignorar_fatu
 
 
 def _fixo_do_email(it, d):
-    """O fixo do remetente (Sempre é um fixo), se ainda vale nos próximos 12 meses (o fixoDoEmail do app.js), ou ""."""
+    """O fixo do remetente (Sempre é um fixo), se ele ainda acontece (o fixoDoEmail do app.js), ou ""."""
     rg = emails.regra(it.get("endereco"), d["ajustes"].get("email_remetentes")) if it.get("endereco") else None
     if not rg or rg.get("acao") != "fixo":
         return ""
-    a, m = date.today().year, date.today().month
-    meses = [f"{a + (m - 1 + k) // 12:04d}-{(m - 1 + k) % 12 + 1:02d}" for k in range(1, 13)]
     r = next((x for x in d.get("recorrencias", []) if x.get("id") == rg.get("fixo")), None)
-    return r["id"] if r and any(calc.ativa_em(r, ym) for ym in meses) else ""
+    return r["id"] if r and calc.ainda_vale(r, date.today().isoformat()[:7]) else ""
 
 
 def ferramenta_email(nome, a):

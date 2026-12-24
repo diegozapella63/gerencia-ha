@@ -165,8 +165,11 @@ class TestAjustes(unittest.TestCase):
         for f, dias in (("semana", 7), ("quinzena", 15), ("mes", 30)):
             d["ajustes"]["dicas_freq"] = f
             self.assertEqual(S.dias_dicas(S.normalizar(d)), dias)
-        d["ajustes"]["dicas_freq"] = "ano"
-        self.assertEqual(S.normalizar(d)["ajustes"]["dicas_freq"], "mes")
+        # 1.192.0: o Outro guarda os dias; o número de uma das prontas volta a ser ela
+        for f, fica, dias in ((10, 10, 10), (365, 365, 365), (7, "semana", 7), (30, "mes", 30), ("ano", "mes", 30), (366, "mes", 30), ("10", "mes", 30), (True, "mes", 30)):
+            with self.subTest(freq=f):
+                d["ajustes"]["dicas_freq"] = f
+                self.assertEqual((S.normalizar(d)["ajustes"]["dicas_freq"], S.dias_dicas(d)), (fica, dias))
 
     def test_limpa_o_que_chega(self):
         d = S.vazio()
@@ -217,10 +220,10 @@ class TestConferirSozinho(unittest.TestCase):
         self.conf.assert_called_once_with()
 
     def test_preco_vale_o_tempo_escolhido(self):
-        """Conferido há 10 dias: toda semana confere de novo; a cada 15 dias e todo mês, ainda não."""
+        """Conferido há 10 dias: toda semana e a cada 10 dias confere de novo; a cada 11, a cada 15 e todo mês, ainda não."""
         from datetime import timedelta
         dez = (date.today() - timedelta(days=10)).isoformat()
-        for freq, confere in (("semana", True), ("quinzena", False), ("mes", False)):
+        for freq, confere in (("semana", True), (10, True), (11, False), ("quinzena", False), ("mes", False)):
             with self.subTest(freq=freq):
                 self.conf.reset_mock()
                 S.gravar_arquivo(S.DICAS_ARQ, S.json.dumps({"fontes": {"spotify": {"conferido": dez, "status": "ok", "planos": []}},

@@ -32,7 +32,7 @@ A primeira instalação leva alguns minutos, porque o app é montado no próprio
 - **Agora** com um placar de plaquinhas que viram, como num painel de cotações, na cor do app: o seu patrimônio (investimentos e bens) e quanto rende por mês, com o caixa do mês, o gasto previsto no mês, as dicas e os avisos logo abaixo. No menu, um número em vermelho diz quanto espera uma ação sua.
 - **Caixa do mês**: quanto entrou, quanto saiu, o que falta pagar e o saldo previsto para o fim do mês.
 - **Recebimentos e despesas** com categoria, conta e cartão de cada pessoa, e o **Selecionar** para mudar ou apagar vários de uma vez. A categoria vem sozinha, pelo que a casa costuma lançar. O **Agrupar por** junta por data, categoria, conta ou situação.
-- **Fixos** todo mês ou todo ano, com valor padrão: o salário pode vir maior ou menor num mês sem mudar o padrão.
+- **Fixos** todo mês, todo ano ou de tantos em tantos meses, com valor padrão: o salário pode vir maior ou menor num mês sem mudar o padrão.
 - **Salário bruto** com impostos na fonte e descontos (como o plano de saúde), preenchido pelo **Ler recibo** com IA.
 - **Cartão de crédito**: compras, parcelas e fixos entram no mês em que a fatura vence, também nos gráficos dos próximos meses.
 - **Bancos com contas por pessoa**: "Banco Lua: Ana com cartão (fecha dia 3, vence dia 10) e Beto com cartão (fecha dia 28, vence dia 5)". No cartão global, a cotação do dia do dólar, do euro ou da libra, pelo Banco Central.

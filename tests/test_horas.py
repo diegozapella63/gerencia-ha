@@ -55,6 +55,9 @@ class TestHorasDe(unittest.TestCase):
 
     def test_fmt_h(self):
         self.assertEqual([horas.fmt_h(x) for x in (7.5, 172.0, 7.25, -1.25, 0)], ["7,5", "172", "7,3", "-1,3", "0"])
+        # 1.192.0: a linha diz as horas como foram lançadas (com uma casa, as 9,25 de uma pausa de 45 minutos viravam 9,3)
+        self.assertEqual([horas.fmt_lance(x) for x in (9.25, 9.67, 7.5, 8.0, 100, 0.1, "8", None)], ["9,25", "9,67", "7,5", "8", "100", "0,1", "8", "0"])
+        self.assertEqual([horas.pausa_txt(n) for n in (5, 45, 60, 75, 90, 120, 600)], ["5 min", "45 min", "1 h", "1h15", "1h30", "2 h", "10 h"])
 
 
 class TestAjustesELances(unittest.TestCase):
@@ -98,7 +101,7 @@ class TestAjustesELances(unittest.TestCase):
                       lance("2026-11-28", 6, "c"), lance("2026-10-10", 8, "d")]
         ap = horas.apontamento(d, date(2026, 12, 10))
         self.assertEqual([m["mes"] for m in ap], ["novembro de 2026", "dezembro de 2026"], "o mês passado e o de hoje")
-        self.assertEqual(ap[1]["linhas"], [("ter, 01/12", "", "4 h", ""), ("qua, 02/12", "07:30 às 17:30 (60 min de pausa)", "9 h", "Projeto Azul")])
+        self.assertEqual(ap[1]["linhas"], [("ter, 01/12", "", "4 h", ""), ("qua, 02/12", "07:30 às 17:30 (1 h de pausa)", "9 h", "Projeto Azul")])
         self.assertEqual((ap[1]["total"], ap[1]["salario"]), ("13 h", calc.fmt_brl(650, 0)))
         self.assertEqual(horas.apontamento(casa(hora_on=False), date(2026, 12, 10)), [], "sem o Salário por hora, nada")
         self.assertEqual([m["mes"] for m in horas.apontamento(d, date(2027, 1, 5))], ["dezembro de 2026"], "em janeiro, o dezembro")
