@@ -361,6 +361,7 @@ class TestHTTP(unittest.TestCase):
         self.assertIn("pronta", r)
         st, _, v = self.s.get("/api/voz/status")
         self.assertEqual((st, v["pronta"]), (200, True))
+        self.assertTrue(self.s.get("/api/voz/status?novo=1")[2]["pronta"], "o Verificar de novo")
         st, _, t = self.s.pedir("POST", "/api/voz", b"\0\1" * 8000, {"Content-Type": "application/octet-stream"})
         self.assertEqual(st, 200, t)
         self.assertIn("mercado", t["texto"])

@@ -2086,6 +2086,8 @@ class TestCaixaAbasEBusca(Caixa):
         self.assertEqual(self.ids(), ["l-gas"], "sem acento")
         self.preencher('#cx-q', '99,90')
         self.assertEqual(self.ids(), ["l-net"], "pelo valor")
+        self.preencher('#cx-q', 'bairro MERCADO')
+        self.assertEqual(self.ids(), ["l-merc"], "1.193.1: as palavras em qualquer ordem")
         self.preencher('#cx-q', self.js("T.catDe('c-mercado').nome").lower())
         self.assertEqual(sorted(self.ids()), ["l-merc", "l1"], "pela categoria")
         self.preencher('#cx-q', 'zzz')

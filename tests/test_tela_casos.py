@@ -938,7 +938,7 @@ class TestServidorRecusa(TestToquesDiretos):
             self.espera_aviso(msg, a)
         self.tocar("voz-verificar")
         self.pg.wait_for_function("() => !!window.GERENCIA_TESTE.S.voz")
-        self.assertEqual(self.js("T.S.voz"), {"pronta": False, "motivo": "O servidor caiu."})
+        self.assertEqual(self.js("T.S.voz"), {"pronta": False, "fora": True, "motivo": "O servidor caiu."})
         self.js("(T.S.energia = { disponivel: true, ligado: true }, true)")
         self.tocar("en-ligar")
         self.espera_aviso("O servidor caiu.", "en-ligar")

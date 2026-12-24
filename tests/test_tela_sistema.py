@@ -568,6 +568,16 @@ class TestTelaComServidor(TelaServidor):
         self.responder("GET api/voz/status", 500, {"erro": "fora do ar"})
         self.clicar('#falar [data-a="voz-verificar"]')
         self.pg.wait_for_selector("#falar .status.erro")
+        self.assertEqual(self.conta("#falar .passos-box"), 0, "sem a resposta, o Como configurar não ajuda")
+        self.assertEqual(self.js("window.__srv.pedidos.filter(p => p.rota === 'api/voz/status').pop().busca"), "novo=1",
+                         "o Verificar de novo do Falar lê os motores de novo, sem esperar o minuto")
+        # 1.193.1: o Home Assistant reiniciando não é um Home Assistant sem fala para texto
+        self.responder("GET api/voz/status", 200, {"pronta": False, "fora": True, "opcoes": [],
+                                                   "motivo": "O Home Assistant não respondeu. Espere um pouco e tente de novo."})
+        self.clicar('#falar [data-a="voz-verificar"]')
+        self.assertEqual(self.esperar_aviso("O Home Assistant"), "O Home Assistant não respondeu. Espere um pouco e tente de novo.")
+        self.assertEqual(self.limpo("#falar .status"), "Sem fala para texto · O Home Assistant não respondeu. Espere um pouco e tente de novo.")
+        self.assertEqual(self.conta("#falar .passos-box"), 0)
 
     # (era bug até a 1.28.0: a fala para texto pronta e a IA não, a linha dizia "Falar: pronto… O microfone fica no alto de cada tela", sem microfone)
     def test_falar_nao_diz_pronto_sem_a_ia_pronta(self):

@@ -346,7 +346,7 @@ class TestCarteiraAgrupar1157(_TelaInvest):
 class TestBusca(_TelaInvest):
     def test_busca_por_nome_banco_pessoa_tipo_e_observacao(self):
         self.invest()
-        casos = {"azul 2028": ["CDB Azul 2028"], "verde": ["LCI Verde", "Poupança do Beto"], "carla": ["Caixinha da Carla"],
+        casos = {"azul 2028": ["CDB Azul 2028"], "2028 cdb": ["CDB Azul 2028"], "beto poupança": ["Poupança do Beto"], "verde": ["LCI Verde", "Poupança do Beto"], "carla": ["Caixinha da Carla"],
                  "Tesouro": ["Tesouro Selic"], "poupança": ["Poupança do Beto"], "março": ["LCI Verde"], "CDB": ["CDB Azul 2028"]}
         for q, esperado in casos.items():
             with self.subTest(q=q):

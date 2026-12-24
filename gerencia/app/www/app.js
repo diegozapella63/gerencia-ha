@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.193.0';
+const VERSAO = '1.193.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -720,7 +720,7 @@ const apiServidor = {
   usoCartoes: () => pedir('api/graficos/uso', { cache: 'no-store' }).then(jsonOk),  // 1.166.0
   bensAtualizar: () => pedir('api/bens/atualizar', { method: 'POST' }).then(jsonOk),
   iaUso: () => pedir('api/ia/uso', { cache: 'no-store' }).then(jsonOk),
-  vozStatus: () => pedir('api/voz/status', { cache: 'no-store' }).then(jsonOk),
+  vozStatus: novo => pedir(`api/voz/status${novo ? '?novo=1' : ''}`, { cache: 'no-store' }).then(jsonOk),
   memoria: () => pedir('api/memoria-ia', { cache: 'no-store' }).then(jsonOk),
   memoriaMudar: c => pedir('api/memoria-ia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) }).then(jsonOk),
   vozTexto: pcm => pedir('api/voz', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm }).then(jsonOk),
@@ -1630,7 +1630,7 @@ function achadosAgora(q) {
   const d = S.d, fim = addYm(compHoje(), 1);
   const ini = d.lancamentos.filter(l => !l.pulado).map(l => compYm(dataCaixa(l))).reduce((a, b) => b < a ? b : a, compHoje());
   const ls = temCaixa() ? lancamentosEntre(ini, fim).filter(l => achaLanc(l, q)).sort((a, b) => a.dc < b.dc ? 1 : a.dc > b.dc ? -1 : 0) : [];
-  const invs = d.investimentos.filter(i => dobraTxt([i.nome, bancoDe(i.banco)?.nome, tipoDe(i.tipo).nome, dono(i), i.obs].join(' ')).includes(q))
+  const invs = d.investimentos.filter(i => temTudo(dobraTxt([i.nome, bancoDe(i.banco)?.nome, tipoDe(i.tipo).nome, dono(i), i.obs].join(' ')), q))
     .map(i => ({ i, v: valorHoje(i) })).sort((a, b) => b.v - a.v);
   if (!ls.length && !invs.length) return `<div class="vazio ini-nada">${nadaAchado('data-a="ini-busca-limpar"')}</div>`;
   const C = {};
@@ -1811,7 +1811,7 @@ function listaFiltrada() {
   if (u.banco) l = l.filter(i => (i.banco || '-') === u.banco); // "-": Sem banco
   if (u.gSemBens) l = l.filter(i => i.tipo !== 'bens');
   const q = semAcento(u.busca);
-  if (q) l = l.filter(i => semAcento([i.nome, bancoDe(i.banco)?.nome, tipoDe(i.tipo).nome, dono(i), i.obs].join(' ')).includes(q));
+  if (q) l = l.filter(i => temTudo(semAcento([i.nome, bancoDe(i.banco)?.nome, tipoDe(i.tipo).nome, dono(i), i.obs].join(' ')), q));
   return l.map(i => ({ i, v: valorHoje(i) })).sort((a, b) => b.v - a.v);
 }
 
@@ -1903,7 +1903,7 @@ function telaInvest() {
   const mes = l.reduce((s, x) => s + rendeMes(x.v, taxaAnual(x.i)), 0);
   // os bens do InventarIA aparecem como um cartão só de leitura (o valor muda lá), nos seus e em Todos
   const q = semAcento(u.busca || '');
-  const bensCard = bensOn() && !u.gSemBens && u.filtro !== 'terc' && !u.banco && !u.pessoa && (!q || ['bens da casa', 'inventaria'].some(t => t.includes(q)));
+  const bensCard = bensOn() && !u.gSemBens && u.filtro !== 'terc' && !u.banco && !u.pessoa && (!q || ['bens da casa', 'inventaria'].some(t => temTudo(t, q)));
   // 1.163.0 (o dono: "Abrir e fechar tudo deve sempre aparecer, mesmo quando marcado nenhum"): no Nenhum, um grupo só
   const como = invAgrupar(), agrupa = !!(l.length || bensCard);
   // o Abrir tudo dos grupos, no título da Carteira, à direita (o PADROES.md: quando ele fecha só o que está dentro de um cartão)
@@ -3030,7 +3030,7 @@ function achaLanc(l, q) {
   const cat = l.ajuste ? 'Ajuste de saldo' : (catDe(l.categoria)?.nome || 'Sem categoria');
   const c = contaDe(l.conta), v = +l.valor || 0;
   const txt = [l.descricao, cat, c ? nomeConta(c) : '', l.obs, brl(v), brl(v, 0), String(v).replace('.', ',')].join(' ');
-  return dobraTxt(txt).includes(q);
+  return temTudo(dobraTxt(txt), q);
 }
 const podeSel = l => !String(l.id).startsWith('d:') && !l.desconto && !(l.vinculo && !ehRec(l)) && !l.ajuste && !ehAporte(l);
 let LSEL_TIPO = '';
@@ -5176,12 +5176,12 @@ function erroMicrofone(err) {
 }
 
 const vozPronta = () => iaOn() && !!(S.voz && S.voz.pronta) && (DEMO || !S.ia || S.ia.pronta !== false);
-function carregarVoz() {
+function carregarVoz(novo) {
   if (!iaOn()) { S.voz = null; return Promise.resolve({ pronta: false }); }
   FALTA.delete('voz');
-  return api.vozStatus().then(v => (S.voz = v), e => {
+  return api.vozStatus(novo === true).then(v => (S.voz = v), e => {
     S.voz = null;
-    if (e.semRede) faltou('voz', e, carregarVoz); else S.voz = { pronta: false, motivo: e.message };
+    if (e.semRede) faltou('voz', e, carregarVoz); else S.voz = { pronta: false, fora: true, motivo: e.message };
     return { pronta: false, motivo: e.message };
   }).then(v => { if (!FOLHA) render(); return v; });
 }
@@ -6815,7 +6815,7 @@ function cardFalar() {
     ${falas.length ? `<div class="campo"><label class="lbl" for="voz-motor">${ic('mic', 'ic-s')}Fala para texto</label><select id="voz-motor" class="inp" data-ajuste-sel="voz_motor" aria-label="Fala para texto">
       <option value="">Automático${auto}</option>${falas.map(o => `<option value="${esc(o.id)}"${o.id === motor ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></div>` : ''}
     ${DEMO ? '' : `<button class="btn out" data-a="voz-verificar">${ic('refresh')}Verificar de novo</button>`}
-    ${v && !v.pronta && !DEMO ? `<div class="passos-box"><b>Como configurar</b><ol class="passos">
+    ${v && !v.pronta && !v.fora && !DEMO ? `<div class="passos-box"><b>Como configurar</b><ol class="passos">
       <li>Com o ${site('https://www.nabucasa.com/', 'Home Assistant Cloud')}, a fala para texto já vem pronta.</li>
       <li>Sem ele, instale o app Whisper e aceite a integração que o Home Assistant oferecer. Ele é de graça e roda em casa.</li>
       <li>Volte aqui, toque em Verificar de novo e escolha o motor na lista.</li></ol></div>` : ''}
@@ -7609,6 +7609,8 @@ function corAppAtual() {
    as abas. BUSCA: o que está escrito em cada busca (config, mem). */
 const BUSCA = {};
 const dobraTxt = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+// 1.193.1: as palavras em qualquer ordem («chave casa» acha «Chave da casa»), como nos outros apps; txt e q já sem acento nem maiúscula
+const temTudo = (txt, q) => q.split(' ').every(p => txt.includes(p));
 const temBusca = k => !!dobraTxt(BUSCA[k]);
 // 1.113.1 (o dono: "Deixa o abrir e o fechar ao lado da busca"): lado, o que vai na mesma linha, à direita do campo.
 // 1.119.0 (o PADROES.md, «Toda busca igual»; o dono: "o padrão pode ser sempre procurar, não precisa ser procurar XXXXX"):
@@ -7634,7 +7636,7 @@ function aplicarBuscas() {
     const alvos = k === 'config' ? [...document.querySelectorAll('#app .mais-painel.abas > section.card, #app .mais-painel.config-tudo > section.card')]
       : k === 'mem' ? [...document.querySelectorAll('#memoria-ia .mem-lista > .senha-l')] : [];
     let algum = false;
-    for (const a of alvos) { const ok = !q || dobraTxt(a.textContent).includes(q); a.hidden = !ok; if (ok) algum = true; }
+    for (const a of alvos) { const ok = !q || temTudo(dobraTxt(a.textContent), q); a.hidden = !ok; if (ok) algum = true; }
     const nada = document.querySelector(`#app [data-busca-nada="${k}"]`);
     if (nada) nada.hidden = !q || algum;
   }
@@ -7716,9 +7718,9 @@ function buscaNasLinhas(q) {
   for (const l of document.querySelectorAll('#app .mais-painel')) { l.setAttribute('data-resultados', ''); for (const x of l.querySelectorAll(RESULTADOS)) x.setAttribute('data-resultado', ''); }
   for (const card of document.querySelectorAll('#app .mais-painel > section.card')) {
     const cab = card.querySelector(':scope > .mais-head');
-    const inteiro = !q || (cab && dobraTxt(cab.textContent).includes(q));
+    const inteiro = !q || (cab && temTudo(dobraTxt(cab.textContent), q));
     let tem = inteiro;
-    for (const l of card.querySelectorAll(LINHAS_BUSCA)) { const ok = inteiro || dobraTxt(l.textContent).includes(q); l.hidden = !ok; if (ok) tem = true; }
+    for (const l of card.querySelectorAll(LINHAS_BUSCA)) { const ok = inteiro || temTudo(dobraTxt(l.textContent), q); l.hidden = !ok; if (ok) tem = true; }
     for (const gr of card.querySelectorAll('.ben-grupo, .op-grupo, .chips, .recolhido')) gr.hidden = !inteiro && !gr.querySelector(`${LINHAS_BUSCA.split(', ').map(x => x + ':not([hidden])').join(', ')}`);
     card.hidden = !tem;
     if (tem) algum = true;
@@ -11072,7 +11074,7 @@ document.addEventListener('click', ev => {
         .then(r => { S.mem = r; render(); toast(a === 'mem-add' ? 'A IA vai lembrar' : 'Apagado da memória'); }).catch(e => toast(e.message));
       break;
     case 'falta-de-novo': pedirDeNovo(v); if (FOLHA) pintarFolha(); else render(); break;
-    case 'voz-verificar': S.voz = null; carregarVoz().then(x => toast(x.pronta ? 'Fala para texto atualizada' : (x.motivo || 'Sem fala para texto'))); render(); break;
+    case 'voz-verificar': S.voz = null; carregarVoz(true).then(x => toast(x.pronta ? 'Fala para texto atualizada' : (x.motivo || 'Sem fala para texto'))); render(); break;
     case 'ia-verificar': S.ia = null; carregarVoz(); carregarIA().then(st => toast(st.pronta ? 'IA pronta' : (st.motivo || 'IA não está pronta'))); render(); break;
     case 'f-foto-add':
       escolherArquivo('image/*').then(async file => {

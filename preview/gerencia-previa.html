@@ -3878,9 +3878,10 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
    ícone"): o ícone fica até o fim. Numa fileira de botões (os do mesmo pai) em que um nome não cabe:
      1. o nome vai para a linha de baixo, entre as palavras, com o ícone, na altura de antes;
      2. se ainda não cabe (uma palavra sozinha, ou mais linhas do que a altura), a letra da fileira diminui aos poucos,
-        até 80%;
+        até 80%, e nunca a menos de 12 px (a menor letra da família);
      3. se ainda não cabe, os botões da fileira perdem o ícone, todos juntos (ficam iguais), e a letra volta ao maior
         tamanho que cabe sem ele (a revisão da primeira versão: ficava em 11,2 px, num celular estreito, com lugar para 14);
+        só aqui, para não partir uma palavra, ela pode passar dos 12 px, até 80%;
      4. e, se nem assim, a palavra quebra: nunca o «…» nem a letra comida pela borda.
    O nome que cabe mas encosta na borda (menos de 6 px de um lado, ou menos do que o respiro do botão, se for menor)
    também pede ajuda (a revisão da primeira versão: «Ler código de barras», «Recebimento» e «Vegetariano» colados nas
@@ -3902,6 +3903,10 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
    --sc-n), se nenhum nome corta ou encosta na borda nem um botão fica mais alto; senão, fica como estava. A conferida do
    começo tira e confere de novo.
 
+   A última sozinha (o dono: "botões devem ocupar a largura inteira da tela."): numa grade só de escolhas (não a dos botões
+   de ação, .btn), a que sobra sozinha na última linha ocupa a linha toda (.sc-so), com qualquer número de colunas. O CSS de um
+   app só sabe disso quando a grade tem um número certo delas.
+
    Uso: semCorte.observar(raiz, { botoes }) com a raiz do app (o document ou o shadowRoot); botoes são os seletores dos
    botões a conferir (de início, o SELETOR). semCorte.conferir(raiz) confere tudo na hora (os testes) e devolve quantas
    fileiras precisaram de ajuda. Um elemento com data-sc-fora (o botão ou o que está em volta) fica de fora. */
@@ -3910,17 +3915,23 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
   if (typeof window === "undefined" || window.semCorte) return;
   var SELETOR = ".seg > button, .btn, .chip, .pick, .pk, .escolha";
   var MIN = 0.8, PASSO = 0.05;
+  var MENOR = 12; // a menor letra, enquanto há outro jeito (o ícone que sai)
   var CLASSES = ["sc-sem-ic", "sc-quebra", "sc-parte"];
   var LINHA_MEDIA = "(min-width: 1000px)", LINHA_MAX = 8;
   var FOLGA = 6; // o mínimo de cada lado entre o nome e a borda
   var MIN_ENCOSTA = 0.9; // a letra que o nome encostado (que não corta) pode perder
+  var ACAO = ".btn, .ghost, .ic-btn"; // os botões de ação: a grade deles é a de cada app
   var CSS = ".sc-linha { grid-template-columns: repeat(var(--sc-n), minmax(0, 1fr)) !important; }\n"
     + ".sc-duas { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; height: auto !important; }\n"
     + ".sc-duas > * { grid-column: auto !important; min-height: var(--sc-h, 0) !important; }\n"
     + ".sc-duas > :last-child:nth-child(odd) { grid-column: 1 / -1 !important; }\n"
-    + ".sc-sem-ic > svg, .sc-sem-ic > .ic { display: none !important; }\n"
-    + ".sc-quebra { white-space: normal !important; height: auto !important; text-overflow: clip !important; line-height: 1.15 !important; }\n"
-    + ".sc-quebra * { white-space: normal !important; text-overflow: clip !important; }\n"
+    + ".sc-so { grid-column: 1 / -1 !important; }\n"
+    + ".sc-sem-ic > svg, .sc-sem-ic > .ic, .sc-sem-ic > span > svg { display: none !important; }\n"
+    // sem a transição: com ela (também a de 0,01 ms do «reduzir movimento»), a conferida media o tamanho de antes
+    + ".sc-quebra { white-space: normal !important; height: auto !important; text-overflow: clip !important; line-height: 1.15 !important; transition: none !important; }\n"
+    + ".sc-quebra * { white-space: normal !important; text-overflow: clip !important; transition: none !important; }\n"
+    // o nome que passa uma fração de pixel do lugar dele não perde a ponta da última letra (a foto redonda continua cortada)
+    + ".sc-quebra :not(svg, svg *, img):not(:has(img, svg)) { overflow: visible !important; }\n"
     + ".sc-parte, .sc-parte * { overflow-wrap: anywhere !important; word-break: break-word !important; }\n";
   var ests = new WeakMap(); // a raiz → { botoes, pedido, tudo, mo, folha, tag, largura } (também a conferida sem observar)
   var raizes = new WeakSet(); // as raízes observadas
@@ -4131,16 +4142,43 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
     return true;
   }
 
-  // a fileira sobe de passo até nenhum botão cortar (ou até o último): a linha de baixo, a letra até 80%, sem o ícone (a
-  // letra recomeça do tamanho de sempre e desce só até caber) e a palavra que quebra. A que só encosta na borda para na
-  // letra de 90%
+  // ------------------------------------------------------------------ a última sozinha
+  // a grade só de escolhas à vista, com 2 ou mais numa linha: a que ficou sozinha na última linha vai até a borda. A classe
+  // fica enquanto os botões à vista são os mesmos (a largura que muda confere do começo)
+  var sos = new WeakMap(); // o pai → quantos botões à vista na última conferida
+  function sozinha(p, f) {
+    var vis = f.filter(function (b) { return b.getClientRects().length; }), ult = vis[vis.length - 1];
+    if (ult && sos.get(p) === vis.length && ult.classList.contains("sc-so")) return;
+    f.forEach(function (b) { if (b.classList.contains("sc-so")) b.classList.remove("sc-so"); });
+    if (vis.length < 3 || !p.classList || p.hasAttribute("data-sc-grade") || p.getAttribute("role") === "tablist") return;
+    if (p.classList.contains("sc-linha") || p.classList.contains("sc-duas") || f.some(function (b) { return b.matches(ACAO); })) return;
+    var d = getComputedStyle(p).display;
+    if (d !== "grid" && d !== "inline-grid") return;
+    if (Array.prototype.some.call(p.children, function (c) { return c.getClientRects().length && vis.indexOf(c) < 0; })) return;
+    var y = vis.map(function (b) { return Math.round(b.getBoundingClientRect().top); }), fim = y[y.length - 1];
+    if (Math.abs(y[1] - y[0]) > 1 || Math.abs(y[y.length - 2] - fim) <= 1) return;
+    ult.classList.add("sc-so");
+    sos.set(p, vis.length);
+  }
+
+  // o mínimo da letra da fileira com o ícone: 80%, e nunca a menos de MENOR px no botão de letra menor
+  function minimo(f) {
+    var px = Math.min.apply(null, f.map(function (b) { var e = estado.get(b); return (e && e.letra) || parseFloat(getComputedStyle(b).fontSize) || Infinity; }));
+    return Math.min(1, Math.max(MIN, MENOR / px));
+  }
+
+  // a fileira sobe de passo até nenhum botão cortar (ou até o último): a linha de baixo, a letra até 80% ou 12 px, sem o
+  // ícone (a letra recomeça do tamanho de sempre e desce só até caber) e a palavra que quebra. A que só encosta na borda para
+  // na letra de 90%
   function subir(f, n, k) {
+    var comIcone = minimo(f);
     aplicar(f, n, k);
-    while (n < 4 && (algum(f) || (k - PASSO >= MIN_ENCOSTA - 1e-9 && colado(f)))) {
+    while (n < 4 && (algum(f) || (k - PASSO >= Math.max(MIN_ENCOSTA, comIcone) - 1e-9 && colado(f)))) {
+      var chao = n < 3 ? comIcone : MIN;
       if (n === 1) {
         n = 2;
-        if (k === 1) k = 1 - PASSO;
-      } else if (k - PASSO >= MIN - 1e-9) k = Math.round((k - PASSO) * 100) / 100;
+        if (k === 1) k = Math.max(1 - PASSO, chao);
+      } else if (k > chao + 1e-9) k = Math.max(Math.round((k - PASSO) * 100) / 100, chao);
       else if (n === 2) {
         n = 3;
         k = 1;
@@ -4188,6 +4226,7 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
     if (tudo) {
       Array.prototype.forEach.call(raiz.querySelectorAll(".sc-linha"), tirarLinha);
       Array.prototype.forEach.call(raiz.querySelectorAll(".sc-duas"), tirarDuas);
+      Array.prototype.forEach.call(raiz.querySelectorAll(".sc-so"), function (b) { b.classList.remove("sc-so"); });
     }
     var fileiras = new Map(); // os botões com o mesmo pai
     Array.prototype.forEach.call(raiz.querySelectorAll(est.botoes), function (b) {
@@ -4207,6 +4246,7 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
       });
       if (!n && linha(p, f)) return;
       var emDuas = !n && duas(p, f);
+      sozinha(p, f);
       if (n) subir(f, n, k);
       else if (algum(f) || (!emDuas && colado(f))) subir(f, 1, 1);
       else {
@@ -4278,7 +4318,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.193.0';
+const VERSAO = '1.193.1';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -4983,7 +5023,7 @@ const apiServidor = {
   usoCartoes: () => pedir('api/graficos/uso', { cache: 'no-store' }).then(jsonOk),  // 1.166.0
   bensAtualizar: () => pedir('api/bens/atualizar', { method: 'POST' }).then(jsonOk),
   iaUso: () => pedir('api/ia/uso', { cache: 'no-store' }).then(jsonOk),
-  vozStatus: () => pedir('api/voz/status', { cache: 'no-store' }).then(jsonOk),
+  vozStatus: novo => pedir(`api/voz/status${novo ? '?novo=1' : ''}`, { cache: 'no-store' }).then(jsonOk),
   memoria: () => pedir('api/memoria-ia', { cache: 'no-store' }).then(jsonOk),
   memoriaMudar: c => pedir('api/memoria-ia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) }).then(jsonOk),
   vozTexto: pcm => pedir('api/voz', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm }).then(jsonOk),
@@ -5893,7 +5933,7 @@ function achadosAgora(q) {
   const d = S.d, fim = addYm(compHoje(), 1);
   const ini = d.lancamentos.filter(l => !l.pulado).map(l => compYm(dataCaixa(l))).reduce((a, b) => b < a ? b : a, compHoje());
   const ls = temCaixa() ? lancamentosEntre(ini, fim).filter(l => achaLanc(l, q)).sort((a, b) => a.dc < b.dc ? 1 : a.dc > b.dc ? -1 : 0) : [];
-  const invs = d.investimentos.filter(i => dobraTxt([i.nome, bancoDe(i.banco)?.nome, tipoDe(i.tipo).nome, dono(i), i.obs].join(' ')).includes(q))
+  const invs = d.investimentos.filter(i => temTudo(dobraTxt([i.nome, bancoDe(i.banco)?.nome, tipoDe(i.tipo).nome, dono(i), i.obs].join(' ')), q))
     .map(i => ({ i, v: valorHoje(i) })).sort((a, b) => b.v - a.v);
   if (!ls.length && !invs.length) return `<div class="vazio ini-nada">${nadaAchado('data-a="ini-busca-limpar"')}</div>`;
   const C = {};
@@ -6074,7 +6114,7 @@ function listaFiltrada() {
   if (u.banco) l = l.filter(i => (i.banco || '-') === u.banco); // "-": Sem banco
   if (u.gSemBens) l = l.filter(i => i.tipo !== 'bens');
   const q = semAcento(u.busca);
-  if (q) l = l.filter(i => semAcento([i.nome, bancoDe(i.banco)?.nome, tipoDe(i.tipo).nome, dono(i), i.obs].join(' ')).includes(q));
+  if (q) l = l.filter(i => temTudo(semAcento([i.nome, bancoDe(i.banco)?.nome, tipoDe(i.tipo).nome, dono(i), i.obs].join(' ')), q));
   return l.map(i => ({ i, v: valorHoje(i) })).sort((a, b) => b.v - a.v);
 }
 
@@ -6166,7 +6206,7 @@ function telaInvest() {
   const mes = l.reduce((s, x) => s + rendeMes(x.v, taxaAnual(x.i)), 0);
   // os bens do InventarIA aparecem como um cartão só de leitura (o valor muda lá), nos seus e em Todos
   const q = semAcento(u.busca || '');
-  const bensCard = bensOn() && !u.gSemBens && u.filtro !== 'terc' && !u.banco && !u.pessoa && (!q || ['bens da casa', 'inventaria'].some(t => t.includes(q)));
+  const bensCard = bensOn() && !u.gSemBens && u.filtro !== 'terc' && !u.banco && !u.pessoa && (!q || ['bens da casa', 'inventaria'].some(t => temTudo(t, q)));
   // 1.163.0 (o dono: "Abrir e fechar tudo deve sempre aparecer, mesmo quando marcado nenhum"): no Nenhum, um grupo só
   const como = invAgrupar(), agrupa = !!(l.length || bensCard);
   // o Abrir tudo dos grupos, no título da Carteira, à direita (o PADROES.md: quando ele fecha só o que está dentro de um cartão)
@@ -7293,7 +7333,7 @@ function achaLanc(l, q) {
   const cat = l.ajuste ? 'Ajuste de saldo' : (catDe(l.categoria)?.nome || 'Sem categoria');
   const c = contaDe(l.conta), v = +l.valor || 0;
   const txt = [l.descricao, cat, c ? nomeConta(c) : '', l.obs, brl(v), brl(v, 0), String(v).replace('.', ',')].join(' ');
-  return dobraTxt(txt).includes(q);
+  return temTudo(dobraTxt(txt), q);
 }
 const podeSel = l => !String(l.id).startsWith('d:') && !l.desconto && !(l.vinculo && !ehRec(l)) && !l.ajuste && !ehAporte(l);
 let LSEL_TIPO = '';
@@ -9439,12 +9479,12 @@ function erroMicrofone(err) {
 }
 
 const vozPronta = () => iaOn() && !!(S.voz && S.voz.pronta) && (DEMO || !S.ia || S.ia.pronta !== false);
-function carregarVoz() {
+function carregarVoz(novo) {
   if (!iaOn()) { S.voz = null; return Promise.resolve({ pronta: false }); }
   FALTA.delete('voz');
-  return api.vozStatus().then(v => (S.voz = v), e => {
+  return api.vozStatus(novo === true).then(v => (S.voz = v), e => {
     S.voz = null;
-    if (e.semRede) faltou('voz', e, carregarVoz); else S.voz = { pronta: false, motivo: e.message };
+    if (e.semRede) faltou('voz', e, carregarVoz); else S.voz = { pronta: false, fora: true, motivo: e.message };
     return { pronta: false, motivo: e.message };
   }).then(v => { if (!FOLHA) render(); return v; });
 }
@@ -11078,7 +11118,7 @@ function cardFalar() {
     ${falas.length ? `<div class="campo"><label class="lbl" for="voz-motor">${ic('mic', 'ic-s')}Fala para texto</label><select id="voz-motor" class="inp" data-ajuste-sel="voz_motor" aria-label="Fala para texto">
       <option value="">Automático${auto}</option>${falas.map(o => `<option value="${esc(o.id)}"${o.id === motor ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></div>` : ''}
     ${DEMO ? '' : `<button class="btn out" data-a="voz-verificar">${ic('refresh')}Verificar de novo</button>`}
-    ${v && !v.pronta && !DEMO ? `<div class="passos-box"><b>Como configurar</b><ol class="passos">
+    ${v && !v.pronta && !v.fora && !DEMO ? `<div class="passos-box"><b>Como configurar</b><ol class="passos">
       <li>Com o ${site('https://www.nabucasa.com/', 'Home Assistant Cloud')}, a fala para texto já vem pronta.</li>
       <li>Sem ele, instale o app Whisper e aceite a integração que o Home Assistant oferecer. Ele é de graça e roda em casa.</li>
       <li>Volte aqui, toque em Verificar de novo e escolha o motor na lista.</li></ol></div>` : ''}
@@ -11872,6 +11912,8 @@ function corAppAtual() {
    as abas. BUSCA: o que está escrito em cada busca (config, mem). */
 const BUSCA = {};
 const dobraTxt = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+// 1.193.1: as palavras em qualquer ordem («chave casa» acha «Chave da casa»), como nos outros apps; txt e q já sem acento nem maiúscula
+const temTudo = (txt, q) => q.split(' ').every(p => txt.includes(p));
 const temBusca = k => !!dobraTxt(BUSCA[k]);
 // 1.113.1 (o dono: "Deixa o abrir e o fechar ao lado da busca"): lado, o que vai na mesma linha, à direita do campo.
 // 1.119.0 (o PADROES.md, «Toda busca igual»; o dono: "o padrão pode ser sempre procurar, não precisa ser procurar XXXXX"):
@@ -11897,7 +11939,7 @@ function aplicarBuscas() {
     const alvos = k === 'config' ? [...document.querySelectorAll('#app .mais-painel.abas > section.card, #app .mais-painel.config-tudo > section.card')]
       : k === 'mem' ? [...document.querySelectorAll('#memoria-ia .mem-lista > .senha-l')] : [];
     let algum = false;
-    for (const a of alvos) { const ok = !q || dobraTxt(a.textContent).includes(q); a.hidden = !ok; if (ok) algum = true; }
+    for (const a of alvos) { const ok = !q || temTudo(dobraTxt(a.textContent), q); a.hidden = !ok; if (ok) algum = true; }
     const nada = document.querySelector(`#app [data-busca-nada="${k}"]`);
     if (nada) nada.hidden = !q || algum;
   }
@@ -11979,9 +12021,9 @@ function buscaNasLinhas(q) {
   for (const l of document.querySelectorAll('#app .mais-painel')) { l.setAttribute('data-resultados', ''); for (const x of l.querySelectorAll(RESULTADOS)) x.setAttribute('data-resultado', ''); }
   for (const card of document.querySelectorAll('#app .mais-painel > section.card')) {
     const cab = card.querySelector(':scope > .mais-head');
-    const inteiro = !q || (cab && dobraTxt(cab.textContent).includes(q));
+    const inteiro = !q || (cab && temTudo(dobraTxt(cab.textContent), q));
     let tem = inteiro;
-    for (const l of card.querySelectorAll(LINHAS_BUSCA)) { const ok = inteiro || dobraTxt(l.textContent).includes(q); l.hidden = !ok; if (ok) tem = true; }
+    for (const l of card.querySelectorAll(LINHAS_BUSCA)) { const ok = inteiro || temTudo(dobraTxt(l.textContent), q); l.hidden = !ok; if (ok) tem = true; }
     for (const gr of card.querySelectorAll('.ben-grupo, .op-grupo, .chips, .recolhido')) gr.hidden = !inteiro && !gr.querySelector(`${LINHAS_BUSCA.split(', ').map(x => x + ':not([hidden])').join(', ')}`);
     card.hidden = !tem;
     if (tem) algum = true;
@@ -15335,7 +15377,7 @@ document.addEventListener('click', ev => {
         .then(r => { S.mem = r; render(); toast(a === 'mem-add' ? 'A IA vai lembrar' : 'Apagado da memória'); }).catch(e => toast(e.message));
       break;
     case 'falta-de-novo': pedirDeNovo(v); if (FOLHA) pintarFolha(); else render(); break;
-    case 'voz-verificar': S.voz = null; carregarVoz().then(x => toast(x.pronta ? 'Fala para texto atualizada' : (x.motivo || 'Sem fala para texto'))); render(); break;
+    case 'voz-verificar': S.voz = null; carregarVoz(true).then(x => toast(x.pronta ? 'Fala para texto atualizada' : (x.motivo || 'Sem fala para texto'))); render(); break;
     case 'ia-verificar': S.ia = null; carregarVoz(); carregarIA().then(st => toast(st.pronta ? 'IA pronta' : (st.motivo || 'IA não está pronta'))); render(); break;
     case 'f-foto-add':
       escolherArquivo('image/*').then(async file => {

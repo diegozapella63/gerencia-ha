@@ -56,7 +56,7 @@ import central_ia  # noqa: E402
 import pessoas_cor  # noqa: E402
 import internet  # noqa: E402
 
-VERSAO = "1.193.0"
+VERSAO = "1.193.1"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -6606,6 +6606,8 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/ia/uso":
                 return self.enviar(200, resumo_uso())
             if p == "/api/voz/status":
+                if q.get("novo"):  # o Verificar de novo do Falar: lê os motores de novo, sem esperar o minuto
+                    VOZ.cache = None
                 return self.enviar(200, voz_status())
             if p == "/api/energia":  # 1.101.0: a conta de luz pelo consumo
                 return self.enviar(200, energia_estado())

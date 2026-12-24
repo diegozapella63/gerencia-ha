@@ -106,6 +106,8 @@ class TestMaisProcurar(_TelaInvest):
         self.preencher('#app input[data-busca="mais-bancos"]', "verde")
         vis = self.js("[...document.querySelectorAll('#app .banco-row')].filter(r => !r.hidden).map(r => r.textContent)")
         self.assertTrue(vis and all("Verde" in t for t in vis), vis)
+        self.preencher('#app input[data-busca="mais-bancos"]', "verde banco")
+        self.assertEqual(self.js("[...document.querySelectorAll('#app .banco-row')].filter(r => !r.hidden).map(r => r.textContent)"), vis, "1.193.1: as palavras em qualquer ordem")
         self.preencher('#app input[data-busca="mais-bancos"]', "zzzz")
         self.assertFalse(self.js("document.querySelector('#app [data-busca-nada=\"mais-bancos\"]').hidden"), "diz quando nada casa")
         self.preencher('#app input[data-busca="mais-bancos"]', "")

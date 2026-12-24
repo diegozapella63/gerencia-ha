@@ -148,13 +148,40 @@ class TestMotores(unittest.TestCase):
 
     def test_sem_motor(self):
         self.rest.rotas["/api/states"] = (200, [])
-        v = self.v(ws=f"ws://127.0.0.1:{porta_fechada()}/api/websocket")
+        ws = WSFalso(lambda cmd: resultado(cmd, {"pipelines": [], "preferred_pipeline": None}))
+        self.addCleanup(ws.fechar)
+        v = self.v(ws=ws.url)
         self.assertIsNone(v.motor())
         st = v.status()
         self.assertEqual((st["pronta"], st["opcoes"]), (False, []))
         self.assertIn("assistente de voz", st["motivo"])
         with self.assertRaisesRegex(voz.ErroVoz, "assistente de voz"):
             v.texto(PCM)
+
+    def test_sem_resposta_nao_diz_que_falta_a_fala(self):
+        """O Home Assistant reiniciando (o Supervisor responde 502): a tela dizia que faltava um assistente de voz."""
+        self.rest.rotas["/api/states"] = (502, {"erro": 1})
+        v = self.v(ws=f"ws://127.0.0.1:{porta_fechada()}/api/websocket")
+        self.assertEqual(v.status(), {"pronta": False, "fora": True, "opcoes": [], "motivo": voz.SEM_RESPOSTA})
+        with self.assertRaisesRegex(voz.ErroVoz, "^O Home Assistant não respondeu. Espere um pouco e tente de novo.$"):
+            v.texto(PCM)
+        self.assertEqual(len(self.rest.pedidos), 1, "guardado por 30 s: não espera de novo a cada toque")
+        self.rest.rotas["/api/states"] = (200, ESTADOS)
+        v.ws, v.cache = self.ws.url, (time.time() - 31, v.cache[1])
+        st = v.status()
+        self.assertEqual((st["pronta"], st["motor"], v.fora), (True, "stt.home_assistant_cloud", False), "voltou: pronta sozinha")
+        v.cache = (time.time() - 31, v.cache[1])
+        v.status()
+        self.assertEqual(len(self.rest.pedidos), 2, "com a resposta, guardado por um minuto")
+
+    def test_sem_os_assistentes_no_home_assistant(self):
+        """Um Home Assistant que não conhece o pedido dos assistentes respondeu: sem fala para texto, diz como ligar."""
+        ws = WSFalso(lambda cmd: [{"id": cmd["id"], "type": "result", "success": False, "error": {"message": "Unknown command."}}])
+        self.addCleanup(ws.fechar)
+        self.rest.rotas["/api/states"] = (200, [])
+        st = self.v(ws=ws.url).status()
+        self.assertNotIn("fora", st)
+        self.assertIn("assistente de voz", st["motivo"])
 
     def test_states_com_erro(self):
         self.rest.rotas["/api/states"] = (500, {"erro": 1})

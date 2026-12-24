@@ -24,6 +24,22 @@ AJUDADOS = """(sel) => [...document.querySelectorAll(sel)].filter(b => b.offsetP
 ICONES = """(sel) => [...document.querySelectorAll(sel)].filter(b => b.offsetParent).map(b => { const s = b.querySelector(':scope > svg');
   return [b.textContent.replace(/\\s+/g, ' ').trim(), b.offsetHeight, !!s && s.getBoundingClientRect().width > 0 && getComputedStyle(s).display !== 'none']; })"""
 QUADROS = "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
+# 1.193.1 (o dono: "botões devem ocupar a largura inteira da tela."): numa grade de escolhas, a última sozinha numa linha vai até a borda;
+# a dos botões de ação, não. E a fileira de três nomes, de 120 a 420 px: com o ícone à vista, a letra nunca fica com menos de 12 px
+GRADE = """(cls) => { const d = document.createElement('div'); d.className = 'seg';
+  d.style.cssText = 'display:grid;grid-template-columns:repeat(2,1fr);gap:8px;width:280px;margin:10px;padding:0;border:0';
+  d.innerHTML = ['Uma', 'Duas', 'Três', 'Quatro', 'Cinco'].map(n => `<button type="button" class="${cls}">${n}</button>`).join('');
+  document.body.prepend(d); window.semCorte.conferir(document);
+  const l = [...d.children].map(b => Math.round(b.getBoundingClientRect().width)); d.remove(); return l; }"""
+LETRAS = """() => { const ruins = [], d = document.createElement('div'); d.className = 'seg'; document.body.prepend(d);
+  for (let w = 120; w <= 420; w += 10) {
+    d.style.cssText = `display:flex;flex-wrap:nowrap;gap:6px;width:${w}px;margin:10px`;
+    d.innerHTML = ['Lançamentos', 'Recebimento', 'Categorias'].map(t => `<button type="button" style="flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;` +
+      `font-size:14px;padding:0 6px;display:flex;align-items:center;gap:5px"><svg width="17" height="17" style="flex:none"></svg>${t}</button>`).join('');
+    window.semCorte.conferir(document);
+    for (const b of d.children) { const l = parseFloat(getComputedStyle(b).fontSize), ic = b.firstElementChild.getClientRects().length > 0;
+      if (l < 11.15 || (ic && l < 11.99) || b.scrollWidth > b.clientWidth + 1) ruins.push([w, b.textContent, l, ic]); } }
+  d.remove(); return ruins; }"""
 
 
 class TestSemCorte(Tela):
@@ -115,6 +131,14 @@ class TestSemCorte(Tela):
             larguras = self.js("[...document.querySelectorAll('#folhas .folha-pe .btn')].map(b => Math.round(b.getBoundingClientRect().width))")
             self.assertEqual(larguras[0], larguras[1], f"{w}: os dois do mesmo tamanho")
             self.assertEqual(self.pg.evaluate(CORTADOS), [], w)
+
+    def test_1_193_1_a_ultima_escolha_sozinha_e_a_letra_de_12(self):
+        self.abrir(base(bancos=BANCOS))
+        larguras = self.pg.evaluate(GRADE, "escolha")
+        self.assertEqual((larguras[4], len(set(larguras[:4]))), (280, 1), larguras)
+        larguras = self.pg.evaluate(GRADE, "btn")
+        self.assertEqual(larguras[4], larguras[0], f"os botões de ação ficam do mesmo tamanho: {larguras}")
+        self.assertEqual(self.pg.evaluate(LETRAS), [])
 
     def test_o_tipo_da_nova_despesa(self):
         self.abrir(base(bancos=BANCOS))

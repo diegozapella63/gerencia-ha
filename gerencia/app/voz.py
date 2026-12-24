@@ -26,8 +26,11 @@ MIN_BYTES = int(TAXA * 2 * 0.4)    # menos de 0,4 s: não falou nada
 MAX_BYTES = TAXA * 2 * 125         # pouco mais de 2 minutos
 
 
+SEM_RESPOSTA = "O Home Assistant não respondeu. Espere um pouco e tente de novo."
+
+
 class ErroVoz(Exception):
-    pass
+    recusou = False  # o Home Assistant respondeu que não (um pedido que ele não conhece): não é falta de resposta
 
 
 class ConexaoWS:
@@ -142,7 +145,9 @@ def _ws_comando(url, token, comando, timeout=10):
             m = c.ler()
             if m.get("id") == 1 and m.get("type") == "result":
                 if not m.get("success"):
-                    raise ErroVoz((m.get("error") or {}).get("message") or "O Home Assistant recusou o pedido.")
+                    e = ErroVoz((m.get("error") or {}).get("message") or "O Home Assistant recusou o pedido.")
+                    e.recusou = True
+                    raise e
                 return m.get("result")
 
 
@@ -152,28 +157,34 @@ class Voz:
         self.rest, self.ws, self.token, self.log, self.simulada = rest, ws, token, log, simulada
         self.texto_simulado = texto_simulado
         self.cache = None
+        self.fora = False  # a última leitura ficou sem a resposta do Home Assistant (ele está reiniciando)
 
     def _ler(self):
-        """Assistentes de voz e entidades stt.* do Home Assistant. Guardado por um minuto."""
-        if self.cache and time.time() - self.cache[0] < 60:
+        """Assistentes de voz e entidades stt.* do Home Assistant. Guardado por um minuto; sem a resposta dele, por 30 s."""
+        if self.cache and time.time() - self.cache[0] < (30 if self.fora else 60):
             return self.cache[1]
-        pipes, pref, ents = [], None, []
+        pipes, pref, ents, mudo = [], None, [], False
         if self.token:
             try:
                 r = _ws_comando(self.ws, self.token, {"type": "assist_pipeline/pipeline/list"}) or {}
                 pipes = [x for x in (r.get("pipelines") or []) if x.get("stt_engine")]
                 pref = r.get("preferred_pipeline")
             except Exception as e:  # noqa: BLE001
+                mudo = not getattr(e, "recusou", False)
                 self.log("Assistentes de voz:", e)
             try:
                 u = urlparse(self.rest)
                 c = http.client.HTTPConnection(u.hostname, u.port or 80, timeout=15)
                 c.request("GET", u.path.rstrip("/") + "/states", headers={"Authorization": f"Bearer {self.token}"})
                 r = c.getresponse()
-                estados = json.loads(r.read() or b"[]") if r.status == 200 else []
-                ents = [x for x in estados if str(x.get("entity_id", "")).startswith("stt.")]
+                corpo = r.read()
+                if r.status != 200:  # um 502 do Supervisor não é um Home Assistant sem fala para texto
+                    raise ValueError(f"resposta {r.status}")
+                ents = [x for x in json.loads(corpo or b"[]") if str(x.get("entity_id", "")).startswith("stt.")]
             except Exception as e:  # noqa: BLE001
+                mudo = True
                 self.log("Fala para texto:", e)
+        self.fora = mudo and not pipes and not ents
         valor = (pipes, pref, ents)
         self.cache = (time.time(), valor)
         return valor
@@ -223,9 +234,12 @@ class Voz:
 
     def status(self, escolha=""):
         """Pronta ou o motivo; com o motor que vai ser usado, a lista para escolher, a escolhida (se ainda existe) e se
-        a escolhida sumiu do Home Assistant (escolha_sumiu: o app avisa que está usando outra)."""
+        a escolhida sumiu do Home Assistant (escolha_sumiu: o app avisa que está usando outra). fora: o Home Assistant não
+        respondeu; a tela não mostra o Como configurar, que não ajuda."""
         ops = self.opcoes()
         m = self.motor(escolha)
+        if not m and self.fora:
+            return {"pronta": False, "fora": True, "opcoes": [], "motivo": SEM_RESPOSTA}
         if not m:
             return {"pronta": False, "opcoes": [], "motivo": "Para falar, o Home Assistant precisa de um assistente de voz com fala para texto "
                                                              "(Configurações › Assistentes de voz; com o Home Assistant Cloud ele já vem pronto)."}
@@ -261,7 +275,7 @@ class Voz:
             corpo = r.read().decode("utf-8", "replace")
         except (OSError, http.client.HTTPException) as e:  # o motivo técnico fica no Registro; na tela, o que fazer
             self.log(f"Fala para texto ({m['engine']}): sem resposta: {e}")
-            raise ErroVoz("O Home Assistant não respondeu. Espere um pouco e tente de novo.") from None
+            raise ErroVoz(SEM_RESPOSTA) from None
         finally:
             c.close()
         if not 200 <= r.status < 300:
