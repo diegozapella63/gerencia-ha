@@ -55,7 +55,7 @@ import central_ia  # noqa: E402
 import pessoas_cor  # noqa: E402
 import internet  # noqa: E402
 
-VERSAO = "1.191.0"
+VERSAO = "1.192.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")

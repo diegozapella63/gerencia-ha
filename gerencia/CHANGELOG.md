@@ -1,5 +1,46 @@
 # Mudanças
 
+## 1.192.0
+
+A revisão para a primeira versão. As contas foram conferidas uma a uma, e o desenho e os textos seguem os outros apps da família.
+
+- **Número no Agora**: em vermelho, diz quantas coisas esperam uma ação sua. São as contas vencidas e as de hoje, os dias sem horas e os avisos por conferir.
+- **Dias sem horas**: o Agora avisa o dia útil que ficou sem horas lançadas. Toque para **Lançar** ou marcar **Não trabalhei**, nas férias e nas folgas.
+- **Outro** em toda escolha de tempo: toque nele e diga o número. No **Repetir** das contas, por exemplo, a cada 3 meses ou a cada 2 anos. Vale também na **Pausa** das horas, no **Renova** do benefício e nas buscas que o app faz sozinho.
+- **Mais › Fixos**: o que vem de tantos em tantos meses fica em **De tempos em tempos**, com a próxima data.
+- **O nome em primeiro**: ele abre toda janela de adicionar e de editar, e nunca fecha. A leitura com IA vem logo depois.
+- **Relatório**: agora é sempre da casa toda, na tela e no PDF. O **De quem** continua nos **Gráficos** e nos **Investimentos**.
+- **Opções** no **Conferir lançamentos**: a chave das próximas parcelas fica num campo que fecha, no fim da janela.
+- **Transferir** e **Novo benefício**: o botão **Tudo** e o campo **Quantos** ocupam a largura toda.
+- **Botões no celular estreito**: o **Tema** e **O mês fecha** mostram sempre o ícone. O que não cabe lado a lado fica um embaixo do outro.
+- **Lançar horas**: as horas com quartos, como 9,25, são gravadas certas. Antes, viravam 9,3.
+- **Senha do PDF**: com o campo fechado, só aparecem pontinhos. Antes, a senha ficava à mostra ao lado do nome.
+- **Avisos**: a conta que vence hoje tem a linha dela, e os investimentos que vencem no mesmo dia aparecem todos.
+- **Cartão que fecha no fim do mês** (dia 29, 30 ou 31): cada parcela cai numa fatura. Antes, duas podiam cair na mesma, e um mês ficava sem nenhuma.
+- **Parcelas**: os centavos saem certos. 3x de R$ 64,35 dá R$ 21,45 em cada uma.
+- **Vai sobrar**: o INSS e o imposto do salário não são mais descontados duas vezes.
+- **Paguei**, **Recebi** e **Apliquei** antes do vencimento: o saldo de hoje muda na hora.
+- **Estorno no cartão**: no **Novo recebimento**, com uma conta que tem cartão, escolha **Estorno na fatura**. O valor desconta da fatura.
+- **Fecha dia** e **Vence dia** do cartão: a mudança vale só para as compras em aberto. O que já foi pago fica como estava.
+- **Dados**: se o arquivo dos dados estragar, o app volta sozinho à última versão boa e avisa no **Agora**.
+- **Dois aparelhos ao mesmo tempo**: o que cada um lançou ou mudou fica. Antes, o segundo lia um erro e podia apagar a mudança do primeiro.
+- **Sem conexão**: cada tela diz o que houve e tem o **Tentar de novo**. Quando a conexão volta, ela se completa sozinha.
+- **Gráficos**: a letra tem o mesmo tamanho no celular, no computador e na TV. O número da escala aparece inteiro, como 150 mil.
+- **PDF do Relatório**: mostra todos os cartões de crédito. O nome de uma parte não fica mais sozinho no fim da folha.
+- **Caixa**: no celular, cada linha mostra o nome e os detalhes inteiros. Quando sai mais do que entra, o app diz **Faltou**.
+- **Nomes compridos** de banco e de pessoa não cobrem mais os valores, nem na barra lateral.
+- **Descontado de**: a despesa que sai do salário tem um campo só. Antes, eram duas perguntas parecidas.
+- **Mais › Índices e oportunidades** é o novo nome da linha **Invest**, para não confundir com a aba.
+- **Apagar banco**: as compras da fatura aberta ficam no vencimento dela, e a pergunta diz quantos lançamentos ficam sem banco.
+- **Editar banco**: cada nível fecha pelo título, com o escolhido ao lado. A janela ficou com metade da altura.
+- **Cor da categoria e do banco**: 12 cores com o nome, como a cor do app.
+- **Tema claro**: as etiquetas, os ícones e os valores em cor ficaram mais fáceis de ler.
+- **Filtros** e **Agrupar por**: no celular, começam fechados, com o escolhido ao lado, e a lista aparece logo.
+- **Procurar**: a seta para baixo do teclado anda pelos resultados. A busca que não acha nada tem o **Limpar**.
+- **Selecionar**: o desenho dos outros apps, com o círculo à esquerda e a barra embaixo.
+- **IA** e **Falar**: sem resposta da IA ou do Home Assistant, a tela diz o que houve e o que fazer.
+- **Ler página**: só abre endereços da internet, e não os de dentro da casa.
+
 ## 1.191.0
 
 - **Salário por hora › Avisar no celular**: lembra de lançar as horas do dia, no horário e nos dias escolhidos, se ainda faltam. Com Quem recebe e Testar no meu celular, como os outros avisos. O toque no aviso abre o Horas trabalhadas.

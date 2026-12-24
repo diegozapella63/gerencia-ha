@@ -9,9 +9,8 @@
    "letra|17px": 1
   },
   "gerencia/app/www/styles.css": {
-   "letra|0.85em": 1,
    "letra|0.9em": 1,
-   "letra|11px": 2,
+   "letra|11px": 1,
    "letra|17px": 11,
    "letra|18px": 5,
    "letra|19px": 12,
@@ -25,7 +24,6 @@
    "letra|38px": 1,
    "letra|40px": 1,
    "letra|66px": 1,
-   "letra|9.5px": 1,
    "letra|min(116px,": 1,
    "maiúsculas|uppercase": 5
   }
