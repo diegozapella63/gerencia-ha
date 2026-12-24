@@ -537,7 +537,7 @@ class TestIconeDosBotoes(_Telas):
         self.abrir(self.casa(ajustes={"ia": True, "ia_entidade": "ai_task.google_ai_task"}))
         for tema in ("claro", "escuro"):
             self.tema(tema)
-            for w in (320, 340, 360, 375, 390, 1000, 1040, 1280):
+            for w in (320, 340, 351, 360, 375, 390, 1000, 1040, 1280):
                 self.largura(w)
                 for aba, sel, nomes in self.ONDE:
                     with self.subTest(tema=tema, largura=w, onde=sel):

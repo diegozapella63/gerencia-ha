@@ -2051,11 +2051,11 @@ select.inp { text-overflow: ellipsis; }  /* 1.192.0: a escolha que não cabe aca
 .seg button { padding-top: 0; padding-bottom: 0; }
 .mais-abas { min-height: var(--altura); }
 /* o Tema: os três do mesmo jeito dos outros botões de escolha, com o ícone ao lado. 1.192.0: nenhuma regra daqui esconde o
-   ícone de um botão por falta de lugar (só o semcorte.js, no fim, e as abas das Configurações, no celular); a 320 px, o
+   ícone de um botão por falta de lugar (só o semcorte.js, no fim, e as abas das Configurações, no celular); até 350 px, o
    nome encostava na borda: um embaixo do outro, como as outras três escolhas que não cabem numa linha */
 .seg.temas button { flex-direction: row; gap: 6px; min-height: 0; padding: 0 6px; }
 .seg.temas button .ic { width: 17px; height: 17px; flex: none; }
-@media (max-width: 339px) { .seg.temas { grid-template-columns: minmax(0, 1fr); } .seg.temas button { min-height: var(--altura); } }
+@media (max-width: 350px) { .seg.temas { grid-template-columns: minmax(0, 1fr); } .seg.temas button { min-height: var(--altura); } }
 @media (min-width: 1000px) { .top-acts .btn { min-height: var(--altura); } }
 /* 1.127.0 (o dono, com o print do alto: "os botoes tem tamanhos diferentes (altura diferente)"): no computador, todo botão
    do alto (o Conversar, o Falar, o Ler com IA, o olho) com os 50 px do Adicionar, também redondos sem o nome, e o nome
