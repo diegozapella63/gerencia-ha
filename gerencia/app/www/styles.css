@@ -2050,10 +2050,12 @@ select.inp { text-overflow: ellipsis; }  /* 1.192.0: a escolha que não cabe aca
 .seg { min-height: var(--altura); align-items: stretch; }
 .seg button { padding-top: 0; padding-bottom: 0; }
 .mais-abas { min-height: var(--altura); }
-/* o Tema: os três do mesmo jeito dos outros botões de escolha, com o ícone ao lado (no celular estreito, só o nome) */
+/* o Tema: os três do mesmo jeito dos outros botões de escolha, com o ícone ao lado. 1.192.0: nenhuma regra daqui esconde o
+   ícone de um botão por falta de lugar (só o semcorte.js, no fim, e as abas das Configurações, no celular); a 320 px, o
+   nome encostava na borda: um embaixo do outro, como as outras três escolhas que não cabem numa linha */
 .seg.temas button { flex-direction: row; gap: 6px; min-height: 0; padding: 0 6px; }
 .seg.temas button .ic { width: 17px; height: 17px; flex: none; }
-@media (max-width: 380px) { .seg.temas button .ic { display: none; } }
+@media (max-width: 339px) { .seg.temas { grid-template-columns: minmax(0, 1fr); } .seg.temas button { min-height: var(--altura); } }
 @media (min-width: 1000px) { .top-acts .btn { min-height: var(--altura); } }
 /* 1.127.0 (o dono, com o print do alto: "os botoes tem tamanhos diferentes (altura diferente)"): no computador, todo botão
    do alto (o Conversar, o Falar, o Ler com IA, o olho) com os 50 px do Adicionar, também redondos sem o nome, e o nome
@@ -2248,8 +2250,7 @@ select.inp { text-overflow: ellipsis; }  /* 1.192.0: a escolha que não cabe aca
 .agrupar-l .agrupar-val { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-weight: 500; }
 .seg.agrupar-seg { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); margin: 0; }
 .seg.agrupar-seg button { min-height: 42px; padding: 8px 6px; }
-.seg.agrupar-seg button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 380px) { .seg.agrupar-seg[style*="--n:3"] button .ic-s { display: none; } }
+.seg.agrupar-seg button > span { min-width: 0; } /* 1.192.0: sem as reticências: por menos de 1 px, que o semcorte.js não vê, o «Tipo e IA» virava «Tipo e …» a 390 px */
 /* 1.187.1 (o dono: "é raio de fonte que uma hora tá de um tamanho, do nada no botão de baixo de outro"; a skill padroes-tela:
    as escolhas em 500 14px e a grade numa linha só quando cabe): no celular, as escolhas que não cabem numa linha com 14 px vão
    para duas linhas, com o ícone, em vez de o semcorte.js diminuir a letra (o Agrupar por do Investimentos ficava com uns
@@ -2543,8 +2544,10 @@ header.cab::after {
 .comp-campo > .linha-sw.sem-sw { padding-bottom: 0; margin-bottom: 10px; }
 .comp-campo > .sub-op { padding: 10px 0 0; }
 .comp-seg > button { white-space: normal; line-height: 1.15; text-align: center; padding-top: 4px; padding-bottom: 4px; }  /* duas linhas cabem nos 50 px */
-/* nos celulares de 320 px, o ícone sai (como o semcorte.js faz) e o nome fica em duas linhas, nos 50 px */
-@media (max-width: 359px), (min-width: 1000px) and (max-width: 1079px) { .comp-seg > button > svg { display: none; } }
+/* no quadro estreito (o celular de até 380 px e o notebook de 1000 px), o nome com o ícone pedia três linhas, e o botão ficava
+   com 58 px: uma embaixo da outra, com o ícone e os 50 px */
+.comp-campo { container-type: inline-size; }
+@container (max-width: 312px) { .comp-seg { display: grid; grid-template-columns: minmax(0, 1fr); } .comp-seg > button { min-height: var(--altura); } }
 /* 1.192.0: as buscas sozinhas das Configurações, com o Outro, são quatro ou cinco escolhas num quadro estreito também no computador
    (em duas colunas): duas por linha, ou três e duas; no quadro de 320 px (e no do notebook de 1000 px), as de nome comprido ficam
    uma embaixo da outra */

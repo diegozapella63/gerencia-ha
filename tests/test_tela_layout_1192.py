@@ -519,6 +519,33 @@ class TestNoCelularEstreito(_Telas):
                                 "return s.getBoundingClientRect().top >= r.getBoundingClientRect().bottom - 2; })(document.querySelectorAll('#op-dicas .quem-p')[1])"), "o «sem celular» na linha de baixo")
 
 
+class TestIconeDosBotoes(_Telas):
+    """O dono: "Botões devem ter ícone". O CSS escondia o do Tema, o do O mês fecha e o do Agrupar por do Uso da IA nas telas estreitas;
+    agora ele aparece, e as três escolhas que não cabem numa linha ficam uma embaixo da outra."""
+    USO = {"today": {"calls": 3}, "week": {"calls": 5, "kinds": {"ler": 4, "chat": 1}}, "days": [{"day": "2026-11-02", "calls": 3}], "recent": [],
+           "month": {"calls": 40, "tokens": 12500, "custo_usd": 0.25, "custo_tipos": {"chat": {"usd": 0.004, "tokens": 1900}, "ler": {"usd": 0.246, "tokens": 27300}}}}
+    # de cada botão: o nome, a altura, a letra, a largura do ícone à vista, se há 6 px ou mais dos dois lados e se o ícone tem a cor do
+    # nome; o nome que acaba em «…», nem que falte menos de 1 px (o scrollWidth, em números inteiros, não vê), vem com o «…» no fim
+    MEDIR = """[...document.querySelectorAll(a + ' > button')].map(b => { const q = b.getBoundingClientRect(), i = b.querySelector('svg').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(b);
+        const t = [...r.getClientRects()].filter(x => x.width), c = getComputedStyle(b), n = b.querySelector('span') || b; r.selectNodeContents(n);
+        const fim = getComputedStyle(n).textOverflow === 'ellipsis' && getComputedStyle(n).whiteSpace === 'nowrap' && r.getBoundingClientRect().width > n.getBoundingClientRect().width + 0.01 ? '…' : '';
+        return [b.textContent.trim() + fim, Math.round(q.height), c.fontSize, Math.round(i.width), Math.min(...t.map(x => x.left - q.left), ...t.map(x => q.right - x.right)) >= 5.5, getComputedStyle(b.querySelector('svg')).color === c.color]; })"""
+    ONDE = (("aparencia", ".seg.temas", ("Sistema", "Claro", "Escuro")), ("opcoes", "#op-caixa .comp-seg", ("No último dia", "Num dia fixo", "No salário")),
+            ("integracoes", "#uso-ia .agrupar-seg", ("Tipo e IA", "Tipo", "IA")))
+
+    def test_em_toda_largura_nos_dois_temas(self):
+        self.abrir(self.casa(ajustes={"ia": True, "ia_entidade": "ai_task.google_ai_task"}))
+        for tema in ("claro", "escuro"):
+            self.tema(tema)
+            for w in (320, 340, 360, 375, 390, 1000, 1040, 1280):
+                self.largura(w)
+                for aba, sel, nomes in self.ONDE:
+                    with self.subTest(tema=tema, largura=w, onde=sel):
+                        self.em(tab="mais", maisTela="config", maisAba=aba)
+                        self.js("(T.S.uso = a, T.S.usoEm = Date.now(), T.render(), window.semCorte.conferir(document), true)", self.USO)
+                        self.assertEqual(self.js(self.MEDIR, sel), [[n, 50, "14px", 17, True, True] for n in nomes])
+
+
 class TestAntesDeAbrir(unittest.TestCase):
     def test_o_abrindo_no_meio_da_tela(self):
         """GE-A03: enquanto o app carrega, «Abrindo…» (antes, a tela ficava vazia)."""

@@ -14,7 +14,7 @@ from tests.test_tela_invest import INVS
 LETRA = "14px"
 ESCOLHAS = ":is(.seg:not(.bc-abas) > button, .chips:not(.rola) > .chip)"  # 1.188.0: também as grades de botões (.chips)
 MEDIR = """(sel) => [...document.querySelectorAll(sel)].filter(e => e.offsetParent && e.textContent.trim())
-  .map(e => { const s = getComputedStyle(e); return [s.fontSize, e.scrollWidth > e.clientWidth + 1, e.closest('.seg, .chips').className + ' ' + e.textContent.replace(/\\s+/g, ' ').trim().slice(0, 24), e.classList.contains('sc-sem-ic')]; })"""
+  .map(e => { const s = getComputedStyle(e); return [s.fontSize, e.scrollWidth > e.clientWidth + 1, e.closest('.seg, .chips').className + ' ' + e.textContent.replace(/\\s+/g, ' ').trim().slice(0, 24), e.classList.contains('sc-sem-ic') || [...e.querySelectorAll('svg')].some(i => !i.getClientRects().length)]; })"""
 LINHAS = """(sel) => [...document.querySelectorAll(sel)].filter(g => g.offsetParent)
   .map(g => new Set([...g.children].filter(b => b.offsetParent).map(b => Math.round(b.getBoundingClientRect().top))).size)"""
 

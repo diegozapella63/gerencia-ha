@@ -63,6 +63,33 @@ class Mouse(unittest.TestCase):
                     self.assertEqual([p for p in props if p not in PODE], [])
 
 
+def esconde_icone(css):
+    """Os seletores que somem (display: none) com o ícone que está dentro de outra coisa."""
+    sai = []
+    for sel, corpo in re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", css, flags=re.S)):
+        if re.search(r"display:\s*none", corpo):
+            for s in re.split(r",(?![^(]*\))", sel):
+                fim = re.split(r"[\s>+~]+", re.sub(r"\([^()]*\)|\[[^\]]*\]", "", s).strip())[-1]
+                if re.search(r"^svg\b|\.i(c|c-s)?(?![\w-])", fim):
+                    sai.append(" ".join(s.split()))
+    return sai
+
+
+class Icones(unittest.TestCase):
+    """O dono: "Botões devem ter ícone". Sem lugar, quem tira o ícone, medindo e no fim, é só o semcorte.js."""
+
+    def test_nenhum_css_esconde_o_icone_de_um_botao(self):
+        self.assertEqual(esconde_icone(ler("styles.css")), [".abas-wrap.cfg .mais-abas .ic-s"], "só as abas das Configurações, no celular")
+        with open(os.path.join(WWW, "..", "server.py"), encoding="utf-8") as f:  # o Relatório e as páginas dele
+            paginas = f.read().replace("{{", "{").replace("}}", "}")
+        self.assertEqual([s for s in esconde_icone(paginas) if len(s) < 200], [])
+
+    def test_o_teste_acha_o_que_procura(self):
+        self.assertEqual(esconde_icone("""/* .a svg { display: none } */ @media (max-width: 380px) { .seg.temas button .ic { display: none; } .b { color: red } }
+            .comp-seg > button > svg, .x:is(.y, .z) .ic-s { gap: 1px; display:none } .cab > .icbtn, .top .lbl, .c:has(> .ic) { display: none; }"""),
+                         [".seg.temas button .ic", ".comp-seg > button > svg", ".x:is(.y, .z) .ic-s"])
+
+
 class Laranja(unittest.TestCase):
     def test_o_adicionar_do_alto_em_laranja(self):
         """«Nova e Adicionar em laranja»: no computador, o fundo transparente dos botões do alto deixava o Adicionar branco no
