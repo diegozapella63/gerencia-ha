@@ -428,7 +428,7 @@ class TestCorDoDia(unittest.TestCase):
 
 class TestCorDaLetra(unittest.TestCase):
     """1.192.0: cada cor do app tem a cheia (os fundos) e a da letra (os textos no tema claro), as mesmas nos 8 apps."""
-    FAMILIA = {"Vermelho": ("#FF5A4F", "#C42A1F"), "Coral": ("#FF8A65", "#C2410C"), "Laranja": ("#FFA23E", "#B45309"), "Ouro": ("#F2C14E", "#8A6100"),
+    FAMILIA = {"Vermelho": ("#FF5A4F", "#C42A1F"), "Coral": ("#FF8A65", "#B23909"), "Laranja": ("#FFA23E", "#A34A07"), "Ouro": ("#F2C14E", "#8A6100"),
                "Verde": ("#8BD45F", "#3F7A17"), "Menta": ("#4ED3A6", "#0E7A57"), "Turquesa": ("#3CCBDA", "#0B7285"), "Azul": ("#62B5FF", "#0B67A8"),
                "Índigo": ("#8F9BFF", "#3D4BC2"), "Lilás": ("#B99BFF", "#6D3FD6"), "Rosa": ("#FF77A9", "#BE185D"), "Grafite": ("#B5B9C2", "#4E5560")}
 

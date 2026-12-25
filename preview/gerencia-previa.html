@@ -47,7 +47,7 @@
   --entra: var(--good);
   --sai: var(--danger);
   --apo: #4b95ec;
-  --accent-text: var(--accent);
+  --accent-text: var(--accent-claro, var(--accent));
   --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
   --toast-acao: var(--accent-ink); /* o Desfazer no aviso, que no escuro é claro */
   --shadow: 0 10px 30px rgba(0, 0, 0, .35);
@@ -285,6 +285,7 @@ svg { display: block; }
 /* 1.185.0 (o PADROES.md, «Botão de escolha»: 500 14px, borda 1.5px, o ícone de 17 px ao lado do texto, 6 px de vão) */
 .seg:where(:not(.bc-abas)) > button > svg, .chip > svg.ic-s { flex: none; width: 17px; height: 17px; }
 .seg button small { font-size: 13px; font-weight: 500; opacity: .75; }
+.seg button.on small { opacity: .9; }  /* 1.198.0: 4,5 ou mais de contraste */
 
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 .chips.rola { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 14px; padding: 0 16px; scrollbar-width: none; }
@@ -2926,6 +2927,16 @@ textarea.inp.obs-txt { margin-top: 10px; resize: vertical; }
 .busca input:focus ~ kbd, .busca input:not(:placeholder-shown) ~ kbd { display: none; }
 @media (max-width: 999px), (pointer: coarse) { .busca kbd { display: none; } }
 
+/* 40 px para o dedo (o tests/regua.py confere): a área do toque cresce em volta do que é pequeno, sem mudar o desenho */
+@media (max-width: 999.98px), (pointer: coarse) {
+  :where(.brand, .mes-nome, .dobrar-tudo, .sw, .campo > .abre.ttl, .imp-saldos, .tab-ano > summary, .uso-ult > summary, .uso-onde > summary, .ronda-ult > summary) { position: relative; }
+  :where(.brand, .mes-nome, .dobrar-tudo, .sw, .campo > .abre.ttl, .imp-saldos, .tab-ano > summary, .uso-ult > summary, .uso-onde > summary, .ronda-ult > summary)::before { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 40px); height: max(100%, 40px); transform: translate(-50%, -50%); }
+  :where(.card > .rot[role="button"], .card > .mais-head[role="button"]) { position: relative; z-index: 0; } /* têm botões dentro: a área fica atrás deles */
+  :where(.card > .rot[role="button"], .card > .mais-head[role="button"])::before { content: ""; position: absolute; inset: -1px 0; z-index: -1; }
+  .card.fechada > :is(.rot, .mais-head)[role="button"]::before { inset: -20px -18px; }
+  .dobra-c > .lbl { padding-block: 11px; margin-block: -11px -3px; }
+}
+
 </style>
 <main id="app" aria-live="polite"></main>
 <nav id="nav" aria-label="Menu principal"><div class="in"></div></nav>
@@ -3959,7 +3970,8 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
     + ".sc-quebra * { white-space: normal !important; text-overflow: clip !important; transition: none !important; }\n"
     // o nome que passa uma fração de pixel do lugar dele não perde a ponta da última letra (a foto redonda continua cortada)
     + ".sc-quebra :not(svg, svg *, img):not(:has(img, svg)) { overflow: visible !important; }\n"
-    + ".sc-parte, .sc-parte * { overflow-wrap: anywhere !important; word-break: break-word !important; }\n";
+    + ".sc-parte, .sc-parte * { overflow-wrap: anywhere !important; word-break: break-word !important; }\n"
+    + ".sc-mede::before { display: none !important; }\n";
   var ests = new WeakMap(); // a raiz → { botoes, pedido, tudo, mo, folha, tag, largura } (também a conferida sem observar)
   var raizes = new WeakSet(); // as raízes observadas
   var estado = new WeakMap(); // o botão → { n: o passo (1 a 4), k: a letra, letra: a de antes, antes: o estilo de antes, alto: a altura de antes }
@@ -3978,11 +3990,23 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
     return r.getBoundingClientRect().width > e.getBoundingClientRect().width - lados + 0.05;
   }
 
+  // o que passa da borda do botão. A área do toque (o ::before solto em volta de um botão pequeno) também passa, e não é
+  // texto: com ela, mede de novo sem ela
+  function sobra(b) {
+    function passa() { return b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 2; }
+    if (!passa()) return false;
+    if (getComputedStyle(b, "::before").position !== "absolute") return true;
+    b.classList.add("sc-mede");
+    var r = passa();
+    b.classList.remove("sc-mede");
+    return r;
+  }
+
   // o nome passa da borda do botão (ou de uma parte dele que corta, como o «…»)? Na linha de baixo, também quando o nome
   // pede mais linhas do que cabem na altura de antes (o botão cresceria)
   function corta(b) {
     if (!b.getClientRects().length) return false; // escondido
-    if (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 2 || reticencias(b)) return true;
+    if (sobra(b) || reticencias(b)) return true;
     var e = estado.get(b);
     if (e && e.alto && b.classList.contains("sc-quebra") && b.offsetHeight > e.alto + 1) return true;
     var dentro = b.querySelectorAll("*");
@@ -4345,14 +4369,14 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.197.0';
+const VERSAO = '1.198.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
 // cores do app com nome, em forma de etiqueta: a paleta da família (igual em todos os apps; a do CronologIA). 1.192.0: cada uma
 // com a cor cheia (os fundos) e a da letra (os textos e os ícones, no tema claro), as mesmas dos outros apps
 const CORES_APP = [
-  ['Vermelho', '#FF5A4F', '#C42A1F'], ['Coral', '#FF8A65', '#C2410C'], ['Laranja', '#FFA23E', '#B45309'], ['Ouro', '#F2C14E', '#8A6100'],
+  ['Vermelho', '#FF5A4F', '#C42A1F'], ['Coral', '#FF8A65', '#B23909'], ['Laranja', '#FFA23E', '#A34A07'], ['Ouro', '#F2C14E', '#8A6100'],
   ['Verde', '#8BD45F', '#3F7A17'], ['Menta', '#4ED3A6', '#0E7A57'], ['Turquesa', '#3CCBDA', '#0B7285'], ['Azul', '#62B5FF', '#0B67A8'],
   ['Índigo', '#8F9BFF', '#3D4BC2'], ['Lilás', '#B99BFF', '#6D3FD6'], ['Rosa', '#FF77A9', '#BE185D'], ['Grafite', '#B5B9C2', '#4E5560'],
 ];
@@ -4366,6 +4390,8 @@ const corNaPaleta = h => {
   return PALETA.reduce((m, x) => (d(x) < d(m) ? x : m), PALETA[0]);
 };
 const letraDaCor = h => CORES_APP.find(c => c[1] === corNaPaleta(h))[2];
+// a letra no tema escuro é a cor cheia; a do Vermelho, mais clara, se lê também sobre o fundo clarinho dele
+const letraNoEscuro = h => (corNaPaleta(h) === '#FF5A4F' ? '#FF7268' : h);
 // Cor do dia (Mais › Configurações › Aparência, ligada por padrão): as cores do app em ordem, uma por dia, sem as neutras (Grafite).
 // O dia é a data daqui contada desde 01/01/1970: a mesma cor o dia todo, em todo aparelho (igual ao calc.cor_do_dia).
 const neutra = h => { const c = rgbHex(h); return Math.max(...c) - Math.min(...c) < 40; };
@@ -5557,6 +5583,7 @@ function aplicarTema() {
   diaDaCor = numeroDoDia();
   root.style.setProperty('--accent', corDoApp());
   root.style.setProperty('--accent-ink', letraDaCor(corDoApp()));
+  root.style.setProperty('--accent-claro', letraNoEscuro(corDoApp()));
   root.dataset.ia = a.ia === false ? 'off' : 'on';
   const meta = $('meta[name="theme-color"]');
   if (meta) meta.content = getComputedStyle(root).getPropertyValue('--bg').trim() || '#111111';
@@ -10664,7 +10691,7 @@ function carregarDicas(forcar) {
 function agendarDicas() { clearTimeout(dicasAgenda); dicasAgenda = setTimeout(() => carregarDicas(), 1200); }
 
 const SIMBOLO = { BRL: 'R$', USD: 'US$', EUR: '€', GBP: '£' };
-const fmtPreco = (v, moeda) => `${SIMBOLO[moeda] || ''} ${Math.abs(v - Math.round(v)) < 0.005 ? NF0.format(Math.round(v)) : NF2.format(v)}`;
+const fmtPreco = (v, moeda) => `${SIMBOLO[moeda] || ''}\u00a0${Math.abs(v - Math.round(v)) < 0.005 ? NF0.format(Math.round(v)) : NF2.format(v)}`;
 const juntarE = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : (l[0] || '');
 function mesesGratis(x) {
   const m = (12 * x.mensal - x.anual) / x.mensal, r = Math.round(m);

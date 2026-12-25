@@ -313,7 +313,7 @@ def comparar_meus(x, investimentos, ind, hoje=None):
 # As cores do app, as mesmas do app.js (CORES_APP) e dos outros apps: o nome, a cor cheia (os fundos) e a da letra (os textos e
 # os ícones, no tema claro e no PDF); o azul é o padrão do GerencIA.
 CORES_APP = [
-    ("Vermelho", "#FF5A4F", "#C42A1F"), ("Coral", "#FF8A65", "#C2410C"), ("Laranja", "#FFA23E", "#B45309"), ("Ouro", "#F2C14E", "#8A6100"),
+    ("Vermelho", "#FF5A4F", "#C42A1F"), ("Coral", "#FF8A65", "#B23909"), ("Laranja", "#FFA23E", "#A34A07"), ("Ouro", "#F2C14E", "#8A6100"),
     ("Verde", "#8BD45F", "#3F7A17"), ("Menta", "#4ED3A6", "#0E7A57"), ("Turquesa", "#3CCBDA", "#0B7285"), ("Azul", "#62B5FF", "#0B67A8"),
     ("Índigo", "#8F9BFF", "#3D4BC2"), ("Lilás", "#B99BFF", "#6D3FD6"), ("Rosa", "#FF77A9", "#BE185D"), ("Grafite", "#B5B9C2", "#4E5560"),
 ]

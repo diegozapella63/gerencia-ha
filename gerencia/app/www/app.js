@@ -15,14 +15,14 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.197.0';
+const VERSAO = '1.198.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
 // cores do app com nome, em forma de etiqueta: a paleta da família (igual em todos os apps; a do CronologIA). 1.192.0: cada uma
 // com a cor cheia (os fundos) e a da letra (os textos e os ícones, no tema claro), as mesmas dos outros apps
 const CORES_APP = [
-  ['Vermelho', '#FF5A4F', '#C42A1F'], ['Coral', '#FF8A65', '#C2410C'], ['Laranja', '#FFA23E', '#B45309'], ['Ouro', '#F2C14E', '#8A6100'],
+  ['Vermelho', '#FF5A4F', '#C42A1F'], ['Coral', '#FF8A65', '#B23909'], ['Laranja', '#FFA23E', '#A34A07'], ['Ouro', '#F2C14E', '#8A6100'],
   ['Verde', '#8BD45F', '#3F7A17'], ['Menta', '#4ED3A6', '#0E7A57'], ['Turquesa', '#3CCBDA', '#0B7285'], ['Azul', '#62B5FF', '#0B67A8'],
   ['Índigo', '#8F9BFF', '#3D4BC2'], ['Lilás', '#B99BFF', '#6D3FD6'], ['Rosa', '#FF77A9', '#BE185D'], ['Grafite', '#B5B9C2', '#4E5560'],
 ];
@@ -36,6 +36,8 @@ const corNaPaleta = h => {
   return PALETA.reduce((m, x) => (d(x) < d(m) ? x : m), PALETA[0]);
 };
 const letraDaCor = h => CORES_APP.find(c => c[1] === corNaPaleta(h))[2];
+// a letra no tema escuro é a cor cheia; a do Vermelho, mais clara, se lê também sobre o fundo clarinho dele
+const letraNoEscuro = h => (corNaPaleta(h) === '#FF5A4F' ? '#FF7268' : h);
 // Cor do dia (Mais › Configurações › Aparência, ligada por padrão): as cores do app em ordem, uma por dia, sem as neutras (Grafite).
 // O dia é a data daqui contada desde 01/01/1970: a mesma cor o dia todo, em todo aparelho (igual ao calc.cor_do_dia).
 const neutra = h => { const c = rgbHex(h); return Math.max(...c) - Math.min(...c) < 40; };
@@ -1227,6 +1229,7 @@ function aplicarTema() {
   diaDaCor = numeroDoDia();
   root.style.setProperty('--accent', corDoApp());
   root.style.setProperty('--accent-ink', letraDaCor(corDoApp()));
+  root.style.setProperty('--accent-claro', letraNoEscuro(corDoApp()));
   root.dataset.ia = a.ia === false ? 'off' : 'on';
   const meta = $('meta[name="theme-color"]');
   if (meta) meta.content = getComputedStyle(root).getPropertyValue('--bg').trim() || '#111111';
@@ -6334,7 +6337,7 @@ function carregarDicas(forcar) {
 function agendarDicas() { clearTimeout(dicasAgenda); dicasAgenda = setTimeout(() => carregarDicas(), 1200); }
 
 const SIMBOLO = { BRL: 'R$', USD: 'US$', EUR: '€', GBP: '£' };
-const fmtPreco = (v, moeda) => `${SIMBOLO[moeda] || ''} ${Math.abs(v - Math.round(v)) < 0.005 ? NF0.format(Math.round(v)) : NF2.format(v)}`;
+const fmtPreco = (v, moeda) => `${SIMBOLO[moeda] || ''}\u00a0${Math.abs(v - Math.round(v)) < 0.005 ? NF0.format(Math.round(v)) : NF2.format(v)}`;
 const juntarE = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : (l[0] || '');
 function mesesGratis(x) {
   const m = (12 * x.mensal - x.anual) / x.mensal, r = Math.round(m);

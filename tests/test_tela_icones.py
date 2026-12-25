@@ -23,9 +23,10 @@ CONFERE = """() => {
   for (const s of document.querySelectorAll('#app svg.ic, #app svg.ic-s, #folhas svg.ic, #folhas svg.ic-s, #nav svg')) {
     if (vis(s) && !s.children.length) ruins.push('ícone em branco: ' + (s.closest('button, .lbl, .rot, h1, h2') || s.parentElement).textContent.trim().replace(/\\s+/g, ' ').slice(0, 40));
   }
-  // com o ícone, o texto continua cabendo no botão
+  // com o ícone, o texto continua cabendo no botão (1.198.0: medido sem a área do toque, o ::before solto, que passa do botão pequeno)
+  const passa = b => { b.classList.add('sc-mede'); const r = b.scrollWidth > b.clientWidth + 1; b.classList.remove('sc-mede'); return r; };
   for (const b of document.querySelectorAll('#app button, #folhas button')) {
-    if (vis(b) && b.querySelector('svg') && b.textContent.trim() && getComputedStyle(b).overflowX !== 'auto' && b.scrollWidth > b.clientWidth + 1)
+    if (vis(b) && b.querySelector('svg') && b.textContent.trim() && getComputedStyle(b).overflowX !== 'auto' && passa(b))
       ruins.push('texto cortado: ' + b.textContent.trim().replace(/\\s+/g, ' ').slice(0, 40));
   }
   for (const b of document.querySelectorAll('#app .card .linha-sw > div > b, #app .card .campo > label, #app .card .campo > .lbl, #app .card .opts > li > .ot > b')) {

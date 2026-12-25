@@ -91,7 +91,7 @@ class TestCorDoApp(_Telas):
                         self.assertEqual(self.pg.evaluate(CONTRASTE, "#app *, #nav *"), [], "todo texto dá para ler")
                         self.assertEqual(self.js("['--accent', '--accent-text'].map(v => { const e = document.createElement('i'); e.style.color = `var(${v})`; document.body.append(e); "
                                                  "const c = getComputedStyle(e).color; e.remove(); return '#' + c.match(/\\d+/g).slice(0, 3).map(x => (+x).toString(16).padStart(2, '0')).join('').toUpperCase(); })"),
-                                         [cheia, letra if tema == "claro" else cheia])
+                                         [cheia, letra if tema == "claro" else "#FF7268" if nome == "Vermelho" else cheia])  # 1.198.0: a do Vermelho, mais clara
 
     def test_as_etiquetas_dao_para_ler(self):
         """«Para conferir», «Lançada», «Meu», «De terceiros» e os alertas, em cima do cartão."""

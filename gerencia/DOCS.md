@@ -692,3 +692,7 @@ Para abrir o GerencIA direto da tela inicial do celular (Android), sem passar pe
 Projeções usam os índices de hoje mantidos no período, e a previsão do caixa usa os fixos, parcelas e médias lançados. São estimativas, não promessas.
 
 **Aba nova pela barra lateral**: no computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela numa aba nova do navegador, dentro do Home Assistant.
+
+## Segurança
+
+O Home Assistant só deixa o GerencIA abrir as pastas dele (`/data`, `share/gerencia` e `media/gerencia`), a Memória da IA (`share/familia`) e os avisos que os outros apps deixam em `share`. Nenhum outro programa roda dentro do app.

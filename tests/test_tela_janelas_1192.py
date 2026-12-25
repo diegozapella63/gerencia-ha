@@ -167,8 +167,8 @@ class TestOpcoes(_Janelas):
                 self.tema(tema)
                 with self.subTest(largura=w, tema=tema):
                     self.conferir([PARCELADA, item(1)])
-                    r = self.js("""(() => { const o = document.querySelector(a), q = o.querySelector('.sub-box'), l = document.querySelector('#folhas .ia-itens').getBoundingClientRect(), b = q.getBoundingClientRect(), c = o.getBoundingClientRect(), k = document.querySelector('#folhas .folha-corpo');
-                        return { vao: Math.round(c.top - l.bottom), recuo: Math.round(b.left - c.left), direita: Math.round(c.right - b.right), fundo: getComputedStyle(q).backgroundColor !== getComputedStyle(document.querySelector('#folhas .folha')).backgroundColor, sobra: k.scrollWidth - k.clientWidth }; })()""", OPC)
+                    r = self.js("""(() => { const o = document.querySelector(a), q = o.querySelector('.sub-box'), t = o.querySelector('.lbl'), l = document.querySelector('#folhas .ia-itens').getBoundingClientRect(), b = q.getBoundingClientRect(), c = o.getBoundingClientRect(), k = document.querySelector('#folhas .folha-corpo');
+                        return { vao: Math.round(t.getBoundingClientRect().top + parseFloat(getComputedStyle(t).paddingTop) - l.bottom), recuo: Math.round(b.left - c.left), direita: Math.round(c.right - b.right), fundo: getComputedStyle(q).backgroundColor !== getComputedStyle(document.querySelector('#folhas .folha')).backgroundColor, sobra: k.scrollWidth - k.clientWidth }; })()""", OPC)
                     self.assertEqual(r, {"vao": 18, "recuo": 10 if w == 320 else 26, "direita": 0, "fundo": True, "sobra": 0})
                     self.assertEqual(self.pg.evaluate(CONTRASTE, OPC + " *"), [])
 
