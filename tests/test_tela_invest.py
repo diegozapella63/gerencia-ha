@@ -1717,7 +1717,7 @@ class TestComputador(_TelaInvest):
                          ["Agora", "Caixa", "Investimentos", "Gráficos", "Relatório", "Mais"])
 
     def test_tecla_barra_abre_a_busca_em_todos(self):
-        self.abrir(base(bancos=BANCOS, investimentos=INVS), ui={"filtro": "terc", "banco": "b-verde"})
+        self.abrir(base(bancos=BANCOS, investimentos=INVS), ui={"tab": "mais", "maisTela": "sobre", "filtro": "terc", "banco": "b-verde"})  # 1.195.0: uma tela sem o Procurar
         self.pg.keyboard.press("/")
         self.esperar()
         self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.filtro, T.S.ui.banco, document.activeElement.id]"), ["investimentos", "todos", None, "q"])

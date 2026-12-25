@@ -116,6 +116,7 @@ class TestGraficos(_Graficos):
     def test_sem_dados(self):
         self.graficos(base())
         self.assertIn("Os gráficos aparecem", self.texto("#app .vazio"))
+        self.assertEqual([t.strip() for t in self.textos("#app .vazio .btn.nova")], ["Adicionar"], "1.195.0: e o botão que resolve")
         self.assertEqual(self.ids(), [])
 
     def test_so_o_caixa_ou_so_os_investimentos(self):

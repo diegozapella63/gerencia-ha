@@ -1415,6 +1415,7 @@ class TestTeclasEMudancas(Casos):
             const e = d.querySelector('input, select'); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); const r = e.value; d.remove(); return r; })(a)""", [html, valor])
 
     def test_teclas(self):
+        self.js("(document.activeElement.blur(), T.S.ui.tab = 'mais', T.S.ui.maisTela = 'sobre', T.render(), true)")  # 1.195.0: no Agora, o cursor vai para o Procurar de lá
         self.tecla("/")
         self.assertEqual(self.js("T.S.ui.tab"), "investimentos", "sem a busca na tela: vai para o Buscar")
         self.js("document.activeElement.blur()")

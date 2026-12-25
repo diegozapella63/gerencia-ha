@@ -265,7 +265,7 @@ class TestComecar(_Telas):
             with self.subTest(largura=w):
                 self.largura(w)
                 self.em(tab="inicio")
-                self.conferir(".comeco .btns > .btn", ["Cadastrar salário e gastos fixos", "Cadastrar investimento", "Ler fatura ou print com IA", "Importar backup"], True)
+                self.conferir(".comeco-acts > .btn", ["Cadastrar salário e gastos fixos", "Cadastrar investimento", "Ler fatura ou print com IA", "Importar backup"], w < 1000)
                 self.em(tab="caixa")
                 self.conferir("#app .vazio .btns > .btn", ["Despesa", "Recebimento", "Ler com IA"], w < 600)
                 self.em(tab="investimentos")

@@ -624,13 +624,18 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .versao-row span { color: var(--muted); font-size: 14px; }
 
 /* ---------- boas-vindas */
-.comeco h2 { font: 600 25px/1.1 var(--font-d); margin: 0 0 8px; }
-.comeco p { color: var(--text-2); margin: 0 0 18px; }
-/* 1.192.0 (PADROES.md: os botões juntos do mesmo tamanho): no celular, um embaixo do outro, na largura toda; no computador, os
-   do começo numa coluna e os de uma tela vazia numa linha, 280 px cada */
-.comeco .btns, .vazio .btns { display: grid; }
+/* 1.195.0 (o começo igual nos 8 apps): num cartão; os botões, um por linha no celular e dois no computador, e o primeiro
+   sozinho na linha quando sobra um. 1.192.0: os de uma tela vazia, numa linha, 280 px cada */
+.comeco-acts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.comeco-acts > .btn { width: 100%; min-width: 0; margin: 0; }
+.comeco .rot h2 { margin: 0; font: inherit; }
+.comeco .link { margin-top: 10px; }
+@media (min-width: 1000px) {
+  .comeco-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .comeco-acts:not(.sc-linha) > :first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+}
+.vazio .btns { display: grid; margin-top: 18px; }
 @media (min-width: 600px) {
-  .comeco .btns { grid-template-columns: 320px; }
   .vazio .btns { grid-template-columns: repeat(auto-fit, 280px); justify-content: center; }
 }
 
@@ -2909,3 +2914,7 @@ textarea.inp.obs-txt { margin-top: 10px; resize: vertical; }
 .campo > textarea { vertical-align: top; }  /* sem os 6 px da linha do texto embaixo dela */
 .campo > :is(.seg, .chips, .ajuda):last-child { margin-bottom: 0; }  /* o espaço até o próximo campo é o do campo: 18 px (somava os 10 a 14 px das escolhas) */
 .card :is(.comp-lista, .comps):last-child { margin-bottom: -11px; }  /* a linha tem 11 px por dentro, para o fundo da escolhida */
+/* 1.195.0 (a tecla / nos 8 apps): a dica dentro do Procurar, só no computador e com o campo vazio */
+.busca kbd { flex: none; margin-right: -4px; padding: 3px 6px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 5px; background: var(--card); color: var(--muted); font: 500 12px/1 var(--font); pointer-events: none; }
+.busca input:focus ~ kbd, .busca input:not(:placeholder-shown) ~ kbd { display: none; }
+@media (max-width: 999px), (pointer: coarse) { .busca kbd { display: none; } }

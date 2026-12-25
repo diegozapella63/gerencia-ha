@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.194.0';
+const VERSAO = '1.195.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -196,6 +196,7 @@ const P = {
   'palette': '<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>',
   'blocks': '<path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2"/><rect x="14" y="2" width="8" height="8" rx="1"/>',
   'toggle-right': '<circle cx="15" cy="12" r="3"/><rect width="20" height="14" x="2" y="5" rx="7"/>',
+  flag: '<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/>',
   'archive-restore': '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h2"/><path d="M20 8v11a2 2 0 0 1-2 2h-2"/><path d="m9 15 3-3 3 3"/><path d="M12 12v9"/>',
   'sheet': '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><line x1="3" x2="21" y1="9" y2="9"/><line x1="3" x2="21" y1="15" y2="15"/><line x1="9" x2="9" y1="9" y2="21"/><line x1="15" x2="15" y1="9" y2="21"/>',
   'braces': '<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>',
@@ -1622,7 +1623,7 @@ const dicasAgora = () => temCaixa() && S.d.ajustes.dicas !== false ? cardDicas()
 // Abrir tudo e o Fechar tudo dos cartões que fecham à direita (o PADROES.md, «Abrir tudo e Fechar tudo»: na linha da busca)
 function buscaAgora() {
   const v = S.ui.agoraBusca || '';
-  return `<div class="busca-linha ini-busca-linha"><div class="busca ini-busca">${ic('search', 'ic-s')}<input id="ini-q" type="search" data-ui="ini-busca" value="${esc(v)}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="Procurar nos lançamentos${S.d.investimentos.length ? ' e nos investimentos' : ''}">
+  return `<div class="busca-linha ini-busca-linha"><div class="busca ini-busca">${ic('search', 'ic-s')}<input id="ini-q" type="search" data-ui="ini-busca" value="${esc(v)}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="Procurar nos lançamentos${S.d.investimentos.length ? ' e nos investimentos' : ''}"><kbd aria-hidden="true">/</kbd>
     ${v ? `<button class="icbtn mini" data-a="ini-busca-limpar" aria-label="Limpar a busca">${ic('x', 'ic-s')}</button>` : ''}</div><button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" data-min="1" hidden></button></div>`;
 }
 // O que o Procurar acha: os lançamentos (o achaLanc do Caixa) do primeiro mês até o que vem, os mais novos primeiro, e os
@@ -1794,15 +1795,17 @@ function telaBoasVindas() {
   if (S.d.dados.nao_abriu) return cabecalho('Agora') + cardDadosAviso();
   return `${cabecalho('Agora')}${cardDadosAviso()}
     ${placar({ cab: 'Bem-vindo', data: fData(hoje()), valor: 'GERENCIA', palavra: true, rotulo: 'GerencIA', texto: 'Seu dinheiro, seus investimentos e quanto eles vão render.' })}
-    <div class="comeco"><h2>Vamos começar</h2>
-    <p>Comece pelo que entra e sai todo mês e pelos seus investimentos.</p>
-    <div class="btns">
-      <button class="btn nova" data-a="lanc-novo" data-v="receita">${ic('plus')}Cadastrar salário e gastos fixos</button>
-      <button class="btn out" data-a="novo-inv">${ic('wallet')}Cadastrar investimento</button>
-      <button class="btn out" data-a="ia" data-v="caixa">${ic('ia')}Ler fatura ou print com IA</button>
-      ${administra() ? `<button class="btn out" data-a="importar">${ic('upload')}Importar backup</button>` : ''}
+    <section class="card comeco" id="comeco"><div>
+      <div class="rot">${rotIc('flag')}<h2 class="rot-t">Vamos começar</h2></div>
+      ${maisLead('Comece pelo que entra e sai todo mês e pelos seus investimentos.')}
+      <div class="comeco-acts">
+        <button class="btn nova" data-a="lanc-novo" data-v="receita">${ic('plus')}Cadastrar salário e gastos fixos</button>
+        <button class="btn out" data-a="novo-inv">${ic('wallet')}Cadastrar investimento</button>
+        <button class="btn out" data-a="ia" data-v="caixa">${ic('ia')}Ler fatura ou print com IA</button>
+        ${administra() ? `<button class="btn out" data-a="importar">${ic('upload')}Importar backup</button>` : ''}
+      </div>
       <button class="link" data-a="carregar-exemplo">${ic('eye', 'ic-s')}Ver com dados de exemplo</button>
-    </div></div>`;
+    </div></section>`;
 }
 
 /* ------------------------------------------------------------------ Investimentos */
@@ -1875,7 +1878,7 @@ function telaInvest() {
   // Filtros vale para as três (o «De quem» dos gráficos é o Todos, Meus e Terceiros dele)
   let html = cabecalho('Investimentos', `<button class="icbtn" data-a="olho" aria-label="${S.oculto ? 'Mostrar' : 'Esconder'} valores">${ic(S.oculto ? 'eyeOff' : 'eye')}</button>`);
   // Buscar no alto, sempre à mostra, como no ResolvIA; no computador, a tecla / põe o cursor nele; à direita, o Abrir tudo
-  html += `<div class="busca-linha inv-busca-linha"><div class="busca inv-busca">${ic('search', 'ic-s')}<input id="q" type="search" data-ui="busca" value="${esc(u.busca)}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="Procurar por nome, banco ou pessoa">
+  html += `<div class="busca-linha inv-busca-linha"><div class="busca inv-busca">${ic('search', 'ic-s')}<input id="q" type="search" data-ui="busca" value="${esc(u.busca)}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="Procurar por nome, banco ou pessoa"><kbd aria-hidden="true">/</kbd>
     ${u.busca ? `<button class="icbtn mini" data-a="busca-limpar" aria-label="Limpar busca">${ic('x', 'ic-s')}</button>` : ''}</div>
     <button type="button" class="dobrar-tudo" data-cabecas=".card.inv-sec > .rot" data-escopo="#app" data-min="1" hidden></button></div>`;
   // 1.192.0: cada grupo com o nome dele, como nos Gráficos (antes, as pessoas e os bancos em filas soltas)
@@ -2943,7 +2946,7 @@ function caixaLista() {
   // o Procurar no alto da lista, com o Abrir tudo e o Fechar tudo ao lado (o PADROES.md, «Abrir tudo e Fechar tudo»);
   // 1.163.0 (o dono: "Abrir e fechar tudo deve sempre aparecer, mesmo quando marcado nenhum"): também no Nenhum
   const dobrar = '<button type="button" class="dobrar-tudo" data-cabecas=".cx-grupo > .cx-grupo-h" data-escopo="#app" data-min="1" hidden></button>';
-  const busca = `<div class="busca-linha cx-busca-linha"><div class="busca cx-busca">${ic('search', 'ic-s')}<input id="cx-q" type="search" data-ui="cx-busca" value="${esc(u.cxBusca || '')}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="Procurar nos lançamentos">
+  const busca = `<div class="busca-linha cx-busca-linha"><div class="busca cx-busca">${ic('search', 'ic-s')}<input id="cx-q" type="search" data-ui="cx-busca" value="${esc(u.cxBusca || '')}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="Procurar nos lançamentos"><kbd aria-hidden="true">/</kbd>
     ${u.cxBusca ? `<button class="icbtn mini" data-a="cx-busca-limpar" aria-label="Limpar a busca">${ic('x', 'ic-s')}</button>` : ''}</div>${dobrar}</div>`;
   if (!entradas.length) {
     const mes = nomeMes(ym).split(' ')[0];
@@ -3860,7 +3863,7 @@ function telaGraficos() {
   const u = S.ui, d = S.d, temInv = d.investimentos.length > 0 || bensOn();
   const olho = `<button class="icbtn" data-a="olho" aria-label="${S.oculto ? 'Mostrar' : 'Esconder'} valores">${ic(S.oculto ? 'eyeOff' : 'eye')}</button>`;
   let html = cabecalho(MAIS_TELAS.graficos, olho, false, 'lateral');
-  if (!temCaixa() && !d.investimentos.length) return html + '<div class="vazio">Os gráficos aparecem com o primeiro lançamento no Caixa ou o primeiro investimento.</div>';
+  if (!temCaixa() && !d.investimentos.length) return html + `<div class="vazio">Os gráficos aparecem com o primeiro lançamento no Caixa ou o primeiro investimento.<div class="btns"><button class="btn nova" data-a="novo" ${attrsAdicionar()}>${ic('plus')}Adicionar</button></div></div>`;
   const serie = serieFluxo();
   CACHE.fluxo = serie;
   const [perNome, chipsPer] = periodosFluxo(true);
@@ -7638,7 +7641,7 @@ const temBusca = k => !!dobraTxt(BUSCA[k]);
 // 1.119.0 (o PADROES.md, «Toda busca igual»; o dono: "o padrão pode ser sempre procurar, não precisa ser procurar XXXXX"):
 // dentro, só «Procurar»; o ph é o nome para o leitor de tela («Procurar na memória»)
 const campoBusca = (k, ph, lado = '') => {
-  const campo = `<div class="busca busca-rapida">${ic('search', 'ic-s')}<input type="search" data-ui="busca-${k}" data-busca="${k}" value="${esc(BUSCA[k] || '')}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="${esc(ph)}">
+  const campo = `<div class="busca busca-rapida">${ic('search', 'ic-s')}<input type="search" data-ui="busca-${k}" data-busca="${k}" value="${esc(BUSCA[k] || '')}" placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="${esc(ph)}"><kbd aria-hidden="true">/</kbd>
     <button class="icbtn mini" data-a="busca-x" data-v="${k}" aria-label="Limpar a busca"${BUSCA[k] ? '' : ' hidden'}>${ic('x', 'ic-s')}</button></div>`;
   return `${lado ? `<div class="busca-linha">${campo}${lado}</div>` : campo}
   <div class="vazio busca-nada" data-busca-nada="${k}" hidden>${nadaAchado(`data-a="busca-x" data-v="${k}"`)}</div>`;
@@ -11697,7 +11700,9 @@ document.addEventListener('keydown', ev => {
   else if (ev.key === 'Escape' && SAIR) sairDaPergunta();
   else if (ev.key === 'Escape' && FOLHA) { if (!guardaFolha()) fecharFolha(false, true); }
   if (ev.key === '/' && !FOLHA && !ev.ctrlKey && !ev.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) {
-    const q = $('#q'); if (q) { ev.preventDefault(); q.focus(); } else if (S.d && S.d.investimentos.length) { ev.preventDefault(); irBuscar(); }
+    // 1.195.0 (a tecla / nos 8 apps): o Procurar da tela em que a pessoa está; sem ele, o dos investimentos
+    const q = [...document.querySelectorAll('#app input[type="search"]')].find(i => i.offsetParent);
+    if (q) { ev.preventDefault(); q.focus(); } else if (S.d && S.d.investimentos.length) { ev.preventDefault(); irBuscar(); }
   }
   if (ev.key === 'Escape' && document.activeElement?.id === 'q' && S.ui.busca) { S.ui.busca = ''; render(); }
   if (ev.key === 'Escape' && document.activeElement?.id === 'cx-q' && S.ui.cxBusca) { S.ui.cxBusca = ''; render(); }

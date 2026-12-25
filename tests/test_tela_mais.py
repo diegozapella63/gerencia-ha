@@ -141,9 +141,11 @@ class TestBoasVindasEExemplo(TelaMais):
     def test_sem_dados_mostra_boas_vindas_com_os_caminhos_para_comecar(self):
         self.abrir(base())
         self.assertIn("Vamos começar", self.tela())
-        botoes = [t.strip() for t in self.textos(".comeco .btns button")]
+        botoes = [t.strip() for t in self.textos(".comeco button")]
         self.assertEqual(botoes, ["Cadastrar salário e gastos fixos", "Cadastrar investimento", "Ler fatura ou print com IA", "Importar backup", "Ver com dados de exemplo"])
         self.assertEqual(self.conta(".placar-cols"), 0, "sem números ainda")
+        # 1.195.0 (o começo igual nos 8 apps): num cartão, com uma frase, e ele não dobra
+        self.assertEqual([self.conta(".card.comeco .maislead, .card.comeco p"), self.conta(".card.comeco.dobra")], [1, 0])
 
     def test_boas_vindas_sem_o_botao_de_ia_com_a_ia_desligada(self):
         self.abrir(base(ajustes={"ia": False}))
@@ -2809,9 +2811,21 @@ class TestComputador(TelaMais):
 
     def test_tecla_barra_abre_a_busca(self):
         self.abrir(base(bancos=BANCOS, investimentos=INVS))
+        # 1.195.0 (a tecla / nos 8 apps): com um Procurar na tela, o cursor vai para ele; a dica «/» some com o cursor nele
         self.pg.keyboard.press("/")
         self.esperar()
-        self.assertEqual(self.js("[T.S.ui.tab, document.activeElement.id]"), ["investimentos", "q"])
+        self.assertEqual(self.js("[T.S.ui.tab, document.activeElement.id]"), ["inicio", "ini-q"])
+        self.js("(document.activeElement.blur(), Object.assign(T.S.ui, { tab: 'mais', maisTela: 'sobre' }), T.render(), true)")
+        self.pg.keyboard.press("/")
+        self.esperar()
+        self.assertEqual(self.js("[T.S.ui.tab, document.activeElement.id]"), ["investimentos", "q"], "sem um Procurar na tela, os Investimentos")
+        dica = "getComputedStyle(document.querySelector('#app .busca kbd')).display !== 'none'"
+        self.pg.set_viewport_size({"width": 1280, "height": 900})
+        self.js("(Object.assign(T.S.ui, { tab: 'investimentos' }), T.render(), document.activeElement.blur(), true)")
+        self.esperar()
+        antes = self.js(dica)
+        self.pg.keyboard.press("/")
+        self.assertEqual([antes, self.js("document.activeElement.id"), self.js("document.activeElement.value"), self.js(dica)], [True, "q", "", False])
 
     def test_janelas_abrem_no_meio_da_tela(self):
         self.abrir(base(bancos=BANCOS, investimentos=INVS))

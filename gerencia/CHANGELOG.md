@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.195.0
+
+- **Vamos começar**: o cartão da casa nova, no Agora, ficou igual nos 8 apps, com os botões na largura toda.
+- **Gráficos** sem nada lançado agora têm o **Adicionar**.
+- **Tecla /**: no computador, leva o cursor ao **Procurar** da tela; numa tela sem ele, abre os **Investimentos**. A dica aparece no campo.
+
 ## 1.194.0
 
 - **Menu do lado**: no computador, o botão ao lado do nome do app recolhe o menu, e a tela ganha a largura. Ficam os ícones, com o número vermelho no canto; passe o mouse para ver o nome da tela. O mesmo botão abre de novo, e o aparelho lembra.
