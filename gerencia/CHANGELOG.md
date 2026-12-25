@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.200.0
+
+- **Trazer o extrato**: em **Adicionar**, escolha o arquivo OFX ou CSV que o banco deixa baixar. Funciona com a IA desligada. O
+  que já está aqui vem desmarcado, e a conta que estava a pagar fica paga, no dia e no valor do banco.
+- **Pagar fatura**: coloque o total que está no banco. Se for diferente, a janela diz quanto falta ou sobra, mostra as compras
+  que podem ser a causa e põe a diferença na fatura.
+
 ## 1.199.0
 
 - **Caixa**: no mês de hoje, uma linha compara os gastos com os do mês passado até o mesmo dia. Por exemplo: **Até o dia 23:

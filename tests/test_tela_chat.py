@@ -552,6 +552,28 @@ class TestAcoes(TelaChat):
         self.assertTrue(next(x for x in self.dados()["lancamentos"] if x["id"] == "k1")["pago"])
         self.assertEqual(self.aviso(), "Fatura paga")
 
+    def test_pagar_fatura_com_outro_valor(self):
+        """1.200.0 (GE-R42): a pessoa disse o total do banco, e ele não é o do app: a janela mostra a diferença antes. O Editar abre a mesma."""
+        d = dados()
+        d["lancamentos"].append({"id": "k1", "tipo": "despesa", "descricao": "Farmácia", "valor": 60, "data": "2026-10-28", "conta": "k-ana", "cartao": True})
+        self.abrir(d)
+        self.js("""(T.CHAT_DEMO.push({ id: 'a1', papel: 'ia', texto: 'Marco a fatura.', acoes: { pagar: [{ id: 'f:k-ana|2026-11-12',
+            descricao: 'Fatura Banco Azul · Ana', vencimento: '2026-11-12', valor_conta: 60, valor: 75.5, tipo: 'fatura' }] } }), true)""")
+        self.abrir_chat()
+        self.assertIn("conta de R$ 60,00", self.texto(".ch-acao"))
+        self.confirmar()
+        self.assertEqual((self.folha(), self.pg.input_value("#pf-v")), ("Pagar fatura", "75,50"))
+        self.assertIn("Faltam R$ 15,50 aqui.", self.folha_texto())
+        self.clicar('.folha-cab [data-a="fechar"]')
+        self.assertEqual(self.folha(), "Conversa", "volta para a conversa, nada pago")
+        self.clicar('[data-a="ch-editar"]')
+        self.assertEqual(self.folha(), "Pagar fatura")
+        self.clicar('.folha-pe [data-a="pf-ok"]')
+        self.assertEqual((self.folha(), self.aviso()), ("Conversa", "Fatura paga"))
+        self.assertEqual(sorted((l["descricao"], l["valor"]) for l in self.dados()["lancamentos"] if l.get("fatura") == "2026-11-12"),
+                         [("Diferença da fatura", 15.5), ("Farmácia", 60)])
+        self.assertEqual(self.js("T.CHAT_DEMO[0].estado"), {"pagar.0": "feito"})
+
     def test_um_cartao_por_conta(self):
         self.abrir()
         self.js("""(T.CHAT_DEMO.push({ id: 'a1', papel: 'ia', texto: 'Marco as duas.', acoes: { pagar: [

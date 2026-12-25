@@ -1298,14 +1298,15 @@ class TestFaturas(Caixa):
         self.caixa(lancamentos=[FARM, POSTO])
         self.clicar('button.visto[data-a="fatura-pagar"]')
         self.assertEqual(self.folha(), "Pagar fatura")
-        self.assertIn("Fatura Banco Azul · Ana que vence em 12/11/2026: R$ 300,00 em 2 compras. Todas ficam pagas.", self.folha_texto())
-        self.assertEqual(self.textos('.folha-pe .btn'), ["Cancelar", "Paguei a fatura"])
+        self.assertIn("Banco Azul · Ana · vence em 12/11/2026\nR$ 300,00 em 2 compras", self.folha_texto())
+        self.assertEqual((self.pg.input_value("#pf-v"), self.texto("#pf-dif")), ("300,00", ""), "o Total no banco já vem com o do app")
+        self.assertEqual(self.textos('.folha-pe .btn'), ["Paguei a fatura"])
         self.assertFalse(any(l["pago"] for l in self.dados()["lancamentos"]), "nada pago antes de confirmar")
 
     def test_pagar_fatura_marca_todas_as_compras(self):
         self.caixa(lancamentos=[FARM, POSTO, LIVRO])
         self.clicar('button.visto[data-a="fatura-pagar"][data-v="k-ana|2026-11-12"]')
-        self.clicar('.folha-pe [data-a="confirmar"]')
+        self.clicar('.folha-pe [data-a="pf-ok"]')
         pagos = {l["id"]: l["pago"] for l in self.dados()["lancamentos"]}
         self.assertEqual(pagos, {"l-farm": True, "l-posto": True, "l-livro": False}, "só as compras daquela fatura")
         self.assertEqual(self.aviso(), "Fatura paga")
@@ -1317,12 +1318,102 @@ class TestFaturas(Caixa):
         self.assertIn("vence 12/11 · 2 compras", self.faturas()[0], "a assinatura de outubro entra na fatura de novembro")
         self.assertIn("− R$ 145,90", self.faturas()[0])
         self.clicar('button.visto[data-a="fatura-pagar"]')
-        self.clicar('.folha-pe [data-a="confirmar"]')
+        self.clicar('.folha-pe [data-a="pf-ok"]')
         d = self.dados()
         st = [l for l in d["lancamentos"] if l.get("recorrencia") == "r-stream"]
         self.assertEqual([(l["competencia"], l["data"], l["pago"], l["cartao"], l["valor"]) for l in st], [("2026-10", "2026-10-15", True, True, 55.9)])
         self.assertTrue(self.lanc("l-farm")["pago"])
         self.assertEqual(d["recorrencias"][0]["valor"], 55.9, "o fixo continua igual")
+
+    # ---- 1.200.0 (GE-R42): a fatura conferida com o total do banco
+    def total_do_banco(self, v):
+        self.pg.fill("#pf-v", v)
+        self.pg.dispatch_event("#pf-v", "input")
+        self.esperar()
+
+    def test_faltam_na_fatura(self):
+        self.caixa(lancamentos=[FARM, POSTO])
+        self.clicar('button.visto[data-a="fatura-pagar"]')
+        self.total_do_banco("33490")
+        self.assertEqual(self.pg.input_value("#pf-v"), "334,90")
+        self.assertEqual(self.texto("#pf-dif .ajuda"), "Faltam R$ 34,90 aqui. Ao pagar, essa diferença entra na fatura.")
+        self.assertEqual(self.conta(".pf-compras"), 0)
+        self.clicar('[data-a="pf-compras"]')
+        self.assertEqual(self.pg.input_value("#pf-v"), "334,90", "o que foi digitado continua")
+        self.assertEqual(self.textos(".pf-compras .lanc-t b"), ["Farmácia", "Posto"], "pela data da compra")
+        self.assertEqual(self.conta(".pf-compras .tag"), 0, "faltando, nenhuma é suspeita")
+        self.assertEqual(self.texto('[data-a="pf-compras"]'), "Esconder as compras")
+        self.clicar('.folha-pe [data-a="pf-ok"]')
+        d = self.dados()
+        dif = next(l for l in d["lancamentos"] if l.get("dif_fatura"))
+        self.assertEqual({k: dif[k] for k in ("tipo", "descricao", "valor", "categoria", "conta", "cartao", "data", "pago", "fatura")},
+                         {"tipo": "despesa", "descricao": "Diferença da fatura", "valor": 34.9, "categoria": "c-outros-gastos", "conta": "k-ana",
+                          "cartao": True, "data": "2026-11-02", "pago": True, "fatura": "2026-11-12"})
+        self.assertTrue(all(l["pago"] for l in d["lancamentos"]))
+        self.assertIn("− R$ 334,90", self.faturas()[0], "a fatura fica com o total do banco")
+        # o Desfazer do aviso leva os dois
+        self.clicar("#toast button")
+        d = self.dados()
+        self.assertEqual({l["id"]: l["pago"] for l in d["lancamentos"]}, {"l-farm": False, "l-posto": False})
+
+    def test_sobram_na_fatura_e_mostra_a_que_pode_ser(self):
+        dobro = desp("l-dobro", "Farmacia Sol", 90, "2026-10-21", False, conta="k-ana", cartao=True, categoria="c-saude")
+        pao = desp("l-pao", "Padaria", 12, "2026-10-19", False, conta="k-ana", cartao=True, categoria="c-mercado")
+        self.caixa(lancamentos=[pao, FARM, dobro, POSTO])
+        self.clicar('button.visto[data-a="fatura-pagar"]')
+        self.total_do_banco("31200")
+        self.assertEqual(self.texto("#pf-dif .ajuda"), "Sobram R$ 90,00 aqui. Ao pagar, essa diferença entra na fatura.")
+        self.clicar('[data-a="pf-compras"]')
+        self.assertEqual(self.textos(".pf-compras .lanc-t b"), ["Farmácia", "Farmacia Sol", "Padaria", "Posto"], "na frente, as que valem o que sobra")
+        self.assertEqual(self.textos(".pf-compras .tag"), ["Pode ser esta", "Pode ser esta"])
+        self.total_do_banco("40000")
+        self.assertEqual(self.texto("#pf-dif .ajuda"), "Sobram R$ 2,00 aqui. Ao pagar, essa diferença entra na fatura.")
+        self.assertEqual(self.textos(".pf-compras .lanc-t b")[0], "Farmacia Sol", "a repetida, mesmo com outro valor sobrando")
+        self.total_do_banco("40100")
+        self.assertIn("Sobra R$ 1,00 aqui.", self.texto("#pf-dif .ajuda"))
+        self.clicar('.folha-pe [data-a="pf-ok"]')
+        dif = next(l for l in self.dados()["lancamentos"] if l.get("dif_fatura"))
+        self.assertEqual((dif["tipo"], dif["valor"], dif["categoria"], dif["cartao"]), ("receita", 1, "c-outros-receb", True), "um estorno: desconta da fatura")
+        self.assertIn("− R$ 401,00", self.faturas()[0])
+
+    def test_a_compra_abre_por_cima_e_volta_para_a_fatura(self):
+        self.caixa(lancamentos=[FARM, POSTO])
+        self.clicar('button.visto[data-a="fatura-pagar"]')
+        self.total_do_banco("21000")
+        self.clicar('[data-a="pf-compras"]')
+        self.clicar('.pf-compras .lanc[data-id="l-farm"]')
+        self.assertEqual(self.folha(), "Despesa")
+        self.clicar('.folha-cab [data-a="fechar"]')
+        self.assertEqual((self.folha(), self.pg.input_value("#pf-v")), ("Pagar fatura", "210,00"), "o total digitado continua")
+        self.assertEqual(self.conta(".pf-compras .lanc"), 2, "e a lista aberta")
+
+    def test_total_vazio_e_a_paga_em_outro_aparelho(self):
+        self.caixa(lancamentos=[FARM])
+        self.clicar('button.visto[data-a="fatura-pagar"]')
+        self.total_do_banco("")
+        self.assertEqual(self.texto("#pf-dif"), "", "sem número, nada a dizer")
+        self.clicar('.folha-pe [data-a="pf-ok"]')
+        self.assertEqual(self.aviso(), "Coloque o total que está no banco.")
+        self.assertFalse(self.lanc("l-farm")["pago"])
+        self.assertEqual(self.js("(() => { try { T.mutPagarFatura(T.S.d, 'k-ana|2027-05-12', 10); return ''; } catch (e) { return e.message; } })()"),
+                         "Essa fatura não está mais em aberto.")
+
+    def test_a_diferenca_sem_as_categorias_e_o_dia_dela(self):
+        """Sem a Outros (apagada), a diferença fica sem categoria. O dia é o último, até hoje, que cai na fatura."""
+        self.caixa(lancamentos=[FARM])
+        r = self.js("""(() => { const d = JSON.parse(JSON.stringify(T.S.d)); d.categorias = [];
+            T.mutPagarFatura(d, 'k-ana|2026-11-12', 100); return d.lancamentos.find(l => l.dif_fatura); })()""")
+        self.assertEqual((r["categoria"], r["valor"], r["data"]), ("", 10, "2026-11-02"))
+        self.assertEqual(self.js("T.diaNaFatura(T.contaDe('k-ana'), '2026-10-12')"), "2026-10-04", "a de antes: o dia antes de fechar")
+        self.assertEqual(self.js("T.diaNaFatura(T.contaDe('k-ana'), '2027-01-12')"), "2027-01-04", "a que nem abriu")
+        self.assertEqual(self.js("T.diaNaFatura(T.contaDe('k-ana'), '2026-10-30')"), "2026-10-30", "um vencimento que o cartão não tem")
+
+    def test_so_estorno_paga_sem_conferir(self):
+        self.caixa(lancamentos=[rec("e1", "Estorno", 50, "2026-10-20", False, conta="k-ana", cartao=True)])
+        self.clicar('button.visto[data-a="fatura-pagar"]')
+        self.assertEqual((self.folha(), self.conta("#pf-v")), ("Pagar fatura", 0))
+        self.clicar('.folha-pe [data-a="confirmar"]')
+        self.assertTrue(self.lanc("e1")["pago"])
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1743,7 +1834,7 @@ class TestContas1192(Caixa):
         self.assertEqual(self.js("(r => [r.aEntrar, r.aSair])(T.resumoMes('2026-11'))"), [0, 300])
         # pagar a fatura: sai o que sobrou dela
         self.clicar('button.visto[data-a="fatura-pagar"]')
-        self.assertIn("R$ 300,00 em 1 compra e 1 estorno. Todas ficam pagas.", self.folha_texto())
+        self.assertIn("R$ 300,00 em 1 compra e 1 estorno", self.folha_texto())
 
     def test_o_estorno_maior_que_as_compras(self):
         self.caixa(lancamentos=[desp("c1", "Tênis", 100, "2026-11-03", conta="k-ana", cartao=True), rec("e1", "Estorno", 250, "2026-11-04", conta="k-ana", cartao=True)])
@@ -1774,7 +1865,7 @@ class TestContas1192(Caixa):
         self.assertEqual((self.saldo(), self.lanc("bol")["pago_em"]), (2100, "2026-11-02"))
         self.mes(1)
         self.clicar('button.visto[data-a="fatura-pagar"]')
-        self.clicar('.folha-pe [data-a="confirmar"]')
+        self.clicar('.folha-pe [data-a="pf-ok"]')
         c1 = self.lanc("c1")
         self.assertEqual((self.saldo(), c1["pago_em"], c1["fatura"]), (1600, "2026-11-02", "2026-12-12"))
         self.assertEqual(self.js("[T.saldoCaixa('2026-11-20'), T.saldoCaixa('2026-12-12'), T.saldoCaixa('2027-01-31')]"), [1600, 1600, 1600], "não sai de novo no vencimento")

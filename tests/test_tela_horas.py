@@ -308,7 +308,7 @@ class TestOMesFecha(Tela):
         self.esperar()
         self.assertEqual(self.folha(), "Pagar fatura")
         self.assertIn("R$ 200,00 em 2 compras", self.folha_texto())
-        self.clicar('.folha-pe [data-a="confirmar"]')
+        self.clicar('.folha-pe [data-a="pf-ok"]')
         self.assertEqual({l["id"]: l["pago"] for l in self.dados()["lancamentos"]}, {"l-1": True, "l-2": True, "l-3": False})
         self.js("(T.api.chatAcao = async () => ({}), true)")
         self.js("(T.pagarDoChat({lista: [{id: 'f:k-beto|2027-01-05', valor: 0}], m: {id: 'm1'}, chave: 'pagar'}), true)")

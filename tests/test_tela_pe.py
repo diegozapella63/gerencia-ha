@@ -68,6 +68,7 @@ JANELAS = [
     ("Despesa fixa do mês", "T.abrirLancamento('v:r-net:2026-11')"),
     ("Confirmar pagamento", "T.abrirPagar('l-1')"),
     ("Confirmar aporte", "T.abrirPagar('l-ap')"),
+    ("Pagar fatura", "T.pagarFatura('k-ana|2026-12-12')"),
     ("Ajustar saldo", "T.abrirAjuste()"),
     ("Nova categoria", "T.abrirCategoria('', 'despesa')"),
     ("Editar categoria", "T.abrirCategoria('c-mercado')"),
@@ -75,6 +76,8 @@ JANELAS = [
     ("Ler com IA", "T.abrirIA('caixa')"),
     ("Escolher fotos ou PDF", "(T.abrirIA('caixa'), T.IAS.so = 'arquivo', T.pintarFolha())"),
     ("Colar mensagem", "T.abrirIA('caixa', 'texto')"),
+    ("Trazer o extrato", "T.abrirExtrato()"),
+    ("Conferir o extrato", f"(T.abrirExtrato(), Object.assign(T.IAS, {{ etapa: 'revisao', conta: 'k-verde', itens: [{{ ...{_LIDO}, cartao: false, noCartao: false }}] }}), T.pintarFolha())"),
     ("Atualizar investimentos", "T.abrirIA('invest', '', { saldos: true })"),
     ("Conferir o que a IA leu", f"(T.abrirIA('caixa'), Object.assign(T.IAS, {{ etapa: 'revisao', conta: 'k-ana', cartao: true, itens: [{_LIDO}, {{ ...{_LIDO}, descricao: 'Farmácia Lua' }}], invs: [{_INV}] }}), T.pintarFolha())"),
     ("Revisar investimento novo", f"(T.abrirIA('invest'), Object.assign(T.IAS, {{ etapa: 'revisao', invs: [{_INV}] }}), T.revisarItemInvest(0))"),
@@ -100,7 +103,7 @@ JANELAS = [
     ("Bens da casa", "T.abrirFolha(T.montarBens)"),
 ]
 # as que não têm botões embaixo (uma lista para tocar) e as que abrem uma das de cima
-SEM_PE = {"abrirMesCat", "abrirEscolhaBen", "abrirEscolhaNovo", "abrirMenuEmail", "abrirFixoIA", "abrirBackups", "abrirVersoes", "verFoto"}
+SEM_PE = {"abrirMesCat", "abrirEscolhaBen", "abrirEscolhaNovo", "abrirMenuEmail", "abrirFixoIA", "abrirEstava", "abrirBackups", "abrirVersoes", "verFoto"}
 OUTRAS = {"editarAcaoChat", "confirmarAcaoChat", "abrirChat"}  # a Conversa tem o campo dela embaixo (test_a_conversa_como_era)
 FOLHA = "#folhas > .folha"
 

@@ -53,6 +53,8 @@ gerencia/app/central_ia.py    1.169.0: o Claude e o Gemini do CorrerIA nas caixa
                               Python (`tools/iguais.py`)
 gerencia/app/pdfsenha.py      abre PDF com senha (RC4 e AES de 128 e 256 bits, só biblioteca padrão) para a leitura por IA; as
                               senhas ficam em /data/senhas_pdf.json (fora das exportações e dos backups da pasta share)
+gerencia/app/extrato.py       1.200.0: o extrato do banco (OFX e CSV), sem IA: o `ler` e o `para_conferir`, que devolve as linhas da conferência
+                              do Ler com IA com o `id_banco` a mais; a rota POST /api/extrato
 gerencia/app/emails.py        faturas por e-mail: escuta o evento imap_content do Home Assistant (WebSocket aberto, reconecta
                               sozinho), acha o PDF anexado e decide se é fatura; o resto (imap.fetch_part, senhas, IA) no server.py
 gerencia/app/pdf.py           PDF feito à mão (Helvetica, A4 em pé ou deitada, fotos JPG) para o Baixar PDF dos relatórios;

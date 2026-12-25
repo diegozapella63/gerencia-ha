@@ -878,9 +878,12 @@ class TestChatComPouco(Casos):
         self.assertEqual(self.confirmar("pagar.1"), "Recebimento confirmado")
         self.assertEqual(self.confirmar("pagar.2"), "Essa conta não está mais em aberto.")
         self.assertEqual(self.confirmar("pagar.3"), "Essa fatura não está mais em aberto.")
+        # 1.200.0 (GE-R42): o Editar da fatura abre o Pagar fatura, com o total do banco para conferir; o Confirmar paga direto
         self.js("T.editarAcaoChat('m1', 'pagar.4')")
         self.esperar()
-        self.assertEqual(self.aviso(), "Fatura paga")
+        self.assertEqual(self.js("document.querySelector('.folha-titulo, .folha h2').textContent.trim()"), "Pagar fatura")
+        self.js("T.fecharFolha(true)")
+        self.assertEqual(self.confirmar("pagar.4"), "Fatura paga")
         self.assertTrue(next(l for l in self.dados()["lancamentos"] if l["id"] == "l-loja")["pago"])
         self.js("T.editarAcaoChat('nada', 'pagar')")
 

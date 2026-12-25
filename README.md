@@ -47,6 +47,7 @@ O Home Assistant baixa o app já montado. As atualizações aparecem sozinhas, c
 - **Evolução projetada** de 1 a 50 anos, com desconto de IR e valor em dinheiro de hoje. O aporte por mês vem das contas a pagar do tipo **Aporte**, o compromisso de aplicar todo mês.
 - **Bens da casa**: com o [InventarIA](https://github.com/diegozapella63/inventario-ha) e o **Somar os bens** ligado, os itens entram no patrimônio, perdendo valor por categoria. Um item vendido lá pode virar um recebimento aqui. Um carro ou um imóvel, seu ou de terceiros, entra como investimento do tipo **Bens**.
 - **Leitura por IA**: fatura em PDF, print, foto de papel (também pela câmera, no **Digitalizar com IA**) ou texto do WhatsApp viram lançamentos, e print do banco vira investimento. Você confere tudo antes de lançar. Lê a IA do Home Assistant (Claude, OpenAI, Gemini ou Ollama) ou o Claude e o Gemini pelo CorrerIA.
+- **Extrato do banco**: o arquivo OFX ou CSV que o banco deixa baixar vira lançamentos, sem IA. O que já está no app fica de fora, e a conta que estava a pagar recebe a baixa.
 - **Falar**: o microfone no alto de cada tela. Fale os gastos e recebimentos; o Home Assistant transcreve e a IA separa os lançamentos para você conferir.
 - **Conversar com a IA**: o balão ao lado do microfone. Pergunte sobre o que está na tela ou sobre o seu dinheiro, ou peça para lançar, pagar uma conta ou atualizar um saldo: a IA mostra e você confirma. A **Memória da IA** é uma só, da casa, compartilhada por todos os apps da família.
 - **Usar IA**: uma chave liga e desliga tudo o que usa IA; o **Uso da IA** mostra quantas vezes o app usou a IA, dia a dia, e, com o Claude e o Gemini pelo CorrerIA, o custo.
@@ -87,6 +88,7 @@ gerencia/app/chat.py          Conversar com a IA (o que a IA vê, as ações e a
 gerencia/app/oportunidades.py oportunidades de investimento (Tesouro Direto e as ofertas dos bancos)
 gerencia/app/beneficios.py    benefícios lidos pela IA
 gerencia/app/emails.py        faturas por e-mail (o evento imap_content do Home Assistant)
+gerencia/app/extrato.py       lê o extrato do banco (OFX e CSV), sem IA
 gerencia/app/pdfsenha.py      abre PDF com senha (só biblioteca padrão)
 gerencia/app/pdf.py           o PDF dos relatórios (patrimônio, oportunidades e benefícios)
 gerencia/app/avisos.py        avisos no celular das pessoas da casa

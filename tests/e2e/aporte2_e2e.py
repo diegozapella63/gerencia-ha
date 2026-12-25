@@ -37,7 +37,7 @@ with sync_playwright() as p:
     # 3 Adicionar › Aporte
     pg.click('#nav [data-v="inicio"]'); pg.wait_for_timeout(300)
     pg.click('#nav [data-a="novo"]'); pg.wait_for_timeout(300)
-    igual([x.split('\n')[0] for x in pg.locator('.escolhas .op').all_inner_texts()], ['Despesa', 'Recebimento', 'Aporte', 'Ler com IA', 'Investimento', 'Atualizar investimentos', 'Benefício', 'Oportunidade'], 'opções do Adicionar')
+    igual([x.split('\n')[0] for x in pg.locator('.escolhas .op').all_inner_texts()], ['Despesa', 'Recebimento', 'Aporte', 'Ler com IA', 'Trazer o extrato', 'Investimento', 'Atualizar investimentos', 'Benefício', 'Oportunidade'], 'opções do Adicionar')
     pg.click('.escolhas [data-a="aporte-novo"]'); pg.wait_for_timeout(400)
     igual((pg.inner_text('.folha-cab h2'), pg.inner_text('.tipo-seg button.on').strip(), pg.inner_text('[data-k="repete"].on').strip()), ('Novo aporte', 'Aporte', 'Todo mês'), 'Novo aporte, todo mês')
     igual((pg.locator('[data-a="lf-set"][data-k="categoria"]').count(), pg.locator('[data-a="lf-cartao"]').count()), (0, 0), 'aporte sem categoria nem cartão')

@@ -40,7 +40,7 @@ class TestHTTP(unittest.TestCase):
     # ---- a Memória da IA (1.84.0): uma lista só, da casa, na pasta share, fora do app
     def test_o_pedido_que_nao_e_um_objeto_e_recusado(self):
         """1.84.1: uma lista, um número ou null no corpo do pedido era um erro 500 em toda rota que lê o corpo."""
-        for caminho in ("/api/memoria-ia", "/api/senhas", "/api/fotos", "/api/ia/ler"):
+        for caminho in ("/api/memoria-ia", "/api/senhas", "/api/fotos", "/api/ia/ler", "/api/extrato"):
             for corpo in ([], 5, "texto", None):
                 st, _, r = self.s.pedir("POST", caminho, corpo=json.dumps(corpo).encode())
                 self.assertEqual((st, r), (400, {"erro": "O pedido precisa ser um objeto JSON."}), (caminho, corpo))
@@ -355,6 +355,30 @@ class TestHTTP(unittest.TestCase):
         self.assertEqual(self.s.post("/api/ia/ler", {"modo": "auto"})[2]["erro"], "Envie uma imagem, um PDF ou cole um texto.")
         self.assertEqual(self.s.post("/api/ia/ler", {"modo": "auto", "anexo": {"b64": "!!!"}})[2]["erro"], "Arquivo inválido.")
         self.assertEqual(self.s.post("/api/ia/ler", {"modo": "auto", "anexo": {"b64": base64.b64encode(b"GIF89a").decode()}})[2]["erro"], "Envie uma imagem (JPG, PNG ou WebP) ou um PDF.")
+
+    def test_trazer_o_extrato(self):
+        """1.200.0 (GE-R04): o arquivo do banco, sem IA e com ela desligada. O banco vem do arquivo, do código dele ou do nome do arquivo."""
+        def manda(texto, nome="extrato.csv", antes=""):
+            return self.s.post("/api/extrato", {"b64": antes + base64.b64encode(texto.encode()).decode(), "nome": nome})
+        d = self.estado()
+        self.estado(bancos=[{"id": "b1", "nome": "Banco Azul", "cor": "#1e6bb8", "contas": [{"id": "k1", "pessoa": "Ana"}]}, {"id": "b2", "nome": "Banco Lua", "cor": "#0a7f5a", "contas": []}],
+                    ajustes=dict(d["ajustes"], ia=False))
+        try:
+            csv = "Data;Descrição;Valor\n02/11/2026;PADARIA MODELO;-12,50\n03/11/2026;PIX RECEBIDO BETO;80,00\n"
+            st, _, r = manda(csv, "banco_azul_novembro.csv", "data:text/csv;base64,")
+            self.assertEqual((st, r["investimentos"]), (200, []))
+            self.assertEqual([(x["data"], x["descricao"], x["valor"], x["tipo"], x["banco"], x["cartao"]) for x in r["lancamentos"]],
+                             [("2026-11-02", "PADARIA MODELO", 12.5, "despesa", "Banco Azul", False), ("2026-11-03", "PIX RECEBIDO BETO", 80, "receita", "Banco Azul", False)])
+            self.assertEqual([x["banco"] for x in manda(csv)[2]["lancamentos"]], ["", ""], "nem o arquivo nem o nome dizem o banco")
+            ofx = "OFXHEADER:100\n\n<OFX><SIGNONMSGSRSV1><SONRS><FI><ORG>BANCO LUA</FI></SONRS></SIGNONMSGSRSV1><BANKMSGSRSV1><STMTRS><BANKTRANLIST><STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261102<TRNAMT>-9.90<FITID>A1<MEMO>CAFE</STMTTRN></BANKTRANLIST></STMTRS></BANKMSGSRSV1></OFX>"
+            self.assertEqual([(x["banco"].lower(), x["id_banco"]) for x in manda(ofx, "e.ofx")[2]["lancamentos"]], [("banco lua", "A1")])
+            self.assertEqual(manda("%PDF-1.4")[0::2], (400, {"erro": "Esse arquivo é um PDF. No site do banco, escolha OFX ou CSV."}))
+            for b64 in ("!!!", 5, ["a"]):
+                self.assertEqual(self.s.post("/api/extrato", {"b64": b64})[0::2], (400, {"erro": "Arquivo inválido."}), b64)
+            st, _, r = self.s.post("/api/extrato", {"b64": None})
+            self.assertEqual((st, list(r)), (400, ["erro"]), "sem arquivo")
+        finally:
+            self.estado(bancos=d["bancos"], ajustes=d["ajustes"])
 
     def test_digitalizar_varias_paginas(self):
         antes = self.s.get("/api/ia/uso")[2]["today"]["images"]

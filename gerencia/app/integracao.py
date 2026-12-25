@@ -465,14 +465,33 @@ def _achar(d, cid):
     return x
 
 
+def dif_da_fatura(d, f, banco, hoje=None):
+    """1.200.0 (GE-R42): o total da fatura no banco é outro: a diferença entra nela como um lançamento já pago (dif_fatura), para o app
+    e o banco baterem. Devolve quanto (positivo: faltava aqui). O mutPagarFatura do app.js."""
+    dif = round(banco - f["valor"], 2)
+    if not dif:
+        return 0.0
+    conta, dc = f["id"][2:].split("|", 1)
+    tipo, cat = ("despesa", "c-outros-gastos") if dif > 0 else ("receita", "c-outros-receb")
+    dia = calc.dia_na_fatura(calc.mapa_contas(d)[conta], date.fromisoformat(dc), hoje or date.today())
+    d["lancamentos"].append({"id": uid(), "tipo": tipo, "descricao": "Diferença da fatura", "valor": abs(dif),
+                             "categoria": cat if any(c.get("id") == cat for c in d.get("categorias", [])) else "", "conta": conta, "cartao": True,
+                             "data": dia.isoformat(), "pago": True, "fatura": dc, "dif_fatura": True, "obs": ""})
+    return dif
+
+
 def pagar(d, cid, valor=None, pago=True, dia=None, hoje=None):
-    """dia: em que dia foi paga (o dia_do_pagamento; sem ele, hoje), também de cada compra da fatura."""
+    """dia: em que dia foi paga (o dia_do_pagamento; sem ele, hoje), também de cada compra da fatura. Desfazer uma fatura tira a
+    diferença que entrou ao pagar (dif_da_fatura)."""
     cid = str(cid or "")
     if cid.startswith("f:"):
         f = _achar_fatura(d, cid)
         for l in f["_itens"]:
             if bool(l.get("pago")) != pago:
                 _marcar(d, l, pago, dia=dia, hoje=hoje)
+        if not pago:
+            fora = {l["id"] for l in f["_itens"] if l.get("dif_fatura")}
+            d["lancamentos"] = [l for l in d["lancamentos"] if l.get("id") not in fora]
         return
     l = _achar(d, cid)
     if l.get("tipo") == "receita":

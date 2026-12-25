@@ -764,6 +764,15 @@ def fatura_de(c, d, l=None, primeira=None):
     return _vencimento(c, d, _fechou(c, d))
 
 
+def dia_na_fatura(c, dc, hoje):
+    """O último dia, até hoje, que cai na fatura do cartão `c` que vence em `dc` (o diaNaFatura do app.js)."""
+    for de in (min(dc, hoje), dc):
+        for n in range(75):
+            if fatura_de(c, de - timedelta(days=n)) == dc:
+                return de - timedelta(days=n)
+    return dc
+
+
 def data_caixa(l, contas, data=None):
     """Dia em que o dinheiro sai ou entra: no cartão, o vencimento da fatura que pega a compra (na paga, o da fatura em que foi
     paga); uma despesa ligada a um recebimento fixo, o dia em que ele entra (precisa dos dados em `data`)."""

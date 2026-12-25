@@ -330,6 +330,18 @@ class TestMudar(unittest.TestCase):
             chamar("marcar_pago", {"id": "f:cc|2026-12-10", "valor": 10}, d)
         with self.assertRaisesRegex(F.ErroFerramenta, "Fatura não encontrada"):
             chamar("marcar_pago", {"id": "f:cc|2030-01-10"}, d)
+        chamar("marcar_pago", {"id": "f:cc|2026-12-10", "pago": False}, d)
+        t, _ = chamar("marcar_pago", {"id": "f:cc|2026-12-10", "total_no_banco": 1000}, d)
+        self.assertRegex(t, r"^Paga: .* · R\$ 1\.000,00 · vence 10/12.*Faltavam R\$ .* aqui: entrou na fatura como Diferença da fatura\.$")
+        with self.assertRaisesRegex(F.ErroFerramenta, "já está paga"):
+            chamar("marcar_pago", {"id": "f:cc|2026-12-10", "total_no_banco": 900}, d)
+        t, _ = chamar("marcar_pago", {"id": "f:cc|2026-12-10", "pago": False}, d)
+        self.assertNotIn("1.000,00", t, "desfeita, volta ao total das compras")
+        self.assertFalse([l for l in d["lancamentos"] if l.get("dif_fatura")])
+        t, _ = chamar("marcar_pago", {"id": "f:cc|2026-12-10", "total_no_banco": 1}, d)
+        self.assertIn("Sobravam", t)
+        with self.assertRaisesRegex(F.ErroFerramenta, "só numa fatura"):
+            chamar("marcar_pago", {"id": "v:r-net:2026-11", "total_no_banco": 10}, d)
         with self.assertRaisesRegex(F.ErroFerramenta, "não se paga"):
             chamar("marcar_pago", {"id": "l-aj"}, d)
 
@@ -1192,6 +1204,22 @@ class TestLote2(unittest.TestCase):
         F.lancar_email(d, {"id": "e1", "estado": "conferir", "de": "Banco Azul", "resultado": res}, {}, hoje=HOJE)
         self.assertEqual([(l["descricao"], l["cartao"], l["pago"]) for l in d["lancamentos"][antes:]],
                          [("Loja Azul", True, False), ("Estorno Loja Azul", True, False), ("Pix do João", False, True)])
+
+    def test_1_201_a_parcela_com_o_dia_da_compra(self):
+        """A fatura traz a parcela 3/10 com o dia da compra, dois meses antes: ela é a de agora, e a da fatura seguinte já está lançada."""
+        def fatura(parcela, *outras):
+            return {"lancamentos": [{"descricao": "Loja Azul", "valor": 100, "tipo": "despesa", "cartao": True, "banco": "Banco Azul", "data": "2026-09-08", "parcela_atual": parcela, "parcelas_total": 10}]
+                    + [{"descricao": n, "valor": v, "tipo": "despesa", "cartao": True, "banco": "Banco Azul", "data": dt} for n, v, dt in outras]}
+        d, antes = dados(), len(dados()["lancamentos"])
+        res = fatura(3, ("Padaria", 12, "2026-11-09"))
+        self.assertEqual([(i["data"], i["dup"]) for i in F.linhas_email(d, res, hoje=HOJE)], [("2026-11-08", False), ("2026-11-09", False)])
+        F.lancar_email(d, {"id": "e1", "estado": "conferir", "de": "Banco Azul", "resultado": res}, {}, hoje=HOJE)
+        self.assertEqual([(l["parcela"], l["data"]) for l in d["lancamentos"][antes:] if l["descricao"] == "Loja Azul"][:2], [("3/10", "2026-11-08"), ("4/10", "2026-12-08")])
+        its = F.linhas_email(d, fatura(4, ("Farmácia", 20, "2026-12-07")), hoje=date(2026, 12, 15))
+        self.assertEqual([(i["data"], i["dup"]) for i in its], [("2026-12-08", True), ("2026-12-07", False)])
+        # sem outra compra na fatura, não há com o que comparar; e a que já vem com o dia da vez fica como está
+        self.assertEqual([i["data"] for i in F.linhas_email(dados(), fatura(3), hoje=HOJE)], ["2026-09-08"])
+        self.assertEqual([i["data"] for i in F.linhas_email(dados(), fatura(3, ("Padaria", 12, "2026-09-20")), hoje=HOJE)], ["2026-09-08", "2026-09-20"])
 
 
 class TestBeneficios1103(unittest.TestCase):

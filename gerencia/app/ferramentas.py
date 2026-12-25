@@ -289,11 +289,13 @@ FERRAMENTAS = [
      "entrada": _obj({"id": _ID}, ["id"])},
     {"nome": "marcar_pago", "titulo": "Marcar como pago", "grava": True,
      "descricao": "Marca uma conta, um fixo ou uma fatura de cartão como paga (ou um recebimento como recebido); com pago "
-                  "false, desfaz. valor: o que foi pago, se diferente. Um aporte pago já soma no investimento, e o desfeito tira o "
+                  "false, desfaz. valor: o que foi pago, se diferente. Numa fatura, que se paga inteira, total_no_banco: se o total do "
+                  "banco não é o do app, a diferença entra na fatura. Um aporte pago já soma no investimento, e o desfeito tira o "
                   "que somou (a resposta diz em qual): não some de novo com gerencia_atualizar_investimento.",
      "entrada": _obj({"id": {"type": "string", "description": "O id de gerencia_contas_a_pagar (fatura: f:...; fixo: v:...) ou de um lançamento."},
                       "pago": {"type": "boolean", "description": "Padrão: true."},
                       "valor": {"type": "number", "exclusiveMinimum": 0},
+                      "total_no_banco": {"type": "number", "exclusiveMinimum": 0, "description": "Só numa fatura: o total dela no banco."},
                       "investimento": {"type": "string", "description": "Só num aporte: o id do investimento em que ele entrou. Sem ele, o de "
                                                                         "sempre desse fixo ou o único da pessoa."}}, ["id"])},
     {"nome": "atualizar_investimento", "titulo": "Atualizar investimento", "grava": True,
@@ -1431,15 +1433,26 @@ def _marcar_pago(d, a, hoje):
     cid = str(a.get("id") or "").strip()
     pago = a.get("pago") is not False
     valor = _valor(a["valor"]) if a.get("valor") not in (None, "", 0) else None
+    banco = _valor(a["total_no_banco"], "total_no_banco") if pago and a.get("total_no_banco") not in (None, "", 0) else None
     if cid.startswith("f:"):
         try:
             f = integracao._achar_fatura(d, cid)
         except (LookupError, ValueError):
             raise ErroFerramenta(f"Fatura não encontrada: {cid}. Veja em gerencia_contas_a_pagar.") from None
         if valor is not None:
-            raise ErroFerramenta("Uma fatura se paga inteira (sem valor). Para mudar um valor, edite a compra.")
-        integracao.pagar(d, cid, None, pago=pago)
-        return f"{'Paga' if pago else 'Voltou para a pagar'}: {f['descricao']} · {_brl(f['valor'])} · vence {_dm(f['vencimento'])} ({f['itens']} compras)."
+            raise ErroFerramenta("Uma fatura se paga inteira (sem valor). Para mudar um valor, edite a compra. Se o total do banco é outro, mande "
+                                 "total_no_banco.")
+        if banco and f["pago"]:
+            raise ErroFerramenta("Essa fatura já está paga. Para mudar o total, desfaça antes (pago false) e marque de novo.")
+        antes = len(d["lancamentos"])
+        integracao.pagar(d, cid, None, pago=pago, hoje=hoje)
+        dif = integracao.dif_da_fatura(d, f, banco, hoje) if banco else 0
+        if len(d["lancamentos"]) < antes:  # o desfeito tirou a diferença: a fatura volta ao total das compras
+            f = integracao._achar_fatura(d, cid)
+        return (f"{'Paga' if pago else 'Voltou para a pagar'}: {f['descricao']} · {_brl(f['valor'] + dif)} · vence {_dm(f['vencimento'])} ({f['itens']} compras)."
+                + (f" {'Faltavam' if dif > 0 else 'Sobravam'} {_brl(abs(dif))} aqui: entrou na fatura como Diferença da fatura." if dif else ""))
+    if banco:
+        raise ErroFerramenta("total_no_banco: só numa fatura.")
     l = _achar_lanc(d, cid)
     if l.get("pulado"):
         raise ErroFerramenta("Esse lançamento foi apagado deste mês.")
@@ -2801,6 +2814,35 @@ def _conta_do_banco(contas, b, cartao):
     return (cartao and next((k for k in cs if contas[k].get("cartao")), None)) or (cs[0] if cs else "")
 
 
+def datas_das_parcelas(its):
+    """1.200.0: na fatura, a parcela 3/10 vem com o dia da compra, dois meses antes: a data dela é a da vez. O fim é a compra mais nova
+    das outras linhas. O datasDasParcelas do app.js."""
+    fim = max((i["data"] for i in its if i["parcela_atual"] <= 1), default="")
+    if not fim:
+        return
+    fim = date.fromisoformat(fim)
+    for i in its:
+        dia = date.fromisoformat(i["data"])
+        if i["parcela_atual"] > 1 and (fim - dia).days > 31:
+            vez = calc._data_mes(dia.year, dia.month + i["parcela_atual"] - 1, dia.day)
+            if (vez - fim).days <= 31:
+                i["data"] = vez.isoformat()
+
+
+def parece_lancado(ls, it, hoje):
+    """A linha lida é igual a um destes lançamentos: o valor, o começo do nome e até 2 dias de diferença; na mesma parcela da mesma
+    compra, até 20 dias e uns centavos (a primeira vem com os que sobram). O pareceLancado do app.js."""
+    parcela = f"{it['parcela_atual']}/{it['parcelas_total']}" if it.get("parcelas_total") else ""
+    di = date.fromisoformat(it["data"])
+    for l in ls:
+        vez = bool(parcela) and l.get("parcela") == parcela
+        if (l.get("tipo") == it["tipo"] and abs(calc.num(l.get("valor")) - it["valor"]) < (0.105 if vez else 0.01)
+                and abs(((calc.parse_data(l.get("data")) or hoje) - di).days) <= (20 if vez else 2)
+                and _norm(l.get("descricao"))[:4] == _norm(it["descricao"])[:4]):
+            return True
+    return False
+
+
 def linhas_email(d, resultado, fixo="", hoje=None):
     """As linhas lidas de uma fatura, prontas para lançar como na tela (cada uma com o número na leitura, _k)."""
     hoje = hoje or date.today()
@@ -2814,6 +2856,7 @@ def linhas_email(d, resultado, fixo="", hoje=None):
                     "categoria": str(x.get("categoria") or ""), "cartao": x.get("cartao"), "banco": str(x.get("banco") or ""),
                     "situacao": x.get("situacao") or "", "parcela_atual": int(calc.num(x.get("parcela_atual"), 0) or 0),
                     "parcelas_total": int(calc.num(x.get("parcelas_total"), 0) or 0), "pagamento_fatura": x.get("pagamento_fatura") is True})
+    datas_das_parcelas(its)
     maioria = sum(1 for i in its if i["cartao"]) > len(its) / 2
     nome_banco = next((i["banco"] for i in its if i["banco"]), "")
     b, lista = _banco_por_nome(d, nome_banco), list(contas)
@@ -2840,10 +2883,7 @@ def linhas_email(d, resultado, fixo="", hoje=None):
             it["categoria"] = "c-outros-receb" if it["tipo"] == "receita" else "c-outros-gastos"
         if it["categoria"] not in cats:
             it["categoria"] = next((c.get("id") for c in d.get("categorias", []) if c.get("tipo", "despesa") == it["tipo"]), "")
-        di = date.fromisoformat(it["data"])
-        it["dup"] = any(l.get("tipo") == it["tipo"] and abs(calc.num(l.get("valor")) - it["valor"]) < 0.01
-                        and abs(((calc.parse_data(l.get("data")) or hoje) - di).days) <= 2 and _norm(l.get("descricao"))[:4] == _norm(it["descricao"])[:4]
-                        for l in d.get("lancamentos", []))
+        it["dup"] = parece_lancado(d.get("lancamentos", []), it, hoje)
         it["fixo"] = ""
     r = next((x for x in d.get("recorrencias", []) if fixo and x.get("id") == fixo), None)
     alvo = r and next((i for i in its if i["tipo"] == "despesa"), None)

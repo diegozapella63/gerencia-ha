@@ -884,6 +884,9 @@ button.visto:active { transform: scale(.92); }
 .lanc.fatura.feito { border-style: solid; }
 .lanc.fatura.aberta { border-radius: 14px 14px 0 0; margin-bottom: 0; }
 .fatura-itens { border: 1px dashed var(--line-2); border-top: 0; border-radius: 0 0 14px 14px; padding: 6px 6px 2px; margin-bottom: 6px; }
+/* 1.200.0 (GE-R42): na janela Pagar fatura, as compras embaixo do que falta ou sobra */
+.pf-ver { margin-top: 12px; }
+.pf-compras { margin-top: 8px; }
 .lanc.sub { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; margin: 0; padding: 9px 6px; }
 .lanc.sub:last-child { border-bottom: 0; }
 .lanc.sub .ini { width: 32px; height: 32px; border-radius: 10px; font-size: 15px; }
@@ -1427,6 +1430,7 @@ ul.iag-leg i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
 
 /* Adicionar: Ler com IA em quadrinhos tracejados no alto da janela (como no ResolvIA e no CronologIA) */
 .imp-campo { padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.imp-campo.sem-ia .imp-saldos { margin-top: 0; }  /* 1.200.0: com a IA desligada, só o Trazer o extrato */
 .imp-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .imp-tiles.dois { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .imp-tile {
@@ -1475,7 +1479,7 @@ ul.iag-leg i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
 .cam-pronto:disabled { background: rgba(255,255,255,.18); color: rgba(255,255,255,.6); }
 
 /* IA desligada em Mais › Configurações › Integrações: os botões de IA somem */
-[data-ia="off"] [data-a="ia"], [data-ia="off"] .imp-campo, [data-ia="off"] [data-a="lf-ler-recibo"], [data-ia="off"] [data-a="ia-saldos"] { display: none !important; }
+[data-ia="off"] [data-a="ia"], [data-ia="off"] .imp-campo:not(.sem-ia), [data-ia="off"] [data-a="lf-ler-recibo"], [data-ia="off"] [data-a="ia-saldos"] { display: none !important; }
 
 /* ---------- Falar: o microfone no alto de cada tela, à direita (como no CronologIA e no ResolvIA) */
 .cab { display: block; }

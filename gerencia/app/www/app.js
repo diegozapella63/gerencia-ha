@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.199.0';
+const VERSAO = '1.200.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -715,6 +715,7 @@ const apiServidor = {
   restaurar: nome => pedir('api/versoes/restaurar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome }) }).then(jsonOk),
   foto: jpg => pedir('api/fotos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jpg }) }).then(jsonOk),
   iaStatus: () => pedir('api/ia/status', { cache: 'no-store' }).then(jsonOk),
+  extrato: corpo => pedir('api/extrato', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk),
   iaLer: corpo => pedir('api/ia/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk).finally(() => { S.usoEm = 0; }),
   beneficiosExplicar: corpo => pedir('api/beneficios/explicar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk).finally(() => { S.usoEm = 0; }),
   beneficiosLer: corpo => pedir('api/beneficios/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(jsonOk).finally(() => { S.usoEm = 0; }),
@@ -977,6 +978,13 @@ function apiDemo() {
       return [b(0), b(7), b(14)];
     },
     async restaurarBackup() { throw new Error('Na prévia não dá para restaurar backups.'); },
+    async extrato() {
+      await espera(400);
+      const dia = n => { const x = new Date(hoje()); x.setDate(x.getDate() - n); return iso(x); };
+      const l = (tipo, descricao, valor, n, id_banco) => ({ tipo, descricao, valor, data: dia(n), categoria: '', parcela_atual: 0, parcelas_total: 0, cartao: false, banco: '', situacao: 'feito', confianca: 'alta', id_banco });
+      return { lancamentos: [l('receita', 'Pix recebido Beto', 300, 9, 'e1'), l('despesa', 'Mercado Bom Preço', 187.4, 6, 'e2'), l('despesa', 'Farmácia Central', 42.9, 4, 'e3'),
+        l('despesa', 'Conta de água', 88.15, 2, 'e4')], investimentos: [] };
+    },
     async iaLer(c) {
       await espera(1600);
       if (c.modo === 'holerite') return { holerite: { data: '', creditos: [{ descricao: 'Produção', valor: 4200 }, { descricao: 'Ajuda de custo', valor: 7600 }, { descricao: 'Transporte', valor: 1250 }],
@@ -3181,7 +3189,7 @@ function linhaLanc(l, dentroFatura, op = {}) {
   const extras = [l.parcela ? 'parcela\u00a0' + l.parcela : '', l.recorrencia ? 'fixo' : '', dentroFatura === true ? fDataC(pData(l.data)) : '',
     l.desconto ? 'descontado de ' + (l.paiDesc || 'recebimento') : '', l.vinculo && !ehRec(l) ? 'baixa com ' + nomeVinculo(l) : ''].filter(Boolean);
   const apo = ehAporte(l);
-  const estado = l.pago || dentroFatura || l.desconto || l.vinculo ? '' : `<span class="tag ${atras ? 'alerta' : 'pend'}">${atras ? (rec || apo ? 'Atrasado' : 'Atrasada') : (ehEstorno(l) ? 'A descontar' : rec ? 'A receber' : apo ? 'A aplicar' : 'A pagar')}</span>`;
+  const estado = op.tag ? `<span class="tag alerta">${op.tag}</span>` : l.pago || dentroFatura || l.desconto || l.vinculo ? '' : `<span class="tag ${atras ? 'alerta' : 'pend'}">${atras ? (rec || apo ? 'Atrasado' : 'Atrasada') : (ehEstorno(l) ? 'A descontar' : rec ? 'A receber' : apo ? 'A aplicar' : 'A pagar')}</span>`;
   // como no CronologIA: o que já foi pago fica verde, com o visto; o que falta tem o círculo do lado para dar baixa
   const baixa = !dentroFatura && !l.desconto && !l.vinculo && !l.ajuste;
   const verbo = rec ? 'Recebi' : apo ? 'Apliquei' : 'Paguei', feito = rec ? 'Recebido' : apo ? 'Aplicado' : 'Pago';
@@ -4236,6 +4244,7 @@ function abrirEscolhaNovo() {
       ${estadoHoras().pronto ? `<button class="op" data-a="horas-nova"><span class="op-ic ok">${ic('clock')}</span><span class="op-t"><b>Horas trabalhadas</b><span>As horas de um dia, para o salário por hora</span></span>${ic('chev', 'chev')}</button>` : ''}
       <button class="op" data-a="aporte-novo"><span class="op-ic apo">${ic('wallet')}</span><span class="op-t"><b>Aporte</b><span>Compromisso de aplicar nos seus investimentos</span></span>${ic('chev', 'chev')}</button>
       <button class="op" data-a="ia" data-v="caixa"><span class="op-ic">${ic('ia')}</span><span class="op-t"><b>Ler com IA</b><span>Fatura em PDF, print, foto de papel ou texto do WhatsApp</span></span>${ic('chev', 'chev')}</button>
+      <button class="op" data-a="extrato"><span class="op-ic neutro">${ic('sheet')}</span><span class="op-t"><b>Trazer o extrato</b><span>O arquivo OFX ou CSV que o banco deixa baixar</span></span>${ic('chev', 'chev')}</button>
       <button class="op" data-a="novo-inv"><span class="op-ic neutro">${ic('wallet')}</span><span class="op-t"><b>Investimento</b><span>CDB, Tesouro, poupança, ações</span></span>${ic('chev', 'chev')}</button>
       ${S.d.investimentos.length ? `<button class="op" data-a="ia-saldos" data-v=""><span class="op-ic">${ic('ia')}</span><span class="op-t"><b>Atualizar investimentos</b><span>Lista com o valor de agora de cada investimento; a IA calcula os aportes</span></span>${ic('chev', 'chev')}</button>` : ''}
       <button class="op" data-a="ben-novo"><span class="op-ic ok">${ic('gift')}</span><span class="op-t"><b>Benefício</b><span>Crédito, vantagem, seguro ou milhas de um plano, conta ou cartão</span></span>${ic('chev', 'chev')}</button>
@@ -4590,7 +4599,7 @@ function abrirLancamento(id, preset) {
       obs: '', obsAberta: false, repete: 'nao', vezes: 10, cada: '3', cadaUn: 'meses', erros: {}, catsNovas: [],
       partes: [], descontos: [], descAberto: false, recibo: null, lendoRecibo: false, vinculo: '', ligadosNovos: [], pagoOrig: false, investimento: '', fds: '' }, ultimaConta(tipo), preset || {});
   }
-  abrirFolha(montarFormLanc);
+  abrirFolha(montarFormLanc, null, !!PF);  // a compra vista ao pagar a fatura: por cima, e o Voltar volta para ela
 }
 
 /* 1.199.0 (o aporte pago no CronologIA soma no investimento): a conta do aporte é uma só, aqui e no integracao.py (o aplicado e o
@@ -4632,12 +4641,14 @@ function campoInvestimentoAporte(o, chave = 'lf-inv') {
 // e na Nova oportunidade (metas), sempre no mesmo lugar; a leitura dos benefícios (abrirLerBeneficios) abre por cima da janela
 const MODOS_BEN = ['ben', 'milhas', 'metas'];
 function tilesIA(modo) {
-  if (!iaOn()) return '';
+  // 1.200.0 (GE-R04): o extrato por arquivo não usa a IA: aparece também com ela desligada
+  const ext = modo === 'caixa' ? `<button type="button" class="link imp-saldos" data-a="extrato" data-sobre="1">${ic('sheet', 'ic-s')}Trazer o extrato</button>` : '';
+  if (!iaOn()) return ext && `<div class="campo imp-campo sem-ia">${ext}</div>`;
   const ben = MODOS_BEN.includes(modo), pdf = modo === 'caixa' || ben, voz = !ben && vozPronta();
   const t = (inicio, icone, txt, nota) => `<button type="button" class="imp-tile" data-a="ia-de" data-v="${modo}" data-ini="${inicio}">${ic(icone)}<span>${txt}${nota ? `<small>${nota}</small>` : ''}</span></button>`;
   return `<div class="campo imp-campo" data-modo="${modo}"><div class="lbl">Trazer de mensagem ou imagem</div>
     <div class="imp-tiles${voz ? ' quatro' : ''}">${t('texto', 'clipboard-paste', 'Colar mensagem')}${t('arquivo', modo === 'caixa' ? 'receipt' : 'image', pdf ? 'Escolher fotos ou PDF' : 'Escolher fotos')}${t('camera', 'scan', 'Digitalizar com\u00a0IA', camOk() ? '' : 'Precisa de endereço seguro')}${voz ? t('voz', 'mic', 'Falar') : ''}</div>
-    ${modo === 'invest' && S.d.investimentos.length && !(F && F.id) ? `<button type="button" class="link imp-saldos" data-a="ia-saldos" data-sobre="1" data-v="${esc(F && F.titular === 'terceiros' ? F.terceiro || '' : '')}">${ic('ia', 'ic-s')}Atualizar vários investimentos</button>` : ''}</div>`;
+    ${modo === 'invest' && S.d.investimentos.length && !(F && F.id) ? `<button type="button" class="link imp-saldos" data-a="ia-saldos" data-sobre="1" data-v="${esc(F && F.titular === 'terceiros' ? F.terceiro || '' : '')}">${ic('ia', 'ic-s')}Atualizar vários investimentos</button>` : ''}${ext}</div>`;
 }
 
 // 1.143.1 (o dono: "se a despesa é de luz e tá configurado para sincronizar automaticamente, aqui deve bloquear o valor"):
@@ -5035,21 +5046,77 @@ function faturaPorChave(k) {
   const ym = compYm(dc.slice(0, 10));
   return faturasDe(lancamentosEntre(ym, ym)).find(x => x.k === k);
 }
-function pagarFatura(k) {
-  const [conta, dc] = k.split('|');
+/* 1.200.0 (GE-R42): a janela confere a fatura com o banco. O Total no banco já vem com o do app; com outro, ela diz quanto falta ou
+   sobra aqui e mostra as compras, e a diferença entra na fatura como um lançamento (dif_fatura; a dif_da_fatura do integracao.py) */
+let PF = null;
+// chat: a fatura que a IA propôs pagar (por cima da conversa, e volta para ela), com o valor que a pessoa disse
+function pagarFatura(k, chat, valor) {
+  const f0 = faturaPorChave(k);
+  if (!f0) return;
+  const dc = pData(k.split('|')[1]);
+  if (!(f0.total > 0)) {  // só o que o cartão devolve: nada a conferir
+    confirmar({
+      titulo: 'Pagar fatura', botao: 'Paguei a fatura',
+      texto: `Fatura <b>${esc(nomeConta(contaDe(f0.conta)))}</b> que vence em ${fData(dc)}: <b>${brl(f0.total)}</b> em ${itensFatura(f0)}. Todas ficam pagas.`,
+      acao: () => persistir(d => mutPagarFatura(d, k, null), 'Fatura paga', true),
+    });
+    return;
+  }
+  PF = { k, valor: round2(valor > 0 ? valor : f0.total), compras: false, chat: chat || null };
+  abrirFolha(() => {
+    const f = faturaPorChave(k) || f0;
+    return {
+      titulo: 'Pagar fatura',
+      corpo: `<p class="da-intro"><b style="color:var(--text)">${esc(nomeConta(contaDe(f.conta)))}</b> · vence em ${fData(dc)}<br>${brl(f.total)} em ${itensFatura(f)}</p>
+        <div class="campo"><label for="pf-v">Total no banco</label><div class="pref grande"><span>R$</span><input id="pf-v" data-pf="valor" inputmode="numeric" value="${NF2.format(PF.valor)}"></div>
+          <div id="pf-dif">${difFaturaHTML(f)}</div></div>`,
+      pe: `<button class="btn pri" data-a="pf-ok">${ic('check')}Paguei a fatura</button>`,
+    };
+  }, () => { PF = null; }, !!chat);
+}
+const difFatura = f => PF.valor > 0 ? round2(PF.valor - f.total) : 0;
+function difFaturaHTML(f) {
+  const dif = difFatura(f), v = Math.abs(dif);
+  if (!dif) return '';
+  const itens = f.itens.toSorted((x, y) => x.data < y.data ? -1 : 1), pode = dif < 0 ? sobrasFatura(itens, v) : new Set();
+  const lista = [...itens.filter(l => pode.has(l)), ...itens.filter(l => !pode.has(l))];
+  return `<div class="ajuda">${dif > 0 ? (v < 2 ? 'Falta' : 'Faltam') : (v < 2 ? 'Sobra' : 'Sobram')} <b>${brl(v)}</b> aqui. Ao pagar, essa diferença entra na fatura.</div>
+    <button type="button" class="btn larga pf-ver" data-a="pf-compras" aria-expanded="${PF.compras}">${ic('card')}${PF.compras ? 'Esconder as compras' : 'Ver as compras'}</button>
+    ${PF.compras ? `<div class="pf-compras">${lista.map(l => linhaLanc(l, true, { tag: pode.has(l) ? 'Pode ser esta' : '' })).join('')}</div>` : ''}`;
+}
+// o que pode estar sobrando na fatura: a compra repetida (a segunda) e a que tem o valor que sobra
+function sobrasFatura(itens, v) {
+  const ls = itens.filter(l => !ehRec(l));
+  return new Set(ls.filter((l, i) => pareceLancado(ls.slice(0, i), l) || Math.abs((+l.valor || 0) - v) < 0.01));
+}
+// paga a fatura inteira; com o total do banco (banco), a diferença entra nela. Pela chave: o mut pode rodar de novo sobre o que
+// outro aparelho gravou (S.d já é o de lá), e o total é o dessa hora
+function mutPagarFatura(d, k, banco) {
   const f = faturaPorChave(k);
-  if (!f) return;
-  confirmar({
-    titulo: 'Pagar fatura', botao: 'Paguei a fatura',
-    texto: `Fatura <b>${esc(nomeConta(contaDe(conta)))}</b> que vence em ${fData(pData(dc))}: <b>${brl(f.total)}</b> em ${itensFatura(f)}. Todas ficam pagas.`,
-    acao: () => persistir(d => {
-      for (const l of f.itens) {
-        if (l.pago) continue;
-        if (l.virtual) d.lancamentos.push(materializar(l, { pago: true }));
-        else { const x = d.lancamentos.find(y => y.id === l.id); if (x) x.pago = true; }
-      }
-    }, 'Fatura paga'),
-  });
+  if (!f || f.itens.every(l => l.pago)) recusar('Essa fatura não está mais em aberto.', true);
+  for (const l of f.itens) {
+    if (l.pago) continue;
+    if (l.virtual) d.lancamentos.push(materializar(l, { pago: true }));
+    else { const x = d.lancamentos.find(y => y.id === l.id); if (x) x.pago = true; }
+  }
+  const dif = banco > 0 ? round2(banco - f.total) : 0;
+  if (!dif) return;
+  const tipo = dif > 0 ? 'despesa' : 'receita', cat = dif > 0 ? 'c-outros-gastos' : 'c-outros-receb';
+  d.lancamentos.push({ id: uid(), tipo, descricao: 'Diferença da fatura', valor: Math.abs(dif), categoria: d.categorias.some(c => c.id === cat) ? cat : '',
+    conta: f.conta, cartao: true, data: diaNaFatura(contaDe(f.conta), f.dc), pago: true, fatura: f.dc, dif_fatura: true, obs: '' });
+}
+// o último dia, até hoje, que cai na fatura que vence em dc (o dia_na_fatura do calc.py)
+function diaNaFatura(c, dc) {
+  const v = pData(dc), hj = hoje();
+  for (const de of [v < hj ? v : hj, v])
+    for (let n = 0; n < 75; n++) { const d = new Date(de.getFullYear(), de.getMonth(), de.getDate() - n); if (faturaDe(c, d) === dc) return iso(d); }
+  return dc;
+}
+function confirmarFatura() {
+  const { k, valor, chat } = PF;
+  if (!(valor > 0)) { toast('Coloque o total que está no banco.'); return; }
+  persistir(d => mutPagarFatura(d, k, valor), 'Fatura paga', true)
+    .then(ok => { if (!ok) return; if (chat) { fecharFolha(false, true); marcarAcaoChat(chat.id, chat.chave); } else fecharFolha(); });
 }
 let AJ = null;
 // o saldo pode estar negativo: o campo mostra o sinal, e Positivo/Negativo troca (no teclado numérico do celular não há "−")
@@ -5685,7 +5752,7 @@ function iasDoChat(a) {
 function editarAcaoChat(mid, chave) {
   const a = acaoChat(mid, chave);
   if (!a) return;
-  if (a.g === 'pagar') { if (!a.lista[0].id.startsWith('f:') && acharLanc(a.lista[0].id)) abrirPagar(a.lista[0].id, { id: mid, chave }, a.lista[0].valor); else pagarDoChat(a); return; }
+  if (a.g === 'pagar') { if (!a.lista[0].id.startsWith('f:') && acharLanc(a.lista[0].id)) abrirPagar(a.lista[0].id, { id: mid, chave }, a.lista[0].valor); else pagarDoChat(a, true); return; }
   iasDoChat(a);
   abrirFolha(montarIA, () => { IAS = null; }, true);
 }
@@ -5737,18 +5804,14 @@ function chatDemo(texto, anexos = 0) {
   }
   return { texto: 'Na prévia eu respondo só exemplos. No app, a IA do Home Assistant responde sobre o seu caixa, as contas e os investimentos, lança, marca contas pagas, atualiza saldos e conversa sobre outros assuntos.' };
 }
-function pagarDoChat(a) {
+function pagarDoChat(a, editar) {
   const it = a.lista[0];
   if (it.id.startsWith('f:')) {
     const f = faturaPorChave(it.id.slice(2));
     if (!f || f.itens.every(l => l.pago)) { toast('Essa fatura não está mais em aberto.'); return; }
-    persistir(d => {
-      for (const l of f.itens) {
-        if (l.pago) continue;
-        if (l.virtual) d.lancamentos.push(materializar(l, { pago: true }));
-        else { const x = d.lancamentos.find(y => y.id === l.id); if (x) x.pago = true; }
-      }
-    }, 'Fatura paga').then(ok => { if (ok) marcarAcaoChat(a.m.id, a.chave); });
+    // o valor que a pessoa disse não é o da fatura (ou ela tocou em Editar): a janela mostra a diferença antes
+    if (editar || (it.valor > 0 && Math.abs(it.valor - f.total) > 0.005)) { pagarFatura(f.k, { id: a.m.id, chave: a.chave }, it.valor); return; }
+    persistir(d => mutPagarFatura(d, f.k, null), 'Fatura paga', true).then(ok => { if (ok) marcarAcaoChat(a.m.id, a.chave); });
     return;
   }
   const l = acharLanc(it.id);
@@ -5775,8 +5838,37 @@ function abrirIA(modo, inicio, opts) {
   if (inicio === 'arquivo') escolherArquivo('image/*,application/pdf').then(iaPegarArquivo);
   if (inicio === 'texto') setTimeout(() => { const t = $('#ia-txt'); if (t) t.focus(); }, 80);
 }
+// 1.200.0 (GE-R04): o arquivo que o banco deixa baixar, sem IA (o servidor lê: extrato.py). As linhas caem na conferência do Ler com IA
+function abrirExtrato(sobre) {
+  ABERTOS.delete('ia-fora');
+  ABERTOS.delete('ia-rep');
+  IAS = { extrato: true, dica: 'caixa', etapa: 'entrada', rec: 'off', arquivo: null, texto: '', itens: [], invs: [], erro: '', conta: '', cartao: false,
+    situacao: 'auto', futuras: true, ouvido: '', saldos: false, pessoa: '', soInvest: false, so: '' };
+  abrirFolha(montarIA, () => { IAS = null; }, sobre);
+}
+const entradaExtrato = () => ({
+  titulo: 'Trazer o extrato', icone: 'sheet',
+  corpo: `<p class="da-intro curta">No site do banco, abra o extrato ou a fatura e baixe em OFX. Se não houver OFX, baixe em CSV.</p>
+    ${IAS.erro ? `<div class="msg-erro">${esc(IAS.erro)}</div>` : ''}`,
+  pe: `<button class="btn pri" data-a="ext-arq">${ic('upload')}Escolher o arquivo</button>`,
+});
+async function extratoPegar(file) {
+  const s = IAS;
+  if (!file || !s) return;
+  Object.assign(s, { etapa: 'lendo', erro: '' });
+  pintarFolha();
+  try {
+    if (file.size > 3 * 1024 * 1024) throw new Error('O arquivo é grande demais. Baixe um período menor.');
+    const r = await api.extrato({ b64: await lerArquivo(file), nome: file.name || '' });
+    if (IAS === s) iaResultado(r);
+  } catch (e) {
+    if (IAS === s) { Object.assign(s, { etapa: 'entrada', erro: naoDeu('Não consegui ler o arquivo.', e) }); pintarFolha(); }
+  }
+}
 function montarIA() {
   const s = IAS;
+  if (s.extrato && s.etapa === 'entrada') return entradaExtrato();
+  if (s.extrato && s.etapa === 'lendo') return { titulo: 'Trazer o extrato', icone: 'sheet', corpo: `<div class="ia-lendo"><span class="giro"></span><p>Lendo o arquivo…</p></div>` };
   if (s.etapa === 'voz') return telaFala();
   if (s.etapa === 'transcrevendo') return { titulo: 'Falar', falar: true, corpo: `<div class="ia-lendo"><span class="giro"></span><p>Transcrevendo o que você disse…</p></div>` };
   if (s.etapa === 'revisao' && s.ouvido) { const r = revisaoIA(); r.corpo = ouvidoHTML(s) + r.corpo; return r; }
@@ -6040,9 +6132,92 @@ function semPagamentosFatura(lanc) {
   const l = (lanc || []).filter(x => x && typeof x === 'object'), m = cartaoMaioria(l);
   return l.filter(x => !ehPagamentoFatura(x, m));
 }
-// a linha lida é igual a um destes lançamentos (o mesmo valor, até 2 dias de diferença e o mesmo começo do nome), ou ao fixo do mês já pago
-const pareceLancado = (ls, it) => ls.some(l => l.tipo === it.tipo && Math.abs((+l.valor || 0) - it.valor) < 0.01 &&
-  Math.abs(diasEntre(pData(l.data) || hoje(), pData(it.data) || hoje())) <= 2 && semAcento(l.descricao).slice(0, 4) === semAcento(it.descricao).slice(0, 4));
+// a linha lida é igual a um destes lançamentos (o mesmo valor, até 2 dias de diferença e o mesmo começo do nome), ou ao fixo do mês já pago.
+// 1.200.0: a mesma parcela da mesma compra, até 20 dias e uns centavos (a primeira vem com os que sobram; igual ao parece_lancado do
+// ferramentas.py); e o id do banco (id_banco, do extrato): igual, é o mesmo; diferente, com o mesmo desenho, é outro
+const desenhoId = id => id.replace(/[0-9a-f]/gi, '0');
+const mesmoId = (l, it) => !!it.id_banco && l.id_banco === it.id_banco;
+const outroId = (l, it) => !!it.id_banco && !!l.id_banco && !mesmoId(l, it) && desenhoId(l.id_banco) === desenhoId(it.id_banco);
+const mesmoNome = (a, b) => semAcento(a).slice(0, 4) === semAcento(b).slice(0, 4);
+const diasDaLinha = (l, it) => Math.abs(diasEntre(pData(l.data) || hoje(), pData(it.data) || hoje()));
+function mesmoLancamento(l, it, ate) {
+  if (l.tipo !== it.tipo) return false;
+  const falta = Math.abs((+l.valor || 0) - it.valor);
+  if (mesmoId(l, it)) return falta < 0.01 || diasDaLinha(l, it) <= 5;
+  const vez = !!it.parcelas_total && l.parcela === `${it.parcela_atual}/${it.parcelas_total}`;
+  return falta < (vez ? 0.105 : 0.01) && mesmoNome(l.descricao, it.descricao) && !outroId(l, it) && diasDaLinha(l, it) <= (vez ? 20 : ate);
+}
+const pareceLancado = (ls, it) => ls.some(l => mesmoLancamento(l, it, 2));
+/* No extrato, cada linha procura o lançamento dela aqui, e cada lançamento explica uma linha só (duas compras iguais no mesmo dia são
+   duas). O que já está pago, ou é compra no cartão, é «já lançado» (dup; ja: o nome daqui). O que estava a pagar ou a receber (o fixo do
+   mês, a conta de água) leva a baixa (estava), em vez de entrar de novo; o aporte não: quem confirma escolhe o investimento.
+   Na ordem: o id do banco; o nome e o valor, no dia e até 2 dias; só o valor, com outro nome (o banco escreve «PAG BOLETO NET», a casa,
+   «Internet»), até 3 dias, ou até 10 no fixo e no que está a pagar; e o fixo que muda de valor (a luz), pelo nome. conta: a do
+   extrato, quando o arquivo diz o banco */
+const NOME_COMUM = /^(conta|boleto|fatura|mensal|pagamento|parcela|cartao)$/;
+const nomeDentro = (nome, linha) => { const n = chaveDescricao(linha); return chaveDescricao(nome).split(' ').some(p => p.length > 3 && !NOME_COMUM.test(p) && n.includes(p)); };
+function acharNoApp(itens, noCartao, conta) {
+  if (!itens.length) return;
+  const yms = itens.map(i => ymDe(i.data)).sort(), usados = new Set(), espera = l => !l.pago && !l.cartao;
+  const ls = S.d.lancamentos.filter(l => !l.pulado).concat(lancamentosEntre(addYm(yms[0], -1), addYm(yms[yms.length - 1], 1)).filter(o => o.virtual));
+  const serve = (l, it) => l.tipo === it.tipo && !!l.cartao === noCartao && !(conta && l.conta && l.conta !== conta) && !outroId(l, it);
+  const quase = (l, it) => !(+l.valor > 0) || (it.valor > l.valor * 0.6 && it.valor < l.valor * 1.7);
+  const regras = [
+    (l, it) => mesmoId(l, it) && mesmoLancamento(l, it, 5),
+    (l, it) => mesmoLancamento(l, it, 0),
+    (l, it) => mesmoLancamento(l, it, 2),
+    (l, it) => l.tipo === it.tipo && Math.abs(liquidoDe(l) - it.valor) < 0.01 && serve(l, it) && diasDaLinha(l, it) <= (l.recorrencia || espera(l) ? 10 : 3),
+    (l, it) => !!l.recorrencia && l.tipo === 'despesa' && espera(l) && quase(l, it) && serve(l, it) && nomeDentro(l.descricao, it.descricao) && diasDaLinha(l, it) <= 10,
+  ];
+  for (const regra of regras) for (const it of itens) {
+    if (it.dup || it.estava) continue;
+    const l = ls.filter(x => !usados.has(x) && regra(x, it)).sort((x, y) => diasDaLinha(x, it) - diasDaLinha(y, it))[0];
+    if (!l) continue;
+    usados.add(l);
+    if (!espera(l) || ehAporte(l) || it.situacao === 'pendente') Object.assign(it, { dup: true, marcado: false, ja: l.descricao });
+    else Object.assign(it, { estava: l, categoria: l.categoria || it.categoria, conta: l.conta || it.conta });
+  }
+}
+const contaDaLinha = (d, l) => d.lancamentos.find(y => y.id === l.id || (l.recorrencia && y.recorrencia === l.recorrencia && y.competencia === l.competencia));
+// a baixa: fica pago no dia e no valor do banco (com descontos ou partes, o valor dele já é o que caiu). false: a conta saiu nesse meio tempo
+function darBaixa(d, it) {
+  const l = it.estava, mud = Object.assign({ pago: true, data: it.data, categoria: it.categoria, conta: it.conta || '' }, temDescontos(l) || temPartes(l) ? {} : { valor: it.valor },
+    it.id_banco ? { id_banco: it.id_banco } : {});
+  let x = contaDaLinha(d, l);
+  if (x) Object.assign(x, mud);
+  else if (l.virtual) d.lancamentos.push(x = materializar(l, mud));
+  else return false;
+  baixaVinculados(d, x);
+  return true;
+}
+function abrirEstava(k) {
+  const it = IAS && IAS.itens[k], l = it && it.estava;
+  if (!l) return;
+  const op = (v, icone, t, sub) => `<button class="op" data-a="ia-estava-usar" data-i="${k}" data-v="${v}"><div class="op-ic">${ic(icone)}</div><div class="op-t"><b>${t}</b><span>${sub}</span></div>${!v === !!it.separado ? ic('check', 'chev') : ''}</button>`;
+  abrirFolha(() => ({
+    titulo: ehRec(l) ? 'Estava a receber' : 'Estava a pagar', icone: 'clock',
+    corpo: `<p class="da-intro junta">${esc(it.descricao)} · ${brl(it.valor)}</p><div class="ia-fixos">
+      ${op('1', 'check', `É ${esc(l.descricao)}, de ${fDataC(pData(l.data))}`, ehRec(l) ? 'Fica como recebido.' : 'Fica como pago.')}
+      ${op('', 'plus', 'Lançar separado', 'Vira outro lançamento.')}</div>`,
+  }), null, true);
+}
+// na fatura, a parcela 3/10 vem com o dia da compra, dois meses antes: a data dela é a da vez. O fim é a compra mais nova das outras
+// linhas (igual ao datas_das_parcelas do ferramentas.py)
+function datasDasParcelas(itens) {
+  const fim = pData(itens.filter(i => !(i.parcela_atual > 1)).map(i => i.data).sort().pop());
+  if (fim) for (const it of itens) {
+    if (!(it.parcela_atual > 1) || diasEntre(pData(it.data), fim) <= 31) continue;
+    const vez = somaMeses(it.data, it.parcela_atual - 1);
+    if (diasEntre(fim, pData(vez)) <= 31) it.data = vez;
+  }
+}
+// no extrato da conta, o pagamento da fatura do cartão: com o cartão no app, as compras já contam. Pelo nome (a fatura do celular não
+// é essa) ou pelo total de uma fatura daqui
+const RE_PAGOU_FATURA = /^(pag\w*|pgto) (da |de )?fatura$|\b(pag\w*|pgto|gastos|deb\w*)\b.*\bcartao (de )?cred|\bfatura\b.*\bcartao\b/;
+function pagouFatura(it, faturas) {
+  return it.tipo === 'despesa' && contas().some(c => c.cartao) && (RE_PAGOU_FATURA.test(semAcento(it.descricao))
+    || faturas.some(f => Math.abs(f.total - it.valor) < 0.01 && Math.abs(diasEntre(pData(f.dc), pData(it.data))) <= 10));
+}
 const fixoLancado = (ls, it) => !!it.fixo && ls.some(l => l.recorrencia === it.fixo && l.competencia === it.fixoMes && !l.pulado && l.pago && Math.abs((+l.valor || 0) - it.valor) < 0.01);
 /* 1.192.0: a mesma leitura (a fatura do e-mail, a foto da Conversa) conferida em dois aparelhos. O que o outro lançou depois que a
    conferência abriu aqui (vistos: o que havia nessa hora) não entra de novo: a linha fica desmarcada, e a pessoa confere; se era tudo,
@@ -6051,7 +6226,7 @@ const iaVistos = () => ({ lanc: new Set(S.d.lancamentos.map(l => l.id)), inv: ne
 function conferirRepetidos(d, s, ml, mi) {
   if (!s.vistos) return;
   const novos = d.lancamentos.filter(l => !s.vistos.lanc.has(l.id));
-  const lancou = it => pareceLancado(novos, it) || fixoLancado(d.lancamentos, it);
+  const lancou = it => pareceLancado(novos, it) || fixoLancado(d.lancamentos, it) || (it.estava && !it.separado && !!(contaDaLinha(d, it.estava) || {}).pago);
   const aplicou = it => {
     const ex = it.existente && d.investimentos.find(i => i.id === it.existente);
     if (ex) return it.aporte > 0 && !(it.valor > 0) && Math.abs(valorHoje(ex) - s.vistos.inv.get(ex.id) - it.aporte) < 0.01;  // o saldo lido não soma: pode gravar de novo
@@ -6065,6 +6240,7 @@ function conferirRepetidos(d, s, ml, mi) {
 }
 function prepararRevisaoCaixa() {
   const s = IAS;
+  datasDasParcelas(s.itens);
   const cartao = s.itens.filter(i => i.cartao).length > s.itens.length / 2;
   const nomeBanco = (s.itens.find(i => i.banco) || {}).banco;
   const b = bancoPorNome(nomeBanco);
@@ -6076,6 +6252,8 @@ function prepararRevisaoCaixa() {
   const conta = b ? contaDoBanco(b, cartao) : s.bancoNovo ? null : (cartao ? cs.find(c => c.cartao) : null) || cs[0];
   s.conta = conta?.id || '';
   s.cartao = cartao && !!conta?.cartao;
+  const yms = s.itens.map(i => ymDe(i.data)).sort(), daConta = !!s.extrato && !cartao;
+  const faturas = daConta ? faturasDe(lancamentosEntre(addYm(yms[0], -1), addYm(yms[yms.length - 1], 1))) : [];
   for (const it of s.itens) {
     // cada linha com a sua conta: a do banco que a IA viu nela (no cartão, se ela viu compra no cartão e a conta tem
     // cartão); um banco que não está cadastrado, sem conta; sem banco, a de todos
@@ -6088,12 +6266,13 @@ function prepararRevisaoCaixa() {
     if (!it.categoria) it.categoria = it.tipo === 'receita' ? 'c-outros-receb' : 'c-outros-gastos';
     // 1.157.0: o Salário (fixo, sempre lá) não é a sobra de um recebimento que a IA não soube dizer
     if (!S.d.categorias.some(c => c.id === it.categoria)) it.categoria = S.d.categorias.find(c => c.tipo === it.tipo && c.id !== SALARIO)?.id || '';
-    it.dup = pareceLancado(S.d.lancamentos, it);
+    it.dup = !s.extrato && pareceLancado(S.d.lancamentos, it);
     if (it.dup) it.marcado = false;
     // o pagamento da própria fatura (a IA marca, ou o nome diz: Pagamento online, pagamento recebido...): fica desmarcado, no fim
-    it.desconsiderado = ehPagamentoFatura(it, cartao);
+    it.desconsiderado = ehPagamentoFatura(it, cartao) || (daConta && pagouFatura(it, faturas));
     if (it.desconsiderado) it.marcado = false;
   }
+  if (s.extrato) acharNoApp(s.itens.filter(i => !i.desconsiderado), cartao, b ? s.conta : '');
   // a fatura de um remetente ligado a um fixo (Sempre é um fixo): a primeira despesa vai para o fixo do mês, na
   // conta e na categoria dele; já lançada e paga com o mesmo valor, parece já lançada
   const r = s.fixoEmail && S.d.recorrencias.find(x => x.id === s.fixoEmail), alvo = r && s.itens.find(i => i.tipo === 'despesa');
@@ -6110,7 +6289,8 @@ function revisaoIA() {
   const s = IAS, nl = s.itens.length, ni = s.invs.length;
   const ml = s.itens.filter(i => i.marcado), mi = s.invs.filter(i => i.marcado);
   const achou = [nl ? plural(nl, 'lançamento', 'lançamentos') : '', ni ? plural(ni, 'investimento', 'investimentos') : ''].filter(Boolean).join(' e ');
-  let corpo = `<p class="da-intro curta">Achei <b style="color:var(--text)">${s.saldos ? plural(ni, 'saldo', 'saldos') : achou}</b>. Desmarque o que não quiser.</p>`;
+  const ja = s.extrato ? s.itens.filter(i => i.dup && !i.desconsiderado).length : 0;
+  let corpo = `<p class="da-intro curta">Achei <b style="color:var(--text)">${s.saldos ? plural(ni, 'saldo', 'saldos') : achou}</b>${ja ? `, ${ja === nl ? (nl > 1 ? 'todos já lançados' : 'já lançado') : plural(ja, 'já lançado', 'já lançados')}` : ''}.${ja && ja === nl ? '' : ' Desmarque o que não quiser.'}</p>`;
   if (nl) corpo += `${ni ? `<h3 class="ia-sec">${ic('fluxo', 'ic-s')}Lançamentos</h3>` : ''}${revisaoCaixa()}`;
   if (ni) corpo += `${nl ? `<h3 class="ia-sec">${ic('wallet', 'ic-s')}Investimentos</h3>` : ''}${revisaoInvest()}`;
   if (s.itens.some(i => i.parcelas_total > i.parcela_atual)) corpo += campoOpcoes(linhaChave('iac-futuras', s.futuras, 'Lançar as próximas parcelas', 'Aparecem nas faturas dos próximos meses.', 'iac-futuras'));
@@ -6161,11 +6341,11 @@ function revisaoCaixa() {
       <button class="chip add" data-a="iac-banco-novo">${ic('plus', 'ic-s')}${esc(s.bancoNovo || 'Banco')}</button></div>
       ${s.bancoNovo ? `<div class="ajuda">${esc(s.bancoNovo)} não está nos seus bancos.</div>` : ''}
       ${conta?.cartao && desp.length ? `<div class="seg mini sob"><button class="${nenhumaCartao ? 'on' : ''}" data-a="iac-cartao" data-v="">${ic('wallet', 'ic-s')}${semCartao(conta)}</button><button class="${todasCartao ? 'on' : ''}" data-a="iac-cartao" data-v="1">${ic('card', 'ic-s')}Cartão de crédito</button></div>` : ''}</div>
-    <div class="campo"><div class="lbl">Situação</div><div class="seg mini" style="margin:0">
+    ${s.extrato ? '' : `<div class="campo"><div class="lbl">Situação</div><div class="seg mini" style="margin:0">
       <button class="${s.situacao === 'auto' ? 'on' : ''}" data-a="iac-sit" data-v="auto">${ic('auto')}Automática</button>
       <button class="${s.situacao === 'pago' ? 'on' : ''}" data-a="iac-sit" data-v="pago">${ic('check')}Tudo pago</button>
       <button class="${s.situacao === 'apagar' ? 'on' : ''}" data-a="iac-sit" data-v="apagar">${ic('clock')}Tudo pendente</button></div>
-      ${s.situacao === 'auto' ? `<div class="ajuda">Contas a pagar e a receber ficam pendentes; o resto, pela data.</div>` : ''}</div>
+      ${s.situacao === 'auto' ? `<div class="ajuda">Contas a pagar e a receber ficam pendentes; o resto, pela data.</div>` : ''}</div>`}
     ${(() => {
     // os pagamentos da própria fatura (Pagamento online, pagamento recebido...) ficam no fim, desmarcados: não são recebimento
     const linha = (it, k) => {
@@ -6173,8 +6353,9 @@ function revisaoCaixa() {
       return `<div class="ia-item${it.marcado ? '' : ' off'}">
         <button class="ia-check${it.marcado ? ' on' : ''}" data-a="ia-marca" data-i="${k}" aria-label="${it.marcado ? 'Desmarcar' : 'Marcar'}">${it.marcado ? ic('check', 'ic-s') : ''}</button>
         <div class="ia-item-t"><b>${esc(it.descricao)}</b>
-          <span>${fDataC(pData(it.data))}${it.parcelas_total ? ` · parcela ${it.parcela_atual}/${it.parcelas_total}` : ''}${iaNoCartao(it) ? ' · na fatura' : iaPago(it, it.data) ? '' : ` · <b class="ia-pend">${it.tipo === 'receita' ? 'a receber' : 'a pagar'}</b>`}${it.dup ? ' · <em>parece já lançado</em>' : ''}${it.confianca === 'baixa' ? ' · <em>confira</em>' : ''}</span>
-          ${it.fixo ? `<button class="ia-fixo" data-a="ia-fixo" data-i="${k}">${ic('repeat', 'ic-s')}${it.fixo === 'novo' ? `Novo fixo · todo dia ${diaDe(it.data)}` : `Fixo ${esc(it.fixoNome)} · ${nomeMes(it.fixoMes, true)}`}</button>`
+          <span>${fDataC(pData(it.data))}${it.parcelas_total ? ` · parcela ${it.parcela_atual}/${it.parcelas_total}` : ''}${iaNoCartao(it) ? ' · na fatura' : iaPago(it, it.data) ? '' : ` · <b class="ia-pend">${it.tipo === 'receita' ? 'a receber' : 'a pagar'}</b>`}${it.dup ? ` · <em>${!it.ja ? 'parece já lançado' : mesmoNome(it.ja, it.descricao) ? 'já lançado' : `já lançado como ${esc(it.ja)}`}</em>` : ''}${it.confianca === 'baixa' ? ' · <em>confira</em>' : ''}</span>
+          ${it.estava ? `<button class="ia-fixo" data-a="ia-estava" data-i="${k}">${ic(it.separado ? 'plus' : 'clock', 'ic-s')}${it.separado ? 'Separado de' : ehRec(it) ? 'Estava a receber:' : 'Estava a pagar:'} ${esc(it.estava.descricao)}, ${fDataC(pData(it.estava.data))}</button>`
+            : it.fixo ? `<button class="ia-fixo" data-a="ia-fixo" data-i="${k}">${ic('repeat', 'ic-s')}${it.fixo === 'novo' ? `Novo fixo · todo dia ${diaDe(it.data)}` : `Fixo ${esc(it.fixoNome)} · ${nomeMes(it.fixoMes, true)}`}</button>`
             : it.tipo === 'despesa' && !it.parcelas_total ? `<button class="ia-fixar" data-a="ia-fixo" data-i="${k}">${ic('repeat', 'ic-s')}Fixo</button>` : ''}</div>
         <b class="${it.tipo === 'receita' ? 'ent' : 'sai'}">${it.tipo === 'receita' ? '+' : '−'} ${brl(it.valor)}</b>
         <div class="ia-item-x dois">
@@ -6187,8 +6368,12 @@ function revisaoCaixa() {
     const princ = s.itens.filter(i => !i.desconsiderado), marcaveis = princ.filter(i => !i.dup);
     const todos = princ.length > 1 ? `<div class="btns-2 ia-todos"><button class="btn out" data-a="ia-todos" data-v="1"${marcaveis.every(i => i.marcado) ? ' disabled' : ''}>${ic('check', 'ic-s')}Marcar todos</button>
       <button class="btn out" data-a="ia-todos" data-v=""${s.itens.some(i => i.marcado) ? '' : ' disabled'}>${ic('x', 'ic-s')}Desmarcar todos</button></div>` : '';
-    return `${todos}<div class="ia-itens">${ks.filter(k => !s.itens[k].desconsiderado).map(k => linha(s.itens[k], k)).join('')}</div>`
-      + recolhido('ia-fora', 'Pagamentos desconsiderados', fora.length, `<div class="ajuda topo">O pagamento da fatura não é recebimento. Marque se quiser lançar.</div>
+    // no extrato, os já lançados vão para o fim, fechados: à vista fica o que é novo
+    const jaLa = k => !!s.extrato && s.itens[k].dup, vista = ks.filter(k => !s.itens[k].desconsiderado && !jaLa(k)), rep = ks.filter(k => !s.itens[k].desconsiderado && jaLa(k));
+    return `${vista.length ? `${todos}<div class="ia-itens">${vista.map(k => linha(s.itens[k], k)).join('')}</div>` : ''}`
+      + recolhido('ia-rep', 'Já lançados', rep.length, () => `<div class="ia-itens">${rep.map(k => linha(s.itens[k], k)).join('')}</div>`, 'check')
+      + recolhido('ia-fora', 'Pagamentos desconsiderados', fora.length, `<div class="ajuda topo">${fora.some(k => s.itens[k].tipo === 'despesa') ? 'A fatura já conta pelas compras dela. Marque se quiser lançar também o pagamento.'
+        : 'O pagamento da fatura não é recebimento. Marque se quiser lançar.'}</div>
         <div class="ia-itens">${fora.map(k => linha(s.itens[k], k)).join('')}</div>`);
     })()}`;
 }
@@ -6201,7 +6386,7 @@ async function salvarIA(eOutro) {
   if (mi.length && s.arquivo && !s.arquivo.pdf && !s.arquivo.foto) {
     try { const r = await api.foto(s.arquivo.dataUrl); s.arquivo.foto = r.arquivo; if (DEMO) DEMO_FOTOS[r.arquivo] = s.arquivo.dataUrl; } catch (e) { /* salva sem a imagem */ }
   }
-  let msg = [ml.length ? plural(ml.length, 'lançamento', 'lançamentos') : '', mi.length ? plural(mi.length, 'investimento', 'investimentos') : ''].filter(Boolean).join(' e ') + ' pela IA';
+  let msg = [ml.length ? plural(ml.length, 'lançamento', 'lançamentos') : '', mi.length ? plural(mi.length, 'investimento', 'investimentos') : ''].filter(Boolean).join(' e ') + (s.extrato ? ' do extrato' : ' pela IA');
   if (s.saldos) { const ap = mi.map(difSaldo).filter(x => x && x.dif > 0).reduce((a, x) => a + x.dif, 0); msg = `${plural(mi.length, 'saldo atualizado', 'saldos atualizados')}${ap > 0 ? ` · aportes ${brl(ap, 0)}` : ''}`; }
   persistir(d => {
     conferirRepetidos(d, s, ml, mi);
@@ -6212,7 +6397,7 @@ async function salvarIA(eOutro) {
     if (outro && IAS === s) {
       // a leitura de novo, limpa, com o que se repete (a conta, o cartão, a situação, as parcelas e de quem é)
       IAS = Object.assign({}, s, { etapa: 'entrada', rec: 'off', arquivo: null, texto: '', itens: [], invs: [], erro: '', ouvido: '' });
-      return depoisDoOutro('#ia-txt');
+      return depoisDoOutro(s.extrato ? '#folhas [data-a="ext-arq"]' : '#ia-txt');
     }
     // 1.69.0: a fatura do e-mail fica para conferir até lançar todas as linhas, só com as que ficaram (sem as que parecem
     // já lançadas e os pagamentos da fatura); o Ignorar encerra o resto
@@ -6233,11 +6418,12 @@ function aplicarIACaixa(d, itens) {
   {
     const antes = S.d;
     for (const it of itens) {
+      if (it.estava && !it.separado && darBaixa(d, it)) continue;
       const cartao = iaNoCartao(it);
       const base = { tipo: it.tipo, descricao: it.descricao, valor: it.valor, categoria: it.categoria, conta: it.conta || '', cartao, obs: '' };
       // aplicação nos investimentos vira uma saída do tipo Aporte
       if (it.tipo === 'despesa' && it.categoria === 'c-investimentos') Object.assign(base, { aporte: true, cartao: false });
-      const pago = data => iaPago(it, data);
+      const pago = data => iaPago(it, data), doBanco = it.id_banco ? { id_banco: it.id_banco } : {};
       if (it.fixo === 'novo') {
         // o fixo novo, feito da linha: todo mês no dia da data, desde o mês dela
         const r = { id: 'r-' + uid(), tipo: 'despesa', descricao: String(it.descricao).slice(0, 60), valor: it.valor, categoria: it.categoria, conta: it.conta || '', cartao,
@@ -6252,9 +6438,9 @@ function aplicarIACaixa(d, itens) {
         const ultimo = s.futuras ? it.parcelas_total : it.parcela_atual;
         for (let p = it.parcela_atual; p <= ultimo; p++) {
           const data = somaMeses(it.data, p - it.parcela_atual);
-          d.lancamentos.push(Object.assign({ id: uid() }, base, { data, parcela: `${p}/${it.parcelas_total}`, grupo: g, pago: p === it.parcela_atual ? pago(data) : false }));
+          d.lancamentos.push(Object.assign({ id: uid() }, base, { data, parcela: `${p}/${it.parcelas_total}`, grupo: g, pago: p === it.parcela_atual ? pago(data) : false }, p === it.parcela_atual ? doBanco : {}));
         }
-      } else d.lancamentos.push(Object.assign({ id: uid() }, base, { data: it.data, pago: pago(it.data) }));
+      } else d.lancamentos.push(Object.assign({ id: uid() }, base, { data: it.data, pago: pago(it.data) }, doBanco));
     }
     S.d = antes;
   }
@@ -7161,8 +7347,9 @@ function lancarNoFixo(d, it, cartao, pago) {
   if (m) {
     Object.assign(m, { valor: it.valor, conta: it.conta || m.conta, cartao, categoria: it.categoria || m.categoria });
     if (!m.pago) Object.assign(m, { pago: pg, data: it.data });
+    if (it.id_banco) m.id_banco = it.id_banco;
     delete m.pulado;
-  } else d.lancamentos.push(materializar(Object.assign({}, r, { valor: it.valor, data: it.data, recorrencia: r.id, competencia: ym, pago: pg, conta: it.conta || '', cartao, categoria: it.categoria || r.categoria })));
+  } else d.lancamentos.push(materializar(Object.assign({}, r, { valor: it.valor, data: it.data, recorrencia: r.id, competencia: ym, pago: pg, conta: it.conta || '', cartao, categoria: it.categoria || r.categoria }), it.id_banco ? { id_banco: it.id_banco } : {}));
 }
 function emailDeAdicionar() {
   const i = $('#email-de'), v = String(i ? i.value : '').trim().toLowerCase().replace(/^.*<([^>]+)>.*$/, '$1').replace(/\s+/g, '').replace(/^@/, '');
@@ -7414,7 +7601,7 @@ function recolhido(id, titulo, n, corpo, icone = 'archive') {
   if (!n) return '';
   const on = ABERTOS.has(id);  // 1.71.0: a seta e o ícone antes do nome, como as outras linhas
   return `<div class="recolhido${on ? ' on' : ''}" data-rec="${id}"><button type="button" class="recolhido-t" data-a="recolher" data-v="${id}" aria-expanded="${on}">${ic('chev', 'ic-s')}${ic(icone, 'ic-s')}${esc(titulo)} (${n})</button>
-    ${on ? `<div class="recolhido-c">${corpo}</div>` : ''}</div>`;
+    ${on ? `<div class="recolhido-c">${typeof corpo === 'function' ? corpo() : corpo}</div>` : ''}</div>`;
 }
 /* Sugestões no visual do app, no lugar da lista do celular (<datalist>, que no Android abre fora do padrão): o campo com
    data-sug="<id do datalist>" mostra logo abaixo, dentro da janela, até 6 sugestões que combinam com o que foi digitado.
@@ -10993,6 +11180,8 @@ document.addEventListener('click', ev => {
     case 'lf-inv': LF.investimento = v; LF.erroInv = ''; delete LF.erros.investimento; pintarFolha(); break;
     case 'fatura-abrir': S.ui.faturaAberta = S.ui.faturaAberta === v ? null : v; render(); break;
     case 'fatura-pagar': pagarFatura(v); break;
+    case 'pf-ok': confirmarFatura(); break;
+    case 'pf-compras': PF.compras = !PF.compras; pintarFolha(); break;
     case 'cx-ajuste': abrirAjuste(); break;
     case 'aj-ok': confirmarAjuste(); break;
     case 'aj-sinal': if (AJ) { AJ.neg = v === '-'; pintarFolha(); } break;
@@ -11189,6 +11378,8 @@ document.addEventListener('click', ev => {
     case 'senha-salvar': salvarSenhaNova(!!el.dataset.mais); break;
     case 'senha-apagar': api.senhaApagar(v).then(r => { S.senhas = r.senhas; render(); toast('Senha apagada'); }, e => toast(e.message)); break;
     case 'ia-ler': iaLer(); break;
+    case 'extrato': abrirExtrato(!!el.dataset.sobre); break;
+    case 'ext-arq': escolherArquivo('').then(extratoPegar); break;  // sem filtro: no celular, o OFX ficava apagado na lista
     case 'ia-voltar': IAS.etapa = 'entrada'; pintarFolha(); break;
     case 'ia-marca': { const it = IAS.itens[+el.dataset.i]; it.marcado = !it.marcado; pintarFolha(); break; }
     case 'ia-todos': for (const it of IAS.itens) it.marcado = v ? it.marcado || (!it.desconsiderado && !it.dup) : false; pintarFolha(); break;
@@ -11197,6 +11388,8 @@ document.addEventListener('click', ev => {
     case 'ia-outro': salvarIA(true); break;
     case 'ia-fixo': abrirFixoIA(+el.dataset.i); break;
     case 'ia-fixo-usar': usarFixoIA(+el.dataset.i, v); break;
+    case 'ia-estava': abrirEstava(+el.dataset.i); break;
+    case 'ia-estava-usar': { const it = IAS && IAS.itens[+el.dataset.i]; if (it) it.separado = !v; fecharFolha(false, true); break; }
     case 'iac-conta': IAS.conta = v; if (!contaDe(v)?.cartao) IAS.cartao = false;
       for (const it of IAS.itens) { it.conta = v; it.noCartao = podeCartaoIA(it) && IAS.cartao && !!contaDe(v)?.cartao && it.cartao !== false; }
       pintarFolha(); break;
@@ -11695,6 +11888,13 @@ document.addEventListener('input', ev => {
     AJ.abs = dig ? parseInt(dig, 10) / 100 : 0;
     el.value = dig ? ajTexto() : (AJ.neg ? '-' : '');
     document.querySelectorAll('[data-a="aj-sinal"]').forEach(b => b.classList.toggle('on', (b.dataset.v === '-') === AJ.neg));
+    return;
+  }
+  if (el.dataset.pf && PF) {  // o total do banco: o que falta ou sobra muda embaixo, sem sair do campo
+    const dig = el.value.replace(/\D/g, '').slice(0, 13), f = faturaPorChave(PF.k);
+    PF.valor = dig ? parseInt(dig, 10) / 100 : 0;
+    el.value = dig ? NF2.format(PF.valor) : '';
+    if (f) $('#pf-dif').innerHTML = difFaturaHTML(f);
     return;
   }
   if (el.dataset.pg && PG) {

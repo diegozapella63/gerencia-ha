@@ -48,6 +48,7 @@ import beneficios  # noqa: E402
 import brasilapi  # noqa: E402
 import milhas  # noqa: E402
 import novidades  # noqa: E402
+import extrato  # noqa: E402
 import graficos  # noqa: E402
 import promocoes  # noqa: E402
 import cotacoes  # noqa: E402
@@ -58,7 +59,7 @@ import pessoas_cor  # noqa: E402
 import internet  # noqa: E402
 import uma_vez  # noqa: E402
 
-VERSAO = "1.199.0"
+VERSAO = "1.200.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -4001,6 +4002,21 @@ def e_limite_saida(e):
     return bool(_LIMITE_RE.search(getattr(e, "tecnico", "") or str(e)))
 
 
+def extrato_ler(corpo):
+    """1.200.0 (GE-R04): o arquivo do extrato ou da fatura (OFX ou CSV), sem IA: as linhas para conferir, como as do Ler com IA. Nada
+    dele fica guardado."""
+    try:
+        dados = base64.b64decode(str(corpo.get("b64") or "").split(",", 1)[-1], validate=True)
+    except (ValueError, TypeError):
+        raise ValueError("Arquivo inválido.")
+    lido, d = extrato.ler(dados), ler()
+    banco = banco_visto({"banco": lido["banco"], "banco_codigo": lido["banco_codigo"]}, d)
+    if not banco:  # o CSV não diz de que banco é: o cadastrado que aparece no nome do arquivo
+        nome, curto = brasilapi._norm(corpo.get("nome")), lambda b: re.sub(r"\bbanco\b", "", brasilapi._norm(b.get("nome"))).strip()
+        banco = next((str(b["nome"]) for b in d["bancos"] if len(curto(b)) > 2 and curto(b) in nome), "")
+    return {"lancamentos": [dict(x, banco=banco) for x in extrato.para_conferir(lido)], "investimentos": []}
+
+
 def ia_ler(corpo):
     d = ler()
     if not ia_ligada(d):
@@ -6982,6 +6998,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.enviar(200, salvar_foto(self.corpo_json()))
             if p == "/api/ia/ler":
                 return self.enviar(200, ia_ler(self.corpo_json()))
+            if p == "/api/extrato":
+                return self.enviar(200, extrato_ler(self.corpo_json()))
             if p == "/api/beneficios/ler":
                 return self.enviar(200, beneficios_ler(self.corpo_json()))
             if p == "/api/beneficios/explicar":

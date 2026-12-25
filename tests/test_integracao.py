@@ -209,6 +209,34 @@ class TestPagar(unittest.TestCase):
         with self.assertRaisesRegex(LookupError, "Fatura não encontrada"):
             I.pagar(d, "f:cc|2026-07-10")
 
+    def test_a_diferenca_da_fatura(self):
+        """1.200.0 (GE-R42): o total do banco é outro: a diferença entra na fatura, e desfazer o pagamento a leva junto."""
+        for banco, tipo, cat in ((None, "despesa", "c-outros-gastos"), (None, "receita", "c-outros-receb")):
+            d = dados()
+            d["categorias"] = [{"id": cat, "nome": "Outros"}]
+            f = I._achar_fatura(d, "f:cc|2026-12-10")
+            banco = f["valor"] + (34.9 if tipo == "despesa" else -12)
+            n = len(d["lancamentos"])
+            with self.subTest(tipo=tipo):
+                I.pagar(d, "f:cc|2026-12-10", hoje=HOJE)
+                self.assertEqual(I.dif_da_fatura(d, f, banco, HOJE), 34.9 if tipo == "despesa" else -12)
+                x = d["lancamentos"][-1]
+                self.assertEqual((x["tipo"], x["descricao"], x["valor"], x["categoria"], x["cartao"], x["pago"], x["fatura"]),
+                                 (tipo, "Diferença da fatura", 34.9 if tipo == "despesa" else 12, cat, True, True, "2026-12-10"))
+                self.assertLessEqual(x["data"], HOJE.isoformat())
+                depois = I._achar_fatura(d, "f:cc|2026-12-10")
+                self.assertEqual((depois["valor"], depois["pago"]), (round(banco, 2), True), "a fatura fica com o total do banco")
+                I.pagar(d, "f:cc|2026-12-10", pago=False)
+                self.assertFalse([l for l in d["lancamentos"] if l.get("dif_fatura")])
+                self.assertEqual(I._achar_fatura(d, "f:cc|2026-12-10")["valor"], f["valor"])
+        d = dados()
+        d["categorias"] = []
+        f = I._achar_fatura(d, "f:cc|2026-12-10")
+        n = len(d["lancamentos"])
+        self.assertEqual((I.dif_da_fatura(d, f, f["valor"], HOJE), len(d["lancamentos"])), (0.0, n), "o mesmo total: nada entra")
+        I.dif_da_fatura(d, f, f["valor"] + 1)
+        self.assertEqual(d["lancamentos"][-1]["categoria"], "", "sem a categoria Outros")
+
     def test_erros(self):
         d = dados()
         with self.assertRaisesRegex(ValueError, "recebimento"):
