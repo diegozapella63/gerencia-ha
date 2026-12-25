@@ -94,7 +94,7 @@ Abra `http://localhost:8099`. Em **Carregar exemplo** aparecem dados inventados.
 4. `gerencia/CHANGELOG.md`: nova seção no topo, em português, do ponto de vista de quem usa (o que mudou na tela, não no código).
 5. `gerencia/DOCS.md` quando muda o comportamento ou aparece algo novo.
 6. `python3 tools/montar_previa.py` e commit também de `preview/gerencia-previa.html`.
-7. Commit em `main` com mensagem em português ("GerencIA 1.24.0: ..."), `git pull --rebase` e push. O GitHub roda todos os testes a cada push (aba Actions).
+7. Commit em `main` com mensagem em português ("GerencIA 1.24.0: ..."), `git pull --rebase` e push no ramo `pronto` (`git push origin HEAD:pronto`): o `main` anda sozinho quando a imagem do app está guardada (`PADROES.md`, **Toda mudança**). O GitHub roda todos os testes a cada push (aba Actions).
 
 ## Arquivos iguais em todos os apps
 
