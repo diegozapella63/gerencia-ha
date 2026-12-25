@@ -714,8 +714,7 @@ class TestCameraSemHttps(TelaIA):
         self.responder([FEIRA])
         self.nova_despesa()
         self.clicar('#folhas [data-a="ia-de"][data-ini="camera"]')
-        self.assertEqual(self.texto("#camera .cam-msg p"), "A câmera só abre aqui com o Home Assistant num endereço seguro (https), "
-                                                           "como o do Home Assistant Cloud. Dá para tirar a foto pelo celular e escolher.")
+        self.assertEqual(self.texto("#camera .cam-msg p"), "A câmera não abre aqui. Escolha uma foto.")
         escolha = self.galeria('#camera [data-a="cam-galeria"]')
         self.assertEqual(escolha.element.get_attribute("capture"), "environment")
         escolha.set_files(JPG)

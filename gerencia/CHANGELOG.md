@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.193.4
+
+- **Sobre**: os cartões **Por que CorrerIA?** e **Os apps** voltam a fechar pelo título, com a seta, e o **Fechar tudo** fica no alto.
+- **Câmera**: quando ela não abre, o aviso é curto e traz o **Escolher foto**.
+
 ## 1.193.3
 
 - **Aparência**: os cantos dos quadros, dos botões e dos campos e a chave de ligar têm a mesma medida nos 8 apps.

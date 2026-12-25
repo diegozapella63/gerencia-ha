@@ -2548,11 +2548,12 @@ class TestMaisSobre(TelaMais):
     def test_os_sete_apps_cada_um_com_a_linha_e_o_github(self):
         self.abrir_sobre()
         self.assertEqual(self.texto("#os-apps .mais-head h2"), "Os apps")
-        # 1.192.0: os cartões do Sobre não fecham, como nos outros apps (nem o que ficou guardado como fechado)
+        # 1.193.4: os cartões do Sobre fecham pelo título, e o aparelho lembra; o Fechar tudo fica no alto
         self.js("(T.fechadas().add('os-apps'), T.render(), true)")
         self.addCleanup(lambda: self.js("(T.fechadas().delete('os-apps'), true)"))
-        self.assertEqual(self.js("[...document.querySelectorAll('.sb-pagina .card')].map(c => [c.classList.contains('fechada'), c.querySelector('.mais-head').hasAttribute('aria-expanded')])"),
-                         [[False, False], [False, False]])
+        self.assertEqual(self.js("[...document.querySelectorAll('.sb-pagina .card')].map(c => [c.classList.contains('fechada'), c.querySelector('.mais-head').getAttribute('aria-expanded')])"),
+                         [[False, 'true'], [True, 'false']])
+        self.pg.wait_for_selector(".sb-pagina > .dobrar-linha > .dobrar-tudo:not([hidden])")
         self.clicar("#os-apps .mais-head")
         self.assertTrue(self.js("document.querySelector('#os-apps .sb-apps').offsetHeight > 0"))
         linhas = self.js("[...document.querySelectorAll('#os-apps .sb-app')].map(a => [a.querySelector('.sb-wm').textContent, a.getAttribute('href'), a.querySelector('.mb > span').textContent])")

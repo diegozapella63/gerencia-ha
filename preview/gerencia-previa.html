@@ -4318,7 +4318,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.193.3';
+const VERSAO = '1.193.4';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -10116,7 +10116,7 @@ async function abrirCamera(aoUsar) {
   if (!camOk()) {
     CAM.status = 'erro';
     CAM.erro = window.isSecureContext === false
-      ? 'A câmera só abre aqui com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud. Dá para tirar a foto pelo celular e escolher.'
+      ? 'A câmera não abre aqui. Escolha uma foto.'
       : 'Este navegador não deixa usar a câmera aqui. Dá para tirar a foto pelo celular e escolher.';
     pintarCamera();
     return;
@@ -12092,7 +12092,8 @@ const marcaNome = n => `<span class="sb-wm">${n.slice(0, -2)}<span>${n.slice(-2)
 const linkFora = (href, corpo, cls) => `<a class="${cls}" href="${href}" target="_blank" rel="noopener">${corpo}</a>`;
 function maisSobre() {
   const app = r => r === 'gerencia-ha';
-  return `<div class="sobre-topo">
+  return `<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas=".card > .mais-head" data-escopo=".sb-pagina" data-min="1" hidden></button></div>
+    <div class="sobre-topo">
       <span class="sb-raio" aria-hidden="true">${ic('zap')}</span>
       <h2 class="sb-nome">Correr<span>IA</span> Code</h2>
       <p class="sb-oque">desenvolvimento de softwares</p>
@@ -14867,7 +14868,7 @@ function aplicarDobras(raiz = document) {
   const f = fechadas();
   for (const cab of raiz.querySelectorAll('.card > .mais-head, .card > .rot')) {
     const card = cab.parentElement, k = chaveDobra(card);
-    if (!k || card.closest('.sb-pagina')) continue;  // 1.192.0: os do Sobre não fecham, como nos outros apps
+    if (!k) continue;
     // 1.147.0: um cartão com data-fechado começa fechado (a Tabela por mês do Fluxo); aberto, fica guardado como «+chave»
     const off = card.hasAttribute('data-fechado') ? !f.has('+' + k) : f.has(k);
     card.classList.add('dobra');
