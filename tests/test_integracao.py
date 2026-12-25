@@ -4,6 +4,7 @@ import os
 import re
 import stat
 import unittest
+from calendar import monthrange
 from datetime import date
 
 from tests.base import pasta_temp
@@ -284,6 +285,29 @@ class TestNova(unittest.TestCase):
         l = d["lancamentos"][-1]
         self.assertEqual((l["id"], len(l["descricao"]), l["valor"], l["data"], l["pago"], l["categoria"]), (cid, 120, 100.0, "2026-11-30", False, "c-casa"))
         self.assertTrue(l["descricao"].startswith("Conserto"))
+
+    def test_no_fim_do_mes(self):
+        self.assertEqual(I.listar(dados(), date(2026, 11, 1), date(2026, 11, 30), HOJE)["no_mes"], ["ultimo_dia", "ultimo_dia_util"])
+        base = {"descricao": "Aluguel", "valor": 900, "vencimento": "2026-11-30", "repete": "mensal"}
+
+        def venc(d, cid, ym):
+            a, m = int(ym[:4]), int(ym[5:])
+            contas = I.listar(d, date(a, m, 1), date(a, m, monthrange(a, m)[1]), HOJE)["contas"]
+            return next(c["vencimento"] for c in contas if c["id"] == f"v:{cid.split(':')[1]}:{ym}")
+
+        d = dados()
+        dia = I.nova(d, dict(base, no_mes="ultimo_dia"))
+        util = I.nova(d, dict(base, no_mes="ultimo_dia_util"))
+        self.assertEqual([(r["dia"], r.get("fds")) for r in d["recorrencias"][-2:]], [(31, None), (31, "sex")])
+        self.assertEqual((dia.split(":")[2], util.split(":")[2]), ("2026-11", "2026-11"))
+        self.assertEqual([venc(d, dia, ym) for ym in ("2026-11", "2026-12", "2027-01", "2027-02")], ["2026-11-30", "2026-12-31", "2027-01-31", "2027-02-28"])
+        self.assertEqual([venc(d, util, ym) for ym in ("2026-11", "2027-01", "2027-02")], ["2026-11-30", "2027-01-29", "2027-02-26"], "31/01 e 28/02 são domingos")
+        # de tantos em tantos meses também; por ano, uma palavra que não existe e uma lista não mudam o dia
+        I.nova(d, dict(base, repete="meses", cada=2, no_mes="ultimo_dia"))
+        self.assertEqual((d["recorrencias"][-1]["dia"], d["recorrencias"][-1]["cada"]), (31, 2))
+        for extra in ({"repete": "anual", "no_mes": "ultimo_dia"}, {"no_mes": "meio"}, {"no_mes": ["ultimo_dia"]}, {}):
+            I.nova(d, dict(base, **extra))
+            self.assertEqual((d["recorrencias"][-1]["dia"], d["recorrencias"][-1].get("fds")), (30, None), extra)
 
     def test_mensal_e_anual(self):
         d = dados()

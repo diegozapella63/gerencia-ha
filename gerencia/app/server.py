@@ -60,7 +60,7 @@ import internet  # noqa: E402
 import uma_vez  # noqa: E402
 import vencimentos  # noqa: E402
 
-VERSAO = "1.201.0"
+VERSAO = "1.202.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -5513,10 +5513,13 @@ def rotina_oport():
 # hora, enfim o padrão de notificação que já temos"): com o Salário por hora ligado, nos dias e no horário escolhidos, se as
 # horas de hoje ainda não foram lançadas, o aviso vai para os celulares de Quem recebe; uma vez por dia.
 HORAS_AVISO_ARQ = os.path.join(DATA_DIR, "horas_aviso.json")
+HORAS_DE_NOVO = timedelta(minutes=10)
+_horas_recusa = {"ate": None}  # 1.202.0: o Home Assistant não aceitou o aviso: até quando esperar para tentar de novo
 
 
 def horas_aviso_vez(d, agora=None):
-    """Devolve quantos celulares receberam. O dia fica anotado mesmo com as horas já lançadas (não avisa mais hoje)."""
+    """Devolve quantos celulares receberam. O dia fica anotado mesmo com as horas já lançadas (não avisa mais hoje); 1.202.0: com o
+    Home Assistant recusando o aviso, não (o aviso é só de hoje: tenta de novo em 10 minutos)."""
     aj = d["ajustes"]
     agora = agora or datetime.now()
     if aj.get("hora_on") is not True or aj.get("hora_aviso") is not True or not aj.get("hora_aviso_para"):
@@ -5530,6 +5533,9 @@ def horas_aviso_vez(d, agora=None):
         anotado = {}
     if isinstance(anotado, dict) and anotado.get("dia") == hoje:
         return 0
+    ate = _horas_recusa["ate"]
+    if ate and ate - HORAS_DE_NOVO <= agora < ate:
+        return 0
     enviados = 0
     if horas.falta_hoje(d, hoje):
         try:
@@ -5539,6 +5545,9 @@ def horas_aviso_vez(d, agora=None):
             return 0  # tenta de novo na próxima volta
         enviados = AVISOS.enviar(alvos, avisos.texto_horas(), "gerencia-horas", grupo="gerencia-horas", canal="Horas do dia",
                                  caminho="/horas") if alvos else 0
+        if alvos and not enviados:
+            _horas_recusa["ate"] = agora + HORAS_DE_NOVO
+            return 0
     gravar_arquivo(HORAS_AVISO_ARQ, json.dumps({"dia": hoje}))
     return enviados
 

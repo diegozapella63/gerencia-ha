@@ -214,8 +214,8 @@ def listar(d, de, ate, hoje=None):
     # 1.93.1: com a cor, para o Adicionar › Conta do CronologIA mostrar as categorias em botões, na cor de cada uma
     categorias = [{"id": c.get("id"), "nome": c.get("nome", ""), **({"cor": c["cor"]} if c.get("cor") else {})} for c in d.get("categorias", [])
                   if c.get("tipo", "despesa") == "despesa"]
-    # 1.192.0: o que o repete da nova aceita, para o CronologIA só oferecer o Outro quando este GerencIA entende
-    return {"hoje": hoje.isoformat(), "contas": out, "categorias": categorias, "repete": list(calc.REPETE)}
+    # 1.192.0: o que o repete da nova aceita, para o CronologIA só oferecer o Outro quando este GerencIA entende (1.202.0: e o no_mes)
+    return {"hoje": hoje.isoformat(), "contas": out, "categorias": categorias, "repete": list(calc.REPETE), "no_mes": list(NO_MES)}
 
 
 # ---------------------------------------------------------------- avisos
@@ -501,6 +501,11 @@ def pagar(d, cid, valor=None, pago=True, dia=None, hoje=None):
     _marcar(d, l, pago, valor if pago else None, dia, hoje)
 
 
+# 1.202.0: a conta de todo mês (ou de tantos em tantos meses) que o CronologIA cria no fim do mês: o fixo do dia 31, que nos meses mais
+# curtos cai no último dia; no dia útil, com o fds dos fixos (que também foge do feriado)
+NO_MES = {"ultimo_dia": {"dia": 31}, "ultimo_dia_util": {"dia": 31, "fds": "sex"}}
+
+
 def nova(d, corpo):
     desc = str(corpo.get("descricao") or "").strip()[:120]
     if not desc:
@@ -525,6 +530,8 @@ def nova(d, corpo):
     base = {"tipo": tipo, "descricao": desc, "valor": valor, "categoria": cat, "conta": "", "cartao": False, "obs": obs}
     if repete in ("mensal", "anual", "meses"):
         r = dict(base, id="r-" + uid(), dia=venc.day, inicio=venc.isoformat()[:7], fim=None, **calc.repeticao(repete, corpo.get("cada")))
+        if repete != "anual":
+            r.update(NO_MES.get(str(corpo.get("no_mes") or ""), {}))
         d["recorrencias"].append(r)
         return f"v:{r['id']}:{venc.isoformat()[:7]}"
     l = dict(base, id=uid(), data=venc.isoformat(), pago=corpo.get("pago") is True)

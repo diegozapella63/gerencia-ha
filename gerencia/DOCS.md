@@ -500,10 +500,10 @@ Rotas usadas pelo CronologIA (todas com `Authorization: Bearer <chave>`):
 
 | Método | Rota | O que faz |
 | --- | --- | --- |
-| GET | `/api/integracao/contas?de=AAAA-MM-DD&ate=AAAA-MM-DD` | Contas do período e as atrasadas dos últimos 2 meses: `{id, tipo: conta\|fixo\|fatura, descricao, valor, vencimento, pago, atrasada, categoria, conta}`, as categorias de gasto e, em `repete`, o que o `/nova` aceita. |
+| GET | `/api/integracao/contas?de=AAAA-MM-DD&ate=AAAA-MM-DD` | Contas do período e as atrasadas dos últimos 2 meses: `{id, tipo: conta\|fixo\|fatura, descricao, valor, vencimento, pago, atrasada, categoria, conta}`, as categorias de gasto e, em `repete` e `no_mes`, o que o `/nova` aceita. |
 | POST | `/api/integracao/pagar` | `{id, valor?, data?}`: dá baixa, e um aporte soma no investimento. `data` é o dia em que a conta foi paga, de hoje até 60 dias atrás; sem ela, hoje. O `integracao.json` diz que aceita a data com `"paga_com_data": true`. |
 | POST | `/api/integracao/desfazer` | `{id}`: volta para a pagar e tira do investimento o que o aporte somou. |
-| POST | `/api/integracao/nova` | `{descricao, valor, vencimento, repete: nao\|mensal\|anual\|meses, cada?, categoria?}`. Com `repete: meses`, `cada` diz de quantos em quantos meses (de 1 a 120). Com `tipo: receita` e `pago: true`, um recebimento já recebido (a venda de um item do InventarIA). |
+| POST | `/api/integracao/nova` | `{descricao, valor, vencimento, repete: nao\|mensal\|anual\|meses, cada?, no_mes?, categoria?}`. Com `repete: meses`, `cada` diz de quantos em quantos meses (de 1 a 120). Com `mensal` ou `meses`, `no_mes` é `ultimo_dia` ou `ultimo_dia_util`; sem ele, vale o dia do vencimento. Com `tipo: receita` e `pago: true`, um recebimento já recebido (a venda de um item do InventarIA). |
 
 ## Conta de luz pelo consumo
 

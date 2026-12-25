@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.202.0
+
+- **Contas do CronologIA**: a conta de todo mês criada lá pode cair no último dia do mês ou no último dia útil. Com o CronologIA
+  1.231.0 ou mais novo.
+- **Aviso das horas do dia**: se o Home Assistant recusa o aviso, o app tenta de novo de 10 em 10 minutos. Antes, o aviso daquele
+  dia se perdia.
+
 ## 1.201.0
 
 - **Limite por mês nas categorias**: escreva na categoria quanto você quer gastar por mês. **Caixa › Categorias** mostra quanto

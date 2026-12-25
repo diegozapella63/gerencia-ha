@@ -90,6 +90,19 @@ class TestAvisar(unittest.TestCase):
             self.assertEqual(S.horas_aviso_vez(dados(), SEG_19), 0)
         self.assertFalse(os.path.exists(S.HORAS_AVISO_ARQ), "tenta de novo na próxima volta")
 
+    def test_o_home_assistant_recusou_tenta_de_novo_no_mesmo_dia(self):
+        S._horas_recusa["ate"] = None
+        self.addCleanup(S._horas_recusa.update, ate=None)
+        with mock.patch.object(S.AVISOS, "enviar", return_value=0) as env:
+            self.assertEqual(S.horas_aviso_vez(dados(), SEG_19), 0)
+            self.assertFalse(os.path.exists(S.HORAS_AVISO_ARQ), "o dia não fica anotado")
+            S.horas_aviso_vez(dados(), SEG_19.replace(minute=9))
+            self.assertEqual(env.call_count, 1, "espera 10 minutos")
+            S.horas_aviso_vez(dados(), SEG_19.replace(minute=10))
+            self.assertEqual(env.call_count, 2)
+        self.assertEqual(S.horas_aviso_vez(dados(), SEG_19.replace(minute=20)), 2, "voltou: avisa")
+        self.assertEqual(S.horas_aviso_vez(dados(), SEG_19.replace(minute=40)), 0, "e uma vez só")
+
     def test_testar(self):
         self.assertEqual(S.testar_aviso("u-ana", "horas"), {"enviados": 2})
         env = self.enviados[-1][1]
