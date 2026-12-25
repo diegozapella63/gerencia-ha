@@ -9,6 +9,8 @@ Seu dinheiro dentro do Home Assistant: o caixa do dia a dia (o que entra, o que 
 
 O app abre pela barra lateral. Quem já está logado no Home Assistant usa direto, sem outra senha, e o app cumprimenta pelo nome.
 
+**Menu do lado**: no computador, o botão ao lado do nome do app recolhe o menu, e a tela ganha a largura. Ficam os ícones, com o número vermelho no canto; passe o mouse para ver o nome da tela. O mesmo botão abre de novo, e o aparelho lembra.
+
 Numa instalação nova, o que vai além do básico começa desligado e se liga em **Mais › Configurações**: a ligação com o **CronologIA**, o **Somar os bens** do InventarIA, as **Dicas de economia** e as **Oportunidades** de investimento. Quem já usava continua como estava.
 
 Na primeira vez, a Agora mostra **Vamos começar**: cadastrar o salário e os gastos fixos, um investimento, ler uma fatura ou um print com IA, importar um backup ou **ver com dados de exemplo** (depois, **Apagar exemplo** tira tudo).

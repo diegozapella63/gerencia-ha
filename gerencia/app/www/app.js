@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.193.4';
+const VERSAO = '1.194.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -186,6 +186,8 @@ const P = {
   'mic': '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>',
   'smartphone': '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
   // 1.192.0: os desenhos combinados dos 8 apps (a tabela dos ícones do PADROES.md)
+  'panel-left-close': '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',
+  'panel-left-open': '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>',
   'clipboard-list': '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
   'gauge': '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
   'activity': '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
@@ -10442,6 +10444,20 @@ function irBuscar() {
   salvarUI(); render(); window.scrollTo(0, 0);
   const q = $('#q'); if (q) q.focus();
 }
+/* 1.194.0 (o dono: "os menus dos 8 apps com opção de retrair o menu da direita quando aberto em tela grande"): o botão ao lado do nome
+   recolhe a barra para só os ícones das telas, e a tela ganha a largura; o aparelho lembra. O lado-curto do body só vale com a
+   barra à vista (styles.css) */
+let CURTO = store.get('ladoCurto', false) === true;
+const vestirLado = () => document.body.classList.toggle('lado-curto', CURTO);
+const dicaLado = nome => CURTO ? ` title="${nome}"` : '';
+const dobraLado = () => { const n = CURTO ? 'Abrir o menu' : 'Recolher o menu'; return `<button type="button" class="side-dobra" data-a="lado-dobrar" tabindex="-1" aria-label="${n}" title="${n}">${ic(CURTO ? 'panel-left-open' : 'panel-left-close')}</button>`; };
+function dobrarLado() {
+  CURTO = !CURTO;
+  store.set('ladoCurto', CURTO);
+  vestirLado(); pintarLado();
+  window.dispatchEvent(new Event('resize'));  // as colunas, os números e os gráficos na largura nova
+}
+vestirLado();
 function pintarLado() {
   let el = $('#lado');
   if (!el) { el = document.createElement('aside'); el.id = 'lado'; el.setAttribute('aria-label', 'Menu'); document.body.prepend(el); }
@@ -10451,14 +10467,14 @@ function pintarLado() {
   const itemAberto = naCarteira && ((u.banco && u.filtro === 'todos') || (u.filtro === 'terc' && u.pessoa && !u.banco));
   // 1.113.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
   const noRel = tab === 'mais' && (maisTela() === 'relatorio' || maisTela() === 'graficos');
-  const link = (k, n, i) => `<button class="side-link" data-a="tab" data-v="${k}" data-caminho="/${k === 'inicio' ? 'agora' : k}"${tab === k && !(k === 'investimentos' && itemAberto) && !(k === 'mais' && noRel) ? ' aria-current="page"' : ''}${k === 'inicio' ? falaAgora() : ''}>${ic(i)}<span>${n}</span>${k === 'inicio' ? seloAgora() : ''}</button>`;
-  let h = `<button type="button" class="side-brand marca" data-a="tab" data-v="inicio" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${iconeApp()}Gerenc<span>IA</span></button><nav class="side-nav" aria-label="Seções">
+  const link = (k, n, i) => `<button class="side-link" data-a="tab" data-v="${k}" data-caminho="/${k === 'inicio' ? 'agora' : k}"${tab === k && !(k === 'investimentos' && itemAberto) && !(k === 'mais' && noRel) ? ' aria-current="page"' : ''}${k === 'inicio' ? falaAgora() : ''}${dicaLado(n)}>${ic(i)}<span>${n}</span>${k === 'inicio' ? seloAgora() : ''}</button>`;
+  let h = `<div class="side-alto"><button type="button" class="side-brand marca" data-a="tab" data-v="inicio" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${iconeApp()}${CURTO ? '' : 'Gerenc<span>IA</span>'}</button>${dobraLado()}</div><nav class="side-nav" aria-label="Seções">
     ${link('inicio', 'Agora', 'clock')}
     ${/* 1.127.1 (o dono: "eliminar o Buscar do gerencia… pq ele nada mais abre do que os investimentos"): sem o Buscar; a tecla / continua */ ''}
     ${/* 1.157.0 (o dono, com o print do Caixa na barra lateral: "tira esse cara em vermelho ali"): sem o número das atrasadas */ ''}    ${link('caixa', 'Caixa', 'fluxo')}
     ${link('investimentos', 'Investimentos', 'wallet')}
-    ${/* 1.120.0 (o PADROES.md, «Tela grande»: o Relatório na barra lateral; o Mais não repete) */ ''}<button class="side-link" data-a="mais-tela" data-v="graficos" data-caminho="/graficos"${maisTela() === 'graficos' ? ' aria-current="page"' : ''}>${ic('chart-column')}<span>Gráficos</span></button>
-    <button class="side-link" data-a="mais-tela" data-v="relatorio" data-caminho="/relatorio"${maisTela() === 'relatorio' ? ' aria-current="page"' : ''}>${ic('clipboard-list')}<span>Relatório</span></button>
+    ${/* 1.120.0 (o PADROES.md, «Tela grande»: o Relatório na barra lateral; o Mais não repete) */ ''}<button class="side-link" data-a="mais-tela" data-v="graficos" data-caminho="/graficos"${maisTela() === 'graficos' ? ' aria-current="page"' : ''}${dicaLado('Gráficos')}>${ic('chart-column')}<span>Gráficos</span></button>
+    <button class="side-link" data-a="mais-tela" data-v="relatorio" data-caminho="/relatorio"${maisTela() === 'relatorio' ? ' aria-current="page"' : ''}${dicaLado('Relatório')}>${ic('clipboard-list')}<span>Relatório</span></button>
     ${/* 1.145.0: o Relatório de oportunidades e benefícios é uma aba do Relatório (sem a linha Oportunidades) */ ''}
     ${link('mais', 'Mais', 'dots')}</nav>`;
   const pb = new Map();
@@ -10820,6 +10836,7 @@ document.addEventListener('click', ev => {
       break;
     }
     case 'mais-tela': irPara('mais', null, v); break;
+    case 'lado-dobrar': dobrarLado(); break;
     case 'mais-volta': irPara('mais'); break;
     case 'dc': case 'dc-cal': case 'dc-mes': case 'dc-meses': case 'dc-ir': dcAcao(a, id, v || ''); break;
     case 'novo':

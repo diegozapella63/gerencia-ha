@@ -330,7 +330,7 @@ class TestRespiro(_Telas):
             with self.subTest(largura=w):
                 self.largura(w)
                 self.em(tab="mais", maisTela="sobre")
-                c = self.caixas(".sb-pagina > *")
+                c = self.caixas(".sb-pagina > :not(.dobrar-linha)")  # 1.193.4: a linha do Fechar tudo, em cima deles
                 self.assertEqual([round(b["top"] - a["bottom"]) for a, b in zip(c, c[1:])], [18, 18, 18])
 
     def test_18_px_entre_as_fileiras_dos_graficos(self):
