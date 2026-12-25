@@ -4345,7 +4345,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.196.0';
+const VERSAO = '1.197.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -11156,6 +11156,9 @@ function cardMemoria() {
       <button class="icbtn" data-a="mem-del" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar">${ic('trash')}</button></div>`).join('')}</div>` : ''}
   </section>`;
 }
+// 1.197.0 (o dono, com a lista de ideias: "Os 8 juntos / Pode fazer essa sessão inteira"): o Gemini do CorrerIA na Fala para
+// texto; a tela diz para onde o áudio vai
+const FALA_GOOGLE = 'O áudio vai para o Google. No nível grátis, o Google usa o áudio para melhorar os produtos dele.';
 function cardFalar() {
   const v = S.voz, s = S.ia, falas = (v && v.opcoes) || [], motor = S.d.ajustes.voz_motor || '';
   // o microfone só aparece com a IA pronta (vozPronta): com ela fora do ar, não diz que está pronto
@@ -11168,7 +11171,7 @@ function cardFalar() {
     ${maisLead('Quem transforma a sua fala em texto, na Conversa.')}
     <div class="status ${st[0]}"><span><b>${st[1]}</b>${st[2] ? ` · ${st[2]}` : ''}</span></div>
     ${falas.length ? `<div class="campo"><label class="lbl" for="voz-motor">${ic('mic', 'ic-s')}Fala para texto</label><select id="voz-motor" class="inp" data-ajuste-sel="voz_motor" aria-label="Fala para texto">
-      <option value="">Automático${auto}</option>${falas.map(o => `<option value="${esc(o.id)}"${o.id === motor ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></div>` : ''}
+      <option value="">Automático${auto}</option>${falas.map(o => `<option value="${esc(o.id)}"${o.id === motor ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select>${motor === 'correria.gemini' && !v.escolha_sumiu ? `<p class="ajuda">${FALA_GOOGLE}</p>` : ''}</div>` : ''}
     ${DEMO ? '' : `<button class="btn out" data-a="voz-verificar">${ic('refresh')}Verificar de novo</button>`}
     ${v && !v.pronta && !v.fora && !DEMO ? `<div class="passos-box"><b>Como configurar</b><ol class="passos">
       <li>Com o ${site('https://www.nabucasa.com/', 'Home Assistant Cloud')}, a fala para texto já vem pronta.</li>
@@ -13654,7 +13657,7 @@ function maisIntegracoes() {
 
 /* --------- Uso da IA (igual ao do InventarIA): hoje, 7 dias e o mês, gráfico por dia e as últimas chamadas */
 // 1.183.0 (o dono: "tudo que chama a IA precisa ter um nome claro do que é"; "vale para todos os apps"): cada tipo diz o que é
-const USO_TIPO = { beneficios: 'Ler benefícios', energia: 'Preço da energia (kWh)', milhas: 'Ler milhas', ofertas: 'Ler ofertas de investimento', promocoes: 'Promoções de assinaturas', caixa: 'Ler lançamentos', invest: 'Ler investimentos', holerite: 'Ler recibo de pagamento', precos: 'Conferir preço de assinatura', fala: 'Falar os lançamentos', ler: 'Ler arquivo com IA', saldos: 'Atualizar investimentos', chat: 'Conversa por chat', whatsapp: 'Conversa no CorrerIA' };
+const USO_TIPO = { beneficios: 'Ler benefícios', energia: 'Preço da energia (kWh)', milhas: 'Ler milhas', ofertas: 'Ler ofertas de investimento', promocoes: 'Promoções de assinaturas', caixa: 'Ler lançamentos', invest: 'Ler investimentos', holerite: 'Ler recibo de pagamento', precos: 'Conferir preço de assinatura', fala: 'Falar os lançamentos', voz: 'Passar a fala para texto', ler: 'Ler arquivo com IA', saldos: 'Atualizar investimentos', chat: 'Conversa por chat', whatsapp: 'Conversa no CorrerIA' };
 const USO_RES = { ok: '', cota: 'recusado pelo limite', erro: 'erro' };  // 1.171.0: «cota» vira «limite»
 const DIA_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const milTokens = n => { n = +n || 0; return n >= 1e6 ? `${(n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : n >= 1000 ? `${Math.round(n / 1000)} mil` : String(Math.round(n)); };
@@ -15519,7 +15522,7 @@ document.addEventListener('click', ev => {
         if (k === 'dicas') carregarDicas();
         if (k === 'oportunidades') { S.oport = undefined; S.promos = undefined; render(); }
         if (k === 'email' || k === 'correria') { S.emails = undefined; carregarEmails(k === 'email'); }
-        if (k === 'correria') { S.ia = null; render(); }  // 1.169.0: o Claude e o Gemini do CorrerIA vêm e vão nas caixas das IAs
+        if (k === 'correria') { S.ia = null; carregarVoz(); render(); }  // 1.169.0: o Claude e o Gemini do CorrerIA vêm e vão nas caixas das IAs; 1.197.0: e no Falar
         // ligou o aviso sem ninguém escolhido: começa com quem está usando o app
         const para = { dicas_aviso: 'dicas_para', email_aviso: 'email_para', op_aviso: 'op_para', en_aviso: 'en_para', ben_auto: 'ben_para', hora_aviso: 'hora_aviso_para' }[k];
         if (para && nv && !(S.d.ajustes[para] || []).length) carregarPessoasAviso().then(r => {

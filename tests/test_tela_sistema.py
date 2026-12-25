@@ -532,6 +532,22 @@ class TestTelaComServidor(TelaServidor):
         self.assertEqual(self.limpo("#ia .status"), "Pronta. Usando IA da Casa.")
         self.assertEqual(self.js("document.querySelector('#ia-ent').selectedOptions[0].textContent"), "IA da Casa", "1.76.0: para conversar, a de texto serve")
 
+    def test_1_197_0_falar_pelo_gemini(self):
+        """O Gemini do CorrerIA na Fala para texto: escolhido, a tela diz para onde o áudio vai; o que saiu do CorrerIA, não."""
+        gemini = {"id": "correria.gemini", "nome": "Gemini (pelo CorrerIA)"}
+        opcoes = [{"id": "stt.casa", "nome": "Fala da Casa"}, gemini]
+        self.abrir(base(ajustes={"corrigir": True, "voz_motor": "correria.gemini"}), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"})
+        self.responder("GET api/voz/status", 200, {"pronta": True, "nome": gemini["nome"], "selecionada": gemini["id"], "escolha_sumiu": False, "opcoes": opcoes})
+        self.clicar('#falar [data-a="voz-verificar"]')
+        self.esperar_aviso("Fala")
+        self.assertEqual(self.js("[...document.querySelectorAll('#voz-motor option')].map(o => o.textContent)"), ["Automático", "Fala da Casa", "Gemini (pelo CorrerIA)"])
+        self.assertEqual(self.limpo("#falar .status"), "Pronto para ouvir · Transcreve com Gemini (pelo CorrerIA).")
+        self.assertEqual(self.limpo("#falar .campo .ajuda"), "O áudio vai para o Google. No nível grátis, o Google usa o áudio para melhorar os produtos dele.")
+        self.responder("GET api/voz/status", 200, {"pronta": True, "nome": "Fala da Casa", "selecionada": "", "escolha_sumiu": True, "opcoes": opcoes[:1]})
+        self.clicar('#falar [data-a="voz-verificar"]')
+        self.pg.wait_for_function("() => !document.querySelector('#falar .campo .ajuda')")
+        self.assertIn("O escolhido não foi encontrado: usando o automático.", self.limpo("#falar .status"))
+
     def test_ia_nao_pronta_mostra_o_motivo(self):
         self.abrir(base(), ui={"tab": "mais", "maisTela": "config", "maisAba": "integracoes"})
         self.responder("GET api/ia/status", 200, {"pronta": False, "motivo": "Nenhuma IA configurada no Home Assistant.", "entidades": []})

@@ -57,7 +57,7 @@ import pessoas_cor  # noqa: E402
 import internet  # noqa: E402
 import uma_vez  # noqa: E402
 
-VERSAO = "1.196.0"
+VERSAO = "1.197.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -5719,8 +5719,31 @@ def avisar_promos(d, silencioso=False):
 
 # ---------------------------------------------------------------- Falar (fala para texto do Home Assistant)
 
+def gemini_fala():
+    """1.197.0 (o dono, com a lista de ideias: "Os 8 juntos / Pode fazer essa sessão inteira"): o nome do Gemini do
+    CorrerIA na Fala para texto, ou "" sem ele (a opção CorrerIA desligada aqui, ou o CorrerIA sem a chave do Gemini)."""
+    return central_ia.fala(CENTRAL_ARQ if correria_ligada() else None)
+
+
+def gemini_texto(pcm):
+    """O que foi dito, pelo Gemini do CorrerIA, com os tokens e o custo no Uso da IA."""
+    t0, uso, resultado, erro = time.time(), None, "ok", ""
+    try:
+        r = central_ia.transcrever(CENTRAL_ARQ if correria_ligada() else None, CORRERIA.chave(), "gerencia", pcm, log=log)
+        uso = r["uso"]
+        return r["texto"]
+    except central_ia.Erro as e:
+        resultado, erro = "cota" if e.codigo == "cota" else "erro", str(e)
+        raise voz.ErroVoz(erro) from None
+    finally:
+        try:
+            registrar_uso("voz", voz.GEMINI, 0, 0, 0, time.time() - t0, resultado, erro, uso=uso)
+        except Exception as e:  # noqa: BLE001
+            log("Uso da IA:", e)
+
+
 VOZ = voz.Voz(HA_API, HA_WS, TOKEN, log, simulada=IA_MOCK and not os.environ.get("GERENCIA_HA_WS"),
-              texto_simulado="Gastei 45 reais no mercado hoje no cartão e recebi 150 do João pelo Pix")
+              texto_simulado="Gastei 45 reais no mercado hoje no cartão e recebi 150 do João pelo Pix", gemini=(gemini_fala, gemini_texto))
 BENS = bens.Bens(log)
 
 

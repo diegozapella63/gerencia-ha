@@ -67,7 +67,10 @@ with sync_playwright() as p:
     # tecla /
     pg.click('#lado [data-v="inicio"]'); pg.wait_for_timeout(300)
     pg.keyboard.press('/'); pg.wait_for_timeout(400)
-    igual((pg.evaluate("document.activeElement.id"), pg.inner_text('.cab h1')), ('q', 'Investimentos'), 'tecla /: abre a Carteira com o cursor na busca')
+    igual((pg.evaluate("document.activeElement.id"), pg.inner_text('.cab h1')), ('ini-q', 'Agora'), '1.195.0: tecla /: o cursor no Procurar da tela')
+    pg.click('#lado [data-v="graficos"]'); pg.wait_for_timeout(500)
+    pg.keyboard.press('/'); pg.wait_for_timeout(400)
+    igual((pg.evaluate("document.activeElement.id"), pg.inner_text('.cab h1')), ('q', 'Investimentos'), 'tecla / numa tela sem Procurar: abre a Carteira com o cursor na busca')
     pg.keyboard.type('tesouro'); pg.wait_for_timeout(400)
     igual(sorted(pg.locator('.inv .inv-nome').all_inner_texts()), sorted(i['nome'] for i in st['investimentos'] if 'tesouro' in i['nome'].lower()), 'busca: os Tesouros')
     igual(pg.locator('#lado [data-a="buscar"]').count(), 0, '1.127.1: sem o Buscar na barra')

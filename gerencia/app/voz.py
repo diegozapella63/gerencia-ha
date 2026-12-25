@@ -5,7 +5,7 @@ no CronologIA, no ResolvIA e no MemorIA, o lib/voice.js faz o mesmo em Node.
 O motor é o escolhido no app (uma lista, como a da IA: uma linha por motor de fala para texto) ou, sem escolha, o do
 assistente de voz preferido (Configurações › Assistentes de voz; com o Home Assistant Cloud, stt.home_assistant_cloud),
 com o idioma dele; sem assistente, a primeira entidade stt.*. Uma escolha de antes, de um assistente ("pipeline:<id>"),
-vale como o motor dele.
+vale como o motor dele. O Gemini do CorrerIA (GerencIA 1.197.0) é mais um motor da lista, só para quem o escolhe.
 O áudio chega do app como PCM cru, 16 kHz, 16 bits, mono (o mesmo que o Assist manda).
 Só biblioteca padrão do Python: o WebSocket do Home Assistant é falado à mão (ConexaoWS, que o GerencIA também usa
 para escutar os e-mails).
@@ -24,6 +24,8 @@ from urllib.parse import quote, urlparse
 TAXA = 16000
 MIN_BYTES = int(TAXA * 2 * 0.4)    # menos de 0,4 s: não falou nada
 MAX_BYTES = TAXA * 2 * 125         # pouco mais de 2 minutos
+GEMINI = "correria.gemini"         # o Gemini na lista dos motores (o mesmo id das caixas das IAs)
+NAO_ENTENDI = "Não entendi. Tente de novo, mais perto do microfone."
 
 
 SEM_RESPOSTA = "O Home Assistant não respondeu. Espere um pouco e tente de novo."
@@ -152,8 +154,10 @@ def _ws_comando(url, token, comando, timeout=10):
 
 
 class Voz:
-    def __init__(self, rest, ws, token, log, simulada=False, texto_simulado="Um texto de teste"):
-        """simulada: sem o Home Assistant (testes e prévia), duas falas de mentira; texto_simulado é o que elas "ouvem"."""
+    def __init__(self, rest, ws, token, log, simulada=False, texto_simulado="Um texto de teste", gemini=None):
+        """simulada: sem o Home Assistant (testes e prévia), duas falas de mentira; texto_simulado é o que elas "ouvem".
+        gemini: (o nome dele na lista, ou "" sem ele; o áudio em texto por ele), duas funções do app."""
+        self.gemini = gemini
         self.rest, self.ws, self.token, self.log, self.simulada = rest, ws, token, log, simulada
         self.texto_simulado = texto_simulado
         self.cache = None
@@ -188,6 +192,11 @@ class Voz:
         valor = (pipes, pref, ents)
         self.cache = (time.time(), valor)
         return valor
+
+    def _gemini(self):
+        """[o Gemini do CorrerIA], quando dá para usar: só entra pela escolha da pessoa, nunca no automático."""
+        nome = self.gemini[0]() if self.gemini else ""
+        return [{"id": GEMINI, "nome": nome, "idioma": "pt-BR", "assistentes": [], "preferido": False}] if nome else []
 
     def opcoes(self):
         """Lista para escolher, como a IA usada pelo app: [{id, nome, idioma, assistentes, preferido}].
@@ -228,7 +237,7 @@ class Voz:
         """{engine, language, name} da fala para texto a usar, ou None: a escolhida no app ou, sem escolha
         (ou se ela sumiu do Home Assistant), a do assistente de voz preferido."""
         ops, escolha = self.opcoes(), self._resolver(escolha)
-        o = next((x for x in ops if escolha and x["id"] == escolha), None) \
+        o = next((x for x in ops + (self._gemini() if escolha == GEMINI else []) if escolha and x["id"] == escolha), None) \
             or next((x for x in ops if x["preferido"]), None) or (ops[0] if ops else None)
         return {"engine": o["id"], "language": o["idioma"], "name": o["nome"]} if o else None
 
@@ -236,13 +245,13 @@ class Voz:
         """Pronta ou o motivo; com o motor que vai ser usado, a lista para escolher, a escolhida (se ainda existe) e se
         a escolhida sumiu do Home Assistant (escolha_sumiu: o app avisa que está usando outra). fora: o Home Assistant não
         respondeu; a tela não mostra o Como configurar, que não ajuda."""
-        ops = self.opcoes()
+        ops = self.opcoes() + self._gemini()
         m = self.motor(escolha)
         if not m and self.fora:
-            return {"pronta": False, "fora": True, "opcoes": [], "motivo": SEM_RESPOSTA}
+            return {"pronta": False, "fora": True, "opcoes": ops, "motivo": SEM_RESPOSTA}
         if not m:
-            return {"pronta": False, "opcoes": [], "motivo": "Para falar, o Home Assistant precisa de um assistente de voz com fala para texto "
-                                                             "(Configurações › Assistentes de voz; com o Home Assistant Cloud ele já vem pronto)."}
+            return {"pronta": False, "opcoes": ops, "motivo": "Para falar, o Home Assistant precisa de um assistente de voz com fala para texto "
+                                                              "(Configurações › Assistentes de voz; com o Home Assistant Cloud ele já vem pronto)."}
         resolvida = self._resolver(escolha)
         existe = any(o["id"] == resolvida for o in ops)
         return {"pronta": True, "motor": m["engine"], "idioma": m["language"], "nome": m["name"], "opcoes": ops, "usando": m["engine"],
@@ -257,6 +266,11 @@ class Voz:
         m = self.motor(escolha)
         if not m:
             raise ErroVoz(self.status(escolha)["motivo"])
+        if m["engine"] == GEMINI:
+            txt = self.gemini[1](pcm)
+            if not txt:
+                raise ErroVoz(NAO_ENTENDI)
+            return {"texto": txt, "nome": m["name"]}
         if self.simulada:
             time.sleep(0.8)
             return {"texto": self.texto_simulado, "nome": m["name"]}
@@ -289,5 +303,5 @@ class Voz:
             j = {}
         txt = str(j.get("text") or "").strip()
         if j.get("result") != "success" or not txt:
-            raise ErroVoz("Não entendi. Tente de novo, mais perto do microfone.")
+            raise ErroVoz(NAO_ENTENDI)
         return {"texto": txt, "nome": m["name"]}
