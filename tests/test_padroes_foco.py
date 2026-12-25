@@ -124,8 +124,10 @@ class Relatorio(unittest.TestCase):
         self.assertNotIn("location.href = urlRelatorio()", app)
         self.assertIn("""<button class="side-link" data-a="mais-tela" data-v="relatorio" data-caminho="/relatorio\"""", app)
         self.assertIn("else if (r === '/relatorio') { if (FOLHA) fecharFolha(); S.ui.relAba = 'patrimonio'; irPara('mais', null, 'relatorio'); }", app)
+        # 1.199.0: o #rel-corpo e, no fim, a Ordem dos cartões vêm do corpoRel, nas três abas
+        self.assertIn("""const corpoRel = R => '<div id="rel-corpo" class="rel-corpo"></div>' + (cartoesRel(R).length ? botaoOrdem('rel-ordem') : '');""", app)
         tela = app[app.index("function telaRelatorio()"):app.index("function pintarRelatorio()")]
-        self.assertLess(tela.index("botaoPdf(`relatorio.pdf"), tela.index('id="rel-corpo"'), "o Baixar PDF em cima")
+        self.assertLess(tela.index("botaoPdf(`relatorio.pdf"), tela.index("${corpoRel(REL)}"), "o Baixar PDF em cima")
         self.assertIn("const raiz = el.shadowRoot || el.attachShadow({ mode: 'open' });", app)
         self.assertIn("@media (min-width: 1000px) { .menu-list > li.na-lateral { display: none; } }", ler("styles.css"))
 
@@ -140,7 +142,8 @@ class Relatorio(unittest.TestCase):
             self.assertIn(pedaco, parte)
         m = re.search(r'<main class="relatorio" data-escolhas="([^"]*)">', parte)
         esc = json.loads(m.group(1).replace("&quot;", '"').replace("&#x27;", "'").replace("&amp;", "&"))
-        self.assertEqual(esc, {"detalhar": False, "tem_bens": False, "rotulo_det": "Detalhar bens", "pdf": esc["pdf"]}, "1.192.0: sem o De quem")
+        self.assertEqual(esc, {"detalhar": False, "tem_bens": False, "rotulo_det": "Detalhar bens", "pdf": esc["pdf"],
+                               "cartoes": ["p_resumo"], "imoveis": False}, "1.192.0: sem o De quem; 1.199.0: os cartões dela")
         self.assertTrue(esc["pdf"].startswith("patrimonio-"))
         self.assertIn("--bg:var(--ha-bg-light", S.gerar_relatorio(d, "claro", parte=True).decode())
         # a página do servidor continua com os botões dela

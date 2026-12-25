@@ -14,6 +14,9 @@ Dados sempre inventados (Ana, Beto, Carla, Banco Azul, Banco Verde): nunca nomes
 import json
 import os
 import re
+import subprocess
+import sys
+import tempfile
 import unittest
 
 from tests.base import RAIZ, pasta_temp
@@ -2622,6 +2625,107 @@ class TestMaisSobre(TelaMais):
         self.assertNotEqual(cores["claro"][0], cores["escuro"][0])
         self.assertEqual(cores["claro"][1:], ["rgb(255, 255, 255)", "rgb(18, 24, 32)"], "no claro, o cartão branco e o nome escuro")
         self.assertEqual(cores["escuro"][1:], ["rgb(28, 28, 28)", "rgb(238, 242, 246)"], "no escuro, o cartão escuro (o do tema do Home Assistant) e o nome claro")
+
+
+class TestNovidadesDaVersao1199(TelaMais):
+    """1.199.0 (o dono, com as notas da versão dentro do app: "importante… isso vale para todos os apps?"): no Sobre, logo abaixo do cartão
+    da CorrerIA Code, o que mudou na versão que está rodando e, numa linha que dobra, nas cinco de antes (o novidades.py)."""
+    NOVAS = [{"versao": "1.199.0", "itens": ["**Caixa**: os gastos contra os do mês passado.", "Um <i>assim</i> e um ** sozinho."]},
+             {"versao": "1.198.0", "itens": ["**Fixos**: a busca."]}, {"versao": "1.197.0", "itens": ["O **Falar** pelo Gemini."]}]
+
+    def sobre(self, novas=None):
+        limpa = "(delete window.GERENCIA_NOVIDADES, T.S.novidades = null, T.S.novAntes = false, true)"
+        self.js(limpa)
+        self.addCleanup(lambda: self.js(limpa))
+        self.js("(window.GERENCIA_NOVIDADES = a, true)", self.NOVAS if novas is None else novas)
+        self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "sobre"})
+        self.esperar()
+
+    def test_o_cartao_logo_abaixo_da_correria_code(self):
+        self.sobre()
+        self.assertEqual(self.js("[...document.querySelectorAll('.sb-pagina > :is(.sobre-topo, .card)')].map(e => e.id || e.classList[0])"), ["sobre-topo", "novidades", "por-que", "os-apps"])
+        self.assertEqual(self.texto("#novidades .mais-head h2"), "Novidades da versão")
+        self.assertIn('d="m3 11 18-5v12L3 14v-3z"', self.js("document.querySelector('#novidades .mais-ic svg').innerHTML"), "o megafone")
+        self.assertEqual(self.textos("#novidades .nov-v"), ["Versão 1.199.0"])
+        self.assertEqual(self.js("[...document.querySelectorAll('#novidades .nov-l > li')].map(l => l.innerHTML)"),
+                         ["<b>Caixa</b>: os gastos contra os do mês passado.", "Um &lt;i&gt;assim&lt;/i&gt; e um ** sozinho."], "o nome em negrito, e o resto como texto")
+        medida = self.js("""(() => { const c = (s, p) => getComputedStyle(document.querySelector('#novidades ' + s), p), v = c('.nov-v'), l = c('.nov-l > li'), u = c('.nov-l');
+          const cor = n => { const e = document.createElement('i'); e.style.color = `var(${n})`; document.body.append(e); const x = getComputedStyle(e).color; e.remove(); return x; };
+          return [[v.fontSize, v.fontWeight, v.color === cor('--text-2')], [l.fontSize, l.lineHeight, l.color === cor('--text')], u.rowGap, c('.nov-l > li', '::marker').color === cor('--accent-text')]; })()""")
+        self.assertEqual(medida, [["14px", "500", True], ["15px", "23.25px", True], "8px", True])
+
+    def test_as_versoes_anteriores_dobram(self):
+        self.sobre()
+        linha = "#nov-antes"
+        self.assertEqual((self.texto(linha), self.js("document.querySelector('#nov-antes').getAttribute('aria-expanded')"), self.conta(".nov-velhas")), ("Versões anteriores", "false", 0))
+        fim = "Math.round(document.querySelector('#novidades').getBoundingClientRect().bottom - document.querySelector(a).getBoundingClientRect().bottom)"
+        self.assertAlmostEqual(self.js(fim, linha + " > span"), 20, delta=3, msg="fechada, o respiro de sempre no fim do cartão")
+        self.clicar(linha)
+        self.assertEqual(self.js("document.querySelector('#nov-antes').getAttribute('aria-expanded')"), "true")
+        self.assertEqual(self.textos("#novidades .nov-velhas .nov-v"), ["Versão 1.198.0", "Versão 1.197.0"])
+        self.assertEqual(self.textos("#novidades .nov-velhas li"), ["Fixos: a busca.", "O Falar pelo Gemini."])
+        self.js("(T.render(), true)")
+        self.assertEqual(self.conta(".nov-velhas"), 1, "a tela que se desenha de novo não fecha")
+        self.clicar(linha)
+        self.assertEqual(self.conta(".nov-velhas"), 0)
+
+    def test_fecha_pelo_titulo_como_os_outros(self):
+        self.sobre()
+        self.addCleanup(lambda: self.js("(T.fechadas().delete('novidades'), true)"))
+        self.clicar("#novidades .mais-head")
+        self.assertEqual(self.js("[document.querySelector('#novidades').classList.contains('fechada'), document.querySelector('#novidades .nov-l').getClientRects().length]"), [True, 0])
+        self.clicar("#novidades .mais-head")
+        self.assertEqual(self.js("document.querySelector('#novidades .nov-l').getClientRects().length"), 1)
+
+    def test_uma_versao_so_e_nenhuma(self):
+        self.sobre(self.NOVAS[:1])
+        self.assertEqual((self.conta("#novidades"), self.conta("#nov-antes")), (1, 0))
+        self.sobre([])
+        self.assertEqual((self.conta("#novidades"), self.conta("#por-que")), (0, 1), "sem versões, sem o cartão")
+
+    def test_nada_passa_da_largura(self):
+        self.addCleanup(lambda: self.pg.set_viewport_size({"width": self.LARGURA, "height": self.ALTURA}))
+        comprida = [{"versao": "1.199.0", "itens": ["**Um nome comprido**: https://exemplo.com/um-endereco-que-nao-tem-espaco-nenhum-para-quebrar-a-linha-no-celular"]}] * 2
+        for w in (320, 390, 1280):
+            self.pg.set_viewport_size({"width": w, "height": 844})
+            self.sobre(comprida)
+            self.clicar("#nov-antes")
+            self.assertLessEqual(self.js("document.documentElement.scrollWidth"), w)
+            self.assertEqual(self.js("[...document.querySelectorAll('#novidades *')].filter(e => e.scrollWidth > e.clientWidth + 1 && e.clientWidth).length"), 0, w)
+
+    def test_a_previa_mostra_as_de_verdade(self):
+        """O montar_previa.py põe na página o que o servidor diria (o novidades.ler do CHANGELOG.md)."""
+        with tempfile.TemporaryDirectory() as pasta:
+            saida = os.path.join(pasta, "p.html")
+            subprocess.run([sys.executable, os.path.join(RAIZ, "tools", "montar_previa.py"), saida], check=True, capture_output=True)
+            with open(saida, encoding="utf-8") as f:
+                m = re.search(r"window\.GERENCIA_NOVIDADES = (\[.*?\]);</script>", f.read())
+        import novidades
+        self.assertEqual(json.loads(m.group(1).replace("<\\/", "</")), novidades.ler())
+
+
+class TestBackupSozinho1199(TelaMais):
+    """1.199.0: a chave Criar backup sozinho no cartão Backup na pasta share, ligada de início; quem faz é o servidor (test_novidades)."""
+
+    def test_a_chave_ligada_de_inicio(self):
+        self.abrir(base(), ui={"tab": "mais", "maisTela": "config", "maisAba": "dados"})
+        linha = "#backup .linha-sw"
+        self.assertEqual(self.js(f"(e => [e.querySelector('b').textContent.trim(), e.querySelector('span').textContent, e.previousElementSibling.matches('.bk-acoes')])(document.querySelector('{linha}'))"),
+                         ["Criar backup sozinho", "Um por semana. Ficam os 10 últimos.", True], "embaixo dos botões")
+        self.assertIn('d="M16 14v2.2l1.6 1"', self.js(f"document.querySelector('{linha} b svg').innerHTML"), "o calendar-clock")
+        self.assertAlmostEqual(self.js(f"document.querySelector('{linha} b').getBoundingClientRect().top - document.querySelector('#backup .bk-acoes').getBoundingClientRect().bottom"), 18, delta=.5)
+        chave = f'{linha} .sw[data-k="backup_auto"]'
+        self.assertEqual(self.js(f"document.querySelector('{chave}').getAttribute('aria-checked')"), "true")
+        self.clicar(chave)
+        self.assertEqual((self.dados()["ajustes"]["backup_auto"], self.js(f"document.querySelector('{chave}').getAttribute('aria-checked')")), (False, "false"))
+        self.clicar(chave)
+        self.assertIs(self.dados()["ajustes"]["backup_auto"], True)
+
+    def test_com_os_dados_que_nao_abriram(self):
+        self.abrir(base(), ui={"tab": "mais", "maisTela": "config", "maisAba": "dados"})
+        self.assertEqual(self.js("[...document.querySelectorAll('#backup .bk-acoes .btn, #backup .sw')].map(b => b.disabled)"), [False, False, False])
+        self.js("(T.S.d.dados = { nao_abriu: true }, T.render(), true)")
+        self.assertTrue(self.js("document.querySelector('#backup .sw').disabled"), "como o Criar backup")
 
 
 class TestNavegacao(TelaMais):

@@ -566,7 +566,7 @@ class TestImagensBackupsVersoes(unittest.TestCase):
             os.utime(os.path.join(S.SHARE_DIR, nome), (time.time() - (20 - k) * 3600,) * 2)
         open(os.path.join(S.SHARE_DIR, "outro.zip"), "wb").close()
         lista = S.listar_backups()
-        self.assertEqual(len(lista), 12, "os 12 mais recentes")
+        self.assertEqual(len(lista), 10, "os 10 mais recentes")
         self.assertEqual(lista[0]["nome"], "gerencia-2026-10-14-1000.zip")
         self.assertNotIn("outro.zip", [b["nome"] for b in lista])
         S.salvar(S.vazio(), versao=False)
@@ -575,6 +575,116 @@ class TestImagensBackupsVersoes(unittest.TestCase):
         for ruim in ("../x.zip", "outro.zip", "gerencia-nao-existe.zip", ""):
             with self.assertRaisesRegex(ValueError, "não existe mais"):
                 S.restaurar_backup(ruim)
+
+    def share(self, **horas):
+        """A pasta share só com estes backups: {o nome, com _ no lugar do -: há quantas horas}."""
+        os.makedirs(S.SHARE_DIR, exist_ok=True)
+        for f in os.listdir(S.SHARE_DIR):
+            if f.endswith((".zip", ".tmp")):
+                os.remove(os.path.join(S.SHARE_DIR, f))
+        for nome, h in horas.items():
+            self.poe(nome.replace("_", "-") + ".zip", h)
+
+    def poe(self, nome, horas):
+        with open(os.path.join(S.SHARE_DIR, nome), "wb") as f:
+            f.write(b"x")
+        os.utime(os.path.join(S.SHARE_DIR, nome), (time.time() - horas * 3600,) * 2)
+
+    def zips(self):
+        return sorted(f for f in os.listdir(S.SHARE_DIR) if f.endswith((".zip", ".tmp")))
+
+    def com_casa(self, **aj):
+        antes = S.ler()
+        self.addCleanup(lambda: S.salvar(antes, versao=False))
+        d = dados(investimentos=[{"id": "x", "nome": "CDB Sol", "valor": 1, "indexador": "parado"}])
+        d["ajustes"].update(aj)
+        S.salvar(d, versao=False)
+        self.addCleanup(self.share)
+
+    def test_ficam_os_10_ultimos_do_app(self):
+        """1.199.0: o Criar backup (o botão, o CorrerIA e o sozinho) deixa os 10 mais novos com o nome que o app dá; o renomeado e o
+        de outro app não saem. O que ficou pela metade sai."""
+        self.com_casa()
+        self.share(gerencia_antes_da_reforma=9000)
+        for k in range(12):
+            self.poe(f"gerencia-2026-10-{k + 1:02d}-1000.zip", 24 * (20 - k))
+        self.poe("gerencia-2026-10-20-1000.zip.tmp", 3)
+        self.poe("resolvia-2026-01-01-1000.zip", 9000)
+        novo = S.fazer_backup()["arquivo"]
+        self.assertEqual(self.zips(), sorted(["gerencia-antes-da-reforma.zip", "resolvia-2026-01-01-1000.zip", novo]
+                                             + [f"gerencia-2026-10-{k:02d}-1000.zip" for k in range(4, 13)]))
+        with mock.patch.object(S.os, "remove", side_effect=OSError("presa")):
+            self.assertTrue(S.fazer_backup()["arquivo"], "sem conseguir apagar os antigos, o novo vale")
+
+    def test_o_que_nao_grava_nao_deixa_metade(self):
+        self.com_casa()
+        self.share()
+        with mock.patch.object(S.os, "replace", side_effect=OSError(28, "cheia")), self.assertRaisesRegex(ValueError, "não consegue gravar na pasta"):
+            S.fazer_backup()
+        self.assertEqual(self.zips(), [], "o arquivo pela metade sai")
+        with mock.patch.object(S.os, "replace", side_effect=OSError(28, "cheia")), mock.patch.object(S.os, "remove", side_effect=OSError("presa")), \
+                self.assertRaisesRegex(ValueError, "não consegue gravar na pasta"):
+            S.fazer_backup()
+
+    def test_backup_sozinho_um_por_semana(self):
+        """1.199.0 (Dados › Criar backup sozinho): um por semana, só quando não há nenhum dos últimos 7 dias."""
+        self.com_casa()
+        self.assertTrue(S.ler()["ajustes"]["backup_auto"], "ligado de início")
+        self.share()
+        nome = S.backup_sozinho()
+        self.assertEqual(self.zips(), [nome])
+        self.assertIsNone(S.backup_sozinho(), "já tem o da semana")
+        self.share(gerencia_2026_12_01_1000=6 * 24)
+        self.assertIsNone(S.backup_sozinho(), "o do botão, há 6 dias, também conta")
+        self.share(gerencia_2026_12_01_1000=8 * 24)
+        self.assertTrue(S.backup_sozinho(), "há 8 dias: faz outro")
+        self.assertEqual(len(self.zips()), 2, "e o de antes fica")
+        self.assertIsNone(S.backup_sozinho(S.datetime.now() + timedelta(days=6)))
+        self.assertTrue(S.falta_backup(S.datetime.now() + timedelta(days=8)))
+
+    def test_backup_sozinho_quando_nao_faz(self):
+        self.com_casa(backup_auto=False)
+        self.share()
+        self.assertIsNone(S.backup_sozinho(), "desligado")
+        self.com_casa()
+        for vazia in (S.vazio(), dict(dados(investimentos=[{"id": "x", "nome": "Exemplo", "valor": 1}]), exemplo=True), dados(categorias=[{"id": "c", "nome": "Casa"}])):
+            S.salvar(vazia, versao=False)
+            self.assertIsNone(S.backup_sozinho(), "a casa vazia (ou só com o exemplo) não tem o que guardar")
+        self.com_casa()
+        with S.FAZENDO_BACKUP:
+            self.assertIsNone(S.backup_sozinho(), "outro andando")
+        with mock.patch.object(S, "ler_certo", side_effect=S.ErroDados("x")):
+            self.assertIsNone(S.backup_sozinho(), "os dados não abriram")
+        for onde in ("makedirs", "access"):
+            with mock.patch.object(S.os, onde, **({"side_effect": OSError("fora")} if onde == "makedirs" else {"return_value": False})):
+                self.assertIsNone(S.backup_sozinho(), "a pasta não deixa gravar")
+        with mock.patch.object(S, "gerar_zip", side_effect=RuntimeError("pane")):
+            self.assertIsNone(S.backup_sozinho(), "um erro fica no registro e não para a rotina")
+        self.assertEqual(self.zips(), [f for f in self.zips() if f.endswith(".tmp")])
+        self.assertFalse(S.FAZENDO_BACKUP.locked(), "a vez volta")
+
+    def test_ligar_pela_tela_e_pelo_correria(self):
+        """Ligar a chave faz o da semana na hora, se ele falta."""
+        self.com_casa(backup_auto=False)
+        with mock.patch.object(S.threading, "Thread") as fio:
+            r = S.ligar_backup_sozinho(True)
+            self.assertEqual((r, S.ler()["ajustes"]["backup_auto"]), ("Criar backup sozinho: ligado. Um por semana na pasta share/gerencia, e ficam os 10 últimos.", True))
+            self.assertIs(fio.call_args.kwargs["target"], S.backup_sozinho)
+            fio.reset_mock()
+            rev = S.ler()["rev"]
+            self.assertEqual(S.ligar_backup_sozinho(False), "Criar backup sozinho: desligado.")
+            self.assertEqual((S.ler()["ajustes"]["backup_auto"], S.ler()["rev"]), (False, rev + 1))
+            self.assertNotIn(S.backup_sozinho, [c.kwargs.get("target") for c in fio.call_args_list], "desligar não faz nenhum")
+
+    def test_a_rotina_do_backup(self):
+        esperas = []
+        def dorme(s):
+            esperas.append(s)
+            if len(esperas) == 3:
+                raise SystemExit
+        with mock.patch.object(S.time, "sleep", side_effect=dorme), mock.patch.object(S, "backup_sozinho") as faz, self.assertRaises(SystemExit):
+            S.laco_backup()
+        self.assertEqual((esperas, faz.call_count), ([60, 3600, 3600], 2), "1 minuto depois de abrir e de hora em hora")
 
     def test_nome_dos_arquivos(self):
         self.assertRegex(S.nome_arquivo("zip"), r"^gerencia-\d{4}-\d{2}-\d{2}-\d{4}\.zip$")

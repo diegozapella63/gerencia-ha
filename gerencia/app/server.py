@@ -47,6 +47,7 @@ import oportunidades  # noqa: E402
 import beneficios  # noqa: E402
 import brasilapi  # noqa: E402
 import milhas  # noqa: E402
+import novidades  # noqa: E402
 import graficos  # noqa: E402
 import promocoes  # noqa: E402
 import cotacoes  # noqa: E402
@@ -57,7 +58,7 @@ import pessoas_cor  # noqa: E402
 import internet  # noqa: E402
 import uma_vez  # noqa: E402
 
-VERSAO = "1.198.0"
+VERSAO = "1.199.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -103,6 +104,7 @@ SEM_IA = "Nenhuma IA configurada no Home Assistant."
 
 TRAVA = threading.RLock()
 _ultima_versao = 0.0
+NOVIDADES = novidades.ler()  # 1.199.0: o que o CHANGELOG.md diz da versão que está rodando e das cinco de antes, para o Sobre
 
 INDICES_PADRAO = {
     # Valores de partida (out/2026). São trocados pelos do Banco Central na primeira atualização.
@@ -140,9 +142,12 @@ AJUSTES_PADRAO = {"tema": "auto", "cor": "#62B5FF", "cor_dia": True, "corrigir":
                   "graficos_ordem": [], "graficos_ocultos": [],
                   # 1.177.0: Agora › Ordem dos cartões, do mesmo jeito
                   "agora_ordem": [], "agora_ocultos": [],
+                  # 1.199.0: Relatório › Ordem dos cartões, os das três abas numa lista só; vale na tela e no PDF
+                  "relatorio_ordem": [], "relatorio_ocultos": [],
                   # 1.192.0: os avisos sem o que resolver aqui (promoção, milhas, benefício para usar) que a pessoa já abriu:
                   # continuam na lista, fora do número do Agora
                   "avisos_vistos": [],
+                  "backup_auto": True,  # 1.199.0: o Criar backup sozinho (Dados › Backup na pasta share); só um desligado desliga
                   # 1.167.0 (o dono, na revisão das configurações: «Sim, todos»): as Oportunidades ligam e desligam a busca
                   # do Tesouro e das páginas dos bancos, a leitura delas pela IA, as assinaturas em promoção e o aviso
                   "oportunidades": True}
@@ -214,8 +219,9 @@ def normalizar(d):
         if "sensores_v" not in d["ajustes"]:
             base["ajustes"]["sensores"] = False
     calc.salario_fixo(base["categorias"])  # 1.157.0: o Salário fixo
-    # só um "desligado" de verdade desliga a Cor do dia
+    # só um "desligado" de verdade desliga a Cor do dia e o Criar backup sozinho
     base["ajustes"]["cor_dia"] = base["ajustes"].get("cor_dia") is not False
+    base["ajustes"]["backup_auto"] = base["ajustes"].get("backup_auto") is not False
     cor = str(base["ajustes"].get("cor") or "").upper()
     base["ajustes"]["cor"] = calc.CORES_ANTIGAS.get(cor, base["ajustes"].get("cor"))
     # Dicas de economia: conferir sozinho (no horário) e avisar no celular de quem foi escolhido
@@ -292,6 +298,11 @@ def normalizar(d):
     if calc.ordem_graficos(aj["agora_ordem"], calc.AGORA_CARTOES) == list(calc.AGORA_CARTOES):
         aj["agora_ordem"] = []
     aj["agora_ocultos"] = calc.cartoes_graficos(aj.get("agora_ocultos"), calc.AGORA_CARTOES)
+    # 1.199.0: Relatório › Ordem dos cartões (com cada aba na ordem de sempre, vazia)
+    aj["relatorio_ordem"] = calc.cartoes_graficos(aj.get("relatorio_ordem"), calc.REL_TODOS)
+    if all(calc.ordem_graficos(aj["relatorio_ordem"], ids) == list(ids) for ids in calc.REL_CARTOES.values()):
+        aj["relatorio_ordem"] = []
+    aj["relatorio_ocultos"] = calc.cartoes_graficos(aj.get("relatorio_ocultos"), calc.REL_TODOS)
     vistos = aj.get("avisos_vistos") if isinstance(aj.get("avisos_vistos"), list) else []  # 1.192.0: o número do Agora
     aj["avisos_vistos"] = list(dict.fromkeys(x for x in vistos if isinstance(x, str) and 0 < len(x) <= 160))[-AVISOS_VISTOS_MAX:]
     horas.limpar_ajustes(aj)
@@ -955,6 +966,9 @@ def nome_arquivo(ext):
 
 
 RE_BACKUP = re.compile(r"gerencia-[\w\-]+\.zip")
+RE_BACKUP_NOSSO = re.compile(r"gerencia-\d{4}-\d{2}-\d{2}-\d{4}\.zip")  # o nome que o app dá (o que a pessoa renomeou não sai)
+MAX_BACKUPS, BACKUP_DIAS = 10, 7  # 1.199.0: ficam os 10 últimos, e o Criar backup sozinho faz um por semana
+FAZENDO_BACKUP = threading.Lock()  # um de cada vez
 
 
 def listar_backups():
@@ -966,7 +980,30 @@ def listar_backups():
         if RE_BACKUP.fullmatch(nome) and os.path.isfile(caminho):
             st = os.stat(caminho)
             saida.append({"nome": nome, "tamanho": st.st_size, "quando": datetime.fromtimestamp(st.st_mtime).isoformat(timespec="seconds")})
-    return sorted(saida, key=lambda b: b["quando"], reverse=True)[:12]
+    return sorted(saida, key=lambda b: (b["quando"], b["nome"]), reverse=True)[:MAX_BACKUPS]
+
+
+def podar_backups():
+    """Ficam os MAX_BACKUPS mais novos do app; sai também o que uma queda de luz deixou pela metade."""
+    nossos = []
+    for nome in os.listdir(SHARE_DIR):
+        caminho = os.path.join(SHARE_DIR, nome)
+        if RE_BACKUP_NOSSO.fullmatch(nome):
+            nossos.append((os.path.getmtime(caminho), nome, caminho))
+        elif RE_BACKUP_NOSSO.fullmatch(nome.removesuffix(".tmp")):
+            os.remove(caminho)
+    for _, _, caminho in sorted(nossos, reverse=True)[MAX_BACKUPS:]:
+        os.remove(caminho)
+
+
+def falta_backup(agora=None):
+    """1.199.0, Criar backup sozinho: a pasta share deixa gravar e não tem nenhum backup dos últimos 7 dias."""
+    try:
+        os.makedirs(SHARE_DIR, exist_ok=True)
+    except OSError:
+        return False
+    desde = (agora or datetime.now()) - timedelta(days=BACKUP_DIAS)
+    return os.access(SHARE_DIR, os.W_OK) and not any(datetime.fromisoformat(b["quando"]) > desde for b in listar_backups())
 
 
 def restaurar_backup(nome):
@@ -993,6 +1030,17 @@ def bens_relatorio(d):
 
 COLUNAS_INVEST = ["Investimento", "Banco", "Rendimento", "Vencimento"]
 COLUNAS_BENS = ["Bem", "Cômodo", "Por ano", "Informado em"]
+
+
+# 1.199.0 (o dono: «RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS»): a frase dos Gráficos com tudo escondido
+SEM_CARTOES = "Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões."
+
+
+def cartoes_rel(d, aba, tem):
+    """Os cartões de uma aba do Relatório, pelo calc.REL_CARTOES: cartoes, os que têm o que mostrar (tem: os ids), para a
+    janela da tela; ordem, os que aparecem na página e no PDF, na ordem da casa e sem os escondidos."""
+    return {"cartoes": [x for x in calc.REL_CARTOES[aba] if x in tem],
+            "ordem": [x for x in calc.relatorio_a_mostrar(d["ajustes"], aba) if x in tem]}
 
 
 def dados_relatorio(d, agora=None, inventario=None, detalhar=False, usuario=""):
@@ -1036,15 +1084,15 @@ def dados_relatorio(d, agora=None, inventario=None, detalhar=False, usuario=""):
                 "vencimento": dv.strftime("%d/%m/%Y") if dv else "", "valor": h,
                 "mes": h * ((1 - t) ** (1 / 12) - 1), "ano1": h * (1 - t), "ano5": h * (1 - t) ** 5}
 
-    def secao(titulo, linhas, colunas):
+    def secao(titulo, linhas, colunas, cartao):  # cartao: o id dela na Ordem dos cartões
         linhas = sorted(linhas, key=lambda l: -l["valor"])
-        return {"titulo": titulo, "colunas": colunas, "linhas": linhas, "total": sum(l["valor"] for l in linhas),
+        return {"id": cartao, "titulo": titulo, "colunas": colunas, "linhas": linhas, "total": sum(l["valor"] for l in linhas),
                 **{k: sum(l[k] for l in linhas) for k in ("mes", "ano1", "ano5")}}
 
     secoes = []
     seus = [i for i in invs if meu(i) and not e_bem(i)]
     if seus:
-        secoes.append(secao("Seu dinheiro", [linha_inv(i) for i in seus], COLUNAS_INVEST))
+        secoes.append(secao("Seu dinheiro", [linha_inv(i) for i in seus], COLUNAS_INVEST, "dinheiro"))
     itens_casa = (inventario or {}).get("itens") or []
     da_casa = [linha_casa(it) for it in itens_casa]
     meus_bens = [i for i in invs if meu(i) and e_bem(i)]
@@ -1057,7 +1105,7 @@ def dados_relatorio(d, agora=None, inventario=None, detalhar=False, usuario=""):
     if bens_seus:
         titulo_bens = "Bens e imóveis" if tem_imoveis else "Bens"
         if detalhar:
-            secoes.append(secao(titulo_bens, bens_seus, COLUNAS_BENS))
+            secoes.append(secao(titulo_bens, bens_seus, COLUNAS_BENS, "bens"))
         else:
             resumidas = []
             for nome, dos_imoveis in (("Imóveis", True), ("Bens", False)):
@@ -1072,13 +1120,13 @@ def dados_relatorio(d, agora=None, inventario=None, detalhar=False, usuario=""):
                 rot = "mantém o valor" if abs(var) < 0.005 else f"{'valoriza' if var > 0 else 'perde'} {calc.fmt_pct(round(abs(var), 1))}% a.a."
                 resumidas.append({"nome": nome, "tipo": f"{n} {'item' if n == 1 else 'itens'}", "banco": "", "pessoa": "", "rendimento": rot,
                                   "vencimento": "", "valor": v, "mes": mes, **proj})
-            secoes.append(secao(titulo_bens, resumidas, ["Bem", "", "Por ano", ""]))
+            secoes.append(secao(titulo_bens, resumidas, ["Bem", "", "Por ano", ""], "bens"))
     grupos = {}
     for inv in invs:
         if not meu(inv):
             grupos.setdefault(calc.dono(inv), []).append(inv)
     for p in sorted(grupos, key=str.lower):
-        secoes.append(secao(f"De {p}", [linha_inv(i, False) for i in grupos[p]], COLUNAS_INVEST))
+        secoes.append(secao(f"De {p}", [linha_inv(i, False) for i in grupos[p]], COLUNAS_INVEST, "terceiros"))
 
     por_banco = {}
     for inv in invs:
@@ -1102,7 +1150,8 @@ def dados_relatorio(d, agora=None, inventario=None, detalhar=False, usuario=""):
             "bancos": [(n, v, v / total_bancos * 100 if total_bancos else 0) for n, v in sorted(por_banco.items(), key=lambda x: -x[1])],
             "aviso": (inventario or {}).get("aviso") or "",
             "detalhar": bool(detalhar), "tem_bens": bool(bens_seus), "tem_imoveis": tem_imoveis,
-            "vazio": "Nenhum investimento cadastrado."}
+            "vazio": "Nenhum investimento cadastrado.",
+            **cartoes_rel(d, "patrimonio", {"p_resumo", *(s["id"] for s in secoes), *(["bancos"] if por_banco else [])})}
 
 
 def _contagem(r):
@@ -1169,10 +1218,12 @@ RODAPE = "CorrerIA Code · desenvolvimento de softwares"  # quem faz o app (o me
 
 def notas_relatorio(r, no_pdf=False):
     """As notas do pé: como as colunas são calculadas (as de 1 e de 5 anos, só o PDF tem) e de onde vêm os valores."""
-    notas = []
-    if r["secoes"] and no_pdf:
+    notas, vai = [], set(r["ordem"])  # 1.199.0: a nota sai com o cartão dela; com tudo escondido, nenhuma
+    if not vai:
+        return []
+    if no_pdf and vai & {"dinheiro", "bens", "terceiros"}:
         notas.append("Por mês, em 1 ano e em 5 anos: com as taxas de hoje, sem novos aportes e reaplicando o que vence.")
-    if r["tem_bens"]:
+    if r["tem_bens"] and vai & {"p_resumo", "bens"}:
         notas.append("Bens: perdem ou ganham por ano a taxa da categoria (Configurações › Opções), contada desde a data informada.")
     return notas + [r["rodape"]]
 
@@ -1208,6 +1259,8 @@ CSS_RELATORIO = """.cab{display:flex;gap:14px;align-items:center;background:var(
 .vazio{margin:20px 0}
 .aviso{margin:10px 0 0;font-size:13px}
 section{background:var(--card);border:1px solid var(--linha);border-radius:16px;padding:6px 16px 10px;margin-top:18px}
+.cab + section,.cab + .secoes > section:first-child,.cab + .aviso{margin-top:0}
+.secoes + .resumo,section + .resumo,.aviso + .resumo{margin-top:18px}
 h2{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;border-bottom:2px solid var(--a);padding:8px 0 6px;margin:0 0 4px}
 h2 span,h2 b{font:700 20px/1.2 "Barlow Condensed",Barlow,sans-serif}
 h2 > span:first-child{display:inline-flex;align-items:center;gap:10px}
@@ -1235,7 +1288,7 @@ section{container-type:inline-size}
 .rola{overflow-x:auto}
 @container (max-width:340px){table{font-size:13px}th{font-size:12px}th,td{padding-left:4px;padding-right:4px}th:first-child,td:first-child{padding-left:0}th:last-child,td:last-child{padding-right:0}.rs{display:none}}
 @container (max-width:600px){.inv th:nth-child(2),.inv td:nth-child(2),.inv th:nth-child(4),.inv td:nth-child(4){display:none} .bm{display:inline}}
-@container (min-width:900px){.secoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px;align-items:stretch}.secoes>section{margin-top:0}}"""
+@container (min-width:900px){.secoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px;align-items:stretch}.secoes>section{margin-top:0}.cab + .secoes{margin-top:0}}"""
 # 1.174.0 (o dono, com o print do Relatório: "e separar em duas colunas também, enfim igual os padrões que já temos"; "da
 # para fazer em 2 colunas no patrimonio onde tem cards menores"; "beneficios e oportunidades tem que deixar 1 card por coluna
 # mesmo"): as seções do Patrimônio e do Financeiro numa grade (.secoes) que, com 900 px ou mais de relatório (a tela do app no
@@ -1244,11 +1297,28 @@ section{container-type:inline-size}
 # Vencimento como no celular (o @container de cada seção).
 
 
-def secoes_html(partes):
-    """As <section> numa .secoes; o resto (o aviso de vazio) depois dela."""
-    sec = [p for p in partes if p.startswith("<section")]
-    resto = [p for p in partes if not p.startswith("<section")]
-    return (f'<div class="secoes">{"".join(sec)}</div>' if sec else "") + "".join(resto)
+def cartoes_html(r, por, grade=True, aviso=""):
+    """1.199.0: os cartões de uma aba na ordem da casa (r["ordem"]). por: {id: o HTML do cartão, ou uma lista (as pessoas, os
+    meses)}. As <section> seguidas vão numa .secoes, a grade de duas colunas do computador (grade=False: uma embaixo da
+    outra); os números, na largura toda, no lugar deles. aviso: uma linha embaixo dos números (sem eles, no alto)."""
+    out, sec = [], []
+
+    def fecha():
+        if sec:
+            out.append(f'<div class="secoes">{"".join(sec)}</div>' if grade else "".join(sec))
+            sec.clear()
+    if not any(k.endswith("_resumo") for k in r["ordem"]):
+        out.append(aviso)
+    for k in r["ordem"]:
+        if k.endswith("_resumo"):
+            fecha()
+            out += [f'<div class="resumo">{por[k]}</div>', aviso]
+        else:
+            sec += por[k] if isinstance(por[k], list) else [por[k]]
+    fecha()
+    if r["cartoes"] and not r["ordem"]:
+        out.append(f'<p class="vazio">{SEM_CARTOES}</p>')
+    return "\n".join(x for x in out if x)
 
 
 def valor_junto(pagina):
@@ -1274,7 +1344,7 @@ def gerar_relatorio(d, tema=None, inventario=None, detalhar=False, usuario="", p
     r = dados_relatorio(d, inventario=inventario, detalhar=detalhar, usuario=usuario)
     e = html.escape
 
-    partes = []
+    por = {}
     for s in r["secoes"]:
         linhas = "".join(
             # no celular a 2ª coluna (banco ou cômodo) some e vai embaixo do nome (senão o valor fica cortado)
@@ -1284,16 +1354,18 @@ def gerar_relatorio(d, tema=None, inventario=None, detalhar=False, usuario="", p
                 e(l["banco"]), f"<small>{e(l['pessoa'])}</small>" if l.get("pessoa") else "", e(l["rendimento"]), e(l["vencimento"]), calc.fmt_brl(l["valor"]))
             for l in s["linhas"])
         cab = "".join(f"<th>{e(c)}</th>" for c in s["colunas"])
-        partes.append(f"<section><h2><span><span class=hic>{svg_rel(icone_secao(s['titulo']))}</span>{e(s['titulo'])}</span><b>{calc.fmt_brl(s['total'])}</b></h2>"
-                      f"<div class=rola><table class=inv><thead><tr>{cab}<th class=n>Valor hoje</th></tr></thead><tbody>" + linhas + "</tbody></table></div></section>")
+        por.setdefault(s["id"], []).append(
+            f"<section><h2><span><span class=hic>{svg_rel(icone_secao(s['titulo']))}</span>{e(s['titulo'])}</span><b>{calc.fmt_brl(s['total'])}</b></h2>"
+            f"<div class=rola><table class=inv><thead><tr>{cab}<th class=n>Valor hoje</th></tr></thead><tbody>" + linhas + "</tbody></table></div></section>")
     if r["bancos"]:
         bancos_html = "".join(f"<tr><td>{e(n)}</td><td class=n>{calc.fmt_brl(v)}</td><td class=n>{calc.fmt_pct(p)}%</td></tr>"
                               for n, v, p in r["bancos"])
-        partes.append(f"""<section><h2><span><span class=hic>{svg_rel("bank")}</span>Por banco</span><b>{calc.fmt_brl(r['total'])}</b></h2>
-<table><thead><tr><th>Banco</th><th class=n>Valor</th><th class=n>Parte</th></tr></thead><tbody>{bancos_html}</tbody></table></section>""")
-    if not r["secoes"]:
-        partes.append(f'<p class="vazio">{e(r["vazio"])}</p>')
-    resumo = "".join(quadro_resumo(n, calc.fmt_brl(v)) for n, v in r["resumo"])
+        por["bancos"] = f"""<section><h2><span><span class=hic>{svg_rel("bank")}</span>Por banco</span><b>{calc.fmt_brl(r['total'])}</b></h2>
+<table><thead><tr><th>Banco</th><th class=n>Valor</th><th class=n>Parte</th></tr></thead><tbody>{bancos_html}</tbody></table></section>"""
+    por["p_resumo"] = "".join(quadro_resumo(n, calc.fmt_brl(v)) for n, v in r["resumo"])
+    corpo = cartoes_html(r, por, aviso=f'<p class="aviso">{e(r["aviso"])}</p>' if r["aviso"] else "")
+    if not r["secoes"] and r["ordem"]:
+        corpo += f'\n<p class="vazio">{e(r["vazio"])}</p>'
     notas = "".join(f"<p>{e(n)}</p>" for n in notas_relatorio(r))
     rotulo_det = "Detalhar bens e imóveis" if r["tem_imoveis"] else "Detalhar bens"
     # o Detalhar não empilha páginas: o Voltar (e o do celular) volta direto ao app
@@ -1312,13 +1384,12 @@ def gerar_relatorio(d, tema=None, inventario=None, detalhar=False, usuario="", p
         # 1.120.0 (o dono: "pq o relatório do inventaria trás e deixa o menu lateral…"; "Igual ao InventarIA"): a parte que vai
         # dentro da tela do app (num Shadow DOM: o visual fica só dela), no tema do app; o app desenha o alto da tela, o Detalhar
         # e o Baixar PDF, com o que vem em data-escolhas
-        aviso_html = f'<p class="aviso">{e(r["aviso"])}</p>' if r["aviso"] else ""
-        escolhas = {"detalhar": bool(r["detalhar"]), "tem_bens": bool(r["tem_bens"]), "rotulo_det": rotulo_det, "pdf": nome_relatorio()}
+        escolhas = {"detalhar": bool(r["detalhar"]), "tem_bens": bool(r["tem_bens"]), "rotulo_det": rotulo_det, "pdf": nome_relatorio(),
+                    "cartoes": r["cartoes"], "imoveis": bool(r["tem_imoveis"])}
         return (f'<style>:host{{display:block;--a:{r["cor"]};{escuro if tema == "escuro" else claro};color:var(--fg);'
                 f'font:15px/1.45 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}}\n*{{box-sizing:border-box}}\nmain{{display:block}}\n'
                 f'{CSS_RELATORIO}</style><main class="relatorio" data-escolhas="{e(json.dumps(escolhas, ensure_ascii=False))}">'
-                f'{cabecalho}\n<div class="resumo">{resumo}</div>{aviso_html}\n'
-                f'{secoes_html(partes)}\n<div class="notas">{notas}</div>\n{MARCA}\n</main>').encode("utf-8")
+                f'{cabecalho}\n{corpo}\n<div class="notas">{notas}</div>\n{MARCA}\n</main>').encode("utf-8")
     script_tema = "" if tema else """<script>try{var h=parent!==window?parent.document.querySelector('home-assistant'):null,m=h&&h.hass&&h.hass.themes?h.hass.themes.darkMode:null;
 if(typeof m==='boolean')document.documentElement.setAttribute('data-theme',m?'dark':'light')}catch(e){}</script>"""
     return f"""<!doctype html><html lang="pt-BR"{attr_tema}><head><meta charset="utf-8">
@@ -1351,8 +1422,7 @@ main{{max-width:860px;margin:0 auto}}
 <div class="barra"><a href="./" onclick="if(history.length>1){{history.back();return false}}">{svg_rel("back")}<span>Voltar</span></a><a class="pri" href="relatorio.pdf{'?detalhar=1' if r['detalhar'] else ''}" download="{nome_relatorio()}" onclick="{BAIXAR}">{svg_rel("download")}<span>Baixar PDF</span></a></div>
 {detalhe}
 {cabecalho}
-<div class="resumo">{resumo}</div>{f'<p class="aviso">{e(r["aviso"])}</p>' if r["aviso"] else ""}
-{secoes_html(partes)}
+{corpo}
 <div class="notas">{notas}</div>
 {MARCA}
 </main></body></html>""".encode("utf-8")
@@ -1497,25 +1567,23 @@ def gerar_relatorio_pdf(d, inventario=None, detalhar=False, usuario=""):
         for x, v in zip(NUM, (calc.fmt_brl(lin["valor"]), _brl_sinal(lin["mes"]), calc.fmt_brl(lin["ano1"]), calc.fmt_brl(lin["ano5"]))):
             doc.texto(x, y[0], v, 9, negrito, TXT if negrito or v != "—" else MUT, "direita")
 
-    topo(True)
-    larg = (W - 10 * (len(r["resumo"]) - 1)) / len(r["resumo"])
-    for k, (n, v) in enumerate(r["resumo"]):
-        x = M + k * (larg + 10)
-        if k == 0:  # o primeiro (o patrimônio) em destaque, na cor do app
-            doc.retangulo(x, y[0], larg, 62, borda=tom(0.45), fundo=tom(0.12), raio=8)
-        else:
-            doc.retangulo(x, y[0], larg, 62, borda=LIN, raio=8)
-        # 1.162.0: o ícone da tela (o IC_RESUMO) num quadrado na cor do app, o nome ao lado
-        doc.icone_quadro(x + 12, y[0] + 9, 17, ICONES_REL[IC_RESUMO.get(n, "trend")], LETRA, tom(0.24 if k == 0 else 0.14))
-        doc.texto(x + 35, y[0] + 21, pdf.cortar(n, larg - 47, 8.5), 8.5, False, MUT)
-        doc.texto(x + 12, y[0] + 49, pdf.cortar(calc.fmt_brl(v), larg - 24, 15, True), 15, True, TXT)
-    y[0] += 88
-    if r["aviso"]:
-        doc.texto(M, y[0] - 8, r["aviso"], 9, False, MUT)
-        y[0] += 14
+    def numeros(ultimo):
+        cabe(62 + (alto_notas if ultimo else 0))
+        larg = (W - 10 * (len(r["resumo"]) - 1)) / len(r["resumo"])
+        for k, (n, v) in enumerate(r["resumo"]):
+            x = M + k * (larg + 10)
+            if k == 0:  # o primeiro (o patrimônio) em destaque, na cor do app
+                doc.retangulo(x, y[0], larg, 62, borda=tom(0.45), fundo=tom(0.12), raio=8)
+            else:
+                doc.retangulo(x, y[0], larg, 62, borda=LIN, raio=8)
+            # 1.162.0: o ícone da tela (o IC_RESUMO) num quadrado na cor do app, o nome ao lado
+            doc.icone_quadro(x + 12, y[0] + 9, 17, ICONES_REL[IC_RESUMO.get(n, "trend")], LETRA, tom(0.24 if k == 0 else 0.14))
+            doc.texto(x + 35, y[0] + 21, pdf.cortar(n, larg - 47, 8.5), 8.5, False, MUT)
+            doc.texto(x + 12, y[0] + 49, pdf.cortar(calc.fmt_brl(v), larg - 24, 15, True), 15, True, TXT)
+        y[0] += 88
 
-    for s in r["secoes"]:
-        fim = 24 + (alto_notas if s is r["secoes"][-1] and not r["bancos"] else 0)  # a última linha vai junto com o total
+    def secao(s, ultima):
+        fim = 24 + (alto_notas if ultima else 0)  # a última linha vai junto com o total
         cabe(45 + 26 + (fim if len(s["linhas"]) == 1 else 0))
         titulo_secao(s["titulo"], ic=icone_secao(s["titulo"]))
         cabeca_tabela(s["colunas"])
@@ -1539,13 +1607,14 @@ def gerar_relatorio_pdf(d, inventario=None, detalhar=False, usuario=""):
         valores({"valor": s["total"], "mes": s["mes"], "ano1": s["ano1"], "ano5": s["ano5"]}, True)
         y[0] += 28
 
-    if r["bancos"]:
-        nb, juntos = len(r["bancos"]), min(3, len(r["bancos"]))  # as três últimas vão com as notas
-        cabe(24 + (24 * nb + alto_notas if nb == juntos else 24))
+    def por_banco(ultimo):
+        nb, juntos = len(r["bancos"]), min(3, len(r["bancos"]))  # as três últimas vão com as notas, se é o último cartão
+        fim = alto_notas if ultimo else 0
+        cabe(24 + (24 * nb + fim if nb == juntos else 24))
         titulo_secao("Por banco", r["total"], "bank")
         BX, BW = M + 180, W - 180 - 170  # a barra da parte de cada banco
         for k, (n, v, p) in enumerate(r["bancos"]):
-            cabe(24 * juntos + alto_notas if nb - k == juntos else 24, "Por banco")
+            cabe(24 * juntos + fim if nb - k == juntos else 24, "Por banco")
             doc.texto(M, y[0], pdf.cortar(n, 170, 9.5), 9.5, False, TXT)
             doc.retangulo(BX, y[0] - 6.5, BW, 7, fundo=LIN2, raio=3.5)
             if p > 0:
@@ -1555,8 +1624,30 @@ def gerar_relatorio_pdf(d, inventario=None, detalhar=False, usuario=""):
             y[0] += 9
             doc.linha(M, y[0], DIR, y[0], LIN2, 0.5)
             y[0] += 15
-    if not r["secoes"]:
-        doc.texto(M, y[0], r["vazio"], 10.5, False, MUT)
+
+    # 1.199.0: na ordem da casa e sem os escondidos, como na tela (o cartoes_html); o aviso embaixo dos números ou, sem eles, no alto
+    def aviso():
+        if r["aviso"]:
+            doc.texto(M, y[0] - 8, r["aviso"], 9, False, MUT)
+            y[0] += 14
+    topo(True)
+    itens = [x for k in r["ordem"] for x in ([s for s in r["secoes"] if s["id"] == k] or [k])]
+    y[0] += 0 if itens[:1] == ["p_resumo"] else 14  # o nome de uma seção começa mais embaixo que os números
+    if "p_resumo" not in itens:
+        aviso()
+    for i, x in enumerate(itens):
+        ultimo = i == len(itens) - 1
+        if x == "p_resumo":
+            y[0] -= 10 if i else 0
+            numeros(ultimo)
+            aviso()
+        elif x == "bancos":
+            por_banco(ultimo)
+            y[0] += 0 if ultimo else 13  # o mesmo vão das outras seções
+        else:
+            secao(x, ultimo)
+    if not r["secoes"] or not itens:
+        doc.texto(M, y[0], r["vazio"] if itens else SEM_CARTOES, 10.5, False, MUT)
         y[0] += 20
 
     y[0] += 10
@@ -1634,7 +1725,7 @@ def dados_relatorio_ob(d, mostrar="tudo", agora=None, insumos=None):
     hoje = agora.date()
     ins = insumos if insumos is not None else insumos_ob(d)
     ben, opo = mostrar in ("tudo", "beneficios"), mostrar in ("tudo", "oportunidades")
-    secoes, resumo, notas, conta = [], [], [], []
+    secoes, resumo, notas, conta = [], [], [], []  # notas: (os cartões dela, a frase)
     bs = [b for b in d.get("beneficios") or [] if isinstance(b, dict)]
     mil = [b for b in bs if b.get("tipo") == "milhas"]
     if ben:
@@ -1659,7 +1750,7 @@ def dados_relatorio_ob(d, mostrar="tudo", agora=None, insumos=None):
                            "pct": min(100.0, c["usado"] / total * 100) if conta_b and total > 0 else None, "_o": o["nome"] or "~"})
         linhas.sort(key=lambda l: (calc._sem_acento(l.pop("_o")), calc._sem_acento(l["nome"])))
         if linhas:
-            secoes.append({"titulo": "Benefícios", "ic": "gift", "total": str(len(linhas)),
+            secoes.append({"id": "beneficios", "titulo": "Benefícios", "ic": "gift", "total": str(len(linhas)),
                            "colunas": ["Benefício", "De onde", "Período", "O que resta"], "linhas": linhas})
         if valendo:
             resumo.append(("Benefícios", str(len(valendo))))
@@ -1667,9 +1758,9 @@ def dados_relatorio_ob(d, mostrar="tudo", agora=None, insumos=None):
         if saldo > 0:
             resumo.append(("Saldo para usar", calc.fmt_brl(saldo)))
         if fora:
-            notas.append(f"{fora} {'benefício encerrado ficou' if fora == 1 else 'benefícios encerrados ficaram'} de fora: {'vencido' if fora == 1 else 'vencidos'}, de um fixo que acabou ou de uma conta que saiu.")
+            notas.append((("o_resumo", "beneficios"), f"{fora} {'benefício encerrado ficou' if fora == 1 else 'benefícios encerrados ficaram'} de fora: {'vencido' if fora == 1 else 'vencidos'}, de um fixo que acabou ou de uma conta que saiu."))
         if linhas:
-            notas.append("Benefícios: o que resta no período de agora; a barra mostra o que já foi usado.")
+            notas.append((("beneficios",), "Benefícios: o que resta no período de agora; a barra mostra o que já foi usado."))
         if mil:
             lm, soma = [], 0
             for b in mil:
@@ -1680,7 +1771,7 @@ def dados_relatorio_ob(d, mostrar="tudo", agora=None, insumos=None):
                            "c1": str(b.get("nivel") or "") or "—",
                            "c2": f"{calc.fmt_num(m['vence']['qtd'], 0)} em {_data_br(m['vence']['data'])}" if m["vence"] else "—",
                            "valor": calc.fmt_num(m["saldo"], 0), "valor_sub": "milhas", "pct": pr["pct"] if pr else None})
-            secoes.append({"titulo": "Milhas", "ic": "plane", "total": f"{calc.fmt_num(soma, 0)} milhas",
+            secoes.append({"id": "milhas", "titulo": "Milhas", "ic": "plane", "total": f"{calc.fmt_num(soma, 0)} milhas",
                            "colunas": ["Programa", "Nível", "Vencem", "Saldo"], "linhas": lm})
             resumo.append(("Milhas", calc.fmt_num(soma, 0)))
             conta.append(f"{len(mil)} {'programa' if len(mil) == 1 else 'programas'} de milhas")
@@ -1703,7 +1794,7 @@ def dados_relatorio_ob(d, mostrar="tudo", agora=None, insumos=None):
                            "c2": "", "valor": valor, "valor_sub": MSG_SEM_META_OB.get(p["sem"], "") if p["sem"] else tem,
                            "pct": p["pct"] if p["tem"] is not None and m.get("tipo") != "plano" and not p["sem"] else None, "ja": bool(p["ja"])})
             ja = sum(1 for _, p in ps if p["ja"])
-            secoes.append({"titulo": "Para ganhar mais", "ic": "trend", "total": f"{ja} de {len(ps)} já dão" if ja else str(len(ps)),
+            secoes.append({"id": "metas", "titulo": "Para ganhar mais", "ic": "trend", "total": f"{ja} de {len(ps)} já dão" if ja else str(len(ps)),
                            "colunas": ["O que ganha", "De onde", "", "Situação"], "linhas": lt})
             resumo.append(("Metas que já dão", f"{ja} de {len(ps)}"))
             conta.append(f"{len(ps)} {'meta' if len(ps) == 1 else 'metas'}")
@@ -1734,15 +1825,15 @@ def dados_relatorio_ob(d, mostrar="tudo", agora=None, insumos=None):
                            "valor_sub": (f"{calc.fmt_brl(abs(dif), 0)} {'a mais' if dif > 0 else 'a menos'} que o seu melhor" if m and abs(dif) >= 1 else ""),
                            "tag": ("No alvo" if passa == "alvo" else "Melhor que os seus" if passa == "meus" else ""), "pct": None})
             n = sum(1 for x in av if x["eq"]["grupo"] == g)
-            secoes.append({"titulo": NOME_GRUPO_OB[g], "ic": IC_GRUPO_OB[g], "total": f"{n} {'oferta' if n == 1 else 'ofertas'}",
+            secoes.append({"id": g, "titulo": NOME_GRUPO_OB[g], "ic": IC_GRUPO_OB[g], "total": f"{n} {'oferta' if n == 1 else 'ofertas'}",
                            "colunas": ["Oferta", "Taxa", "Equivale a", "Em 1 ano"], "linhas": lo})
         if av:
             resumo.append(("Investimentos no alvo", str(passam)))
             conta.append(f"{len(av)} {'oferta' if len(av) == 1 else 'ofertas'} de investimento")
-            notas.append(f"Em 1 ano: quanto {calc.fmt_brl(simular, 0)} rendem em um ano, já sem o imposto de renda, com as taxas de hoje "
+            notas.append((("pos", "pre", "ipca"), f"Em 1 ano: quanto {calc.fmt_brl(simular, 0)} rendem em um ano, já sem o imposto de renda, com as taxas de hoje "
                          f"(CDI {calc.fmt_pct(calc.num(ind.get('cdi')))}% a.a., IPCA {calc.fmt_pct(calc.num(ind.get('ipca')))}% em 12 meses)."
                          + (f" Tesouro Direto: taxas de {_data_br(ins['tesouro_dia'])}." if ins.get("tesouro_dia") else "")
-                         + (f" De cada tipo, as {MAX_OFERTAS_OB} melhores." if any(sum(1 for x in av if x['eq']['grupo'] == g) > MAX_OFERTAS_OB for g in ("pos", "pre", "ipca")) else ""))
+                         + (f" De cada tipo, as {MAX_OFERTAS_OB} melhores." if any(sum(1 for x in av if x['eq']['grupo'] == g) > MAX_OFERTAS_OB for g in ("pos", "pre", "ipca")) else "")))
         promos = ins.get("promos") or []
         if promos:
             lp = []
@@ -1753,7 +1844,7 @@ def dados_relatorio_ob(d, mostrar="tudo", agora=None, insumos=None):
                            "c1": f"por {meses} {'mês' if meses == 1 else 'meses'}" if meses else "—",
                            "c2": f"{calc.fmt_brl(x['normal'])} por mês" if x.get("normal") else "",
                            "valor": calc.fmt_brl(calc.num(x.get("preco"))), "valor_sub": "por mês", "pct": None})
-            secoes.append({"titulo": "Assinaturas em promoção", "ic": "percent", "total": str(len(lp)),
+            secoes.append({"id": "promos", "titulo": "Assinaturas em promoção", "ic": "percent", "total": str(len(lp)),
                            "colunas": ["Assinatura", "Por quanto tempo", "Depois", "Preço"], "linhas": lp})
             resumo.append(("Promoções", str(len(lp))))
             conta.append(f"{len(lp)} {'promoção' if len(lp) == 1 else 'promoções'}")
@@ -1763,16 +1854,19 @@ def dados_relatorio_ob(d, mostrar="tudo", agora=None, insumos=None):
                    "c1": f"{calc.fmt_brl(calc.num(x.get('valor')))} por mês", "c2": f"{calc.fmt_brl(calc.num(x.get('preco_anual')))} por ano",
                    "valor": calc.fmt_brl(calc.num(x.get("real")), 0), "valor_sub": "por ano", "pct": None} for x in dicas]
             soma = sum(calc.num(x.get("real")) for x in dicas)
-            secoes.append({"titulo": "Dicas de economia", "ic": "wallet", "total": f"{calc.fmt_brl(soma, 0)} por ano",
+            secoes.append({"id": "dicas", "titulo": "Dicas de economia", "ic": "wallet", "total": f"{calc.fmt_brl(soma, 0)} por ano",
                            "colunas": ["Assinatura", "Paga hoje", "Plano anual", "Sobra"], "linhas": ld})
             resumo.append(("Sobra com as dicas", f"{calc.fmt_brl(soma, 0)} por ano"))
-            notas.append("Dicas de economia: pagar o plano anual; a sobra já desconta o que o dinheiro renderia guardado.")
+            notas.append((("dicas",), "Dicas de economia: pagar o plano anual; a sobra já desconta o que o dinheiro renderia guardado."))
         if not ins.get("ia"):
-            notas.append("Com a IA desligada, ficam de fora as ofertas dos bancos, as assinaturas em promoção e as dicas de economia.")
+            notas.append(((), "Com a IA desligada, ficam de fora as ofertas dos bancos, as assinaturas em promoção e as dicas de economia."))
     vazio = {"tudo": "Nenhum benefício nem oportunidade. Cadastre em Mais › Benefícios.", "beneficios": "Nenhum benefício. Cadastre em Mais › Benefícios.",
              "oportunidades": "Nenhuma oportunidade. Cadastre em Mais › Benefícios."}[mostrar]
+    rel = cartoes_rel(d, "ob", {*(["o_resumo"] if resumo else []), *(s["id"] for s in secoes)})
+    # 1.199.0: a nota sai com o cartão dela; com tudo escondido, nenhuma
+    notas = [n for de, n in notas if (not de or set(de) & set(rel["ordem"])) and (rel["ordem"] or not rel["cartoes"])]
     return {"mostrar": mostrar, "gerado": agora.strftime("%d/%m/%Y às %H:%M"), "secoes": secoes, "resumo": resumo,
-            "notas": notas, "contagem": " · ".join(conta), **calc.cores(d["ajustes"]), "vazio": vazio}
+            "notas": notas, "contagem": " · ".join(conta), **calc.cores(d["ajustes"]), "vazio": vazio, **rel}
 
 
 ICONES_REL.update({
@@ -1823,9 +1917,9 @@ tr.ja td:first-child{opacity:.75}
 
 
 def _parte_ob(r, e):
-    """As seções, as notas e a marca: o mesmo na página e na tela do app. No celular, as duas colunas do meio vão para
-    a linha embaixo do nome (.bm): fica o nome e o valor."""
-    partes = []
+    """Os números, as seções, as notas e a marca: o mesmo na página e na tela do app. No celular, as duas colunas do meio vão
+    para a linha embaixo do nome (.bm): fica o nome e o valor."""
+    por = {"o_resumo": "".join(quadro_resumo(n, v) for n, v in r["resumo"])}
     for s in r["secoes"]:
         tem3 = any(l["c2"] for l in s["linhas"])
         def meio(l):
@@ -1841,12 +1935,13 @@ def _parte_ob(r, e):
                 f'<span class=otag>{e(l["tag"])}</span>' if l.get("tag") else "")
             for l in s["linhas"])
         cab = f"<th>{e(s['colunas'][0])}</th><th class=c1>{e(s['colunas'][1])}</th>" + (f"<th class=c2>{e(s['colunas'][2])}</th>" if tem3 else "")
-        partes.append(f"<section><h2><span><span class=hic>{svg_rel(s['ic'])}</span>{e(s['titulo'])}</span><b>{e(s['total'])}</b></h2>"
-                      f"<table class=ob><thead><tr>{cab}<th class=n>{e(s['colunas'][3])}</th></tr></thead><tbody>{linhas}</tbody></table></section>")
-    if not r["secoes"]:
-        partes.append(f'<p class="vazio">{e(r["vazio"])}</p>')
+        por[s["id"]] = (f"<section><h2><span><span class=hic>{svg_rel(s['ic'])}</span>{e(s['titulo'])}</span><b>{e(s['total'])}</b></h2>"
+                        f"<table class=ob><thead><tr>{cab}<th class=n>{e(s['colunas'][3])}</th></tr></thead><tbody>{linhas}</tbody></table></section>")
+    corpo = cartoes_html(r, por, grade=False)
+    if not r["secoes"] and (r["ordem"] or not r["cartoes"]):
+        corpo += f'\n<p class="vazio">{e(r["vazio"])}</p>'
     notas = "".join(f"<p>{e(n)}</p>" for n in r["notas"])
-    return "".join(partes) + (f'\n<div class="notas">{notas}</div>' if notas else "") + f"\n{MARCA}"
+    return corpo + (f'\n<div class="notas">{notas}</div>' if notas else "") + f"\n{MARCA}"
 
 
 @valor_junto
@@ -1857,14 +1952,13 @@ def gerar_relatorio_ob(d, tema=None, mostrar="tudo", parte=False, insumos=None):
     r = dados_relatorio_ob(d, mostrar, insumos=insumos)
     e = html.escape
     q_tema = f"&tema={tema}" if tema else ""
-    resumo = "".join(quadro_resumo(n, v) for n, v in r["resumo"])
     cabecalho = (f'<header class="cab">{ICONE_SVG}<div><div class="app"><span class="wm">Gerenc<b>IA</b></span> · finanças</div>'
                  f'<h1>Relatório</h1><p>{SUB_OB[r["mostrar"]]}{e(r["contagem"]) + " · " if r["contagem"] else ""}{r["gerado"]}</p></div></header>')
     claro = f"--at:{r['cor_letra']};" "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--seg:#e9edf1"
     escuro = "--at:var(--a);--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051;--seg:#0b0f14"
-    corpo = cabecalho + (f'\n<div class="resumo">{resumo}</div>' if resumo else "") + "\n" + _parte_ob(r, e)
+    corpo = cabecalho + "\n" + _parte_ob(r, e)
     if parte:
-        escolhas = {"mostrar": r["mostrar"], "pdf": nome_relatorio_ob(r["mostrar"])}
+        escolhas = {"mostrar": r["mostrar"], "pdf": nome_relatorio_ob(r["mostrar"]), "cartoes": r["cartoes"]}
         return (f'<style>:host{{display:block;--a:{r["cor"]};{escuro if tema == "escuro" else claro};color:var(--fg);'
                 f'font:15px/1.45 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}}\n*{{box-sizing:border-box}}\nmain{{display:block}}\n'
                 f'{CSS_RELATORIO}\n{CSS_OB}</style><main class="relatorio" data-escolhas="{e(json.dumps(escolhas, ensure_ascii=False))}">'
@@ -1943,30 +2037,41 @@ def gerar_relatorio_ob_pdf(d, mostrar="tudo", insumos=None):
                 cabeca(s)
 
     y[0] = _pdf_cartao(doc, M, W, COR, LETRA, "Relatório", f"{SUB_OB[r['mostrar']]}{r['contagem'] + ' · ' if r['contagem'] else ''}{r['gerado']}")
-    for i in range(0, len(r["resumo"]), 4):  # os números, até 4 por linha
-        linha = r["resumo"][i:i + 4]
-        larg = (W - 10 * 3) / 4
-        for k, (n, v) in enumerate(linha):
-            x = M + k * (larg + 10)
-            if i == 0 and k == 0:
-                doc.retangulo(x, y[0], larg, 62, borda=tom(0.45), fundo=tom(0.12), raio=8)
-            else:
-                doc.retangulo(x, y[0], larg, 62, borda=LIN, raio=8)
-            # 1.162.0: o ícone da tela (o IC_RESUMO) num quadrado na cor do app, o nome ao lado
-            doc.icone_quadro(x + 12, y[0] + 9, 17, ICONES_REL[IC_RESUMO.get(n, "trend")], LETRA, tom(0.24 if i == 0 and k == 0 else 0.14))
-            doc.texto(x + 35, y[0] + 21, pdf.cortar(n, larg - 47, 8.5), 8.5, False, MUT)
-            doc.texto(x + 12, y[0] + 49, pdf.cortar(v, larg - 24, 15, True), 15, True, TXT)
-        y[0] += 74
-    y[0] += 14
-
     notas = [t for n in r["notas"] for t in pdf.quebrar(n, W, 8)]
+    alto_notas = 12 + 11 * len(notas) if notas else 0
+    ultimo = r["ordem"][-1] if r["ordem"] else ""
+
+    def numeros():
+        cabe(74 * math.ceil(len(r["resumo"]) / 4) + (alto_notas if ultimo == "o_resumo" else 0))
+        for i in range(0, len(r["resumo"]), 4):  # os números, até 4 por linha
+            linha = r["resumo"][i:i + 4]
+            larg = (W - 10 * 3) / 4
+            for k, (n, v) in enumerate(linha):
+                x = M + k * (larg + 10)
+                if i == 0 and k == 0:
+                    doc.retangulo(x, y[0], larg, 62, borda=tom(0.45), fundo=tom(0.12), raio=8)
+                else:
+                    doc.retangulo(x, y[0], larg, 62, borda=LIN, raio=8)
+                # 1.162.0: o ícone da tela (o IC_RESUMO) num quadrado na cor do app, o nome ao lado
+                doc.icone_quadro(x + 12, y[0] + 9, 17, ICONES_REL[IC_RESUMO.get(n, "trend")], LETRA, tom(0.24 if i == 0 and k == 0 else 0.14))
+                doc.texto(x + 35, y[0] + 21, pdf.cortar(n, larg - 47, 8.5), 8.5, False, MUT)
+                doc.texto(x + 12, y[0] + 49, pdf.cortar(v, larg - 24, 15, True), 15, True, TXT)
+            y[0] += 74
+        y[0] += 14
 
     def alto(s, k):  # a linha; a última do relatório vai com as notas (1.192.0: nem o nome da seção nem as notas sozinhos na folha)
         l = s["linhas"][k]
         return (26 + (10 if l["sub"] else 0) + (8 if l.get("pct") is not None else 0)
-                + (12 + 11 * len(notas) if notas and s is r["secoes"][-1] and k == len(s["linhas"]) - 1 else 0))
+                + (alto_notas if s["id"] == ultimo and k == len(s["linhas"]) - 1 else 0))
 
-    for s in r["secoes"]:
+    por = {s["id"]: s for s in r["secoes"]}
+    for i, cartao in enumerate(r["ordem"]):  # 1.199.0: na ordem da casa e sem os escondidos, como na tela
+        if cartao == "o_resumo":
+            y[0] -= 10 if i else 0
+            numeros()
+            continue
+        y[0] += 0 if i else 14
+        s = por[cartao]
         cabe(45 + (alto(s, 0) if s["linhas"] else 0))
         doc.icone_quadro(M, y[0] - 13, 18, ICONES_REL.get(s["ic"], ICONES_REL["trend"]), LETRA, tom(0.14))  # 1.162.0: o da tela
         doc.texto(M + 25, y[0], s["titulo"], 12.5, True, TXT)
@@ -2000,8 +2105,10 @@ def gerar_relatorio_ob_pdf(d, mostrar="tudo", insumos=None):
             doc.linha(M, y[0], DIR, y[0], LIN2, 0.5)
             y[0] += 13
         y[0] += 12
-    if not r["secoes"]:
-        doc.texto(M, y[0], r["vazio"], 10.5, False, MUT)
+    if not r["ordem"]:
+        y[0] += 14
+    if not r["secoes"] or not r["ordem"]:
+        doc.texto(M, y[0], SEM_CARTOES if r["cartoes"] and not r["ordem"] else r["vazio"], 10.5, False, MUT)
         y[0] += 20
     y[0] += 10
     for t in notas:
@@ -2069,15 +2176,20 @@ def dados_relatorio_graficos(d, hoje=None, uso=None, agora=None, com_horas=False
     evo = graficos.evolucao(d)[-graficos.MESES:]
     # 1.168.0: depois do Fluxo, o Saldo em caixa e a Evolução do patrimônio, com o sinal e a frase, como os de cima
     fim = [b for b in ([] if vazio else [graficos.bloco_saldo(d, hoje, saldos, **tam)]) + [graficos.bloco_evolucao(d, **tam)] if b]
-    n_ruim = sum(1 for b in blocos + fim if b["sinal"] == "ruim")
+    hs = horas.apontamento(d, hoje) if com_horas else []
+    rel = cartoes_rel(d, "graficos", {"g_resumo", *(b["id"] for b in blocos + fim), *(["fluxo"] if fluxo else []), *(["apontamento"] if hs else [])})
+    n_ruim = sum(1 for b in blocos + fim if b["sinal"] == "ruim" and b["id"] in rel["ordem"])  # os que aparecem
     return {"gerado": (agora or datetime.now()).strftime("%d/%m/%Y às %H:%M"), **calc.cores(d["ajustes"]), "resumo": resumo,
             "blocos": blocos, "fluxo": fluxo, "evolucao": evo, "fim": fim,
             "contagem": f"{n_ruim} {'sinal pede' if n_ruim == 1 else 'sinais pedem'} atenção" if n_ruim else "Nenhum sinal vermelho",
-            "vazio": vazio, "horas": horas.apontamento(d, hoje) if com_horas else []}
+            "vazio": vazio, "horas": hs, **rel}
 
 
 def nome_relatorio_graficos():
     return f"graficos-{date.today().isoformat()}.pdf"
+
+
+VAZIO_GRAF = "Os gráficos aparecem com o primeiro lançamento no Caixa."
 
 
 def colunas_horas(m):
@@ -2086,7 +2198,7 @@ def colunas_horas(m):
 
 
 def _parte_graficos(r, e):
-    partes = []
+    por = {"g_resumo": "".join(quadro_resumo(n, v) for n, v in r["resumo"]), "apontamento": []}
 
     def um(b):  # um gráfico com o sinal (os de cima e, depois do Fluxo, o Saldo em caixa e a Evolução)
         cab = (f'<h2><span><span class=hic>{svg_rel(b["ic"])}</span>{e(b["titulo"])}</span>'
@@ -2106,26 +2218,24 @@ def _parte_graficos(r, e):
             if b["legenda"]:
                 corpo += '<div class="gleg">' + "".join(f'<span><i style="background:{_cor_leg(c)}"></i>{e(t)}</span>' for c, t in b["legenda"]) + "</div>"
         return f"<section>{cab}{corpo}<p class=\"gnota\">{e(b['nota'])}</p></section>"
-    partes += [um(b) for b in r["blocos"]]
+    por.update((b["id"], um(b)) for b in r["blocos"] + r["fim"])
     if r["fluxo"]:
         brl = lambda v: ("−" if v < 0 else "") + "<span class=rs>R$ </span>" + calc.fmt_num(abs(v), 0)  # noqa: E731
         linhas = "".join(f"<tr><td>{e(m)}</td><td class=n>{brl(a)}</td><td class=n>{brl(b)}</td><td class=n>{brl(c)}</td><td class=n>{brl(s)}</td></tr>"
                          for m, a, b, c, s in r["fluxo"])
-        partes.append(f"<section><h2><span><span class=hic>{svg_rel('fluxo')}</span>Fluxo de caixa mensal</span></h2>"
-                      f"<div class=rola><table><thead><tr><th>Mês</th><th class=n>Entrou</th><th class=n>Saiu</th><th class=n>Sobrou</th><th class=n>Saldo</th></tr></thead>"
-                      f"<tbody>{linhas}</tbody></table></div><p class=\"gnota\">Os meses fechados, pela data do caixa (os aportes contam como sobra); o saldo em caixa no fim de cada um.</p></section>")
-    partes += [um(b) for b in r["fim"]]
+        por["fluxo"] = (f"<section><h2><span><span class=hic>{svg_rel('fluxo')}</span>Fluxo de caixa mensal</span></h2>"
+                        f"<div class=rola><table><thead><tr><th>Mês</th><th class=n>Entrou</th><th class=n>Saiu</th><th class=n>Sobrou</th><th class=n>Saldo</th></tr></thead>"
+                        f"<tbody>{linhas}</tbody></table></div><p class=\"gnota\">Os meses fechados, pela data do caixa (os aportes contam como sobra); o saldo em caixa no fim de cada um.</p></section>")
     for m in r.get("horas") or []:  # 1.189.0: o apontamento das horas, um mês por seção
         cols = colunas_horas(m)
         cab = "".join(f"<th{' class=n' if t == 'Horas' else ''}>{t}</th>" for _, t in cols)
         linhas = "".join("<tr>" + "".join(f"<td{' class=n' if t == 'Horas' else ''}>{e(l[k])}</td>" for k, t in cols) + "</tr>" for l in m["linhas"])
         sal = f" · {e(m['salario'])} no salário" if m["salario"] else ""
-        partes.append(f"<section><h2><span><span class=hic>{svg_rel('clock')}</span>Horas de {e(m['mes'])}</span></h2>"
-                      f"<table><thead><tr>{cab}</tr></thead>"
-                      f"<tbody>{linhas}</tbody></table><p class=\"gnota\">Total: {e(m['total'])}{sal}.</p></section>")
-    if r["vazio"]:
-        partes.append('<p class="vazio">Os gráficos aparecem com o primeiro lançamento no Caixa.</p>')
-    return secoes_html(partes) + f"\n{MARCA}"
+        por["apontamento"].append(f"<section><h2><span><span class=hic>{svg_rel('clock')}</span>Horas de {e(m['mes'])}</span></h2>"
+                                  f"<table><thead><tr>{cab}</tr></thead>"
+                                  f"<tbody>{linhas}</tbody></table><p class=\"gnota\">Total: {e(m['total'])}{sal}.</p></section>")
+    vazio = f'\n<p class="vazio">{VAZIO_GRAF}</p>' if r["vazio"] and r["ordem"] else ""
+    return cartoes_html(r, por) + vazio + f"\n{MARCA}"
 
 
 @valor_junto
@@ -2139,14 +2249,13 @@ def gerar_relatorio_graficos(d, tema=None, parte=False, uso=None, com_horas=Fals
         larg = graficos.W
     r = dados_relatorio_graficos(d, uso=uso, com_horas=com_horas, W=larg, letra=graficos.LETRA)
     e = html.escape
-    resumo = "".join(quadro_resumo(n, v) for n, v in r["resumo"])
     cabecalho = (f'<header class="cab">{ICONE_SVG}<div><div class="app"><span class="wm">Gerenc<b>IA</b></span> · finanças</div>'
                  f'<h1>Relatório</h1><p>{e(r["contagem"])} · {r["gerado"]}</p></div></header>')
     claro = f"--at:{r['cor_letra']};" "--bg:var(--ha-bg-light,#fafafa);--card:var(--ha-card-light,#fff);--fg:#141a22;--mut:#5b6573;--linha:#e3e7ec;--linha2:#eef1f4;--borda:#d6dbe2;--seg:#e9edf1"
     escuro = "--at:var(--a);--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051;--seg:#0b0f14"
-    corpo = cabecalho + f'\n<div class="resumo">{resumo}</div>\n' + _parte_graficos(r, e)
+    corpo = cabecalho + "\n" + _parte_graficos(r, e)
     if parte:
-        escolhas = {"pdf": nome_relatorio_graficos()}
+        escolhas = {"pdf": nome_relatorio_graficos(), "cartoes": r["cartoes"]}
         return (f'<style>:host{{display:block;--a:{r["cor"]};{escuro if tema == "escuro" else claro};color:var(--fg);'
                 f'font:15px/1.45 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}}\n*{{box-sizing:border-box}}\nmain{{display:block}}\n'
                 f'{CSS_RELATORIO}\n{CSS_GRAF}</style><main class="relatorio{" escuro" if tema == "escuro" else ""}" '
@@ -2194,14 +2303,23 @@ def gerar_relatorio_graficos_pdf(d, uso=None, com_horas=False):
         return tuple(1 - a * (1 - c) for c in COR)
 
     y = [_pdf_cartao(doc, M, W, COR, LETRA, "Relatório", f"{r['contagem']} · {r['gerado']}")]
-    larg = (W - 10 * (len(r["resumo"]) - 1)) / len(r["resumo"])
-    for k, (n, v) in enumerate(r["resumo"]):
-        x = M + k * (larg + 10)
-        doc.retangulo(x, y[0], larg, 62, borda=tom(0.45) if k == 0 else LIN, fundo=tom(0.12) if k == 0 else None, raio=8)
-        doc.icone_quadro(x + 12, y[0] + 9, 17, ICONES_REL[IC_RESUMO.get(n, "trend")], LETRA, tom(0.24 if k == 0 else 0.14))
-        doc.texto(x + 35, y[0] + 21, pdf.cortar(n, larg - 47, 8.5), 8.5, False, MUT)
-        doc.texto(x + 12, y[0] + 49, pdf.cortar(v, larg - 24, 15, True), 15, True, TXT)
-    y[0] += 84
+
+    def folha_nova():
+        doc.nova_pagina()
+        doc.texto(M, 42, "Relatório · GerencIA", 9, False, MUT)
+        y[0] = 72
+
+    def numeros():
+        if y[0] + 62 > FIM:
+            folha_nova()
+        larg = (W - 10 * (len(r["resumo"]) - 1)) / len(r["resumo"])
+        for k, (n, v) in enumerate(r["resumo"]):
+            x = M + k * (larg + 10)
+            doc.retangulo(x, y[0], larg, 62, borda=tom(0.45) if k == 0 else LIN, fundo=tom(0.12) if k == 0 else None, raio=8)
+            doc.icone_quadro(x + 12, y[0] + 9, 17, ICONES_REL[IC_RESUMO.get(n, "trend")], LETRA, tom(0.24 if k == 0 else 0.14))
+            doc.texto(x + 35, y[0] + 21, pdf.cortar(n, larg - 47, 8.5), 8.5, False, MUT)
+            doc.texto(x + 12, y[0] + 49, pdf.cortar(v, larg - 24, 15, True), 15, True, TXT)
+        y[0] += 84
     S_RUIM, S_BOM = pdf.cor_rgb(graficos.PDF_COR["ruim"]), pdf.cor_rgb(graficos.PDF_COR["bom"])
 
     ALTO = FIM - 72  # o que cabe numa folha
@@ -2318,26 +2436,33 @@ def gerar_relatorio_graficos_pdf(d, uso=None, com_horas=False):
             sal = f" · {m['salario']} no salário" if m["salario"] else ""
             doc.texto(x, yy + 18, f"Total: {m['total']}{sal}.", 8.5, True, TXT)
 
-    # os gráficos, o Fluxo, o Saldo em caixa e a Evolução em duas colunas, na ordem da tela; o par que não cabe vai para a
-    # página seguinte
-    itens = [(alto(p), lambda x, y0, b=p: bloco(b, x, y0)) for b in r["blocos"] for p in em_partes(b)]
-    if r["fluxo"]:
-        itens.append((60 + 16 * len(r["fluxo"]), fluxo))
-    itens += [(alto(b), lambda x, y0, b=b: bloco(b, x, y0)) for b in r["fim"]]
-    itens += [(60 + 16 * len(m["linhas"][k:k + LIN_H]), lambda x, y0, m=m, k=k: tabela_horas(m, k, x, y0))
-              for m in r["horas"] for k in range(0, max(1, len(m["linhas"])), LIN_H)]
-    while itens:
-        par, itens = itens[:2], itens[2:]
-        h = max(a for a, _ in par)
-        if y[0] + h > FIM:
-            doc.nova_pagina()
-            doc.texto(M, 42, "Relatório · GerencIA", 9, False, MUT)
-            y[0] = 72
-        for k, (_, desenhar) in enumerate(par):
-            desenhar(M + k * (COLW + GAP), y[0] + 14)
-        y[0] += h + 6
-    if r["vazio"]:
-        doc.texto(M, y[0] + 14, "Os gráficos aparecem com o primeiro lançamento no Caixa.", 10.5, False, MUT)
+    # os gráficos, o Fluxo, o Saldo em caixa, a Evolução e as horas em duas colunas, na ordem da tela (1.199.0: a da casa, sem os
+    # escondidos); o par que não cabe vai para a página seguinte, e os números, na largura toda, separam os pares
+    por = {b["id"]: [(alto(p), lambda x, y0, b=p: bloco(b, x, y0)) for p in em_partes(b)] for b in r["blocos"] + r["fim"]}
+    por["fluxo"] = [(60 + 16 * len(r["fluxo"]), fluxo)]
+    por["apontamento"] = [(60 + 16 * len(m["linhas"][k:k + LIN_H]), lambda x, y0, m=m, k=k: tabela_horas(m, k, x, y0))
+                          for m in r["horas"] for k in range(0, max(1, len(m["linhas"])), LIN_H)]
+
+    def pares(itens):
+        while itens:
+            par, itens = itens[:2], itens[2:]
+            h = max(a for a, _ in par)
+            if y[0] + h > FIM:
+                folha_nova()
+            for k, (_, desenhar) in enumerate(par):
+                desenhar(M + k * (COLW + GAP), y[0] + 14)
+            y[0] += h + 6
+    juntos = []
+    for cartao in r["ordem"]:
+        if cartao == "g_resumo":
+            pares(juntos)
+            juntos = []
+            numeros()
+        else:
+            juntos += por[cartao]
+    pares(juntos)
+    if r["vazio"] or not r["ordem"]:
+        doc.texto(M, y[0] + 14, VAZIO_GRAF if r["ordem"] else SEM_CARTOES, 10.5, False, MUT)
     _pdf_pe(doc, M, DIR, COR, LETRA)
     return doc.bytes()
 
@@ -5890,8 +6015,10 @@ def publicar_integracao(_d=None):
         if _ARQ_RUIM["erro"]:
             return  # 1.192.0: os dados não abriram; o arquivo fica como estava
         dep = depreciacao(d)
-        # 1.102.0: recebimentos: o InventarIA lança ali o que recebeu numa venda (tipo receita, pago)
-        CONEXAO.publicar(integracao_ligada(d), dict({"recebimentos": "/api/integracao/nova"}, **({"depreciacao": dep} if dep is not None else {})))
+        # 1.102.0: recebimentos: o InventarIA lança ali o que recebeu numa venda (tipo receita, pago). 1.199.0: paga_com_data: o
+        # pagar aceita o dia em que a conta foi paga, e o CronologIA só manda a data a quem diz isso
+        CONEXAO.publicar(integracao_ligada(d), dict({"recebimentos": "/api/integracao/nova", "paga_com_data": True},
+                                                    **({"depreciacao": dep} if dep is not None else {})))
 
 
 def correria_ligada(d=None):
@@ -6035,15 +6162,78 @@ def _publicar_correria(d):
 
 def fazer_backup():
     """O Backup na pasta share (Mais › Configurações › Dados): o .zip de agora em share/gerencia."""
-    nome, d = nome_arquivo("zip"), ler_certo()
+    with FAZENDO_BACKUP:
+        return _gravar_backup(ler_certo())
+
+
+def _gravar_backup(d):
+    """O .zip só ganha o nome quando está inteiro (a luz que cai no meio não deixa um pela metade), e saem os mais velhos."""
+    nome = nome_arquivo("zip")
+    final = os.path.join(SHARE_DIR, nome)
     try:
         os.makedirs(SHARE_DIR, exist_ok=True)
-        with open(os.path.join(SHARE_DIR, nome), "wb") as f:
+        with open(final + ".tmp", "wb") as f:
             f.write(gerar_zip(d))
+        os.replace(final + ".tmp", final)
     except OSError as e:  # 1.171.0: a pasta share cheia ou fora (antes, o erro do sistema na tela)
         log("Backup: não gravou na pasta share", e)
+        try:
+            os.remove(final + ".tmp")  # com a pasta cheia, o que ficou pela metade só ocupa lugar
+        except OSError:
+            pass
         raise ValueError(SEM_SHARE) from e
+    try:
+        podar_backups()
+    except OSError as e:
+        log("Backup: não apaguei os antigos", e)  # fica para o próximo
     return {"arquivo": nome, "pasta": "share/gerencia"}
+
+
+def casa_vazia(d):
+    """Nada cadastrado (ou só os dados de exemplo): não há o que guardar."""
+    return d.get("exemplo") is True or not any(d.get(k) for k in LISTAS if k not in ("categorias", "historico"))
+
+
+def backup_sozinho(agora=None):
+    """1.199.0, Criar backup sozinho: um por semana na pasta share. Nada com a chave desligada, com os dados que não abriram, com a
+    casa vazia nem com outro backup andando. Devolve o nome do que criou, ou None."""
+    if not FAZENDO_BACKUP.acquire(blocking=False):
+        return None
+    try:
+        d = ler_certo()
+        if d["ajustes"].get("backup_auto") is False or casa_vazia(d) or not falta_backup(agora):
+            return None
+        nome = _gravar_backup(d)["arquivo"]
+        log("Backup sozinho:", nome)
+        return nome
+    except ErroDados:
+        return None  # já está no registro
+    except Exception as e:  # noqa: BLE001
+        log("Backup sozinho:", e)
+        return None
+    finally:
+        FAZENDO_BACKUP.release()
+
+
+def ligar_backup_sozinho(ligar):
+    """A chave pelo CorrerIA. Ligada, se falta o da semana, ele sai já."""
+    with TRAVA:
+        d = ler_certo()
+        d["ajustes"]["backup_auto"] = ligar
+        d["rev"] += 1
+        salvar(d, versao=False)
+    if not ligar:
+        return "Criar backup sozinho: desligado."
+    threading.Thread(target=backup_sozinho, daemon=True).start()
+    return f"Criar backup sozinho: ligado. Um por semana na pasta share/gerencia, e ficam os {MAX_BACKUPS} últimos."
+
+
+def laco_backup():
+    """O Criar backup sozinho olha 1 minuto depois de abrir e de hora em hora."""
+    time.sleep(60)
+    while True:
+        backup_sozinho()
+        time.sleep(60 * 60)
 
 
 def conferir_agora(o_que):
@@ -6207,6 +6397,11 @@ def usar_ferramenta(corpo):
             return {"texto": f"Já tem uma procura andando: {lote['feitos']} de {lote['total']}. O que a IA achar fica em Mais › Benefícios para conferir."}
         return {"texto": f"Procurando os benefícios de {lote['total']} em segundo plano. O que a IA achar fica em Mais › Benefícios para conferir e cadastrar."}
     if nome == "fazer_backup":
+        a = corpo.get("argumentos") if isinstance(corpo.get("argumentos"), dict) else {}
+        if isinstance(a.get("sozinho"), bool):  # 1.199.0: só a chave Criar backup sozinho
+            CORRERIA_USO["ultimo"] = {"app": cliente, "em": agora_iso(), "nome": nome}
+            log("CorrerIA:", cliente, nome, "sozinho", a["sozinho"])
+            return {"texto": ligar_backup_sozinho(a["sozinho"])}
         r = fazer_backup()
         CORRERIA_USO["ultimo"] = {"app": cliente, "em": agora_iso(), "nome": nome}
         log("CorrerIA:", cliente, nome, r["arquivo"])
@@ -6659,6 +6854,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.enviar(200, chat_estado())
             if p == "/api/backups":
                 return self.enviar(200, listar_backups())
+            if p == "/api/novidades":  # 1.199.0: o cartão Novidades da versão, no Sobre
+                return self.enviar(200, {"versoes": NOVIDADES})
             if p == "/api/dicas":
                 return self.enviar(200, dicas_estado(ler()))
             if p == "/api/oportunidades":
@@ -6884,8 +7081,9 @@ class Handler(BaseHTTPRequestHandler):
             if acao == "nova":
                 novo = integracao.nova(d, corpo)
             else:
-                v = corpo.get("valor")
-                integracao.pagar(d, corpo.get("id"), numero_de_fora(v) if v not in (None, "") else None, pago=acao == "pagar")
+                v, pago = corpo.get("valor"), acao == "pagar"
+                dia = integracao.dia_do_pagamento(corpo.get("data")) if pago else None  # 1.199.0: o Pagar em outro dia do CronologIA
+                integracao.pagar(d, corpo.get("id"), numero_de_fora(v) if v not in (None, "") else None, pago=pago, dia=dia)
                 novo = corpo.get("id")
             d["rev"] = d["rev"] + 1
             salvar(d)
@@ -6910,7 +7108,7 @@ class Handler(BaseHTTPRequestHandler):
             if rev != atual["rev"]:
                 return self.enviar(409, com_aviso(atual))
             atual["pedidos"] = guardados + [pedido]  # o normalizar tira o que não é um número destes
-            antes = publicado_antes(atual)
+            antes, sem_backup = publicado_antes(atual), atual["ajustes"].get("backup_auto") is False
             for k in CAMPOS_USUARIO:
                 if k in corpo:
                     atual[k] = corpo[k]
@@ -6931,6 +7129,8 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 salvar(d)
         publicar_se_mudou(antes, d)
+        if sem_backup and d["ajustes"]["backup_auto"]:  # 1.199.0: ligou o Criar backup sozinho: se falta o da semana, ele sai já
+            threading.Thread(target=backup_sozinho, daemon=True).start()
         return self.enviar(200, com_aviso(d))
 
     def put_indices(self, corpo):
@@ -7348,10 +7548,12 @@ def _email_baixar(it):
     return bruto
 
 
-def email_ler(eid, avisar=True):
+def email_ler(eid, avisar=True, se=None):
     """Pega o PDF do e-mail (guarda uma cópia), abre com as senhas cadastradas e lê com a IA: fica em conferir, senha
-    (nenhuma senha cadastrada abriu) ou erro. Lida, avisa no celular de quem foi escolhido."""
-    it = _email_mudar(eid, estado="lendo", erro="")
+    (nenhuma senha cadastrada abriu) ou erro. Lida, avisa no celular de quem foi escolhido. se: só se ainda estiver nesse estado."""
+    it = _email_mudar(eid, se=se, estado="lendo", erro="")
+    if it["estado"] != "lendo":
+        return it  # 1.199.0: lançada ou ignorada antes de a leitura começar
     try:
         if os.path.isfile(_email_pdf(eid)):
             with open(_email_pdf(eid), "rb") as f:
@@ -7378,10 +7580,14 @@ def email_ler(eid, avisar=True):
     return it
 
 
-def email_ler_depois(eid):
-    """Ler de novo (ou ler um que não parecia fatura) sem segurar a tela: a IA pode levar um minuto."""
-    _email_mudar(eid, estado="lendo", erro="")
-    threading.Thread(target=email_ler, args=(eid,), daemon=True).start()
+def email_ler_depois(eid, se=None):
+    """Ler de novo (ou ler um que não parecia fatura) sem segurar a tela: a IA pode levar um minuto. se: só se ainda estiver nesse
+    estado (1.199.0: testar a senha leva uns segundos, e a fatura que você lançou nesse meio-tempo voltava para a lista)."""
+    with _trava_emails:  # olha e muda de uma vez
+        if se and not any(x["id"] == eid and x["estado"] == se for x in emails_ler()["itens"]):
+            return
+        _email_mudar(eid, estado="lendo", erro="")
+    threading.Thread(target=email_ler, args=(eid,), kwargs={"se": "lendo"}, daemon=True).start()
 
 
 def reler_emails_com_senha():
@@ -7398,7 +7604,7 @@ def reler_emails_com_senha():
                 pdfsenha.abrir(f.read(), cadastradas)
         except (OSError, pdfsenha.SenhaErrada, pdfsenha.PdfInvalido):
             continue
-        email_ler_depois(it["id"])
+        email_ler_depois(it["id"], se="senha")
 
 
 def email_pdf_arquivo(eid):
@@ -7529,6 +7735,7 @@ def main():
     publicar_correria()
     threading.Thread(target=rotina, daemon=True).start()
     threading.Thread(target=laco_sensores, daemon=True).start()  # 1.175.0: os sensores de volta depois que o Home Assistant reinicia
+    threading.Thread(target=laco_backup, daemon=True).start()  # 1.199.0: o Criar backup sozinho
     threading.Thread(target=rotina_oport, daemon=True).start()  # oportunidades: o aviso no horário escolhido
     threading.Thread(target=brasilapi_atualizar, daemon=True).start()  # 1.165.0: os feriados e os bancos logo ao abrir
     # as faturas do e-mail que ficaram esperando a senha e que uma senha já cadastrada abre (antes da 1.40.1, guardar a

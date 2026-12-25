@@ -126,6 +126,11 @@ def resumo(d, hoje=None, bens=None, extras=""):
     cx = calc.caixa(d, hoje)
     L.append(f"\nCaixa: saldo de hoje {_brl(cx['saldo'])}. Neste mês: entrou {_brl(cx['entrou_mes'])}, saiu {_brl(cx['saiu_mes'])}, "
              f"a receber {_brl(cx['a_receber_mes'])}, a pagar {_brl(cx['a_pagar_mes'])}. Atrasado: {_brl(cx['atrasado'])}.")
+    m = calc.ate_mesmo_dia(d, hoje)  # 1.199.0: a linha do alto do Caixa
+    if m:
+        como = f"{calc.fmt_brl(abs(m['dif']), 0)} a {'mais' if m['dif'] > 0 else 'menos'}" if m["dif"] else "o mesmo"
+        L.append(f"Gastos de {horas.nome_mes(m['mes'])} até o dia {m['dia']} (pela data da compra): {_brl(m['atual'])}, {como} que em "
+                 f"{horas.nome_mes(m['antes'])} até o mesmo dia ({_brl(m['anterior'])}).")
 
     ap = contas_a_pagar(d, hoje)
     if ap:

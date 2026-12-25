@@ -1,5 +1,22 @@
 # Mudanças
 
+## 1.199.0
+
+- **Caixa**: no mês de hoje, uma linha compara os gastos com os do mês passado até o mesmo dia. Por exemplo: **Até o dia 23:
+  R$ 640 a menos que em novembro**. A Conversa também sabe responder.
+- **Aporte pago no CronologIA**: o valor soma no investimento, como quando você toca em **Apliquei** aqui. O **Desfazer** tira.
+- **Aporte que volta para A aplicar**: sai do investimento o que ele tinha somado. A janela mostra quanto fica, antes de salvar.
+- **Ordem dos cartões no Relatório**: no fim de cada aba, mude a ordem dos cartões e esconda os que você não usa. O PDF sai
+  igual à tela.
+- **Novidades da versão**: em **Mais › Sobre**, o que mudou nesta versão e nas cinco de antes.
+- **Criar backup sozinho**: vem ligado. Toda semana, um backup na pasta share. Para desligar, vá em **Mais › Configurações ›
+  Dados**.
+- **Janelas**: o aviso não cobre mais os botões, e a linha em cima do **Salvar** só aparece quando há mais para baixo. Com o
+  teclado aberto num celular pequeno, a janela rola inteira.
+- **Ler com IA**: uma compra com o mesmo valor de outra já paga é salva; antes, o app dizia que ela já tinha sido salva em outro
+  aparelho.
+- **Faturas por e-mail**: a fatura com senha que você acabou de lançar não volta mais para a lista de conferir.
+
 ## 1.198.0
 
 - **Proteção**: o Home Assistant só deixa o app abrir as pastas dele, e nenhum outro programa roda dentro dele.

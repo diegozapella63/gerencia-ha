@@ -9,8 +9,10 @@ Rotas:
   GET  /api/integracao/contas?de=AAAA-MM-DD&ate=AAAA-MM-DD   contas a pagar (e pagas) no período, os avisos do Início
                                                              (avisos), o endereço do app no Home Assistant (painel) e o
                                                              que o repete da nova aceita (repete)
-  POST /api/integracao/pagar     {id, valor?}                 dá baixa, como o "Paguei" do app
-  POST /api/integracao/desfazer  {id}                         volta para "a pagar"
+  POST /api/integracao/pagar     {id, valor?, data?}          dá baixa, como o "Paguei" do app; um aporte soma no investimento.
+                                                             data: o dia em que a conta foi paga (AAAA-MM-DD, de hoje até 60
+                                                             dias atrás; sem ela, hoje); o integracao.json diz paga_com_data
+  POST /api/integracao/desfazer  {id}                         volta para "a pagar" e tira do investimento o que o aporte somou
   POST /api/integracao/nova      {descricao, valor, vencimento, repete: nao|mensal|anual|meses, cada?, categoria?}
                                  cada: com o repete meses, de quantos em quantos meses (2 a 120; 24 = a cada 2 anos)
 """
@@ -27,6 +29,7 @@ from datetime import date, datetime, timedelta
 import calc
 
 MAX_DIAS = 400
+PAGO_DIAS = 60  # 1.199.0: até quantos dias atrás vai a data do pagar
 
 
 def uid():
@@ -339,23 +342,106 @@ def _achar_fatura(d, cid):
     raise LookupError("Fatura não encontrada.")
 
 
-def _marcar(d, l, pago, valor=None):
-    """Marca um lançamento (ou a ocorrência de um fixo) como pago ou a pagar. Devolve o lançamento real."""
+def dia_do_pagamento(v, hoje=None):
+    """1.199.0: a data do pagar, o dia em que a conta foi paga: AAAA-MM-DD, de hoje até PAGO_DIAS atrás. Sem ela, None (hoje)."""
+    if v in (None, ""):
+        return None
+    try:
+        dia = date.fromisoformat(v) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", v) else None
+    except (TypeError, ValueError):
+        dia = None
+    if not dia or not 0 <= ((hoje or date.today()) - dia).days <= PAGO_DIAS:
+        raise ValueError(f"O dia do pagamento vai de hoje até {PAGO_DIAS} dias atrás.")
+    return dia
+
+
+# ---------------------------------------------------------------- o aporte pago
+# 1.199.0 (o aporte pago no CronologIA soma no investimento): a mesma conta da tela (o somarAporte do app.js). O lançamento guarda
+# em qual investimento entrou (investimento) e quanto somou (aplicado): pagar de novo não soma outra vez, e o Desfazer tira só isso
+def _fixo_de(d, l):
+    rid = l.get("recorrencia")
+    return next((r for r in d.get("recorrencias", []) if rid and r.get("id") == rid), {})
+
+
+def e_aporte(d, l):
+    return bool(l.get("aporte") or _fixo_de(d, l).get("aporte"))
+
+
+def aplicado(l):
+    """Quanto o aporte já somou no investimento: o que ficou guardado ao pagar ou, no que a tela pagou antes da 1.199.0, o valor."""
+    if l.get("aplicado") is not None:
+        return max(0.0, calc.num(l["aplicado"]))
+    return calc.num(l.get("valor")) if l.get("pago") and l.get("investimento") else 0.0
+
+
+def investimento_do_aporte(d, l):
+    """Em qual investimento o aporte entra: o do lançamento, o do fixo ou, com um só que é seu, ele (o que a janela Confirmar
+    aporte já traz marcado). None quando não dá para saber."""
+    invs = [i for i in d.get("investimentos", []) if i.get("id")]
+    for k in (l.get("investimento"), _fixo_de(d, l).get("investimento")):
+        inv = next((i for i in invs if k and i["id"] == k), None)
+        if inv:
+            return inv
+    meus = [i for i in invs if i.get("titular") != "terceiros"]
+    return meus[0] if len(meus) == 1 else None
+
+
+def somar_aporte(d, x, estava_pago, tinha, hoje=None):
+    """Depois de marcar: o aporte pago soma no investimento, e o que voltou para a pagar tira o que somou. estava_pago e tinha (o
+    aplicado): como ele estava antes. Devolve (o investimento, quanto mudou), ou None quando nada mudou."""
+    quanto = calc.num(x.get("valor")) if x.get("pago") else 0.0
+    if not x.get("pago"):
+        x.pop("aplicado", None)
+        inv = next((i for i in d.get("investimentos", []) if i.get("id") and i["id"] == x.get("investimento")), None)
+    elif estava_pago and not tinha:  # já estava pago sem somar (sem investimento conhecido): continua assim
+        inv = None
+    else:
+        inv = investimento_do_aporte(d, x)
+    if not inv:
+        return None
+    if x.get("pago"):
+        x.update(investimento=inv["id"], aplicado=quanto)
+        fixo = _fixo_de(d, x)
+        if fixo:
+            fixo["investimento"] = inv["id"]
+    dif = round(quanto - tinha, 2)
+    if not dif:
+        return None
+    hoje = hoje or date.today()
+    ind, corrigir = d.get("indices", {}), calc.corrige_valores(d)
+    calc.definir_valor(inv, max(0.0, calc.valor_hoje(inv, ind, corrigir, hoje) + dif), hoje, ind, corrigir, hoje)
+    return inv, dif
+
+
+def _marcar(d, l, pago, valor=None, dia=None, hoje=None, investimento=None):
+    """Marca um lançamento (ou a ocorrência de um fixo) como pago ou a pagar. dia: em que dia foi pago (sem ele, hoje);
+    investimento: o id de onde o aporte entrou (sem ele, o investimento_do_aporte). Devolve o lançamento real."""
     if l.get("virtual") or str(l.get("id", "")).startswith("v:"):
         x = next((y for y in d["lancamentos"] if y.get("recorrencia") == l.get("recorrencia")
                   and y.get("competencia") == l.get("competencia")), None)
         if x is None:
             if not pago:
                 return None
-            x = _materializar(l, pago=True)
+            x = _materializar(l, pago=False)
             d["lancamentos"].append(x)
     else:
         x = next((y for y in d["lancamentos"] if y.get("id") == l.get("id")), None)
         if x is None:
             raise LookupError("Conta não encontrada.")
+    estava, tinha = bool(x.get("pago")), aplicado(x)
     x["pago"] = bool(pago)
     if pago and valor is not None and math.isfinite(valor) and valor > 0:
         x["valor"] = round(float(valor), 2)
+    if pago and dia:  # pago antes de vencer, sai do saldo no dia em que foi pago (o calc.dia_pago); depois, no do vencimento
+        dc = calc.data_caixa(x, calc.mapa_contas(d), d)
+        if dc and dia < dc:
+            x["pago_em"] = dia.isoformat()
+        else:
+            x.pop("pago_em", None)
+    if e_aporte(d, x):
+        if pago and investimento:
+            x["investimento"], estava = investimento, False
+        somar_aporte(d, x, estava, tinha, hoje)
     return x
 
 
@@ -379,20 +465,21 @@ def _achar(d, cid):
     return x
 
 
-def pagar(d, cid, valor=None, pago=True):
+def pagar(d, cid, valor=None, pago=True, dia=None, hoje=None):
+    """dia: em que dia foi paga (o dia_do_pagamento; sem ele, hoje), também de cada compra da fatura."""
     cid = str(cid or "")
     if cid.startswith("f:"):
         f = _achar_fatura(d, cid)
         for l in f["_itens"]:
             if bool(l.get("pago")) != pago:
-                _marcar(d, l, pago)
+                _marcar(d, l, pago, dia=dia, hoje=hoje)
         return
     l = _achar(d, cid)
     if l.get("tipo") == "receita":
         raise ValueError("Isso é um recebimento, não uma conta.")
     if l.get("pulado"):  # apagado só deste mês: pagar não mudaria nada (e o CronologIA mostraria paga)
         raise LookupError("Essa conta foi apagada deste mês.")
-    _marcar(d, l, pago, valor if pago else None)
+    _marcar(d, l, pago, valor if pago else None, dia, hoje)
 
 
 def nova(d, corpo):

@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.198.0';
+const VERSAO = '1.199.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -112,7 +112,7 @@ const INDICES_PADRAO = { cdi: 13.65, selic: 13.75, ipca: 4.58, tr: 0.17, auto: t
 const AJUSTES_PADRAO = { tema: 'auto', cor: '#62B5FF', cor_dia: true, corrigir: true, sensores: false, sensores_v: 2, ia_entidade: '', ia_fotos: '', ia_pesquisa: '', voz_motor: '', bens: true, bens_taxas: {}, dicas_fora: [], integracao: true, ia: true, dicas: true, prever_dia: true,
   op_cdi: null, op_pre: null, op_ipca: null, op_aviso: false, op_para: [], op_hora: '10:00', op_dias: 1, op_simular: 10000,
   mes_fecha: 'ultimo', mes_dia: 10, mes_fixo: '', hora_on: false, hora_fixo: '', hora_valor: 0, hora_mes: 160, hora_aviso: false, hora_aviso_hora: '18:00', hora_aviso_dias: [1, 2, 3, 4, 5], hora_aviso_para: [], hora_folgas: [], en_cada: 0, en_aviso: false, en_para: [],
-  ben_auto: false, ben_dias: 30, ben_hora: '10:00', ben_para: [], oportunidades: true, graficos_ordem: [], graficos_ocultos: [], agora_ordem: [], agora_ocultos: [], avisos_vistos: [] };
+  ben_auto: false, ben_dias: 30, ben_hora: '10:00', ben_para: [], oportunidades: true, graficos_ordem: [], graficos_ocultos: [], agora_ordem: [], agora_ocultos: [], relatorio_ordem: [], relatorio_ocultos: [], backup_auto: true, avisos_vistos: [] };
 
 /* ------------------------------------------------------------------ util */
 const $ = (s, el = document) => el.querySelector(s);
@@ -194,6 +194,9 @@ const P = {
   'gauge': '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
   'activity': '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
   'tag': '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
+  // 1.199.0: o Novidades da versão (o Sobre) e o Criar backup sozinho (Dados)
+  megaphone: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+  'calendar-clock': '<path d="M16 14v2.2l1.6 1"/><path d="M16 2v3"/><path d="M21 7.338V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2h2.338"/><path d="M3 9h5.859"/><path d="M8 2v3"/><circle cx="16" cy="16" r="6"/>',
   'contrast': '<circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/>',
   'palette': '<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>',
   'blocks': '<path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2"/><rect x="14" y="2" width="8" height="8" rx="1"/>',
@@ -708,6 +711,7 @@ const apiServidor = {
   backup: () => pedir('api/backup', { method: 'POST' }).then(jsonOk),
   importar: f => pedir('api/importar', { method: 'POST', headers: { 'X-Nome-Arquivo': encodeURIComponent(f.name) }, body: f }).then(jsonOk),
   versoes: () => pedir('api/versoes', { cache: 'no-store' }).then(jsonOk),
+  novidades: () => pedir('api/novidades', { cache: 'no-store' }).then(jsonOk),  // 1.199.0: o Sobre › Novidades da versão
   restaurar: nome => pedir('api/versoes/restaurar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome }) }).then(jsonOk),
   foto: jpg => pedir('api/fotos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jpg }) }).then(jsonOk),
   iaStatus: () => pedir('api/ia/status', { cache: 'no-store' }).then(jsonOk),
@@ -816,6 +820,7 @@ function apiDemo() {
       const t = totais(d.investimentos, d).total;
       return [0.3, 2, 26].map((h, i) => ({ nome: 'v' + i, quando: new Date(Date.now() - h * 3600000).toISOString(), motivo: 'auto', lancamentos: lancsContados(d), investimentos: d.investimentos.length, total: t * (1 - i * 0.004) }));
     },
+    async novidades() { return { versoes: window.GERENCIA_NOVIDADES || [] }; },  // as do CHANGELOG.md, que o montar_previa.py põe na página
     async restaurar() { throw new Error('Na prévia não dá para restaurar versões.'); },
     async foto() { await espera(200); return { arquivo: `demo-${uid()}.jpg` }; },
     async iaStatus() { return { pronta: true, entidades: [{ id: 'ai_task.google_ai_task', nome: 'Google AI Task', imagens: true }], selecionada: '' }; },
@@ -1260,10 +1265,14 @@ function dadosDaParte(t) {
 const botaoPdf = (href, nome) => S.d.dados.nao_abriu ? `<button class="btn pri" disabled>${ic('download', 'ic-s')}Baixar PDF</button>`
   : `<a class="btn pri" data-a="rel-pdf" href="${href}" download="${esc(nome)}">${ic('download', 'ic-s')}Baixar PDF</a>`;
 const temBensRel = () => bensOn() || S.d.investimentos.some(i => i.tipo === 'bens' && i.titular !== 'terceiros');
+/* 1.199.0 (o dono: "RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS"): embaixo de cada aba do Relatório, o botão Ordem
+   dos cartões (o dos Gráficos), quando há cartões (escolhas.cartoes: os que têm o que mostrar) */
+const corpoRel = R => '<div id="rel-corpo" class="rel-corpo"></div>' + (cartoesRel(R).length ? botaoOrdem('rel-ordem') : '');
+const cartoesRel = R => (R.escolhas && R.escolhas.cartoes) || [];
 function telaRelatorio() {
   const e = REL.escolhas || { tem_bens: temBensRel(), rotulo_det: 'Detalhar bens', pdf: 'patrimonio.pdf' }, q = relQuery(false);
   const pdf = botaoPdf(`relatorio.pdf${q ? `?${esc(q)}` : ''}`, e.pdf);
-  if (!e.tem_bens) return `<div class="rel-tools rel-so-pdf">${pdf}</div><div id="rel-corpo" class="rel-corpo"></div>`;
+  if (!e.tem_bens) return `<div class="rel-tools rel-so-pdf">${pdf}</div>${corpoRel(REL)}`;
   // 1.127.0 (o dono: "o relatório do gerencia está com 3 linhas, criar a parte de filtros igual o padrão das outras telas e
   // principalmente do inventaria"; "o baixar pdf deve ficar do lado igual nos outros apps"): o Detalhar no Filtros, num cartão
   // (o alto das listas), e o Baixar PDF ao lado, com 280 px no computador
@@ -1271,7 +1280,7 @@ function telaRelatorio() {
   return `<div class="rel-tools">
     <div class="card alto-lista">${filtrosHtml('relatorio', REL.detalhar ? 'Bens detalhados' : 'Bens resumidos', corpo)}</div>
     ${pdf}
-  </div><div id="rel-corpo" class="rel-corpo"></div>`;
+  </div>${corpoRel(REL)}`;
 }
 /* 1.143.0 (o dono: "do mesmo jeito que temos o relatório de patrimonio, quero um relatório de oportunidades e
    beneficios"): Mais › Relatório de oportunidades e benefícios, a mesma tela (S.ui.maisTela 'relob'): em cima, o Mostrar
@@ -1290,7 +1299,7 @@ function telaRelatorioOB() {
   return `<div class="rel-tools">
     <div class="card alto-lista">${filtrosHtml('relob', val, corpo)}</div>
     ${botaoPdf(`relatorio-oportunidades.pdf?${esc(relObQuery(false))}`, e.pdf)}
-  </div><div id="rel-corpo" class="rel-corpo"></div>`;
+  </div>${corpoRel(REL_OB)}`;
 }
 // 1.166.0: Mais › Relatório › Gráficos, os mesmos dos Gráficos (o servidor desenha pelo graficos.py): o Baixar PDF e a parte
 const REL_GR = { chave: null, html: '', escolhas: null, horas: false, larg: 0 };
@@ -1313,17 +1322,17 @@ const relGrQuery = parte => {
 function telaRelatorioGraf() {
   const e = REL_GR.escolhas || { pdf: 'graficos.pdf' }, h = horasCfg().ligado;
   const pdf = botaoPdf(`relatorio-graficos.pdf${h && REL_GR.horas ? '?horas=1' : ''}`, e.pdf);
-  if (!h) return `<div class="rel-tools rel-so-pdf">${pdf}</div><div id="rel-corpo" class="rel-corpo"></div>`;
+  if (!h) return `<div class="rel-tools rel-so-pdf">${pdf}</div>${corpoRel(REL_GR)}`;
   const corpo = `<div class="linha-sw rel-det rel-horas"><div>${tituloLinha('clock', 'Apontamento de horas')}<span>As horas lançadas, dia a dia, no relatório e no PDF.</span></div><button class="sw${REL_GR.horas ? ' on' : ''}" data-a="relgr-horas" role="switch" aria-checked="${REL_GR.horas}" aria-label="Apontamento de horas"></button></div>`;
   return `<div class="rel-tools">
     <div class="card alto-lista">${filtrosHtml('relgr', REL_GR.horas ? 'Com as horas' : 'Sem as horas', corpo)}</div>
     ${pdf}
-  </div><div id="rel-corpo" class="rel-corpo"></div>`;
+  </div>${corpoRel(REL_GR)}`;
 }
 // depois de cada render: o #rel-corpo é novo, então a parte vai de novo para ele; pede ao servidor quando a escolha muda
 function pintarRelatorio() {
-  // a tela de novo quando muda o que ela mostra (o Detalhar, o nome do PDF que o Baixar PDF dá)
-  const mudou = (a, b) => !a || a.pdf !== b.pdf || !!a.tem_bens !== !!b.tem_bens;
+  // a tela de novo quando muda o que ela mostra (o Detalhar, o nome do PDF que o Baixar PDF dá, a Ordem dos cartões)
+  const mudou = (a, b) => !a || a.pdf !== b.pdf || !!a.tem_bens !== !!b.tem_bens || !(a.cartoes || []).length !== !(b.cartoes || []).length;
   pintarParteRel(REL, 'patrimonio', 'relatorio', relQuery, mudou);
   pintarParteRel(REL_OB, 'ob', 'relatorio-oportunidades', relObQuery, mudou);
   pintarParteRel(REL_GR, 'graficos', 'relatorio-graficos', relGrQuery, mudou);
@@ -1345,11 +1354,11 @@ function pintarParteRel(R, aba, url, query, mudou) {
   if (!aqui || !el) { if (!aqui) { R.chave = null; R.falhou = ''; } return; }
   const raiz = el.shadowRoot || el.attachShadow({ mode: 'open' });
   if (DEMO) { raiz.innerHTML = REL_AVISO('Na prévia, o relatório não abre.'); return; }
-  const chave = query(true);
+  const q = query(true), aj = S.d.ajustes, chave = [q, aj.relatorio_ordem, aj.relatorio_ocultos].join('|');  // 1.199.0: e a ordem da casa
   if (R.chave !== chave) {
     R.chave = chave; R.falhou = '';
     if (!R.html) R.html = REL_AVISO('Abrindo o relatório…');
-    pedir(url + '?' + chave).then(r => (r.ok ? r.text() : jsonOk(r))).then(t => {
+    pedir(url + '?' + q).then(r => (r.ok ? r.text() : jsonOk(r))).then(t => {
       if (R.chave !== chave) return;
       const antes = R.escolhas, escolhas = dadosDaParte(t);
       if (!escolhas) throw foraDoAr('app');  // 1.192.0: outra página no lugar dele (a de entrar, a de um endereço que mudou)
@@ -1665,7 +1674,7 @@ function cartoesAgora(C) {
   AGORA_VISTOS = ordemGraficos(aj.agora_ordem, AGORA_IDS).filter(id => C[id] != null);
   const ids = graficosAMostrar({ graficos_ordem: aj.agora_ordem, graficos_ocultos: aj.agora_ocultos }, AGORA_IDS).filter(id => C[id]);
   const vazio = !ids.length && AGORA_VISTOS.some(id => oc.has(id) && C[id]) ? '<div class="vazio">Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.</div>' : '';
-  return gradeAgora(ids, C) + vazio + `<button type="button" class="ordem-fim" data-a="agora-ordem">${ic('sliders-horizontal')}Ordem dos cartões</button>`;
+  return gradeAgora(ids, C) + vazio + botaoOrdem('agora-ordem');
 }
 
 function avisoIndices(I, h) {
@@ -2895,7 +2904,15 @@ function resumoCaixaHTML(ym) {
   return `<div class="cx-resumo">
     <div><span>Entrou</span><b class="ent">${brl(r.entrou, 0)}</b>${r.aEntrar ? `<small>+ ${brl(r.aEntrar, 0)} a receber</small>` : ''}</div>
     <div><span>Saiu</span><b class="sai">${brl(r.saiu, 0)}</b>${r.aSair ? `<small>+ ${brl(r.aSair, 0)} a pagar</small>` : ''}</div>
-    <div><span>${nome}</span><b>${valor}</b><small>previsto ${brl(r.previsto, 0)}</small></div></div>`;
+    <div><span>${nome}</span><b>${valor}</b><small>previsto ${brl(r.previsto, 0)}</small></div>${linhaMesmoDia(ym)}</div>`;
+}
+// 1.199.0: no mês de hoje, os gastos contra os do mês passado até o mesmo dia (o ateMesmoDia), no pé do Entrou, Saiu e Sobrou. Com O
+// mês fecha noutro dia, só enquanto o mês do Caixa é o do calendário: a conta é a dos dias 1 até hoje
+function linhaMesmoDia(ym) {
+  const c = ym === compHoje() && ym === ymHoje() ? ateMesmoDia() : null;
+  if (!c) return '';
+  const como = c.dif ? `<b class="${c.dif > 0 ? 'sai' : 'ent'}">${brl(Math.abs(c.dif), 0)} a ${c.dif > 0 ? 'mais' : 'menos'}</b> que` : 'o mesmo que';
+  return `<p class="cx-mesmo">Até o dia ${c.dia}: ${como} em ${mesLongo(c.antes)}</p>`;
 }
 
 function caixaLista() {
@@ -3529,6 +3546,17 @@ function gastosCategorias(ym, ate = 31) {
   for (const l of ocorrenciasMes(ym)) if (contaNoMes(l, ym, ate)) { const k = l.categoria || ''; out[k] = (out[k] || 0) + (+l.valor || 0); }
   return out;
 }
+/* 1.199.0 (comparar com o mês passado até o mesmo dia, a linha do alto do Caixa): o total dos gastos do mês até hoje contra o do mês
+   passado até o mesmo dia, pela conta do O que mais subiu (o gastosCategorias). dif em reais inteiros, como a frase mostra; sem
+   gasto no mês passado até esse dia, null. O ate_mesmo_dia do calc.py */
+function ateMesmoDia(h = hoje()) {
+  const mes = iso(h).slice(0, 7), antes = addYm(mes, -1), dia = h.getDate();
+  const soma = ym => round2(Object.values(gastosCategorias(ym, dia)).reduce((s, v) => s + v, 0));
+  const anterior = soma(antes);
+  if (anterior <= 0) return null;
+  const atual = soma(mes), d = atual - anterior;
+  return { dia, mes, antes, atual, anterior, dif: Math.sign(d) * Math.floor(Math.abs(d) + 0.5) || 0 };
+}
 // o que entrou e saiu num mês do caixa: a renda, os descontos na fonte, os aportes e os gastos (fixos, parcelas e assinaturas)
 function movMes(ym) {
   return memo('mov:' + ym, () => {
@@ -3921,6 +3949,7 @@ function telaGraficos() {
    cartões do ResolvIA 2.165.3 (o _renderOrderSheet). Os cartões na ordem de sempre, com o ícone e o nome da linha da janela;
    a ordem e os escondidos ficam nos ajustes (graficos_ordem, graficos_ocultos), os mesmos em todo aparelho. As contas são as
    do calc.py (cartoes_graficos, ordem_graficos, graficos_a_mostrar). */
+const botaoOrdem = acao => `<button type="button" class="ordem-fim" data-a="${acao}">${ic('sliders-horizontal')}Ordem dos cartões</button>`;
 const GRAF_CARTOES = [['resumo', 'layers', 'Resumo'], ['renda', 'percent', 'Renda comprometida'], ['subiu', 'trend', 'O que mais subiu no mês'],
   ['subiu3', 'trend', 'O que mais subiu em 3 meses'],
   ['sobra', 'wallet', 'Quanto sobrou'], ['horas', 'clock', 'Horas × previsão'], ['cartoes', 'card', 'Cartões'],
@@ -3934,9 +3963,27 @@ const AGORA_CARTOES = [['horas', 'clock', 'Horas do mês'], ['fim', 'trend', 'Fi
   ['dicas', 'percent', 'Dicas de economia'], ['avisos', 'alert', 'Avisos']];
 const AGORA_IDS = AGORA_CARTOES.map(c => c[0]);
 let AGORA_VISTOS = [];
-const ordCfg = q => q === 'agora'
-  ? { cartoes: AGORA_CARTOES, ids: AGORA_IDS, vistos: AGORA_VISTOS, ordem: 'agora_ordem', ocultos: 'agora_ocultos', nota: 'A ordem do Agora e quais cartões aparecem, para todos da casa.' }
-  : { cartoes: GRAF_CARTOES, ids: GRAF_IDS, vistos: GRAF_VISTOS, ordem: 'graficos_ordem', ocultos: 'graficos_ocultos', nota: 'A ordem dos Gráficos e quais cartões aparecem, para todos da casa.' };
+/* 1.199.0 (o dono: "RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS"): os cartões de cada aba do Relatório, o
+   calc.REL_CARTOES: os números (o Resumo), cada gráfico e cada lista. As três abas numa lista só (relatorio_ordem,
+   relatorio_ocultos); a janela mostra e muda os da aba aberta, e a página e o PDF, feitos no servidor, seguem a mesma ordem */
+const REL_CARTOES = {
+  patrimonio: [['p_resumo', 'layers', 'Resumo'], ['dinheiro', 'trend', 'Seu dinheiro'], ['bens', 'sofa', 'Bens'], ['terceiros', 'user', 'De terceiros'], ['bancos', 'bank', 'Por banco']],
+  graficos: [['g_resumo', 'layers', 'Resumo'], ...GRAF_CARTOES.filter(([id]) => !['resumo', 'cotas', 'uso_ia'].includes(id)), ['apontamento', 'clock', 'Apontamento de horas']],
+  ob: [['o_resumo', 'layers', 'Resumo'], ['beneficios', 'gift', 'Benefícios'], ['milhas', 'plane', 'Milhas'], ['metas', 'trend', 'Para ganhar mais'], ['pos', 'percent', 'Pós-fixado'],
+    ['pre', 'calendar', 'Prefixado'], ['ipca', 'trend', 'IPCA+'], ['promos', 'percent', 'Assinaturas em promoção'], ['dicas', 'wallet', 'Dicas de economia']],
+};
+const REL_IDS = Object.values(REL_CARTOES).flat().map(c => c[0]);
+function ordRel() {
+  const R = { patrimonio: REL, graficos: REL_GR, ob: REL_OB }[relAba()], meus = REL_CARTOES[relAba()];
+  // o cartão dos bens com o nome que ele tem no relatório
+  const cartoes = R.escolhas && R.escolhas.imoveis ? meus.map(c => (c[0] === 'bens' ? ['bens', 'sofa', 'Bens e imóveis'] : c)) : meus;
+  return { cartoes, ids: REL_IDS, meus: meus.map(c => c[0]), vistos: cartoesRel(R), ordem: 'relatorio_ordem', ocultos: 'relatorio_ocultos',
+    nota: 'A ordem desta aba e quais cartões aparecem, na tela e no PDF, para todos da casa.' };
+}
+// meus: os que o Voltar à ordem de sempre põe no lugar (os da aba aberta do Relatório; no Agora e nos Gráficos, todos)
+const ordCfg = q => q === 'relatorio' ? ordRel() : q === 'agora'
+  ? { cartoes: AGORA_CARTOES, ids: AGORA_IDS, meus: AGORA_IDS, vistos: AGORA_VISTOS, ordem: 'agora_ordem', ocultos: 'agora_ocultos', nota: 'A ordem do Agora e quais cartões aparecem, para todos da casa.' }
+  : { cartoes: GRAF_CARTOES, ids: GRAF_IDS, meus: GRAF_IDS, vistos: GRAF_VISTOS, ordem: 'graficos_ordem', ocultos: 'graficos_ocultos', nota: 'A ordem dos Gráficos e quais cartões aparecem, para todos da casa.' };
 // os ids guardados que existem, sem repetir (um desconhecido sai)
 const cartoesGraf = (lista, todos = GRAF_IDS) => Array.isArray(lista) ? lista.filter((id, i, a) => todos.includes(id) && a.indexOf(id) === i) : [];
 // a ordem guardada primeiro; um cartão que ela não tem (um novo) vai para o fim
@@ -3972,11 +4019,12 @@ function cartoesGraficos(C) {
   }
   fecha();
   return (h || '<div class="vazio">Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.</div>')
-    + `<button type="button" class="ordem-fim" data-a="graf-ordem">${ic('sliders-horizontal')}Ordem dos cartões</button>`;
+    + botaoOrdem('graf-ordem');
 }
 // A janela: a frase do ResolvIA, uma linha por cartão (o ícone, o nome, a alça e a chave Mostrar; o desligado fica apagado)
 // e, sempre no fim, o Voltar à ordem de sempre (na ordem de sempre, desativado); ele volta só a ordem
 // 1.177.0: q = 'agora', a do Agora (o ordCfg); a lista leva o q (data-q), para a chave, a alça e o Voltar à ordem de sempre
+// 1.199.0: q = 'relatorio', a da aba aberta do Relatório; o Voltar à ordem de sempre no pé da janela, sempre à vista
 function abrirOrdemGraficos(q = 'graficos') {
   abrirFolha(() => {
     const cfg = ordCfg(q), aj = S.d.ajustes, ordem = ordemGraficos(aj[cfg.ordem], cfg.ids), oc = new Set(cartoesGraf(aj[cfg.ocultos], cfg.ids));
@@ -3988,8 +4036,8 @@ function abrirOrdemGraficos(q = 'graficos') {
         + `<button type="button" class="sw${off ? '' : ' on'}" data-a="graf-mostrar" data-v="${id}" data-q="${q}" role="switch" aria-checked="${!off}" aria-label="Mostrar ${nome}"></button></li>`;
     }).join('');
     return { titulo: 'Ordem dos cartões', icone: 'grip-vertical',
-      corpo: `<p class="da-intro ord-nota">${cfg.nota}</p><ol class="ord-lista" data-q="${q}">${linhas}</ol>
-        <button type="button" class="btn out larga ord-voltar" data-a="graf-ordem-voltar" data-q="${q}"${ordem.join() === cfg.ids.join() ? ' disabled' : ''}>${ic('rotate-ccw')}Voltar à ordem de sempre</button>` };
+      corpo: `<p class="da-intro ord-nota">${cfg.nota}</p><ol class="ord-lista" data-q="${q}">${linhas}</ol>`,
+      pe: `<button type="button" class="btn out ord-voltar" data-a="graf-ordem-voltar" data-q="${q}"${ordem.filter(id => cfg.meus.includes(id)).join() === cfg.meus.join() ? ' disabled' : ''}>${ic('rotate-ccw')}Voltar à ordem de sempre</button>` };
   });
 }
 function mostrarGrafico(id, q = 'graficos') {
@@ -4004,6 +4052,15 @@ function soltarGrafico(id, para, q = 'graficos') {
   const cfg = ordCfg(q);
   persistir(d => {
     const nova = moverGrafico(ordemGraficos(d.ajustes[cfg.ordem], cfg.ids), id, para);
+    d.ajustes[cfg.ordem] = nova.join() === cfg.ids.join() ? [] : nova;
+  });
+}
+// só a ordem (o escondido continua escondido) e só a da janela: no Relatório, as outras duas abas ficam como estão
+function voltarOrdem(q) {
+  const cfg = ordCfg(q);
+  persistir(d => {
+    let k = 0;
+    const nova = ordemGraficos(d.ajustes[cfg.ordem], cfg.ids).map(id => (cfg.meus.includes(id) ? cfg.meus[k++] : id));
     d.ajustes[cfg.ordem] = nova.join() === cfg.ids.join() ? [] : nova;
   });
 }
@@ -4536,6 +4593,24 @@ function abrirLancamento(id, preset) {
   abrirFolha(montarFormLanc);
 }
 
+/* 1.199.0 (o aporte pago no CronologIA soma no investimento): a conta do aporte é uma só, aqui e no integracao.py (o aplicado e o
+   somar_aporte). O lançamento guarda em qual investimento entrou (investimento) e quanto somou (aplicado): pagar de novo não soma
+   outra vez, e voltar para a aplicar tira só isso. O que a tela pagou antes da 1.199.0 não tem o aplicado: vale o valor dele */
+const aplicadoDe = l => (l.aplicado != null ? Math.max(0, +l.aplicado || 0) : l.pago && l.investimento ? +l.valor || 0 : 0);
+// x: o lançamento, já como ficou; tinha: o que ele já tinha somado (o aplicadoDe de antes de mudar); inv: em qual investimento
+function somarAporte(d, x, tinha, inv) {
+  const quanto = x.pago ? +x.valor || 0 : 0, dif = round2(quanto - tinha);
+  if (x.pago) Object.assign(x, { investimento: inv.id, aplicado: quanto }); else delete x.aplicado;
+  if (dif && inv) definirValor(inv, Math.max(0, round2(valorHoje(inv, hoje(), d) + dif)), iso(hoje()));
+  const r = x.pago && x.recorrencia && d.recorrencias.find(y => y.id === x.recorrencia);
+  if (r) r.investimento = inv.id;
+}
+// no formulário, o aplicado que volta para a aplicar: quanto sai do investimento
+function ajudaDesfazAporte(f) {
+  const x = f.aporte && f.pagoOrig && !f.pago ? S.d.lancamentos.find(l => l.id === f.id) : null, v = x ? aplicadoDe(x) : 0;
+  const inv = v ? S.d.investimentos.find(i => i.id === x.investimento) : null;
+  return inv ? `<div class="ajuda">${esc(inv.nome)}: ${brl(valorHoje(inv))} → ${brl(Math.max(0, valorHoje(inv) - v))}.</div>` : '';
+}
 // Aporte aplicado: para onde foi o dinheiro. No cadastro do compromisso (a aplicar) não precisa;
 // para dar como aplicado, sim (se houver investimentos), e o valor soma a ele.
 function invsDoAporte() { return porEscopo('meu'); }
@@ -4687,7 +4762,7 @@ function montarFormLanc() {
   c += campoData('lf-data', noCartao ? (rec ? 'Data do estorno' : 'Data da compra') : 'Data', f.data, 'data-lf="data"', { tipo: 'livre' }) + (r && !f.ajuste ? campoFds(f, r) : '') + `
     <div class="campo"><div class="lbl">Situação</div>${vinc ? `<p class="vinc-st">${ic('repeat', 'ic-s')}Baixa com ${esc(vinc.descricao)}</p>` : `<div class="seg mini" style="margin:0">
       <button class="${f.pago ? 'on' : ''}" data-a="lf-pago" data-v="1">${ic('check', 'ic-s')}${rec ? (noCartao ? 'Descontado' : 'Recebido') : apo ? 'Aplicado' : 'Pago'}</button>
-      <button class="${!f.pago ? 'on' : ''}" data-a="lf-pago" data-v="">${ic('clock', 'ic-s')}${rec ? (noCartao ? 'A descontar' : 'A receber') : apo ? 'A aplicar' : 'A pagar'}</button></div>`}</div>`;
+      <button class="${!f.pago ? 'on' : ''}" data-a="lf-pago" data-v="">${ic('clock', 'ic-s')}${rec ? (noCartao ? 'A descontar' : 'A receber') : apo ? 'A aplicar' : 'A pagar'}</button></div>`}${ajudaDesfazAporte(f)}</div>`;
   if (apo && f.pago && !f.pagoOrig) c += campoInvestimentoAporte(f);
   const recsFixos = rec || apo || f.ajuste ? [] : recebimentosFixos();
   if (recsFixos.length || vinc) {
@@ -4770,8 +4845,6 @@ function salvarLanc(alcance, eOutro) {
   if (apo) base.aporte = true;
   const invAp = aplicando ? S.d.investimentos.find(i => i.id === f.investimento) : null;
   if (apo && invAp) base.investimento = invAp.id;
-  // o valor que entra no investimento agora: a parcela paga, ou o valor todo
-  const valorAp = !invAp ? 0 : !f.id && f.repete === 'parcelado' ? parcelaDe(base.valor, +f.vezes || 1) : base.valor;
   if (rec && f.repete !== 'parcelado') {
     const ld = limparDescontos(f);
     if (ld.partes.length) { base.partes = ld.partes; base.valor = somaPartes(ld.partes); }
@@ -4789,14 +4862,13 @@ function salvarLanc(alcance, eOutro) {
     let salto = 0;
     d.categorias.push(...catsNovas);
     if (apo && !d.categorias.some(c => c.id === 'c-investimentos')) d.categorias.push(clone(CATEGORIAS_PADRAO.find(c => c.id === 'c-investimentos')));
+    const inv = invAp && d.investimentos.find(i => i.id === invAp.id);
     if (invAp) {
-      const inv = d.investimentos.find(i => i.id === invAp.id);
       if (!novo) conferirAporte(d, f);
       if (!inv) recusar(INV_SUMIU);
-      Object.assign(inv, { valor: round2(valorHoje(inv, hoje(), d) + valorAp), data_valor: iso(hoje()), atualizado_em: new Date().toISOString() });
-      const rr = f.recorrencia && d.recorrencias.find(x => x.id === f.recorrencia);
-      if (rr) rr.investimento = invAp.id;
     }
+    // o que entra no investimento agora: a parcela paga (a primeira) ou o valor todo
+    const aplicar = x => { if (inv && x && x.pago) somarAporte(d, x, 0, inv); };
     if (novo) {
       if (repeteFixo(f)) {
         const r = { id: 'r-' + uid(), tipo: base.tipo, descricao: base.descricao, valor: base.valor, categoria: base.categoria, conta: base.conta,
@@ -4811,6 +4883,7 @@ function salvarLanc(alcance, eOutro) {
         d.recorrencias.push(r);
         const mat = Object.assign({}, base, { recorrencia: r.id, competencia: ymDe(f.data) });
         if (base.pago) d.lancamentos.push(recFinal = materializar(mat)); else recFinal = mat;
+        aplicar(recFinal);
         if (rec) ridRec = r.id;
       } else if (f.repete === 'parcelado') {
         const n = +f.vezes, cada = parcelaDe(base.valor, n), g = 'g-' + uid();
@@ -4818,8 +4891,10 @@ function salvarLanc(alcance, eOutro) {
           d.lancamentos.push(Object.assign({}, base, { id: uid(), valor: k === n - 1 ? round2(base.valor - cada * (n - 1)) : cada,
             data: somaMeses(f.data, k), parcela: `${k + 1}/${n}`, grupo: g, pago: k === 0 ? base.pago : false }));
         }
+        aplicar(d.lancamentos.at(-n));
       } else {
         d.lancamentos.push(Object.assign({ id: uid() }, base));
+        aplicar(d.lancamentos.at(-1));
         // recebimento de uma vez só (recibo lido): o plano de saúde e os outros descontos conferidos no líquido viram
         // despesas no mesmo dia e na mesma conta, para o caixa bater com o recibo
         if (rec) for (const n of (f.ligadosNovos || []).filter(x => x.sel && x.valor > 0)) {
@@ -4853,10 +4928,12 @@ function salvarLanc(alcance, eOutro) {
     if (f.virtual) {
       if (alcance === 'este' || base.pago) d.lancamentos.push(recFinal = materializar(mat)); else recFinal = mat;
     } else {
-      const x = d.lancamentos.find(y => y.id === f.id);
+      const x = d.lancamentos.find(y => y.id === f.id), tinha = x && apo ? aplicadoDe(x) : 0;
       if (x) semDesc(Object.assign(x, base));
+      if (tinha && !x.pago) somarAporte(d, x, tinha, d.investimentos.find(i => i.id === x.investimento));  // voltou para a aplicar
       recFinal = x;
     }
+    aplicar(recFinal);
     if (rec && ridRec && recFinal) { criarLigados(d, f, ridRec, recFinal); baixaVinculados(d, recFinal); }
   }, novo ? (repeteFixo(f) ? (apo ? `Aporte cadastrado: ${cadaTxt(mesesForm(f))}, também na projeção` : `Fixo cadastrado: aparece ${cadaTxt(mesesForm(f))}`) : f.repete === 'parcelado' ? `${f.vezes} parcelas lançadas` : 'Lançado') : 'Salvo').then(ok => {
     if (!ok) return;
@@ -4946,16 +5023,10 @@ function conferirAporte(d, l) {
 function mutPagar(d, l, valor, inv0) {
   let x;
   if (inv0) { conferirAporte(d, l); if (!d.investimentos.some(i => i.id === inv0.id)) recusar(INV_SUMIU); }
-  const extra = inv0 ? { investimento: inv0.id } : {};
-  if (l.virtual) d.lancamentos.push(x = materializar(l, Object.assign({ valor: round2(valor), pago: true }, extra)));
-  else { x = d.lancamentos.find(y => y.id === l.id); if (x) Object.assign(x, { pago: true, valor: round2(valor) }, extra); }
+  if (l.virtual) d.lancamentos.push(x = materializar(l, { valor: round2(valor), pago: true }));
+  else { x = d.lancamentos.find(y => y.id === l.id); if (x) Object.assign(x, { pago: true, valor: round2(valor) }); }
   baixaVinculados(d, x);
-  if (inv0) {
-    const inv = d.investimentos.find(i => i.id === inv0.id);
-    definirValor(inv, round2(valorHoje(inv, hoje(), d) + valor), iso(hoje()));
-    const r = l.recorrencia && d.recorrencias.find(y => y.id === l.recorrencia);
-    if (r) r.investimento = inv0.id;
-  }
+  if (inv0 && x) somarAporte(d, x, aplicadoDe(l), d.investimentos.find(i => i.id === inv0.id));
 }
 // a fatura pela chave (conta|vencimento): no mês do caixa do vencimento (com O mês fecha no dia 10, a de 05/12 é de novembro)
 function faturaPorChave(k) {
@@ -5972,7 +6043,7 @@ function semPagamentosFatura(lanc) {
 // a linha lida é igual a um destes lançamentos (o mesmo valor, até 2 dias de diferença e o mesmo começo do nome), ou ao fixo do mês já pago
 const pareceLancado = (ls, it) => ls.some(l => l.tipo === it.tipo && Math.abs((+l.valor || 0) - it.valor) < 0.01 &&
   Math.abs(diasEntre(pData(l.data) || hoje(), pData(it.data) || hoje())) <= 2 && semAcento(l.descricao).slice(0, 4) === semAcento(it.descricao).slice(0, 4));
-const fixoLancado = (ls, it) => ls.some(l => l.recorrencia === it.fixo && l.competencia === it.fixoMes && !l.pulado && l.pago && Math.abs((+l.valor || 0) - it.valor) < 0.01);
+const fixoLancado = (ls, it) => !!it.fixo && ls.some(l => l.recorrencia === it.fixo && l.competencia === it.fixoMes && !l.pulado && l.pago && Math.abs((+l.valor || 0) - it.valor) < 0.01);
 /* 1.192.0: a mesma leitura (a fatura do e-mail, a foto da Conversa) conferida em dois aparelhos. O que o outro lançou depois que a
    conferência abriu aqui (vistos: o que havia nessa hora) não entra de novo: a linha fica desmarcada, e a pessoa confere; se era tudo,
    está feito. */
@@ -7609,16 +7680,16 @@ const maisCab = (icone, titulo, aside = '', extra = '') => `<div class="mais-hea
 // abrir tudo dentro de um card"): o Abrir tudo do que está dentro de um cartão vai no título dele, à direita, antes da seta
 const dobrarRot = (cabecas, escopo) => `<button type="button" class="dobrar-tudo dt-rot" data-cabecas="${cabecas}" data-escopo="${escopo}" data-min="1" hidden></button>`;
 const maisLead = t => `<p class="painel-lead">${t}</p>`;
-const chave = (k, on, rotulo, acao = 'ajuste') => `<button class="sw${on ? ' on' : ''}" data-a="${acao}" data-k="${k}" role="switch" aria-checked="${on}" aria-label="${esc(rotulo)}"></button>`;
+const chave = (k, on, rotulo, acao = 'ajuste', fora = false) => `<button class="sw${on ? ' on' : ''}" data-a="${acao}" data-k="${k}" role="switch" aria-checked="${on}" aria-label="${esc(rotulo)}"${fora ? ' disabled' : ''}></button>`;
 const DESLIGADAS_PADRAO = new Set(['dicas_aviso', 'email', 'email_aviso', 'correria', 'op_aviso', 'hora_on', 'en_aviso', 'ben_auto', 'hora_aviso']);
 // 1.71.0 (padrão da família): toda linha com título tem um ícone pequeno antes dele
 const ICONE_LINHA = { 'ias-guardar': 'lock', 'iac-futuras': 'card', ia: 'ia', email: 'mail', op_aviso: 'send', en_aviso: 'send', sensores: 'activity', cor_dia: 'calendar', dicas: 'percent',
-  prever_dia: 'fluxo', corrigir: 'refresh', dicas_auto: 'clock', dicas_aviso: 'send', email_aviso: 'send', oportunidades: 'target', bens: 'sofa', correria: 'zap', integracao: 'calendar-days', hora_on: 'clock', ben_auto: 'ia', hora_aviso: 'send' };
+  prever_dia: 'fluxo', corrigir: 'refresh', dicas_auto: 'clock', dicas_aviso: 'send', email_aviso: 'send', oportunidades: 'target', bens: 'sofa', correria: 'zap', integracao: 'calendar-days', hora_on: 'clock', ben_auto: 'ia', hora_aviso: 'send', backup_auto: 'calendar-clock' };
 const tituloLinha = (icone, titulo) => `<b>${ic(icone, 'ic-s')}${titulo}</b>`;
 // 1.192.0: o título de um campo é um só em toda tela (PADROES.md: 14 px, peso 500, na cor secundária, com o ícone de 18 px);
 // o tituloLinha, claro e forte, é o nome de uma linha com a chave. Com o id, é o <label> do campo
 const rotuloCampo = (icone, titulo, id) => id ? `<label for="${id}">${ic(icone, 'ic-s')}${titulo}</label>` : `<div class="lbl">${ic(icone, 'ic-s')}${titulo}</div>`;
-const linhaChave = (k, on, titulo, texto, acao) => `<div class="linha-sw"><div>${tituloLinha(ICONE_LINHA[k] || 'toggle-right', titulo)}<span>${texto}</span></div>${chave(k, on, titulo, acao)}</div>`;
+const linhaChave = (k, on, titulo, texto, acao, fora) => `<div class="linha-sw"><div>${tituloLinha(ICONE_LINHA[k] || 'toggle-right', titulo)}<span>${texto}</span></div>${chave(k, on, titulo, acao, fora)}</div>`;
 const TAG_SW = 'M8 0h20a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8L0 13V7z', FURO_SW = 'M9.7 10a2.7 2.7 0 1 0-5.4 0a2.7 2.7 0 1 0 5.4 0z';
 // 1.192.0: a escolha de uma cor é uma só (a do app, na Aparência, a da categoria e a do banco): as 12 etiquetas com o nome
 // embaixo, a escolhida com o contorno e o ✓ (antes, nas janelas, eram bolinhas sem o nome)
@@ -7798,6 +7869,27 @@ const PRODUTOS = [
 // "GerencIA" com o "IA" na cor de destaque, numa peça só (o nome não quebra)
 const marcaNome = n => `<span class="sb-wm">${n.slice(0, -2)}<span>${n.slice(-2)}</span></span>`;
 const linkFora = (href, corpo, cls) => `<a class="${cls}" href="${href}" target="_blank" rel="noopener">${corpo}</a>`;
+/* 1.199.0 (o dono, com as notas da versão dentro do app: "importante… isso vale para todos os apps?"): o Novidades da versão, logo
+   abaixo do cartão da CorrerIA Code: o que o CHANGELOG.md diz da que está rodando (o novidades.py) e, numa linha que dobra, das cinco
+   de antes. A tela pede quando abre o Sobre e guarda; sem versões, sem o cartão. Sem conexão, pede de novo na volta */
+function carregarNovidades() {
+  if (S.novidades) return;
+  S.novidades = [];
+  const doSobre = () => { if (maisTela() === 'sobre') render(); };
+  api.novidades().then(r => { S.novidades = r.versoes || []; if (S.novidades.length) doSobre(); }, e => {
+    if (e.semRede) quandoVoltar('novidades', () => { S.novidades = null; doSobre(); }); else S.novidades = null;
+  });
+}
+// «**Nome**: o que mudou», com o nome em negrito; um ** sem par sai como veio
+const negrito = t => { const p = esc(t).split('**'); return p.length % 2 ? p.map((x, i) => (i % 2 ? `<b>${x}</b>` : x)).join('') : esc(t); };
+const versaoNova = v => `<h3 class="nov-v">Versão ${esc(v.versao)}</h3><ul class="nov-l">${v.itens.map(t => `<li>${negrito(t)}</li>`).join('')}</ul>`;
+function cardNovidades() {
+  carregarNovidades();
+  const [esta, ...antes] = S.novidades || [], ab = !!S.novAntes;
+  return !esta ? '' : `<section class="card" id="novidades">${maisCab('megaphone', 'Novidades da versão')}${versaoNova(esta)}${!antes.length ? '' : `<div class="agrupar nov-antes${ab ? '' : ' fechado'}">
+      <button type="button" class="agrupar-l" id="nov-antes" tabindex="-1" data-a="nov-antes" aria-expanded="${ab}">${ic('archive-restore', 'ic-s')}<span>Versões anteriores</span></button>
+      ${ab ? `<div class="nov-velhas">${antes.map(versaoNova).join('')}</div>` : ''}</div>`}</section>`;
+}
 function maisSobre() {
   const app = r => r === 'gerencia-ha';
   return `<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas=".card > .mais-head" data-escopo=".sb-pagina" data-min="1" hidden></button></div>
@@ -7807,6 +7899,7 @@ function maisSobre() {
       <p class="sb-oque">desenvolvimento de softwares</p>
       <p class="sb-lema">Feito na correria, rodado pela IA.</p>
     </div>
+    ${cardNovidades()}
     <section class="card" id="por-que">${maisCab('hourglass', 'Por que CorrerIA?')}
       <p class="sb-txt">Porque eu sou um programador sem tempo: vivo na correria. Então eu uso a IA para rodar tudo isso aqui. Ela escreve, testa e publica; eu dou as ideias e reclamo dos botões tortos.</p></section>
     <section class="card" id="os-apps">${maisCab('layers', 'Os apps')}
@@ -9531,7 +9624,8 @@ function maisDados() {
       </ul></section>
     <section class="card" id="backup">${maisCab('archive', 'Backup na pasta share')}
       ${maisLead('Cópia completa em <code>share/gerencia</code>. Os backups do Home Assistant também incluem o GerencIA.')}
-      ${dono ? `<div class="btns-2 bk-acoes">${criar}<button class="btn" data-a="ver-backups">${ic('archive-restore')}Ver backups</button></div>` : criar}</section>
+      ${dono ? `<div class="btns-2 bk-acoes">${criar}<button class="btn" data-a="ver-backups">${ic('archive-restore')}Ver backups</button></div>` : criar}
+      ${linhaChave('backup_auto', S.d.ajustes.backup_auto !== false, 'Criar backup sozinho', 'Um por semana. Ficam os 10 últimos.', undefined, ruim)}</section>
     ${dono ? `<section class="card" id="importar">${maisCab('upload', 'Importar')}
       ${maisLead('Um .zip ou .json exportado pelo GerencIA. Antes, o app guarda uma cópia do que existe hoje.')}
       <button class="btn" data-a="importar">${ic('upload')}Escolher arquivo</button></section>
@@ -9721,11 +9815,13 @@ function marcarHist(h) {
   // a entrada de agora já é desse nível (a câmera acabou de fechar e a folha entra no lugar dela): só troca
   try { if (nivelHist() >= h) history.replaceState({ folha: 1, g: h }, ''); else history.pushState({ folha: 1, g: h }, ''); } catch (e) { /* ok */ }
 }
+// 1.199.0: o que rola na janela: o corpo dela (o pé fica preso embaixo) ou, com a tela baixa (o teclado aberto), ela inteira
+const rolaFolha = el => { const c = $('.folha-corpo', el); return c && getComputedStyle(c).overflowY === 'visible' ? c.parentElement : c; };
 function abrirFolha(montar, aoFechar, sobre) {
   const root = $('#folhas');
   for (const k in DC) delete DC[k]; // uma janela nova abre com os meses dos campos de data fechados
   if (sobre && FOLHA) {
-    const c = $('.folha-corpo', root);
+    const c = rolaFolha(root);
     FOLHA.scroll = c ? c.scrollTop : 0;
     PILHA.push(FOLHA);
     FOLHA = { montar, aoFechar, h: FOLHA.h + 1 };
@@ -9778,7 +9874,7 @@ const iconeFolha = t => (ICONE_FOLHA.find(([re]) => re.test(String(t || '').repl
 function pintarFolha(scrollPara) {
   if (!FOLHA) return;
   const el = $('#folhas .folha');
-  const corpoAnt = $('.folha-corpo', el);
+  const corpoAnt = rolaFolha(el);
   const scroll = typeof scrollPara === 'number' ? scrollPara : corpoAnt ? corpoAnt.scrollTop : 0;
   const f = FOLHA.montar();
   const foco = focoDe(el);  // 1.111.0: desenhada de novo, a janela devolve o foco do teclado para o mesmo lugar
@@ -9807,7 +9903,7 @@ function pintarFolha(scrollPara) {
   // volta depois de os campos fecharem e de a linha do Abrir tudo entrar; antes, a linha entrava no quadro seguinte e o
   // navegador, para segurar o que estava à vista, descia a janela a cada toque
   if (window.dobrarTudo) window.dobrarTudo.rotular(document);
-  $('.folha-corpo', el).scrollTop = scroll;
+  rolaFolha(el).scrollTop = scroll;
   if (FOLHA.foto === undefined) { FOLHA.salva = salvarDaFolha(el); FOLHA.foto = FOLHA.salva ? fotoFolha(el) : null; }  // 1.110.0
   if (foco) voltarFoco(el, foco);
   else if (FOLHA.foco === undefined && teclado()) { FOLHA.foco = true; if (!el.contains(document.activeElement)) el.focus({ preventScroll: true }); }  // o Tab começa na janela
@@ -10087,14 +10183,15 @@ function confirmarAplicar() {
     if (!(posto > 0.005)) recusar();
     definirValor(inv, a.modo === 'total' ? round2(a.total) : round2(antes + a.valor), hj);
     if (pl) {
-      if (pl.virtual) d.lancamentos.push(materializar(pl, { valor: posto, pago: true, investimento: inv.id }));
-      else { const x = d.lancamentos.find(y => y.id === pl.id); if (x) Object.assign(x, { valor: posto, pago: true, investimento: inv.id }); }
+      const feito = { valor: posto, pago: true, investimento: inv.id, aplicado: posto };  // 1.199.0: o aplicado, para o Desfazer saber quanto tirar
+      if (pl.virtual) d.lancamentos.push(materializar(pl, feito));
+      else { const x = d.lancamentos.find(y => y.id === pl.id); if (x) Object.assign(x, feito); }
       const r = pl.recorrencia && d.recorrencias.find(x => x.id === pl.recorrencia);
       if (r && !r.investimento) r.investimento = inv.id;
     } else if (a.destino === 'novo') {
       if (!d.categorias.some(c => c.id === 'c-investimentos')) d.categorias.push(clone(CATEGORIAS_PADRAO.find(c => c.id === 'c-investimentos')));
       d.lancamentos.push({ id: uid(), tipo: 'despesa', aporte: true, descricao: `Aporte: ${inv.nome}`, valor: posto, categoria: 'c-investimentos',
-        conta: a.conta || '', cartao: false, data: a.data || hj, pago: (a.data || hj) <= hj, obs: '', investimento: inv.id });
+        conta: a.conta || '', cartao: false, data: a.data || hj, pago: (a.data || hj) <= hj, obs: '', investimento: inv.id, aplicado: posto });
     }
   }, () => `Aplicado ${brl(posto, 0)} em ${inv0.nome}`).then(ok => { if (ok) { AP = null; fecharFolha(); } });
 }
@@ -10914,6 +11011,7 @@ document.addEventListener('click', ev => {
     case 'inv-grupo': { const f = new Set(store.get('inv-grupos', [])); f.has(v) ? f.delete(v) : f.add(v); store.set('inv-grupos', [...f]); render(); break; }
     case 'uso-por': { const g = store.get('agrupar', {}); g.uso = v; store.set('agrupar', g); semPularUso(render); break; }  // 1.184.0
     case 'agrupar-dobra': { alternarAlto('agrupar-fechado', v); if (v === 'uso') { semPularUso(render); break; } render(); break; }
+    case 'nov-antes': S.novAntes = !S.novAntes; render(); break;  // 1.199.0: as Versões anteriores do Novidades da versão
     case 'filtros-dobra': alternarAlto('filtros-fechado', v); render(); break;
     case 'cx-grupo': { const f = new Set(store.get('cx-grupos', [])); f.has(v) ? f.delete(v) : f.add(v); store.set('cx-grupos', [...f]); render(); break; }
     case 'cx-periodo': if (v === 'outro') abrirPeriodo(); else { S.ui.cxPeriodo = v; salvarUI(); render(); } break;
@@ -10978,7 +11076,8 @@ document.addEventListener('click', ev => {
     case 'graf-ordem': abrirOrdemGraficos(); break;  // 1.172.0: Gráficos › Ordem dos cartões
     case 'agora-ordem': abrirOrdemGraficos('agora'); break;  // 1.177.0: Agora › Ordem dos cartões
     case 'graf-mostrar': mostrarGrafico(v, el.dataset.q); break;
-    case 'graf-ordem-voltar': { const o = ordCfg(el.dataset.q).ordem; persistir(d => { d.ajustes[o] = []; }); break; }  // só a ordem: o escondido continua escondido
+    case 'rel-ordem': abrirOrdemGraficos('relatorio'); break;  // 1.199.0: a da aba aberta do Relatório
+    case 'graf-ordem-voltar': voltarOrdem(el.dataset.q); break;
     case 'cat-salvar': {
       const nome = FC.id === SALARIO ? 'Salário' : (FC.nome || '').trim(), outro = !FC.id && !!el.dataset.mais;
       if (!nome) { FC.erro = 'Dê um nome.'; pintarFolha(); break; }

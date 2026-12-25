@@ -794,6 +794,72 @@ class TestOportunidadesDosBeneficios(unittest.TestCase):
         self.assertEqual(calc.investido_na_conta(self.BANCOS[0]["contas"][1], "b-azul", d, self.HOJE), 7000, "os do terceiro com o nome da conta")
 
 
+class TestAteOMesmoDia(unittest.TestCase):
+    """1.199.0 (a linha do alto do Caixa): o total dos gastos do mês até hoje contra o do mês passado até o mesmo dia."""
+
+    def casa(self, *gastos, **mais):
+        """gastos: (a data, o valor[, os campos a mais])."""
+        return dict({"bancos": [], "categorias": [], "recorrencias": [], "ajustes": {}, "lancamentos": [
+            dict({"id": f"l{k}", "tipo": "despesa", "descricao": "Compra", "valor": g[1], "data": g[0], "pago": True, "categoria": "c1" if k % 2 else ""}, **(g[2] if len(g) > 2 else {}))
+            for k, g in enumerate(gastos)]}, **mais)
+
+    def test_menos_mais_e_o_mesmo(self):
+        hoje = date(2026, 12, 23)
+        base = [("2026-11-05", 1000), ("2026-11-23", 1780), ("2026-11-24", 900)]  # o de depois do dia 23 não conta
+        for agora, dif in ((2140, -640), (3000, 220), (2780, 0), (2780.4, 0), (2779.5, -1), (2780.5, 1)):
+            with self.subTest(agora=agora):
+                m = calc.ate_mesmo_dia(self.casa(*base, ("2026-12-10", agora)), hoje)
+                self.assertEqual((m["dia"], m["mes"], m["antes"], m["atual"], m["anterior"], m["dif"]), (23, "2026-12", "2026-11", agora, 2780, dif))
+        self.assertEqual(calc.ate_mesmo_dia(self.casa(*base), hoje)["dif"], -2780, "nada gasto neste mês")
+
+    def test_sem_gasto_no_mes_passado_ate_o_dia(self):
+        hoje = date(2026, 12, 23)
+        self.assertIsNone(calc.ate_mesmo_dia(self.casa(), hoje))
+        self.assertIsNone(calc.ate_mesmo_dia(self.casa(("2026-12-10", 100), ("2026-11-24", 900)), hoje), "só depois do dia 23")
+
+    def test_o_que_conta_e_a_conta_do_que_mais_subiu(self):
+        """Pela data da compra (a do cartão também), sem os recebimentos, os ajustes, os aportes, os vinculados e os pulados; os fixos
+        do mês que faltam lançar entram. É a soma do gastos_categorias."""
+        hoje = date(2026, 12, 23)
+        d = self.casa(("2026-11-05", 100), ("2026-11-10", 40, {"cartao": True, "conta": "cc", "pago": False}), ("2026-11-06", 7000, {"tipo": "receita"}),
+                      ("2026-11-06", 70, {"ajuste": True}), ("2026-11-06", 71, {"aporte": True}), ("2026-11-06", 72, {"vinculo": "x"}), ("2026-11-06", 73, {"pulado": True}),
+                      ("2026-12-01", 200), recorrencias=[{"id": "r", "tipo": "despesa", "descricao": "Internet", "valor": 120, "dia": 10, "inicio": "2026-12"}])
+        m = calc.ate_mesmo_dia(d, hoje)
+        self.assertEqual((m["anterior"], m["atual"], m["dif"]), (140, 320, 180))
+        self.assertEqual(m["atual"], sum(calc.gastos_categorias(d, "2026-12", 23).values()))
+
+    def test_na_virada_do_ano_e_no_dia_31(self):
+        m = calc.ate_mesmo_dia(self.casa(("2026-12-03", 100), ("2027-01-02", 30)), date(2027, 1, 5))
+        self.assertEqual((m["mes"], m["antes"], m["dif"]), ("2027-01", "2026-12", -70))
+        m = calc.ate_mesmo_dia(self.casa(("2027-02-28", 100), ("2027-03-31", 150)), date(2027, 3, 31))
+        self.assertEqual((m["dia"], m["dif"]), (31, 50), "o mês passado mais curto vai até o fim dele")
+
+    def test_hoje_e_o_do_relogio(self):
+        h = date.today()
+        antes = (h.replace(day=1) - timedelta(days=1)).replace(day=1)
+        self.assertEqual(calc.ate_mesmo_dia(self.casa((antes.isoformat(), 50), (h.isoformat(), 80)))["dif"], 30)
+
+
+class TestDefinirValor(unittest.TestCase):
+    """O valor novo de um investimento (o definirValor do app.js), do CorrerIA e do aporte pago."""
+
+    def test_o_valor_e_a_data(self):
+        inv = {"id": "i", "nome": "CDB Sol", "valor": 100, "indexador": "parado"}
+        calc.definir_valor(inv, 250.129, date(2026, 11, 15), INDICES, True, date(2026, 11, 15))
+        self.assertEqual((inv["valor"], inv["data_valor"]), (250.13, "2026-11-15"))
+        self.assertRegex(inv["atualizado_em"], r"^\d{4}-\d\d-\d\dT")
+
+    def test_um_bem_separado_divide_na_proporcao(self):
+        inv = {"id": "b", "tipo": "bens", "nome": "Casa montada", "valor": 300, "indexador": "deprecia", "data_valor": "2026-11-15",
+               "partes": [{"categoria": "outros", "valor": 100, "taxa": 10}, {"categoria": "imoveis", "valor": 200, "taxa": 0}]}
+        calc.definir_valor(inv, 600, date(2026, 11, 15), INDICES, True, date(2026, 11, 15))
+        self.assertEqual([p["valor"] for p in inv["partes"]], [200, 400])
+        self.assertEqual(inv["valor"], 600)
+        inv["partes"].append("lixo")
+        calc.definir_valor(inv, 900, date(2026, 11, 15), INDICES, True, date(2026, 11, 15))
+        self.assertEqual((inv["valor"], [p["valor"] for p in inv["partes"][:2]]), (900, [200, 400]), "com uma parte estragada, só o total")
+
+
 class TestSalarioFixo1157(unittest.TestCase):
     """1.157.0 (o dono: "ele deve ser fixa (ou seja, não posso eliminar ou alterar o nome da salário)"): o Salário volta e fica
     com o nome e o tipo de sempre."""

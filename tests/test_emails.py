@@ -421,7 +421,26 @@ class TestEmailChegou(ComServidor):
         self.ajustar(ia=True)
         with mock.patch.object(S, "email_ler_depois") as ler:
             S.reler_emails_com_senha()
-        ler.assert_called_once_with(self.itens()[0]["id"])
+        ler.assert_called_once_with(self.itens()[0]["id"], se="senha")
+
+    def test_a_que_voce_lancou_enquanto_a_senha_era_testada_nao_volta(self):
+        """1.199.0: a senha guardada no Ler com IA testa as faturas que esperavam; a que foi lançada (ou ignorada) nesse meio-tempo voltava
+        para «lendo», baixava o PDF de novo e aparecia outra vez para conferir."""
+        self.resposta = resposta_fetch_part(arq("fatura-aes256.pdf"))
+        ids = {"feito": S.email_chegou(evento("101")), "ignorado": S.email_chegou(evento("102", assunto="Sua fatura de outubro"))}
+        S.senha_nova("CPF da Ana", "12345")
+        self.assertEqual([x["estado"] for x in self.itens()], ["senha", "senha"])
+
+        def abrir(_bruto, _senhas):  # enquanto a senha é testada, a pessoa lança uma e ignora a outra
+            for estado, eid in ids.items():
+                S._email_mudar(eid, estado=estado, erro="")
+            return b"%PDF-1.4"
+        with mock.patch.object(S.pdfsenha, "abrir", abrir), mock.patch.object(S, "ia_ler") as ia:
+            S.reler_emails_com_senha()
+            for estado, eid in ids.items():
+                self.assertEqual(S.email_ler(eid, se="lendo")["estado"], estado, "nem a leitura que já ia começar")
+        ia.assert_not_called()
+        self.assertEqual({x["id"]: x["estado"] for x in self.itens()}, {eid: estado for estado, eid in ids.items()})
 
     def test_com_a_senha_cadastrada_abre_direto(self):
         S.senha_nova("CPF da Ana", "12345")
@@ -1013,6 +1032,12 @@ class TestOportunidadesPeloCorrerIA(ComServidor):
         self.assertRegex(t, r"^Backup salvo em share/gerencia/gerencia-[\w\-]+\.zip\.$")
         self.assertTrue(os.path.isfile(os.path.join(S.SHARE_DIR, t.split("/")[-1][:-1])))
         self.assertEqual(S.CORRERIA_USO["ultimo"]["nome"], "fazer_backup")
+        # 1.199.0: a chave Criar backup sozinho, sem fazer um agora
+        with mock.patch.object(S.threading, "Thread"):
+            self.assertEqual(usar("fazer_backup", sozinho=False), "Criar backup sozinho: desligado.")
+            self.assertFalse(S.ler()["ajustes"]["backup_auto"])
+            self.assertIn("ligado. Um por semana", usar("fazer_backup", sozinho=True))
+        self.assertTrue(S.ler()["ajustes"]["backup_auto"])
         for o_que, parte in (("tudo", "o_que: dicas"), ("cotacoes", "não estão ligadas")):
             with self.assertRaises(ValueError) as cm:
                 usar("conferir_agora", o_que=o_que)

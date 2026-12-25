@@ -414,10 +414,31 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
   overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding-block: 18px 22px;
   padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px));
 }
+/* 1.199.0 (o PADROES.md, «O Salvar sempre à vista»; o dono: "Levar aos 7"): o pé da janela fica preso no fim dela, fora do que rola,
+   com o fundo da janela; do último campo aos botões, 18 px (os 6 de baixo do que rola, a linha e os 11 do pé); a linha em cima dele só
+   enquanto há mais para baixo (onde o navegador sabe contar a rolagem) */
+.folha-corpo:has(+ .folha-pe) { padding-bottom: 6px; }
+.folha-corpo:has(+ .folha-pe) > :nth-last-child(1 of :not([hidden])), .folha-corpo:has(+ .folha-pe) > :last-child > .campo:last-child { margin-bottom: 0; }
+.folha-corpo:has(+ .folha-pe) > .voz:last-child { padding-bottom: 0; }
 .folha-pe {
-  display: flex; gap: 10px; border-top: 1px solid var(--line);
-  padding-block: 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  display: flex; flex: none; gap: 10px; border-top: 1px solid transparent; background: var(--card); border-radius: inherit; border-top-left-radius: 0; border-top-right-radius: 0;
+  padding-block: 11px calc(12px + env(safe-area-inset-bottom, 0px));
   padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+@supports (animation-timeline: scroll()) and (timeline-scope: --folha) {
+  .folha { timeline-scope: --folha; }
+  .folha-corpo { scroll-timeline: --folha block; }
+  .folha-pe { animation: pe-linha linear both; animation-timeline: --folha; }
+  @keyframes pe-linha { 0%, 97% { border-top-color: var(--line); } 100% { border-top-color: transparent; } }
+}
+/* a Conversa: o campo de escrever é o pé dela, com a linha sempre */
+.folha:has(.ch-pe) > .folha-pe { animation: none; border-top-color: var(--line); }
+/* com a tela baixa (o teclado aberto, o celular deitado), a janela rola inteira, com os botões no fim e o título no alto */
+@media (max-height: 420px) {
+  .folha:not(:has(.ch-pe)) { overflow-y: auto; overscroll-behavior: contain; }
+  .folha:not(:has(.ch-pe)) > :is(.folha-cab, .folha-corpo) { flex: none; }
+  .folha:not(:has(.ch-pe)) > .folha-corpo { overflow: visible; }
+  .folha:not(:has(.ch-pe)) > .folha-cab { position: sticky; top: 0; z-index: 2; background: var(--card); }
 }
 .folha-pe .btn { flex: 1; padding: 13px 10px; }
 .folha-pe .btn.pri { flex: 1.2; }
@@ -430,6 +451,7 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
   display: block; color: var(--text-2); font: 500 14px/1.3 var(--font); margin-bottom: 8px;
 }
 .ajuda { color: var(--muted); font-size: 13px; margin-top: 7px; }
+.ajuda:empty { margin-top: 0; }  /* 1.199.0: sem nada para dizer, não ocupa lugar (somava 7 px no fim da janela) */
 .ajuda.msg-ia { color: var(--danger); margin: 8px 0 0; }
 /* Atalho no celular: os passos e o caminho com o Copiar ao lado */
 .passos { margin: 0 0 14px; padding-left: 20px; color: var(--text-2); font-size: 14px; line-height: 1.5; }
@@ -671,9 +693,13 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 #toast.com-acao { pointer-events: auto; display: flex; align-items: center; gap: 14px; }
+/* 1.199.0 (o PADROES.md, «O Salvar sempre à vista»): com uma janela aberta, embaixo ficam os botões dela: o aviso vai para o alto (no
+   computador, embaixo da janela) */
+#folhas:has(> .folha.on) ~ #toast { top: calc(16px + env(safe-area-inset-top, 0px)); bottom: auto; }
 #toast .toast-a { background: none; border: 0; color: var(--toast-acao); font: inherit; font-weight: 700; padding: 6px 2px; min-height: 36px; cursor: pointer; }
 
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* 1.199.0: a linha do pé das janelas anda com a rolagem e não é movimento: fica */
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } :not(.folha-pe) { animation: none !important; } }
 
 /* ---------- caixa */
 .ent { color: var(--entra); }
@@ -687,6 +713,9 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .cx-resumo span { display: block; font: 400 13px/1.3 var(--font); color: var(--muted); } /* 1.186.0: como o nome dos quadros do Uso da IA */
 .cx-resumo b { display: block; font: 600 19px/1.15 var(--font-d); margin-top: 4px; white-space: nowrap; }
 .cx-resumo small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; } /* 1.147.0: quebra a linha, nunca «…» (o «a pagar» cortava) */
+/* 1.199.0: o mês contra o mês passado até o mesmo dia, no pé dos três números, na largura do cartão */
+.cx-mesmo { grid-column: 1 / -1; margin: 0; padding: 10px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; line-height: 1.35; }
+.cx-resumo > .cx-mesmo b { display: inline; margin: 0; font: 600 14px/1.35 var(--font); white-space: nowrap; }
 /* 1.149.0 (o dono: "Criar um card bonito com a previsão para o final do mês, se sobrar dinheiro uma cor, se faltar outra"):
    o Fim do mês no Agora, logo depois do placar: o cartão inteiro na cor do resultado, o valor grande e as barras do que entra
    e do que sai (cheio o que já aconteceu, claro o que ainda vem, listrado o dia a dia previsto) */
@@ -1209,6 +1238,7 @@ details summary { list-style-position: inside; }
 .card .linha-sw { padding: 10px 0; } /* 1.71.0: sem a linha entre as opções: o ícone marca onde cada uma começa */
 .card .mais-head + .linha-sw { border-top: 0; padding-top: 4px; }
 .card .painel-lead + .linha-sw { margin-top: 2px; }
+.card > :is(.btn, .btns-2) + .linha-sw { margin-top: 8px; }  /* 1.199.0: 18 px dos botões à opção (o Criar backup sozinho) */
 .foot { margin: 36px 0 8px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.6; }
 .foot b { font: 600 19px/1.3 var(--font-d); letter-spacing: .01em; color: var(--text-2); }
 .foot b .ia { color: var(--accent-text); }  /* 1.171.0: o «IA» do rodapé na cor da marca, como no CorrerIA */
@@ -1230,6 +1260,16 @@ details summary { list-style-position: inside; }
 @media (max-width: 360px) { .sb-oque { font-size: 11px; letter-spacing: .06em; } }
 .sb-lema { margin: 14px 0 0; color: var(--text); font-size: 16px; font-style: italic; }
 .sb-txt { margin: 0; color: var(--text); font-size: 16px; line-height: 1.55; }
+/* 1.199.0: o Novidades da versão: «Versão X» como o título de um campo e uma linha por item, com o marcador na cor do app */
+.card .nov-v { margin: 0 0 8px; color: var(--text-2); font: 500 14px/1.3 var(--font); }
+.nov-l { display: grid; gap: 8px; margin: 0; padding: 0 0 0 20px; font-size: 15px; line-height: 1.55; }
+.nov-l li { overflow-wrap: anywhere; }
+.nov-l li::marker { color: var(--accent-text); }
+.card .nov-l + .nov-v { margin-top: 18px; }
+/* a linha já tem 10 px de folga em cima e embaixo do texto: fechada, no fim do cartão, sobra o respiro de sempre */
+.card > .agrupar.nov-antes { margin: 12px 0 -10px; }
+.card > .agrupar.nov-antes:not(.fechado) { margin-bottom: 0; }
+.nov-velhas { padding-top: 4px; }
 .sb-apps { list-style: none; margin: 0; padding: 0; }
 .sb-app { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 0; color: inherit; text-decoration: none; border-top: 1px solid var(--line); }
 .sb-apps > li:first-child > .sb-app { border-top: 0; }
@@ -1645,6 +1685,8 @@ button.side-brand.marca { display: block; width: 100%; }
   .folha.larga { max-width: 1280px; }
   .folha-pe { padding-bottom: 14px; }
   #toast { left: calc(50% + var(--side-w) / 2); bottom: 24px; }
+  html:not([data-janela]) #folhas:has(> .folha.on) ~ #toast { top: auto; bottom: 12px; }
+  html:not([data-janela]) #folhas:has(> .folha.on) ~ #toast.com-acao { padding-block: 5px; }
 }
 /* no tema claro, a letra do banco na barra lateral fica mais escura para ler bem */
 :root[data-theme="light"] .side-tile { color: color-mix(in srgb, var(--c) 55%, #000); background: color-mix(in srgb, var(--c) 26%, transparent); }
@@ -2805,11 +2847,11 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 @media (min-width: 1000px) { .g-pares.g-cartoes { margin-bottom: 18px; } }
 .ord-nota { margin: 0 0 6px; }
 .ord-lista { list-style: none; margin: 0; padding: 0; }
+.ord-linha:last-child { padding-bottom: 0; }
 .ord-linha { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .ord-linha:first-child { border-top: 0; }
 .ord-nome { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; }
 .ord-linha.off .ord-nome { color: var(--muted); }
-.ord-voltar { margin-top: 14px; }
 .grip { width: 40px; height: 40px; color: var(--muted); cursor: grab; touch-action: none; flex: none; }
 .grip:active { cursor: grabbing; }
 .ord-linha.arrastando { position: relative; z-index: 5; background: var(--card); border-radius: 12px; box-shadow: 0 10px 28px rgba(0, 0, 0, .18); }

@@ -51,6 +51,7 @@ SERVIDOR = r"""
     'POST api/backup': () => [200, { arquivo: 'gerencia-2026-11-02-1000.zip', pasta: 'share/gerencia' }],
     'POST api/importar': () => [200, estado()],
     'GET api/versoes': () => [200, []],
+    'GET api/novidades': () => [200, { versoes: [] }],
     'POST api/versoes/restaurar': () => [200, estado()],
     'POST api/fotos': () => [200, { arquivo: 'foto-1.jpg' }],
     'GET api/ia/status': () => [200, { pronta: true, entidades: [{ id: 'ai_task.ia_da_casa', nome: 'IA da Casa', imagens: true }], selecionada: '' }],
@@ -217,6 +218,14 @@ class TelaSistema(Tela):
                 "T.api[a[0]] = new Function('return (' + a[1] + ')')(), true)", [nome, corpo_js])
         self.addCleanup(lambda: self.js("(T.api[a] = window.__api0[a], delete window.__api0[a], true)", nome))
 
+    def segurar_api(self, nome):
+        """A resposta desta função da api só chega no soltar_api: o que a tela mostra enquanto espera não depende do relógio."""
+        self.trocar_api(nome, "((api, antes) => { const solta = new Promise(r => { window.__soltar = r; }); "
+                              "return async (...a) => { await solta; return antes.apply(api, a); }; })(window.GERENCIA_TESTE.api, window.GERENCIA_TESTE.api.%s)" % nome)
+
+    def soltar_api(self):
+        self.js("(window.__soltar(), true)")
+
     def linha(self, sel, contem):
         """O texto (espaços juntados) do primeiro elemento com este texto, ou None."""
         return self.js("(e => e ? e.innerText.replace(/\\s+/g, ' ').trim() : null)([...document.querySelectorAll(a[0])].find(e => e.innerText.includes(a[1])))",
@@ -377,6 +386,7 @@ class TestApiServidor(TelaServidor):
     # as outras rotas (a conta de luz, as cotações, os benefícios, as milhas, a Memória da IA, as oportunidades, as
     # promoções, os avisos, as senhas dos PDFs e as faturas por e-mail): a chamada, o método, a rota e o corpo
     OUTRAS = [
+        ("T.api.novidades()", "GET", "api/novidades", None),
         ("T.api.previsao()", "GET", "api/previsao", None),
         ("T.api.cambio()", "GET", "api/cambio", None),
         ("T.api.energiaMudar({ ligado: true, extra: 20 })", "POST", "api/energia", {"ligado": True, "extra": 20}),
@@ -972,9 +982,11 @@ class TestPrevia(TelaSistema):
     def test_atualizar_indices_busca_e_mostra_a_hora_do_banco_central(self):
         ind = {"cdi": 12.0, "selic": 12.25, "ipca": 4.0, "tr": 0.1}
         self.abrir(base(indices=ind), ui={"tab": "mais", "maisTela": "invest"})
+        self.segurar_api("atualizarIndices")
         self.clicar('#indices [data-a="indices-atualizar"]')
         b = self.pg.locator('#indices [data-a="indices-atualizar"]')
         self.assertEqual((b.inner_text().strip(), b.is_disabled()), ("Buscando…", True), "enquanto busca, o botão espera")
+        self.soltar_api()
         self.assertEqual(self.esperar_aviso("Índices"), "Índices atualizados")
         self.assertEqual(self.js("(e => [e.classList.contains('manual') || e.classList.contains('erro'), e.textContent])(document.querySelector('#indices .status'))"),
                          [False, "Atualizado pelo Banco Central em 02/11/2026 às 10:00."], "sem o tom de aviso")
@@ -995,9 +1007,11 @@ class TestPrevia(TelaSistema):
         self.abrir(base(bancos=BANCOS, recorrencias=[spotify]), ui={"tab": "mais", "maisTela": "invest"})
         self.js("T.carregarDicas()")
         self.esperar()
+        self.segurar_api("dicasConferir")
         self.clicar('#dicas [data-a="dicas-conferir"]')
         b = self.pg.locator('#dicas [data-a="dicas-conferir"]')
         self.assertEqual((_limpo(b.inner_text()), b.is_disabled()), ("Conferindo…", True))
+        self.soltar_api()
         self.pg.wait_for_function("!document.querySelector('#dicas [data-a=\"dicas-conferir\"]').disabled", timeout=4000)
         self.assertEqual(self.js("T.S.dicas.assinaturas.map(a => a.descricao)"), ["Spotify"])
         self.assertEqual(self.limpo('#dicas [data-a="dicas-conferir"]'), "Conferir agora")
@@ -2294,7 +2308,7 @@ class TestSemConexao1192(TelaServidor):
         self.abrir(base(bancos=BANCOS, investimentos=[CDB], ajustes={"ia": True, "email": True, "email_aviso": True, "correria": True, "dicas": True,
                                                                      "dicas_aviso": True, "op_aviso": True, "energia": True, "promos": True, "bens": True}))
         self.cair()
-        lidos = ["ia", "uso", "mem", "memPedida", "emails", "senhas", "energia", "cotacoes", "cambio", "oport", "promos", "avisoPessoas", "loteBen", "backups",
+        lidos = ["ia", "uso", "novidades", "mem", "memPedida", "emails", "senhas", "energia", "cotacoes", "cambio", "oport", "promos", "avisoPessoas", "loteBen", "backups",
                  "previsaoRev", "usoCartoes"]
         telas = [{"tab": "inicio"}, {"tab": "caixa"}, {"tab": "investimentos"}] + \
                 [{"tab": "mais", "maisTela": t} for t in ("bancos", "caixa", "categorias", "invest", "beneficios", "graficos", "relatorio", "sobre")] + \
@@ -2547,6 +2561,134 @@ class TestRelatorioDaCasaToda1192(TelaServidor):
         self.pg.wait_for_function("(%s).length === 4" % buscas)
         self.pg.wait_for_timeout(150)
         self.assertEqual((self.conta("#app .rel-tools > *"), self.link()), (1, ["relatorio.pdf", "patrimonio-2026-11-02.pdf"]))
+
+
+class TestNovidadesComServidor1199(TelaServidor):
+    """1.199.0: as novidades pedidas uma vez, quando o Sobre abre; sem conexão, a tela segue sem o cartão, que aparece na volta."""
+    NOVAS = {"versoes": [{"versao": "1.199.0", "itens": ["**Caixa**: a comparação com o mês passado."]}]}
+
+    def sobre(self):
+        self.js("(T.S.novidades = null, T.SEM_REDE.fazer.clear(), true)")
+        self.abrir(base())
+        self.js("(T.irPara('mais', null, 'sobre'), true)")
+        self.esperar()
+
+    def pedidas(self):
+        return len(self.pedidos("api/novidades"))
+
+    def test_pede_uma_vez_e_guarda(self):
+        self.responder("GET api/novidades", 200, self.NOVAS)
+        self.sobre()
+        self.pg.wait_for_selector("#novidades")
+        self.js("(T.render(), T.irPara('caixa'), true)")
+        self.esperar()
+        self.assertEqual(self.conta("#novidades"), 0)
+        self.js("(T.irPara('mais', null, 'sobre'), true)")
+        self.pg.wait_for_selector("#novidades")
+        self.assertEqual(self.pedidas(), 1)
+
+    def test_sem_conexao_e_com_erro(self):
+        self.js("(window.__srv.fora = true, true)")
+        self.trocar_api("novidades", "() => Promise.reject(Object.assign(new Error('Sem conexão com o Home Assistant.'), { semRede: true, curto: 'Sem conexão' }))")
+        self.sobre()
+        self.js("(T.render(), true)")
+        self.assertEqual((self.conta("#novidades"), self.conta("#por-que"), self.js("T.SEM_REDE.fazer.has('novidades')")), (0, 1, True))
+        self.trocar_api("novidades", "() => Promise.resolve(" + json.dumps(self.NOVAS) + ")")
+        self.js("(window.dispatchEvent(new Event('online')), true)")
+        self.pg.wait_for_selector("#novidades")
+        # o servidor respondeu com erro: sem o cartão, e pede de novo da próxima vez
+        self.trocar_api("novidades", "() => (window.__nov = (window.__nov || 0) + 1, Promise.reject(new Error('quebrou')))")
+        self.sobre()
+        self.assertEqual((self.conta("#novidades"), self.conta("#por-que")), (0, 1))
+        antes = self.js("window.__nov")
+        self.js("(T.render(), true)")
+        self.assertEqual(self.js("window.__nov"), antes + 1)
+
+
+class TestOrdemDosCartoesDoRelatorio1199(TelaServidor):
+    """1.199.0 (o dono: "RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS"): o botão no fim de cada aba do Relatório e a janela, com os
+    cartões que a aba tem. A página e o PDF nessa ordem são do servidor (test_ordem_cartoes, test_relatorio_ob e e2e/relatorio_e2e.py)."""
+    PAT = ["p_resumo", "dinheiro", "bens", "bancos"]
+    ROTAS = {"patrimonio": "relatorio", "graficos": "relatorio-graficos", "ob": "relatorio-oportunidades"}
+
+    def relatorio(self, aba, cartoes, **mais):
+        e = {"pdf": "x.pdf", "cartoes": cartoes, **mais}
+        self.responder("GET " + self.ROTAS[aba], 200, '<main data-escolhas="%s"><p id="parte">%s</p></main>' % (json.dumps(e).replace('"', "&quot;"), aba))
+
+    def aba(self, aba):
+        self.js("(T.S.ui.relAba = a, T.S.ui.maisTela === 'relatorio' ? T.render() : T.irPara('mais', null, 'relatorio'), true)", aba)
+        self.pg.wait_for_function("a => (e => e && e.shadowRoot && e.shadowRoot.querySelector('#parte')?.textContent === a)(document.getElementById('rel-corpo'))", arg=aba)
+
+    def pedidas(self, aba="patrimonio"):
+        return self.js("window.__srv.pedidos.filter(p => p.rota === a).length", self.ROTAS[aba])
+
+    def ordem(self):
+        self.clicar("#app .ordem-fim")
+        self.assertEqual(self.folha(), "Ordem dos cartões")
+
+    def linhas(self):
+        return self.js("[...document.querySelectorAll('#folhas .ord-linha')].map(l => [l.dataset.cartao, l.querySelector('.ord-nome').textContent, l.querySelector('.sw').getAttribute('aria-checked') === 'true'])")
+
+    def test_a_ordem_de_cada_aba(self):
+        self.abrir(base())
+        self.relatorio("patrimonio", self.PAT)
+        self.relatorio("graficos", ["g_resumo", "fluxo", "saldo"])
+        self.relatorio("ob", ["o_resumo", "dicas"])
+        self.aba("patrimonio")
+        self.assertTrue(self.js("document.querySelector('#app').lastElementChild.matches('button.ordem-fim[data-a=\"rel-ordem\"]')"), "o último da aba, como no Agora e nos Gráficos")
+        self.assertEqual((self.texto("#app .ordem-fim"), self.pedidas()), ("Ordem dos cartões", 1))
+        self.ordem()
+        self.assertEqual(self.linhas(), [["p_resumo", "Resumo", True], ["dinheiro", "Seu dinheiro", True], ["bens", "Bens", True], ["bancos", "Por banco", True]])
+        self.assertEqual(self.texto("#folhas .ord-nota"), "A ordem desta aba e quais cartões aparecem, na tela e no PDF, para todos da casa.")
+        self.assertTrue(self.js("document.querySelector('#folhas .ord-voltar').disabled"))
+        # esconder: guarda e pede a página de novo, com a janela aberta
+        self.clicar('#folhas .ord-linha[data-cartao="bancos"] .sw')
+        self.pg.wait_for_function("window.__srv.pedidos.filter(p => p.rota === 'relatorio').length === 2")
+        self.assertEqual((self.dados()["ajustes"]["relatorio_ocultos"], self.linhas()[3], self.folha()), (["bancos"], ["bancos", "Por banco", False], "Ordem dos cartões"))
+        # arrastar pela alça: a ordem das três abas numa lista só
+        g, a = (self.pg.locator(f'#folhas .ord-linha[data-cartao="{c}"] {s}').bounding_box() for c, s in (("bens", ".grip"), ("p_resumo", "> .mais-ic")))
+        self.pg.mouse.move(g["x"] + g["width"] / 2, g["y"] + g["height"] / 2)
+        self.pg.mouse.down()
+        self.pg.mouse.move(g["x"] + g["width"] / 2, a["y"] + a["height"] / 2 - 8, steps=8)
+        self.pg.mouse.up()
+        self.pg.wait_for_function("window.__srv.pedidos.filter(p => p.rota === 'relatorio').length === 3")
+        self.assertEqual([x[0] for x in self.linhas()], ["bens", "p_resumo", "dinheiro", "bancos"])
+        ordem = self.dados()["ajustes"]["relatorio_ordem"]
+        self.assertEqual((ordem[:3], sorted(ordem) == sorted(self.js("T.REL_IDS"))), (["bens", "p_resumo", "dinheiro"], True))
+        self.assertFalse(self.js("document.querySelector('#folhas .ord-voltar').disabled"))
+        # as outras abas, cada uma com os dela, na ordem de sempre
+        self.js("(T.fecharFolha(true), true)")
+        for aba, tem in (("graficos", ["g_resumo", "fluxo", "saldo"]), ("ob", ["o_resumo", "dicas"])):
+            self.aba(aba)
+            self.ordem()
+            self.assertEqual([x[0] for x in self.linhas()], tem)
+            self.assertTrue(self.js("document.querySelector('#folhas .ord-voltar').disabled"), aba)
+            self.js("(T.fecharFolha(true), true)")
+        self.clicar("#app .ordem-fim")
+        self.js("(T.soltarGrafico('dicas', 'o_resumo', 'relatorio'), true)")
+        self.esperar()
+        self.js("(T.fecharFolha(true), true)")
+        # o Voltar à ordem de sempre: só a ordem, e só a da aba aberta
+        self.aba("patrimonio")
+        self.ordem()
+        self.clicar("#folhas .ord-voltar")
+        self.assertEqual([x[0] for x in self.linhas()], self.PAT)
+        aj = self.dados()["ajustes"]
+        self.assertEqual((self.js("T.ordemGraficos(a, T.REL_IDS).filter(id => ['o_resumo', 'dicas'].includes(id))", aj["relatorio_ordem"]), aj["relatorio_ocultos"]), (["dicas", "o_resumo"], ["bancos"]))
+        self.assertTrue(self.js("document.querySelector('#folhas .ord-voltar').disabled"))
+        self.assertEqual(self.dados()["ajustes"].get("graficos_ordem") or [], [], "a dos Gráficos é outra")
+
+    def test_o_nome_dos_bens_e_sem_cartoes(self):
+        self.abrir(base())
+        self.relatorio("patrimonio", self.PAT, imoveis=True)
+        self.aba("patrimonio")
+        self.ordem()
+        self.assertEqual(self.linhas()[2][1], "Bens e imóveis", "o nome que o cartão tem no relatório")
+        self.js("(T.fecharFolha(true), true)")
+        # um relatório sem nada para mostrar: sem o botão
+        self.relatorio("ob", [])
+        self.aba("ob")
+        self.assertEqual(self.conta("#app .ordem-fim"), 0)
 
 
 class TestRelatorioNaLarguraDaTela1192(TelaServidor):

@@ -138,7 +138,8 @@ class TestPaginaEPdf(unittest.TestCase):
         self.assertTrue(h.startswith("<style>:host"), "só a parte, sem a página: a tela põe num Shadow DOM")
         self.assertNotIn("<html", h)
         esc = json.loads(html.unescape(re.search(r'data-escolhas="([^"]+)"', h).group(1)))
-        self.assertEqual(esc, {"mostrar": "beneficios", "pdf": f"oportunidades-{date.today().isoformat()}-beneficios.pdf"})
+        self.assertEqual(esc, {"mostrar": "beneficios", "pdf": f"oportunidades-{date.today().isoformat()}-beneficios.pdf",
+                               "cartoes": ["o_resumo", "beneficios", "milhas", "metas"]}, "1.199.0: os cartões, para a Ordem dos cartões")
         self.assertIn("Sala VIP", h)
         self.assertIn('<span class=obar aria-hidden=true><i style="width:37.0%"></i></span>', h, "a barra do que já foi usado")
         self.assertNotIn("<small></small>", h)

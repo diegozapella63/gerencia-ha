@@ -1,11 +1,14 @@
 """Monta preview/gerencia-previa.html: o app inteiro num arquivo só, com dados de exemplo (window.GERENCIA_DEMO),
 para abrir sem servidor (ou publicar como página). Uso: python3 tools/montar_previa.py [saida.html]"""
 import base64
+import json
 import os
 import re
 import sys
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(RAIZ, "gerencia", "app"))
+import novidades  # noqa: E402  (o Sobre › Novidades da versão, do CHANGELOG.md, como o servidor)
 W = os.path.join(RAIZ, "gerencia", "app", "www")
 SAIDA = sys.argv[1] if len(sys.argv) > 1 else os.path.join(RAIZ, "preview", "gerencia-previa.html")
 
@@ -33,6 +36,7 @@ def embute(m):
 
 css = re.sub(r'url\("fonts/([\w-]+)\.woff2"\) format\("woff2"\), url\("fonts/[\w-]+\.woff"\) format\("woff"\)', embute, css)
 assert "fonts/" not in css
+versoes = json.dumps(novidades.ler(), ensure_ascii=False).replace("</", "<\\/")
 html = f'''<!doctype html>
 <html lang="pt-BR">
 <meta charset="utf-8">
@@ -47,7 +51,7 @@ html = f'''<!doctype html>
 <div id="folhas"></div>
 <div id="toast" role="status"></div>
 <input type="file" id="arquivo" accept=".zip,.json" hidden>
-<script>window.GERENCIA_DEMO = true;</script>
+<script>window.GERENCIA_DEMO = true; window.GERENCIA_NOVIDADES = {versoes};</script>
 <script>
 {caixas}
 </script>

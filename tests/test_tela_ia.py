@@ -780,6 +780,17 @@ class TestConferirLancamentos(TelaIA):
         self.assertEqual(self.detalhes()[0], "01/11 · parece já lançado")
         self.assertEqual(self.botao_salvar(), "Adicionar 1 · R$ 150")
 
+    def test_o_mesmo_valor_de_outra_ja_paga_e_salvo(self):
+        """1.199.0: sem fixo na linha lida, um lançamento pago do mesmo valor, em qualquer dia, contava como ela, e o Adicionar recusava com
+        «Já foi salvo em outro aparelho.»"""
+        self.abrir(base(bancos=BANCOS, lancamentos=[{"id": "ja", "tipo": "despesa", "descricao": "Padaria da Carla", "valor": 25, "data": "2026-10-20",
+                                                     "categoria": "c-mercado", "conta": "k-ana", "cartao": False, "pago": True}]))
+        self.ler([dict(FEIRA, valor=25)])
+        self.assertEqual((self.detalhes(), self.botao_salvar()), (["01/11"], "Adicionar 1 · −R$ 25"))
+        self.salvar_ia()
+        self.assertEqual((self.aviso(), self.folha()), ("1 lançamento pela IA", None))
+        self.assertEqual(sorted(self.lancamentos("descricao", "valor", "data")), [("Feira do bairro", 25, "2026-11-01"), ("Padaria da Carla", 25, "2026-10-20")])
+
     def test_marcar_todos_e_desmarcar_todos(self):
         self.abrir(base(bancos=BANCOS, lancamentos=[{"id": "ja", "tipo": "despesa", "descricao": "FEIRA DO BAIRRO LTDA", "valor": 45,
                                                        "data": "2026-11-02", "categoria": "c-mercado", "pago": True}]))

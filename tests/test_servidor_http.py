@@ -9,8 +9,9 @@ import shutil
 import time
 import unittest
 import zipfile
+from datetime import date, timedelta
 
-from tests.base import Servidor, ler_pdf
+from tests.base import RAIZ, Servidor, ler_pdf
 
 NAO_E_BACKUP = "Este arquivo não é um backup do GerencIA. Escolha o arquivo de um Exportar ou de um backup."  # 1.171.0, o da família
 
@@ -219,6 +220,16 @@ class TestHTTP(unittest.TestCase):
         st, cab, _ = self.s.get("/relatorio-oportunidades.pdf?mostrar=x%22%0D%0AX-Falso:%201")
         self.assertNotIn("X-Falso", cab)
         self.assertRegex(cab["Content-Disposition"], r'filename="oportunidades-\d{4}-\d{2}-\d{2}\.pdf"$')
+
+    def test_as_novidades_da_versao(self):
+        """1.199.0 (Mais › Sobre › Novidades da versão): o que o CHANGELOG.md diz da que está rodando e das cinco de antes."""
+        st, _, r = self.s.get("/api/novidades")
+        self.assertEqual((st, list(r)), (200, ["versoes"]))
+        vs = r["versoes"]
+        self.assertEqual(len(vs), 6)
+        with open(os.path.join(RAIZ, "gerencia", "config.yaml"), encoding="utf-8") as f:
+            self.assertEqual(vs[0]["versao"], re.search(r'^version: "?([\d.]+)', f.read(), re.M)[1], "a de cima é a que está rodando")
+        self.assertTrue(all(v["itens"] and all(isinstance(i, str) and i for i in v["itens"]) for v in vs), "cada uma com os itens dela")
 
     def test_backup_na_pasta_share_e_restaurar(self):
         self.estado(investimentos=[{"id": "i1", "nome": "Antes do backup", "valor": 1, "indexador": "parado"}])
@@ -497,6 +508,42 @@ class TestConexaoComOCronologIA(unittest.TestCase):
         _, _, d = self.s.get("/api/state")
         self.assertFalse(next(l for l in d["lancamentos"] if l["id"] == cid)["pago"])
         self.assertEqual(self.s.get("/api/rev")[2]["integracao_ultimo"]["app"], "CronologIA", "o app mostra quem usou por último")
+
+    def test_pagar_em_outro_dia(self):
+        """1.199.0: a data do pagar, opcional: o dia em que a conta foi paga, de hoje até 60 dias atrás; o integracao.json diz que sabe."""
+        with open(os.path.join(self.s.dirs["share"], "integracao.json"), encoding="utf-8") as f:
+            self.assertIs(json.load(f)["paga_com_data"], True)
+        hoje = date.today()
+        dia = lambda n: (hoje + timedelta(days=n)).isoformat()  # noqa: E731
+        cid = self.s.post("/api/integracao/nova", {"descricao": "Internet", "valor": 99.9, "vencimento": dia(5)}, cabecalhos=self.auth)[2]["id"]
+        conta = lambda: next(l for l in self.s.get("/api/state")[2]["lancamentos"] if l["id"] == cid)  # noqa: E731
+        for ruim in (dia(1), dia(-61), "25/12/2026", "2026-13-01", 7):
+            with self.subTest(data=ruim):
+                st, _, r = self.s.post("/api/integracao/pagar", {"id": cid, "data": ruim}, cabecalhos=self.auth)
+                self.assertEqual((st, r["erro"]), (400, "O dia do pagamento vai de hoje até 60 dias atrás."))
+        self.assertFalse(conta()["pago"], "nada mudou")
+        self.assertEqual(self.s.post("/api/integracao/pagar", {"id": cid, "data": dia(-3)}, cabecalhos=self.auth)[0], 200)
+        self.assertEqual((conta()["pago"], conta()["pago_em"], conta()["data"]), (True, dia(-3), dia(5)))
+        self.assertEqual(self.s.post("/api/integracao/desfazer", {"id": cid, "data": "qualquer"}, cabecalhos=self.auth)[0], 200, "o desfazer não olha a data")
+        self.assertEqual((conta()["pago"], "pago_em" in conta()), (False, False))
+        self.s.post("/api/integracao/pagar", {"id": cid}, cabecalhos=self.auth)
+        self.assertEqual(conta()["pago_em"], dia(0), "sem a data, hoje, como sempre foi")
+
+    def test_o_aporte_pago_soma_no_investimento(self):
+        """1.199.0: pelo CronologIA, como no Pagar do app: soma uma vez só, e o Desfazer tira."""
+        _, _, d = self.s.get("/api/state")
+        d["investimentos"] = [{"id": "i-sol", "nome": "CDB Sol", "valor": 10000, "indexador": "parado", "tipo": "cdb"}]
+        d["lancamentos"].append({"id": "ap-1", "tipo": "despesa", "descricao": "Reserva", "valor": 500, "data": date.today().isoformat(), "pago": False, "aporte": True})
+        self.assertEqual(self.s.put("/api/state", d)[0], 200)
+        valor = lambda: next(i for i in self.s.get("/api/state")[2]["investimentos"] if i["id"] == "i-sol")["valor"]  # noqa: E731
+        for _ in range(2):
+            self.assertEqual(self.s.post("/api/integracao/pagar", {"id": "ap-1"}, cabecalhos=self.auth)[0], 200)
+            self.assertEqual(valor(), 10500)
+        l = next(x for x in self.s.get("/api/state")[2]["lancamentos"] if x["id"] == "ap-1")
+        self.assertEqual((l["investimento"], l["aplicado"]), ("i-sol", 500), "fica guardado no lançamento")
+        for _ in range(2):
+            self.assertEqual(self.s.post("/api/integracao/desfazer", {"id": "ap-1"}, cabecalhos=self.auth)[0], 200)
+            self.assertEqual(valor(), 10000)
 
     def test_erros(self):
         self.assertEqual(self.s.post("/api/integracao/pagar", {"id": "nada"}, cabecalhos=self.auth)[0], 404)

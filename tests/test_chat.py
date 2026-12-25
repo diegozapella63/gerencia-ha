@@ -130,6 +130,16 @@ class TestOQueAIARecebe(unittest.TestCase):
     def test_caixa_do_mes(self):
         self.assertIn("Caixa: saldo de hoje R$ 4.909,00. Neste mês: entrou R$ 5.000,00, saiu R$ 90,00", self.r)
 
+    def test_o_mes_contra_o_mes_passado_ate_o_mesmo_dia(self):
+        """1.199.0: o mesmo número da linha do alto do Caixa, para a IA responder «estou gastando mais que no mês passado?»."""
+        d = dados()
+        d["recorrencias"] = []
+        gasto = lambda i, dia, v: {"id": i, "tipo": "despesa", "descricao": "Compra", "valor": v, "data": dia, "pago": True}  # noqa: E731
+        for v, como in ((2140, "R$ 640 a menos que"), (3000.6, "R$ 221 a mais que"), (2780, "o mesmo que")):
+            d["lancamentos"] = [gasto("a", "2026-11-10", 2780), gasto("b", "2026-11-28", 999), gasto("c", "2026-12-10", v)]
+            self.assertIn(f"Gastos de dezembro até o dia 23 (pela data da compra): {calc.fmt_brl(v)}, {como} em novembro até o mesmo dia (R$ 2.780,00).",
+                          C.resumo(d, date(2026, 12, 23)))
+
     def test_contas_a_pagar_com_o_id_para_pagar(self):
         self.assertIn("l-luz | Luz | R$ 180,00 | 2026-11-20 | a pagar", self.r)
         self.assertIn("v:r-net:2026-11 | Internet | R$ 120,00 | 2026-11-25 | a pagar", self.r, "o fixo do mês com o id de sempre")
@@ -185,6 +195,7 @@ class TestOQueAIARecebe(unittest.TestCase):
     def test_sem_dados_nao_quebra(self):
         r = C.resumo(S.vazio(), HOJE)
         self.assertIn("Caixa: saldo de hoje R$ 0,00", r)
+        self.assertNotIn("Gastos de ", r, "sem gasto no mês passado, sem o mês contra mês")
         self.assertNotIn("Investimentos (", r)
 
     def test_instrucoes(self):

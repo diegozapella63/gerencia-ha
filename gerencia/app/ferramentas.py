@@ -247,8 +247,9 @@ FERRAMENTAS = [
                       "horario": {"type": "string", "description": "HH:MM, de meia em meia hora (10:00, 10:30)."}})},
     {"nome": "fazer_backup", "titulo": "Fazer backup", "grava": True,
      "descricao": "Salva um backup dos dados do GerencIA na pasta share do Home Assistant (o Backup de Mais › Configurações › Dados). "
+                  "Com sozinho, só liga ou desliga o Criar backup sozinho, um por semana. "
                   "Restaurar, importar e começar do zero, só pela tela.",
-     "entrada": _obj({})},
+     "entrada": _obj({"sozinho": {"type": "boolean", "description": "Liga (true) ou desliga (false) o Criar backup sozinho, sem fazer um agora."}})},
     {"nome": "lancar", "titulo": "Lançar gasto ou recebimento", "grava": True,
      "descricao": "Lança um gasto (despesa) ou um recebimento (receita). Compra parcelada: valor de cada parcela, parcelas e "
                   "parcela_atual (as próximas entram nos meses seguintes). Sem pago, fica pago se a data já passou (no cartão de "
@@ -288,10 +289,13 @@ FERRAMENTAS = [
      "entrada": _obj({"id": _ID}, ["id"])},
     {"nome": "marcar_pago", "titulo": "Marcar como pago", "grava": True,
      "descricao": "Marca uma conta, um fixo ou uma fatura de cartão como paga (ou um recebimento como recebido); com pago "
-                  "false, desfaz. valor: o que foi pago, se diferente.",
+                  "false, desfaz. valor: o que foi pago, se diferente. Um aporte pago já soma no investimento, e o desfeito tira o "
+                  "que somou (a resposta diz em qual): não some de novo com gerencia_atualizar_investimento.",
      "entrada": _obj({"id": {"type": "string", "description": "O id de gerencia_contas_a_pagar (fatura: f:...; fixo: v:...) ou de um lançamento."},
                       "pago": {"type": "boolean", "description": "Padrão: true."},
-                      "valor": {"type": "number", "exclusiveMinimum": 0}}, ["id"])},
+                      "valor": {"type": "number", "exclusiveMinimum": 0},
+                      "investimento": {"type": "string", "description": "Só num aporte: o id do investimento em que ele entrou. Sem ele, o de "
+                                                                        "sempre desse fixo ou o único da pessoa."}}, ["id"])},
     {"nome": "atualizar_investimento", "titulo": "Atualizar investimento", "grava": True,
      "descricao": "Muda o valor de um investimento: o saldo de agora, ou um aporte (soma ao valor de hoje), ou um resgate "
                   "(tira), ou, num papel da bolsa, a quantidade de agora. Um só.",
@@ -1297,13 +1301,30 @@ def _editar(d, a, hoje):
     if l.get("pulado"):
         raise ErroFerramenta("Esse lançamento foi apagado deste mês.")
     x = _real(d, l)
+    estava, tinha = bool(x.get("pago")), integracao.aplicado(x)
     if any(k in novo and (novo[k] or "") != (x.get(k) or "") for k in ("data", "conta", "cartao")):
         x.pop("fatura", None)  # 1.192.0: a compra paga que mudou de dia ou de cartão vai para a fatura de agora
     x.update(novo)
     if x.get("aporte"):
         x["cartao"] = False
+    if "pago" in novo and integracao.e_aporte(d, x):
+        integracao.somar_aporte(d, x, estava, tinha, hoje)
     _baixa_vinculados(d, x)  # como o Salvar da tela: o recebimento fixo leva junto as despesas vinculadas (o plano de saúde)
-    return f"Alterado: {_descrever(d, x, contas)}. Antes: {antes}. id: {x['id']}"
+    return f"Alterado: {_descrever(d, x, contas)}. Antes: {antes}." + _texto_aporte(d, x, estava, tinha, hoje) + f" id: {x['id']}"
+
+
+def _texto_aporte(d, x, estava, tinha, hoje):
+    """1.199.0: o que o aporte marcado (ou desfeito) fez no investimento, para a resposta dizer."""
+    if not integracao.e_aporte(d, x):
+        return ""
+    inv = next((i for i in d.get("investimentos", []) if i.get("id") and i["id"] == x.get("investimento")), None)
+    dif = round(integracao.aplicado(x) - tinha, 2)
+    if inv and dif:
+        fica = calc.valor_hoje(inv, d.get("indices", {}), calc.corrige_valores(d), hoje)
+        return f" {'Somou' if dif > 0 else 'Tirou'} {_brl(abs(dif))} {'em' if dif > 0 else 'de'} {inv.get('nome', '')}, que fica com {_brl(fica)}."
+    if x.get("pago") and not estava and not inv and any(i.get("titular") != "terceiros" for i in d.get("investimentos", [])):
+        return " Não somou em nenhum investimento: se a pessoa disser em qual entrou, mande de novo com investimento."
+    return ""
 
 
 def texto_dicas(valem, assinaturas, desligadas=False):
@@ -1424,26 +1445,19 @@ def _marcar_pago(d, a, hoje):
         raise ErroFerramenta("Esse lançamento foi apagado deste mês.")
     if l.get("ajuste") or l.get("desconto"):
         raise ErroFerramenta("Esse lançamento não se paga.")
-    x = integracao._marcar(d, l, pago, valor if pago else None)
+    estava, tinha, inv = bool(l.get("pago")), integracao.aplicado(l), str(a.get("investimento") or "").strip()
+    if inv and pago:
+        if not integracao.e_aporte(d, l):
+            raise ErroFerramenta("investimento: só num aporte.")
+        if not any(i.get("id") == inv and i.get("titular") != "terceiros" for i in d.get("investimentos", [])):
+            raise ErroFerramenta(f"Investimento não encontrado: {inv}. Veja os ids em gerencia_investimentos.")
+        if tinha and inv != l.get("investimento"):
+            raise ErroFerramenta("Esse aporte já somou em outro investimento. Desfaça antes (pago false) e marque de novo.")
+    x = integracao._marcar(d, l, pago, valor if pago else None, hoje=hoje, investimento=inv or None)
     if x is None:
         return f"Já estava a pagar: {_descrever(d, l)}."
     _baixa_vinculados(d, x)  # o salário recebido leva junto o plano vinculado (o mutPagar da tela)
-    return ("Marcado: " if pago else "Desfeito: ") + _descrever(d, x) + f". id: {x['id']}"
-
-
-def _definir_valor(inv, novo, data, ind, corrigir, hoje):
-    """definirValor do app.js: um bem separado por categoria divide o valor novo na proporção de hoje."""
-    novo = round(novo, 2)
-    if inv.get("tipo") == "bens" and isinstance(inv.get("partes"), list) and inv["partes"]:
-        ps = calc.partes_hoje(inv, ind, corrigir, hoje)
-        tot = sum(p["valor"] for p in ps)
-        resto, partes = novo, []
-        for k, p in enumerate(inv["partes"]):
-            v = resto if k == len(ps) - 1 else (round(ps[k]["valor"] * novo / tot, 2) if tot > 0 else 0)
-            resto = round(resto - v, 2)
-            partes.append(dict(p, valor=v))
-        inv["partes"] = partes
-    inv.update(valor=novo, data_valor=data.isoformat(), atualizado_em=datetime.now().isoformat(timespec="seconds"))
+    return ("Marcado: " if pago else "Desfeito: ") + _descrever(d, x) + "." + _texto_aporte(d, x, estava, tinha, hoje) + f" id: {x['id']}"
 
 
 def _atualizar_inv(d, a, hoje):
@@ -1465,7 +1479,7 @@ def _atualizar_inv(d, a, hoje):
         inv["qtd"] = q
         preco = (inv.get("cotacao") or {}).get("preco")
         if preco:
-            _definir_valor(inv, round(q * preco, 2), hoje, ind, corrigir, hoje)
+            calc.definir_valor(inv, round(q * preco, 2), hoje, ind, corrigir, hoje)
             return f"Atualizado: {inv.get('nome', '')}: {q:g} de {inv['ticker']} a {_brl(preco)} = {_brl(round(q * preco, 2))} (antes {_brl(antes)})."
         return f"Atualizado: {inv.get('nome', '')}: {q:g} de {inv['ticker']}. O valor entra na próxima atualização das cotações."
     k = dados[0]
@@ -1473,7 +1487,7 @@ def _atualizar_inv(d, a, hoje):
     novo = v if k == "saldo" else antes + v if k == "aporte" else antes - v
     if novo < 0:
         raise ErroFerramenta(f"O resgate é maior que o valor de hoje ({_brl(antes)}).")
-    _definir_valor(inv, novo, hoje, ind, corrigir, hoje)
+    calc.definir_valor(inv, novo, hoje, ind, corrigir, hoje)
     dif = round(novo - antes, 2)
     obs = "sem mudança" if abs(dif) < 0.005 else f"{'aporte' if dif > 0 else 'resgate'} de {_brl(abs(dif))}"
     return f"Atualizado: {inv.get('nome', '')}: {_brl(antes)} → {_brl(novo)} ({obs})."
@@ -1505,12 +1519,12 @@ def _transferir_inv(d, a, hoje):
     tudo = abs(v - atual) < 0.005
     if a.get("apagar_origem") is True and not tudo:
         raise ErroFerramenta("apagar_origem só vale passando tudo.")
-    _definir_valor(para, round(calc.valor_hoje(para, ind, corrigir, hoje) + v, 2), hoje, ind, corrigir, hoje)
+    calc.definir_valor(para, round(calc.valor_hoje(para, ind, corrigir, hoje) + v, 2), hoje, ind, corrigir, hoje)
     if tudo and a.get("apagar_origem") is True:
         d["investimentos"] = [i for i in d["investimentos"] if i is not de]
         fim = f"; {de.get('nome', '')} saiu da lista"
     else:
-        _definir_valor(de, 0 if tudo else round(atual - v, 2), hoje, ind, corrigir, hoje)
+        calc.definir_valor(de, 0 if tudo else round(atual - v, 2), hoje, ind, corrigir, hoje)
         fim = ""
     return f"Transferido {_brl(v)} de {de.get('nome', '')} para {para.get('nome', '')}{fim}."
 

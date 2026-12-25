@@ -7,6 +7,7 @@ import unittest
 from datetime import date
 
 from tests.base import pasta_temp
+import calc
 import integracao as I
 
 HOJE = date(2026, 11, 15)
@@ -547,6 +548,163 @@ class TestAvisos(unittest.TestCase):
         self.assertEqual(I.avisos(d, [], HOJE), [], "o fixo continua: nada")
         d["beneficios"][0]["origem"] = "conta:apagada"
         self.assertEqual([a["titulo"] for a in I.avisos(d, [], HOJE)], ["Benefício que vai parar"])
+
+
+class TestPagoEmOutroDia(unittest.TestCase):
+    """1.199.0: a data do pagar (o CronologIA manda o dia em que a conta foi paga), de hoje até 60 dias atrás."""
+
+    def test_o_dia_que_vale(self):
+        for v, dia in ((None, None), ("", None), ("2026-11-15", HOJE), ("2026-11-01", date(2026, 11, 1)), ("2026-09-16", date(2026, 9, 16))):
+            with self.subTest(v=v):
+                self.assertEqual(I.dia_do_pagamento(v, HOJE), dia)
+        for v in ("2026-11-16", "2026-09-15", "15/11/2026", "2026-11-31", "20261110", "2026-11-1", "ontem", 20261110, True, ["2026-11-10"], {}):
+            with self.subTest(v=v), self.assertRaisesRegex(ValueError, "^O dia do pagamento vai de hoje até 60 dias atrás.$"):
+                I.dia_do_pagamento(v, HOJE)
+        self.assertEqual(I.dia_do_pagamento(date.today().isoformat()), date.today(), "sem o hoje, o do relógio")
+
+    def test_paga_antes_de_vencer_sai_do_saldo_no_dia(self):
+        d = dados()
+        I.pagar(d, "l-luz", dia=date(2026, 11, 12), hoje=HOJE)  # vence em 20/11
+        l = d["lancamentos"][0]
+        self.assertEqual((l["pago"], l["pago_em"], l["data"]), (True, "2026-11-12", "2026-11-20"), "o vencimento fica")
+        self.assertEqual(calc.dia_pago(l, date(2026, 11, 20)), date(2026, 11, 12))
+        I.pagar(d, "l-luz", dia=date(2026, 11, 14), hoje=HOJE)
+        self.assertEqual(l["pago_em"], "2026-11-14", "corrige o dia")
+        I.pagar(d, "l-luz", hoje=HOJE)
+        self.assertEqual(l["pago_em"], "2026-11-14", "sem a data, não mexe no dia que já tinha")
+        I.pagar(d, "l-luz", pago=False)
+        calc.carimbar_pagos(d, {}, HOJE)  # o salvar do servidor
+        self.assertNotIn("pago_em", l, "a pagar de novo, sem o dia")
+
+    def test_paga_depois_de_vencer_sai_no_vencimento(self):
+        d = dados()
+        I.pagar(d, "l-velha", dia=date(2026, 11, 10), hoje=HOJE)  # venceu em 01/10
+        l = d["lancamentos"][2]
+        self.assertTrue(l["pago"])
+        self.assertNotIn("pago_em", l, "como o Pagar da tela: o saldo conta pela data da conta")
+        l.update(pago=False, pago_em="2026-09-20")
+        I.pagar(d, "l-velha", dia=date(2026, 10, 1), hoje=HOJE)
+        self.assertNotIn("pago_em", l, "no próprio dia, também")
+
+    def test_o_fixo_e_a_fatura(self):
+        d = dados()
+        I.pagar(d, "v:r-net:2026-11", 118.9, dia=date(2026, 11, 13), hoje=HOJE)
+        l = d["lancamentos"][-1]
+        self.assertEqual((l["recorrencia"], l["valor"], l["pago"], l["pago_em"]), ("r-net", 118.9, True, "2026-11-13"))
+        fatura = next(c["id"] for c in I.listar(d, date(2026, 12, 1), date(2026, 12, 31), HOJE)["contas"] if c["id"].startswith("f:"))
+        I.pagar(d, fatura, dia=date(2026, 11, 14), hoje=HOJE)
+        por = {x["id"]: x for x in d["lancamentos"]}
+        self.assertEqual((por["k2"]["pago"], por["k2"]["pago_em"]), (True, "2026-11-14"), "a compra que estava a pagar")
+        self.assertNotIn("pago_em", por["k1"], "a que já estava paga fica como estava")
+
+
+class TestAporteQueSoma(unittest.TestCase):
+    """1.199.0: o aporte pago no CronologIA soma no investimento, como o Pagar do app; o Desfazer tira; pagar duas vezes não soma duas."""
+
+    def casa(self, *invs, **lanc):
+        d = dados()
+        d["investimentos"] = [dict({"id": f"i{k}", "nome": n, "valor": 10000, "indexador": "parado", "tipo": "cdb"}, **mais)
+                              for k, (n, mais) in enumerate(invs or [("CDB Sol", {})])]
+        d["lancamentos"] = [dict({"id": "ap", "tipo": "despesa", "descricao": "Reserva", "valor": 500, "data": "2026-11-14", "pago": False, "aporte": True}, **lanc)]
+        d["recorrencias"] = [{"id": "r-ap", "tipo": "despesa", "descricao": "Aplicação", "valor": 300, "dia": 20, "inicio": "2026-01", "aporte": True}]
+        return d
+
+    valores = staticmethod(lambda d: [i["valor"] for i in d["investimentos"]])
+
+    def test_paga_desfaz_e_paga_de_novo(self):
+        d = self.casa()
+        I.pagar(d, "ap", hoje=HOJE)
+        l, inv = d["lancamentos"][0], d["investimentos"][0]
+        self.assertEqual((inv["valor"], inv["data_valor"]), (10500, "2026-11-15"))
+        self.assertEqual((l["pago"], l["investimento"], l["aplicado"]), (True, "i0", 500))
+        I.pagar(d, "ap", hoje=HOJE)
+        self.assertEqual(self.valores(d), [10500], "duas vezes não soma duas")
+        I.pagar(d, "ap", pago=False, hoje=HOJE)
+        self.assertEqual((self.valores(d), l["pago"], "aplicado" in l, l["investimento"]), ([10000], False, False, "i0"), "o Desfazer tira")
+        I.pagar(d, "ap", pago=False, hoje=HOJE)
+        self.assertEqual(self.valores(d), [10000], "desfazer duas vezes também")
+        I.pagar(d, "ap", hoje=HOJE)
+        self.assertEqual(self.valores(d), [10500])
+
+    def test_com_outro_valor(self):
+        d = self.casa()
+        I.pagar(d, "ap", 450.5, hoje=HOJE)
+        self.assertEqual((self.valores(d), d["lancamentos"][0]["valor"]), ([10450.5], 450.5), "soma o que foi pago")
+        I.pagar(d, "ap", 600, hoje=HOJE)
+        self.assertEqual(self.valores(d), [10600], "corrigido depois: só a diferença")
+        I.pagar(d, "ap", pago=False, hoje=HOJE)
+        self.assertEqual(self.valores(d), [10000])
+
+    def test_o_fixo_do_mes_guarda_o_investimento(self):
+        d = self.casa(("CDB Sol", {}), ("Tesouro", {}))
+        d["recorrencias"][0]["investimento"] = "i1"
+        I.pagar(d, "v:r-ap:2026-11", hoje=HOJE)
+        l = d["lancamentos"][-1]
+        self.assertEqual((self.valores(d), l["recorrencia"], l["investimento"], l["aplicado"]), ([10000, 10300], "r-ap", "i1", 300))
+        I.pagar(d, l["id"], pago=False, hoje=HOJE)
+        self.assertEqual(self.valores(d), [10000, 10000])
+
+    def test_a_parcela(self):
+        d = self.casa(valor=1200, parcelas=12, parcela=2, grupo="g1")
+        I.pagar(d, "ap", hoje=HOJE)
+        self.assertEqual(self.valores(d), [11200], "a parcela do mês, pelo valor dela")
+
+    def test_qual_investimento(self):
+        # um só que é seu: ele, e o fixo aprende (como a janela Confirmar aporte, que já o traz marcado)
+        d = self.casa(("CDB Sol", {}), ("Da Carla", {"titular": "terceiros", "terceiro": "Carla"}))
+        I.pagar(d, "v:r-ap:2026-11", hoje=HOJE)
+        self.assertEqual((self.valores(d), d["recorrencias"][0]["investimento"]), ([10300, 10000], "i0"))
+        # dois seus e nenhum escolhido: paga sem somar, e não soma sozinho depois
+        d = self.casa(("CDB Sol", {}), ("Tesouro", {}))
+        I.pagar(d, "ap", hoje=HOJE)
+        l = d["lancamentos"][0]
+        self.assertEqual((self.valores(d), l["pago"], l.get("investimento"), l.get("aplicado")), ([10000, 10000], True, None, None))
+        d["investimentos"].pop()
+        I.pagar(d, "ap", hoje=HOJE)
+        self.assertEqual(self.valores(d), [10000], "já estava pago sem somar: continua assim")
+        # o escolhido foi apagado: vale o do fixo; sem investimento nenhum, só paga
+        d = self.casa(("CDB Sol", {}), ("Tesouro", {}), investimento="sumiu", recorrencia="r-ap", competencia="2026-11")
+        d["recorrencias"][0]["investimento"] = "i1"
+        I.pagar(d, "ap", hoje=HOJE)
+        self.assertEqual((self.valores(d), d["lancamentos"][0]["investimento"]), ([10000, 10500], "i1"))
+        d = self.casa()
+        d["investimentos"] = []
+        I.pagar(d, "ap", hoje=HOJE)
+        self.assertTrue(d["lancamentos"][0]["pago"])
+
+    def test_pago_na_tela_antes_da_1_199_0(self):
+        """O Pagar do app guardava só o investimento: o que somou é o valor do lançamento."""
+        d = self.casa(pago=True, investimento="i0")
+        d["investimentos"][0]["valor"] = 10500
+        I.pagar(d, "ap", hoje=HOJE)
+        self.assertEqual(self.valores(d), [10500], "já tinha somado")
+        I.pagar(d, "ap", pago=False, hoje=HOJE)
+        self.assertEqual(self.valores(d), [10000])
+
+    def test_nunca_abaixo_de_zero_nem_num_investimento_que_saiu(self):
+        d = self.casa()
+        I.pagar(d, "ap", hoje=HOJE)
+        d["investimentos"][0]["valor"] = 100
+        I.pagar(d, "ap", pago=False, hoje=HOJE)
+        self.assertEqual(self.valores(d), [0])
+        d = self.casa()
+        I.pagar(d, "ap", hoje=HOJE)
+        d["investimentos"] = []
+        I.pagar(d, "ap", pago=False, hoje=HOJE)
+        self.assertEqual((d["lancamentos"][0]["pago"], "aplicado" in d["lancamentos"][0]), (False, False))
+
+    def test_com_o_rendimento_ate_hoje(self):
+        d = self.casa(("CDB Sol", {"indexador": "pre", "taxa": 12, "data_valor": "2026-05-15"}))
+        antes = calc.valor_hoje(d["investimentos"][0], {}, True, HOJE)
+        self.assertGreater(antes, 10400, "rendeu desde maio")
+        I.pagar(d, "ap", hoje=HOJE)
+        self.assertAlmostEqual(d["investimentos"][0]["valor"], antes + 500, delta=0.01)
+        self.assertEqual(d["investimentos"][0]["data_valor"], "2026-11-15", "o valor novo é o de hoje")
+
+    def test_uma_conta_comum_nao_mexe_em_nada(self):
+        d = self.casa(aporte=False)
+        I.pagar(d, "ap", hoje=HOJE)
+        self.assertEqual((self.valores(d), "aplicado" in d["lancamentos"][0]), ([10000], False))
 
 
 if __name__ == "__main__":

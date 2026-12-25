@@ -16,9 +16,12 @@ têm o valor de hoje (data_valor = 02/11/2026), então o valor de hoje é o pró
 Os testes marcados com @unittest.expectedFailure esperam o certo e falham hoje: são bugs suspeitos (veja o "BUG:").
 Dados sempre inventados (Ana, Beto, Carla, Banco Azul, Banco Verde).
 """
+import copy
 import unittest
+from datetime import date
 
 from tests.tela_base import Tela, base, BANCOS
+import integracao  # noqa: E402
 
 HOJE_ISO = "2026-11-02"
 
@@ -464,6 +467,114 @@ class TestAporteNoInvestimento(_Tela):
         self.assertEqual(d["recorrencias"][0]["investimento"], "i-cdb", "o fixo passa a lembrar o investimento")
         (l,) = [x for x in d["lancamentos"] if x.get("competencia") == "2026-11"]
         self.assertEqual((l["pago"], l["valor"], l["recorrencia"]), (True, 800, "r-ap"))
+
+
+class TestAporteQueSomaETira1199(_Tela):
+    """1.199.0 (o aporte pago no CronologIA soma no investimento): a tela e o servidor fazem a mesma conta. O lançamento guarda quanto
+    somou (aplicado): voltar para A aplicar tira só isso, e pagar de novo não soma duas vezes."""
+
+    def do_mes(self):
+        (l,) = [x for x in self.dados()["lancamentos"] if x.get("competencia") == "2026-11"]
+        return l
+
+    def tela(self, **mais):
+        self.abrir(base(bancos=BANCOS, investimentos=[CDB, TES], recorrencias=[APORTE], lancamentos=[APORTE_OUT], **mais), ui={"tab": "caixa"})
+
+    def apliquei(self, inv="i-tes"):
+        self.clicar('button.visto[data-id="v:r-ap:2026-11"]')
+        self.clicar(f'.folha [data-a="pg-inv"][data-v="{inv}"]')
+        self.clicar('.folha-pe [data-a="pg-ok"]')
+
+    def test_voltar_para_a_aplicar_tira_do_investimento(self):
+        self.tela()
+        self.apliquei()
+        self.assertEqual((self.investimento("i-tes")["valor"], self.do_mes()["aplicado"]), (4800, 800))
+        lid = self.do_mes()["id"]
+        self.clicar(f'.lanc[data-id="{lid}"]')
+        self.assertEqual(self.texto('.folha [data-a="lf-pago"].on'), "Aplicado")
+        ajuda = "document.querySelector('.folha .campo:has([data-a=\"lf-pago\"]) .ajuda')?.textContent.replace(/\\u00a0/g, ' ') || ''"
+        self.assertEqual(self.js(ajuda), "")
+        self.clicar('.folha [data-a="lf-pago"][data-v=""]')
+        self.assertEqual(self.js(ajuda), "Tesouro Verde: R$ 4.800,00 → R$ 4.000,00.", "diz quanto sai antes de salvar")
+        self.clicar('.folha-pe [data-a="lf-salvar"][data-v="este"]')
+        l = self.do_mes()
+        self.assertEqual((self.investimento("i-tes")["valor"], l["pago"], "aplicado" in l, l["investimento"]), (4000, False, False, "i-tes"))
+        # de novo: soma uma vez só, e o investimento já vem marcado
+        self.clicar(f'button.visto[data-id="{lid}"]')
+        self.assertEqual(self.pg.get_attribute('.folha [data-a="pg-inv"].on', "data-v"), "i-tes")
+        self.clicar('.folha-pe [data-a="pg-ok"]')
+        self.assertEqual((self.investimento("i-tes")["valor"], self.do_mes()["aplicado"]), (4800, 800))
+
+    def test_mudar_outra_coisa_num_aplicado_nao_mexe_no_investimento(self):
+        self.tela()
+        self.apliquei()
+        self.clicar(f'.lanc[data-id="{self.do_mes()["id"]}"]')
+        self.digitar('#lf-desc', 'Aporte de novembro')
+        self.clicar('.folha-pe [data-a="lf-salvar"][data-v="este"]')
+        l = self.do_mes()
+        self.assertEqual((l["descricao"], l["aplicado"], self.investimento("i-tes")["valor"]), ("Aporte de novembro", 800, 4800))
+
+    def test_o_aplicado_em_cada_jeito_de_aplicar(self):
+        # o formulário do aporte do mês
+        self.tela()
+        self.clicar('.lanc[data-id="v:r-ap:2026-11"]')
+        self.clicar('.folha [data-a="lf-pago"][data-v="1"]')
+        self.clicar('.folha [data-a="lf-inv"][data-v="i-cdb"]')
+        self.clicar('.folha-pe [data-a="lf-salvar"][data-v="este"]')
+        self.assertEqual((self.do_mes()["investimento"], self.do_mes()["aplicado"]), ("i-cdb", 800))
+        # um aporte novo já aplicado, parcelado: só a primeira parcela entra agora
+        self.tela()
+        self.clicar('#nav [data-a="novo"]')
+        self.clicar('.folha [data-a="lf-tipo"][data-v="aporte"]')
+        self.digitar('#lf-valor', '60000')
+        self.clicar('.folha [data-a="lf-pago"][data-v="1"]')
+        self.clicar('.folha [data-a="lf-inv"][data-v="i-cdb"]')
+        self.js("(Object.assign(T.LF, { repete: 'parcelado', vezes: 3 }), T.pintarFolha(), true)")
+        self.clicar('.folha-pe [data-a="lf-salvar"]:not([data-mais])')
+        ls = sorted((x for x in self.dados()["lancamentos"] if x.get("parcela")), key=lambda x: x["parcela"])
+        self.assertEqual([(x["parcela"], x["pago"], x.get("aplicado")) for x in ls], [("1/3", True, 200), ("2/3", False, None), ("3/3", False, None)])
+        self.assertEqual(self.investimento("i-cdb")["valor"], 10200)
+        # o Aplicar do investimento, com a baixa no aporte do mês
+        self.editar(base(bancos=BANCOS, investimentos=[CDB, TES], recorrencias=[APORTE], lancamentos=[APORTE_OUT]), "i-cdb")
+        self.clicar('.folha [data-a="inv-aplicar"]')
+        self.digitar('#ap-v', '80000')
+        self.clicar('.folha-pe [data-a="ap-ok"]')
+        self.assertEqual((self.do_mes()["investimento"], self.do_mes()["aplicado"]), ("i-cdb", 800))
+
+    def test_o_que_a_tela_pagou_antes_sem_o_aplicado(self):
+        pago = dict(APORTE_OUT, id="l-nov", competencia="2026-11", data="2026-11-10", pago=True, valor=800, investimento="i-tes")
+        self.abrir(base(bancos=BANCOS, investimentos=[CDB, dict(TES, valor=4800)], recorrencias=[APORTE], lancamentos=[pago]), ui={"tab": "caixa"})
+        self.assertEqual(self.js("a.map(T.aplicadoDe)", [pago, dict(pago, pago=False), dict(pago, investimento=""), dict(pago, aplicado=300), dict(pago, aplicado=-5)]), [800, 0, 0, 300, 0])
+        self.clicar('.lanc[data-id="l-nov"]')
+        self.clicar('.folha [data-a="lf-pago"][data-v=""]')
+        self.clicar('.folha-pe [data-a="lf-salvar"][data-v="este"]')
+        self.assertEqual(self.investimento("i-tes")["valor"], 4000)
+
+    def test_num_bem_separado_por_categoria_as_partes_somam_o_valor_novo(self):
+        bem = inv("i-bem", "Móveis da sala", 10000, tipo="bens", banco="", indexador="deprecia", taxa=13, liquidez="diaria", categoria_bem="moveis",
+                  partes=[{"categoria": "moveis", "valor": 7000, "taxa": 10}, {"categoria": "eletronicos", "valor": 3000, "taxa": 20}])
+        self.abrir(base(bancos=BANCOS, investimentos=[bem, CDB]), ui={"tab": "caixa"})
+        self.clicar('#nav [data-a="novo"]')
+        self.clicar('.folha [data-a="lf-tipo"][data-v="aporte"]')
+        self.digitar('#lf-valor', '100000')
+        self.clicar('.folha [data-a="lf-pago"][data-v="1"]')
+        self.clicar('.folha [data-a="lf-inv"][data-v="i-bem"]')
+        self.clicar('.folha-pe [data-a="lf-salvar"]:not([data-mais])')
+        self.assertEqual([p["valor"] for p in self.investimento("i-bem")["partes"]], [7700, 3300])
+
+    def test_a_mesma_conta_do_servidor(self):
+        """O CronologIA paga pelo servidor (integracao.pagar); aqui, a tela: o investimento e o lançamento ficam iguais."""
+        dados = base(bancos=BANCOS, investimentos=[CDB, dict(TES, data_valor="2026-05-04", indexador="cdi_pct", taxa=100)], recorrencias=[dict(APORTE, investimento="i-tes")], lancamentos=[APORTE_OUT])
+        srv = copy.deepcopy(dados)
+        integracao.pagar(srv, "v:r-ap:2026-11", hoje=date(2026, 11, 2))
+        self.abrir(dados, ui={"tab": "caixa"})
+        self.clicar('button.visto[data-id="v:r-ap:2026-11"]')
+        self.clicar('.folha-pe [data-a="pg-ok"]')
+        do_srv = next(i for i in srv["investimentos"] if i["id"] == "i-tes")
+        self.assertGreater(do_srv["valor"], 4800, "rendeu de maio até hoje, e somou os 800")
+        self.assertAlmostEqual(self.investimento("i-tes")["valor"], do_srv["valor"], places=2)
+        l = next(x for x in srv["lancamentos"] if x.get("competencia") == "2026-11")
+        self.assertEqual({k: self.do_mes()[k] for k in ("pago", "valor", "investimento", "aplicado")}, {k: l[k] for k in ("pago", "valor", "investimento", "aplicado")})
 
 
 # =============================================================================================== Transferir

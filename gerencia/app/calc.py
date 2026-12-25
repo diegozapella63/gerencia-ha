@@ -173,6 +173,22 @@ def partes_hoje(inv, ind, corrigir=True, hoje=None):
     return [{"categoria": inv.get("categoria_bem") or "outros", "valor": valor_hoje(inv, ind, corrigir, hoje), "taxa": -taxa_anual(inv, ind) * 100}]
 
 
+def definir_valor(inv, novo, data, ind, corrigir=True, hoje=None):
+    """O novo valor de hoje de um investimento; um bem separado por categoria divide o valor novo na proporção de hoje. O
+    definirValor do app.js."""
+    novo = round(novo, 2)
+    partes = inv.get("partes") if inv.get("tipo") == "bens" and isinstance(inv.get("partes"), list) else None
+    ps = partes_hoje(inv, ind, corrigir, hoje) if partes else []
+    if partes and len(ps) == len(partes):
+        tot, resto, out = sum(p["valor"] for p in ps), novo, []
+        for k, p in enumerate(partes):
+            v = resto if k == len(ps) - 1 else (round(ps[k]["valor"] * novo / tot, 2) if tot > 0 else 0)
+            resto = round(resto - v, 2)
+            out.append(dict(p, valor=v))
+        inv["partes"] = out
+    inv.update(valor=novo, data_valor=data.isoformat(), atualizado_em=datetime.now().isoformat(timespec="seconds"))
+
+
 def valor_em(inv, ind, anos, corrigir=True, hoje=None):
     """O valor daqui a `anos` anos, com a taxa de hoje, sem aportes e antes do IR, como na projeção do app (projetar no
     app.js): o que vence é reaplicado na mesma taxa. Um bem separado por categoria muda parte por parte."""
@@ -1102,6 +1118,20 @@ def gastos_categorias(data, ym, ate_dia=31):
     return out
 
 
+def ate_mesmo_dia(data, hoje=None):
+    """1.199.0: o total dos gastos do mês até hoje contra o do mês passado até o mesmo dia, pela conta do O que mais subiu (o
+    gastos_categorias): {"dia", "mes", "antes", "atual", "anterior", "dif"}; dif em reais inteiros, como a frase mostra (menos que
+    um real é o mesmo). None sem gasto no mês passado até esse dia. O ateMesmoDia do app.js."""
+    hoje = hoje or date.today()
+    mes, antes = hoje.isoformat()[:7], _data_mes(hoje.year, hoje.month - 1, 1).isoformat()[:7]
+    anterior = _r2(sum(gastos_categorias(data, antes, hoje.day).values()))
+    if anterior <= 0:
+        return None
+    atual = _r2(sum(gastos_categorias(data, mes, hoje.day).values()))
+    return {"dia": hoje.day, "mes": mes, "antes": antes, "atual": atual, "anterior": anterior,
+            "dif": int(math.copysign(math.floor(abs(atual - anterior) + 0.5), atual - anterior))}
+
+
 def previsao_mes(data, hoje=None):
     """Quanto a casa deve gastar no mês: o que já saiu até hoje, o que já está marcado até o fim do mês (fixos, parcelas e
     contas lançadas) e o dia a dia que ainda deve vir (a média por dia dos gastos soltos, sem fixos nem parcelas, dos últimos
@@ -1589,6 +1619,13 @@ GRAF_CARTOES = ("resumo", "renda", "subiu", "subiu3", "sobra", "horas", "cartoes
 # do Agora que mudam de ordem (o AGORA_CARTOES do app.js; o placar, o Procurar e o Resumo ficam fixos no alto), guardados em
 # agora_ordem e agora_ocultos, com as mesmas funções
 AGORA_CARTOES = ("horas", "fim", "caixa", "dicas", "avisos")
+# 1.199.0 (o dono: «RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS»): os cartões de cada aba do Relatório (o
+# REL_CARTOES do app.js), na ordem de sempre: os números (o resumo de cada aba), cada gráfico e cada lista. As três abas numa
+# lista só, em relatorio_ordem e relatorio_ocultos, com as mesmas funções; o PDF sai igual à tela
+REL_CARTOES = {"patrimonio": ("p_resumo", "dinheiro", "bens", "terceiros", "bancos"),
+               "graficos": ("g_resumo", "renda", "subiu", "subiu3", "sobra", "horas", "cartoes", "fluxo", "saldo", "evolucao", "apontamento"),
+               "ob": ("o_resumo", "beneficios", "milhas", "metas", "pos", "pre", "ipca", "promos", "dicas")}
+REL_TODOS = tuple(x for aba in REL_CARTOES.values() for x in aba)
 
 
 def cartoes_graficos(lista, todos=GRAF_CARTOES):
@@ -1607,4 +1644,10 @@ def graficos_a_mostrar(ajustes, todos=GRAF_CARTOES):
     aj = ajustes if isinstance(ajustes, dict) else {}
     ocultos = set(cartoes_graficos(aj.get("graficos_ocultos"), todos))
     return [x for x in ordem_graficos(aj.get("graficos_ordem"), todos) if x not in ocultos]
+
+
+def relatorio_a_mostrar(ajustes, aba):
+    """Os cartões de uma aba do Relatório na ordem da casa, sem os escondidos."""
+    aj = ajustes if isinstance(ajustes, dict) else {}
+    return graficos_a_mostrar({"graficos_ordem": aj.get("relatorio_ordem"), "graficos_ocultos": aj.get("relatorio_ocultos")}, REL_CARTOES[aba])
 

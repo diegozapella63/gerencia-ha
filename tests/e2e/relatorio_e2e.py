@@ -117,6 +117,49 @@ with sync_playwright() as p:
     tem(t, 'Bem | Cômodo | Por ano | Informado em', 'PDF de todos: as colunas dos bens')
     if shutil.which('pdftoppm'):
         subprocess.run(['pdftoppm', '-r', '80', '-png', '-l', '2', f'{SP}/shots/relatorio-todos.pdf', f'{SP}/shots/relatorio-todos-pdf'], check=False)
+    # 1.199.0 (o dono: "RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS"): o botão no fim da aba; a página e o PDF
+    # na ordem da casa e sem os escondidos, com o cabeçalho, o Filtros e o Baixar PDF no lugar
+    TIT = "[...document.getElementById('rel-corpo').shadowRoot.querySelectorAll('.resumo, h2 > span')].map(e => e.matches('.resumo') ? 'Resumo' : [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim())"
+    secoes = lambda: pg.evaluate(TIT)
+    def espera_secoes(antes):
+        pg.wait_for_function(f"a => JSON.stringify({TIT}) !== a", arg=json.dumps(antes, ensure_ascii=False, separators=(',', ':')))
+        return secoes()
+    sempre = secoes()
+    igual(sempre[:3], ['Resumo', 'Seu dinheiro', sempre[2]], 'a ordem de sempre')
+    pg.click('#app .ordem-fim'); pg.wait_for_selector('#folhas .folha.on .ord-linha'); pg.wait_for_timeout(400)
+    nomes = pg.locator('#folhas .ord-nome').all_inner_texts()
+    igual(nomes[:3], ['Resumo', 'Seu dinheiro', sempre[2]], 'Ordem dos cartões: os cartões da aba, com os nomes dela')
+    g, r = (pg.locator(f'#folhas .ord-linha[data-cartao="{c}"] {s}').bounding_box() for c, s in (('bens', '.grip'), ('p_resumo', '.ord-nome')))
+    pg.mouse.move(g['x'] + g['width'] / 2, g['y'] + g['height'] / 2); pg.mouse.down()
+    pg.mouse.move(g['x'] + g['width'] / 2, r['y'], steps=8); pg.mouse.up()
+    nova = espera_secoes(sempre)
+    igual(nova[:3], [sempre[2], 'Resumo', 'Seu dinheiro'], 'arrastar: a página na ordem nova, com a janela aberta')
+    pg.click('#folhas .ord-linha[data-cartao="terceiros"] .sw')
+    menos = espera_secoes(nova)
+    igual([x for x in nova if x not in menos] and len(menos) < len(nova), True, 'o Mostrar desligado: o cartão sai da página')
+    pg.screenshot(path=f'{SP}/shots/relatorio-ordem.png')
+    igual([st()['ajustes']['relatorio_ordem'][:2], st()['ajustes']['relatorio_ocultos']], [['bens', 'p_resumo'], ['terceiros']], 'guardado para todos da casa')
+    t = textos_pdf(urllib.request.urlopen(B + 'relatorio.pdf').read())
+    igual(t[2:6], ['Gerenc', 'IA', '· finanças', 'Relatório'], 'PDF: o cabeçalho no lugar')
+    junto = ' | '.join(t)
+    sim(junto.index(sempre[2]) < junto.index('Seu dinheiro'), 'PDF: na mesma ordem')
+    for i in terc:
+        sem(junto, i['nome'][:20], 'PDF: sem o cartão escondido')
+    pg.click('#folhas .ord-voltar')
+    volta = espera_secoes(menos)
+    igual(volta[:3], sempre[:3], 'Voltar à ordem de sempre: só a ordem; o escondido continua escondido')
+    igual(pg.locator('#folhas .ord-voltar').is_disabled(), True, 'na ordem de sempre, o Voltar desligado')
+    while pg.locator('#folhas .ord-linha .sw[aria-checked="true"]').count():
+        pg.locator('#folhas .ord-linha .sw[aria-checked="true"]').first.click(); pg.wait_for_timeout(250)
+    pg.wait_for_function("!document.getElementById('rel-corpo').shadowRoot.querySelector('.resumo, h2 > span')")
+    pg.keyboard.press('Escape'); pg.wait_for_function("!document.querySelector('#folhas .folha.on')")
+    tem(pg.inner_text('#rel-corpo main'), 'Ordem dos cartões', 'tudo escondido: a frase diz onde mostrar de novo')
+    pg.click('#app .ordem-fim'); pg.wait_for_selector('#folhas .folha.on .ord-linha'); pg.wait_for_timeout(400)
+    while pg.locator('#folhas .ord-linha .sw[aria-checked="false"]').count():
+        pg.locator('#folhas .ord-linha .sw[aria-checked="false"]').first.click(); pg.wait_for_timeout(250)
+    pg.wait_for_function(f"a => JSON.stringify({TIT}) === a", arg=json.dumps(sempre, ensure_ascii=False, separators=(',', ':')))
+    pg.keyboard.press('Escape'); pg.wait_for_function("!document.querySelector('#folhas .folha.on')")
+    igual(st()['ajustes']['relatorio_ocultos'], [], 'e tudo de volta')
     # Voltar: de volta ao menu Mais, de onde o relatório abriu
     pg.go_back(); pg.wait_for_timeout(800)
     sim(pg.locator('#app .menu-list').count() == 1 and pg.locator('#rel-corpo').count() == 0, 'Voltar: de volta ao Mais')

@@ -474,6 +474,51 @@ class TestBordas(unittest.TestCase):
         chamar("editar_lancamento", {"id": "l-ap", "conta": "cc", "cartao": True}, d)
         self.assertIs(d["lancamentos"][-1]["cartao"], False, "aporte nunca vai no cartão")
 
+    def test_marcar_pago_num_aporte_soma_no_investimento(self):
+        """1.199.0: como o Pagar da tela: soma no investimento uma vez só, e o desfazer tira; a resposta diz em qual e com quanto fica."""
+        d = dados()
+        d["investimentos"] = [{"id": "i-sol", "nome": "CDB Sol", "valor": 1000, "indexador": "parado", "tipo": "cdb"}]
+        d["lancamentos"].append({"id": "l-ap", "tipo": "despesa", "descricao": "Reserva", "valor": 200, "data": "2026-11-20", "pago": False, "aporte": True})
+        t, _ = chamar("marcar_pago", {"id": "l-ap"}, d)
+        self.assertIn(" Somou R$ 200,00 em CDB Sol, que fica com R$ 1.200,00. id: l-ap", t)
+        t, _ = chamar("marcar_pago", {"id": "l-ap"}, d)
+        self.assertNotIn("Somou", t, "já estava pago")
+        self.assertEqual(d["investimentos"][0]["valor"], 1200)
+        t, _ = chamar("marcar_pago", {"id": "l-ap", "pago": False}, d)
+        self.assertIn(" Tirou R$ 200,00 de CDB Sol, que fica com R$ 1.000,00. id: l-ap", t)
+        t, _ = chamar("marcar_pago", {"id": "l-luz"}, d)
+        self.assertNotIn("investimento", t, "uma conta comum não fala disso")
+
+    def test_marcar_pago_diz_em_qual_investimento(self):
+        d = dados()
+        d["investimentos"] = [{"id": "i1", "nome": "CDB Sol", "valor": 1000, "indexador": "parado"}, {"id": "i2", "nome": "Tesouro Lua", "valor": 500, "indexador": "parado"},
+                              {"id": "i3", "nome": "Da Carla", "valor": 700, "indexador": "parado", "titular": "terceiros", "terceiro": "Carla"}]
+        d["lancamentos"].append({"id": "l-ap", "tipo": "despesa", "descricao": "Reserva", "valor": 200, "data": "2026-11-20", "pago": False, "aporte": True})
+        valores = lambda: [i["valor"] for i in d["investimentos"]]  # noqa: E731
+        for args, msg in (({"id": "l-luz", "investimento": "i1"}, "só num aporte"), ({"id": "l-ap", "investimento": "nada"}, "Investimento não encontrado: nada"),
+                          ({"id": "l-ap", "investimento": "i3"}, "Investimento não encontrado: i3")):
+            self.erro("marcar_pago", args, msg, d)
+        self.assertFalse(next(l for l in d["lancamentos"] if l["id"] == "l-ap")["pago"], "o erro não paga")
+        t, _ = chamar("marcar_pago", {"id": "l-ap"}, d)
+        self.assertIn("Não somou em nenhum investimento: se a pessoa disser em qual entrou, mande de novo com investimento.", t)
+        self.assertEqual(valores(), [1000, 500, 700])
+        t, _ = chamar("marcar_pago", {"id": "l-ap", "investimento": "i2"}, d)
+        self.assertIn("Somou R$ 200,00 em Tesouro Lua, que fica com R$ 700,00.", t)
+        self.erro("marcar_pago", {"id": "l-ap", "investimento": "i1"}, "já somou em outro investimento", d)
+        chamar("marcar_pago", {"id": "l-ap", "investimento": "i2"}, d)
+        self.assertEqual(valores(), [1000, 700, 700], "no mesmo, não soma outra vez")
+
+    def test_editar_o_pago_de_um_aporte_tambem(self):
+        d = dados()
+        d["investimentos"] = [{"id": "i1", "nome": "CDB Sol", "valor": 1000, "indexador": "parado"}]
+        d["lancamentos"].append({"id": "l-ap", "tipo": "despesa", "descricao": "Reserva", "valor": 200, "data": "2026-11-20", "pago": False, "aporte": True})
+        t, _ = chamar("editar_lancamento", {"id": "l-ap", "pago": True, "valor": 250}, d)
+        self.assertIn("Somou R$ 250,00 em CDB Sol, que fica com R$ 1.250,00.", t)
+        t, _ = chamar("editar_lancamento", {"id": "l-ap", "descricao": "Reserva da casa"}, d)
+        self.assertNotIn("Somou", t)
+        t, _ = chamar("editar_lancamento", {"id": "l-ap", "pago": False}, d)
+        self.assertIn("Tirou R$ 250,00 de CDB Sol, que fica com R$ 1.000,00.", t)
+
     def test_marcar_pago_bordas(self):
         d = dados()
         self.erro("marcar_pago", {"id": "l-pulado"}, "apagado deste mês", d)

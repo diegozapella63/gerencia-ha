@@ -9,5 +9,7 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 COPY app/ /app/
+# as Novidades da versão, no Sobre (novidades.py)
+COPY CHANGELOG.md /app/CHANGELOG.md
 
 CMD ["python3", "/app/server.py"]

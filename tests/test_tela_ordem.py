@@ -86,9 +86,9 @@ class TestOrdemDosCartoes(_Ordem):
         for c, l in zip(CARTOES, linhas):
             n = NOMES[c]
             self.assertEqual(l, [n, True, "-1", f"Arrastar {n}", "Arrastar para mudar a ordem", "switch", f"Mostrar {n}", "true", False])
-        # o Voltar à ordem de sempre: sempre no fim, de contorno e na largura toda; na ordem de sempre, desativado e apagado
+        # o Voltar à ordem de sempre: no pé da janela (1.199.0), de contorno e na largura toda; na ordem de sempre, desativado e apagado
         self.assertEqual(self.voltar_ordem(), [True, "Voltar à ordem de sempre", True, "0.45"])
-        self.assertTrue(self.js("document.querySelector('#folhas .folha-corpo').lastElementChild.matches('.btn.out.larga.ord-voltar')"))
+        self.assertEqual(self.js("[...document.querySelectorAll('#folhas .folha-pe > *')].map(e => e.matches('.btn.out.ord-voltar'))"), [True])
         self.assertLess(self.js("Math.abs(document.querySelector('#folhas .ord-voltar').offsetWidth - document.querySelector('#folhas .ord-lista').offsetWidth)"), 1, "na largura toda")
         self.assertFalse(self.js("document.documentElement.scrollWidth > innerWidth"), "nada sai da tela")
 
@@ -172,6 +172,8 @@ class TestOrdemDosCartoes(_Ordem):
         casos = [{}, {"graficos_ordem": ["saldo", "x", "saldo", "resumo"], "graficos_ocultos": ["renda", "y"]},
                  {"graficos_ordem": "fluxo", "graficos_ocultos": None}, {"graficos_ordem": list(calc.GRAF_CARTOES)[::-1]}]
         self.abrir()
+        self.assertEqual(self.js("Object.fromEntries(Object.entries(T.REL_CARTOES).map(([k, v]) => [k, v.map(c => c[0])]))"), {k: list(v) for k, v in calc.REL_CARTOES.items()}, "1.199.0: os do Relatório")
+        self.assertEqual(self.js("T.REL_IDS"), list(calc.REL_TODOS))
         self.assertEqual(self.js("T.GRAF_IDS"), list(calc.GRAF_CARTOES))
         for aj in casos:
             self.assertEqual(self.js("T.graficosAMostrar(a)", aj), calc.graficos_a_mostrar(aj), aj)

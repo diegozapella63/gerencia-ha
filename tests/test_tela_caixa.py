@@ -11,6 +11,7 @@ O relógio está parado em 02/11/2026 (segunda-feira); o Banco Azul tem os cart�
 Os testes marcados com @unittest.expectedFailure esperam o certo e falham hoje: são bugs suspeitos (veja o "BUG:").
 """
 import unittest
+from datetime import date
 
 from tests.tela_base import Tela, base, espacos, BANCOS
 import calc  # noqa: E402
@@ -139,7 +140,70 @@ class Caixa(Tela):
 
     def resumo(self):
         """Os números do topo do mês (Entrou, Saiu, Sobrou) e as linhas pequenas embaixo deles."""
-        return espacos(self.pg.locator('.cx-resumo b').all_text_contents()), espacos(self.pg.locator('.cx-resumo small').all_text_contents())
+        return espacos(self.pg.locator('.cx-resumo > div > b').all_text_contents()), espacos(self.pg.locator('.cx-resumo > div > small').all_text_contents())
+
+
+# ---------------------------------------------------------------------------------------------------------------
+class TestAteOMesmoDia1199(Caixa):
+    """1.199.0 (comparar com o mês passado até o mesmo dia): no mês de hoje, no pé do Entrou, Saiu e Sobrou, o total dos gastos até hoje
+    contra o do mês passado até o mesmo dia. É a conta do O que mais subiu (o gastosCategorias), a mesma do servidor (calc.ate_mesmo_dia)."""
+    NOV = [desp("n1", "Mercado", 2640, "2026-11-10", True, categoria="c-mercado"), desp("n2", "Cinema", 300, "2026-11-28", True, categoria="c-lazer"),
+           rec("n3", "Freela", 900, "2026-11-08", True)]
+    DEZ = [desp("d1", "Mercado", 2000, "2026-12-05", True, categoria="c-mercado"), desp("d2", "Presente", 500, "2026-12-30", categoria="c-lazer"),
+           desp("d3", "Aporte", 800, "2026-12-10", True, categoria="c-investimentos", aporte=True)]
+
+    def setUp(self):
+        self.pg.clock.set_fixed_time("2026-12-23T10:00:00-03:00")
+        self.addCleanup(lambda: self.pg.clock.set_fixed_time("2026-11-02T10:00:00-03:00"))
+
+    def linha(self):
+        return self.js("(e => e && [e.textContent, (e.querySelector('b') || {}).className || ''])(document.querySelector('#app .cx-resumo > .cx-mesmo'))")
+
+    def casa(self, *lancs, **aj):
+        d = base(bancos=BANCOS, lancamentos=[*lancs])
+        d["ajustes"].update(aj)
+        self.abrir(d, ui={"tab": "caixa"})
+        # o servidor diz o mesmo
+        quando = date.fromisoformat(self.js("T.iso(T.hoje())"))
+        self.assertEqual(self.js("T.ateMesmoDia()"), calc.ate_mesmo_dia(self.js("T.S.d"), quando))
+        return self.linha()
+
+    def test_menos_mais_e_o_mesmo(self):
+        self.assertEqual(self.casa(*self.NOV, *self.DEZ), ["Até o dia 23: R$ 640 a menos que em novembro", "ent"])
+        self.assertEqual(self.casa(*self.NOV, *self.DEZ, desp("d4", "Hotel", 1000.4, "2026-12-20", True)), ["Até o dia 23: R$ 360 a mais que em novembro", "sai"])
+        self.assertEqual(self.casa(*self.NOV, dict(self.DEZ[0], valor=2640.3)), ["Até o dia 23: o mesmo que em novembro", ""], "a diferença de centavos")
+        self.assertEqual(self.casa(*self.NOV), ["Até o dia 23: R$ 2.640 a menos que em novembro", "ent"], "nada gasto em dezembro")
+
+    def test_sem_gasto_no_mes_passado_ate_o_dia_nao_aparece(self):
+        self.assertIsNone(self.casa(*self.DEZ))
+        self.assertIsNone(self.casa(self.NOV[1], *self.DEZ), "só depois do dia 23")
+
+    def test_so_no_mes_de_hoje(self):
+        self.casa(*self.NOV, *self.DEZ)
+        for n in (-1, 1):
+            self.mes(n)
+            self.assertIsNone(self.linha())
+            self.mes(-n)
+        self.assertIsNotNone(self.linha())
+
+    def test_os_valores_escondidos_e_o_lugar(self):
+        self.casa(*self.NOV, *self.DEZ)
+        lugar = self.js("""(() => { const r = document.querySelector('.cx-resumo'), p = r.querySelector('.cx-mesmo'), a = r.getBoundingClientRect(), b = p.getBoundingClientRect();
+          return [r.lastElementChild === p, Math.abs(a.width - b.width) < 3, getComputedStyle(p).borderLeftWidth, getComputedStyle(p.querySelector('b')).fontSize, getComputedStyle(p).fontSize]; })()""")
+        self.assertEqual(lugar, [True, True, "0px", "14px", "14px"], "no pé dos três números, na largura do cartão")
+        self.js("(T.S.oculto = true, T.render(), true)")
+        self.assertEqual(self.linha()[0], "Até o dia 23: R$ ••••• a menos que em novembro")
+
+    def test_com_o_mes_que_fecha_noutro_dia(self):
+        # fecha no dia 25: no dia 23, dezembro ainda é o mês do Caixa; no dia 28, ele já mostra janeiro
+        self.assertEqual(self.casa(*self.NOV, *self.DEZ, mes_fecha="dia", mes_dia=25)[1], "ent")
+        self.pg.clock.set_fixed_time("2026-12-28T10:00:00-03:00")
+        self.assertIsNone(self.casa(*self.NOV, *self.DEZ, mes_fecha="dia", mes_dia=25))
+
+    def test_o_mes_passado_mais_curto(self):
+        self.pg.clock.set_fixed_time("2026-03-31T10:00:00-03:00")
+        fev = desp("f1", "Mercado", 100, "2026-02-28", True)
+        self.assertEqual(self.casa(fev, desp("m1", "Mercado", 40, "2026-03-31", True)), ["Até o dia 31: R$ 60 a menos que em fevereiro", "ent"])
 
 
 # ---------------------------------------------------------------------------------------------------------------
