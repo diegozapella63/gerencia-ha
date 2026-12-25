@@ -45,7 +45,7 @@ class TestLista(unittest.TestCase):
                                  "editar_lancamento", "alterar_lancamentos", "apagar_lancamento", "marcar_pago", "atualizar_investimento",
                                  "transferir_investimento", "apagar_investimento", "novo_investimento",
                                  "ajustar_saldo", "lancar_fatura_do_email", "ignorar_fatura_do_email", "editar_fixo", "encerrar_fixo",
-                                 "usar_beneficio", "novo_beneficio", "editar_beneficio", "nova_meta", "editar_meta", "novo_programa_milhas", "atualizar_milhas", "nova_categoria", "editar_categoria", "editar_banco", "depreciacao", "regra_remetente", "dispensar_dica", "lancar_horas", "apagar_horas", "nao_trabalhei", "salario_por_hora", "mes_fecha", "novo_banco", "novo_fixo"])
+                                 "usar_beneficio", "novo_beneficio", "editar_beneficio", "nova_meta", "editar_meta", "novo_programa_milhas", "atualizar_milhas", "nova_categoria", "editar_categoria", "editar_banco", "depreciacao", "regra_remetente", "dispensar_dica", "lancar_horas", "apagar_horas", "nao_trabalhei", "salario_por_hora", "mes_fecha", "avisos_do_que_vence", "novo_banco", "novo_fixo"])
         for f in fs:
             self.assertRegex(f["nome"], r"^[a-z0-9_]{1,40}$")
             self.assertTrue(f["titulo"] and f["descricao"])
@@ -1005,6 +1005,17 @@ class TestQuadros1118(unittest.TestCase):
             with self.assertRaisesRegex(F.ErroFerramenta, "mes: um mês"):
                 chamar("gastos_mes", args, d)
 
+    def test_gastos_com_o_limite_e_o_mes_do_caixa(self):
+        """1.201.0: o Limite por mês da categoria vai junto; com O mês fecha no dia 20, 25 de novembro já é dezembro, como na tela."""
+        d = dict(dados(), recorrencias=[], ajustes={"mes_fecha": "dia", "mes_dia": 20}, lancamentos=[
+            {"id": "a", "tipo": "despesa", "descricao": "Feira", "valor": 300, "data": "2026-11-10", "categoria": "c-mercado"},
+            {"id": "b", "tipo": "despesa", "descricao": "Feira", "valor": 90, "data": "2026-11-25", "categoria": "c-mercado"},
+            {"id": "c", "tipo": "despesa", "descricao": "Cinema", "valor": 50, "data": "2026-10-25", "categoria": "c-lazer"}])
+        next(c for c in d["categorias"] if c["id"] == "c-mercado")["limite"] = 800
+        r = json_de("gastos_mes", {}, d)
+        self.assertEqual((r["mes"], [(c["nome"], c["valor"], c.get("limite")) for c in r["categorias"]]), ("2026-11", [("Mercado", 300, 800), ("Lazer", 50, None)]))
+        self.assertEqual([(c["nome"], c["valor"]) for c in json_de("gastos_mes", {"mes": "2026-12"}, d)["categorias"]], [("Mercado", 90)])
+
     def test_gastos_ate_12_categorias(self):
         d = dados()
         d["categorias"] = [{"id": f"c{i}", "nome": f"Cat {i}", "tipo": "despesa", "cor": "azul"} for i in range(14)]
@@ -1389,6 +1400,26 @@ class TestNovas196(unittest.TestCase):
         self.assertEqual(next(x for x in self.d["lancamentos"] if x["id"] == "l-luz")["categoria"], "")
         self.assertTrue(next(f for f in F.lista() if f["nome"] == "editar_categoria")["apaga"])
 
+    def test_1_201_o_limite_por_mes(self):
+        limite = lambda i: next(x for x in self.d["categorias"] if x["id"] == i).get("limite")  # noqa: E731
+        self.assertEqual(chamar("editar_categoria", {"categoria": "Casa", "limite": 800}, self.d), ("Categoria mudada (Casa): limite de R$ 800,00 por mês.", True))
+        self.assertEqual(limite("c-casa"), 800)
+        t, _ = chamar("nova_categoria", {"nome": "Passeios", "tipo": "despesa", "limite": "1.250,50"}, self.d)
+        self.assertTrue(t.startswith("Categoria criada: Passeios (gasto, limite de R$ 1.250,50 por mês). id: c-"), t)
+        self.assertEqual(self.d["categorias"][-1]["limite"], 1250.5)
+        cats = {c["nome"]: c.get("limite") for c in json_de("cadastros", {}, self.d)["categorias"]}
+        self.assertEqual((cats["Casa"], cats["Passeios"], cats["Lazer"]), (800, 1250.5, None))
+        self.assertEqual(chamar("editar_categoria", {"categoria": "Casa", "limite": 0}, self.d)[0], "Categoria mudada (Casa): sem limite.")
+        self.assertIsNone(limite("c-casa"))
+        for args, erro in (({"categoria": "Casa", "limite": -1}, "Limite inválido"), ({"categoria": "Casa", "limite": "muito"}, "Limite inválido"),
+                           ({"categoria": "c-salario", "limite": 10}, "só para as categorias de gasto")):
+            with self.assertRaisesRegex(F.ErroFerramenta, erro):
+                chamar("editar_categoria", args, self.d)
+        n = len(self.d["categorias"])
+        with self.assertRaisesRegex(F.ErroFerramenta, "só para as categorias de gasto"):
+            chamar("nova_categoria", {"nome": "Bicos", "tipo": "receita", "limite": 10}, self.d)
+        self.assertEqual(len(self.d["categorias"]), n, "com o erro, nada é criado")
+
     def test_1_157_o_salario_e_fixo(self):
         # 1.157.0 (o dono: "não posso eliminar ou alterar o nome da salário"): só a cor muda
         self.d["categorias"] = [c for c in self.d["categorias"] if c["id"] != "c-sal"]  # o Salário de antes, repetido no exemplo
@@ -1442,6 +1473,20 @@ class TestAgora1106(unittest.TestCase):
         with self.assertRaises(LookupError):
             chamar("agora", {}, dados())
         self.assertFalse(next(f for f in F.lista() if f["nome"] == "agora")["grava"])
+
+    def test_1_201_a_categoria_perto_do_limite(self):
+        """Só informa: vai no fim, sem o tom, e só a partir de 90%."""
+        d = dict(dados(), recorrencias=[], lancamentos=[
+            {"id": "a", "tipo": "despesa", "descricao": "Feira", "valor": 852, "data": "2026-11-10", "categoria": "c-mercado", "pago": True},
+            {"id": "b", "tipo": "despesa", "descricao": "Cinema", "valor": 95, "data": "2026-11-11", "categoria": "c-lazer", "pago": True},
+            {"id": "c", "tipo": "despesa", "descricao": "Luz", "valor": 50, "data": "2026-11-16", "categoria": "c-casa", "pago": False}])
+        for c in d["categorias"]:
+            if c["id"] in ("c-mercado", "c-lazer", "c-casa"):
+                c["limite"] = {"c-mercado": 800, "c-lazer": 100, "c-casa": 500}[c["id"]]
+        self.assertEqual(json.loads(F.texto_agora(d, HOJE))["linhas"], [
+            {"texto": "Luz", "detalhe": "vence amanhã · R$ 50,00", "tipo": "conta"},
+            {"texto": "Mercado passou do limite", "detalhe": "R$ 852 de R$ 800 neste mês", "tipo": "aviso"},
+            {"texto": "Lazer perto do limite", "detalhe": "R$ 95 de R$ 100 neste mês", "tipo": "aviso"}])
 
 
 

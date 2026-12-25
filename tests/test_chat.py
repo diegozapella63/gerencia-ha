@@ -140,6 +140,14 @@ class TestOQueAIARecebe(unittest.TestCase):
             self.assertIn(f"Gastos de dezembro até o dia 23 (pela data da compra): {calc.fmt_brl(v)}, {como} em novembro até o mesmo dia (R$ 2.780,00).",
                           C.resumo(d, date(2026, 12, 23)))
 
+    def test_o_limite_por_mes_das_categorias(self):
+        """1.201.0: para a IA responder «quanto falta para o limite do mercado?»; sem nenhum limite, nada."""
+        self.assertNotIn("Limite por mês", self.r)
+        d = dados()
+        d["categorias"].append({"id": "c-limite", "nome": "Feira", "tipo": "despesa", "limite": 800})
+        d["lancamentos"].append({"id": "f", "tipo": "despesa", "descricao": "Feira", "valor": 640, "data": "2026-11-01", "categoria": "c-limite", "pago": True})
+        self.assertIn("Limite por mês das categorias (categoria | gasto neste mês, pela data da compra | limite):\nFeira | R$ 640,00 | R$ 800,00\n", C.resumo(d, HOJE))
+
     def test_contas_a_pagar_com_o_id_para_pagar(self):
         self.assertIn("l-luz | Luz | R$ 180,00 | 2026-11-20 | a pagar", self.r)
         self.assertIn("v:r-net:2026-11 | Internet | R$ 120,00 | 2026-11-25 | a pagar", self.r, "o fixo do mês com o id de sempre")

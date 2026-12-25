@@ -48,6 +48,10 @@ class _Ordem(Tela):
         self.pg.mouse.up()
         self.esperar()
 
+    def quadros(self, n):
+        """Espera n quadros da tela: o arrastar rola um pouco em cada um."""
+        self.js("(async n => { for (let i = 0; i < n; i++) await new Promise(r => requestAnimationFrame(r)); return true; })(a)", n)
+
     def voltar_ordem(self):
         return self.js("(b => [b.disabled, b.textContent.trim(), !!b.querySelector('svg'), getComputedStyle(b).opacity])(document.querySelector('#folhas .ord-voltar'))")
 
@@ -111,6 +115,64 @@ class TestOrdemDosCartoes(_Ordem):
         self.assertEqual(self.js("[...document.querySelectorAll('#app .g-pares.g-cartoes')].map(m => [...m.children].map(c => c.id.slice(2)))"),
                          [["evolucao", "renda", "subiu"], ["subiu3", "sobra", "fluxo", "saldo"]])
         self.assertEqual(self.js("document.querySelector('#g-resumo').parentElement.id"), "app")
+
+    def test_a_janela_rola_ao_arrastar_ate_a_borda(self):
+        """1.201.0 (o PADROES.md, «Mudar a ordem é arrastar e soltar»): com a lista maior que a janela, a última linha vai ao alto num
+        gesto só. Pegar a que já está na borda não rola nada, e a linha levada não faz a janela crescer."""
+        self.pg.set_viewport_size({"width": 390, "height": 560})
+        try:
+            self.graficos()
+            self.ordem()
+            corpo = "document.querySelector('#folhas .folha-corpo')"
+            alto, maximo = self.js(f"(c => [c.getBoundingClientRect().top, c.scrollHeight - c.clientHeight])({corpo})")
+            self.assertGreater(maximo, 60, "a lista é maior que a janela")
+            self.js(f"({corpo}.scrollTop = 9999, true)")
+            g = self.pg.locator('#folhas .ord-linha[data-cartao="evolucao"] .grip').bounding_box()
+            x, y = g["x"] + g["width"] / 2, g["y"] + g["height"] / 2
+            self.pg.mouse.move(x, y)
+            self.pg.mouse.down()
+            self.pg.mouse.move(x, y + 3)
+            self.pg.mouse.move(x, y - 2)
+            self.quadros(6)
+            self.assertEqual(self.js(f"{corpo}.scrollTop"), maximo, "na borda, parada")
+            self.pg.mouse.move(x, y + 60)
+            self.quadros(6)
+            self.assertEqual(self.js(f"{corpo}.scrollTop"), maximo, "para baixo não há mais nada")
+            self.pg.mouse.move(x, alto + 4, steps=6)
+            self.pg.wait_for_function(f"{corpo}.scrollTop === 0")
+            self.assertEqual(self.js("document.querySelector('#folhas .ord-linha.arrastando').dataset.cartao"), "evolucao", "sem soltar")
+            self.pg.mouse.up()
+            self.esperar()
+            self.assertEqual(self.linhas(), ["evolucao"] + [c for c in CARTOES if c != "evolucao"])
+            # e a primeira, ao fim, num gesto só
+            g = self.pg.locator('#folhas .ord-linha[data-cartao="evolucao"] .grip').bounding_box()
+            fim = self.js(f"{corpo}.getBoundingClientRect().bottom")
+            self.pg.mouse.move(x, g["y"] + 20)
+            self.pg.mouse.down()
+            self.pg.mouse.move(x, fim - 4, steps=6)
+            self.pg.wait_for_function(f"{corpo}.scrollTop >= {maximo} - 1")
+            self.pg.mouse.up()
+            self.esperar()
+            self.assertEqual(self.linhas(), CARTOES)
+        finally:
+            self.pg.set_viewport_size({"width": 390, "height": 844})
+
+    def test_os_vizinhos_abrem_a_altura_da_linha_levada(self):
+        """1.201.0: um nome de duas linhas não encosta no de baixo."""
+        self.graficos()
+        self.ordem()
+        self.js("(document.querySelector('#folhas .ord-linha[data-cartao=\"sobra\"] .ord-nome').innerHTML = 'Um nome de<br>duas linhas<br>ou três', true)")
+        altura = self.js("document.querySelector('#folhas .ord-linha[data-cartao=\"sobra\"]').getBoundingClientRect().height")
+        g = self.pg.locator('#folhas .ord-linha[data-cartao="sobra"] .grip').bounding_box()
+        a = self.pg.locator('#folhas .ord-linha[data-cartao="subiu3"]').bounding_box()
+        x = g["x"] + g["width"] / 2
+        self.assertGreater(altura, a["height"] + 10)
+        self.pg.mouse.move(x, g["y"] + g["height"] / 2)
+        self.pg.mouse.down()
+        self.pg.mouse.move(x, a["y"] + 4, steps=6)
+        abriu = self.js("new DOMMatrix(document.querySelector('#folhas .ord-linha[data-cartao=\"subiu3\"]').style.transform).m42")
+        self.pg.mouse.up()
+        self.assertAlmostEqual(abriu, altura, delta=1)
 
     def test_desligar_um_cartao(self):
         self.graficos()

@@ -58,8 +58,9 @@ import central_ia  # noqa: E402
 import pessoas_cor  # noqa: E402
 import internet  # noqa: E402
 import uma_vez  # noqa: E402
+import vencimentos  # noqa: E402
 
-VERSAO = "1.200.0"
+VERSAO = "1.201.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -134,6 +135,7 @@ AJUSTES_PADRAO = {"tema": "auto", "cor": "#62B5FF", "cor_dia": True, "corrigir":
                   "hora_on": False, "hora_fixo": "", "hora_valor": 0, "hora_mes": horas.ESTIMATIVA_PADRAO,
                   "hora_aviso": False, "hora_aviso_hora": horas.AVISO_HORA, "hora_aviso_dias": list(horas.AVISO_DIAS), "hora_aviso_para": [],
                   "hora_folgas": [],  # 1.192.0: os dias marcados com Não trabalhei
+                  **vencimentos.AJUSTES,  # 1.201.0: o Avisar no celular da conta e do investimento que vencem
                   # 1.158.0: a Conta de luz busca o preço do kWh sozinha a cada en_cada dias (0: nunca) e avisa quem está em
                   # en_para quando ele muda
                   "en_cada": 0, "en_aviso": False, "en_para": [],
@@ -220,6 +222,12 @@ def normalizar(d):
         if "sensores_v" not in d["ajustes"]:
             base["ajustes"]["sensores"] = False
     calc.salario_fixo(base["categorias"])  # 1.157.0: o Salário fixo
+    for c in base["categorias"]:  # 1.201.0: o Limite por mês, só nas de gasto
+        lim = calc.limite_cat(c)
+        if lim:
+            c["limite"] = lim
+        else:
+            c.pop("limite", None)
     # só um "desligado" de verdade desliga a Cor do dia e o Criar backup sozinho
     base["ajustes"]["cor_dia"] = base["ajustes"].get("cor_dia") is not False
     base["ajustes"]["backup_auto"] = base["ajustes"].get("backup_auto") is not False
@@ -307,6 +315,7 @@ def normalizar(d):
     vistos = aj.get("avisos_vistos") if isinstance(aj.get("avisos_vistos"), list) else []  # 1.192.0: o número do Agora
     aj["avisos_vistos"] = list(dict.fromkeys(x for x in vistos if isinstance(x, str) and 0 < len(x) <= 160))[-AVISOS_VISTOS_MAX:]
     horas.limpar_ajustes(aj)
+    vencimentos.limpar_ajustes(aj)
     pedidos = [x for x in d["pedidos"] if isinstance(x, str) and 0 < len(x) <= 40][-PEDIDOS_MAX:] if isinstance(d.get("pedidos"), list) else []
     if pedidos:
         base["pedidos"] = pedidos
@@ -969,6 +978,7 @@ def nome_arquivo(ext):
 RE_BACKUP = re.compile(r"gerencia-[\w\-]+\.zip")
 RE_BACKUP_NOSSO = re.compile(r"gerencia-\d{4}-\d{2}-\d{2}-\d{4}\.zip")  # o nome que o app dá (o que a pessoa renomeou não sai)
 MAX_BACKUPS, BACKUP_DIAS = 10, 7  # 1.199.0: ficam os 10 últimos, e o Criar backup sozinho faz um por semana
+BACKUP_LIVRE = 2_000_000_000  # 1.201.0: com menos de 2 GB livres na pasta share, o sozinho espera
 FAZENDO_BACKUP = threading.Lock()  # um de cada vez
 
 
@@ -997,14 +1007,33 @@ def podar_backups():
         os.remove(caminho)
 
 
-def falta_backup(agora=None):
-    """1.199.0, Criar backup sozinho: a pasta share deixa gravar e não tem nenhum backup dos últimos 7 dias."""
+def share_ok():
+    """A pasta share existe (ou dá para criar) e deixa gravar."""
     try:
         os.makedirs(SHARE_DIR, exist_ok=True)
     except OSError:
         return False
+    return os.access(SHARE_DIR, os.W_OK)
+
+
+def falta_backup(agora=None):
+    """1.199.0, Criar backup sozinho: a pasta share deixa gravar e não tem nenhum backup dos últimos 7 dias."""
     desde = (agora or datetime.now()) - timedelta(days=BACKUP_DIAS)
-    return os.access(SHARE_DIR, os.W_OK) and not any(datetime.fromisoformat(b["quando"]) > desde for b in listar_backups())
+    return share_ok() and not any(datetime.fromisoformat(b["quando"]) > desde for b in listar_backups())
+
+
+def sem_espaco():
+    """1.201.0 (o PADROES.md, «A aba Dados»): menos de 2 GB livres na pasta share. O Criar backup sozinho nunca enche o disco (o do
+    botão continua valendo). Sem como perguntar, vale como tem espaço."""
+    try:
+        return shutil.disk_usage(SHARE_DIR).free < BACKUP_LIVRE
+    except OSError:
+        return False
+
+
+def backups_da_tela():
+    """O que o cartão Backup na pasta share mostra: a lista, se a pasta deixa gravar e, só quando falta espaço, o sem_espaco."""
+    return {"disponivel": share_ok(), "backups": listar_backups(), **({"sem_espaco": True} if sem_espaco() else {})}
 
 
 def restaurar_backup(nome):
@@ -5063,6 +5092,12 @@ def testar_aviso(user_id, tipo="dicas"):
                              caminho="/horas"):
             raise ValueError("O Home Assistant não entregou o aviso.")
         return {"enviados": len(eu["celulares"])}
+    if tipo in vencimentos.ASSUNTOS:  # 1.201.0: o da conta ou o do investimento que vence, com o que há agora ou um exemplo
+        a = vencimentos.ASSUNTOS[tipo]
+        o = vencimentos.o_que_avisar(tipo, ler(), date.today())
+        if not AVISOS.enviar(eu["celulares"], o[0] if o else a["nada"], a["tag"] + "-teste", grupo=a["tag"], canal=a["canal"], caminho=a["caminho"]):
+            raise ValueError("O Home Assistant não entregou o aviso.")
+        return {"enviados": len(eu["celulares"])}
     if tipo == "email":
         it = next((x for x in reversed(emails_ler()["itens"]) if x.get("estado") == "conferir"), None)
         texto = (avisos.texto_faturas([{"de": emails.nome_remetente(it.get("de")), "resumo": _resumo_fatura(it)}]) if it else
@@ -5461,6 +5496,7 @@ def rotina_oport():
     while True:
         try:
             d = ler_certo()
+            vence_vez(d)  # 1.201.0: a conta e o investimento que vencem
             if oport_on(d) and d["ajustes"]["op_aviso"] and hora_do_aviso_oport(d) and dia_do_aviso_oport(d, oport_ler().get("dia")):
                 iniciar_oport(avisar=True, esperar=True)
             promos_vez(d)  # 1.64.2: as assinaturas em promoção no mesmo horário (e a cada tantos dias)
@@ -5504,6 +5540,42 @@ def horas_aviso_vez(d, agora=None):
         enviados = AVISOS.enviar(alvos, avisos.texto_horas(), "gerencia-horas", grupo="gerencia-horas", canal="Horas do dia",
                                  caminho="/horas") if alvos else 0
     gravar_arquivo(HORAS_AVISO_ARQ, json.dumps({"dia": hoje}))
+    return enviados
+
+
+# 1.201.0 (GE-R41 e GE-R03, "todas as ideias"): o aviso da conta que vence e o do investimento que vence (vencimentos.py). No horário, uma
+# vez por dia em cada assunto; o que já foi avisado fica em /data, para não repetir, também depois de reiniciar o app.
+VENCE_ARQ = os.path.join(DATA_DIR, "vence_aviso.json")  # {assunto: {"dia", "feitas": {"id|vencimento": 1 ou 2}}}
+
+
+def vence_vez(d, agora=None):
+    """Devolve quantos celulares receberam. O dia fica anotado antes de mandar (nunca repete no mesmo dia); a conta, só depois de
+    entregue: sem celular ou com o Home Assistant recusando, ela vai no aviso do dia seguinte."""
+    aj, agora, enviados = d["ajustes"], agora or datetime.now(), 0
+    for assunto, a in vencimentos.ASSUNTOS.items():
+        if aj.get(a["on"]) is not True or not aj.get(a["para"]) or not vencimentos.na_hora(assunto, aj, agora):
+            continue
+        try:
+            try:
+                c = ler_json(VENCE_ARQ)
+            except (OSError, ValueError):  # ainda sem o arquivo ou estragado
+                c = {}
+            c = c if isinstance(c, dict) else {}
+            este, hoje = c.get(assunto) if isinstance(c.get(assunto), dict) else {}, agora.date()
+            if este.get("dia") == hoje.isoformat():
+                continue
+            feitas = vencimentos.guardar(este.get("feitas") or {}, hoje)
+            o = vencimentos.o_que_avisar(assunto, d, hoje, feitas)
+            alvos = _celulares_de(aj[a["para"]]) if o else []
+            c[assunto] = {"dia": hoje.isoformat(), "feitas": feitas}
+            gravar_arquivo(VENCE_ARQ, json.dumps(c))
+            n = AVISOS.enviar(alvos, o[0], a["tag"], grupo=a["tag"], canal=a["canal"], caminho=a["caminho"]) if alvos else 0
+            if n:
+                feitas.update(o[1])
+                gravar_arquivo(VENCE_ARQ, json.dumps(c))
+            enviados += n
+        except Exception as e:  # noqa: BLE001  (sem ver as pessoas da casa: tenta de novo na próxima volta)
+            log(f"Aviso ({a['canal']}):", e)
     return enviados
 
 
@@ -6212,12 +6284,15 @@ def casa_vazia(d):
 
 def backup_sozinho(agora=None):
     """1.199.0, Criar backup sozinho: um por semana na pasta share. Nada com a chave desligada, com os dados que não abriram, com a
-    casa vazia nem com outro backup andando. Devolve o nome do que criou, ou None."""
+    casa vazia, com pouco espaço livre nem com outro backup andando. Devolve o nome do que criou, ou None."""
     if not FAZENDO_BACKUP.acquire(blocking=False):
         return None
     try:
         d = ler_certo()
         if d["ajustes"].get("backup_auto") is False or casa_vazia(d) or not falta_backup(agora):
+            return None
+        if sem_espaco():
+            log("Backup sozinho: parado, há menos de 2 GB livres na pasta share")
             return None
         nome = _gravar_backup(d)["arquivo"]
         log("Backup sozinho:", nome)
@@ -6240,6 +6315,8 @@ def ligar_backup_sozinho(ligar):
         salvar(d, versao=False)
     if not ligar:
         return "Criar backup sozinho: desligado."
+    if sem_espaco():
+        return "Criar backup sozinho: ligado, mas parado: há menos de 2 GB livres no Home Assistant. Libere espaço."
     threading.Thread(target=backup_sozinho, daemon=True).start()
     return f"Criar backup sozinho: ligado. Um por semana na pasta share/gerencia, e ficam os {MAX_BACKUPS} últimos."
 
@@ -6869,7 +6946,7 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/chat":
                 return self.enviar(200, chat_estado())
             if p == "/api/backups":
-                return self.enviar(200, listar_backups())
+                return self.enviar(200, backups_da_tela())
             if p == "/api/novidades":  # 1.199.0: o cartão Novidades da versão, no Sobre
                 return self.enviar(200, {"versoes": NOVIDADES})
             if p == "/api/dicas":
@@ -7042,7 +7119,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.enviar(200, {"senhas": senha_apagar(str(self.corpo_json().get("id") or ""))})
             if p == "/api/avisos/testar":
                 tipo = self.corpo_json().get("tipo")
-                tipo = tipo if tipo in ("email", "energia", "beneficios", "horas") else "dicas"
+                tipo = tipo if tipo in ("email", "energia", "beneficios", "horas", *vencimentos.ASSUNTOS) else "dicas"
                 return self.enviar(200, testar_aviso(self.headers.get("X-Remote-User-Id"), tipo))
             if p == "/api/oportunidades/conferir":
                 if not oport_on():
@@ -7288,6 +7365,7 @@ def zerar_extras():
     CHAT.limpar()
     with _trava_achados:  # 1.161.0: o que o Procurar de todos achou para conferir
         _sem_temporario(ACHADOS_ARQ)
+    _sem_temporario(VENCE_ARQ)  # 1.201.0: as contas e os investimentos já avisados
     with _trava_emails:
         e = emails_ler()
         for x in e["itens"]:

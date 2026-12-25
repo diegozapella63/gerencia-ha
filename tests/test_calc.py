@@ -840,6 +840,50 @@ class TestAteOMesmoDia(unittest.TestCase):
         self.assertEqual(calc.ate_mesmo_dia(self.casa((antes.isoformat(), 50), (h.isoformat(), 80)))["dif"], 30)
 
 
+class TestLimiteDaCategoria(unittest.TestCase):
+    """1.201.0: o Limite por mês da categoria de gasto, com os gastos do mês do caixa (os mesmos do Caixa › Categorias)."""
+
+    CATS = [{"id": "c1", "nome": "Mercado", "tipo": "despesa", "limite": 800}, {"id": "c2", "nome": "Lazer", "limite": 100}, {"id": "c3", "nome": "Casa", "tipo": "despesa"},
+            {"id": "c4", "nome": "Extra", "tipo": "receita", "limite": 50}, {"id": "c5", "nome": "Aulas", "tipo": "despesa", "limite": 100}, "lixo"]
+
+    def casa(self, *gastos, **mais):
+        """gastos: (a data, o valor, a categoria[, os campos a mais])."""
+        return dict({"bancos": [], "categorias": self.CATS, "recorrencias": [], "ajustes": {}, "lancamentos": [
+            dict({"id": f"l{k}", "tipo": "despesa", "descricao": "Compra", "valor": g[1], "data": g[0], "pago": True, "categoria": g[2]}, **(g[3] if len(g) > 3 else {}))
+            for k, g in enumerate(gastos)]}, **mais)
+
+    def test_o_que_vale_como_limite(self):
+        for v, vale in ((800, 800), (99.999, 100), (0, 0), (-5, 0), (True, 0), ("800", 0), (None, 0), (float("inf"), 0), (float("nan"), 0), (1e11, 0)):
+            with self.subTest(limite=v):
+                self.assertEqual(calc.limite_cat({"tipo": "despesa", "limite": v}), vale)
+        self.assertEqual([calc.limite_cat(c) for c in self.CATS[:4]], [800, 100, 0, 0], "sem o tipo é gasto; um recebimento não tem limite")
+
+    def test_da_que_esta_mais_perto_para_a_mais_longe(self):
+        d = self.casa(("2026-12-05", 700, "c1"), ("2026-12-06", 20, "c1", {"cartao": True, "conta": "cc", "pago": False}), ("2026-12-08", 130, "c2"), ("2026-11-30", 500, "c1"),
+                      ("2026-12-09", 90, "c1", {"ajuste": True}), ("2026-12-09", 90, "c1", {"pulado": True}), ("2026-12-10", 60, "c4", {"tipo": "receita"}), ("2026-12-10", 999, "c3"))
+        self.assertEqual(calc.limites_do_mes(d, date(2026, 12, 23)), [
+            {"id": "c2", "nome": "Lazer", "gasto": 130, "limite": 100, "perto": True},
+            {"id": "c1", "nome": "Mercado", "gasto": 720, "limite": 800, "perto": True},
+            {"id": "c5", "nome": "Aulas", "gasto": 0, "limite": 100, "perto": False}], "a compra no cartão conta no dia dela; 90% já avisa")
+        d["lancamentos"][0]["valor"] = 699.99
+        self.assertFalse(calc.limites_do_mes(d, date(2026, 12, 23))[1]["perto"], "um centavo antes dos 90%")
+        self.assertEqual(calc.limites_do_mes({"categorias": [self.CATS[2]]}, date(2026, 12, 23)), [], "nenhuma com limite")
+        self.assertEqual(calc.limites_do_mes({}), [])
+
+    def test_o_mes_e_o_do_caixa(self):
+        """Com O mês fecha no dia 10, 5 de dezembro é novembro; o fixo que falta lançar entra."""
+        d = self.casa(("2026-12-05", 90, "c2"), ("2026-12-11", 40, "c2"), ajustes={"mes_fecha": "dia", "mes_dia": 10},
+                      recorrencias=[{"id": "r", "tipo": "despesa", "descricao": "Feira", "valor": 300, "dia": 15, "inicio": "2026-12", "categoria": "c1"}])
+        gasto = lambda hoje: {x["nome"]: x["gasto"] for x in calc.limites_do_mes(d, hoje)}  # noqa: E731
+        self.assertEqual(gasto(date(2026, 12, 9)), {"Lazer": 90, "Aulas": 0, "Mercado": 0})
+        self.assertEqual(gasto(date(2026, 12, 11)), {"Lazer": 40, "Aulas": 0, "Mercado": 300})
+        self.assertEqual(calc.gastos_comp(d, "2026-11"), {"c2": 90})
+
+    def test_como_esta(self):
+        como = lambda g: calc.limite_como({"gasto": g, "limite": 100})  # noqa: E731
+        self.assertEqual([como(95), como(100), como(100.01)], ["perto do limite", "chegou ao limite", "passou do limite"])
+
+
 class TestDefinirValor(unittest.TestCase):
     """O valor novo de um investimento (o definirValor do app.js), do CorrerIA e do aporte pago."""
 

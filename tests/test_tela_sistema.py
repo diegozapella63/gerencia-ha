@@ -62,7 +62,7 @@ SERVIDOR = r"""
     'GET api/voz/status': () => [200, { pronta: true, nome: 'Fala da Casa', selecionada: '',
       opcoes: [{ id: 'stt.fala_da_casa', nome: 'Fala da Casa', idioma: 'pt-BR', preferido: true }] }],
     'POST api/voz': () => [200, { texto: 'gastei 45 no mercado', nome: 'Fala da Casa' }],
-    'GET api/backups': () => [200, []],
+    'GET api/backups': () => [200, { disponivel: true, backups: [] }],
     'POST api/backups/restaurar': () => [200, estado()],
     'GET api/chat': () => [200, { mensagens: [] }],
     'POST api/chat': c => [200, { mensagens: [{ id: 'm1', papel: 'eu', texto: c.texto, fala: !!c.fala }, { id: 'm2', papel: 'ia', texto: 'Anotado.' }] }],
@@ -392,6 +392,9 @@ class TestApiServidor(TelaServidor):
         ("T.api.energiaMudar({ ligado: true, extra: 20 })", "POST", "api/energia", {"ligado": True, "extra": 20}),
         ("T.api.cotacoesMudar({ token: 'chave-de-teste-123' })", "POST", "api/cotacoes", {"token": "chave-de-teste-123"}),
         ("T.api.beneficiosExplicar({ nome: 'Sala VIP' })", "POST", "api/beneficios/explicar", {"nome": "Sala VIP"}),
+        ("T.api.beneficiosLoteComecar({ grupo: 'cartoes' })", "POST", "api/beneficios/lote", {"grupo": "cartoes"}),
+        ("T.api.beneficiosLoteParar()", "POST", "api/beneficios/lote/parar", None),
+        ("T.api.beneficiosAchadoTirar('conta:k-ana')", "POST", "api/beneficios/achados/tirar", {"origem": "conta:k-ana"}),
         ("T.api.beneficiosLer({ texto: '2 acessos por ano', origem: 'conta:k-ana' })", "POST", "api/beneficios/ler",
          {"texto": "2 acessos por ano", "origem": "conta:k-ana"}),
         ("T.api.milhasLer({ texto: 'Saldo: 12.000 milhas' })", "POST", "api/milhas/ler", {"texto": "Saldo: 12.000 milhas"}),
@@ -630,8 +633,8 @@ class TestTelaComServidor(TelaServidor):
                                  ["api/export/json", True, "Baixar JSON"], ["api/export/zip", True, "Baixar ZIP"]])
         self.clicar('#backup [data-a="ver-backups"]')
         self.assertIn("Carregando…", self.folha_texto())
-        self.responder("GET api/backups", 200, [{"nome": "gerencia-2026-11-01-2105.zip", "tamanho": 182000, "quando": "2026-11-01T21:05:00-03:00"},
-                                                {"nome": "gerencia-2026-10-25-2105.zip", "tamanho": 2621440, "quando": "2026-10-25T21:05:00-03:00"}])
+        self.responder("GET api/backups", 200, {"disponivel": True, "backups": [{"nome": "gerencia-2026-11-01-2105.zip", "tamanho": 182000, "quando": "2026-11-01T21:05:00-03:00"},
+                                                {"nome": "gerencia-2026-10-25-2105.zip", "tamanho": 2621440, "quando": "2026-10-25T21:05:00-03:00"}]})
         self.soltar("GET api/backups")
         self.pg.wait_for_selector("#folhas .bk-row")
         self.assertEqual([_limpo(t) for t in self.textos("#folhas .bk-row > div")],
@@ -639,7 +642,7 @@ class TestTelaComServidor(TelaServidor):
 
     def test_restaurar_backup_troca_os_dados(self):
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "config", "maisAba": "dados"})
-        self.js("(T.S.backups = [{ nome: 'gerencia-2026-11-01-2105.zip', tamanho: 182000, quando: '2026-11-01T21:05:00-03:00' }], T.render(), true)")
+        self.js("(T.S.backups = { disponivel: true, backups: [{ nome: 'gerencia-2026-11-01-2105.zip', tamanho: 182000, quando: '2026-11-01T21:05:00-03:00' }] }, T.render(), true)")
         restaurado = dict(base(), rev=40, bancos=[BANCOS[1]], usuario="Ana")
         self.responder("POST api/backups/restaurar", 200, restaurado)
         self.clicar('#backup [data-a="ver-backups"]')
@@ -653,7 +656,7 @@ class TestTelaComServidor(TelaServidor):
 
     def test_restaurar_backup_com_erro_avisa_e_nao_muda_nada(self):
         self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "config", "maisAba": "dados"})
-        self.js("(T.S.backups = [{ nome: 'gerencia-2026-11-01-2105.zip', tamanho: 182000, quando: '2026-11-01T21:05:00-03:00' }], T.render(), true)")
+        self.js("(T.S.backups = { disponivel: true, backups: [{ nome: 'gerencia-2026-11-01-2105.zip', tamanho: 182000, quando: '2026-11-01T21:05:00-03:00' }] }, T.render(), true)")
         self.responder("POST api/backups/restaurar", 400, {"erro": "Esse backup está corrompido."})
         self.clicar('#backup [data-a="ver-backups"]')
         self.clicar('#folhas [data-a="bk-restaurar"]')
@@ -1548,23 +1551,26 @@ class TestOpcoes(TelaSistema):
     def test_as_tres_chaves_comecam_ligadas_com_o_que_fazem(self):
         self.abrir(self.casa(), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})
         self.assertEqual(self.textos("#app .mais-painel .linha-sw b"), ["Dicas de economia", "Conferir sozinho", "Avisar no celular",
-                                                                      "Prever o dia a dia", "O mês fecha", "Corrigir valores pelo rendimento",
-                                                                      "Atualizar sozinho", "Buscar as oportunidades", "Avisar no celular", "Procurar sozinho"])
-        # 1.150.0: O mês fecha; 1.151.0: o Salário por hora em Integrações; 1.164.0: o Procurar sozinho dos benefícios (com a IA)
+                                                                      "Prever o dia a dia", "O mês fecha", "Avisar no celular", "Corrigir valores pelo rendimento",
+                                                                      "Atualizar sozinho", "Avisar no celular", "Buscar as oportunidades", "Avisar no celular", "Procurar sozinho"])
+        # 1.150.0: O mês fecha; 1.151.0: o Salário por hora em Integrações; 1.164.0: o Procurar sozinho dos benefícios (com a IA);
+        # 1.201.0: o aviso da conta e o do investimento que vencem, desligados
         self.assertEqual(self.textos_opcoes(), [
             "No Agora, os planos anuais mais baratos e as categorias acima da média.",
             "O app confere cada assinatura nova assim que você a põe.",
             "Avisa quando aparece uma dica nova.",  # 1.107.0: o que faz, sem «Ligado» nem «Desligado»
             "Os próximos meses somam a média do dia a dia, R$ 617 por mês, além dos fixos, das parcelas e das faturas.",  # (450 + 500 + 900) / 3
             "O Caixa, o Fluxo e o Fim do mês contam o mês até esse dia.",
+            "As contas que vencem e as atrasadas, numa mensagem por dia.",
             "Mostra quanto cada investimento vale hoje, pelo rendimento. A renda variável fica com o último valor que você pôs.",
             "O CDI, a Selic, o IPCA e a TR ficam sempre em dia.",  # 1.127.1: nas Opções
+            "Os investimentos que vencem: 7 dias antes e no dia, às 9h.",
             # 1.167.0: as Oportunidades com chave própria (ligadas numa casa que já usava)
             "As taxas do Tesouro Direto, as ofertas dos seus bancos e as assinaturas em promoção, com o app aberto em Mais › Índices e oportunidades e no horário do aviso.",
             "As oportunidades que passam, no horário.",
             "De tempos em tempos, a IA procura benefícios novos e avisa no celular."])  # 1.164.0: desligado de início
         self.assertEqual(self.js("[...document.querySelectorAll('#app .mais-painel .sw')].map(b => b.getAttribute('aria-checked'))"),
-                         ["true", "true", "false", "true", "true", "false", "true", "false", "false"])
+                         ["true", "true", "false", "true", "false", "true", "false", "false", "true", "false", "false"])
         # 1.164.0: ligado, diz a cada quantos dias procura e mostra o Horário, o A cada e Quem recebe
         self.chave("ben_auto")
         self.assertIs(self.dados()["ajustes"]["ben_auto"], True)
@@ -2231,7 +2237,7 @@ class TestSemConexao1192(TelaServidor):
         self.abrir(base(), ui={"tab": "mais", "maisTela": "config", "maisAba": "dados"})
         versao = {"nome": "a", "quando": "2026-11-02T09:00:00", "motivo": "auto", "lancamentos": 2, "investimentos": 0, "total": 0}
         copia = {"nome": "gerencia-2026-11-01.json", "quando": "2026-11-01T09:00:00", "tamanho": 2048}
-        for abre, rota, lista in (('#versoes [data-a="versoes"], [data-a="versoes"]', "GET api/versoes", [versao]), ('#backup [data-a="ver-backups"]', "GET api/backups", [copia])):
+        for abre, rota, lista in (('#versoes [data-a="versoes"], [data-a="versoes"]', "GET api/versoes", [versao]), ('#backup [data-a="ver-backups"]', "GET api/backups", {"disponivel": True, "backups": [copia]})):
             with self.subTest(rota):
                 self.cair()
                 self.js("(delete T.S.backups, true)")
@@ -2245,6 +2251,58 @@ class TestSemConexao1192(TelaServidor):
                 self.js("(window.dispatchEvent(new Event('online')), true)")
                 self.pg.wait_for_function("document.querySelectorAll('#folhas .versao-row').length === 1")
                 self.js("(T.fecharFolha(true), true)")
+
+    def test_versoes_e_backups_com_o_erro_do_servidor(self):
+        """1.201.0: o servidor que respondeu com um erro também não é «Nenhum backup»: a janela diz o erro e tem o Tentar de novo."""
+        self.abrir(base(), ui={"tab": "mais", "maisTela": "config", "maisAba": "dados"})
+        versao = {"nome": "a", "quando": "2026-11-02T09:00:00", "motivo": "auto", "lancamentos": 2, "investimentos": 0, "total": 0}
+        copia = {"nome": "gerencia-2026-11-01.json", "quando": "2026-11-01T09:00:00", "tamanho": 2048}
+        for abre, rota, certo in (('#versoes [data-a="versoes"]', "GET api/versoes", [versao]), ('#backup [data-a="ver-backups"]', "GET api/backups", {"disponivel": True, "backups": [copia]})):
+            with self.subTest(rota):
+                self.responder(rota, 500, {"erro": "Não consegui ler a pasta."})
+                self.js("(delete T.S.backups, true)")
+                self.clicar(abre)
+                self.pg.wait_for_function("document.querySelector('#folhas .vazio')")
+                self.assertEqual([x for x in self.texto("#folhas .vazio").split("\n") if x.strip()], ["Não consegui ler a pasta.", "Tentar de novo"])
+                self.assertNotIn("Nenhum", self.folha_texto())
+                self.responder(rota, 200, certo)
+                self.clicar('#folhas [data-a="falta-de-novo"]')
+                self.pg.wait_for_function("document.querySelectorAll('#folhas .versao-row').length === 1")
+                self.js("(T.fecharFolha(true), true)")
+
+    def test_por_que_o_backup_nao_sai(self):
+        """1.201.0 (o PADROES.md, «A aba Dados»): com menos de 2 GB livres, o Criar backup sozinho espera e o cartão diz, entre os botões e a
+        chave; o botão continua. A pasta que não deixa gravar desliga os dois."""
+        self.responder("GET api/backups", 200, {"disponivel": True, "backups": [], "sem_espaco": True})
+        self.abrir(base(), ui={"tab": "mais", "maisTela": "config", "maisAba": "dados"})
+        self.pg.wait_for_selector("#backup .bk-nota")
+        self.assertEqual(self.texto("#backup .bk-nota").replace("\u00a0", " "), "O backup sozinho está parado: há menos de 2 GB livres no Home Assistant. Libere espaço.")
+        self.assertEqual(self.js("""(() => { const r = s => document.querySelector('#backup ' + s).getBoundingClientRect();
+          return [r('.bk-nota').top - r('.bk-acoes').bottom, r('.linha-sw b').top - r('.bk-nota').bottom].map(Math.round); })()"""), [18, 18], "o vão de cima e o de baixo")
+        desligados = "[...document.querySelectorAll('#backup [data-a=\"backup\"], #backup .sw')].map(b => b.disabled)"
+        self.assertEqual(self.js(desligados), [False, False])
+        apagada = "+getComputedStyle(document.querySelector('#backup .sw')).opacity"
+        self.assertEqual(self.js(apagada), 1)
+        # com a chave desligada, não há o que dizer; ligada de novo, a frase volta
+        self.clicar("#backup .sw")
+        self.assertEqual(self.conta("#backup .bk-nota"), 0)
+        self.clicar("#backup .sw")
+        self.assertEqual(self.conta("#backup .bk-nota"), 1)
+        # abrir a aba de novo pergunta de novo: já há espaço
+        self.responder("GET api/backups", 200, {"disponivel": True, "backups": []})
+        self.clicar('.mais-abas [data-v="opcoes"]')
+        self.limpar_pedidos()
+        self.clicar('.mais-abas [data-v="dados"]')
+        self.pg.wait_for_function("window.__srv.pedidos.some(p => p.rota === 'api/backups') && window.GERENCIA_TESTE.S.backups")
+        self.assertEqual(self.conta("#backup .bk-nota"), 0)
+        # a pasta que não deixa gravar
+        self.responder("GET api/backups", 200, {"disponivel": False, "backups": []})
+        self.clicar('.mais-abas [data-v="opcoes"]')
+        self.clicar('.mais-abas [data-v="dados"]')
+        self.pg.wait_for_selector("#backup .bk-nota")
+        self.assertEqual(self.texto("#backup .bk-nota"), "O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o GerencIA em Configurações › Aplicativos do Home Assistant.")
+        self.assertEqual(self.js(desligados), [True, True])
+        self.assertLess(self.js(apagada), .5, "a chave que não responde ao toque fica apagada, como o botão")
 
     def test_o_conferir_agora_que_nao_foi_volta_a_ser_tocado(self):
         """Sem conexão, o botão ficava em «Conferindo…», desligado, até recarregar o app."""
@@ -2677,6 +2735,30 @@ class TestOrdemDosCartoesDoRelatorio1199(TelaServidor):
         self.assertEqual((self.js("T.ordemGraficos(a, T.REL_IDS).filter(id => ['o_resumo', 'dicas'].includes(id))", aj["relatorio_ordem"]), aj["relatorio_ocultos"]), (["dicas", "o_resumo"], ["bancos"]))
         self.assertTrue(self.js("document.querySelector('#folhas .ord-voltar').disabled"))
         self.assertEqual(self.dados()["ajustes"].get("graficos_ordem") or [], [], "a dos Gráficos é outra")
+
+    def test_com_tudo_escondido_o_baixar_pdf_fica_desligado(self):
+        """1.201.0: com todos os cartões da aba escondidos, o PDF sairia só com a frase: o botão desligado no lugar do link, em cada aba."""
+        self.abrir(base())
+        self.relatorio("patrimonio", ["p_resumo", "bancos"], tem_bens=True)
+        self.relatorio("graficos", ["g_resumo"])
+        self.relatorio("ob", ["o_resumo", "dicas"])
+        pdf = "(b => [b.tagName, b.textContent.trim(), !!b.disabled])(document.querySelector('#app .rel-tools > .btn'))"
+        for aba, ids in (("patrimonio", ["p_resumo", "bancos"]), ("graficos", ["g_resumo"]), ("ob", ["o_resumo", "dicas"])):
+            with self.subTest(aba):
+                self.aba(aba)
+                self.assertEqual(self.js(pdf), ["A", "Baixar PDF", False])
+                self.js("(a.forEach(id => T.mostrarGrafico(id, 'relatorio')), true)", ids)
+                self.esperar()
+                self.assertEqual(self.js(pdf), ["BUTTON", "Baixar PDF", True])
+                self.js("(T.mostrarGrafico(a, 'relatorio'), true)", ids[-1])
+                self.esperar()
+                self.assertEqual(self.js(pdf), ["A", "Baixar PDF", False], "um só à vista já basta")
+                self.js("(T.mostrarGrafico(a, 'relatorio'), true)", ids[-1])
+                self.esperar()
+        # um cartão que passou a ter o que mostrar liga o botão, sem sair da tela
+        self.relatorio("ob", ["o_resumo", "dicas", "milhas"])
+        self.js("(T.mostrarGrafico('metas', 'relatorio'), true)")
+        self.pg.wait_for_function("document.querySelector('#app .rel-tools > .btn').tagName === 'A'")
 
     def test_o_nome_dos_bens_e_sem_cartoes(self):
         self.abrir(base())

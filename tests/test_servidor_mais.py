@@ -593,7 +593,14 @@ class TestImagensBackupsVersoes(unittest.TestCase):
     def zips(self):
         return sorted(f for f in os.listdir(S.SHARE_DIR) if f.endswith((".zip", ".tmp")))
 
+    def livres(self, n):
+        """Quantos bytes livres a pasta share diz ter (um número ou um erro): os testes não dependem do disco desta máquina."""
+        p = mock.patch.object(S.shutil, "disk_usage", side_effect=n if isinstance(n, Exception) else None, return_value=mock.Mock(free=n))
+        p.start()
+        self.addCleanup(p.stop)
+
     def com_casa(self, **aj):
+        self.livres(50_000_000_000)
         antes = S.ler()
         self.addCleanup(lambda: S.salvar(antes, versao=False))
         d = dados(investimentos=[{"id": "x", "nome": "CDB Sol", "valor": 1, "indexador": "parado"}])
@@ -662,6 +669,30 @@ class TestImagensBackupsVersoes(unittest.TestCase):
             self.assertIsNone(S.backup_sozinho(), "um erro fica no registro e não para a rotina")
         self.assertEqual(self.zips(), [f for f in self.zips() if f.endswith(".tmp")])
         self.assertFalse(S.FAZENDO_BACKUP.locked(), "a vez volta")
+
+    def test_com_pouco_espaco_o_sozinho_espera(self):
+        """1.201.0 (o PADROES.md, «A aba Dados»): com menos de 2 GB livres na pasta share, o sozinho não cria nada e a tela diz; o do
+        botão continua valendo. Sem como perguntar, vale como tem espaço."""
+        self.com_casa()
+        self.share()
+        self.livres(1_999_999_999)
+        with mock.patch.object(S, "log") as log:
+            self.assertIsNone(S.backup_sozinho())
+        self.assertEqual((self.zips(), log.call_args.args), ([], ("Backup sozinho: parado, há menos de 2 GB livres na pasta share",)))
+        self.assertEqual(S.backups_da_tela(), {"disponivel": True, "backups": [], "sem_espaco": True})
+        with mock.patch.object(S.threading, "Thread") as fio:
+            self.assertEqual(S.ligar_backup_sozinho(True), "Criar backup sozinho: ligado, mas parado: há menos de 2 GB livres no Home Assistant. Libere espaço.")
+            self.assertNotIn(S.backup_sozinho, [c.kwargs.get("target") for c in fio.call_args_list])
+        nome = S.fazer_backup()["arquivo"]
+        self.assertEqual(self.zips(), [nome], "o Criar backup do botão continua")
+        self.share()
+        for tem in (2_000_000_000, OSError("não sei")):
+            self.livres(tem)
+            self.assertEqual(S.backups_da_tela(), {"disponivel": True, "backups": []}, tem)
+            self.assertTrue(S.backup_sozinho(), tem)
+            self.share()
+        with mock.patch.object(S.os, "access", return_value=False):
+            self.assertEqual(S.backups_da_tela(), {"disponivel": False, "backups": []}, "a pasta que não deixa gravar")
 
     def test_ligar_pela_tela_e_pelo_correria(self):
         """Ligar a chave faz o da semana na hora, se ele falta."""

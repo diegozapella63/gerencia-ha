@@ -928,9 +928,9 @@ class TestMaisCaixa(TelaMais):
         self.clicar("#nav .add")
         self.assertEqual(self.folha(), "Nova categoria")
         self.assertEqual(self.texto('.folha [data-a="cat-tipo"].on'), "Gasto", "a Nova categoria começa em Gasto")
-        # 1.142.0 (o dono: "nome acima, tipo embaixo")
-        self.assertEqual(self.js("[...document.querySelectorAll('#folhas .folha-corpo > .campo')].map(c => c.querySelector('#cat-nome') ? 'nome' : c.querySelector('[data-a=\"cat-tipo\"]') ? 'tipo' : c.matches('[data-dobra=\"cat-cor\"]') ? 'cor' : '?')"),
-                         ["nome", "tipo", "cor"])
+        # 1.142.0 (o dono: "nome acima, tipo embaixo"); 1.201.0: o Limite por mês embaixo do tipo
+        self.assertEqual(self.js("[...document.querySelectorAll('#folhas .folha-corpo > .campo')].map(c => c.querySelector('#cat-nome') ? 'nome' : c.querySelector('[data-a=\"cat-tipo\"]') ? 'tipo' : c.querySelector('#cat-limite') ? 'limite' : c.matches('[data-dobra=\"cat-cor\"]') ? 'cor' : '?')"),
+                         ["nome", "tipo", "limite", "cor"])
         self.preencher("#cat-nome", "Viagens")
         self.clicar('.folha [data-a="cat-cor"][data-v="#3CCBDA"]')
         self.clicar('[data-a="cat-salvar"]:not([data-mais])')
@@ -1282,6 +1282,71 @@ class TestIntegracoes(TelaMais):
         self.abrir(base(bancos=BANCOS, ajustes={"ia": False}), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})
         self.pg.wait_for_selector("#op-caixa, #op-invest, #perda-bens")
         self.assertEqual(self.conta("#op-ben"), 0, "sem a IA, o Procurar sozinho não existe")
+
+    def test_1_201_avisar_da_conta_que_vence(self):
+        """1.201.0 (GE-R41, "todas as ideias"): em Opções › Fluxo de caixa, o Avisar no celular (de início, desligado): o Horário e os dias
+        antes em botões, com o Outro, e Quem recebe, num quadro recuado."""
+        self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})
+        self.pg.wait_for_selector("#op-caixa")
+        aj = lambda *ks: [self.dados()["ajustes"][k] for k in ks]  # noqa: E731
+        on = lambda acao: self.textos(f'#op-caixa [data-a="{acao}"].on')  # noqa: E731
+        self.assertEqual(self.pg.locator('#op-caixa [data-k="conta_aviso"]').get_attribute("aria-checked"), "false", "de início, desligado")
+        self.assertEqual(self.conta('#op-caixa [data-a="aviso-hora"], #op-caixa [data-a="aviso-pessoa"]'), 0)
+        self.clicar('#op-caixa [data-k="conta_aviso"]')
+        self.pg.wait_for_selector('#op-caixa .quem-p.on')
+        self.assertEqual(aj("conta_aviso", "conta_aviso_para", "conta_aviso_hora", "conta_aviso_dias"), [True, ["person.ana"], "09:00", 1], "começa com quem está usando")
+        self.assertEqual(self.textos('#op-caixa .sub-box .lbl, #op-caixa .sub-box .campo > label'), ["Horário", "Quantos dias antes", "Quem recebe"])
+        # o horário
+        self.assertEqual(self.textos('#op-caixa [data-a="aviso-hora"]'), ["08:00", "09:00", "12:00", "18:00", "Outro"])
+        self.assertEqual((on("aviso-hora"), self.conta('#op-caixa select[data-aviso-hora]')), (["09:00"], 0))
+        self.clicar('#op-caixa [data-a="aviso-hora"][data-v="18:00"]')
+        self.assertEqual((on("aviso-hora"), aj("conta_aviso_hora")), (["18:00"], ["18:00"]))
+        self.clicar('#op-caixa [data-a="aviso-hora"]:last-child')
+        self.assertEqual((on("aviso-hora"), aj("conta_aviso_hora"), self.pg.locator('#op-caixa select[data-aviso-hora]').input_value()), (["Outro"], ["20:00"], "20:00"))
+        self.pg.select_option('#op-caixa select[data-aviso-hora]', "06:30")
+        self.esperar()
+        self.assertEqual((on("aviso-hora"), aj("conta_aviso_hora")), (["Outro"], ["06:30"]))
+        self.clicar('#op-caixa [data-a="aviso-hora"].on')
+        self.assertEqual(aj("conta_aviso_hora"), ["06:30"], "tocar no Outro de novo não muda o horário")
+        self.js("(T.S.d.ajustes.conta_aviso_hora = '07:15', T.render(), true)")
+        self.assertEqual((on("aviso-hora"), self.pg.locator('#op-caixa select[data-aviso-hora]').input_value()), (["Outro"], "07:15"), "o que veio do CorrerIA entra na caixa")
+        self.clicar('#op-caixa [data-a="aviso-hora"][data-v="08:00"]')
+        self.assertEqual((aj("conta_aviso_hora"), self.conta('#op-caixa select[data-aviso-hora]')), (["08:00"], 0))
+        # quantos dias antes
+        self.assertEqual((self.textos('#op-caixa [data-a="conta-dias"]'), on("conta-dias")), (["No dia", "1 dia", "2 dias", "3 dias", "5 dias", "Outro"], ["1 dia"]))
+        self.clicar('#op-caixa [data-a="conta-dias"][data-v="0"]')
+        self.assertEqual((on("conta-dias"), aj("conta_aviso_dias")), (["No dia"], [0]))
+        self.esperar_aviso("No dia")
+        self.clicar('#op-caixa [data-a="conta-dias"]:last-child')
+        campo = self.pg.locator('#op-caixa [data-outro-dias]')
+        self.assertEqual((on("conta-dias"), campo.input_value(), campo.get_attribute("aria-label"), self.texto('#op-caixa .outro-n')), (["Outro"], "10", "Quantos dias antes", "dias antes"))
+        for v, fica, aviso in (("31", 10, "Use de 1 a 30 dias."), ("0", 10, "Use de 1 a 30 dias."), ("7", 7, "7 dias antes"), ("1", 1, "1 dia antes")):
+            with self.subTest(dias=v):
+                campo.fill(v)
+                campo.dispatch_event("change")
+                self.esperar_aviso(aviso)
+                self.assertEqual(aj("conta_aviso_dias"), [fica])
+        self.assertEqual((on("conta-dias"), self.conta('#op-caixa [data-outro-dias]')), (["1 dia"], 0), "o número de um dos botões marca o botão")
+        # quem recebe e o Testar
+        self.clicar('#op-caixa [data-a="aviso-pessoa"][data-v="person.beto"]')
+        self.assertEqual(aj("conta_aviso_para", "inv_aviso_para"), [["person.ana", "person.beto"], []])
+        self.assertEqual(self.conta('#op-caixa [data-a="aviso-testar"][data-v="contas"]:not([disabled])'), 1)
+        self.clicar('#op-caixa [data-k="conta_aviso"]')
+        self.assertEqual((aj("conta_aviso"), self.conta('#op-caixa .sub-op')), ([False], 0))
+
+    def test_1_201_avisar_do_investimento_que_vence(self):
+        """1.201.0 (GE-R03): em Opções › Investimentos, a chave com o Quem recebe; os dias e a hora são fixos, ditos na frase."""
+        self.abrir(base(bancos=BANCOS), ui={"tab": "mais", "maisTela": "config", "maisAba": "opcoes"})
+        self.pg.wait_for_selector("#op-invest")
+        self.assertIn("Os investimentos que vencem: 7 dias antes e no dia, às 9h.", self.texto("#op-invest"))
+        self.assertEqual(self.conta('#op-invest .sub-op'), 0, "de início, desligado")
+        self.clicar('#op-invest [data-k="inv_aviso"]')
+        self.pg.wait_for_selector('#op-invest .quem-p.on')
+        self.assertEqual([self.dados()["ajustes"][k] for k in ("inv_aviso", "inv_aviso_para", "conta_aviso", "conta_aviso_para")], [True, ["person.ana"], False, []])
+        self.assertEqual(self.textos('#op-invest .sub-box .campo > label, #op-invest .sub-box .lbl'), ["Quem recebe"])
+        self.clicar('#op-invest [data-a="aviso-pessoa"][data-v="person.ana"]')
+        self.assertEqual(self.dados()["ajustes"]["inv_aviso_para"], [])
+        self.assertEqual(self.conta('#op-invest [data-a="aviso-testar"][data-v="investimentos"]'), 1)
 
     def test_1_101_conta_de_luz_pelo_consumo(self):
         """1.101.0: o cartão Conta de luz: o fixo, o medidor, o preço do kWh (pela IA ou escrito) e o percentual a mais; ligado,

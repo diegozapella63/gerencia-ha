@@ -60,6 +60,7 @@ gerencia/app/emails.py        faturas por e-mail: escuta o evento imap_content d
 gerencia/app/pdf.py           PDF feito à mão (Helvetica, A4 em pé ou deitada, fotos JPG) para o Baixar PDF dos relatórios;
                               o mesmo do CorrerIA e do InventarIA (o `tools/iguais.py` confere)
 gerencia/app/avisos.py        avisos no celular: as pessoas da casa e os celulares delas (mesma regra do phones.js do ResolvIA), o envio
+gerencia/app/vencimentos.py   1.201.0: os avisos no celular da conta e do investimento que vencem: os ajustes, o que avisar e o texto
 gerencia/app/brasilapi.py     1.165.0: feriados nacionais e a lista oficial dos bancos da BrasilAPI, guardados em /data (sem internet, a conta e os comuns)
 gerencia/app/cambio.py        1.100.0: a PTAX do Banco Central (dólar, euro, libra) para lançar em outra moeda (uma estimativa)
 gerencia/app/energia.py       1.101.0: a Conta de luz pelo consumo de um medidor do Home Assistant (o gasto e a projeção do mês)
@@ -154,6 +155,8 @@ O que o dono pediu e ainda vale só aqui (entre parênteses, a versão de origem
 - O fixo de tantos em tantos meses guarda `freq: "meses"` e `cada` (2 a 120); de quanto em quanto tempo ele cai se pergunta ao `meses_fixo`/`mesesFixo`, nunca ao `freq` (1.192.0)
 - Feriados e bancos da BrasilAPI (`brasilapi.py`, cache em `/data`); sem internet, a conta do `calc.py`/`app.js` e a lista `COMUNS`/`BANCOS_BR`: o app nunca depende da rede para isso (1.165.0)
 - Caixa, previsão e fim do mês usam a competência configurada (`mes_fecha`, `fim_comp`/`fimComp`), igual no calc.py e no app.js (1.150.0)
+- O **Limite por mês** é da categoria de gasto (`limite`) e conta como o Gastos por categoria: o mês do caixa, pela data da compra (`limites_do_mes`/`limitesDoMes`); o aviso do Agora só informa (1.201.0)
+- **O que vence, no celular** (`vencimentos.py`, `vence_vez`): uma mensagem por dia de cada assunto; a conta avisa uma vez antes de vencer e outra quando atrasa, e o que já foi fica em `/data/vence_aviso.json` (1.201.0)
 - Casa nova começa no básico: `casa_nova()` com integração, bens e dicas desligados; casa com arquivo antigo fica com os padrões ligados (1.109.0)
 - **Começar do zero** apaga tudo menos as configurações: também as metas, a conversa e as faturas do e-mail com os PDFs (`zerar_extras`; os `vistos` ficam); grava por cima mesmo com o `gerencia.json` que não abre (1.107.0, 1.153.15)
 - **Benefícios** são dois cartões: **Benefícios Gerais** (sem os de conta com cartão) e **Benefícios de Cartões**, cada um com Novo benefício e Procurar de todos; o achado vai para **Para conferir** (1.161.0)

@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.200.0';
+const VERSAO = '1.201.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -112,7 +112,8 @@ const INDICES_PADRAO = { cdi: 13.65, selic: 13.75, ipca: 4.58, tr: 0.17, auto: t
 const AJUSTES_PADRAO = { tema: 'auto', cor: '#62B5FF', cor_dia: true, corrigir: true, sensores: false, sensores_v: 2, ia_entidade: '', ia_fotos: '', ia_pesquisa: '', voz_motor: '', bens: true, bens_taxas: {}, dicas_fora: [], integracao: true, ia: true, dicas: true, prever_dia: true,
   op_cdi: null, op_pre: null, op_ipca: null, op_aviso: false, op_para: [], op_hora: '10:00', op_dias: 1, op_simular: 10000,
   mes_fecha: 'ultimo', mes_dia: 10, mes_fixo: '', hora_on: false, hora_fixo: '', hora_valor: 0, hora_mes: 160, hora_aviso: false, hora_aviso_hora: '18:00', hora_aviso_dias: [1, 2, 3, 4, 5], hora_aviso_para: [], hora_folgas: [], en_cada: 0, en_aviso: false, en_para: [],
-  ben_auto: false, ben_dias: 30, ben_hora: '10:00', ben_para: [], oportunidades: true, graficos_ordem: [], graficos_ocultos: [], agora_ordem: [], agora_ocultos: [], relatorio_ordem: [], relatorio_ocultos: [], backup_auto: true, avisos_vistos: [] };
+  ben_auto: false, ben_dias: 30, ben_hora: '10:00', ben_para: [], oportunidades: true, graficos_ordem: [], graficos_ocultos: [], agora_ordem: [], agora_ocultos: [], relatorio_ordem: [], relatorio_ocultos: [], backup_auto: true, avisos_vistos: [],
+  conta_aviso: false, conta_aviso_para: [], conta_aviso_hora: '09:00', conta_aviso_dias: 1, inv_aviso: false, inv_aviso_para: [] };
 
 /* ------------------------------------------------------------------ util */
 const $ = (s, el = document) => el.querySelector(s);
@@ -975,7 +976,7 @@ function apiDemo() {
     },
     async backups() {
       const b = k => ({ nome: `gerencia-${iso(new Date(hoje().getTime() - k * 864e5))}-2105.zip`, tamanho: 182000 - k * 1500, quando: new Date(Date.now() - k * 864e5 - 3 * 36e5).toISOString() });
-      return [b(0), b(7), b(14)];
+      return { disponivel: true, backups: [b(0), b(7), b(14)] };
     },
     async restaurarBackup() { throw new Error('Na prévia não dá para restaurar backups.'); },
     async extrato() {
@@ -1270,7 +1271,9 @@ function dadosDaParte(t) {
 // 1.192.0 (o dono: "tirar o de quem é do filtro de relatóprios"): o Relatório é da casa toda, na tela e no PDF; o De quem fica nos
 // Gráficos e nas listas. Sem nenhum bem, não sobra o que escolher: só o Baixar PDF
 // 1.192.0: com os dados que não abriram, o PDF sairia da casa vazia: desligado, com o porquê no lugar do relatório
-const botaoPdf = (href, nome) => S.d.dados.nao_abriu ? `<button class="btn pri" disabled>${ic('download', 'ic-s')}Baixar PDF</button>`
+// 1.201.0: e com todos os cartões da aba escondidos (R: a escolha e a parte da aba), como no ResolvIA
+const relTudoEscondido = R => cartoesRel(R).length > 0 && cartoesRel(R).every(id => cartoesGraf(S.d.ajustes.relatorio_ocultos, REL_IDS).includes(id));
+const botaoPdf = (href, nome, R) => S.d.dados.nao_abriu || relTudoEscondido(R) ? `<button class="btn pri" disabled>${ic('download', 'ic-s')}Baixar PDF</button>`
   : `<a class="btn pri" data-a="rel-pdf" href="${href}" download="${esc(nome)}">${ic('download', 'ic-s')}Baixar PDF</a>`;
 const temBensRel = () => bensOn() || S.d.investimentos.some(i => i.tipo === 'bens' && i.titular !== 'terceiros');
 /* 1.199.0 (o dono: "RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS"): embaixo de cada aba do Relatório, o botão Ordem
@@ -1279,7 +1282,7 @@ const corpoRel = R => '<div id="rel-corpo" class="rel-corpo"></div>' + (cartoesR
 const cartoesRel = R => (R.escolhas && R.escolhas.cartoes) || [];
 function telaRelatorio() {
   const e = REL.escolhas || { tem_bens: temBensRel(), rotulo_det: 'Detalhar bens', pdf: 'patrimonio.pdf' }, q = relQuery(false);
-  const pdf = botaoPdf(`relatorio.pdf${q ? `?${esc(q)}` : ''}`, e.pdf);
+  const pdf = botaoPdf(`relatorio.pdf${q ? `?${esc(q)}` : ''}`, e.pdf, REL);
   if (!e.tem_bens) return `<div class="rel-tools rel-so-pdf">${pdf}</div>${corpoRel(REL)}`;
   // 1.127.0 (o dono: "o relatório do gerencia está com 3 linhas, criar a parte de filtros igual o padrão das outras telas e
   // principalmente do inventaria"; "o baixar pdf deve ficar do lado igual nos outros apps"): o Detalhar no Filtros, num cartão
@@ -1306,7 +1309,7 @@ function telaRelatorioOB() {
   const val = (MOSTRAR_OB.find(([k]) => k === REL_OB.mostrar) || MOSTRAR_OB[0])[1];
   return `<div class="rel-tools">
     <div class="card alto-lista">${filtrosHtml('relob', val, corpo)}</div>
-    ${botaoPdf(`relatorio-oportunidades.pdf?${esc(relObQuery(false))}`, e.pdf)}
+    ${botaoPdf(`relatorio-oportunidades.pdf?${esc(relObQuery(false))}`, e.pdf, REL_OB)}
   </div>${corpoRel(REL_OB)}`;
 }
 // 1.166.0: Mais › Relatório › Gráficos, os mesmos dos Gráficos (o servidor desenha pelo graficos.py): o Baixar PDF e a parte
@@ -1329,7 +1332,7 @@ const relGrQuery = parte => {
    fim da parte e do PDF */
 function telaRelatorioGraf() {
   const e = REL_GR.escolhas || { pdf: 'graficos.pdf' }, h = horasCfg().ligado;
-  const pdf = botaoPdf(`relatorio-graficos.pdf${h && REL_GR.horas ? '?horas=1' : ''}`, e.pdf);
+  const pdf = botaoPdf(`relatorio-graficos.pdf${h && REL_GR.horas ? '?horas=1' : ''}`, e.pdf, REL_GR);
   if (!h) return `<div class="rel-tools rel-so-pdf">${pdf}</div>${corpoRel(REL_GR)}`;
   const corpo = `<div class="linha-sw rel-det rel-horas"><div>${tituloLinha('clock', 'Apontamento de horas')}<span>As horas lançadas, dia a dia, no relatório e no PDF.</span></div><button class="sw${REL_GR.horas ? ' on' : ''}" data-a="relgr-horas" role="switch" aria-checked="${REL_GR.horas}" aria-label="Apontamento de horas"></button></div>`;
   return `<div class="rel-tools">
@@ -1340,7 +1343,7 @@ function telaRelatorioGraf() {
 // depois de cada render: o #rel-corpo é novo, então a parte vai de novo para ele; pede ao servidor quando a escolha muda
 function pintarRelatorio() {
   // a tela de novo quando muda o que ela mostra (o Detalhar, o nome do PDF que o Baixar PDF dá, a Ordem dos cartões)
-  const mudou = (a, b) => !a || a.pdf !== b.pdf || !!a.tem_bens !== !!b.tem_bens || !(a.cartoes || []).length !== !(b.cartoes || []).length;
+  const mudou = (a, b) => !a || a.pdf !== b.pdf || !!a.tem_bens !== !!b.tem_bens || (a.cartoes || []).join() !== (b.cartoes || []).join();
   pintarParteRel(REL, 'patrimonio', 'relatorio', relQuery, mudou);
   pintarParteRel(REL_OB, 'ob', 'relatorio-oportunidades', relObQuery, mudou);
   pintarParteRel(REL_GR, 'graficos', 'relatorio-graficos', relGrQuery, mudou);
@@ -1602,8 +1605,11 @@ const cardAvisos = av => av.length ? `<div class="card flush avisos"><div class=
    é {n, html}: n é quanto ele soma no número, 0 no que só avisa (a conta dos próximos dias, a fatura que a IA está lendo). */
 function avisosAgora(h = hoje()) {
   if (!S.d || (!S.d.investimentos.length && !temCaixa())) return [];
-  return [...avisosEmail(), ...avisosCaixa(h), ...avisosHoras(), ...avisosInv(h), ...avisosBeneficios(h)];
+  return [...avisosEmail(), ...avisosCaixa(h), ...avisosHoras(), ...avisosInv(h), ...avisosBeneficios(h), ...avisosLimite()];
 }
+// 1.201.0 (GE-R01): a categoria que chegou a 90% do Limite por mês; só informa (0 no número), e o toque abre a categoria no Caixa
+const avisosLimite = () => limitesDoMes().map(({ c, v, lim }) => aviso(0, `data-a="cat-limite" data-v="${esc(c.id)}"`, v > lim ? 'alerta' : 'terc', 'gauge',
+  `${esc(c.nome)} ${v > lim ? 'passou do' : v === lim ? 'chegou ao' : 'perto do'} limite`, `${brl(v, 0)} de ${brl(lim, 0)} neste mês`));
 // uma linha dos Avisos: o ícone (com a cor), o título, a frase e, no fim, o valor
 const aviso = (n, acao, tom, icone, titulo, texto, valor = '') => ({ n, html: `<button class="op" ${acao}><div class="op-ic ${tom}">${ic(icone)}</div>
   <div class="op-t"><b>${titulo}</b><span>${esc(texto)}</span></div>${valor}${ic('chev', 'chev')}</button>` });
@@ -4073,7 +4079,8 @@ function voltarOrdem(q) {
   });
 }
 /* O PADROES.md, «Mudar a ordem é arrastar e soltar»: a alça (o .grip com o data-arrasta) leva a linha, as outras abrem espaço
-   e o soltar grava a ordem nova. Pelo ponteiro (o dedo e o mouse), como o _cardDragStart do ResolvIA. */
+   e o soltar grava a ordem nova. Pelo ponteiro (o dedo e o mouse), como o _cardDragStart do ResolvIA. 1.201.0: perto do alto ou
+   do pé da janela, ela rola sozinha (a última linha vai ao alto num gesto só) */
 function arrastarLinha(ev, grip) {
   const linha = grip.closest('[data-cartao]');
   if (!linha || ev.button > 0) return;
@@ -4082,12 +4089,14 @@ function arrastarLinha(ev, grip) {
   if (linhas.length < 2) return;
   ev.preventDefault();
   const rects = linhas.map(r => r.getBoundingClientRect()), meios = rects.map(r => r.top + r.height / 2);
-  const st = { y: ev.clientY, alvo: de };
+  // o fim da rolagem medido antes: a linha levada, que passa do pé, não faz a janela crescer
+  const sc = rolaFolha(linha.closest('.folha')), sc0 = sc.scrollTop, maximo = sc.scrollHeight - sc.clientHeight;
+  const st = { y: ev.clientY, ly: ev.clientY, alvo: de, raf: 0 };
   try { grip.setPointerCapture(ev.pointerId); } catch (e) { /* sem captura */ }
   linha.classList.add('arrastando');
   linhas.forEach((r, i) => i !== de && r.classList.add('abrindo'));
-  const mover = e => {
-    const dy = e.clientY - st.y;
+  const pos = () => {
+    const dy = st.ly - st.y + sc.scrollTop - sc0;
     linha.style.transform = `translateY(${dy}px)`;
     let t = 0;
     for (let i = 0; i < linhas.length; i++) if (i !== de && meios[i] < meios[de] + dy) t++;
@@ -4095,10 +4104,21 @@ function arrastarLinha(ev, grip) {
     linhas.forEach((r, i) => {
       if (i === de) return;
       const vai = de < t && i > de && i <= t ? -1 : t < de && i >= t && i < de ? 1 : 0;
-      r.style.transform = vai ? `translateY(${rects[i + vai].top - rects[i].top}px)` : '';
+      r.style.transform = vai ? `translateY(${vai * rects[de].height}px)` : '';  // a altura da linha levada: um nome de duas linhas não encosta
     });
   };
+  const rolar = () => {
+    const b = sc.getBoundingClientRect(), alto = b.top + 48, baixo = b.bottom - 48;
+    // só para o lado em que a linha foi: pegar a que já está na borda não rola nada
+    const passou = st.ly < Math.min(st.y, alto) ? st.ly - alto : st.ly > Math.max(st.y, baixo) ? st.ly - baixo : 0;
+    const vai = Math.max(0, Math.min(maximo, sc.scrollTop + Math.sign(passou) * Math.min(10, Math.ceil(Math.abs(passou) / 6))));
+    if (passou && vai !== sc.scrollTop) { sc.scrollTop = vai; pos(); }
+    st.raf = requestAnimationFrame(rolar);
+  };
+  st.raf = requestAnimationFrame(rolar);
+  const mover = e => { st.ly = e.clientY; pos(); };
   const fim = () => {
+    cancelAnimationFrame(st.raf);
     grip.removeEventListener('pointermove', mover); grip.removeEventListener('pointerup', fim); grip.removeEventListener('pointercancel', fim);
     linhas.forEach(r => { r.style.transform = ''; r.classList.remove('arrastando', 'abrindo'); });
     if (st.alvo !== de) soltarGrafico(linha.dataset.cartao, linhas[st.alvo].dataset.cartao, linha.parentElement.dataset.q);
@@ -4155,20 +4175,32 @@ function abrirMesCat() {
           return `<button type="button" class="cal-m${ym === on ? ' on' : ''}${ym === hj ? ' hoje' : ''}" data-a="cat-mes" data-v="${ym}" aria-pressed="${ym === on}" aria-label="${MESES_LONGOS[k]} de ${y}">${t}</button>`; }).join('')}</div></div>` };
   });
 }
+// a soma (v) e a conta (n) de uma lista de lançamentos por categoria (k: o id, ou '-' sem), sem os ajustes de saldo
+function porCategoria(lista, tipo) {
+  const m = new Map();
+  for (const l of lista) {
+    if (l.ajuste || l.tipo !== tipo) continue;
+    const k = l.categoria || '-', g = m.get(k) || { k, v: 0, n: 0 };
+    g.v += +l.valor || 0; g.n++;
+    m.set(k, g);
+  }
+  return m;
+}
+/* 1.201.0 (GE-R01): o Limite por mês de uma categoria de gasto (0: sem). No mês, a linha dela diz «de R$ 800» e a barra é a do
+   limite, vermelha ao passar; a partir de 90%, uma linha nos Avisos do Agora. As contas são as do calc.limites_do_mes */
+const LIMITE_PERTO = .9;
+const limiteCat = c => (c && c.tipo !== 'receita' && +c.limite > 0 ? round2(c.limite) : 0);
+function limitesDoMes() {
+  const cs = S.d.categorias.filter(limiteCat);
+  if (!cs.length) return [];
+  const g = porCategoria(lancamentosCompetencia(compHoje()), 'despesa');
+  return cs.map(c => ({ c, lim: limiteCat(c), v: round2(g.has(c.id) ? g.get(c.id).v : 0) })).filter(x => x.v >= x.lim * LIMITE_PERTO)
+    .sort((x, y) => y.v / y.lim - x.v / x.lim || x.c.nome.localeCompare(y.c.nome, 'pt-BR'));
+}
 function cxCategoriasTipo(ym, tipo, pre = 'cx-', ate = ym) {
   const u = S.ui, gasto = tipo === 'despesa';
   const id = gasto ? 'por-categoria' : 'por-recebimento', titulo = gasto ? 'Gastos por categoria' : 'Recebimentos por categoria';
-  const agrupar = lista => {
-    const m = new Map();
-    for (const l of lista) {
-      if (l.ajuste || l.tipo !== tipo) continue;
-      const k = l.categoria || '-';
-      const g = m.get(k) || { k, v: 0, n: 0 };
-      g.v += +l.valor || 0; g.n++;
-      m.set(k, g);
-    }
-    return m;
-  };
+  const agrupar = lista => porCategoria(lista, tipo);
   // 1.174.0: de um mês (ym) até outro (ate); com vários, a soma deles e quanto dá por mês, sem a média dos 3 meses antes
   const meses = [];
   for (let m = ym; m <= ate; m = addYm(m, 1)) meses.push(m);
@@ -4179,9 +4211,11 @@ function cxCategoriasTipo(ym, tipo, pre = 'cx-', ate = ym) {
   let gs = [...atual.values()].sort((a, b) => b.v - a.v);
   const total = gs.reduce((s, g) => s + g.v, 0);
   if (!gs.length) return cxSec(id, 'chart-column', titulo, `<div class="vazio">Nenhum ${gasto ? 'gasto' : 'recebimento'} ${quando}.</div>`, '', false, pre);
-  if (gs.length > 8) {
-    const resto = gs.slice(7);
-    gs = gs.slice(0, 7).concat([{ k: '_outras', v: resto.reduce((s, g) => s + g.v, 0), n: resto.reduce((s, g) => s + g.n, 0), outras: resto.length }]);
+  // 1.201.0: num mês só, a que tem limite mostra quanto dele já foi, e nunca vai para as Outras
+  const lim = g => um && gasto ? limiteCat(catDe(g.k)) : 0;
+  const resto = gs.length > 8 ? gs.slice(7).filter(g => !lim(g)) : [];
+  if (resto.length > 1) {
+    gs = gs.filter(g => !resto.includes(g)).concat([{ k: '_outras', v: resto.reduce((s, g) => s + g.v, 0), n: resto.reduce((s, g) => s + g.n, 0), outras: resto.length }]);
   }
   const chave = g => `${tipo}:${g.k}`, sel = gs.find(g => chave(g) === u.cxSel);
   const nome = g => g.k === '_outras' ? `Outras (${g.outras})` : g.k === '-' ? 'Sem categoria' : (catDe(g.k)?.nome || 'Sem categoria');
@@ -4194,11 +4228,13 @@ function cxCategoriasTipo(ym, tipo, pre = 'cx-', ate = ym) {
     <div class="pilha" role="img" aria-label="Divisão por categoria">${gs.map(g => `<i data-a="cx-sel" data-t="${tipo}" data-v="${esc(g.k)}" style="--c:${cor(g)};flex:${g.v / total} 1 0"></i>`).join('')}</div>
     <div class="comps">${gs.map(g => {
       const media = g.k === '_outras' || !um ? null : ant.reduce((s, m) => s + (m.get(g.k)?.v || 0), 0) / 3;
-      const dif = media ? (g.v - media) / media * 100 : null;
-      return `<div class="comp${u.cxSel === chave(g) ? ' on' : ''}" data-a="cx-sel" data-t="${tipo}" data-v="${esc(g.k)}" style="--c:${cor(g)}">
+      const dif = media ? (g.v - media) / media * 100 : null, l = lim(g), mais = l ? round2(g.v - l) : 0;
+      const pe = l ? `de ${brl(l, 0)}${mais > 0 ? ` · <b>${brl(mais, mais < 1 ? 2 : 0)} acima</b>` : ''}`
+        : `${pct1(g.v / total * 100)}%${dif != null && Math.abs(dif) >= 10 ? ` · ${dif > 0 ? '▲' : '▼'} ${pct(Math.round(Math.abs(dif)))}%` : ''}`;
+      return `<div class="comp${u.cxSel === chave(g) ? ' on' : ''}${mais > 0 ? ' passou' : ''}" data-a="cx-sel" data-t="${tipo}" data-v="${esc(g.k)}" style="--c:${cor(g)}">
         <span class="sq"></span><div class="nm"><b>${esc(nome(g))}</b><span class="sub">${plural(g.n, 'lançamento', 'lançamentos')}${media ? ` · média ${brl(media, 0)}` : !um ? ` · ${brl(g.v / meses.length, 0)} por mês` : ''}</span></div>
-        <div class="vl">${brl(g.v, 0)}<small>${pct1(g.v / total * 100)}%${dif != null && Math.abs(dif) >= 10 ? ` · ${dif > 0 ? '▲' : '▼'} ${pct(Math.round(Math.abs(dif)))}%` : ''}</small></div>
-        <div class="barra"><i style="width:${(g.v / gs[0].v * 100).toFixed(1)}%"></i></div></div>`;
+        <div class="vl">${brl(g.v, 0)}<small>${pe}</small></div>
+        <div class="barra"><i style="width:${Math.min(100, g.v / (l || gs[0].v) * 100).toFixed(1)}%"></i></div></div>`;
     }).join('')}</div></div>
     ${gasto ? '<p class="nota">Pela data da compra.</p>' : ''}`, '', false, pre);
 }
@@ -4688,12 +4724,12 @@ function outroForm(f, form, acao, uns, { antes = 'A cada', erro = false, ajuda =
 }
 const digitarCada = (f, el) => { f.cada = el.value = el.value.replace(/\D/g, '').slice(0, 3); pintarFolhaDepois(); };
 // nas Configurações, que gravam na hora: tocar no Outro começa em 10 dias, e o número grava ao sair dele (data-outro-dias)
-function escolhaDias(k, acao, prontas, vale, rotulo, antes = '', cls = '') {
+function escolhaDias(k, acao, prontas, vale, rotulo, antes = '', cls = '', fim = '') {
   const outro = !prontas.some(([v]) => v === vale);
-  return `<div class="seg mini${cls}" data-sc-grade role="radiogroup" aria-label="${rotulo}">${prontas.map(([v, t]) =>
-    `<button class="${v === vale ? 'on' : ''}" role="radio" aria-checked="${v === vale}" data-a="${acao}" data-v="${v}">${ic(v ? 'calendar' : 'x', 'ic-s')}${t}</button>`).join('')}${
+  return `<div class="seg mini${cls}" data-sc-grade role="radiogroup" aria-label="${rotulo}">${prontas.map(([v, t, icone]) =>
+    `<button class="${v === vale ? 'on' : ''}" role="radio" aria-checked="${v === vale}" data-a="${acao}" data-v="${v}">${ic(icone || (v ? 'calendar' : 'x'), 'ic-s')}${t}</button>`).join('')}${
     btOutro(outro, `role="radio" aria-checked="${outro}" data-a="${acao}" data-v="${outro ? vale : 10}"`)}</div>${
-    outro ? numOutro(vale, `data-outro-dias="${k}" aria-label="A cada quantos dias"`, { antes, depois: vale === 1 ? 'dia' : 'dias' }) : ''}`;
+    outro ? numOutro(vale, `data-outro-dias="${k}" aria-label="${fim ? `Quantos dias${fim}` : 'A cada quantos dias'}"`, { antes, depois: (vale === 1 ? 'dia' : 'dias') + fim }) : ''}`;
 }
 // 1.152.0: Se cair no fim de semana, no fixo novo (Todo mês, Todo ano, Outro) e no que já existe (vale no Salvar todos os meses).
 // O exemplo é a próxima vez que o dia cai num sábado, domingo ou feriado (1.165.0), a partir do mês da data.
@@ -5171,6 +5207,8 @@ function abrirCategoria(id, tipo) {
           <div class="ajuda com-ic">${ic('info', 'ic-s')}<span>Categoria fixa: os Descontos na fonte valem só nela. Muda só a cor.</span></div></div>`
         : `<div class="campo"><label for="cat-nome">Nome</label><textarea id="cat-nome" rows="1" class="inp grow${FC.erro ? ' erro' : ''}" data-fc="nome" aria-required="true" placeholder="${FC.tipo === 'despesa' ? 'Ex.: Farmácia, Viagens' : 'Ex.: Aluguel recebido'}" autocomplete="off">${esc(FC.nome)}</textarea>${FC.erro ? `<div class="msg-erro">${FC.erro}</div>` : ''}</div>`}
         ${FC.id ? '' : `<div class="campo"><div class="lbl">Tipo</div><div class="seg" style="margin:0"><button class="${FC.tipo === 'despesa' ? 'on' : ''}" data-a="cat-tipo" data-v="despesa">${ic('minus')}Gasto</button><button class="${FC.tipo === 'receita' ? 'on' : ''}" data-a="cat-tipo" data-v="receita">${ic('plus')}Recebimento</button></div></div>`}
+        ${FC.tipo === 'despesa' ? `<div class="campo"><label for="cat-limite">Limite por mês</label><div class="pref"><span>R$</span><input id="cat-limite" inputmode="decimal" autocomplete="off" data-fc="limite" value="${typeof FC.limite === 'number' ? NF2.format(FC.limite).replace(/,00$/, '') : esc(FC.limite || '')}" placeholder="Sem limite"></div>
+          <div class="ajuda">O Agora avisa quando os gastos do mês chegam a 90%.</div></div>` : ''}
         <div class="campo dobra-c" data-dobra="cat-cor"><div class="lbl">Cor<span class="fl-val cor-val" style="--c:${FC.cor}" aria-hidden="true"></span></div>${etiquetasCor(corNaPaleta(FC.cor), 'cat-cor', 'Cor da categoria')}</div>
         ${S.d.ajustes.correria === true && FC.tipo === 'despesa' ? campoIndicador() : ''}
         ${n ? `<p style="color:var(--muted);margin:0">${plural(n, 'lançamento usa', 'lançamentos usam')} esta categoria.</p>` : ''}`,
@@ -7868,10 +7906,10 @@ const maisCab = (icone, titulo, aside = '', extra = '') => `<div class="mais-hea
 const dobrarRot = (cabecas, escopo) => `<button type="button" class="dobrar-tudo dt-rot" data-cabecas="${cabecas}" data-escopo="${escopo}" data-min="1" hidden></button>`;
 const maisLead = t => `<p class="painel-lead">${t}</p>`;
 const chave = (k, on, rotulo, acao = 'ajuste', fora = false) => `<button class="sw${on ? ' on' : ''}" data-a="${acao}" data-k="${k}" role="switch" aria-checked="${on}" aria-label="${esc(rotulo)}"${fora ? ' disabled' : ''}></button>`;
-const DESLIGADAS_PADRAO = new Set(['dicas_aviso', 'email', 'email_aviso', 'correria', 'op_aviso', 'hora_on', 'en_aviso', 'ben_auto', 'hora_aviso']);
+const DESLIGADAS_PADRAO = new Set(['dicas_aviso', 'email', 'email_aviso', 'correria', 'op_aviso', 'hora_on', 'en_aviso', 'ben_auto', 'hora_aviso', 'conta_aviso', 'inv_aviso']);
 // 1.71.0 (padrão da família): toda linha com título tem um ícone pequeno antes dele
 const ICONE_LINHA = { 'ias-guardar': 'lock', 'iac-futuras': 'card', ia: 'ia', email: 'mail', op_aviso: 'send', en_aviso: 'send', sensores: 'activity', cor_dia: 'calendar', dicas: 'percent',
-  prever_dia: 'fluxo', corrigir: 'refresh', dicas_auto: 'clock', dicas_aviso: 'send', email_aviso: 'send', oportunidades: 'target', bens: 'sofa', correria: 'zap', integracao: 'calendar-days', hora_on: 'clock', ben_auto: 'ia', hora_aviso: 'send', backup_auto: 'calendar-clock' };
+  prever_dia: 'fluxo', corrigir: 'refresh', dicas_auto: 'clock', dicas_aviso: 'send', email_aviso: 'send', conta_aviso: 'send', inv_aviso: 'send', oportunidades: 'target', bens: 'sofa', correria: 'zap', integracao: 'calendar-days', hora_on: 'clock', ben_auto: 'ia', hora_aviso: 'send', backup_auto: 'calendar-clock' };
 const tituloLinha = (icone, titulo) => `<b>${ic(icone, 'ic-s')}${titulo}</b>`;
 // 1.192.0: o título de um campo é um só em toda tela (PADROES.md: 14 px, peso 500, na cor secundária, com o ícone de 18 px);
 // o tituloLinha, claro e forte, é o nome de uma linha com a chave. Com o id, é o <label> do campo
@@ -9793,10 +9831,20 @@ function cardUsoIAG(u) {
 }
 
 /* --------- Dados */
+// 1.201.0 (o PADROES.md, «A aba Dados»): embaixo dos botões do backup, por que ele não sai: a pasta que não deixa gravar ou, com o
+// Criar backup sozinho ligado, menos de 2 GB livres (S.backups: a resposta do api/backups)
+const SEM_SHARE = 'O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o GerencIA em Configurações › Aplicativos do Home Assistant.';
+const semShare = () => !!S.backups && S.backups.disponivel === false;
+function notaBackup() {
+  const t = semShare() ? SEM_SHARE : S.backups && S.backups.sem_espaco && S.d.ajustes.backup_auto !== false
+    ? 'O backup sozinho está parado: há menos de 2\u00a0GB livres no Home Assistant. Libere espaço.' : '';
+  return t && `<p class="nota bk-nota">${t}</p>`;
+}
 function maisDados() {
   // Exportar como no InventarIA, no ResolvIA e no CronologIA: uma linha por arquivo, o que ele tem e o botão
   // 1.192.0: com os dados que não abriram, o Exportar e o Criar backup guardariam a casa vazia: desligados, com o porquê em cima
-  const ruim = S.d.dados.nao_abriu, dono = administra(), criar = `<button class="btn pri" data-a="backup"${ruim ? ' disabled' : ''}>${ic('archive')}Criar backup</button>`;
+  const ruim = S.d.dados.nao_abriu, dono = administra(), naoFaz = ruim || semShare();
+  const criar = `<button class="btn pri" data-a="backup"${naoFaz ? ' disabled' : ''}>${ic('archive')}Criar backup</button>`;
   const exp = (fmt, icone, titulo, texto, rotulo) => `<li><div class="ot">${tituloLinha(icone, titulo)}<span>${texto}</span></div>${DEMO || ruim
     ? `<button class="btn peq" data-a="demo-arq"${ruim ? ' disabled' : ''}>${ic('download', 'ic-s')}${rotulo}</button>`
     : `<a class="btn peq" href="api/export/${fmt}" download>${ic('download', 'ic-s')}${rotulo}</a>`}</li>`;
@@ -9812,7 +9860,7 @@ function maisDados() {
     <section class="card" id="backup">${maisCab('archive', 'Backup na pasta share')}
       ${maisLead('Cópia completa em <code>share/gerencia</code>. Os backups do Home Assistant também incluem o GerencIA.')}
       ${dono ? `<div class="btns-2 bk-acoes">${criar}<button class="btn" data-a="ver-backups">${ic('archive-restore')}Ver backups</button></div>` : criar}
-      ${linhaChave('backup_auto', S.d.ajustes.backup_auto !== false, 'Criar backup sozinho', 'Um por semana. Ficam os 10 últimos.', undefined, ruim)}</section>
+      ${notaBackup()}${linhaChave('backup_auto', S.d.ajustes.backup_auto !== false, 'Criar backup sozinho', 'Um por semana. Ficam os 10 últimos.', undefined, naoFaz)}</section>
     ${dono ? `<section class="card" id="importar">${maisCab('upload', 'Importar')}
       ${maisLead('Um .zip ou .json exportado pelo GerencIA. Antes, o app guarda uma cópia do que existe hoje.')}
       <button class="btn" data-a="importar">${ic('upload')}Escolher arquivo</button></section>
@@ -9840,6 +9888,27 @@ function maisAparencia() {
       ${etiquetasCor(cor, 'cor', 'Cor do app')}</section>`;
 }
 
+/* 1.201.0 (GE-R41 e GE-R03): o Avisar no celular da conta que vence (no Fluxo de caixa) e o do investimento que vence. O que avisar e
+   o texto são do vencimentos.py. O horário em botões, com o Outro abrindo a caixa dos horários, de meia em meia hora */
+const HORAS_AVISO = ['08:00', '09:00', '12:00', '18:00'];
+const CONTA_DIAS = [[0, 'No dia', 'sun'], [1, '1 dia'], [2, '2 dias'], [3, '3 dias'], [5, '5 dias']], CONTA_DIAS_ATE = 30;
+const antesTxt = n => n ? `${n} dia${n === 1 ? '' : 's'} antes` : 'No dia';
+function escolhaHora(k, vale) {
+  const outro = !HORAS_AVISO.includes(vale), horas = Array.from({ length: 48 }, (_, i) => `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+  if (!horas.includes(vale)) horas.push(vale), horas.sort();
+  return `<div class="campo esc-hora">${rotuloCampo('clock', 'Horário')}<div class="seg mini" data-sc-grade role="radiogroup" aria-label="Horário">${HORAS_AVISO.map(h =>
+    `<button class="${h === vale ? 'on' : ''}" role="radio" aria-checked="${h === vale}" data-a="aviso-hora" data-k="${k}" data-v="${h}">${ic('clock', 'ic-s')}${h}</button>`).join('')}${
+    btOutro(outro, `role="radio" aria-checked="${outro}" data-a="aviso-hora" data-k="${k}" data-v="${outro ? vale : '20:00'}"`)}</div>${
+    outro ? `<div class="outro-n"><select class="inp" data-aviso-hora="${k}" aria-label="Outro horário">${horas.map(x => `<option value="${x}"${x === vale ? ' selected' : ''}>${x}</option>`).join('')}</select></div>` : ''}</div>`;
+}
+function avisoContas() {
+  const a = S.d.ajustes, on = a.conta_aviso === true;
+  return linhaChave('conta_aviso', on, 'Avisar no celular', 'As contas que vencem e as atrasadas, numa mensagem por dia.') + (on ? subOpcoes(`${escolhaHora('conta_aviso_hora', a.conta_aviso_hora || '09:00')}
+      <div class="campo esc-dias">${rotuloCampo('calendar', 'Quantos dias antes')}${escolhaDias('conta_aviso_dias', 'conta-dias', CONTA_DIAS, a.conta_aviso_dias ?? 1, 'Quantos dias antes', '', '', ' antes')}</div>
+      ${quemRecebe('conta_aviso_para', true, 'contas')}`) : '');
+}
+const avisoInvest = () => linhaChave('inv_aviso', S.d.ajustes.inv_aviso === true, 'Avisar no celular', 'Os investimentos que vencem: 7 dias antes e no dia, às 9h.')
+  + (S.d.ajustes.inv_aviso === true ? subOpcoes(quemRecebe('inv_aviso_para', true, 'investimentos')) : '');
 /* --------- Opções: o jeito de o app funcionar, para a casa toda */
 function maisOpcoes() {
   const a = S.d.ajustes;
@@ -9850,10 +9919,10 @@ function maisOpcoes() {
     ${opcoesEmail()}
     <section class="card" id="op-caixa">${maisCab('fluxo', 'Fluxo de caixa')}
       ${linhaChave('prever_dia', a.prever_dia !== false, 'Prever o dia a dia', `Os próximos meses somam a média do dia a dia, ${brl(mediaVariaveis(), 0)} por mês, além dos fixos, das parcelas e das faturas.`)}
-      ${opcoesFecha()}</section>
+      ${opcoesFecha()}${avisoContas()}</section>
     <section class="card" id="op-invest">${maisCab('wallet', 'Investimentos')}
       ${linhaChave('corrigir', a.corrigir !== false, 'Corrigir valores pelo rendimento', 'Mostra quanto cada investimento vale hoje, pelo rendimento. A renda variável fica com o último valor que você pôs.')}
-      ${linhaChaveIdx(S.d.indices)}</section>
+      ${linhaChaveIdx(S.d.indices)}${avisoInvest()}</section>
     ${cardPerdaBens()}
     ${opcoesOport()}
     ${opcoesBen()}
@@ -10653,11 +10722,11 @@ function pedirBackups() {
   if (S.backups != null || S.bkPedido) return;
   S.bkPedido = true;
   FALTA.delete('backups');
-  api.backups().then(b => { S.backups = b; }, e => faltou('backups', e, pedirBackups)).then(() => { S.bkPedido = false; if (FOLHA) pintarFolha(); });
+  api.backups().then(b => { S.backups = b; if (notaBackup()) render(); }, e => faltou('backups', e, pedirBackups)).then(() => { S.bkPedido = false; if (FOLHA) pintarFolha(); });
 }
 function abrirBackups() {
   abrirFolha(() => {
-    const bks = S.backups;
+    const bks = S.backups && S.backups.backups;
     return {
       titulo: 'Backups', icone: 'archive',
       corpo: !DEMO && bks == null ? faltaJanela('backups') || '<p style="color:var(--muted)">Carregando…</p>'
@@ -11212,7 +11281,7 @@ document.addEventListener('click', ev => {
     case 'g-anos-outro': abrirHorizonte(); break;
     case 'g-anos-pre': aplicarHorizonte(v); break;
     case 'g-anos-ok': aplicarHorizonte($('#hz-anos').value); break;
-    case 'mais-aba': S.ui.maisAba = v; salvarUI(); render(); { const t = $('.mais-abas'); if (t && t.getBoundingClientRect().top < 0) t.scrollIntoView({ block: 'start' }); } break;
+    case 'mais-aba': S.ui.maisAba = v; if (v === 'dados') S.backups = null; salvarUI(); render(); { const t = $('.mais-abas'); if (t && t.getBoundingClientRect().top < 0) t.scrollIntoView({ block: 'start' }); } break;
     case 'uso-dia': S.usoSel = v; render(); break;
     case 'bk-restaurar':
       confirmar({ titulo: 'Restaurar backup?', texto: `Os dados de agora são trocados pelos do backup <b>${esc(v)}</b>. Antes, o app guarda uma cópia do que existe hoje em Versões anteriores.`, botao: 'Restaurar',
@@ -11230,6 +11299,15 @@ document.addEventListener('click', ev => {
     case 'dica-fora': persistir(d => { d.ajustes.dicas_fora = [...new Set([...(d.ajustes.dicas_fora || []), v])].slice(-200); }, 'Dica dispensada'); break;
     // 1.174.0: as Categorias com o seu período; o mês da dica no Outro (ou o Mês atual e o Mês passado, quando é um deles)
     case 'dica-cat': S.ui.cxModo = 'categorias'; Object.assign(S.ui, v === compHoje() ? { catPer: 'mes' } : v === addYm(compHoje(), -1) ? { catPer: 'passado' } : { catPer: 'outro', catMes: v }); salvarUI(); irPara('caixa'); break;
+    // 1.201.0: o aviso do limite: a categoria escolhida no Categorias deste mês (o cartão aberto, se estava fechado)
+    case 'cat-limite': {
+      Object.assign(S.ui, { cxModo: 'categorias', catPer: 'mes', cxSel: `despesa:${v}` });
+      fechadas().delete('cx-por-categoria');
+      irPara('caixa');
+      const e = $('#app .comp.on');
+      if (e) e.scrollIntoView({ block: 'center' });
+      break;
+    }
     case 'dicas-conferir': if (S.dicas) S.dicas.conferindo = true; render(); carregarDicas(true); break;
     case 'op-conferir': if (S.oport) S.oport.conferindo = true; render(); carregarOport(true); break;
     case 'op-todas': OP_TODAS = !OP_TODAS; render(); break;
@@ -11241,7 +11319,9 @@ document.addEventListener('click', ev => {
     case 'dicas-freq': persistir(d => { d.ajustes.dicas_freq = freqDicas(v); }); break;
     case 'en-cada': persistir(d => { d.ajustes.en_cada = Number(v) || 0; }); break;
     case 'ben-dias': persistir(d => { d.ajustes.ben_dias = Number(v) || 30; }, `A cada ${v} dias`); break;
-    case 'aviso-pessoa': { const k = ['email_para', 'op_para', 'en_para', 'ben_para', 'hora_aviso_para'].includes(el.dataset.k) ? el.dataset.k : 'dicas_para'; persistir(d => { const p = new Set(d.ajustes[k] || []); if (p.has(v)) p.delete(v); else p.add(v); d.ajustes[k] = [...p]; }); break; }
+    case 'conta-dias': persistir(d => { d.ajustes.conta_aviso_dias = +v; }, antesTxt(+v)); break;  // 1.201.0
+    case 'aviso-hora': { const k = el.dataset.k; if (v !== S.d.ajustes[k]) persistir(d => { d.ajustes[k] = v; }, 'Horário salvo'); break; }
+    case 'aviso-pessoa': { const k = ['email_para', 'op_para', 'en_para', 'ben_para', 'hora_aviso_para', 'conta_aviso_para', 'inv_aviso_para'].includes(el.dataset.k) ? el.dataset.k : 'dicas_para'; persistir(d => { const p = new Set(d.ajustes[k] || []); if (p.has(v)) p.delete(v); else p.add(v); d.ajustes[k] = [...p]; }); break; }
     case 'email-abrir': abrirEmail(v); break;
     case 'email-ignorar': { const id = IAS && IAS.email; fecharFolha(); if (id) emailAcao('ignorar', id, 'Fatura ignorada'); break; }
     case 'email-ler': emailAcao('ler', v, 'Lendo com IA'); break;
@@ -11272,6 +11352,8 @@ document.addEventListener('click', ev => {
       if (!nome) { FC.erro = 'Dê um nome.'; pintarFolha(); break; }
       const c = { id: FC.id || 'c-' + uid(), nome, tipo: FC.tipo, cor: FC.cor };
       if (FC.indicador && FC.tipo === 'despesa') c.indicador = FC.indicador;  // 1.166.0
+      const lim = limiteCat({ tipo: FC.tipo, limite: numDinheiro(FC.limite) });
+      if (lim) c.limite = lim;  // 1.201.0
       persistir(d => { const k = d.categorias.findIndex(x => x.id === c.id); if (k >= 0) d.categorias[k] = c; else d.categorias.push(c); }, FC.id ? 'Categoria salva' : outro ? ADICIONADO : 'Categoria criada')
         .then(ok => {
           if (!ok) return;
@@ -11489,7 +11571,7 @@ document.addEventListener('click', ev => {
         if (k === 'email' || k === 'correria') { S.emails = undefined; carregarEmails(k === 'email'); }
         if (k === 'correria') { S.ia = null; carregarVoz(); render(); }  // 1.169.0: o Claude e o Gemini do CorrerIA vêm e vão nas caixas das IAs; 1.197.0: e no Falar
         // ligou o aviso sem ninguém escolhido: começa com quem está usando o app
-        const para = { dicas_aviso: 'dicas_para', email_aviso: 'email_para', op_aviso: 'op_para', en_aviso: 'en_para', ben_auto: 'ben_para', hora_aviso: 'hora_aviso_para' }[k];
+        const para = { dicas_aviso: 'dicas_para', email_aviso: 'email_para', op_aviso: 'op_para', en_aviso: 'en_para', ben_auto: 'ben_para', hora_aviso: 'hora_aviso_para', conta_aviso: 'conta_aviso_para', inv_aviso: 'inv_aviso_para' }[k];
         if (para && nv && !(S.d.ajustes[para] || []).length) carregarPessoasAviso().then(r => {
           const eu = r && r.pessoas && r.pessoas.find(p => p.eu);
           if (eu && !(S.d.ajustes[para] || []).length) persistir(d => { d.ajustes[para] = [eu.id]; });
@@ -12050,8 +12132,9 @@ document.addEventListener('change', ev => {
   }
   if (el.dataset.outroDias) {
     const k = el.dataset.outroDias, n = numeroOutro(/^\d+$/.test(el.value.trim()) ? +el.value : 0, 'dias');
-    if (!n) { toast('Use de 1 a 365 dias.'); el.value = S.d.ajustes[k]; return; }
-    if (n !== S.d.ajustes[k]) persistir(d => { d.ajustes[k] = k === 'dicas_freq' ? freqDicas(n) : n; }, maiuscula(diasTxt(n)));
+    const conta = k === 'conta_aviso_dias', max = conta ? CONTA_DIAS_ATE : OUTRO_ATE.dias;  // 1.201.0: o da conta que vence, até 30 dias antes
+    if (!n || n > max) { toast(`Use de 1 a ${max} dias.`); el.value = S.d.ajustes[k]; return; }
+    if (n !== S.d.ajustes[k]) persistir(d => { d.ajustes[k] = k === 'dicas_freq' ? freqDicas(n) : n; }, conta ? antesTxt(n) : maiuscula(diasTxt(n)));
     return;
   }
   if (el.matches('[data-op-dias]')) {
@@ -12060,6 +12143,7 @@ document.addEventListener('change', ev => {
     if (n !== (S.d.ajustes.op_dias || 1)) persistir(d => { d.ajustes.op_dias = n; }, n === 1 ? 'Todo dia' : `A cada ${n} dias`);
     return;
   }
+  if (el.dataset.avisoHora) { persistir(d => { d.ajustes[el.dataset.avisoHora] = el.value; }, 'Horário salvo'); return; }  // 1.201.0
   if (el.matches('[data-hora-aviso-hora]')) { const v = el.value; if (/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) persistir(d => { d.ajustes.hora_aviso_hora = v; }, 'Horário salvo'); return; }
   if (el.matches('[data-op-hora]')) { const v = el.value; if (/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) persistir(d => { d.ajustes.op_hora = v; }, 'Horário salvo'); return; }
   if (el.matches('[data-ben-hora]')) { const v = el.value; if (/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) persistir(d => { d.ajustes.ben_hora = v; }, 'Horário salvo'); return; }

@@ -186,8 +186,8 @@ class TestAVista(_Janelas):
                     m = self.medir()
                     self.assertAlmostEqual(m["vao"], 18, delta=1, msg=str(m))
                     self.assertTrue(m["fundo"], m)
-                    self.assertEqual((m["cima"], m["baixo"]), (m["alto"] > 3, False), m)  # a linha só com mais para baixo
-                    rolam += m["alto"] > 3
+                    self.assertEqual((m["cima"], m["baixo"]), (m["alto"] > 1, False), m)  # a linha só com mais para baixo (1 px é o arredondamento)
+                    rolam += m["alto"] > 1
         self.assertGreater(rolam, 30, "janelas compridas entre as medidas")
         self.pg.set_viewport_size({"width": self.LARGURA, "height": self.ALTURA})
 

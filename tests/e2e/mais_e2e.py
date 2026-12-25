@@ -76,7 +76,7 @@ with sync_playwright() as p:
         if nome=='Dados':
             pg.click('[data-a="backup"]'); pg.wait_for_timeout(900)
             igual(pg.inner_text('#versoes .painel-lead'), 'O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero.', 'Dados: quando as versões anteriores são guardadas')
-            sim(len(get('api/backups')) >= 1, 'Dados: Criar backup grava o .zip na pasta share', get('api/backups'))
+            sim(len(get('api/backups')['backups']) >= 1, 'Dados: Criar backup grava o .zip na pasta share', get('api/backups'))
         cheia(pg, f'm{4+i}-Config-{nome}')
         igual(pg.locator('.mais-painel .mais-head h2').all_inner_texts(), ABAS.get(nome), f'Mais › Configurações › {nome}: as seções')
         if nome == 'Integrações':

@@ -236,8 +236,9 @@ class TestHTTP(unittest.TestCase):
         st, _, r = self.s.post("/api/backup")
         self.assertEqual((st, r["pasta"]), (200, "share/gerencia"))
         self.assertTrue(os.path.isfile(os.path.join(self.s.dirs["share"], r["arquivo"])))
-        lista = self.s.get("/api/backups")[2]
-        self.assertIn(r["arquivo"], [b["nome"] for b in lista])
+        bk = self.s.get("/api/backups")[2]
+        self.assertIs(bk["disponivel"], True)
+        self.assertIn(r["arquivo"], [b["nome"] for b in bk["backups"]])
         self.estado(investimentos=[])
         st, _, d = self.s.post("/api/backups/restaurar", {"nome": r["arquivo"]})
         self.assertEqual((st, d["investimentos"][0]["nome"]), (200, "Antes do backup"))

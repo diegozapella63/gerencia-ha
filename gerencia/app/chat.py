@@ -131,6 +131,10 @@ def resumo(d, hoje=None, bens=None, extras=""):
         como = f"{calc.fmt_brl(abs(m['dif']), 0)} a {'mais' if m['dif'] > 0 else 'menos'}" if m["dif"] else "o mesmo"
         L.append(f"Gastos de {horas.nome_mes(m['mes'])} até o dia {m['dia']} (pela data da compra): {_brl(m['atual'])}, {como} que em "
                  f"{horas.nome_mes(m['antes'])} até o mesmo dia ({_brl(m['anterior'])}).")
+    lim = calc.limites_do_mes(d, hoje)  # 1.201.0 (GE-R01): o Limite por mês das categorias
+    if lim:
+        L.append("\nLimite por mês das categorias (categoria | gasto neste mês, pela data da compra | limite):")
+        L += [f"{x['nome']} | {_brl(x['gasto'])} | {_brl(x['limite'])}" for x in lim]
 
     ap = contas_a_pagar(d, hoje)
     if ap:

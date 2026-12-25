@@ -1605,6 +1605,105 @@ class TestCategorias(Caixa):
         self.assertEqual(self.conta('.comp.on'), 0, "o segundo toque solta")
 
 
+class TestLimiteDaCategoria1201(Caixa):
+    """1.201.0 (GE-R01, "todas as ideias"): o Limite por mês na janela da categoria de gasto; no Caixa › Categorias, quanto dele já foi, com a
+    barra do limite; no Agora, uma linha a partir de 90%, fora do número vermelho, e o toque abre a categoria."""
+
+    comps = TestCategorias.comps
+
+    def avisos(self):
+        """Os avisos do limite: quanto cada um soma no número, o título e a frase."""
+        return self.js("T.avisosLimite().map(x => { const e = document.createElement('div'); e.innerHTML = x.html; return [x.n, e.querySelector('b').textContent, e.querySelector('.op-t span').textContent]; })")
+
+    def limites(self, **por):
+        """Põe o limite nas categorias (mercado=800) e pinta de novo."""
+        self.js("(T.S.d.categorias.forEach(c => { const v = a[c.id.slice(2)]; if (v) c.limite = v; }), T.render(), true)", por)
+
+    def barra(self, cat):
+        return self.js("(e => [e.classList.contains('passou'), e.querySelector('.barra i').style.width])(document.querySelector(`#cx-por-categoria .comp[data-v=\"${a}\"]`))", cat)
+
+    def test_a_linha_diz_quanto_do_limite_ja_foi(self):
+        self.caixa(ui={"cxModo": "categorias"}, lancamentos=CATS)
+        self.limites(mercado=400, transporte=80, salario=9000)
+        self.assertEqual(self.comps(), [["Moradia", "R$ 1.200", "75,0%"], ["Mercado", "R$ 300", "de R$ 400"], ["Transporte", "R$ 100", "de R$ 80 · R$ 20 acima"]],
+                         "sem limite, a linha de sempre")
+        self.assertEqual([self.barra(k) for k in ("c-moradia", "c-mercado", "c-transporte")], [[False, "100%"], [False, "75%"], [True, "100%"]], "a barra é a do limite")
+        self.assertEqual(self.js("['.barra i', '.vl small b'].map((s, i) => getComputedStyle(document.querySelector('.comp.passou ' + s))[i ? 'color' : 'backgroundColor'])"),
+                         self.js("(() => { const e = document.createElement('i'); e.style.color = 'var(--danger)'; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return [c, c]; })()"))
+        self.assertEqual(self.comps("#cx-por-recebimento")[0], ["Salário", "R$ 5.000", "90,9%"], "recebimento não tem limite")
+        self.limites(transporte=99.6)
+        self.assertEqual(self.comps()[2][2], "de R$ 100 · R$ 0,40 acima", "menos de um real, com os centavos")
+        self.clicar('#app [data-a="cat-per"][data-v="12"]')
+        self.assertEqual(self.comps()[1][2], "18,8%", "com 12 meses, a linha é a de sempre: o limite é por mês")
+        self.assertEqual(self.conta('.comp.passou'), 0)
+
+    def test_a_que_tem_limite_nunca_vai_para_outras(self):
+        cats = ["c-moradia", "c-mercado", "c-transporte", "c-saude", "c-contas", "c-restaurantes", "c-compras", "c-impostos", "c-educacao", "c-pets"]
+        self.caixa(ui={"cxModo": "categorias"}, lancamentos=[desp(f"g{k}", f"Gasto {k}", 1000 - 90 * k, "2026-11-03", True, categoria=c) for k, c in enumerate(cats)])
+        self.assertEqual([c[0] for c in self.comps()][-1], "Outras (3)")
+        self.limites(educacao=400)
+        self.assertEqual([c[0] for c in self.comps()][-2:], ["Educação", "Outras (2)"])
+        self.limites(pets=400)
+        self.assertEqual([c[0] for c in self.comps()][-3:], ["Impostos e taxas", "Educação", "Pets"], "sobrou uma só: fica com o nome dela")
+
+    def test_o_limite_na_janela(self):
+        self.caixa()
+        self.js("(T.abrirCategoria('c-mercado'), true)")
+        campo = '.folha [data-fc="limite"]'
+        self.assertEqual(self.pg.locator(campo).input_value(), "")
+        self.assertIn("O Agora avisa quando os gastos do mês chegam a 90%.", self.folha_texto())
+        self.pg.fill(campo, "1.250,50")
+        self.clicar('.folha [data-a="cat-salvar"]')
+        lim = lambda i: self.js("(T.S.d.categorias.find(c => c.id === a) || {}).limite", i)  # noqa: E731
+        self.assertEqual(lim("c-mercado"), 1250.5)
+        self.js("(T.abrirCategoria('c-mercado'), true)")
+        self.assertEqual(self.pg.locator(campo).input_value(), "1.250,50", "com os centavos")
+        self.pg.fill(campo, "800")
+        self.clicar('.folha [data-a="cat-salvar"]')
+        self.js("(T.abrirCategoria('c-mercado'), true)")
+        self.assertEqual((lim("c-mercado"), self.pg.locator(campo).input_value()), (800, "800"))
+        self.pg.fill(campo, "")
+        self.clicar('.folha [data-a="cat-salvar"]')
+        self.assertIsNone(lim("c-mercado"), "vazio tira o limite")
+        # a de recebimento não tem o campo, e a nova guarda o limite junto
+        self.js("(T.abrirCategoria('c-freelance'), true)")
+        self.assertEqual(self.conta(campo), 0)
+        self.js("(T.fecharFolha(true), T.abrirCategoria(null, 'despesa'), true)")
+        self.pg.fill('#cat-nome', "Passeios")
+        self.pg.fill(campo, "300")
+        self.clicar('.folha [data-a="cat-salvar"]')
+        self.assertEqual(self.js("(c => [c.nome, c.limite])(T.S.d.categorias[T.S.d.categorias.length - 1])"), ["Passeios", 300])
+
+    def test_no_agora_a_partir_de_90_por_cento(self):
+        quantos = "[T.numeroAgora(), document.querySelectorAll('.card.avisos .op').length]"
+        self.caixa(lancamentos=CATS)
+        self.js("(T.irPara('inicio'), true)")
+        antes = self.js(quantos)
+        self.limites(mercado=334, moradia=1200, transporte=80, salario=100)
+        self.assertEqual(self.avisos(), [
+            [0, "Transporte passou do limite", "R$ 100 de R$ 80 neste mês"], [0, "Moradia chegou ao limite", "R$ 1.200 de R$ 1.200 neste mês"]], "300 de 334 é 89,8%")
+        self.assertEqual(self.js(quantos), [antes[0], antes[1] + 2], "fora do número vermelho")
+        self.limites(mercado=333)
+        self.assertEqual(self.avisos()[2], [0, "Mercado perto do limite", "R$ 300 de R$ 333 neste mês"])
+        self.assertEqual(self.js("T.limitesDoMes().map(x => [x.c.id, x.v, x.lim])"),
+                         [[x["id"], x["gasto"], x["limite"]] for x in calc.limites_do_mes(self.js("T.S.d"), date(2026, 11, 2)) if x["perto"]], "a conta do servidor")
+        # o toque abre a categoria no Caixa, com o cartão aberto
+        self.js("(T.fechadas().add('cx-por-categoria'), true)")
+        self.clicar('[data-a="cat-limite"][data-v="c-mercado"]')
+        self.assertEqual(self.js("[T.S.ui.tab, T.S.ui.cxModo]"), ["caixa", "categorias"])
+        self.assertEqual(self.conta('#cx-por-categoria:not(.fechada) .comp.on[data-v="c-mercado"]'), 1)
+        self.assertEqual(self.texto('#cx-por-categoria .pilha-cap'), "Mercado · R$ 300 · 18,8%")
+
+    def test_o_mes_e_o_do_caixa(self):
+        """Com O mês fecha no dia 10, 2 de novembro é outubro."""
+        self.caixa(ui={"cxModo": "categorias"}, ajustes={"mes_fecha": "dia", "mes_dia": 10}, lancamentos=[
+            desp("a", "Feira", 95, "2026-10-20", True, categoria="c-mercado"), desp("b", "Feira", 500, "2026-10-05", True, categoria="c-mercado")])
+        self.limites(mercado=100)
+        self.assertEqual(self.comps(), [["Mercado", "R$ 95", "de R$ 100"]])
+        self.assertEqual(self.avisos(), [[0, "Mercado perto do limite", "R$ 95 de R$ 100 neste mês"]])
+        self.assertEqual(self.js("T.limitesDoMes().map(x => x.v)"), [x["gasto"] for x in calc.limites_do_mes(self.js("T.S.d"), date(2026, 11, 2))])
+
+
 # ---------------------------------------------------------------------------------------------------------------
 class TestFluxo(Caixa):
     """Fluxo: períodos prontos e Outro (com a validação), a tabela por mês e Prever o dia a dia."""

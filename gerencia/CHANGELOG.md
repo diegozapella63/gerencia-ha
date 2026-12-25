@@ -1,5 +1,17 @@
 # Mudanças
 
+## 1.201.0
+
+- **Limite por mês nas categorias**: escreva na categoria quanto você quer gastar por mês. **Caixa › Categorias** mostra quanto
+  já foi, e o **Agora** avisa quando os gastos chegam a 90%. A Conversa e o CorrerIA também sabem responder.
+- **Contas que vencem, no celular**: uma mensagem por dia com as contas e as atrasadas. Ligue o **Avisar no celular** em **Mais ›
+  Configurações › Opções › Fluxo de caixa**. Você escolhe o horário, quantos dias antes e quem recebe.
+- **Investimentos que vencem, no celular**: uma mensagem 7 dias antes e outra no dia. A chave fica em **Opções › Investimentos**.
+- **Criar backup sozinho**: espera quando há pouco espaço livre e avisa em Dados.
+- **Ordem dos cartões**: ao arrastar um cartão até a borda, a janela rola sozinha.
+- **Relatório**: com todos os cartões escondidos, o **Baixar PDF** fica desligado.
+- **CorrerIA**: com **O mês fecha** noutro dia, os gastos por categoria contam o mesmo mês do Caixa.
+
 ## 1.200.0
 
 - **Trazer o extrato**: em **Adicionar**, escolha o arquivo OFX ou CSV que o banco deixa baixar. Funciona com a IA desligada. O

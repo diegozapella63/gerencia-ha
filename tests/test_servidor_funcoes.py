@@ -45,6 +45,10 @@ class TestDados(unittest.TestCase):
         cats = S.normalizar({"categorias": [{"id": "c-salario", "nome": "Ordenado", "tipo": "receita"}, {"id": "c-x", "nome": "Mercado"}]})["categorias"]
         self.assertEqual([(c["id"], c["nome"]) for c in cats], [("c-salario", "Salário"), ("c-x", "Mercado")])
         self.assertIn("c-salario", [c["id"] for c in S.normalizar({"categorias": []})["categorias"]])
+        # 1.201.0: o Limite por mês fica só nas categorias de gasto, com um valor que vale
+        cats = S.normalizar({"categorias": [{"id": "a", "tipo": "despesa", "limite": 800.004}, {"id": "b", "tipo": "despesa", "limite": "800"}, {"id": "c", "tipo": "receita", "limite": 50},
+                                            {"id": "d", "tipo": "despesa", "limite": 0}]})["categorias"]
+        self.assertEqual([c.get("limite") for c in cats if len(c["id"]) == 1], [800, None, None, None])
 
     def test_cor_do_dia_ligada_por_padrao(self):
         self.assertIs(S.vazio()["ajustes"]["cor_dia"], True)

@@ -293,7 +293,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   backup (os últimos 10), a data «às» hora em negrito («28/11/2026 às 15:37»), embaixo o tamanho e o nome do arquivo, e
   o **Restaurar** com contorno; sem nenhum, «Ainda não há backups». Embaixo dos botões, a chave **Criar backup sozinho**
   (`calendar-clock`), com «Um por semana. Ficam os 10 últimos.», ligada de início: o app olha ao abrir e de hora em hora, e
-  cria um quando não há nenhum dos últimos 7 dias. É o mesmo arquivo do **Criar backup**.
+  cria um quando não há nenhum dos últimos 7 dias. É o mesmo arquivo do **Criar backup**. Ele nunca enche o disco: com
+  menos de 2 GB livres na pasta share, espera, e embaixo dos botões aparece «O backup sozinho está parado: há menos de
+  2 GB livres no Home Assistant. Libere espaço.» (o `sem_espaco` da lista dos backups). O botão continua valendo.
 - **Apagados** (`rotate-ccw`), nos apps que guardam o que a pessoa apaga: «Os itens apagados ficam aqui por 30 dias.», com o
   nome das coisas do app; o **Ver apagados**, com contorno, abre a janela com uma linha por item (o nome, de onde saiu e o
   dia) e o **Trazer de volta**, que põe cada um no lugar, com as fotos, os anexos e o que era dele.
@@ -549,9 +551,11 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - **Mudar a ordem é arrastar e soltar** (o dono: "essa opção de subir e descer é muito ruim, nossos apps tem o padrão de
   arrastar e soltar para que eu possa rapidamente trocar as ordens, substituir em todos os apps"): toda lista que a pessoa
   ordena (os itens de uma lista, os cards do Agora, os cômodos, as fotos, as etapas de uma ronda, os quadros e o que vai
-  neles) tem a alça (`grip-vertical`) na linha; segurar a alça e arrastar leva a linha, os outros abrem espaço, e soltar
-  grava a ordem nova. Vale no dedo e no mouse (pelo ponteiro). Nunca botões de subir, descer ou levar para o alto. O
-  modelo é o dos itens de uma lista do ResolvIA (o `_dragStart`).
+  neles) tem a alça (`grip-vertical`) na linha; segurar a alça e arrastar leva a linha, os outros abrem espaço (o da altura
+  da linha levada), e soltar grava a ordem nova. Perto da borda, a tela ou a janela rola sozinha (o fim da janela é em cima dos
+  botões presos), para a última linha chegar ao alto num gesto só. O que não aparece agora (sem dado, outro filtro) guarda o
+  lugar. Vale no dedo e no mouse (pelo ponteiro). Nunca botões de subir, descer ou levar para o alto. O modelo é o dos itens de
+  uma lista do ResolvIA (o `_dragStart`) e, numa janela, o `_cardDragStart`.
 - **Ordem dos cartões** (o dono: "em todos os apps na parte de gráficos ter a opção de ordem dos cards"; "Tem que ficar na
   aba no botão lá debaixo"; "No resolvia também opção de inativar um card"; "E em todos os apps onde fizemos a ordem dos
   cards também deve ter o botão voltar ao original, o mesmo do resolvia"; "RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS

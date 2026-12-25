@@ -21,6 +21,7 @@ import emails
 import horas
 import integracao
 import promocoes
+import vencimentos
 
 MAX_PERIODO = 400   # dias de uma busca de lançamentos
 MAX_LISTA = 1000
@@ -68,6 +69,8 @@ _ID = {"type": "string", "description": "O id do lançamento (de gerencia_lancam
 _FDS = {"type": "string", "enum": ["mantem", "seguinte", "anterior"],
         "description": "Se o dia cai num sábado, domingo ou feriado nacional: mantem (o dia mesmo, o padrão), seguinte (o dia útil "
                        "seguinte) ou anterior (o dia útil anterior)."}
+# 1.201.0 (GE-R01): o Limite por mês da categoria de gasto
+_LIMITE_CAT = {"type": "number", "minimum": 0, "description": "O Limite por mês da categoria de gasto, em reais: o Agora avisa quando os gastos chegam a 90%."}
 # 1.166.0: em que gasto a categoria conta nos indicadores do CorrerIA (o orçamento × realizado com o EconomIA)
 _INDICADOR = {"type": "string", "enum": ["automatico", "mercado", "farmacia", "combustivel", "nenhum"],
               "description": "Em que gasto a categoria conta nos indicadores do CorrerIA: automatico (pelo nome da categoria e, senão, "
@@ -428,12 +431,13 @@ FERRAMENTAS = [
                       "saldo": {"type": "integer", "minimum": 0}}, ["beneficio", "saldo"])},
     {"nome": "nova_categoria", "titulo": "Nova categoria", "grava": True,
      "descricao": "Cria uma categoria de gasto (despesa) ou de recebimento (receita), com uma cor da paleta.",
-     "entrada": _obj({"nome": {"type": "string"}, "tipo": {"type": "string", "enum": ["despesa", "receita"]}}, ["nome", "tipo"])},
+     "entrada": _obj({"nome": {"type": "string"}, "tipo": {"type": "string", "enum": ["despesa", "receita"]}, "limite": _LIMITE_CAT}, ["nome", "tipo"])},
     {"nome": "editar_categoria", "titulo": "Mudar ou apagar categoria", "grava": True, "apaga": True,
-     "descricao": "Muda o nome, a cor ou o «No CorrerIA» (indicador) de uma categoria, ou apaga (os lançamentos dela ficam sem categoria). As categorias de "
+     "descricao": "Muda o nome, a cor, o Limite por mês ou o «No CorrerIA» (indicador) de uma categoria, ou apaga (os lançamentos dela ficam sem categoria). As categorias de "
                   "agora estão em gerencia_cadastros.",
      "entrada": _obj({"categoria": {"type": "string", "description": "O id ou o nome."}, "tipo": {"type": "string", "enum": ["despesa", "receita"], "description": "Só se há duas com o mesmo nome."},
                       "nome": {"type": "string", "description": "O nome novo."}, "cor": {"type": "string", "enum": [c[0] for c in calc.CORES_APP]},
+                      "limite": dict(_LIMITE_CAT, description=_LIMITE_CAT["description"] + " 0 tira o limite."),
                       "indicador": _INDICADOR, "apagar": {"type": "boolean"}}, ["categoria"])},
     {"nome": "editar_banco", "titulo": "Mudar banco ou conta", "grava": True,
      "descricao": "Muda o nome, a cor ou a observação de um banco e, numa conta dele, de quem é, os dias da fatura do cartão, o "
@@ -495,6 +499,13 @@ FERRAMENTAS = [
      "entrada": _obj({"modo": {"type": "string", "enum": ["ultimo", "dia", "salario"]},
                       "dia": {"type": "integer", "minimum": 1, "maximum": 28, "description": "Com o modo dia."},
                       "recebimento": {"type": "string", "description": "Com o modo salario: o id ou o nome do fixo de recebimento."}}, ["modo"])},
+    # 1.201.0 (GE-R41 e GE-R03): o Avisar no celular do Fluxo de caixa e o dos Investimentos (Configurações › Opções)
+    {"nome": "avisos_do_que_vence", "titulo": "Avisos do que vence", "grava": True,
+     "descricao": "Liga, desliga ou ajusta o Avisar no celular do que vence: as contas (no horário, tantos dias antes, com as atrasadas no "
+                  "fim) ou os investimentos (7 dias antes e no dia). Quem recebe é escolhido na tela. Só com o assunto, ou sem nada, diz como está.",
+     "entrada": _obj({"assunto": {"type": "string", "enum": ["contas", "investimentos"]}, "ligado": {"type": "boolean"},
+                      "horario": {"type": "string", "description": "Só nas contas: HH:MM (09:00)."},
+                      "dias_antes": {"type": "integer", "minimum": 0, "maximum": vencimentos.DIAS_ATE, "description": "Só nas contas: quantos dias antes de vencer (0: no dia)."}})},
     {"nome": "novo_banco", "titulo": "Cadastrar banco ou conta", "grava": True,
      "descricao": "Cadastra um banco com a conta de uma pessoa, ou acrescenta a conta de outra pessoa num banco que já existe; com o "
                   "cartão de crédito (o dia em que a fatura fecha e o dia em que vence), se houver.",
@@ -598,7 +609,8 @@ def _data(v, hoje, campo="data", padrao=True):
 
 
 def _valor(v, campo="valor", zero=False):
-    x = calc.num_br(v) if isinstance(v, str) else calc.num(v, None) if v is not None else None
+    # 1.201.0: um texto que não é número é inválido também onde o zero vale (virava 0)
+    x = calc.num_br(v, None) if isinstance(v, str) else calc.num(v, None) if v is not None else None
     if x is None or x != x or (x < 0 if zero else x <= 0):
         raise ErroFerramenta(f"{campo.capitalize()} inválido: {v}.")
     if x > 1e10:
@@ -973,6 +985,9 @@ def texto_agora(d, hoje, avisos=(), sinais=()):
         sem = calc.dia_util(hoje) and horas.falta_hoje(d, hoje.isoformat())
         itens.append((1 if sem else 2, "~h", {"texto": f"Horas de {horas.nome_mes(e['mes'])}", "detalhe": ("hoje sem horas · " if sem else "") + det,
                                               **({"tom": "hoje"} if sem else {}), "tipo": "horas", "novo": "horas"}))
+    for x in calc.limites_do_mes(d, hoje):  # 1.201.0 (GE-R01): a que chegou a 90% do Limite por mês; só informa (sem tom)
+        if x["perto"]:
+            itens.append((3, "~l", {"texto": f"{x['nome']} {calc.limite_como(x)}", "detalhe": f"{calc.fmt_brl(x['gasto'], 0)} de {calc.fmt_brl(x['limite'], 0)} neste mês", "tipo": "aviso"}))
     itens.sort(key=lambda x: (x[0], x[1]))
     return _json({"linhas": [x[2] for x in itens[:AGORA_MAX]], "total": len(itens)})
 
@@ -1083,7 +1098,8 @@ def _cadastros(d):
             it["categoria"] = _nome_cat(d, r["categoria"])
         fixos.append(it)
     terceiros = sorted({i.get("terceiro") for i in d.get("investimentos", []) if i.get("titular") == "terceiros" and i.get("terceiro")})
-    return _json({"contas": contas, "categorias": [{"id": c.get("id"), "nome": c.get("nome", ""), "tipo": c.get("tipo", "despesa"), **({"cor": c["cor"]} if c.get("cor") else {})}
+    return _json({"contas": contas, "categorias": [{"id": c.get("id"), "nome": c.get("nome", ""), "tipo": c.get("tipo", "despesa"), **({"cor": c["cor"]} if c.get("cor") else {}),
+                                                  **({"limite": calc.limite_cat(c)} if calc.limite_cat(c) else {})}
                                                  for c in d.get("categorias", [])],
                   "bancos": [{"id": b.get("id"), "nome": b.get("nome", ""), **({"codigo": b["codigo"]} if b.get("codigo") else {}),
                               **({"cor": b["cor"]} if b.get("cor") else {})} for b in d.get("bancos", [])], "fixos": fixos,
@@ -1987,6 +2003,35 @@ def _ben_sozinho(d, a, hoje):
     return f"Procurar sozinho dos benefícios: {', '.join(mud)}. Agora está {como}." + ia
 
 
+def _avisos_vence(d, a, hoje=None):
+    """1.201.0: a chave, o Horário e o Quantos dias antes dos avisos do que vence (as mesmas da tela)."""
+    aj, so = d.setdefault("ajustes", {}), a.get("assunto")
+    if so not in (None, "", *vencimentos.ASSUNTOS):
+        raise ErroFerramenta("assunto: contas ou investimentos.")
+    nome = {"contas": "Contas que vencem", "investimentos": "Investimentos que vencem"}
+    if _muda_avisos(a):
+        if not so:
+            raise ErroFerramenta("Diga o assunto: contas ou investimentos.")
+        if so != "contas" and (a.get("horario") is not None or a.get("dias_antes") is not None):
+            raise ErroFerramenta("O horário e os dias antes valem só para as contas. O investimento avisa 7 dias antes e no dia, às 9h.")
+        if a.get("horario") is not None and not vencimentos.HORA_RE.fullmatch(str(a["horario"]).strip()):
+            raise ErroFerramenta("horario: HH:MM (09:00).")
+        n = a.get("dias_antes")
+        if n is not None and (not isinstance(n, int) or isinstance(n, bool) or not 0 <= n <= vencimentos.DIAS_ATE):
+            raise ErroFerramenta(f"dias_antes: de 0 a {vencimentos.DIAS_ATE}.")
+        if a.get("horario") is not None:
+            aj["conta_aviso_hora"] = str(a["horario"]).strip()
+        if n is not None:
+            aj["conta_aviso_dias"] = n
+        if isinstance(a.get("ligado"), bool):
+            aj[vencimentos.ASSUNTOS[so]["on"]] = a["ligado"]
+    return "\n".join(f"{nome[k]}: {vencimentos.como_esta(aj, k)}." for k in ([so] if so else nome))
+
+
+def _muda_avisos(a):
+    return isinstance(a.get("ligado"), bool) or a.get("horario") is not None or a.get("dias_antes") is not None
+
+
 def _beneficio(d, v):
     v = str(v or "").strip()
     bs = [b for b in d.get("beneficios", []) if isinstance(b, dict)]
@@ -2225,25 +2270,25 @@ _COR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 def _gastos_mes(d, a, hoje):
     """1.118.0: os gastos de um mês por categoria, como o gráfico Por categoria do Caixa (o caixaCategorias do app.js): as
-    ocorrências da competência (o calc.ocorrencias_mes, igual ao lancamentosCompetencia: a compra no cartão pela data dela,
+    ocorrências da competência (o calc.gastos_comp, igual ao lancamentosCompetencia: a compra no cartão pela data dela,
     os fixos que faltam lançar e os descontos dos recebimentos), só as despesas e sem os ajustes de saldo. A categoria que
-    não existe mais conta como Sem categoria. {mes, total, categorias: [{nome, cor, valor}]}: da maior para a menor, até 12
-    (o total é o do mês todo); cor é a da categoria (#RRGGBB, o corOk), ou "" sem categoria."""
-    ym = str(a.get("mes") or "").strip() or hoje.isoformat()[:7]
+    não existe mais conta como Sem categoria. {mes, total, categorias: [{nome, cor, valor, limite?}]}: da maior para a menor, até 12
+    (o total é o do mês todo); cor é a da categoria (#RRGGBB, o corOk), ou "" sem categoria. 1.201.0: o Limite por mês de cada
+    uma e, com O mês fecha noutro dia, o mês do caixa, como na tela (era o do calendário)."""
+    ym = str(a.get("mes") or "").strip() or calc.comp_ym(d, hoje)
     if not re.match(r"^\d{4}-(0[1-9]|1[0-2])$", ym):
         raise ErroFerramenta("mes: um mês, AAAA-MM.")
     cats = {c.get("id"): c for c in d.get("categorias", []) if isinstance(c, dict) and c.get("id")}
     soma = {}
-    for l in calc.ocorrencias_mes(d, ym):
-        if l.get("ajuste") or l.get("tipo") != "despesa":
-            continue
-        k = l.get("categoria") if l.get("categoria") in cats else ""
-        soma[k] = soma.get(k, 0.0) + calc.num(l.get("valor"))
+    for k, v in calc.gastos_comp(d, ym).items():
+        k = k if k in cats else ""
+        soma[k] = soma.get(k, 0.0) + v
     out = []
     for k, v in sorted(soma.items(), key=lambda kv: -kv[1])[:12]:
         c = cats.get(k) or {}
         cor = str(c.get("cor") or "")
-        out.append({"nome": str(c.get("nome") or "").strip() or "Sem categoria", "cor": cor if _COR.match(cor) else "", "valor": round(v, 2)})
+        out.append({"nome": str(c.get("nome") or "").strip() or "Sem categoria", "cor": cor if _COR.match(cor) else "", "valor": round(v, 2),
+                    **({"limite": calc.limite_cat(c)} if calc.limite_cat(c) else {})})
     return _json({"mes": ym, "total": round(sum(soma.values()), 2), "categorias": out})
 
 
@@ -2457,8 +2502,20 @@ def _nova_categoria(d, a, hoje):
     usadas = [str(c.get("cor") or "").upper() for c in cats]
     cor = min(CORES_CATEGORIA, key=lambda x: (usadas.count(x.upper()), CORES_CATEGORIA.index(x)))
     c = {"id": "c-" + integracao.uid(), "nome": nome, "tipo": tipo, "cor": cor}
+    if a.get("limite") is not None:
+        _por_limite(c, a["limite"])
     cats.append(c)
-    return f"Categoria criada: {nome} ({'gasto' if tipo == 'despesa' else 'recebimento'}). id: {c['id']}"
+    return (f"Categoria criada: {nome} ({'gasto' if tipo == 'despesa' else 'recebimento'}"
+            + (f", limite de {_brl(c['limite'])} por mês" if c.get("limite") else "") + f"). id: {c['id']}")
+
+
+def _por_limite(c, v):
+    """1.201.0 (GE-R01): o Limite por mês na categoria (0 tira)."""
+    if c.get("tipo", "despesa") != "despesa":
+        raise ErroFerramenta("O limite vale só para as categorias de gasto.")
+    c["limite"] = _valor(v, "limite", zero=True)
+    if not c["limite"]:
+        del c["limite"]
 
 
 def _cor(v):
@@ -2501,6 +2558,9 @@ def _editar_categoria(d, a, hoje):
     if a.get("cor") is not None:
         c["cor"] = _cor(a["cor"])
         mudou.append("cor " + next(n for n, h, _ in calc.CORES_APP if h == c["cor"]))
+    if a.get("limite") is not None:
+        _por_limite(c, a["limite"])
+        mudou.append(f"limite de {_brl(c['limite'])} por mês" if c.get("limite") else "sem limite")
     if a.get("indicador") is not None:
         if a["indicador"] not in _INDICADOR["enum"]:
             raise ErroFerramenta("indicador: " + ", ".join(_INDICADOR["enum"]) + ".")
@@ -2513,7 +2573,7 @@ def _editar_categoria(d, a, hoje):
         mudou.append("no CorrerIA: " + {"automatico": "pelo nome", "mercado": "mercado", "farmacia": "farmácia",
                                          "combustivel": "combustível", "nenhum": "nenhum"}[a["indicador"]])
     if not mudou:
-        raise ErroFerramenta("Diga o que muda: nome, cor, indicador ou apagar.")
+        raise ErroFerramenta("Diga o que muda: nome, cor, limite, indicador ou apagar.")
     return f"Categoria mudada ({c.get('nome')}): " + ", ".join(mudou) + "."
 
 
@@ -3122,6 +3182,8 @@ def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None, lu
         raise LookupError(f"{nome}: só pelo servidor.")
     if nome == "regra_remetente" and a.get("acao") is None and not a.get("de"):
         return _regra_remetente(d, a, hoje), False  # só lista as regras
+    if nome == "avisos_do_que_vence" and not _muda_avisos(a):
+        return _avisos_vence(d, a), False  # só diz como está
     if nome == "editar_lancamento" and luz:
         _trava_luz(d, a, luz, hoje)
     if nome == "editar_lancamento":
@@ -3136,7 +3198,7 @@ def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None, lu
            "atualizar_milhas": _atualizar_milhas, "nova_categoria": _nova_categoria, "novo_banco": _novo_banco,
            "editar_categoria": _editar_categoria, "editar_banco": _editar_banco,
            "lancar_horas": _lancar_horas, "apagar_horas": _apagar_horas, "nao_trabalhei": _nao_trabalhei, "salario_por_hora": _salario_por_hora, "mes_fecha": _mes_fecha,
-           "beneficios_sozinho": _ben_sozinho}[nome]
+           "beneficios_sozinho": _ben_sozinho, "avisos_do_que_vence": _avisos_vence}[nome]
     texto = faz(d, a, hoje)
     horas.aplicar(d, hoje, integracao.uid)  # 1.150.0: o salário pelas horas, como a tela (um fixo mudado, um mês recebido)
     return texto, True

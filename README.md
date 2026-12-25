@@ -39,7 +39,7 @@ O Home Assistant baixa o app já montado. As atualizações aparecem sozinhas, c
 - **Cartão de crédito**: compras, parcelas e fixos entram no mês em que a fatura vence, também nos gráficos dos próximos meses.
 - **Bancos com contas por pessoa**: "Banco Lua: Ana com cartão (fecha dia 3, vence dia 10) e Beto com cartão (fecha dia 28, vence dia 5)". No cartão global, a cotação do dia do dólar, do euro ou da libra, pelo Banco Central.
 - **Fluxo de caixa** mês a mês, com entradas, saídas, o que sobrou, saldo e previsão do dia a dia.
-- **Categorias** de gastos e de recebimentos.
+- **Categorias** de gastos e de recebimentos, com um **limite por mês** nas que você quiser: o Agora avisa quando os gastos chegam a 90%.
 - **Investimentos** com rendimento no padrão de mercado (% do CDI, CDI +, prefixado, IPCA +, Selic +, poupança) e índices do Banco Central.
 - **Cotações da B3**: com o código na bolsa e a quantidade, o valor das ações e dos fundos imobiliários se atualiza sozinho.
 - **Aplicar mais** e **Transferir** entre investimentos, e **Atualizar saldos** de vários de uma vez, por uma lista ou um print.
@@ -56,7 +56,7 @@ O Home Assistant baixa o app já montado. As atualizações aparecem sozinhas, c
 - **Benefícios** dos cartões e planos (salas VIP, créditos, vantagens): quanto ainda resta no período. A IA lê o regulamento, um print ou a página oficial e cadastra. As **milhas** de cada pessoa: o saldo de hoje, o que vence, o próximo nível e o que já dá para trocar.
 - **Faturas por e-mail**: com a integração IMAP do Home Assistant, as faturas, recibos e assinaturas em PDF que chegam por e-mail aparecem na Agora para conferir. Cada remetente pode virar **Nunca considerar**, **É um fixo** ou **Novo fixo**.
 - **Conta de luz pelo consumo**: o fixo da luz acompanha o medidor de energia do Home Assistant, com o valor até hoje e a projeção do mês.
-- **Avisos no celular** (cada um com a sua chave): uma dica de economia nova, uma fatura do e-mail pronta para conferir, as oportunidades de investimento, as assinaturas em promoção, os benefícios novos dos cartões, as horas do dia que ainda não foram lançadas e o preço da luz que mudou.
+- **Avisos no celular** (cada um com a sua chave): as contas que vencem e as atrasadas, os investimentos que vencem, uma dica de economia nova, uma fatura do e-mail pronta para conferir, as oportunidades de investimento, as assinaturas em promoção, os benefícios novos dos cartões, as horas do dia que ainda não foram lançadas e o preço da luz que mudou.
 - **PDF com senha**: as senhas das faturas ficam guardadas aqui e abrem as próximas sozinhas.
 - **CorrerIA**: com o [CorrerIA](https://github.com/diegozapella63/CorrerIA-ha), as finanças no WhatsApp e em qualquer IA com MCP (perguntar, lançar, pagar, atualizar saldos, conferir as faturas do e-mail, os benefícios e as oportunidades; os **indicadores**, com as contas dos próximos 14 dias e as assinaturas do mês, e os números de cada gráfico, para pedir uma análise) e nas **Rondas** das finanças, do mês e do patrimônio. As contas de hoje aparecem nos **Gráficos** do CorrerIA, e o saldo do mês num quadro de lá.
 - **Imagens** nos investimentos (comprovante, print do banco).

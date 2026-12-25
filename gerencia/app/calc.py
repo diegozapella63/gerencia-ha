@@ -1127,6 +1127,45 @@ def gastos_categorias(data, ym, ate_dia=31):
     return out
 
 
+LIMITE_PERTO = 0.9  # 1.201.0: a partir de 90% do Limite por mês, o Agora avisa
+
+
+def limite_cat(c):
+    """1.201.0 (GE-R01): o Limite por mês de uma categoria de gasto, em reais (0: sem). O limiteCat do app.js."""
+    v = c.get("limite")
+    ok = c.get("tipo", "despesa") != "receita" and isinstance(v, (int, float)) and not isinstance(v, bool) and 0 < v <= 1e10
+    return _r2(v) if ok else 0
+
+
+def gastos_comp(data, ym):
+    """{id da categoria ("" sem): total} dos gastos do mês do caixa `ym`, pela data da compra: o Gastos por categoria do Caixa ›
+    Categorias (o lancamentosCompetencia e o porCategoria do app.js), com os fixos que faltam lançar e sem os ajustes de saldo."""
+    cfg, out = fecha_cfg(data), {}
+    for l in ocorrencias_periodo(data, ini_comp(data, ym, cfg), fim_comp(data, ym, cfg)):
+        if l.get("tipo") == "despesa" and not l.get("ajuste"):
+            k = l.get("categoria") or ""
+            out[k] = out.get(k, 0.0) + num(l.get("valor"))
+    return out
+
+
+def limites_do_mes(data, hoje=None):
+    """1.201.0 (GE-R01): as categorias com limite, da que está mais perto dele (ou mais acima) para a mais longe: [{"id", "nome",
+    "gasto", "limite", "perto"}], com o gasto do mês do caixa de hoje; perto: chegou a 90%. O limitesDoMes do app.js."""
+    cats = [c for c in data.get("categorias") or [] if isinstance(c, dict) and limite_cat(c)]
+    if not cats:
+        return []
+    g = gastos_comp(data, comp_ym(data, hoje or date.today()))
+    out = [{"id": c.get("id"), "nome": str(c.get("nome") or ""), "gasto": _r2(g.get(c.get("id"), 0.0)), "limite": limite_cat(c)} for c in cats]
+    for x in out:
+        x["perto"] = x["gasto"] >= x["limite"] * LIMITE_PERTO
+    return sorted(out, key=lambda x: (-x["gasto"] / x["limite"], x["nome"]))
+
+
+def limite_como(x):
+    """«passou do limite», «chegou ao limite» ou «perto do limite», de um item do limites_do_mes. O avisosLimite do app.js."""
+    return ("passou do" if x["gasto"] > x["limite"] else "chegou ao" if x["gasto"] == x["limite"] else "perto do") + " limite"
+
+
 def ate_mesmo_dia(data, hoje=None):
     """1.199.0: o total dos gastos do mês até hoje contra o do mês passado até o mesmo dia, pela conta do O que mais subiu (o
     gastos_categorias): {"dia", "mes", "antes", "atual", "anterior", "dif"}; dif em reais inteiros, como a frase mostra (menos que
