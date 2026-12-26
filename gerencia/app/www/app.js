@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.202.6';
+const VERSAO = '1.203.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -12323,8 +12323,8 @@ function cardCorreria(a) {
 function cardOutrosApps(a) {
   const lig = a.integracao !== false, quando = quandoUsou(S.integracaoUltimo);
   return `<section class="card" id="outros-apps">${maisCab('calendar', 'Integrações com outros apps')}
-    ${maisLead('O CronologIA mostra as contas a pagar e as faturas na agenda e dá baixa com o Paguei. O InventarIA mostra o valor de hoje dos bens e lança aqui o que você vendeu.')}
-    ${linhaChave('integracao', lig, 'Compartilhar com os outros apps', 'O CronologIA e o InventarIA usam os dados daqui.')}
+    ${maisLead('O CronologIA mostra as contas a pagar e as faturas na agenda e dá baixa com o Paguei. O InventarIA mostra o valor de hoje dos bens e lança aqui o que você vendeu. O OdisseIA vê só os nomes das assinaturas, para marcar os streamings da casa.')}
+    ${linhaChave('integracao', lig, 'Compartilhar com os outros apps', 'O CronologIA, o InventarIA e o OdisseIA usam os dados daqui.')}
     ${lig ? `<div class="status${quando ? '' : ' manual'}">${quando || 'Nenhum app conectou.'}</div>` : ''}</section>`;
 }
 // Mudanças feitas por outro app (Paguei no CronologIA) aparecem sem precisar recarregar.

@@ -516,6 +516,33 @@ class TestConexaoComOCronologIA(unittest.TestCase):
             self.assertEqual(st, 401)
             self.assertIn("Chave inválida", r["erro"])
 
+    def test_assinaturas_so_os_nomes(self):
+        """1.203.0: o OdisseIA pergunta quais assinaturas a casa paga: só os nomes, nunca valor, data, cartão ou quem paga."""
+        with open(os.path.join(self.s.dirs["share"], "integracao.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["assinaturas"], "/api/integracao/assinaturas", "o arquivo diz que a rota existe")
+        for cab in ({}, {"Authorization": "Bearer errada"}):
+            self.assertEqual(self.s.get("/api/integracao/assinaturas", cabecalhos=cab)[0], 401)
+        _, _, antes = self.s.get("/api/state")
+        d = json.loads(json.dumps(antes))
+        d["recorrencias"] += [
+            {"id": "as1", "tipo": "despesa", "descricao": "Netflix Premium", "valor": 59.9, "dia": 12, "inicio": "2026-01", "conta": "cartao-azul", "pessoa": "Beto"},
+            {"id": "as2", "tipo": "despesa", "descricao": "Clube do Livro", "valor": 71.35, "dia": 21, "inicio": "2026-01", "categoria": "c-assinaturas"},
+            {"id": "as3", "tipo": "despesa", "descricao": "Disney+", "valor": 33.4, "dia": 9, "inicio": "2024-01", "fim": "2024-12"}]
+        self.assertEqual(self.s.put("/api/state", d)[0], 200)
+        try:
+            st, _, r = self.s.get("/api/integracao/assinaturas", cabecalhos=self.auth)
+            self.assertEqual((st, sorted(r)), (200, ["assinaturas", "versao"]))
+            self.assertIn("Netflix Premium", r["assinaturas"])
+            self.assertIn("Clube do Livro", r["assinaturas"])
+            self.assertNotIn("Disney+", r["assinaturas"], "a cancelada sai")
+            self.assertTrue(all(isinstance(x, str) for x in r["assinaturas"]), "uma lista de nomes, e mais nada")
+            for nunca in ("59", "71", "35", "cartao", "Beto", "2026", "valor", "dia"):
+                self.assertNotIn(nunca, json.dumps(r["assinaturas"], ensure_ascii=False), nunca)
+        finally:
+            _, _, d = self.s.get("/api/state")
+            d["recorrencias"] = antes["recorrencias"]
+            self.assertEqual(self.s.put("/api/state", d)[0], 200)
+
     def test_contas_pagar_desfazer_e_nova(self):
         st, _, r = self.s.post("/api/integracao/nova", {"descricao": "Conta de luz", "valor": 180.5, "vencimento": "2026-11-20"}, cabecalhos=self.auth)
         self.assertEqual(st, 200, r)

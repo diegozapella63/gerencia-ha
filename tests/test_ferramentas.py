@@ -1052,6 +1052,14 @@ class TestQuadros1118(unittest.TestCase):
             {"nome": "Netflix", "valor_mes": 44.9, "dia": 3}, {"nome": "Spotify Família", "valor_mes": 34.9, "dia": 12, "plano": "Família"},
             {"nome": "Revista da Ana", "valor_mes": 10.0}]})
         self.assertEqual(json.loads(F.texto_assinaturas(dados(), HOJE)), {"total_mes": 0, "assinaturas": []})
+        # 1.203.0: para o OdisseIA, só os nomes, sem o valor que a pessoa escreveu junto e sem repetir
+        self.assertEqual(F.nomes_assinaturas(d, HOJE), ["Netflix", "Revista da Ana", "Spotify Família"])
+        d["recorrencias"] += [{"id": "a7", "tipo": "despesa", "descricao": "netflix", "valor": 10, "dia": 1, "inicio": "2026-01"},
+                              {"id": "a8", "tipo": "despesa", "descricao": "Disney+ (R$ 43,90)", "valor": 43.9, "dia": 1, "inicio": "2026-01"},
+                              {"id": "a9", "tipo": "despesa", "descricao": "HBO Max 29,90", "valor": 29.9, "dia": 1, "inicio": "2026-01"},
+                              {"id": "a10", "tipo": "despesa", "descricao": "R$ 12,00", "valor": 12, "dia": 1, "inicio": "2026-01", "categoria": "c-assinaturas"}]
+        self.assertEqual(F.nomes_assinaturas(d, HOJE), ["Disney+", "HBO Max", "Netflix", "Revista da Ana", "Spotify Família"])
+        self.assertEqual(F.nomes_assinaturas(dados(), HOJE), [])
         with self.assertRaises(LookupError):
             chamar("assinaturas", {}, d)
 

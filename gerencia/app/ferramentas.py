@@ -2300,18 +2300,35 @@ def _e_assinatura(d, r):
     return bool(n) and any(re.search(c["padrao"], n) for c in promocoes.CATALOGO)
 
 
+def assinaturas_de_agora(d, hoje):
+    """Os fixos de despesa que são assinaturas e valem agora (começou e não acabou, como o promocoes.de_quem_paga; sem os aportes)."""
+    ym = hoje.isoformat()[:7]
+    return [r for r in d.get("recorrencias", []) if isinstance(r, dict) and r.get("tipo") != "receita" and not r.get("aporte")
+            and calc.ativa_em(dict(r, freq="mensal"), ym) and _e_assinatura(d, r)]
+
+
+_VALOR_NO_NOME = re.compile(r"(?:R\$|US\$|€)\s*\d[\d.,]*|\b\d[\d.]*,\d{2}\b")
+
+
+def nomes_assinaturas(d, hoje):
+    """1.203.0: só os nomes das assinaturas de agora, para o OdisseIA saber quais streamings a casa paga (/api/integracao/assinaturas).
+    Nunca o valor (nem o que a pessoa escreveu no nome), a data, a conta, o cartão ou quem paga."""
+    nomes = {}
+    for r in assinaturas_de_agora(d, hoje):
+        n = re.sub(r"\s+", " ", _VALOR_NO_NOME.sub(" ", str(r.get("descricao") or ""))).strip(" -·,;:()")[:80]
+        if n:
+            nomes.setdefault(_norm(n), n)
+    return [nomes[k] for k in sorted(nomes)]
+
+
 def texto_assinaturas(d, hoje, planos=None):
     """1.118.0: as assinaturas nos fixos de despesa que valem agora (começou e não acabou, como o promocoes.de_quem_paga;
     sem os aportes), em JSON: {total_mes, assinaturas: [{nome, valor_mes, dia?, plano?}]}, da mais cara para a mais barata.
     valor_mes: o calc.mensal_recorrencia (a anual dividida por 12); dia: o da cobrança, só nas de todo mês; plano: o que as dicas
     acharam na página oficial (planos: {id do fixo: plano}, do dicas_estado do server.py)."""
-    ym = hoje.isoformat()[:7]
     planos = planos or {}
     out = []
-    for r in d.get("recorrencias", []):
-        if (not isinstance(r, dict) or r.get("tipo") == "receita" or r.get("aporte") or not calc.ativa_em(dict(r, freq="mensal"), ym)
-                or not _e_assinatura(d, r)):
-            continue
+    for r in assinaturas_de_agora(d, hoje):
         it = {"nome": str(r.get("descricao") or "").strip() or "Assinatura", "valor_mes": round(calc.mensal_recorrencia(r), 2)}
         dia = int(calc.num(r.get("dia")))
         if calc.meses_fixo(r) == 1 and 1 <= dia <= 31:

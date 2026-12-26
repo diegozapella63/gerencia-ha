@@ -62,7 +62,7 @@ import internet  # noqa: E402
 import uma_vez  # noqa: E402
 import vencimentos  # noqa: E402
 
-VERSAO = "1.202.6"
+VERSAO = "1.203.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -6119,8 +6119,9 @@ def publicar_integracao(_d=None):
             return  # 1.192.0: os dados não abriram; o arquivo fica como estava
         dep = depreciacao(d)
         # 1.102.0: recebimentos: o InventarIA lança ali o que recebeu numa venda (tipo receita, pago). 1.199.0: paga_com_data: o
-        # pagar aceita o dia em que a conta foi paga, e o CronologIA só manda a data a quem diz isso
-        CONEXAO.publicar(integracao_ligada(d), dict({"recebimentos": "/api/integracao/nova", "paga_com_data": True},
+        # pagar aceita o dia em que a conta foi paga, e o CronologIA só manda a data a quem diz isso. 1.203.0: assinaturas: os
+        # nomes do que a casa assina, para o OdisseIA
+        CONEXAO.publicar(integracao_ligada(d), dict({"recebimentos": "/api/integracao/nova", "paga_com_data": True, "assinaturas": "/api/integracao/assinaturas"},
                                                     **({"depreciacao": dep} if dep is not None else {})))
 
 
@@ -6935,6 +6936,8 @@ class Handler(BaseHTTPRequestHandler):
                 d = ler_certo()
                 return self.enviar(200, dict(integracao.listar(d, de, ate, hoje), versao=VERSAO, painel=avisos.endereco_app(),
                                              avisos=integracao.avisos(d, emails_pendentes(d), hoje, promos_recentes(d, hoje))))
+            if p == "/api/integracao/assinaturas":  # 1.203.0: o OdisseIA e os streamings da casa; só os nomes
+                return self.enviar(200, {"versao": VERSAO, "assinaturas": ferramentas.nomes_assinaturas(ler_certo(), date.today())})
             if p == "/api/export/json":
                 return self.baixar(json.dumps(ler_certo(), ensure_ascii=False, indent=1).encode(),
                                    "application/json", nome_arquivo("json"))

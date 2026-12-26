@@ -40,7 +40,7 @@ Na primeira vez, a Agora mostra **Vamos começar**: cadastrar o salário e os ga
   - **Gráficos**: o resumo do mês e do patrimônio, os gráficos que pedem uma ação (cada um com o sinal: vermelho, verde ou sem cor) e os do Caixa e dos Investimentos numa tela só (veja abaixo).
   - **Relatório**, em três abas: **Patrimônio** (investimentos e bens por dono, e investimentos por banco), **Financeiro** (os mesmos gráficos da tela Gráficos) e **Benefícios e oportunidades** (os benefícios com o que resta, as milhas, o que falta para ganhar mais, as ofertas de investimento, as assinaturas em promoção e as dicas de economia, com **Tudo**, **Benefícios** ou **Oportunidades** no alto). Cada aba tem o botão **Baixar PDF** e, no fim, a **Ordem dos cartões**.
   - **Configurações**, em abas:
-    - *Integrações*, nesta ordem (a mesma dos outros apps): integrações com outros apps (o CronologIA e o InventarIA), bens no InventarIA, CorrerIA (WhatsApp e qualquer IA com MCP), **IA** (com a chave **Usar IA** e a IA de cada uso), uso da IA, faturas por e-mail, senhas dos PDFs e sensores no Home Assistant.
+    - *Integrações*, nesta ordem (a mesma dos outros apps): integrações com outros apps (o CronologIA, o InventarIA e o OdisseIA), bens no InventarIA, CorrerIA (WhatsApp e qualquer IA com MCP), **IA** (com a chave **Usar IA** e a IA de cada uso), uso da IA, faturas por e-mail, senhas dos PDFs e sensores no Home Assistant.
     - *Dados*: exportar, backup na pasta share (com os backups da pasta, o Restaurar e o **Criar backup sozinho**), importar, versões anteriores, onde ficam os dados e começar do zero.
     - *Aparência*: tema e cor do app. O tema (Sistema, Claro ou Escuro) vale só no aparelho em que foi escolhido; o fundo e os cartões são os do tema do Home Assistant, os mesmos dos outros apps; a cor vale para a casa toda. As 12 cores são as mesmas dos outros apps da família. Com **Cor do dia** (ligada por padrão), a cor muda todo dia, passando pelas cores do app em ordem (sem o Grafite): a mesma o dia todo e em todos os aparelhos, e com o app aberto ela troca à meia-noite. A cor do dia fica marcada; tocar numa cor desliga a Cor do dia e fica com ela, e ligar de novo volta para a do dia.
     - *Opções*: dicas de economia na Agora, conferir as dicas sozinho e avisar no celular, prever o dia a dia no fluxo, corrigir valores pelo rendimento, quanto cada categoria de bem perde ou valoriza por ano e os avisos no celular: das oportunidades de investimento, das contas e dos investimentos que vencem. Valem para todos os aparelhos.
@@ -498,6 +498,8 @@ Recebimentos, ajustes de saldo e despesas descontadas do salário não aparecem 
 
 A ligação não pede configuração. Ao iniciar, o GerencIA grava em `share/gerencia/integracao.json` o endereço dele na rede interna dos apps e uma chave, e o CronologIA (que lê a pasta `share`) usa essa chave para chamar o GerencIA. Quem já consegue ler a pasta `share` também lê os backups do GerencIA que ficam lá, então a chave não abre nada novo. O mesmo arquivo serve o **InventarIA**: o **Valor de hoje** dos bens (com a perda por ano daqui) e o **Lançar no GerencIA** de uma venda. Por isso o cartão se chama **Integrações com outros apps**. Para cortar a ligação, desligue o **Compartilhar com os outros apps** em **Mais › Configurações › Integrações › Integrações com outros apps**: o arquivo é apagado e a chave deixa de valer, para o CronologIA e para o InventarIA. O mesmo cartão mostra quando o CronologIA usou a ligação pela última vez.
 
+O **OdisseIA** também usa esse arquivo: ele pergunta os nomes das assinaturas de agora (os fixos que o app reconhece como assinatura e os da categoria **Assinaturas**) para marcar os streamings da casa no **O que ver hoje**. Vão só os nomes, nunca o valor, a data, o cartão ou quem paga.
+
 Rotas usadas pelo CronologIA (todas com `Authorization: Bearer <chave>`):
 
 | Método | Rota | O que faz |
@@ -506,6 +508,7 @@ Rotas usadas pelo CronologIA (todas com `Authorization: Bearer <chave>`):
 | POST | `/api/integracao/pagar` | `{id, valor?, data?}`: dá baixa, e um aporte soma no investimento. `data` é o dia em que a conta foi paga, de hoje até 60 dias atrás; sem ela, hoje. O `integracao.json` diz que aceita a data com `"paga_com_data": true`. |
 | POST | `/api/integracao/desfazer` | `{id}`: volta para a pagar e tira do investimento o que o aporte somou. |
 | POST | `/api/integracao/nova` | `{descricao, valor, vencimento, repete: nao\|mensal\|anual\|meses, cada?, no_mes?, categoria?}`. Com `repete: meses`, `cada` diz de quantos em quantos meses (de 1 a 120). Com `mensal` ou `meses`, `no_mes` é `ultimo_dia` ou `ultimo_dia_util`; sem ele, vale o dia do vencimento. Com `tipo: receita` e `pago: true`, um recebimento já recebido (a venda de um item do InventarIA). |
+| GET | `/api/integracao/assinaturas` | Usada pelo OdisseIA: `{versao, assinaturas: [nome, …]}`, só os nomes das assinaturas que valem neste mês. |
 
 ## Conta de luz pelo consumo
 

@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.203.0
+
+- **Os streamings da casa no OdisseIA**: ele já vem com os que vocês assinam marcados. Daqui vão só os nomes das assinaturas,
+  nunca o valor, a data, o cartão ou quem paga. Pede o OdisseIA 0.88.0 ou mais novo.
+
 ## 1.202.6
 
 - **Patrimônio** com o InventarIA fechado e nenhuma leitura guardada: a tela diz que os bens da casa ficaram de fora e se corrige sozinha quando ele volta. Antes, vinha o valor menor, sem aviso.

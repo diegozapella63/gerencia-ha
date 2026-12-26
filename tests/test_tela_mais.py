@@ -1699,7 +1699,8 @@ class TestIntegracoes(TelaMais):
         # 1.167.0: o integracao.json serve também o InventarIA: o cartão diz os dois
         self.assertEqual(self.texto("#outros-apps h2"), "Integrações com outros apps")
         self.assertIn("O InventarIA mostra o valor de hoje dos bens", t)
-        self.assertIn("O CronologIA e o InventarIA usam os dados daqui.", t)
+        self.assertIn("O CronologIA, o InventarIA e o OdisseIA usam os dados daqui.", t)
+        self.assertIn("O OdisseIA vê só os nomes das assinaturas", t)  # 1.203.0
         self.assertNotIn("Nenhum app conectou.", t)
 
     def test_bens_do_inventaria_ligado_mostra_o_total_e_a_perda_em_mais_invest(self):
