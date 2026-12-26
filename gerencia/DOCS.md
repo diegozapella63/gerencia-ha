@@ -489,7 +489,7 @@ Cada categoria **perde** ou **valoriza** uma % por ano (de costume, veículos pe
 O [CronologIA](https://github.com/diegozapella63/cronologia-ha) é o app de agenda da mesma família. Com os dois instalados no mesmo Home Assistant:
 
 - as contas a pagar, os fixos e as faturas do cartão aparecem no calendário do CronologIA, no dia do vencimento, e no card **Contas a pagar** da tela Agora (atrasadas primeiro);
-- **Paguei** no CronologIA dá baixa aqui: o fixo do mês vira um lançamento pago, a fatura fica toda paga e uma conta avulsa fica paga. **Desfazer** volta para "a pagar";
+- **Paguei** no CronologIA dá baixa aqui: o fixo do mês vira um lançamento pago, a fatura fica toda paga e uma conta avulsa fica paga. Uma conta sem valor pede o valor aqui antes (1.202.4). **Desfazer** volta para "a pagar";
 - um **aporte** pago lá também soma no investimento, como o **Apliquei** daqui, uma vez só, e o **Desfazer** tira o que somou. Ele entra no investimento já marcado no aporte ou, sem nenhum marcado, no único que você tem. Com mais de um e nenhum marcado, a conta fica paga e o investimento não muda: diga qual é uma vez, no **Apliquei**, e o app lembra nos próximos meses;
 - os **Avisos** da Agora (as faturas que chegaram por e-mail ou pelo WhatsApp para conferir, os investimentos que vencem hoje ou amanhã ou que já venceram, os valores para atualizar, os índices parados e os benefícios para usar) aparecem no card **Avisos do GerencIA** da Agora do CronologIA; um toque lá abre o GerencIA na Agora ou nos Benefícios. As contas atrasadas e as que vencem logo ficam só no card Contas a pagar de lá;
 - o modelo **Conta a pagar** do CronologIA cria a conta aqui: única (lançamento a pagar) ou fixa: todo mês, todo ano ou, no **Outro**, de tantos em tantos meses.

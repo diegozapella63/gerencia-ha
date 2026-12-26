@@ -498,6 +498,9 @@ def pagar(d, cid, valor=None, pago=True, dia=None, hoje=None):
         raise ValueError("Isso é um recebimento, não uma conta.")
     if l.get("pulado"):  # apagado só deste mês: pagar não mudaria nada (e o CronologIA mostraria paga)
         raise LookupError("Essa conta foi apagada deste mês.")
+    vai = valor if valor and math.isfinite(valor) and valor > 0 else l.get("valor") or 0
+    if pago and not vai > 0:  # 1.202.4: como na tela (o confirmarPagar); entrava paga com R$ 0,00
+        raise ValueError("Esta conta está sem valor. Coloque o valor no GerencIA antes de pagar.")
     _marcar(d, l, pago, valor if pago else None, dia, hoje)
 
 

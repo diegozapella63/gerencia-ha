@@ -393,6 +393,19 @@ class TestBordasDoContrato(unittest.TestCase):
         I.pagar(d, "l", valor=118.456)
         self.assertEqual(d["lancamentos"][0]["valor"], 118.46)
 
+    def test_a_conta_sem_valor_pede_o_valor(self):
+        """1.202.4: o fixo que espera o valor do e-mail ficava pago com R$ 0,00 pela agenda; na tela, «Coloque o valor.»."""
+        d = self.base(recorrencias=[{"id": "r-luz", "tipo": "despesa", "descricao": "Conta de luz", "valor": 0, "dia": 7, "inicio": "2026-10-01"}])
+        for valor in (None, 0, float("nan")):
+            with self.subTest(valor=valor), self.assertRaisesRegex(ValueError, "^Esta conta está sem valor. Coloque o valor no GerencIA antes de pagar.$"):
+                I.pagar(d, "v:r-luz:2026-11", valor=valor)
+        self.assertEqual(d["lancamentos"], [], "nada lançado")
+        I.pagar(d, "v:r-luz:2026-11", valor=180.5)
+        self.assertEqual([(l["valor"], l["pago"]) for l in d["lancamentos"]], [(180.5, True)])
+        d["lancamentos"][0].update(valor=0, pago=True)
+        I.pagar(d, "v:r-luz:2026-11", pago=False)
+        self.assertFalse(d["lancamentos"][0]["pago"], "a que já estava paga com zero volta para a pagar")
+
     def test_recebimento_nao_se_paga_por_aqui(self):
         d = self.base(lancamentos=[{"id": "s", "tipo": "receita", "descricao": "Salário", "valor": 5000, "data": "2026-11-05"}])
         with self.assertRaisesRegex(ValueError, "recebimento"):

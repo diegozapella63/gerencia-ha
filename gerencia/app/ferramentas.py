@@ -939,7 +939,7 @@ def _previsao_mes(d, hoje):
     return "\n".join(linhas)
 
 
-AGORA_MAX = 8  # 1.106.0: as linhas do agora
+AGORA_MAX = 40  # 1.106.0: as linhas do agora (1.202.4: eram 8, e um quadro do CorrerIA dizia que não havia nada do que ficou de fora)
 AGORA_DIAS = 3
 AVISO_TOM = {"erro": "atrasado", "senha": "atrasado", "venceu": "atrasado", "email": "hoje", "whatsapp": "hoje", "vence": "hoje"}
 # 1.106.1 (o dono, no CorrerIA: "faltou ícones"): o que é cada aviso, para o ícone de cada linha no Agora do CorrerIA
@@ -1484,6 +1484,8 @@ def _marcar_pago(d, a, hoje):
             raise ErroFerramenta(f"Investimento não encontrado: {inv}. Veja os ids em gerencia_investimentos.")
         if tinha and inv != l.get("investimento"):
             raise ErroFerramenta("Esse aporte já somou em outro investimento. Desfaça antes (pago false) e marque de novo.")
+    if pago and not (valor or l.get("valor") or 0) > 0:  # 1.202.4: entrava com R$ 0,00
+        raise ErroFerramenta(f"{l.get('descricao')} está sem valor: mande valor (quanto foi pago).")
     x = integracao._marcar(d, l, pago, valor if pago else None, hoje=hoje, investimento=inv or None)
     if x is None:
         return f"Já estava a pagar: {_descrever(d, l)}."

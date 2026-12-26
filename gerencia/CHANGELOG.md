@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.202.4
+
+- **Paguei** na agenda do CronologIA e na Conversa: uma conta sem valor pede o valor antes, como na tela daqui. Antes, ela ficava
+  paga com R$ 0,00 e saía das contas do mês.
+- **CorrerIA**: os quadros recebem todas as contas e avisos de agora, e não só os 8 primeiros.
+
 ## 1.202.3
 
 - **Patrimônio**: com o InventarIA fechado, os bens da casa não somem mais da conta. Valem os da última leitura, e o cartão
