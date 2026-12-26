@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.204.0';
+const VERSAO = '1.205.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -750,7 +750,7 @@ const apiServidor = {
   avisoTestar: (tipo = '') => pedir('api/avisos/testar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(tipo ? { tipo } : {}) }).then(jsonOk),
   emails: forcar => pedir('api/emails' + (forcar ? '?forcar=1' : ''), { cache: 'no-store' }).then(jsonOk),
   emailPdf: id => pedir('api/emails/pdf?id=' + encodeURIComponent(id), { cache: 'no-store' }).then(jsonOk),
-  emailAcao: (acao, id) => pedir('api/emails/' + acao, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).then(jsonOk),
+  emailAcao: (acao, id, vistas) => pedir('api/emails/' + acao, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, vistas }) }).then(jsonOk),
   emailResto: (id, resto) => pedir('api/emails/resto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ id }, resto)) }).then(jsonOk),
   emailProcurar: () => pedir('api/emails/procurar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(jsonOk),
   chat: () => pedir('api/chat', { cache: 'no-store' }).then(jsonOk),
@@ -926,7 +926,8 @@ function apiDemo() {
     async senhaNova(nome, senha) { if (!String(senha || '').trim()) throw new Error('Digite a senha.'); (this._senhas = this._senhas || []).push({ id: uid(), nome: nome || 'Senha', senha: String(senha).trim() }); return this.senhas(); },
     async senhaApagar(id) { this._senhas = (this._senhas || []).filter(x => x.id !== id); return this.senhas(); },
     // faturas por e-mail na prévia: sem Home Assistant, a lista fica na memória (vazia; os testes põem e-mails inventados)
-    async emails() { const ligado = S.d.ajustes.email === true && iaOn(); return { ligado, conectada: ligado, contas: ligado ? [{ id: 'imap-previa', nome: 'ana@exemplo.com', ok: true }] : null, itens: clone((this._emails || []).filter(it => (regraEmail(it.endereco) || {}).acao !== 'nunca')) }; },
+    async emails() { const ligado = S.d.ajustes.email === true && iaOn(); return { ligado, conectada: ligado, contas: ligado ? [{ id: 'imap-previa', nome: 'ana@exemplo.com', ok: true }] : null,
+      ...(comprasOn() ? { compras: { celulares: (this._celulares || []).map(c => ({ ...c, on: !(S.d.ajustes.compras_fora || []).includes(c.ent) })) } } : {}), itens: clone((this._emails || []).filter(it => (regraEmail(it.endereco) || {}).acao !== 'nunca')) }; },
     async emailPdf() { throw new Error('Na prévia não há PDF.'); },
     async emailProcurar() { throw new Error('Na prévia não há caixa de entrada.'); },
     async emailAcao(acao, id) { const it = (this._emails || []).find(x => x.id === id); if (!it) throw new Error('Esse e-mail não está mais aqui.'); it.estado = acao === 'ler' ? 'lendo' : acao === 'feito' ? 'feito' : 'ignorado'; it.erro = ''; if (acao !== 'ler') delete it.resultado; return this.emails(); },
@@ -6279,7 +6280,10 @@ function campoSenhaPdf() {
       ${linhaChave('ias-guardar', s.guardarSenha !== false, 'Guardar para as próximas faturas', 'As próximas faturas com essa senha abrem sozinhas.', 'ias-guardar')}</div>`;
 }
 // a conta de um banco: no cartão, a que tem cartão (se houver); senão a primeira
-const contaDoBanco = (b, cartao) => { const cs = contas().filter(c => c.banco === b.id); return (cartao && cs.find(c => c.cartao)) || cs[0] || null; };
+// pessoa (1.205.0): de quem é o celular do aviso; a conta dela primeiro (igual ao _conta_do_banco do ferramentas.py)
+const contaDoBanco = (b, cartao, pessoa) => { let cs = contas().filter(c => c.banco === b.id);
+  if (pessoa) { const eh = c => semAcento(c.pessoa).split(' ')[0] === semAcento(pessoa).split(' ')[0]; cs = [...cs.filter(eh), ...cs.filter(c => !eh(c))]; }
+  return (cartao && cs.find(c => c.cartao)) || cs[0] || null; };
 // o nome do banco que a IA viu, como na lista dos bancos comuns ("Banco Bradesco S.A." -> "Bradesco")
 function nomeBancoVisto(nome) {
   const n = semAcento(nome);
@@ -6420,7 +6424,7 @@ function prepararRevisaoCaixa() {
     // cada linha com a sua conta: a do banco que a IA viu nela (no cartão, se ela viu compra no cartão e a conta tem
     // cartão); um banco que não está cadastrado, sem conta; sem banco, a de todos
     const bi = bancoPorNome(it.banco);
-    const ci = bi && contaDoBanco(bi, it.cartao);
+    const ci = bi && contaDoBanco(bi, it.cartao, it.pessoa);
     it.conta = (ci || (it.banco && !bi ? null : conta))?.id || '';
     // 1.192.0: a receita no cartão é o estorno (desconta da fatura); o pagamento da própria fatura, não
     it.noCartao = !ehPagamentoFatura(it, cartao) && !!contaDe(it.conta)?.cartao && (ci ? it.cartao === true : s.cartao && it.cartao !== false);
@@ -6548,7 +6552,7 @@ async function salvarIA(eOutro) {
   if (mi.length && s.arquivo && !s.arquivo.pdf && !s.arquivo.foto) {
     try { const r = await api.foto(s.arquivo.dataUrl); s.arquivo.foto = r.arquivo; if (DEMO) DEMO_FOTOS[r.arquivo] = s.arquivo.dataUrl; } catch (e) { /* salva sem a imagem */ }
   }
-  let msg = [ml.length ? plural(ml.length, 'lançamento', 'lançamentos') : '', mi.length ? plural(mi.length, 'investimento', 'investimentos') : ''].filter(Boolean).join(' e ') + (s.extrato ? ' do extrato' : ' pela IA');
+  let msg = [ml.length ? plural(ml.length, 'lançamento', 'lançamentos') : '', mi.length ? plural(mi.length, 'investimento', 'investimentos') : ''].filter(Boolean).join(' e ') + (s.extrato ? ' do extrato' : s.celular ? ' do cartão' : ' pela IA');
   if (s.saldos) { const ap = mi.map(difSaldo).filter(x => x && x.dif > 0).reduce((a, x) => a + x.dif, 0); msg = `${plural(mi.length, 'saldo atualizado', 'saldos atualizados')}${ap > 0 ? ` · aportes ${brl(ap, 0)}` : ''}`; }
   persistir(d => {
     conferirRepetidos(d, s, ml, mi);
@@ -6566,7 +6570,8 @@ async function salvarIA(eOutro) {
     if (s.email) {
       const resto = { lancamentos: s.itens.filter(i => !i.marcado && !i.dup && !i.desconsiderado).map(i => i._k), investimentos: s.invs.filter(i => !i.marcado).map(i => i._k) };
       resto.sem_fixo = !!s.itens.find(i => i.fixo && i.marcado); // o fixo (ou um novo) já lançado: o resto não vai para ele
-      (resto.lancamentos.length || resto.investimentos.length ? api.emailResto(s.email, resto) : api.emailAcao('feito', s.email))
+      if (s.celular) resto.vistas = s.vistas;  // a que entrou com esta janela aberta continua para conferir
+      (resto.lancamentos.length || resto.investimentos.length ? api.emailResto(s.email, resto) : api.emailAcao('feito', s.email, s.vistas))
         .then(r => { S.emails = r; render(); }).catch(() => {});
     }
     if (s.chat) { fecharFolha(false, true); marcarAcaoChat(s.chat.id, s.chat.chave); return; } // aberta do chat: volta para a conversa
@@ -7277,8 +7282,11 @@ function cardFalar() {
    (um aviso no Início); nada é lançado sozinho. */
 const emailOn = () => S.d.ajustes.email === true && iaOn();
 // a lista vale também para o que chega pelo WhatsApp (o CorrerIA): uma foto ou PDF lido fica para conferir no Início
-const pendentesOn = () => iaOn() && (S.d.ajustes.email === true || S.d.ajustes.correria === true);
-const doEmail = it => it.origem !== 'whatsapp';
+// 1.205.0: e para as compras do cartão pelo aviso do banco, que não passam pela IA
+const comprasOn = () => S.d.ajustes.compras === true;
+const pendentesOn = () => comprasOn() || (iaOn() && (S.d.ajustes.email === true || S.d.ajustes.correria === true));
+const doCelular = it => it.origem === 'celular';
+const doEmail = it => it.origem !== 'whatsapp' && !doCelular(it);
 const EMAIL_PEND = ['conferir', 'senha', 'lendo', 'erro'];
 const EMAIL_ST = { lendo: 'Lendo…', conferir: 'Para conferir', senha: 'Precisa da senha', erro: 'Não li', fora: 'Não é fatura', feito: 'Lançada', ignorado: 'Ignorada' };
 function aplicarEmails(r) {
@@ -7300,10 +7308,10 @@ function carregarEmails(forcar) {
   S.emailsPedido = api.emails(forcar).then(r => r, falhou).then(r => { S.emailsPedido = null; return aplicarEmails(r); });
   return S.emailsPedido;
 }
-function emailAcao(acao, id, msg) {
-  return api.emailAcao(acao, id).then(r => { if (msg) toast(msg); return aplicarEmails(r); }).catch(e => toast(e.message));
+function emailAcao(acao, id, msg, vistas) {
+  return api.emailAcao(acao, id, vistas).then(r => { if (msg) toast(msg); return aplicarEmails(r); }).catch(e => toast(e.message));
 }
-const emailsPendentes = () => (pendentesOn() && S.emails && S.emails.itens ? S.emails.itens.filter(x => EMAIL_PEND.includes(x.estado) && (emailOn() || !doEmail(x))) : []);
+const emailsPendentes = () => (pendentesOn() && S.emails && S.emails.itens ? S.emails.itens.filter(x => EMAIL_PEND.includes(x.estado) && (doCelular(x) ? comprasOn() : iaOn() && (emailOn() || !doEmail(x)))) : []);
 // o total e a contagem da fatura, sem o pagamento da própria fatura (fica desmarcado na conferência)
 function totalEmail(it) {
   return semPagamentosFatura((it.resultado || {}).lancamentos).reduce((a, x) => a + (x.tipo === 'receita' ? -1 : 1) * (+x.valor || 0), 0);
@@ -7320,8 +7328,8 @@ function avisosEmail() {
   return emailsPendentes().map(it => {
     const t = it.estado === 'conferir' ? totalEmail(it) : 0;
     const cls = it.estado === 'erro' ? ' alerta' : it.estado === 'senha' ? ' neutro' : ' terc';
-    return { n: it.estado === 'lendo' ? 0 : 1, html: `<button class="op" data-a="email-abrir" data-v="${esc(it.id)}"${it.estado === 'lendo' ? ' disabled' : ''}><div class="op-ic${cls}">${ic(it.estado === 'senha' ? 'lock' : it.estado === 'erro' ? 'alert' : doEmail(it) ? 'mail' : 'chat')}</div>
-      <div class="op-t">${doEmail(it) ? `<b>Fatura ${esc(it.de || it.endereco)}</b><span>Por e-mail · ${esc(resumoEmail(it))}</span>`
+    return { n: it.estado === 'lendo' ? 0 : 1, html: `<button class="op" data-a="email-abrir" data-v="${esc(it.id)}"${it.estado === 'lendo' ? ' disabled' : ''}><div class="op-ic${cls}">${ic(it.estado === 'senha' ? 'lock' : it.estado === 'erro' ? 'alert' : doCelular(it) ? 'card' : doEmail(it) ? 'mail' : 'chat')}</div>
+      <div class="op-t">${doCelular(it) ? `<b>Compras do cartão</b><span>Para conferir · ${esc(resumoEmail(it))}</span>` : doEmail(it) ? `<b>Fatura ${esc(it.de || it.endereco)}</b><span>Por e-mail · ${esc(resumoEmail(it))}</span>`
         : `<b>Enviado por ${esc(it.de)}</b><span>Pelo WhatsApp · ${esc(resumoEmail(it))}</span>`}</div>
       ${t > 0 ? `<div class="op-n">${brl(t, 0)}</div>` : ''}${it.estado === 'lendo' ? '<span class="giro peq"></span>' : ic('chev', 'chev')}</button>` };
   });
@@ -7332,7 +7340,7 @@ function abrirEmail(id) {
   if (!it || it.estado === 'lendo') return;
   if (it.estado === 'erro') { emailAcao('ler', id, 'Lendo de novo'); return; }
   abrirIA('caixa');
-  Object.assign(IAS, { email: id, so: 'arquivo', fixoEmail: it.resultado && it.resultado.sem_fixo ? '' : fixoDoEmail(it) }); // o fixo já foi lançado: o resto não é o fixo
+  Object.assign(IAS, { email: id, so: 'arquivo', celular: doCelular(it), vistas: doCelular(it) ? ((it.resultado || {}).lancamentos || []).length : undefined, fixoEmail: it.resultado && it.resultado.sem_fixo ? '' : fixoDoEmail(it) }); // o fixo já foi lançado: o resto não é o fixo
   if (it.estado === 'conferir') { iaResultado(clone(it.resultado)); return; }
   IAS.erro = 'Abrindo o PDF…';
   pintarFolha();
@@ -7372,6 +7380,26 @@ function cardEmail() {
   if (L.length) h += `<h3 class="ia-sec">Recebidos</h3><div class="emails">${L.map(linhaEmail).join('')}</div>`;
   h += recolhido('email-ignorados', 'Ignorados', ign.length, `<div class="emails">${ign.map(linhaEmail).join('')}</div>`)
     + recolhido('email-nunca', 'Nunca considerar', nunca.length, `<div class="email-regras">${nunca.map(regra).join('')}</div>`);
+  return h + '</section>';
+}
+/* 1.205.0 (GE-N02): a compra do cartão pelo aviso do banco. O app Home Assistant do Android conta à casa o último aviso dos aplicativos
+   que a pessoa escolheu nele; a compra aprovada entra no Agora, para conferir. Cada celular tem a chave dele. */
+function cardCompras() {
+  const on = comprasOn();
+  if (on && S.emails === undefined) carregarEmails(true);
+  const C = S.emails && S.emails.compras, L = (C && C.celulares) || [];
+  let h = `<section class="card" id="compras">${maisCab('card', 'Compras do cartão')}
+    ${linhaChave('compras', on, 'Trazer as compras do aviso do banco', 'A compra aprovada aparece no Agora com a loja e o valor, para você conferir.')}`;
+  if (!on) return h + '</section>';
+  if (!C) h += faltaCartao('emails') || '<div class="status manual">Procurando os celulares…</div>';
+  else if (!C.celulares) h += '<div class="status manual">Não consegui ver os celulares do Home Assistant.</div>';
+  else if (L.length) h += `<div class="sub-op">${L.map(c => `<div class="linha-sw"><div>${tituloLinha('smartphone', esc(c.nome))}${c.pessoa ? `<span>${esc(c.pessoa)}</span>` : ''}</div>
+      <button class="sw${c.on ? ' on' : ''}" data-a="compra-cel" data-k="${esc(c.ent)}" role="switch" aria-checked="${!!c.on}" aria-label="${esc(c.nome)}"></button></div>`).join('')}</div>`;
+  const passos = `<ol class="passos"><li>No celular Android, abra o app do Home Assistant em <b>Configurações › Aplicativo complementar › Gerenciar sensores</b>.</li>
+      <li>Ligue <b>Última notificação</b> e deixe o app ler os avisos.</li>
+      <li>Na lista de permissão desse sensor, marque só os aplicativos dos bancos.</li>
+      <li>O celular aparece aqui depois do próximo aviso do banco.</li></ol>`;
+  if (C && C.celulares) h += L.length ? recolhido('compras-como', 'Outro celular', 1, passos, 'plus').replace(' (1)</button>', '</button>') : `<div class="passos-box"><b>Como configurar</b>${passos}</div>`;
   return h + '</section>';
 }
 // Procurar faturas agora: abre os e-mails mais novos da caixa de entrada (o Home Assistant só avisa os que chegam)
@@ -8030,9 +8058,9 @@ const maisCab = (icone, titulo, aside = '', extra = '') => `<div class="mais-hea
 const dobrarRot = (cabecas, escopo) => `<button type="button" class="dobrar-tudo dt-rot" data-cabecas="${cabecas}" data-escopo="${escopo}" data-min="1" hidden></button>`;
 const maisLead = t => `<p class="painel-lead">${t}</p>`;
 const chave = (k, on, rotulo, acao = 'ajuste', fora = false) => `<button class="sw${on ? ' on' : ''}" data-a="${acao}" data-k="${k}" role="switch" aria-checked="${on}" aria-label="${esc(rotulo)}"${fora ? ' disabled' : ''}></button>`;
-const DESLIGADAS_PADRAO = new Set(['dicas_aviso', 'email', 'email_aviso', 'correria', 'op_aviso', 'hora_on', 'en_aviso', 'ben_auto', 'hora_aviso', 'conta_aviso', 'inv_aviso']);
+const DESLIGADAS_PADRAO = new Set(['dicas_aviso', 'email', 'compras', 'email_aviso', 'correria', 'op_aviso', 'hora_on', 'en_aviso', 'ben_auto', 'hora_aviso', 'conta_aviso', 'inv_aviso']);
 // 1.71.0 (padrão da família): toda linha com título tem um ícone pequeno antes dele
-const ICONE_LINHA = { 'ias-guardar': 'lock', 'iac-futuras': 'card', ia: 'ia', email: 'mail', op_aviso: 'send', en_aviso: 'send', sensores: 'activity', cor_dia: 'calendar', dicas: 'percent',
+const ICONE_LINHA = { 'ias-guardar': 'lock', 'iac-futuras': 'card', ia: 'ia', email: 'mail', compras: 'card', op_aviso: 'send', en_aviso: 'send', sensores: 'activity', cor_dia: 'calendar', dicas: 'percent',
   prever_dia: 'fluxo', corrigir: 'refresh', dicas_auto: 'clock', dicas_aviso: 'send', email_aviso: 'send', conta_aviso: 'send', inv_aviso: 'send', oportunidades: 'target', bens: 'sofa', correria: 'zap', integracao: 'calendar-days', hora_on: 'clock', ben_auto: 'ia', hora_aviso: 'send', backup_auto: 'calendar-clock' };
 const tituloLinha = (icone, titulo) => `<b>${ic(icone, 'ic-s')}${titulo}</b>`;
 // 1.192.0: o título de um campo é um só em toda tela (PADROES.md: 14 px, peso 500, na cor secundária, com o ícone de 18 px);
@@ -9763,7 +9791,7 @@ function maisIntegracoes() {
     ...(iaOn() ? [['sensor.gerencia_ia_hoje', 'pedidos à IA hoje, com erros, limite e tokens estimados']] : []),
   ];
   // a ordem da família: os outros apps › CorrerIA › IA › Falar › Uso da IA › (as faturas por e-mail) › Sensores
-  return cardOutrosApps(a) + cardBens(a) + cardCorreria(a) + cardIA() + (iaOn() ? cardMemoria() + cardFalar() + cardUsoIA() + cardEmail() + cardSenhas() : '') + cardEnergia() + cardSalarioHora() + cardCotacoes() + `
+  return cardOutrosApps(a) + cardBens(a) + cardCorreria(a) + cardIA() + (iaOn() ? cardMemoria() + cardFalar() + cardUsoIA() + cardEmail() + cardSenhas() : '') + cardCompras() + cardEnergia() + cardSalarioHora() + cardCotacoes() + `
     <section class="card" id="sensores">${maisCab('activity', 'Sensores no Home Assistant')}
       ${linhaChave('sensores', sens, 'Criar sensores', 'O que o GerencIA acompanha aparece no Home Assistant, para usar em painéis e automações.')}
       ${sens ? `<div class="sub-op"><div class="sub-box sensor-list">${lista.map(([e, o]) => `<div class="sensor-row"><code>${e}</code><span>${esc(o)}</span></div>`).join('')}</div></div>` : ''}
@@ -11460,7 +11488,8 @@ document.addEventListener('click', ev => {
     case 'aviso-hora': { const k = el.dataset.k; if (v !== S.d.ajustes[k]) persistir(d => { d.ajustes[k] = v; }, 'Horário salvo'); break; }
     case 'aviso-pessoa': { const k = ['email_para', 'op_para', 'en_para', 'ben_para', 'hora_aviso_para', 'conta_aviso_para', 'inv_aviso_para'].includes(el.dataset.k) ? el.dataset.k : 'dicas_para'; persistir(d => { const p = new Set(d.ajustes[k] || []); if (p.has(v)) p.delete(v); else p.add(v); d.ajustes[k] = [...p]; }); break; }
     case 'email-abrir': abrirEmail(v); break;
-    case 'email-ignorar': { const id = IAS && IAS.email; fecharFolha(); if (id) emailAcao('ignorar', id, 'Fatura ignorada'); break; }
+    case 'email-ignorar': { const s = IAS || {}; fecharFolha(); if (s.email) emailAcao('ignorar', s.email, s.celular ? 'Compras ignoradas' : 'Fatura ignorada', s.vistas); break; }
+    case 'compra-cel': persistir(d => { const f = d.ajustes.compras_fora || []; d.ajustes.compras_fora = f.includes(el.dataset.k) ? f.filter(x => x !== el.dataset.k) : [...f, el.dataset.k]; }).then(ok => { if (ok) carregarEmails(); }); break;
     case 'email-ler': emailAcao('ler', v, 'Lendo com IA'); break;
     case 'email-procurar': el.disabled = true; api.emailProcurar().then(aplicarEmails, e => { el.disabled = false; toast(e.message); }); break;
     case 'email-de-add': emailDeAdicionar(); break;
@@ -11708,7 +11737,7 @@ document.addEventListener('click', ev => {
         if (k === 'ia') { S.ia = null; S.uso = null; S.emails = undefined; carregarVoz(); render(); }
         if (k === 'dicas') carregarDicas();
         if (k === 'oportunidades') { S.oport = undefined; S.promos = undefined; render(); }
-        if (k === 'email' || k === 'correria') { S.emails = undefined; carregarEmails(k === 'email'); }
+        if (k === 'email' || k === 'correria' || k === 'compras') { S.emails = undefined; carregarEmails(k !== 'correria'); }
         if (k === 'correria') { S.ia = null; carregarVoz(); render(); }  // 1.169.0: o Claude e o Gemini do CorrerIA vêm e vão nas caixas das IAs; 1.197.0: e no Falar
         // ligou o aviso sem ninguém escolhido: começa com quem está usando o app
         const para = { dicas_aviso: 'dicas_para', email_aviso: 'email_para', op_aviso: 'op_para', en_aviso: 'en_para', ben_auto: 'ben_para', hora_aviso: 'hora_aviso_para', conta_aviso: 'conta_aviso_para', inv_aviso: 'inv_aviso_para' }[k];

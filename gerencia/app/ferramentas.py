@@ -930,9 +930,9 @@ def _previsao_mes(d, hoje):
 
 AGORA_MAX = 40  # 1.106.0: as linhas do agora (1.202.4: eram 8, e um quadro do CorrerIA dizia que não havia nada do que ficou de fora)
 AGORA_DIAS = 3
-AVISO_TOM = {"erro": "atrasado", "senha": "atrasado", "venceu": "atrasado", "email": "hoje", "whatsapp": "hoje", "vence": "hoje"}
+AVISO_TOM = {"erro": "atrasado", "senha": "atrasado", "venceu": "atrasado", "email": "hoje", "whatsapp": "hoje", "compra": "hoje", "vence": "hoje"}
 # 1.106.1 (o dono, no CorrerIA: "faltou ícones"): o que é cada aviso, para o ícone de cada linha no Agora do CorrerIA
-AVISO_TIPO = {"email": "fatura", "senha": "fatura", "whatsapp": "fatura", "venceu": "oportunidade", "vence": "oportunidade", "valores": "oportunidade",
+AVISO_TIPO = {"email": "fatura", "senha": "fatura", "whatsapp": "fatura", "compra": "fatura", "venceu": "oportunidade", "vence": "oportunidade", "valores": "oportunidade",
               "indices": "oportunidade", "beneficio": "beneficio", "beneficio_para": "beneficio"}
 
 
@@ -2884,8 +2884,11 @@ def _banco_por_nome(d, nome):
     return next((b for b in bs if _norm(b.get("nome")) == n), None) or next((b for b in bs if _norm(b["nome"]) in n or n in _norm(b["nome"])), None)
 
 
-def _conta_do_banco(contas, b, cartao):
+def _conta_do_banco(contas, b, cartao, pessoa=""):
+    """pessoa (1.205.0): de quem é o celular do aviso; a conta dela primeiro. O contaDoBanco do app.js."""
     cs = [k for k, c in contas.items() if c.get("banco") == b.get("id")]
+    if pessoa:
+        cs.sort(key=lambda k: _norm(contas[k].get("pessoa")).split(" ")[0] != _norm(pessoa).split(" ")[0])
     return (cartao and next((k for k in cs if contas[k].get("cartao")), None)) or (cs[0] if cs else "")
 
 
@@ -2929,7 +2932,7 @@ def linhas_email(d, resultado, fixo="", hoje=None):
         its.append({"_k": k, "tipo": tipo, "descricao": _texto(x.get("descricao")) or ("Recebimento" if tipo == "receita" else "Despesa"),
                     "valor": round(calc.num(x.get("valor"), 0), 2), "data": (calc.parse_data(x.get("data")) or hoje).isoformat(),
                     "categoria": str(x.get("categoria") or ""), "cartao": x.get("cartao"), "banco": str(x.get("banco") or ""),
-                    "situacao": x.get("situacao") or "", "parcela_atual": int(calc.num(x.get("parcela_atual"), 0) or 0),
+                    "situacao": x.get("situacao") or "", "pessoa": str(x.get("pessoa") or ""), "parcela_atual": int(calc.num(x.get("parcela_atual"), 0) or 0),
                     "parcelas_total": int(calc.num(x.get("parcelas_total"), 0) or 0), "pagamento_fatura": x.get("pagamento_fatura") is True})
     datas_das_parcelas(its)
     maioria = sum(1 for i in its if i["cartao"]) > len(its) / 2
@@ -2945,7 +2948,7 @@ def linhas_email(d, resultado, fixo="", hoje=None):
     cats = {c.get("id"): c for c in d.get("categorias", [])}
     for it in its:
         bi = _banco_por_nome(d, it["banco"])
-        ci = _conta_do_banco(contas, bi, it["cartao"]) if bi else ""
+        ci = _conta_do_banco(contas, bi, it["cartao"], it["pessoa"]) if bi else ""
         it["conta"] = ci or ("" if it["banco"] and not bi else conta) or ""
         tem = bool((contas.get(it["conta"]) or {}).get("cartao"))
         it["desconsiderado"] = it["pagamento_fatura"] or (it["tipo"] == "receita" and (bool(it["cartao"]) or maioria)
@@ -2994,7 +2997,7 @@ def texto_faturas_email(d, itens, regras_fixo, hoje=None):
     for it in itens:
         de = it.get("de") or it.get("endereco") or ("WhatsApp" if it.get("origem") == "whatsapp" else "e-mail")
         quando = _dm(str(it.get("recebido_em") or it.get("data") or "")[:10])
-        L.append(f"\n- id {it['id']}: {de}{' (pelo WhatsApp)' if it.get('origem') == 'whatsapp' else ''}"
+        L.append(f"\n- id {it['id']}: {de}{' (pelo WhatsApp)' if it.get('origem') == 'whatsapp' else ' (pelo aviso do banco)' if it.get('origem') == 'celular' else ''}"
                  + (f", «{it['assunto']}»" if it.get("assunto") else "") + (f", chegou em {quando}" if quando else "")
                  + f" · {EMAIL_ESTADO.get(it.get('estado'), it.get('estado'))}" + (f" ({it['erro']})" if it.get("estado") == "erro" and it.get("erro") else ""))
         if it.get("estado") != "conferir":
@@ -3091,9 +3094,9 @@ def lancar_email(d, it, a, fixo="", hoje=None):
     lancadas = {i["_k"] for i in escolhidas}
     resto = [i["_k"] for i in linhas if i["_k"] not in lancadas and not i["dup"] and not i["desconsiderado"]]
     invs = [k for k, x in enumerate(res.get("investimentos") or []) if isinstance(x, dict)]
-    txt = f"Lançado da fatura de {it.get('de') or 'e-mail'}:\n" + "\n".join("- " + _descrever(d, l, contas) for l in feitos)
+    txt = f"Lançado {'das compras do cartão' if it.get('origem') == 'celular' else 'da fatura de ' + (it.get('de') or 'e-mail')}:\n" + "\n".join("- " + _descrever(d, l, contas) for l in feitos)
     txt += (f"\nFicam para conferir {len(resto)} {'linha' if len(resto) == 1 else 'linhas'}." if resto
-            else "\nA fatura saiu da conferência." if not invs else "")
+            else ("" if it.get("origem") == "celular" else "\nA fatura saiu da conferência.") if not invs else "")
     if invs:
         txt += f"\nOs {len(invs)} investimentos lidos continuam para conferir na tela."
     return txt, {"lancamentos": resto, "investimentos": invs}, any(i["fixo"] for i in escolhidas)

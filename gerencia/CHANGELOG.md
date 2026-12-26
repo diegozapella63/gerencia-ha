@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.205.0
+
+- **Compras do cartão pelo aviso do banco**: passou o cartão, e a compra aparece no Agora com a loja, o valor e a categoria de sempre. Toque, confira
+  e adicione. Ligue em **Mais › Configurações › Integrações › Compras do cartão** (vem desligado); os passos do celular estão lá.
+- Funciona com o app Home Assistant no Android. Você escolhe no celular quais aplicativos de banco contam.
+- Não usa IA, e o GerencIA não guarda o texto do aviso: só a loja, o valor, o dia e o banco.
+
 ## 1.204.0
 
 - **Código do boleto ou do Pix** na despesa: cole o código, ou leia com a câmera no Android, e ele fica guardado na conta. Numa despesa nova, o

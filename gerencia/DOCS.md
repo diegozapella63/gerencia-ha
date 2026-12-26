@@ -274,6 +274,23 @@ Quando chega um e-mail com PDF de um desses remetentes, o app pega o PDF, abre c
 - Os e-mails ficam em `/data/emails.json` e os PDFs em `/data/emails`, só os últimos 30 e fora das exportações. Lançada ou ignorada, a cópia do PDF é apagada.
 - O mesmo e-mail não entra duas vezes (o Home Assistant manda o último de novo quando reinicia).
 
+### Compras do cartão pelo aviso do banco
+
+Passou o cartão, o banco avisou no celular, e a compra aparece no **Agora** para conferir. Nada é lançado sem você confirmar, e não usa IA. Vem desligado.
+
+1. No GerencIA, em **Mais › Configurações › Integrações › Compras do cartão**, ligue **Trazer as compras do aviso do banco**.
+2. No celular Android, abra o app do Home Assistant em **Configurações › Aplicativo complementar › Gerenciar sensores**, ligue **Última notificação** e deixe o app ler os avisos.
+3. Na lista de permissão desse sensor, marque só os aplicativos dos bancos (e o de mensagens, se o seu banco avisa por SMS). Sem a lista, o celular contaria os avisos de todos os aplicativos.
+4. O celular aparece no cartão depois do próximo aviso do banco. Cada um tem uma chave: desligue o que não deve contar.
+
+- As compras se juntam num aviso só do **Agora** («Compras do cartão · Para conferir · 3 lançamentos»). Toque nele: cada uma vem com a loja, o valor, o dia, a categoria que essa loja costuma ter e a conta do banco do aviso; com mais de uma conta no mesmo banco, a da pessoa do celular. **Adicionar** lança as marcadas; **Ignorar** tira todas.
+- Entram as compras aprovadas no crédito e no débito, também as parceladas. Ficam de fora a compra negada, o estorno, a fatura, o Pix, a propaganda e a compra em outra moeda (o valor em reais só vem na fatura).
+- Quando o extrato ou a fatura chega depois, a compra já lançada aparece como **já lançada** e não entra duas vezes.
+- O mesmo cartão em dois celulares da casa conta uma vez só, quando o aviso traz o final do cartão.
+- O GerencIA guarda a loja, o valor, o dia e o banco; o texto do aviso, não. O Home Assistant guarda o texto no histórico do sensor por 10 dias, como o de qualquer sensor.
+- Cada banco escreve do seu jeito. Se um aviso não virar compra, ou vier com o nome da loja errado, mande um print dele (sem o número do cartão).
+- No iPhone, o app do Home Assistant não conta os avisos dos outros aplicativos.
+
 ### Atualizar saldos
 
 Quando chega uma listinha com o valor de agora de cada investimento (por exemplo, de um terceiro, no WhatsApp: "Banco Lua, valor atualizado, R$ 500 / Serasa, valor atualizado, R$ 600"), use **Atualizar saldos**: em **Adicionar** (na Agora), no **Novo investimento** (o link embaixo dos quadrinhos) ou na **Carteira › De terceiros**, que já abre com a pessoa escolhida. Diga de quem são (Meus, uma pessoa ou Vários), cole a lista ou mande o print. A IA acha cada investimento pelo banco, pelo nome e pelo dono, e a conferência mostra, para cada um, o **aporte**: a diferença entre o saldo novo e o valor de hoje (ou o resgate, se for menos), com o total no alto. Dá para trocar para qual investimento vai cada linha; o que não tiver correspondente vira um investimento novo da pessoa. **Revisar antes** corrige os dados de uma linha sem sair da conferência. **Atualizar** grava os saldos novos de uma vez.

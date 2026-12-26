@@ -7,6 +7,7 @@ import base64
 import csv
 import filecmp
 import gzip
+import hashlib
 import errno
 import html
 import http.client
@@ -37,6 +38,7 @@ import assinaturas  # noqa: E402
 import voz  # noqa: E402
 import bens  # noqa: E402
 import chat  # noqa: E402
+import compras  # noqa: E402
 import ferramentas  # noqa: E402
 import avisos  # noqa: E402
 import memoria_ia  # noqa: E402
@@ -62,7 +64,7 @@ import internet  # noqa: E402
 import uma_vez  # noqa: E402
 import vencimentos  # noqa: E402
 
-VERSAO = "1.204.0"
+VERSAO = "1.205.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -129,6 +131,7 @@ INDICES_PADRAO = {
 AJUSTES_PADRAO = {"tema": "auto", "cor": "#62B5FF", "cor_dia": True, "corrigir": True, "sensores": False, "sensores_v": 2, "ia_entidade": "", "ia_fotos": "", "ia_pesquisa": "", "voz_motor": "", "integracao": True, "bens": True, "bens_taxas": {},
                   "ia": True, "dicas": True, "dicas_auto": True, "dicas_freq": "mes", "dicas_hora": "08:00", "dicas_aviso": False, "dicas_para": [],
                   "email": False, "email_de": [], "email_remetentes": [], "email_aviso": False, "email_para": [], "correria": False,
+                  "compras": False, "compras_fora": [],  # 1.205.0: a compra do cartão pelo aviso do banco; os celulares deixados de fora
                   # Oportunidades de investimento (Mais › Invest): o que a pessoa quer (Avisar quando passar de: % do CDI,
                   # % ao ano, IPCA + %; None = não escolheu), as páginas de ofertas e o aviso no celular no horário
                   "op_cdi": None, "op_pre": None, "op_ipca": None, "op_aviso": False, "op_para": [], "op_hora": "10:00", "op_dias": 1, "op_simular": 10000,
@@ -248,6 +251,9 @@ def normalizar(d):
     # Faturas por e-mail: de quem (endereço ou o fim dele, como bancoazul.com.br) e quem recebe o aviso no celular
     aj["email"] = aj.get("email") is True
     aj["correria"] = aj.get("correria") is True
+    aj["compras"] = aj.get("compras") is True
+    fora = aj.get("compras_fora") if isinstance(aj.get("compras_fora"), list) else []
+    aj["compras_fora"] = list(dict.fromkeys(x for x in fora if isinstance(x, str) and re.fullmatch(r"sensor\.[a-z0-9_]{1,200}", x)))[:40]
     aj["email_aviso"] = aj.get("email_aviso") is True
     de = aj.get("email_de") if isinstance(aj.get("email_de"), list) else []
     aj["email_de"] = list(dict.fromkeys(x for x in (emails.limpar_remetente(r) for r in de if isinstance(r, str)) if x))[:20]
@@ -6593,17 +6599,19 @@ def ferramenta_email(nome, a):
         if not it:
             raise ferramentas.ErroFerramenta("Essa fatura não está mais para conferir: veja gerencia_faturas_do_email.")
         if nome == "ignorar_fatura_do_email":
-            _email_mudar(eid, estado="ignorado", erro="")
-            return f"Ignorada: a fatura de {it.get('de') or 'e-mail'} saiu da conferência, sem lançar nada.", True
+            email_fecha(eid, "ignorado", len((it.get("resultado") or {}).get("lancamentos") or []))
+            return (f"Ignoradas: as {it['de'].lower()} saíram da conferência, sem lançar nada." if it["origem"] == "celular" else
+                    f"Ignorada: a fatura de {it.get('de') or 'e-mail'} saiu da conferência, sem lançar nada."), True
         if it["estado"] != "conferir":
             raise ferramentas.ErroFerramenta(f"Essa fatura ainda não dá para lançar: {ferramentas.EMAIL_ESTADO.get(it['estado'], it['estado'])}.")
         texto, resto, sem_fixo = ferramentas.lancar_email(d, it, a, _fixo_do_email(it, d))
+        vistas = len((it.get("resultado") or {}).get("lancamentos") or [])
         d["rev"] = d["rev"] + 1
         salvar(d)
         if resto["lancamentos"] or resto["investimentos"]:
-            email_resto(eid, resto["lancamentos"], resto["investimentos"], sem_fixo)
+            email_resto(eid, resto["lancamentos"], resto["investimentos"], sem_fixo, vistas)
         else:
-            _email_mudar(eid, estado="feito", erro="")
+            email_fecha(eid, "feito", vistas)
     return texto, True
 
 
@@ -7129,15 +7137,16 @@ class Handler(BaseHTTPRequestHandler):
                 reler_emails_com_senha()  # a senha nova pode abrir as faturas do e-mail que esperavam
                 return self.enviar(200, r)
             if p in ("/api/emails/ler", "/api/emails/feito", "/api/emails/ignorar"):
-                eid = str(self.corpo_json().get("id") or "")
+                c = self.corpo_json()
+                eid = str(c.get("id") or "")
                 if p.endswith("ler"):
                     email_ler_depois(eid)
                 else:
-                    _email_mudar(eid, estado="feito" if p.endswith("feito") else "ignorado", erro="")
+                    email_fecha(eid, "feito" if p.endswith("feito") else "ignorado", c.get("vistas"))
                 return self.enviar(200, emails_estado())
             if p == "/api/emails/resto":  # 1.69.0: lançou parte; a fatura fica para conferir só com o resto
                 c = self.corpo_json()
-                email_resto(str(c.get("id") or ""), c.get("lancamentos"), c.get("investimentos"), c.get("sem_fixo") is True)
+                email_resto(str(c.get("id") or ""), c.get("lancamentos"), c.get("investimentos"), c.get("sem_fixo") is True, c.get("vistas"))
                 return self.enviar(200, emails_estado())
             if p == "/api/emails/procurar":
                 return self.enviar(200, email_procurar())
@@ -7363,6 +7372,10 @@ def emails_ler():
     return {"itens": _sem_repetidos(itens), "vistos": vistos}
 
 
+# o que não é e-mail: a foto pelo WhatsApp e as compras pelo aviso do banco (1.205.0)
+FORA_DO_EMAIL = ("whatsapp", "celular")
+
+
 def _chave_item(x):
     return x.get("ck") or emails.chave_conteudo(x.get("entry"), x.get("de"), x.get("data"), x.get("assunto"), x.get("arquivo"))
 
@@ -7375,13 +7388,13 @@ _ORDEM_ESTADO = {"feito": 0, "conferir": 1, "senha": 2, "lendo": 3, "fora": 4, "
 def _sem_repetidos(itens):
     melhor = {}
     for k, x in enumerate(itens):
-        ck = _chave_item(x) if x.get("origem") != "whatsapp" else ""
+        ck = _chave_item(x) if x.get("origem") not in FORA_DO_EMAIL else ""
         if ck and (ck not in melhor or _ORDEM_ESTADO.get(x.get("estado"), 9) < _ORDEM_ESTADO.get(itens[melhor[ck]].get("estado"), 9)):
             melhor[ck] = k
     fica = set(melhor.values())
     out = []
     for k, x in enumerate(itens):
-        ck = _chave_item(x) if x.get("origem") != "whatsapp" else ""
+        ck = _chave_item(x) if x.get("origem") not in FORA_DO_EMAIL else ""
         if not ck or k in fica:
             out.append(x)
         else:
@@ -7428,7 +7441,22 @@ def emails_carimbo():
         return 0
 
 
-def email_resto(eid, lancamentos, investimentos, sem_fixo=False):
+def _chegou_depois(it, vistas):
+    """1.205.0: as compras do cartão que entraram com a janela de conferir aberta (depois das `vistas`): os números delas."""
+    n = len(((it.get("resultado") or {}).get("lancamentos")) or [])
+    return set(range(vistas, n)) if it.get("origem") == "celular" and isinstance(vistas, int) and not isinstance(vistas, bool) and 0 < vistas < n else set()
+
+
+def email_fecha(eid, estado, vistas=None):
+    """Lançada ou ignorada, e sai da conferência; a compra do cartão que a pessoa não viu fica."""
+    with _trava_emails:
+        it = next((x for x in emails_ler()["itens"] if x["id"] == eid), None)
+        if it and it.get("estado") == "conferir" and _chegou_depois(it, vistas):
+            return email_resto(eid, [], [], vistas=vistas)
+        return _email_mudar(eid, estado=estado, erro="")
+
+
+def email_resto(eid, lancamentos, investimentos, sem_fixo=False, vistas=None):
     """Lançou parte da fatura: ela fica para conferir só com as linhas que sobraram (os números delas na leitura). Sem
     nenhuma, está lançada. sem_fixo: o fixo do remetente já foi lançado, o resto não vai para ele."""
     idx = lambda v: {k for k in v if isinstance(k, int) and not isinstance(k, bool)} if isinstance(v, list) else set()  # noqa: E731
@@ -7437,7 +7465,7 @@ def email_resto(eid, lancamentos, investimentos, sem_fixo=False):
         if not it or it.get("estado") != "conferir" or not isinstance(it.get("resultado"), dict):
             raise ValueError("Esse e-mail não está mais aqui.")
         r = it["resultado"]
-        li, ii = idx(lancamentos), idx(investimentos)
+        li, ii = idx(lancamentos) | _chegou_depois(it, vistas), idx(investimentos)
         L = [x for k, x in enumerate(r.get("lancamentos") or []) if k in li]
         I = [x for k, x in enumerate(r.get("investimentos") or []) if k in ii]
         if not L and not I:
@@ -7469,8 +7497,8 @@ def _email_mudar(eid, se=None, **campos):
 def email_publico(it):
     """O que a tela vê de um e-mail (sem o id da conta nem o da mensagem)."""
     r = {k: it.get(k) or "" for k in ("id", "assunto", "data", "recebido_em", "arquivo", "estado", "erro")}
-    r["origem"] = "whatsapp" if it.get("origem") == "whatsapp" else "email"
-    if r["origem"] == "whatsapp":  # quem mandou, pelo nome da pessoa no Home Assistant
+    r["origem"] = it["origem"] if it.get("origem") in FORA_DO_EMAIL else "email"
+    if r["origem"] in FORA_DO_EMAIL:  # quem mandou, pelo nome da pessoa no Home Assistant
         r["de"], r["endereco"] = str(it.get("de") or ""), ""
     else:
         r["de"], r["endereco"] = emails.nome_remetente(it.get("de")), emails.endereco(it.get("de"))
@@ -7512,21 +7540,24 @@ def emails_estado(forcar=False):
             "conectada": ligado and (_email_simulado() or bool(ESCUTA and ESCUTA.conectada)),
             "contas": contas_imap(forcar) if ligado else None,
             "procura": dict(PROCURA),
+            **({"compras": compras_estado(d, forcar)} if d["ajustes"].get("compras") is True else {}),
             "itens": [email_publico(x) for x in emails_ler()["itens"] if not _email_nunca(x, d)]}
 
 
 def emails_pendentes(d):
     """Os e-mails e as fotos pelo WhatsApp que o Início mostra nos Avisos (emailsPendentes no app.js), para o CronologIA."""
-    aj = d["ajustes"]
-    if not ia_ligada(d) or not (aj.get("email") is True or aj.get("correria") is True):
+    aj, ia = d["ajustes"], ia_ligada(d)
+    vale = {"celular": aj.get("compras") is True, "email": ia and aj.get("email") is True,
+            "whatsapp": ia and (aj.get("email") is True or aj.get("correria") is True)}
+    if not any(vale.values()):
         return []
     return [x for x in (email_publico(it) for it in emails_ler()["itens"] if not _email_nunca(it, d))
-            if x["estado"] in ("conferir", "senha", "lendo", "erro") and (aj.get("email") is True or x["origem"] == "whatsapp")]
+            if x["estado"] in ("conferir", "senha", "lendo", "erro") and vale[x["origem"]]]
 
 
 def _email_nunca(it, d):
     """O e-mail é de um remetente marcado Nunca considerar (os que chegaram antes da regra somem também)."""
-    if it.get("origem") == "whatsapp":
+    if it.get("origem") in FORA_DO_EMAIL:
         return False
     rg = emails.regra(it.get("de"), d["ajustes"].get("email_remetentes"))
     return bool(rg and rg["acao"] == "nunca")
@@ -7811,6 +7842,110 @@ def _email_ligado():
 ESCUTA = emails.Escuta(HA_WS, TOKEN, email_chegou, _email_ligado, log) if TOKEN else None
 
 
+# 1.205.0 (GE-N02), a compra do cartão pelo aviso do banco: o app Home Assistant do Android conta à casa o último aviso dos
+# aplicativos que a pessoa escolheu nele (o sensor Última notificação); o compras.py tira a loja e o valor. As compras se juntam num
+# item só do emails.json (a origem «celular»), para conferir com as faturas do e-mail; o texto do aviso não se guarda.
+COMPRAS_MAX = 300
+_cels = {"t": 0, "v": None}
+
+
+def compras_celulares(forcar=False):
+    """Os celulares que contam os avisos: [{"ent", "nome", "pessoa"}] (None: não consegui ver)."""
+    if _email_simulado():
+        return [{"ent": "sensor.celular_da_ana_last_notification", "nome": "Celular da Ana", "pessoa": "Ana"}]
+    if not TOKEN:
+        return None
+    if not forcar and _cels["v"] is not None and time.time() - _cels["t"] < 300:
+        return _cels["v"]
+    try:
+        reg = voz._ws_comando(HA_WS, TOKEN, {"type": "config/entity_registry/list"})
+        dev = voz._ws_comando(HA_WS, TOKEN, {"type": "config/device_registry/list"})
+        achados = compras.celulares(reg, dev, ha_request("GET", "/states"))
+        donos = {c: p["nome"] for p in AVISOS.pessoas() for c in p["celulares"]} if achados else {}
+        v = [{"ent": x["ent"], "nome": x["nome"], "pessoa": donos.get("mobile_app_" + avisos.slug(x["aparelho"]), "")} for x in achados]
+    except Exception as e:  # noqa: BLE001
+        log("Compras do cartão: não consegui ver os celulares do Home Assistant:", e)
+        return _cels["v"]
+    _cels.update(t=time.time(), v=v)
+    return v
+
+
+def compras_estado(d, forcar=False):
+    """Para o cartão das Configurações: os celulares, cada um com a chave dele."""
+    v, fora = compras_celulares(forcar), d["ajustes"].get("compras_fora") or []
+    if ESCUTA_COMPRAS and not ESCUTA_COMPRAS.conectada:
+        ESCUTA_COMPRAS.acordar()
+    return {"celulares": None if v is None else [dict(x, on=x["ent"] not in fora) for x in v]}
+
+
+def _compras_pedido():
+    d = ler()
+    ents = [x["ent"] for x in compras_celulares() or [] if x["ent"] not in (d["ajustes"].get("compras_fora") or [])]
+    return {"type": "subscribe_trigger", "trigger": {"platform": "state", "entity_id": ents}} if ents else None
+
+
+def _compras_dados(evento):
+    return ((evento.get("variables") or {}).get("trigger") or {}).get("to_state")
+
+
+def compras_de_agora():
+    """A cada conexão: o aviso que está em cada celular (a compra feita com o app reiniciando não se perde)."""
+    for ent in ((_compras_pedido() or {}).get("trigger") or {}).get("entity_id") or []:
+        compra_chegou(ha_request("GET", "/states/" + ent) or {})
+
+
+def compra_chegou(estado):
+    """O sensor Última notificação mudou: se é uma compra aprovada, ela entra nas que esperam a conferência. Devolve o id do item."""
+    d, ent = ler(), str(estado.get("entity_id") or "")
+    if d["ajustes"].get("compras") is not True or ent in d["ajustes"]["compras_fora"]:
+        return None
+    x = compras.do_sensor(estado, [b.get("nome") for b in d.get("bancos", [])])
+    hora = compras.quando(estado) if x else None
+    if not x or not timedelta(days=-1) < datetime.now() - hora < timedelta(days=1):
+        return None
+    a = estado["attributes"]
+    texto, seg = f"{a.get('package')}|{a.get('android.title')}|{a.get('android.text')}", int(hora.timestamp())
+    marca = hashlib.sha256(texto.encode()).hexdigest()[:12]
+    chave = f"compra:{ent}:{seg}:{marca}"
+    pessoa = next((c["pessoa"] for c in compras_celulares() or [] if c["ent"] == ent), "")
+    if pessoa:
+        x["pessoa"] = pessoa
+    with _trava_emails:
+        e = emails_ler()
+        if chave in e["vistos"]:
+            return None
+        # o mesmo cartão em dois celulares da casa: o aviso igual, com o mesmo final do cartão, em até 3 minutos
+        gemeo = re.search(r"\d{4}", texto) and any(v.startswith("compra:") and v.endswith(":" + marca) and v.split(":")[1] != ent
+                                                   and abs(int(v.split(":")[2]) - seg) <= 180 for v in e["vistos"])
+        e["vistos"] = (e["vistos"] + [chave])[-EMAILS_VISTOS:]
+        it = next((y for y in e["itens"] if y.get("origem") == "celular" and y.get("estado") == "conferir"), None)
+        if not gemeo:
+            if it:
+                e["itens"].remove(it)
+            else:
+                it = {"id": secrets.token_hex(6), "origem": "celular", "chave": "", "de": "Compras do cartão", "assunto": "", "arquivo": "",
+                      "estado": "conferir", "erro": "", "resultado": {"lancamentos": [], "investimentos": []}}
+            it.update(data=agora_iso(), recebido_em=agora_iso())
+            it["resultado"]["lancamentos"] = (it["resultado"]["lancamentos"] + [x])[:COMPRAS_MAX]
+            e["itens"].insert(0, it)
+            for velho in e["itens"][EMAILS_MAX:]:
+                _email_apagar_pdf(velho["id"])
+            e["itens"] = e["itens"][:EMAILS_MAX]
+        _emails_gravar(e)
+    if gemeo:
+        return None
+    log("Compras do cartão: uma compra ficou para conferir")
+    return it["id"]
+
+
+def _compras_ligado():
+    return ler()["ajustes"].get("compras") is True
+
+
+ESCUTA_COMPRAS = emails.Escuta(HA_WS, TOKEN, compra_chegou, _compras_ligado, log, nome="Compras do cartão", pedido=_compras_pedido, dados=_compras_dados,
+                               ao_ligar=compras_de_agora) if TOKEN else None
+
+
 def rotina():
     """Atualiza índices (a cada 12 h), grava o ponto do dia e republica os sensores a cada 15 min."""
     while True:
@@ -7875,6 +8010,7 @@ def main():
     threading.Thread(target=reler_emails_com_senha, daemon=True).start()
     if ESCUTA:
         ESCUTA.iniciar()  # faturas por e-mail: só conecta com a opção ligada
+        ESCUTA_COMPRAS.iniciar()  # 1.205.0: idem, a compra do cartão pelo aviso do banco
     srv = _Servidor(("0.0.0.0", PORTA), Handler)
     log(f"GerencIA {VERSAO} ouvindo na porta {PORTA} (dados em {DATA_DIR})")
     srv.serve_forever()

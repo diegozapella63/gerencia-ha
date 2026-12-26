@@ -261,6 +261,9 @@ def _aviso_email(it):
         resumo = _plural(len(r.get("investimentos") or []), "investimento", "investimentos")
     total = sum((-1 if x.get("tipo") == "receita" else 1) * calc.num(x.get("valor")) for x in lanc) if estado == "conferir" else 0
     zap = it.get("origem") == "whatsapp"
+    if it.get("origem") == "celular":
+        return {"id": f"compra:{it.get('id')}", "tipo": "compra", "titulo": "Compras do cartão", "texto": f"Para conferir · {resumo}",
+                "valor": round(total, 2) if total > 0 else None, "caminho": "/agora"}
     return {"id": f"email:{it.get('id')}", "tipo": "erro" if estado == "erro" else "senha" if estado == "senha" else "whatsapp" if zap else "email",
             "titulo": f"Enviado por {it.get('de')}" if zap else f"Fatura {it.get('de') or it.get('endereco')}",
             "texto": f"{'Pelo WhatsApp' if zap else 'Por e-mail'} · {resumo}", "valor": round(total, 2) if total > 0 else None,

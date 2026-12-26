@@ -461,7 +461,7 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
 .passos li + li { margin-top: 4px; }
 /* 1.82.0: Falar › Como configurar (sem fala para texto) e, no Uso da IA, onde ver o consumo de cada IA em uso */
 .passos-box { margin-top: 14px; }
-.passos-box b { display: block; margin-bottom: 6px; }
+.passos-box > b { display: block; margin-bottom: 6px; }
 .passos-box .passos { margin-bottom: 0; }
 .uso-nota + .uso-nota { margin-top: 4px; }
 /* o caminho na largura toda (inteiro também em 320 px), o Copiar embaixo */
@@ -2074,6 +2074,7 @@ input[readonly] { opacity: .8; }
 .sug-op:active { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 /* Inativos no fim, recolhidos (padrão de todos os apps): o título com a contagem abre num toque */
 .recolhido { margin-top: 14px; }
+#compras .sub-op + .recolhido { margin-top: 0; }
 .recolhido-t { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 10px 0 6px; color: var(--accent-text); font: 600 15px/1.2 var(--font); text-align: left; }
 .recolhido-t > .ic-s:first-child { transition: transform .15s; }
 .recolhido.on .recolhido-t > .ic-s:first-child { transform: rotate(90deg); }

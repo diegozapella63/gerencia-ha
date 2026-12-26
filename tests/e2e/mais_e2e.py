@@ -18,7 +18,7 @@ TELAS = {  # tela: (título, as seções)
     'beneficios': ('Benefícios', ['Benefícios Gerais', 'Benefícios de Cartões', 'Assinaturas em promoção', 'Para ganhar mais']),  # 1.161.0: Gerais e de Cartões; 1.158.0: o Identificar  # 1.54: as oportunidades embaixo; 1.70: os benefícios com o cabeçalho; 1.127: cada grupo um cartão
 }
 ABAS = {
-    'Integrações': ['Integrações com outros apps', 'Bens no InventarIA', 'CorrerIA', 'IA', 'Memória da IA', 'Falar', 'Uso da IA', 'Faturas por e-mail', 'Senhas dos PDFs', 'Conta de luz', 'Salário por hora', 'Cotações da B3', 'Sensores no Home Assistant'],
+    'Integrações': ['Integrações com outros apps', 'Bens no InventarIA', 'CorrerIA', 'IA', 'Memória da IA', 'Falar', 'Uso da IA', 'Faturas por e-mail', 'Senhas dos PDFs', 'Compras do cartão', 'Conta de luz', 'Salário por hora', 'Cotações da B3', 'Sensores no Home Assistant'],
     'Dados': ['Exportar', 'Backup na pasta share', 'Importar', 'Versões anteriores', 'Onde ficam os dados', 'Começar do zero'],
     'Aparência': ['Tema', 'Cor do app'],
     'Opções': ['Agora', 'Dicas de economia', 'Fluxo de caixa', 'Investimentos', 'Oportunidades', 'Benefícios'],  # 1.164.0: o Procurar sozinho

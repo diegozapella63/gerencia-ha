@@ -142,11 +142,16 @@ def chave_conteudo(entry, remetente, data, assunto, arquivo=""):
 class Escuta:
     """Fica escutando o evento imap_content no WebSocket do Home Assistant enquanto ligada() disser que sim. Cada
     evento vai para ao_receber(dados do evento), numa linha de execução própria. Caiu, reconecta sozinha
-    (5 s, 10 s, 20 s... até 5 min). conectada diz se está escutando agora."""
+    (5 s, 10 s, 20 s... até 5 min). conectada diz se está escutando agora.
+    1.205.0: pedido() diz o que escutar (None: nada, por enquanto; mudou, conecta de novo), dados(evento) tira o que interessa dele e
+    ao_ligar() roda a cada conexão; sem eles, é o evento imap_content."""
 
-    def __init__(self, url, token, ao_receber, ligada, log, espera=60, abrir=None, atraso=5):
+    def __init__(self, url, token, ao_receber, ligada, log, espera=60, abrir=None, atraso=5, nome="E-mail", pedido=None, dados=None, ao_ligar=None):
         self.url, self.token, self.ao_receber, self.ligada, self.log, self.espera = url, token, ao_receber, ligada, log, espera
-        self.atraso = atraso
+        self.atraso, self.nome = atraso, nome
+        self.pedido = pedido or (lambda: {"type": "subscribe_events", "event_type": EVENTO})
+        self.dados = dados or (lambda evento: evento.get("data") or {})
+        self.ao_ligar = ao_ligar
         self.abrir = abrir or (lambda: voz.ConexaoWS(self.url, self.token, timeout=15))
         self.conectada = False
         self.erro = ""
@@ -185,7 +190,7 @@ class Escuta:
                 atraso = self.atraso
             except Exception as e:  # noqa: BLE001  (caiu: tenta de novo daqui a pouco)
                 if str(e) != self.erro:
-                    self.log("E-mail: sem a conexão com o Home Assistant:", e)
+                    self.log(f"{self.nome}: sem a conexão com o Home Assistant:", e)
                 self.erro = str(e)
                 self.conectada = False
                 self._esperar(atraso)
@@ -198,22 +203,28 @@ class Escuta:
             return False
 
     def _escutar(self):
+        pedido = self.pedido()
+        if not pedido:
+            self._esperar(self.espera)
+            return
         c = self.abrir()
         try:
-            c.enviar({"id": 1, "type": "subscribe_events", "event_type": EVENTO})
+            c.enviar({"id": 1, **pedido})
             m = c.ler(self.espera)
             if not m or m.get("id") != 1 or m.get("type") != "result":
                 raise voz.ErroVoz("O Home Assistant não respondeu.")
             if not m.get("success"):
                 raise voz.ErroVoz((m.get("error") or {}).get("message") or "O Home Assistant recusou o pedido.")
             self.conectada, self.erro = True, ""
+            if self.ao_ligar:
+                threading.Thread(target=self._receber, args=(None,), daemon=True).start()
             n, visto, ping = 2, time.monotonic(), None
             passo = max(0.05, min(self.espera, 15))
             while not self._parar.is_set():
                 m = c.ler(passo)
                 agora = time.monotonic()
                 if m is None:
-                    if not self._ligada():
+                    if not self._ligada() or self.pedido() != pedido:
                         return
                     # um ping de tempos em tempos: uma conexão que caiu calada aparece aqui
                     if ping is not None and agora - ping > passo * 2:
@@ -224,7 +235,7 @@ class Escuta:
                     continue
                 visto, ping = agora, None
                 if m.get("type") == "event" and m.get("id") == 1:
-                    dados = ((m.get("event") or {}).get("data")) or {}
+                    dados = self.dados(m.get("event") or {})
                     if isinstance(dados, dict):
                         threading.Thread(target=self._receber, args=(dados,), daemon=True).start()
         finally:
@@ -233,6 +244,6 @@ class Escuta:
 
     def _receber(self, dados):
         try:
-            self.ao_receber(dados)
+            self.ao_ligar() if dados is None else self.ao_receber(dados)
         except Exception as e:  # noqa: BLE001
-            self.log("E-mail:", e)
+            self.log(f"{self.nome}:", e)
