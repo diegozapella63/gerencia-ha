@@ -62,7 +62,7 @@ import internet  # noqa: E402
 import uma_vez  # noqa: E402
 import vencimentos  # noqa: E402
 
-VERSAO = "1.202.1"
+VERSAO = "1.202.2"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -90,6 +90,7 @@ MAX_CORPO = 25 * 1024 * 1024
 # 1.171.0 (os textos da família, _revisao/textos-familia.md; o dono: «sim, pode seguir»): o Importar, as pastas e o Falar
 # dizem o que houve e o que fazer, com o mesmo texto dos outros apps
 GRANDE_IMPORTAR = f"O arquivo passa de {MAX_CORPO // 1048576} MB, o máximo para importar."
+MAX_ABERTO = 4 * MAX_CORPO  # 1.202.2: um .zip pequeno pode crescer mil vezes ao abrir e encher a memória ou o disco
 NAO_E_BACKUP = "Este arquivo não é um backup do GerencIA. Escolha o arquivo de um Exportar ou de um backup."
 DANIFICADO = "O arquivo está danificado. Exporte de novo e tente outra vez."
 INCOMPLETO = "O arquivo está incompleto ou não é um backup. Baixe de novo e tente outra vez."
@@ -2545,13 +2546,15 @@ def _ler_zip(corpo):
             alvo = alvo or next((n for n in z.namelist() if n.endswith(".json")), None)
             if not alvo:
                 raise ValueError(NAO_E_BACKUP)
+            fotos = [n for n in dict.fromkeys(z.namelist()) if n.startswith("fotos/") and RE_FOTO.fullmatch(os.path.basename(n))]
+            # o tamanho de tudo aberto, antes de ler: o zipfile nunca lê além do que o arquivo diz, e o que diz menos falha no CRC
+            if sum(z.getinfo(n).file_size for n in [alvo, *fotos]) > MAX_ABERTO:
+                raise ValueError(f"O arquivo passa de {MAX_ABERTO // 1048576} MB depois de aberto, o máximo para importar.")
             novo = json_de_fora(z.read(alvo).decode("utf-8-sig"))
             os.makedirs(FOTOS, exist_ok=True)
-            for n in z.namelist():
-                base = os.path.basename(n)
-                if n.startswith("fotos/") and RE_FOTO.fullmatch(base):
-                    with open(os.path.join(FOTOS, base), "wb") as f:
-                        f.write(z.read(n))
+            for n in fotos:
+                with open(os.path.join(FOTOS, os.path.basename(n)), "wb") as f:
+                    f.write(z.read(n))
     except NotImplementedError as e:  # antes do RuntimeError, que é a classe dele
         raise ValueError(COMPACTADO) from e
     except RuntimeError as e:  # o zipfile pede a senha
@@ -6212,8 +6215,9 @@ TELA = {"v": _tela_ler()}
 
 def anotar_tela(cabecalhos):
     """Um pedido da tela pelo ingress: o endereço dela no navegador (X-Ingress-Path). Mudou: guarda e grava o correria.json
-    de novo (com a opção ligada). True quando mudou."""
-    p = (cabecalhos.get("X-Ingress-Path") or "").strip().rstrip("/")
+    de novo (com a opção ligada). True quando mudou. 1.202.2: o Home Assistant 2027.12 manda só o X-Forwarded-Prefix, com o mesmo
+    endereço. Com os dois, vale o X-Ingress-Path: um Home Assistant mais velho deixa passar o outro como o navegador mandou."""
+    p = (cabecalhos.get("X-Ingress-Path") or cabecalhos.get("X-Forwarded-Prefix") or "").strip().rstrip("/")
     if not RE_INGRESS.fullmatch(p) or p == TELA["v"]:
         return False
     TELA["v"] = p

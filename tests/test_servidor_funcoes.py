@@ -317,6 +317,28 @@ class TestArquivos(unittest.TestCase):
         r = S.importar(json.dumps(d).encode(), "dados.json")
         self.assertEqual(len(r["lancamentos"]), 1)
 
+    def test_o_zip_que_cresce_demais_ao_abrir_nao_entra(self):
+        """1.202.2: um .zip de poucos KB pode abrir em gigas. O tamanho é visto antes de ler, e nenhuma foto é gravada."""
+        def zip_de(fotos, dados=b'{"lancamentos": []}'):
+            b = io.BytesIO()
+            with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+                z.writestr("gerencia.json", dados)
+                for n, tam in fotos:
+                    z.writestr(n, b"0" * tam)
+            return b.getvalue()
+        foto = "fotos/20261102-100000-abcdef.jpg"
+        self.assertTrue(S.RE_FOTO.fullmatch(os.path.basename(foto)), "o nome de uma foto do app")
+        onde = os.path.join(S.FOTOS, os.path.basename(foto))
+        self.addCleanup(lambda: os.path.exists(onde) and os.remove(onde))
+        with mock.patch.object(S, "MAX_ABERTO", 2 * 1048576):
+            for ruim in (zip_de([(foto, 3 * 1048576)]), zip_de([], b'{"x": "' + b"0" * (3 * 1048576) + b'"}')):
+                self.assertLess(len(ruim), 8000)
+                with self.assertRaisesRegex(ValueError, "^O arquivo passa de 2 MB depois de aberto, o máximo para importar.$"):
+                    S._ler_zip(ruim)
+            self.assertFalse(os.path.exists(onde))
+            self.assertEqual(S._ler_zip(zip_de([(foto, 1048576), ("outra/coisa.bin", 3 * 1048576)])), {"lancamentos": []}, "o que não se usa não conta")
+            self.assertEqual(os.path.getsize(onde), 1048576)
+
     def test_importar_e_restaurar_publicam_de_novo(self):
         """O Importar e o Restaurar gravam de novo o integracao.json (o CronologIA) e o correria.json quando o que vai neles
         muda, como o Salvar da tela (antes, ficavam velhos até a rotina, até 15 minutos)."""

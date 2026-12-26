@@ -148,6 +148,16 @@ class TestDepoisDeReiniciar(unittest.TestCase):
         self.escrever("/api/outra-coisa/123456789")
         self.assertEqual(S._tela_ler(), "", "o que não é um endereço do ingress fica de fora")
 
+    def test_o_cabecalho_novo_do_home_assistant(self):
+        """O X-Forwarded-Prefix (só ele no Home Assistant 2027.12) vale quando o X-Ingress-Path não vem."""
+        antes = S.TELA["v"]
+        self.addCleanup(lambda: S.TELA.update(v=antes))
+        S.TELA["v"] = ""
+        self.assertTrue(S.anotar_tela({"X-Forwarded-Prefix": TELA_ANA + "/"}))
+        self.assertEqual(S.TELA["v"], TELA_ANA)
+        self.assertFalse(S.anotar_tela({"X-Ingress-Path": TELA_ANA, "X-Forwarded-Prefix": TELA_NOVA}), "com os dois, o de sempre")
+        self.assertFalse(S.anotar_tela({"X-Forwarded-Prefix": "/outro"}))
+
     def test_nao_consegue_guardar_e_segue(self):
         """Sem conseguir gravar o tela.txt (a pasta virou outra coisa), o pedido da tela segue e o endereço vale até reiniciar."""
         avisos = []

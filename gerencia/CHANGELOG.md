@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.202.2
+
+- **Importar**: um .zip que cresce demais ao abrir não entra mais, e a tela diz o limite. Antes, um arquivo assim podia encher a
+  memória ou o disco do Home Assistant.
+- **IA pelo CorrerIA**: se a resposta se corta no meio, a tela diz que a IA não respondeu, e o app não pede de novo sozinho.
+
 ## 1.202.1
 
 - **Erros na tela**: quando algo falha, a tela diz o que fazer, em português. Antes, podia aparecer o texto do programa, em inglês.
