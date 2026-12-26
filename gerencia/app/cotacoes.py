@@ -3,6 +3,7 @@
 Só biblioteca padrão. A chave é a de cada casa (o plano grátis da brapi dá 15 mil consultas por mês, um ativo por consulta);
 vai no cabeçalho Authorization, nunca no endereço. Quem guarda a chave e decide quando atualizar é o server.py.
 """
+import http.client
 import json
 import os
 import re
@@ -58,7 +59,7 @@ def cotacao(ticker, token, timeout=15, base=None):
         if e.code == 429:
             raise Erro("O limite de consultas da brapi acabou por agora.", fatal=True) from None
         raise Erro(f"A brapi respondeu com erro ({e.code}).") from None
-    except (urllib.error.URLError, OSError, ValueError):
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException):
         raise Erro("Sem resposta da brapi.", fatal=True) from None
     res = d.get("results") if isinstance(d, dict) else None
     r0 = res[0] if isinstance(res, list) and res and isinstance(res[0], dict) else {}

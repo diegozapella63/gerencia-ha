@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.202.1
+
+- **Erros na tela**: quando algo falha, a tela diz o que fazer, em português. Antes, podia aparecer o texto do programa, em inglês.
+- **Disco cheio**: ao salvar sem espaço, o app diz que o disco do Home Assistant está cheio e que nada foi salvo.
+
 ## 1.202.0
 
 - **Contas do CronologIA**: a conta de todo mês criada lá pode cair no último dia do mês ou no último dia útil. Com o CronologIA

@@ -4,6 +4,7 @@
 A PTAX é a taxa de referência: a compra no cartão ou na conta global sai um pouco diferente (a cotação do banco, o
 spread e o IOF), então a conversão daqui é uma estimativa, e o texto diz isso.
 """
+import http.client
 import json
 import os
 import urllib.error
@@ -58,7 +59,7 @@ def ptax(cod, hoje=None, timeout=15, base=None):
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             d = json.loads(r.read(400000).decode("utf-8", "replace"))
-    except (urllib.error.URLError, OSError, ValueError):
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException):
         raise Erro("Sem resposta do Banco Central.") from None
     return da_resposta(d)
 

@@ -7,7 +7,9 @@ import base64
 import csv
 import filecmp
 import gzip
+import errno
 import html
+import http.client
 import io
 import json
 import math
@@ -60,7 +62,7 @@ import internet  # noqa: E402
 import uma_vez  # noqa: E402
 import vencimentos  # noqa: E402
 
-VERSAO = "1.202.0"
+VERSAO = "1.202.1"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -2662,7 +2664,7 @@ def ha_request(method, path, body=None, timeout=20):
         except (ValueError, AttributeError):
             pass
         raise ErroHA(f"O Home Assistant recusou o pedido: {det}")
-    except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+    except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException) as e:  # HTTPException: veio cortada no meio
         demorou = isinstance(e, TimeoutError) or "timed out" in str(e)
         tecnico = f"O Home Assistant não respondeu em {timeout} s." if demorou else f"Sem resposta do Home Assistant ({e})."
         log("Home Assistant:", method, path.split("?")[0], tecnico)
@@ -6753,6 +6755,19 @@ def pendente_whatsapp(nome, texto, arquivo, resultado):
 _gzip = lru_cache(maxsize=64)(lambda corpo: gzip.compress(corpo, compresslevel=6))
 
 
+# o erro que o app não previu: o texto do programa, em inglês, fica no Registro, e a tela diz o que fazer
+NAO_DEU = "O GerencIA falhou ao fazer isso. Tente de novo; se repetir, veja o Registro do app."
+DISCO_CHEIO = "O disco do Home Assistant está cheio. Nada foi salvo."
+COM_FRASE = (ErroHA, voz.ErroVoz, bens.ErroBens, central_ia.Erro, cotacoes.Erro, cambio.Erro, brasilapi.Erro)
+
+
+def frase_do_erro(e):
+    """O que a tela diz de um erro que chegou até o Handler: a frase dele, quando o erro é do app, ou uma das de cima."""
+    if isinstance(e, OSError) and e.errno in (errno.ENOSPC, errno.EDQUOT):
+        return DISCO_CHEIO
+    return (str(e) if isinstance(e, COM_FRASE) else "") or NAO_DEU
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "GerencIA/" + VERSAO
     timeout = 15
@@ -7017,7 +7032,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.enviar(400, {"erro": str(e)})
         except Exception as e:  # noqa: BLE001
             log("Erro GET", p, e)
-            return self.enviar(500, {"erro": str(e)})
+            return self.enviar(500, {"erro": frase_do_erro(e)})
 
     def estatico(self, p):
         rel = "index.html" if p == "/" else p.lstrip("/")
@@ -7064,7 +7079,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.enviar(400, {"erro": str(e)})
         except Exception as e:  # noqa: BLE001
             log("Erro PUT", p, e)
-            return self.enviar(500, {"erro": str(e)})
+            return self.enviar(500, {"erro": frase_do_erro(e)})
 
     def do_POST(self):
         if not self.permitido():
@@ -7169,6 +7184,9 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/integracao/ferramentas":
                 return self.enviar(200, usar_ferramenta(self.corpo_json()))
             return self.enviar(404, {"erro": "não encontrado"})
+        except (KeyError, IndexError) as e:  # um campo que faltou é erro do programa; o LookupError traz a frase de quem não achou
+            log("Erro POST", p, repr(e))
+            return self.enviar(500, {"erro": frase_do_erro(e)})
         except LookupError as e:
             return self.enviar(404, {"erro": str(e)})
         except ErroDados as e:
@@ -7177,7 +7195,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.enviar(400, {"erro": str(e), **({"codigo": e.codigo} if getattr(e, "codigo", None) else {})})
         except Exception as e:  # noqa: BLE001
             log("Erro POST", p, e)
-            return self.enviar(500, {"erro": str(e)})
+            return self.enviar(500, {"erro": frase_do_erro(e)})
 
     def post_integracao(self, acao, corpo):
         with TRAVA:

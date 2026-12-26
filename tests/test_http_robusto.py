@@ -1,6 +1,7 @@
 """server.py: o que o servidor faz com pedidos fora do comum (o HEAD numa rota da API, o byte nulo, o tamanho que não é
 número, o corpo grande demais) e com as respostas (o gzip, o Vary) e a gravação dos arquivos (o temporário que não
 sobra, uma vez por arquivo, a pasta no cartão). O servidor no mesmo processo, para trocar o que precisa no meio."""
+import errno
 import gzip
 import http.client
 import io
@@ -66,6 +67,36 @@ class TestHttpRobusto(unittest.TestCase):
         st, d = self.cru("HEAD", "/")
         self.assertEqual((st, d), (200, b""), "na página, o HEAD vale")
         self.assertGreater(int(self.cab["Content-Length"]), 0)
+
+    def test_o_erro_que_o_app_nao_previu_vira_frase(self):
+        """O texto do programa, em inglês, ia parar na tela: «No space left on device», «IncompleteRead(…)»."""
+        def pedir(metodo, caminho, nome, erro):
+            with mock.patch.object(S, nome, side_effect=erro):
+                c = http.client.HTTPConnection("127.0.0.1", self.porta, timeout=20)
+                c.request(metodo, caminho, body=b"{}", headers={"Content-Type": "application/json"})
+                r = c.getresponse()
+                st, d = r.status, json.loads(r.read())
+                c.close()
+                return st, d["erro"]
+        for metodo, caminho, nome in (("GET", "/relatorio", "ler_certo"), ("PUT", "/api/indices", "ler_certo"), ("POST", "/api/importar", "importar")):
+            with self.subTest(caminho=caminho), mock.patch.object(S.Handler, "put_indices", lambda h, corpo: S.ler_certo()):
+                for erro, frase in ((KeyError("valor"), S.NAO_DEU), (http.client.IncompleteRead(b"x", 9), S.NAO_DEU), (S.ErroHA(""), S.NAO_DEU),
+                                    (OSError(errno.ENOSPC, "No space left on device"), S.DISCO_CHEIO), (S.ErroHA(S.HA_MUDO), S.HA_MUDO),
+                                    (S.cotacoes.Erro("Sem resposta da brapi."), "Sem resposta da brapi.")):
+                    self.assertEqual(pedir(metodo, caminho, nome, erro), (500, frase))
+        self.assertEqual(pedir("POST", "/api/importar", "importar", LookupError("Conta não encontrada.")), (404, "Conta não encontrada."))
+
+    def test_a_resposta_cortada_no_meio(self):
+        """O IncompleteRead do Python não é OSError: passava pelos except, e a pessoa via um erro sem o que fazer."""
+        class Cortada(io.BytesIO):
+            def read(self, *a):
+                raise http.client.IncompleteRead(b"{", 90)
+        with mock.patch("urllib.request.urlopen", lambda *a, **k: Cortada()), mock.patch.object(S, "TOKEN", "x"):
+            for f, erro, frase in ((lambda: S.ha_request("GET", "/states"), S.ErroHA, S.HA_MUDO), (lambda: S.brasilapi._get("/banks/v1"), S.brasilapi.Erro, "A BrasilAPI não respondeu"),
+                                   (lambda: S.cambio.ptax("USD"), S.cambio.Erro, "Sem resposta do Banco Central."), (lambda: S.cotacoes.cotacao("PETR4", "t"), S.cotacoes.Erro, "Sem resposta da brapi.")):
+                with self.assertRaises(erro) as e:
+                    f()
+                self.assertIn(frase, str(e.exception))
 
     def test_head_num_relatorio_e_405(self):
         """Os relatórios ficam fora do /api: o HEAD montava o PDF inteiro só para mandar os cabeçalhos."""

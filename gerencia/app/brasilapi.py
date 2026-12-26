@@ -5,6 +5,7 @@ bancos, da lista pequena daqui (COMUNS).
 O dono: «a conta que vence num feriado vai para o próximo dia útil, junto com a regra do fim de semana» e «a lista oficial
 dos bancos com o código, para escolher na hora de cadastrar e para reconhecer o banco num extrato ou num PIX».
 """
+import http.client
 import json
 import os
 import re
@@ -51,7 +52,7 @@ def _get(caminho, timeout=15, base=None):
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read(3_000_000).decode("utf-8", "replace"))
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, http.client.HTTPException) as e:
         raise Erro(f"A BrasilAPI não respondeu: {e}") from e
 
 
