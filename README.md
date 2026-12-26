@@ -46,6 +46,7 @@ O Home Assistant baixa o app já montado. As atualizações aparecem sozinhas, c
 - **Meu ou de terceiros**: de quem é cada dinheiro, com o total por pessoa.
 - **Código do boleto e do Pix** guardado na conta, pronto para copiar, com o valor e o vencimento conferidos.
 - **Gastos que abatem no imposto**: marque a despesa de Saúde ou de Educação, e o Relatório soma por pessoa, com o limite da educação e o que falta do CPF ou CNPJ.
+- **Contas do ano**: quanto guardar por mês para o IPVA, o IPTU e o seguro, com o que já está guardado e o que o 13º cobre.
 - **Evolução projetada** de 1 a 50 anos, com desconto de IR e valor em dinheiro de hoje. O aporte por mês vem das contas a pagar do tipo **Aporte**, o compromisso de aplicar todo mês.
 - **Bens da casa**: com o [InventarIA](https://github.com/diegozapella63/inventario-ha) e o **Somar os bens** ligado, os itens entram no patrimônio, perdendo valor por categoria. Um item vendido lá pode virar um recebimento aqui. Um carro ou um imóvel, seu ou de terceiros, entra como investimento do tipo **Bens**.
 - **Leitura por IA**: fatura em PDF, print, foto de papel (também pela câmera, no **Digitalizar com IA**) ou texto do WhatsApp viram lançamentos, e print do banco vira investimento. Você confere tudo antes de lançar. Lê a IA do Home Assistant (Claude, OpenAI, Gemini ou Ollama) ou o Claude e o Gemini pelo CorrerIA.
@@ -94,6 +95,7 @@ gerencia/app/emails.py        faturas por e-mail (o evento imap_content do Home 
 gerencia/app/extrato.py       lê o extrato do banco (OFX e CSV), sem IA
 gerencia/app/boleto.py        lê e confere o código do boleto e do Pix
 gerencia/app/imposto.py       os gastos que abatem no Imposto de renda, por pessoa
+gerencia/app/contasano.py     quanto guardar por mês para as contas do ano
 gerencia/app/pdfsenha.py      abre PDF com senha (só biblioteca padrão)
 gerencia/app/pdf.py           o PDF dos relatórios (patrimônio, oportunidades e benefícios)
 gerencia/app/avisos.py        avisos no celular das pessoas da casa

@@ -47,6 +47,7 @@ import pdfsenha  # noqa: E402
 import emails  # noqa: E402
 import horas  # noqa: E402
 import imposto  # noqa: E402
+import contasano  # noqa: E402
 import pdf  # noqa: E402
 import oportunidades  # noqa: E402
 import beneficios  # noqa: E402
@@ -65,7 +66,7 @@ import internet  # noqa: E402
 import uma_vez  # noqa: E402
 import vencimentos  # noqa: E402
 
-VERSAO = "1.206.0"
+VERSAO = "1.207.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -139,6 +140,7 @@ AJUSTES_PADRAO = {"tema": "auto", "cor": "#62B5FF", "cor_dia": True, "corrigir":
                   # 1.150.0: O mês fecha (Mais › Configurações › Opções › Fluxo de caixa): no último dia, num dia fixo ou no
                   # dia em que o salário entra (calc.fecha_cfg); e o Salário por hora (horas.py)
                   "mes_fecha": "ultimo", "mes_dia": calc.FECHA_DIA_PADRAO, "mes_fixo": "",
+                  "ano_inv": "", "ano_conta": [],  # 1.207.0: as Contas do ano: onde o dinheiro fica e o que entra uma vez por ano (contasano.py)
                   "hora_on": False, "hora_fixo": "", "hora_valor": 0, "hora_mes": horas.ESTIMATIVA_PADRAO,
                   "hora_aviso": False, "hora_aviso_hora": horas.AVISO_HORA, "hora_aviso_dias": list(horas.AVISO_DIAS), "hora_aviso_para": [],
                   "hora_folgas": [],  # 1.192.0: os dias marcados com Não trabalhei
@@ -325,6 +327,7 @@ def normalizar(d):
     vistos = aj.get("avisos_vistos") if isinstance(aj.get("avisos_vistos"), list) else []  # 1.192.0: o número do Agora
     aj["avisos_vistos"] = list(dict.fromkeys(x for x in vistos if isinstance(x, str) and 0 < len(x) <= 160))[-AVISOS_VISTOS_MAX:]
     horas.limpar_ajustes(aj)
+    contasano.limpar_ajustes(aj)
     vencimentos.limpar_ajustes(aj)
     pedidos = [x for x in d["pedidos"] if isinstance(x, str) and 0 < len(x) <= 40][-PEDIDOS_MAX:] if isinstance(d.get("pedidos"), list) else []
     if pedidos:

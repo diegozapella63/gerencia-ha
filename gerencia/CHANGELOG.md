@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.207.0
+
+- **Contas do ano** no **Caixa › Fluxo**: quanto guardar por mês para o IPVA, o IPTU, o seguro e o que mais não vence todo mês, com as próximas datas.
+- Em **Escolher onde guardar**, diga em qual investimento o dinheiro fica: o cartão mostra o que já está guardado e quanto falta de cada conta. O 13º
+  e o que mais entra uma vez por ano podem ajudar a pagar.
+- **Guardar todo mês** abre o aporte já com o valor.
+- O cartão aparece quando houver um fixo de **Todo ano** ou de tantos em tantos meses.
+
 ## 1.206.0
 
 - **Abate no imposto**: a despesa de Saúde ou de Educação ganha essa chave, em **Opções**, no fim da janela. Diga de quem é o gasto, o CPF ou CNPJ de
