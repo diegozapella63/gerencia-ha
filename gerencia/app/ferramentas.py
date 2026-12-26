@@ -1409,6 +1409,8 @@ def _alterar_lote(d, a, hoje):
     tipo = tipos.pop()
     if "pago" in a and any(l.get("cartao") for l in ls):
         raise ErroFerramenta("Compras no cartão não mudam a situação (quem paga é a fatura): tire-as do pedido ou mude só a categoria.")
+    if a.get("pago") and (sem := [l for l in ls if not l.get("pago") and not (l.get("valor") or 0) > 0]):  # 1.202.5: entravam com R$ 0,00
+        raise ErroFerramenta("Sem valor: " + "; ".join(_descrever(d, l) for l in sem) + ". Marque cada um com gerencia_marcar_pago, dizendo o valor.")
     cat = _categoria(d, a["categoria"], tipo) if "categoria" in a else None
     n = 0
     for l in ls:

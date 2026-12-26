@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.202.5
+
+- **Selecionar**, no Caixa, e **Confirmar**, na Conversa: uma conta sem valor pede o valor antes de ficar paga, como no **Paguei**.
+
 ## 1.202.4
 
 - **Paguei** na agenda do CronologIA e na Conversa: uma conta sem valor pede o valor antes, como na tela daqui. Antes, ela ficava

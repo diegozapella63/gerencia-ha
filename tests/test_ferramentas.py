@@ -878,6 +878,14 @@ class TestNovas190(unittest.TestCase):
 class TestAlterarLancamentos(unittest.TestCase):
     """1.94.0 (o dono, às ferramentas que faltavam para o CorrerIA: "pode colocar todas"): o Alterar do Caixa › Selecionar."""
 
+    def test_uma_conta_sem_valor_nao_vira_paga(self):
+        """1.202.5: o marcar_pago já pedia o valor (1.202.4), e este não."""
+        next(r for r in self.d["recorrencias"] if r["id"] == "r-net")["valor"] = 0
+        antes = json.dumps(self.d, sort_keys=True)
+        with self.assertRaisesRegex(F.ErroFerramenta, "^Sem valor: Internet.*marcar_pago, dizendo o valor"):
+            chamar("alterar_lancamentos", {"ids": ["v:r-net:2026-12"], "pago": True}, self.d)
+        self.assertEqual(json.dumps(self.d, sort_keys=True), antes)
+
     def setUp(self):
         self.d = dados()
 

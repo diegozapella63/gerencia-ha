@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.202.4';
+const VERSAO = '1.202.5';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -3136,6 +3136,9 @@ function lselSalvar() {
   if (!f) return;
   if (f.cat === LT_MANTER && f.sit === LT_MANTER) { fecharFolha(); return; }
   const ls = f.ids.map(id => acharLanc(id)).filter(Boolean);
+  // 1.202.5: como no confirmarPagar (entravam pagos com R$ 0,00)
+  const sem = f.sit === 'pago' && !f.cartao ? ls.filter(l => !l.pago && !(+l.valor > 0)) : [];
+  if (sem.length) { toast(sem.length > 1 ? `${sem.length} lançamentos estão sem valor. Coloque o valor de cada um antes.` : `${sem[0].descricao} está sem valor. Coloque o valor antes.`); return; }
   persistir(d => mutLote(d, ls, { categoria: f.cat === LT_MANTER ? null : f.cat, pago: f.sit === LT_MANTER || f.cartao ? null : f.sit === 'pago' }),
     `${plural(ls.length, 'lançamento alterado', 'lançamentos alterados')}`, true).then(ok => { if (!ok) return; fecharFolha(); S.lsel = null; render(); });
 }
@@ -5854,8 +5857,8 @@ function pagarDoChat(a, editar) {
   }
   const l = acharLanc(it.id);
   if (!l || l.pago) { toast('Essa conta não está mais em aberto.'); return; }
-  // aporte: precisa dizer em qual investimento foi aplicado, como no Apliquei do caixa
-  if (ehAporte(l) && invsDoAporte().length) { abrirPagar(it.id, { id: a.m.id, chave: a.chave }, it.valor); return; }
+  // aporte: precisa dizer em qual investimento foi aplicado, como no Apliquei do caixa; 1.202.5: e a conta sem valor, quanto foi
+  if ((ehAporte(l) && invsDoAporte().length) || !((it.valor > 0 ? it.valor : +l.valor) > 0)) { abrirPagar(it.id, { id: a.m.id, chave: a.chave }, it.valor); return; }
   persistir(d => mutPagar(d, l, it.valor > 0 ? it.valor : +l.valor || 0, null), ehRec(l) ? 'Recebimento confirmado' : 'Pagamento confirmado')
     .then(ok => { if (ok) marcarAcaoChat(a.m.id, a.chave); });
 }

@@ -2174,6 +2174,18 @@ class TestSelecionar(Caixa):
         self.assertNotIn("l-p2", ls)
         self.assertEqual(self.ids(), ["l1"])
 
+    def test_a_conta_sem_valor_nao_vira_paga(self):
+        """1.202.5: a do Paguei já pedia o valor; a de vários de uma vez entrava com R$ 0,00."""
+        self.caixa(lancamentos=[PADARIA, dict(MERC, pago=False, valor=0)])
+        self.comecar()
+        self.clicar('[data-a="lsel-todos"]')
+        self.clicar('[data-a="lsel-alterar"]')
+        self.clicar('.folha [data-a="lt-set"][data-k="sit"][data-v="pago"]')
+        self.clicar('.folha [data-a="lt-ok"]')
+        self.assertEqual(self.aviso(), f"{MERC['descricao']} está sem valor. Coloque o valor antes.")
+        self.assertFalse(next(l for l in self.dados()["lancamentos"] if l["id"] == MERC["id"])["pago"])
+        self.assertIsNotNone(self.folha(), "a janela fica, para mudar só a categoria")
+
     def test_compras_do_cartao_mudam_so_a_categoria(self):
         self.caixa(lancamentos=[FARM, POSTO])
         self.comecar()

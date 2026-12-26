@@ -507,6 +507,17 @@ class TestAcoes(TelaChat):
         self.assertEqual((luz["pago"], luz["valor"]), (True, 190))
         self.assertEqual((self.textos(".ch-feito"), self.aviso()), (["Pago"], "Pagamento confirmado"))
 
+    def test_pagar_a_conta_sem_valor_pergunta_quanto(self):
+        """1.202.5: o Confirmar da Conversa gravava R$ 0,00."""
+        d = dados()
+        next(x for x in d["lancamentos"] if x["id"] == "l-luz")["valor"] = 0
+        self.abrir(d)
+        self.abrir_chat()
+        self.enviar("paguei a luz")
+        self.confirmar()
+        self.assertEqual(self.folha(), "Confirmar pagamento")
+        self.assertFalse(next(x for x in self.dados()["lancamentos"] if x["id"] == "l-luz").get("pago"))
+
     def test_pagar_editar_abre_confirmar_pagamento(self):
         self.abrir()
         self.abrir_chat()

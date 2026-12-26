@@ -3002,7 +3002,7 @@ textarea.inp.obs-txt { margin-top: 10px; resize: vertical; }
 <div id="folhas"></div>
 <div id="toast" role="status"></div>
 <input type="file" id="arquivo" accept=".zip,.json" hidden>
-<script>window.GERENCIA_DEMO = true; window.GERENCIA_NOVIDADES = [{"versao": "1.202.4", "itens": ["**Paguei** na agenda do CronologIA e na Conversa: uma conta sem valor pede o valor antes, como na tela daqui. Antes, ela ficava paga com R$ 0,00 e saía das contas do mês.", "**Quanto cada tipo de bem perde por ano**, mudado pela Conversa: chega na hora ao InventarIA. Antes, demorava até 15 minutos. E os tipos que vocês criaram lá também valem.", "**CorrerIA**: os quadros recebem todas as contas e avisos de agora, e não só os 8 primeiros."]}, {"versao": "1.202.3", "itens": ["**Patrimônio**: com o InventarIA fechado, os bens da casa não somem mais da conta. Valem os da última leitura, e o cartão **Bens no InventarIA** diz de que dia são. Antes, o patrimônio caía para só os investimentos, sem aviso, também para a IA.", "**Volta do InventarIA**: ao voltar para o app, os bens de agora entram sem recarregar a página."]}, {"versao": "1.202.2", "itens": ["**Importar**: um .zip que cresce demais ao abrir não entra mais, e a tela diz o limite. Antes, um arquivo assim podia encher a memória ou o disco do Home Assistant.", "**IA pelo CorrerIA**: se a resposta se corta no meio, a tela diz que a IA não respondeu, e o app não pede de novo sozinho."]}, {"versao": "1.202.1", "itens": ["**Erros na tela**: quando algo falha, a tela diz o que fazer, em português. Antes, podia aparecer o texto do programa, em inglês.", "**Disco cheio**: ao salvar sem espaço, o app diz que o disco do Home Assistant está cheio e que nada foi salvo."]}, {"versao": "1.202.0", "itens": ["**Contas do CronologIA**: a conta de todo mês criada lá pode cair no último dia do mês ou no último dia útil. Com o CronologIA 1.231.0 ou mais novo.", "**Aviso das horas do dia**: se o Home Assistant recusa o aviso, o app tenta de novo de 10 em 10 minutos. Antes, o aviso daquele dia se perdia."]}, {"versao": "1.201.0", "itens": ["**Limite por mês nas categorias**: escreva na categoria quanto você quer gastar por mês. **Caixa › Categorias** mostra quanto já foi, e o **Agora** avisa quando os gastos chegam a 90%. A Conversa e o CorrerIA também sabem responder.", "**Contas que vencem, no celular**: uma mensagem por dia com as contas e as atrasadas. Ligue o **Avisar no celular** em **Mais › Configurações › Opções › Fluxo de caixa**. Você escolhe o horário, quantos dias antes e quem recebe.", "**Investimentos que vencem, no celular**: uma mensagem 7 dias antes e outra no dia. A chave fica em **Opções › Investimentos**.", "**Criar backup sozinho**: espera quando há pouco espaço livre e avisa em Dados.", "**Ordem dos cartões**: ao arrastar um cartão até a borda, a janela rola sozinha.", "**Relatório**: com todos os cartões escondidos, o **Baixar PDF** fica desligado.", "**CorrerIA**: com **O mês fecha** noutro dia, os gastos por categoria contam o mesmo mês do Caixa."]}];</script>
+<script>window.GERENCIA_DEMO = true; window.GERENCIA_NOVIDADES = [{"versao": "1.202.5", "itens": ["**Selecionar**, no Caixa, e **Confirmar**, na Conversa: uma conta sem valor pede o valor antes de ficar paga, como no **Paguei**."]}, {"versao": "1.202.4", "itens": ["**Paguei** na agenda do CronologIA e na Conversa: uma conta sem valor pede o valor antes, como na tela daqui. Antes, ela ficava paga com R$ 0,00 e saía das contas do mês.", "**Quanto cada tipo de bem perde por ano**, mudado pela Conversa: chega na hora ao InventarIA. Antes, demorava até 15 minutos. E os tipos que vocês criaram lá também valem.", "**CorrerIA**: os quadros recebem todas as contas e avisos de agora, e não só os 8 primeiros."]}, {"versao": "1.202.3", "itens": ["**Patrimônio**: com o InventarIA fechado, os bens da casa não somem mais da conta. Valem os da última leitura, e o cartão **Bens no InventarIA** diz de que dia são. Antes, o patrimônio caía para só os investimentos, sem aviso, também para a IA.", "**Volta do InventarIA**: ao voltar para o app, os bens de agora entram sem recarregar a página."]}, {"versao": "1.202.2", "itens": ["**Importar**: um .zip que cresce demais ao abrir não entra mais, e a tela diz o limite. Antes, um arquivo assim podia encher a memória ou o disco do Home Assistant.", "**IA pelo CorrerIA**: se a resposta se corta no meio, a tela diz que a IA não respondeu, e o app não pede de novo sozinho."]}, {"versao": "1.202.1", "itens": ["**Erros na tela**: quando algo falha, a tela diz o que fazer, em português. Antes, podia aparecer o texto do programa, em inglês.", "**Disco cheio**: ao salvar sem espaço, o app diz que o disco do Home Assistant está cheio e que nada foi salvo."]}, {"versao": "1.202.0", "itens": ["**Contas do CronologIA**: a conta de todo mês criada lá pode cair no último dia do mês ou no último dia útil. Com o CronologIA 1.231.0 ou mais novo.", "**Aviso das horas do dia**: se o Home Assistant recusa o aviso, o app tenta de novo de 10 em 10 minutos. Antes, o aviso daquele dia se perdia."]}];</script>
 <script>
 /*
  * Caixas de seleção no visual do app. Arquivo igual em todos os apps (ResolvIA, CronologIA, MemorIA, GerencIA,
@@ -4428,7 +4428,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.202.4';
+const VERSAO = '1.202.5';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -7549,6 +7549,9 @@ function lselSalvar() {
   if (!f) return;
   if (f.cat === LT_MANTER && f.sit === LT_MANTER) { fecharFolha(); return; }
   const ls = f.ids.map(id => acharLanc(id)).filter(Boolean);
+  // 1.202.5: como no confirmarPagar (entravam pagos com R$ 0,00)
+  const sem = f.sit === 'pago' && !f.cartao ? ls.filter(l => !l.pago && !(+l.valor > 0)) : [];
+  if (sem.length) { toast(sem.length > 1 ? `${sem.length} lançamentos estão sem valor. Coloque o valor de cada um antes.` : `${sem[0].descricao} está sem valor. Coloque o valor antes.`); return; }
   persistir(d => mutLote(d, ls, { categoria: f.cat === LT_MANTER ? null : f.cat, pago: f.sit === LT_MANTER || f.cartao ? null : f.sit === 'pago' }),
     `${plural(ls.length, 'lançamento alterado', 'lançamentos alterados')}`, true).then(ok => { if (!ok) return; fecharFolha(); S.lsel = null; render(); });
 }
@@ -10267,8 +10270,8 @@ function pagarDoChat(a, editar) {
   }
   const l = acharLanc(it.id);
   if (!l || l.pago) { toast('Essa conta não está mais em aberto.'); return; }
-  // aporte: precisa dizer em qual investimento foi aplicado, como no Apliquei do caixa
-  if (ehAporte(l) && invsDoAporte().length) { abrirPagar(it.id, { id: a.m.id, chave: a.chave }, it.valor); return; }
+  // aporte: precisa dizer em qual investimento foi aplicado, como no Apliquei do caixa; 1.202.5: e a conta sem valor, quanto foi
+  if ((ehAporte(l) && invsDoAporte().length) || !((it.valor > 0 ? it.valor : +l.valor) > 0)) { abrirPagar(it.id, { id: a.m.id, chave: a.chave }, it.valor); return; }
   persistir(d => mutPagar(d, l, it.valor > 0 ? it.valor : +l.valor || 0, null), ehRec(l) ? 'Recebimento confirmado' : 'Pagamento confirmado')
     .then(ok => { if (ok) marcarAcaoChat(a.m.id, a.chave); });
 }
