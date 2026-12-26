@@ -455,7 +455,7 @@ class TestRelatorio(unittest.TestCase):
                   "Saldo em caixa", "Evolução do patrimônio", evo["texto"], "Atenção"):
             self.assertIn(t, tx)
         r = S.dados_relatorio_graficos(S.ler())
-        self.assertEqual([n for n, _ in r["resumo"]], ["Saldo em caixa", "Saiu em dezembro", "Renda comprometida", "Quanto sobrou", "Uso do limite"][:len(r["resumo"])])
+        self.assertEqual([n for n, _ in r["resumo"]], ["Saldo em caixa", f"Saiu em {G.MESES_LONGOS[date.today().month - 1]}", "Renda comprometida", "Quanto sobrou", "Uso do limite"][:len(r["resumo"])])
 
     def test_apontamento_de_horas_com_a_opcao(self):
         # 1.189.0 (o dono: "Apontamento de horas podem aparecer no relatório mediante opção"): só com horas=1
