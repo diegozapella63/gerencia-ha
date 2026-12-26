@@ -67,6 +67,7 @@ gerencia/app/energia.py       1.101.0: a Conta de luz pelo consumo de um medidor
 gerencia/app/boleto.py        1.204.0: o código do boleto e do Pix da conta (`ler`, `conferir`); a mesma conta do `lerCodigo` e do `avisoCodigo` do app.js
 gerencia/app/compras.py       1.205.0: a compra do cartão pelo aviso do banco (`ler`, `do_sensor`, `celulares`); quem escuta é a `ESCUTA_COMPRAS` do server.py (a `emails.Escuta` com outro pedido)
 gerencia/app/imposto.py       1.206.0: os gastos que abatem no Imposto de renda (`tipo`, `ler_doc`, `ir_de`, `resumo`); a mesma conta do `tipoIR`, do `lerDoc` e do `irDe` do app.js. `LIMITE` e `ANO_REGRA`: conferir na Receita todo ano
+gerencia/app/contasano.py     1.207.0: quanto guardar por mês para as contas do ano (`proxima`, `entradas`, `resumo`); a mesma conta do `proximaConta` e do `contasDoAno` do app.js. Os ajustes: `ano_inv` (o investimento) e `ano_conta` (o 13º)
 gerencia/app/memoria_ia.py    a Memória da IA da casa (share/familia/memoria_ia.json), igual em todos os apps
 gerencia/app/seguranca.py     os cabeçalhos de segurança e a CSP das respostas, iguais nos apps em Python
 gerencia/app/www/             a tela: index.html, app.js (JavaScript puro, sem build), styles.css, fontes

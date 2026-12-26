@@ -2932,6 +2932,10 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .stat-duo.rente { margin: 0 0 14px; }
 .graf-card .comp-lista { margin-top: 8px; }
 .sep.sep-fluxo { margin: 14px 0; }
+/* 1.207.0: Contas do ano: os botões na largura do cartão no celular; no computador, 280 px à direita */
+.ano-btns { margin-top: 18px; }
+.ano-btns .btn { flex: 1 1 100%; }
+@media (min-width: 1000px) { .ano-btns { justify-content: flex-end; } .ano-btns .btn { flex: 0 0 280px; } }
 .linha-sw.sw-fluxo { margin: 0; }
 p.conf-txt { margin: 0 0 4px; color: var(--text-2); }
 .duo.duo-vezes, .outro-n, .campo > .pref + .seg { margin-top: 10px; }

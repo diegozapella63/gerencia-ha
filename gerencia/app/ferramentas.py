@@ -15,6 +15,7 @@ import brasilapi
 import calc
 import cambio
 import chat
+import contasano
 import cotacoes
 import bens as bens_mod
 import emails
@@ -208,6 +209,10 @@ FERRAMENTAS = [
                   "quanto falta para o limite da educação e de quem falta o CPF ou CNPJ. Sem ano, o da próxima declaração. Diga sempre "
                   "de que ano é a regra e a página da Receita. Para marcar um gasto, gerencia_editar_lancamento com abate_no_imposto.",
      "entrada": _obj({"ano": {"type": "integer", "minimum": 2000, "maximum": 2100, "description": "O ano dos gastos (não o da declaração)."}})},
+    {"nome": "contas_do_ano", "titulo": "Quanto guardar para as contas do ano", "grava": False,
+     "descricao": "As contas que não vencem todo mês (IPVA, IPTU, seguro, matrícula): quanto guardar por mês, quanto já está guardado, "
+                  "as próximas com a data e quanto falta de cada uma. Use para \"quanto preciso guardar para o IPVA?\".",
+     "entrada": _obj({})},
     {"nome": "oportunidades", "titulo": "Oportunidades de investimento e assinaturas em promoção", "grava": False,
      "descricao": "Mais › Oportunidades: os títulos do Tesouro Direto e as ofertas das páginas dos bancos cadastrados, com o equivalente "
                   "em CDB, se passam do que a casa quer e como ficam perto dos investimentos dela (as que passam primeiro); e as "
@@ -516,6 +521,12 @@ FERRAMENTAS = [
      "entrada": _obj({"assunto": {"type": "string", "enum": ["contas", "investimentos"]}, "ligado": {"type": "boolean"},
                       "horario": {"type": "string", "description": "Só nas contas: HH:MM (09:00)."},
                       "dias_antes": {"type": "integer", "minimum": 0, "maximum": vencimentos.DIAS_ATE, "description": "Só nas contas: quantos dias antes de vencer (0: no dia)."}})},
+    {"nome": "guardar_contas_do_ano", "titulo": "Ajustar as contas do ano", "grava": True,
+     "descricao": "Diz em qual investimento fica o dinheiro guardado para as contas do ano e quais entradas de uma vez por ano, como o 13º, "
+                  "ajudam a pagar. Os ids estão em gerencia_contas_do_ano e gerencia_investimentos.",
+     "entrada": _obj({"investimento": {"type": "string", "description": "Id do investimento, ou nenhum."},
+                      "entradas": {"type": "array", "items": {"type": "string"}, "maxItems": contasano.ENTRADAS_MAX,
+                                   "description": "A lista completa dos fixos de recebimento que contam (id ou nome); vazia, nenhum."}})},
     {"nome": "novo_banco", "titulo": "Cadastrar banco ou conta", "grava": True,
      "descricao": "Cadastra um banco com a conta de uma pessoa, ou acrescenta a conta de outra pessoa num banco que já existe; com o "
                   "cartão de crédito (o dia em que a fatura fecha e o dia em que vence), se houver.",
@@ -2006,6 +2017,29 @@ def _mes_fecha(d, a, hoje):
             f"a {_dm(p['fim'])}.")
 
 
+def _guardar_ano(d, a, hoje):
+    """1.207.0: o Ajustar das Contas do ano (o abrirContasAno da tela)."""
+    aj = d.setdefault("ajustes", {})
+    if a.get("investimento") is None and a.get("entradas") is None:
+        raise ErroFerramenta("Diga o investimento, as entradas ou os dois.")
+    if a.get("investimento") is not None:
+        inv = None if _norm(a["investimento"]) in ("nenhum", "") else _inv(d, a["investimento"], "investimento")
+        if inv and inv.get("titular") == "terceiros":
+            raise ErroFerramenta(f"{inv.get('nome')} é de outra pessoa: escolha um investimento da casa.")
+        aj["ano_inv"] = inv["id"] if inv else ""
+    if a.get("entradas") is not None:
+        podem = {x["fixo"]: x for x in contasano.entradas(d, hoje)}
+        ids = [_fixo(d, v)["id"] for v in a["entradas"]]
+        ruim = next((i for i in ids if i not in podem), None)
+        if ruim:
+            raise ErroFerramenta(f"{_fixo(d, ruim).get('descricao')} não é um recebimento de uma vez por ano.")
+        aj["ano_conta"] = list(dict.fromkeys(ids))
+    r = contasano.resumo(d, hoje)
+    if not r:
+        return "Guardado. Falta cadastrar as contas do ano, como o IPVA e o IPTU: fixos com o Repetir em Todo ano."
+    return f"Guardado. Para as contas do ano, {_brl(r['mes'])} por mês." + (f" Em {r['inv'].get('nome')} já há {_brl(r['guardado'])}." if r["inv"] else "")
+
+
 def _ben_sozinho(d, a, hoje):
     """1.164.0: a chave, o A cada e o Horário do Procurar sozinho dos benefícios (o opcoesBen da tela)."""
     aj = d.setdefault("ajustes", {})
@@ -3231,6 +3265,8 @@ def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None, lu
         return _horas(d, a, hoje), False
     if nome == "imposto_de_renda":  # 1.206.0
         return _json(imposto.texto(d, hoje, int(a["ano"]) if a.get("ano") else None)), False
+    if nome == "contas_do_ano":  # 1.207.0
+        return _json(contasano.texto(d, hoje)), False
     if nome.endswith("_email") or nome in ("agora", "indicadores", "cotas", "oportunidades", "dicas", "assinaturas","cambio", "conta_de_luz", "ler_arquivo", "identificar_beneficios", "procurar_beneficios", "conferir_agora", "fazer_backup", "dispensar_dica"):  # ficam com o server.py (as faturas do e-mail, as páginas lidas)
         raise LookupError(f"{nome}: só pelo servidor.")
     if nome == "regra_remetente" and a.get("acao") is None and not a.get("de"):
@@ -3251,7 +3287,8 @@ def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None, lu
            "atualizar_milhas": _atualizar_milhas, "nova_categoria": _nova_categoria, "novo_banco": _novo_banco,
            "editar_categoria": _editar_categoria, "editar_banco": _editar_banco,
            "lancar_horas": _lancar_horas, "apagar_horas": _apagar_horas, "nao_trabalhei": _nao_trabalhei, "salario_por_hora": _salario_por_hora, "mes_fecha": _mes_fecha,
-           "beneficios_sozinho": _ben_sozinho, "avisos_do_que_vence": _avisos_vence}[nome]
+           "beneficios_sozinho": _ben_sozinho, "avisos_do_que_vence": _avisos_vence,
+           "guardar_contas_do_ano": _guardar_ano}[nome]
     texto = faz(d, a, hoje)
     horas.aplicar(d, hoje, integracao.uid)  # 1.150.0: o salário pelas horas, como a tela (um fixo mudado, um mês recebido)
     return texto, True

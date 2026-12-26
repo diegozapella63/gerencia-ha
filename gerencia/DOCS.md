@@ -86,6 +86,13 @@ Para o que vence de tempos em tempos (uma taxa a cada 3 meses, a revisão do car
 
 **Se cair no fim de semana ou feriado**: num fixo (Todo mês, Todo ano ou Outro), escolha o que acontece quando o dia cai num sábado, domingo ou feriado nacional. **No mesmo dia** deixa como está; **No dia útil seguinte** leva para o próximo dia útil (o salário do dia 10 num domingo entra no dia 11; a conta do dia 21 de abril, Tiradentes, no dia 22); **No dia útil anterior** traz para o dia útil antes. Embaixo, o app mostra a próxima vez que isso acontece. Os feriados vêm da BrasilAPI, uma vez por ano; sem internet, o app calcula (as datas fixas e, pela Páscoa, o Carnaval, a Sexta-feira Santa e o Corpus Christi). Num fixo que já existe, o campo fica logo depois da Data e vale no **Salvar todos os meses**; os meses já lançados e ainda não pagos vão junto para o dia novo.
 
+**Contas do ano**: no **Caixa › Fluxo**, o cartão soma os gastos fixos de **Todo ano** e os de tantos em tantos meses e diz quanto guardar por mês. Uma conta de R$ 1.800 por ano pede R$ 150 por mês; uma de R$ 300 a cada 3 meses, R$ 100. Embaixo ficam as próximas, por data: toque numa para mudar o valor.
+
+- **Escolher onde guardar** (depois, **Ajustar**): o investimento em que o dinheiro fica, como a poupança. O cartão mostra quanto há lá, quais contas o valor já cobre, na ordem das datas, e quanto falta das outras.
+- **O que ajuda a pagar**: o 13º ou outro recebimento fixo de **Todo ano**. Marcado, o que cai na conta desconta do valor por mês.
+- **Guardar todo mês** abre um aporte fixo com o valor que falta. Os aportes para esse investimento já contam.
+- O valor do ano que vem é o do ano passado, até você corrigir. Ficam de fora os aportes e o que já sai descontado do salário.
+
 Quando o valor real de um mês for diferente (um salário maior, uma conta de luz menor), toque no lançamento, troque o valor e toque em **Salvar só este mês**. O valor padrão continua o mesmo para os próximos meses. Para mudar o padrão, toque em **Salvar todos os meses** ou abra **Mais › Fixos**.
 
 ### Salário bruto, impostos e descontos

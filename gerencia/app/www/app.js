@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.206.0';
+const VERSAO = '1.207.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -111,7 +111,7 @@ function taxaBem(k) {
 const INDICES_PADRAO = { cdi: 13.65, selic: 13.75, ipca: 4.58, tr: 0.17, auto: true, fonte: 'padrao', atualizado_em: null, datas: {}, erro: null };
 const AJUSTES_PADRAO = { tema: 'auto', cor: '#62B5FF', cor_dia: true, corrigir: true, sensores: false, sensores_v: 2, ia_entidade: '', ia_fotos: '', ia_pesquisa: '', voz_motor: '', bens: true, bens_taxas: {}, dicas_fora: [], integracao: true, ia: true, dicas: true, prever_dia: true,
   op_cdi: null, op_pre: null, op_ipca: null, op_aviso: false, op_para: [], op_hora: '10:00', op_dias: 1, op_simular: 10000,
-  mes_fecha: 'ultimo', mes_dia: 10, mes_fixo: '', hora_on: false, hora_fixo: '', hora_valor: 0, hora_mes: 160, hora_aviso: false, hora_aviso_hora: '18:00', hora_aviso_dias: [1, 2, 3, 4, 5], hora_aviso_para: [], hora_folgas: [], en_cada: 0, en_aviso: false, en_para: [],
+  mes_fecha: 'ultimo', mes_dia: 10, mes_fixo: '', ano_inv: '', ano_conta: [], hora_on: false, hora_fixo: '', hora_valor: 0, hora_mes: 160, hora_aviso: false, hora_aviso_hora: '18:00', hora_aviso_dias: [1, 2, 3, 4, 5], hora_aviso_para: [], hora_folgas: [], en_cada: 0, en_aviso: false, en_para: [],
   ben_auto: false, ben_dias: 30, ben_hora: '10:00', ben_para: [], oportunidades: true, graficos_ordem: [], graficos_ocultos: [], agora_ordem: [], agora_ocultos: [], relatorio_ordem: [], relatorio_ocultos: [], backup_auto: true, avisos_vistos: [],
   conta_aviso: false, conta_aviso_para: [], conta_aviso_hora: '09:00', conta_aviso_dias: 1, inv_aviso: false, inv_aviso_para: [] };
 
@@ -3325,10 +3325,72 @@ function caixaFluxo() {
   html += cxSec('fluxo-mensal', 'chart', 'Fluxo de caixa mensal', corpoFluxo(serie, true));
   const cm = caixaDoMes();
   html += cxSec('saldo-caixa', 'wallet', 'Saldo em caixa', corpoSaldo(serie, cm), tomSinal(cm.sinal));
+  const ano = contasDoAno();
+  if (ano) html += cxSec('contas-ano', 'calendar-days', 'Contas do ano', corpoContasAno(ano), ano.inv && ano.guarda >= ano.mes ? 'bom' : '');
   html += cxSec('tabela-mes', 'table', 'Tabela por mês', `<div class="tabela-rola"><table class="tabela"><thead><tr><th>Mês</th><th class="n">Entrou</th><th class="n">Saiu</th><th class="n">Sobrou</th><th class="n">Saldo</th></tr></thead><tbody>
   ${serie.map(m => `<tr><td>${nomeMes(m.ym, true)}${m.prev ? ' *' : ''}</td><td class="n">${brl(m.ent, 0)}</td><td class="n">${brl(m.sai, 0)}</td><td class="n">${brl(m.net, 0)}</td><td class="n">${brl(m.saldo, 0)}</td></tr>`).join('')}
   </tbody></table></div><p class="nota">* previsto</p>`, '', true);
   return html;
+}
+/* 1.207.0 (o dono: "e depois todas do gerencia"; a ideia GE-S01, guardar para as contas do ano): quanto separar por mês para o que
+   não vence todo mês. As contas são as do contasano.py: proxima, entradas, resumo */
+function proximaConta(r) {
+  let ym = ymHoje() < (r.inicio || '') ? r.inicio : ymHoje();
+  for (let k = 0; k <= Math.max(12, mesesFixo(r)); k++, ym = addYm(ym, 1)) {
+    if (!ativaEm(r, ym)) continue;
+    const l = recMat().get(r.id + '|' + ym);
+    if (l && (l.pago || l.pulado)) continue;
+    return { r, id: l ? l.id : `v:${r.id}:${ym}`, data: l ? String(l.data).slice(0, 10) : dataFixo(r, ym), valor: liquidoDe(l || r), n: mesesFixo(r), entra: ehRec(r) };
+  }
+  return null;
+}
+const deVezEmQuando = rec => S.d.recorrencias.filter(r => ehRec(r) === rec && mesesFixo(r) > 1 && !r.aporte && !r.vinculo).map(proximaConta).filter(x => x && x.valor > 0);
+const porDataConta = (a, b) => a.data.localeCompare(b.data) || b.entra - a.entra || a.r.descricao.localeCompare(b.r.descricao);
+const entradasDoAno = () => deVezEmQuando(true).sort(porDataConta);  // o 13º e o que mais entra uma vez por ano
+const invDoAno = () => invsDoAporte().find(i => i.id === S.d.ajustes.ano_inv) || null;
+function contasDoAno() {
+  const contas = deVezEmQuando(false);
+  if (!contas.length) return null;
+  const marcadas = S.d.ajustes.ano_conta || [], ents = entradasDoAno().filter(x => marcadas.includes(x.r.id));
+  const itens = contas.concat(ents).sort(porDataConta), porMes = l => l.reduce((s, x) => s + x.valor / x.n, 0);
+  const mes = round2(Math.max(0, porMes(contas) - porMes(ents))), inv = invDoAno(), guardado = inv ? round2(valorHoje(inv)) : 0;
+  const guarda = inv ? round2(aportesFixos().filter(r => r.investimento === inv.id).reduce((s, r) => s + mensalRec(r), 0)) : 0;
+  if (inv) {
+    let tem = guardado;
+    for (const x of itens) {
+      if (x.entra) { tem += x.valor; continue; }
+      x.falta = round2(Math.max(0, x.valor - tem));
+      tem = Math.max(0, tem - x.valor);
+    }
+  }
+  return { mes, ano: round2(porMes(contas) * 12), entra: round2(porMes(ents) * 12), inv, guardado, guarda, faltaMes: Math.ceil(round2(Math.max(0, mes - guarda))), itens };
+}
+function corpoContasAno(c) {
+  const linha = x => `<button class="banco-row" data-a="lanc" data-id="${esc(x.id)}"><span class="ini" style="--c:${corCat(x.r)}">${esc((x.r.descricao || '?').slice(0, 1).toUpperCase())}</span>
+    <div class="op-t"><b>${esc(x.r.descricao)}</b><span>${junta([diaExtenso(x.data), x.n !== 12 && cadaTxt(x.n), c.inv && !x.entra && (x.falta ? `faltam ${brl(x.falta, 0)}` : 'já guardado')])}</span></div>
+    <span class="op-n ${x.entra ? 'ent' : 'sai'}">${x.entra ? '+ ' : ''}${brl(x.valor, 0)}</span></button>`;
+  const diz = !c.mes ? ['bom', 'O que entra uma vez por ano já cobre essas contas.']
+    : c.inv && !c.faltaMes ? ['bom', `Os seus aportes já guardam ${brl(c.guarda, 0)} por mês.`]
+    : c.guarda ? ['', `Os seus aportes guardam ${brl(c.guarda, 0)} por mês. Faltam ${brl(c.faltaMes, 0)}.`] : null;
+  return `${diz ? `<p class="g-txt ${diz[0]}">${diz[1]}</p>` : ''}
+    <div class="stat-duo"><div><span>Guarde por mês</span><b>${brl(c.mes, 0)}</b><small>${brl(c.ano, 0)} por ano${c.entra ? `, menos ${brl(c.entra, 0)} que entram` : ''}</small></div>
+      ${c.inv ? `<div><span>Já guardado</span><b>${brl(c.guardado, 0)}</b><small>${esc(c.inv.nome)}</small></div>` : ''}</div>
+    ${c.itens.slice(0, 6).map(linha).join('')}${recolhido('ano-outras', 'Outras', c.itens.length - 6 > 0 ? c.itens.length - 6 : 0, () => c.itens.slice(6).map(linha).join(''), 'calendar-days')}
+    <div class="btns ano-btns">${c.inv && c.faltaMes ? `<button class="btn out" data-a="ano-guardar">${ic('wallet')}Guardar ${brl(c.faltaMes, 0)} todo mês</button>` : ''}
+      <button class="btn out" data-a="ano-ajustar">${ic('sliders')}${c.inv ? 'Ajustar' : 'Escolher onde guardar'}</button></div>`;
+}
+// Ajustar: em qual investimento o dinheiro fica e o que entra uma vez por ano (o 13º) que ajuda; vale na hora, como a Ordem dos cartões
+function abrirContasAno() {
+  abrirFolha(() => {
+    const lista = invsDoAporte(), inv = invDoAno(), ents = entradasDoAno(), marcadas = S.d.ajustes.ano_conta || [];
+    const bt = (id, cor, nome) => `<button class="chip${(inv ? inv.id : '') === id ? ' on' : ''}" data-a="ano-inv" data-v="${esc(id)}"${cor ? ` style="--c:${cor}"` : ''}>${cor ? '<span class="bol"></span>' : ic('x', 'ic-s')}${esc(nome)}</button>`;
+    return { titulo: 'Contas do ano', icone: 'calendar-days', corpo: `<div class="campo"><div class="lbl">${ic('wallet', 'ic-s')}Onde o dinheiro fica guardado</div>
+        ${lista.length ? `<div class="chips" style="margin:0">${bt('', '', 'Em nenhum')}${lista.map(i => bt(i.id, corOk(bancoDe(i.banco)?.cor) || 'var(--c0)', i.nome)).join('')}</div>`
+          : '<p class="ajuda" style="margin:0">Cadastre em Invest onde o dinheiro vai ficar, como a poupança.</p>'}</div>
+      <div class="campo"><div class="lbl">${ic('trend', 'ic-s')}O que ajuda a pagar</div>
+        ${ents.length ? ents.map(x => `<div class="linha-sw ano-ent"><div>${tituloLinha('calendar', esc(x.r.descricao))}<span>${brl(x.valor, 0)} em ${diaExtenso(x.data)}</span></div>${chave(x.r.id, marcadas.includes(x.r.id), 'Contar com ' + x.r.descricao, 'ano-conta')}</div>`).join('')
+          : '<p class="ajuda" style="margin:0">Para contar com o 13º, cadastre um recebimento com o Repetir em Todo ano.</p>'}</div>` };
+  });
 }
 // a média do que sobrou começa no primeiro mês com algum lançamento (num período longo, os meses antes do app não puxam a média para baixo)
 function passadoFluxo(serie) {
@@ -5112,7 +5174,7 @@ function salvarLanc(alcance, eOutro) {
         if (base.descontos) r.descontos = clone(base.descontos);
         if (base.vinculo) r.vinculo = base.vinculo;
         if (apo) r.aporte = true;
-        if (invAp) r.investimento = invAp.id;
+        if (invAp || apo && f.anoInv) r.investimento = invAp ? invAp.id : f.anoInv;  // 1.207.0: o Guardar todo mês das Contas do ano já diz onde
         if (ir) r.ir = { quem: ir.quem, doc: ir.doc };
         d.recorrencias.push(r);
         const mat = Object.assign({}, base, { recorrencia: r.id, competencia: ymDe(f.data) });
@@ -11529,6 +11591,14 @@ document.addEventListener('click', ev => {
     case 'dica-anual': abrirDicaAnual(v); break;
     case 'aporte-ajustar': { const fx = aportesFixos(); if (fx.length === 1) abrirLancamento(`v:${fx[0].id}:${proximaYm(fx[0])}`); else irPara('mais', 'fixos', 'caixa'); break; }
     case 'aporte-novo': novoAporte(); break;
+    case 'ano-ajustar': abrirContasAno(); break;
+    case 'ano-guardar': {
+      const c = contasDoAno();
+      if (c && c.inv) abrirLancamento(null, { tipo: 'despesa', aporte: true, categoria: 'c-investimentos', repete: 'mensal', cartao: false, descricao: 'Contas do ano', valor: c.faltaMes, investimento: c.inv.id, anoInv: c.inv.id });
+      break;
+    }
+    case 'ano-inv': persistir(d => { d.ajustes.ano_inv = v; }); break;
+    case 'ano-conta': { const k = el.dataset.k; persistir(d => { const l = d.ajustes.ano_conta || []; d.ajustes.ano_conta = l.includes(k) ? l.filter(x => x !== k) : l.concat(k); }); break; }
     case 'dica-fora': persistir(d => { d.ajustes.dicas_fora = [...new Set([...(d.ajustes.dicas_fora || []), v])].slice(-200); }, 'Dica dispensada'); break;
     // 1.174.0: as Categorias com o seu período; o mês da dica no Outro (ou o Mês atual e o Mês passado, quando é um deles)
     case 'dica-cat': S.ui.cxModo = 'categorias'; Object.assign(S.ui, v === compHoje() ? { catPer: 'mes' } : v === addYm(compHoje(), -1) ? { catPer: 'passado' } : { catPer: 'outro', catMes: v }); salvarUI(); irPara('caixa'); break;
