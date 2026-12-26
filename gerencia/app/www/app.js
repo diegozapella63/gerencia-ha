@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.202.2';
+const VERSAO = '1.202.3';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -11602,7 +11602,7 @@ document.addEventListener('click', ev => {
     } break;
     case 'hv-mes': if (HV) { const n = addYm(HV.ym, +v || 0); if (n <= ymHoje()) { HV.ym = n; pintarFolha(); } } break;
     case 'bens': abrirFolha(montarBens); break;
-    case 'bens-atualizar': S.bens = null; render(); if (FOLHA) pintarFolha(); carregarBens(true); break;
+    case 'bens-atualizar': carregarBens(true); break;
     case 'bens-dir': { const t = taxaBem(el.dataset.k), v = Math.abs(t) * +el.dataset.v; if (v !== t && Math.abs(t)) salvarTaxaBem(el.dataset.k, v); else if (!Math.abs(t)) { el.parentNode.querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === el); x.setAttribute('aria-pressed', x === el); }); } break; }
     case 'b-sug': {  // 1.174.0: um banco comum no Novo banco
       const o = bancoBrPorNome(v);
@@ -12197,7 +12197,7 @@ $('#arquivo').addEventListener('change', ev => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && !FOLHA && !DEMO) api.state().then(d => { S.d = normalizar(d); render(); }).catch(() => {});
+  if (!document.hidden && !FOLHA && !DEMO) api.state().then(d => { S.d = normalizar(d); render(); carregarBens(); }).catch(() => {});
 });
 let rz;
 window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { desenharGraficos(); ajustarTextos(); if (relAba() === 'graficos') pintarRelatorio(); }, 150); });
@@ -12207,13 +12207,22 @@ window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() =
 const bensOn = () => S.d.ajustes.bens !== false && !!(S.bens && S.bens.ok && S.bens.n);
 function carregarBens(forcar) {
   if (S.d.ajustes.bens === false) { S.bens = null; return; }
-  (forcar ? api.bensAtualizar() : api.bens()).then(r => { S.bens = r; if (!FOLHA || FOLHA.montar === montarBens) { if (FOLHA) pintarFolha(); render(); } })
+  const antes = S.bens;
+  if (forcar) { S.bens = null; render(); if (FOLHA) pintarFolha(); }
+  (forcar ? api.bensAtualizar() : api.bens()).then(r => {
+    if (JSON.stringify(r) === JSON.stringify(S.bens)) return;
+    S.bens = r;
+    if (!FOLHA || FOLHA.montar === montarBens) { if (FOLHA) pintarFolha(); render(); }
+  })
     .catch(e => {
-      S.bens = { ok: false, motivo: e.semRede ? e.curto : e.message };
+      const motivo = e.semRede ? e.curto : e.message;
+      S.bens = antes && antes.ok ? { ...antes, aviso: motivo } : { ok: false, motivo };  // 1.202.3: os bens não saem do Patrimônio
       if (e.semRede) quandoVoltar('bens', () => carregarBens());
       if (FOLHA && FOLHA.montar === montarBens) pintarFolha(); else if (!FOLHA && maisTela() === 'config') render();
     });
 }
+// 1.202.3: sem resposta, valem os bens da última leitura, com o dia dela
+const avisoBens = b => b.aviso ? `<div class="status manual">${esc(b.aviso)} Valores de ${fData(pData(b.lido_em))}.</div>` : '';
 function cardBens(a) {
   const b = S.bens, on = a.bens !== false;
   let h = `<section class="card" id="bens">${maisCab('sofa', 'Bens no InventarIA')}
@@ -12225,7 +12234,7 @@ function cardBens(a) {
     <button class="btn out" data-a="bens-atualizar">${ic('refresh')}Tentar de novo</button></section>`;
   // sem itens com valor no InventarIA, o Valor dos bens por ano (Configurações › Opções) não tem as categorias dele
   h += `${bensOn() ? '<p class="nota antes">Quanto cada categoria perde ou valoriza por ano fica em <button class="link-in" data-a="tab" data-v="mais" data-ancora="perda-bens">Opções</button>.</p>' : ''}
-    <button class="btn out" data-a="bens-atualizar">${ic('refresh')}Atualizar do InventarIA</button></section>`;
+    ${avisoBens(b)}<button class="btn out" data-a="bens-atualizar">${ic('refresh')}Atualizar do InventarIA</button></section>`;
   return h;
 }
 function montarBens() {
@@ -12234,7 +12243,7 @@ function montarBens() {
   const linha = (n, sub, v) => `<div class="bens-l"><span><b>${esc(n)}</b><small>${sub}</small></span><b>${brl(v, 0)}</b></div>`;
   return {
     titulo: 'Bens da casa',
-    corpo: `<div class="stat-duo rente"><div><span>Hoje</span><b>${brl(b.hoje, 0)}</b><small>registrado ${brl(b.registrado, 0)}</small></div>
+    corpo: `${avisoBens(b)}<div class="stat-duo rente"><div><span>Hoje</span><b>${brl(b.hoje, 0)}</b><small>registrado ${brl(b.registrado, 0)}</small></div>
         <div><span>${b.perde_ano < 0 ? 'Valorizam por ano' : 'Perdem por ano'}</span><b>${brl(Math.abs(b.perde_ano), 0)}</b></div></div>
       <div class="bens-evo">${[1, 5, 10].map(a => `<div><span>Em ${a === 1 ? '1 ano' : a + ' anos'}</span><b>${brl(bensEm(a * 12), 0)}</b></div>`).join('')}</div>
       <h3 class="ia-sec">Por categoria</h3>${b.categorias.map(c => linha(c.nome, `${plural(c.n, 'item', 'itens')} · ${c.taxa > 0 ? `−${pct(c.taxa)}% ao ano` : c.taxa < 0 ? `+${pct(-c.taxa)}% ao ano` : 'mantém o valor'}`, c.hoje)).join('')}

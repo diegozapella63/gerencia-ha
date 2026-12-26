@@ -1050,6 +1050,8 @@ def _investimentos(d, hoje, bens=None):
            "rende_por_mes": p["rende_mes"], "como": "o da tela: só o seu, investido mais os bens; o rende por mês é antes do IR"}
     if casa:
         pat["bens_da_casa"] = {"valor_hoje": p["bens_da_casa"], "itens": bens.get("n"), "de_onde": "InventarIA, com a depreciação de cada categoria"}
+    if d.get("ajustes", {}).get("bens") is not False and bens_mod.frase_aviso(bens):  # 1.202.3
+        pat["aviso"] = bens_mod.frase_aviso(bens)
     return _json({"patrimonio": pat, "investimentos": out})
 
 

@@ -31,8 +31,10 @@ class ErroBens(Exception):
 
 
 class Bens:
-    def __init__(self, log):
+    def __init__(self, log, guardado="", gravar=None):
         self.log = log
+        self.guardado, self.gravar = guardado, gravar  # 1.202.3: a última leitura boa, para o InventarIA fechado
+        self.no_disco = None
         self.cache = None  # (quando, dados)
         self.trava = threading.Lock()
 
@@ -53,18 +55,30 @@ class Bens:
                     return json.loads(r.read() or b"{}")
             except Exception as e:  # noqa: BLE001  (tenta o outro endereço)
                 erro = e
-        raise ErroBens(f"O InventarIA não respondeu ({erro}).")
+        self.log(f"Bens: {erro}")
+        raise ErroBens("O InventarIA não respondeu.")
 
     def ler(self, forcar=False, guardar=True):
         """{"itens": [...], "comodos": {id: nome}, "categorias": {id: nome}, "versao", "lido_em"}; erro vira ErroBens.
-        guardar=False (os aparelhos das promoções, 1.64.1): lê sem trocar o que os Bens da casa guardaram."""
+        guardar=False (os aparelhos das promoções, 1.64.1): lê sem trocar o que os Bens da casa guardaram.
+        1.202.3: sem resposta (fechado, ou o Home Assistant subindo), valem os da última leitura, com o "aviso"; antes, os bens
+        saíam do Patrimônio, e a tela, a Conversa e os sensores davam só os investimentos, sem dizer nada."""
         with self.trava:
             if not forcar and self.cache and time.time() - self.cache[0] < CACHE_S:
                 return self.cache[1]
             c = self.conexao()
             if not c:
                 raise ErroBens("O InventarIA não foi encontrado. Ele precisa estar instalado e aberto uma vez (versão 1.16.0 ou mais nova).")
-            itens = self._get(c, "/api/integracao/itens")
+            try:
+                itens = self._get(c, "/api/integracao/itens")
+            except ErroBens as e:
+                antes = self.cache[1] if self.cache else self._do_disco()
+                if not antes:
+                    raise
+                antes = dict(antes, aviso=str(e))
+                if guardar:
+                    self.cache = (time.time() - CACHE_S + 60, antes)  # pergunta de novo em 1 minuto
+                return antes
             lista = itens.get("itens") or []
             if lista and "valor" not in lista[0]:
                 raise ErroBens("Atualize o InventarIA para a versão 1.16.0 ou mais nova: a versão instalada não envia os valores.")
@@ -77,7 +91,45 @@ class Bens:
                      "versao": itens.get("versao") or c.get("versao") or "", "lido_em": time.strftime("%Y-%m-%dT%H:%M:%S")}
             if guardar:
                 self.cache = (time.time(), dados)
+                self._ao_disco(dados)
             return dados
+
+    def _do_disco(self):
+        try:
+            with open(self.guardado, encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            return None
+        certo = isinstance(d, dict) and isinstance(d.get("itens"), list) and all(isinstance(d.get(k), dict) for k in ("comodos", "categorias"))
+        return d if certo else None
+
+    def _ao_disco(self, dados):
+        """Só quando algo mudou, ou uma vez por dia (o dia da leitura vai no aviso): a tela pergunta de 10 em 10 minutos."""
+        sem_hora = dict(dados, lido_em=dados["lido_em"][:10])
+        if not self.gravar or sem_hora == self.no_disco:
+            return
+        try:
+            self.gravar(self.guardado, json.dumps(dados, ensure_ascii=False))
+            self.no_disco = sem_hora
+        except OSError as e:
+            self.log(f"Bens: {e}")
+
+    def esquecer(self):
+        """O Começar do zero."""
+        with self.trava:
+            self.cache = self.no_disco = None
+            try:
+                os.remove(self.guardado)
+            except OSError:
+                pass
+
+
+def frase_aviso(b):
+    """O que dizer dos bens da casa quando o InventarIA não respondeu: de que dia são os que estão na conta, ou que ficaram de
+    fora. b: o resumo daqui (o bens_estado do server.py)."""
+    if isinstance(b, dict) and b.get("aviso"):
+        return f"O InventarIA não respondeu: os bens da casa são os de {'/'.join(reversed(str(b.get('lido_em') or '')[:10].split('-')))}."
+    return "Sem os bens da casa: o InventarIA não respondeu." if isinstance(b, dict) and b.get("fora") else ""
 
 
 def taxas(ajustes):
@@ -148,4 +200,5 @@ def resumo(dados, ajustes, hoje=None):
             "categorias": arred(cats.values()), "comodos": arred(coms.values()),
             # todas as categorias do InventarIA, na ordem de lá, para o tipo Bens do GerencIA usar as mesmas
             "todas": [{"id": k, "nome": n, "taxa": tx.get(k, 10)} for k, n in (dados.get("categorias") or {}).items()],
-            "maiores": sorted(itens, key=lambda x: -x["hoje"])[:10], "versao": dados.get("versao"), "lido_em": dados.get("lido_em")}
+            "maiores": sorted(itens, key=lambda x: -x["hoje"])[:10], "versao": dados.get("versao"), "lido_em": dados.get("lido_em"),
+            **({"aviso": dados["aviso"]} if dados.get("aviso") else {})}

@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.202.3
+
+- **Patrimônio**: com o InventarIA fechado, os bens da casa não somem mais da conta. Valem os da última leitura, e o cartão
+  **Bens no InventarIA** diz de que dia são. Antes, o patrimônio caía para só os investimentos, sem aviso, também para a IA.
+- **Volta do InventarIA**: ao voltar para o app, os bens de agora entram sem recarregar a página.
+
 ## 1.202.2
 
 - **Importar**: um .zip que cresce demais ao abrir não entra mais, e a tela diz o limite. Antes, um arquivo assim podia encher a

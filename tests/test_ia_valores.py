@@ -152,6 +152,18 @@ class Patrimonio(unittest.TestCase):
             self.assertEqual(self.da_ia(d, b), sem, b)
         self.assertEqual(calc.patrimonio(d, HOJE, bens_casa=-50)["bens_da_casa"], 0, "um valor negativo não tira do patrimônio")
 
+    def test_inventaria_sem_resposta_a_ia_diz(self):
+        """1.202.3: o patrimônio com os bens de antes diz de que dia são; sem nenhuma leitura, que eles ficaram de fora."""
+        d = dados(corrigir=True)
+        for b, frase in ((dict(CASA, aviso="O InventarIA não respondeu.", lido_em="2026-10-30T21:00:00"), "O InventarIA não respondeu: os bens da casa são os de 30/10/2026."),
+                         ({"ok": False, "motivo": "O InventarIA não respondeu.", "fora": True}, "Sem os bens da casa: o InventarIA não respondeu.")):
+            self.assertEqual(investimentos_da_ia(d, b)["patrimonio"]["aviso"], frase)
+            self.assertIn("\n" + frase, chat.resumo(d, HOJE, b))
+            sem = dados(corrigir=True, bens=False)
+            self.assertNotIn("aviso", investimentos_da_ia(sem, b)["patrimonio"], "desligado: nada")
+            self.assertNotIn(frase, chat.resumo(sem, HOJE, b))
+        self.assertNotIn("aviso", investimentos_da_ia(d, CASA)["patrimonio"])
+
     def test_sem_corrigir(self):
         d = dados(corrigir=False)
         p = self.da_ia(d, CASA)

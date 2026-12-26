@@ -1122,6 +1122,25 @@ class TestRelatorioBens(unittest.TestCase):
             raise S.bens.ErroBens("O InventarIA não respondeu.")
         Trocar(self, BENS=type("B", (), {"conexao": lambda self: {"chave": "x", "url": "u"}, "ler": quebra})())
         self.assertEqual(S.bens_relatorio(dados()), {"itens": [], "categorias": {}, "aviso": "Não consegui ler o InventarIA: os bens da casa ficaram de fora."})
+        # 1.202.3: a IA também diz que ficaram de fora (o InventarIA está instalado); o erro do programa vai só para o registro
+        self.assertEqual(S.bens_estado(dados()), {"ok": False, "motivo": "O InventarIA não respondeu.", "fora": True})
+        Trocar(self, BENS=type("B", (), {"conexao": lambda self: None, "ler": quebra})())
+        self.assertEqual(S.bens_estado(dados()), {"ok": False, "motivo": "O InventarIA não respondeu."}, "não instalado: nada a dizer")
+
+        def erro(self, forcar=False):
+            raise KeyError("nome")
+        Trocar(self, BENS=type("B", (), {"conexao": lambda self: {"chave": "x", "url": "u"}, "ler": erro})())
+        self.assertEqual(S.bens_estado(dados()), {"ok": False, "motivo": "Não consegui ler o InventarIA.", "fora": True})
+
+    def test_bens_relatorio_com_a_ultima_leitura(self):
+        """1.202.3: o InventarIA fechado: o relatório sai com os bens de antes e diz de que dia são."""
+        velhos = {"itens": [{"nome": "Sofá", "categoria": "moveis", "comodo": "", "valor": 3000, "valor_em": date.today().isoformat()}], "comodos": {},
+                  "categorias": {"moveis": "Móveis"}, "lido_em": "2026-10-30T21:00:00", "aviso": "O InventarIA não respondeu."}
+        Trocar(self, BENS=type("B", (), {"conexao": lambda self: {"chave": "x", "url": "u"}, "ler": lambda self, forcar=False: velhos})())
+        c = S.bens_relatorio(dados())
+        self.assertEqual((len(c["itens"]), c["aviso"]), (1, "O InventarIA não respondeu: os bens da casa são os de 30/10/2026."))
+        e = S.bens_estado(dados())
+        self.assertEqual((e["ok"], e["n"], e["aviso"]), (True, 1, "O InventarIA não respondeu."))
 
 
 

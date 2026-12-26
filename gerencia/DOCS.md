@@ -480,6 +480,8 @@ Cada categoria **perde** ou **valoriza** uma % por ano (de costume, veículos pe
 
 **Bens de terceiros, ou seus sem o InventarIA**: em **Adicionar › Investimento**, tipo **Bens**. Só nome, valor e categoria (por exemplo, "Carro da mãe", Veículos): um total, sem cômodos. Ele perde a taxa da categoria por ano, a mesma da tabela. Os de terceiros não entram no seu patrimônio; os seus somam na coluna Bens do placar. Se quiser, **Separar o valor por categoria** divide o total pelas categorias (Imóveis, Veículos, Eletrônicos, Móveis…), e cada parte perde a taxa da sua. As categorias são as do InventarIA (as que você renomeou ou criou lá aparecem aqui), mais Imóveis e Veículos; uma categoria nova começa perdendo 10% ao ano, e dá para trocar para Valoriza na mesma tabela.
 
+**Com o InventarIA fechado** (uma atualização, o Home Assistant subindo), o patrimônio segue com os bens da última leitura. O cartão **Bens no InventarIA** e a janela **Bens da casa** dizem de que dia são os valores, e o relatório e a IA também. Quando ele volta, os valores de agora entram ao reabrir o app ou no **Atualizar do InventarIA**.
+
 **Imóveis**: começam em 0% (mantêm o valor). A construção se desgasta, mas o terreno não, e o preço de mercado costuma acompanhar a inflação ou subir, dependendo do lugar. Na tabela, uma taxa **negativa** faz a categoria **valorizar** por ano. A ligação é automática, pela chave que o InventarIA grava em `share/inventario`; nada muda lá. Os valores são lidos a cada 10 minutos (ou na hora, em **Atualizar**).
 
 ## Contas no CronologIA

@@ -10,6 +10,7 @@ import threading
 from datetime import date, datetime, timedelta
 
 import calc
+from bens import frase_aviso
 import horas
 import integracao
 
@@ -224,6 +225,8 @@ def resumo(d, hoje=None, bens=None, extras=""):
                  f"{_brl(p['investido'])} + bens {_brl(p['bens'])}"
                  + (f" (os bens da casa do InventarIA, com o valor de hoje: {_brl(p['bens_da_casa'])}, {bens.get('n')} itens)" if casa else "")
                  + f". De outras pessoas: {_brl(p['de_outras_pessoas'])}. Os investimentos rendem uns {_brl(p['rende_mes'])} por mês, antes do IR.")
+        if d.get("ajustes", {}).get("bens") is not False and frase_aviso(bens):
+            L.append(frase_aviso(bens))
 
     if invs:
         # 1.79.0: a Evolução sem aportes (as taxas de hoje, antes do IR): quanto os seus investimentos e bens valem à frente

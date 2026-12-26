@@ -737,8 +737,17 @@ class TestTelaComServidor(TelaServidor):
         self.js("(document.dispatchEvent(new Event('visibilitychange')), true)")
         self.pg.wait_for_function("window.GERENCIA_TESTE.S.d.lancamentos[0].pago === true")
         self.esperar()
-        # 1.149.0: com a revisão nova, o Fim do mês do Agora pede a previsão de novo
-        self.assertEqual(self.pedidos(), [["GET", "api/state"], ["GET", "api/previsao"]])
+        # 1.149.0: com a revisão nova, o Fim do mês do Agora pede a previsão de novo; 1.202.3: e os bens do InventarIA
+        self.assertEqual(self.pedidos(), [["GET", "api/state"], ["GET", "api/previsao"], ["GET", "api/bens"]])
+
+    def test_voltar_para_o_app_busca_os_bens_de_agora(self):
+        """1.202.3: o InventarIA que estava fechado voltou: os bens entram no Patrimônio sem recarregar a página."""
+        self.abrir(base(bancos=BANCOS, investimentos=[CDB]), bens={"ok": False, "motivo": "O InventarIA não respondeu."})
+        self.assertEqual(self.conta('.hl-row[data-a="bens"]'), 0)
+        self.responder("GET api/bens", 200, BENS_NOVOS)
+        self.js("(document.dispatchEvent(new Event('visibilitychange')), true)")
+        self.pg.wait_for_selector('.hl-row[data-a="bens"]')
+        self.assertIn("13 itens no InventarIA", self.texto('.hl-row[data-a="bens"]'))
 
     def test_voltar_para_o_app_com_janela_aberta_nao_troca_os_dados(self):
         self.abrir(base())
@@ -1675,6 +1684,24 @@ class TestBens(TelaSistema):
         self.clicar('#bens [data-a="bens-atualizar"]')
         self.assertEqual(self.limpo('#bens .linha-sw span'), "R$ 31.500 em 13 itens do InventarIA no patrimônio.")
         self.assertEqual(self.conta("#bens .status"), 0)
+
+    def test_sem_resposta_os_bens_ficam_e_a_tela_diz_o_dia(self):
+        """1.202.3: com o InventarIA fechado, os bens não saem do Patrimônio (caía de R$ 366 mil para R$ 10 mil, sem dizer nada):
+        valem os da última leitura, com o dia dela."""
+        velho = dict(BENS, aviso="O InventarIA não respondeu.", lido_em="2026-11-01T08:00:00")
+        self.abrir(base(bancos=BANCOS, investimentos=[CDB]), bens=velho)
+        self.assertIn("30.000", self.limpo('.hl-row[data-a="bens"]'), "no Agora, como antes")
+        self.clicar('.hl-row[data-a="bens"]')
+        self.assertEqual(self.limpo("#folhas .status"), "O InventarIA não respondeu. Valores de 01/11/2026.")
+        self.voltar()
+        # o Atualizar sem resposta do próprio app (o celular sem rede, um erro): os que estavam na tela ficam
+        self.ir_mais("config", "integracoes")
+        self.trocar_api("bensAtualizar", "() => Promise.reject(Object.assign(new Error('x'), { semRede: true, curto: 'Sem conexão.' }))")
+        self.js("(window.GERENCIA_TESTE.S.bens.lido_em = '2026-11-02T09:00:00', true)")
+        self.clicar('#bens [data-a="bens-atualizar"]')
+        self.pg.wait_for_selector("#bens .status")
+        self.assertEqual(self.limpo("#bens .status"), "Sem conexão. Valores de 02/11/2026.")
+        self.assertIn("itens do InventarIA no patrimônio.", self.limpo("#bens .linha-sw span"))
 
     def perda(self, k, texto, salvo=None):
         # digitar e sair do campo num passo só: um redesenho no meio (o que a tela ainda buscava) trocaria o campo, e a

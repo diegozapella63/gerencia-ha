@@ -1,6 +1,7 @@
 """bens.py: os bens do InventarIA, depreciados por categoria (só lê; nada muda lá)."""
 import json
 import os
+import time
 import unittest
 from datetime import date
 
@@ -182,9 +183,73 @@ class TestLeitura(unittest.TestCase):
         self.assertEqual(len(self.b.ler()["itens"]), len(ITENS))
 
     def test_nenhum_endereco_responde(self):
+        """1.202.3: o texto do programa («urlopen error…») vai para o registro; a tela diz só que ele não respondeu."""
         self.conexao(url=f"http://127.0.0.1:{porta_fechada()}", chave="k")
-        with self.assertRaisesRegex(bens.ErroBens, "O InventarIA não respondeu"):
+        with self.assertRaises(bens.ErroBens) as e:
             self.b.ler()
+        self.assertEqual(str(e.exception), "O InventarIA não respondeu.")
+        self.assertTrue(self.logs[0].startswith("Bens: "), self.logs)
+
+    def test_fechado_vale_a_ultima_leitura(self):
+        """1.202.3: com o InventarIA fechado (uma atualização, o Home Assistant subindo), os bens não saem do Patrimônio: vale a
+        última leitura, também depois de o GerencIA reabrir, com o aviso de que dia ela é."""
+        arq, gravou = os.path.join(self.pasta, "bens_lidos.json"), []
+
+        def gravar(caminho, texto):
+            gravou.append(caminho)
+            with open(caminho, "w", encoding="utf-8") as f:
+                f.write(texto)
+        self.b = bens.Bens(self.logs.append, arq, gravar)
+        s = self.servidor()
+        self.conexao(url=s.url, chave="k")
+        bom = self.b.ler()
+        self.b.ler(forcar=True)
+        self.assertEqual(gravou, [arq], "nada mudou: não grava de novo")
+        self.conexao(url=f"http://127.0.0.1:{porta_fechada()}", chave="k")
+        sem = self.b.ler(forcar=True)
+        self.assertEqual(sem, dict(bom, aviso="O InventarIA não respondeu.", lido_em=sem["lido_em"]))
+        self.assertAlmostEqual(self.b.cache[0], time.time() - bens.CACHE_S + 60, delta=30, msg="pergunta de novo em 1 minuto")
+        self.assertEqual(self.b.ler(), sem, "e até lá não pergunta")
+        # reaberto com ele fechado: do disco; a leitura dos aparelhos das promoções não guarda
+        outro = bens.Bens(self.logs.append, arq, gravar)
+        self.assertEqual(outro.ler(guardar=False)["itens"], bom["itens"])
+        self.assertIsNone(outro.cache)
+        r = bens.resumo(outro.ler(), {})
+        self.assertEqual((r["ok"], r["n"] > 0, r["aviso"]), (True, True, "O InventarIA não respondeu."))
+        d = r["lido_em"]
+        self.assertEqual(bens.frase_aviso(r), f"O InventarIA não respondeu: os bens da casa são os de {d[8:10]}/{d[5:7]}/{d[:4]}.")
+        # voltou: os de agora, sem aviso
+        s2 = self.servidor(itens=ITENS[:1])
+        self.conexao(url=s2.url, chave="k")
+        d = outro.ler(forcar=True)
+        self.assertEqual((len(d["itens"]), "aviso" in d, len(gravou)), (1, False, 2))
+        self.assertEqual(bens.frase_aviso(bens.resumo(d, {})), "")
+        # o Começar do zero esquece
+        outro.esquecer()
+        outro.esquecer()
+        self.conexao(url=f"http://127.0.0.1:{porta_fechada()}", chave="k")
+        with self.assertRaises(bens.ErroBens):
+            outro.ler()
+
+    def test_o_guardado_ruim_ou_sem_disco(self):
+        arq = os.path.join(self.pasta, "bens_lidos.json")
+        self.conexao(url=f"http://127.0.0.1:{porta_fechada()}", chave="k")
+        for texto in ("{não é json", "[1]", '{"itens": {}, "comodos": {}, "categorias": {}}', '{"itens": [], "comodos": [], "categorias": {}}'):
+            with open(arq, "w", encoding="utf-8") as f:
+                f.write(texto)
+            with self.assertRaises(bens.ErroBens, msg=texto):
+                bens.Bens(self.logs.append, arq).ler()
+
+        def cheio(caminho, texto):
+            raise OSError(28, "No space left on device")
+        s = self.servidor()
+        self.conexao(url=s.url, chave="k")
+        self.assertEqual(len(bens.Bens(self.logs.append, arq, cheio).ler()["itens"]), len(ITENS), "o disco cheio não tira os bens da tela")
+        self.assertIn("No space left", self.logs[-1])
+
+    def test_a_frase(self):
+        self.assertEqual([bens.frase_aviso(x) for x in (None, {}, {"ok": True}, {"ok": False, "motivo": "x"}, {"ok": False, "fora": True})],
+                         ["", "", "", "", "Sem os bens da casa: o InventarIA não respondeu."])
 
 
 if __name__ == "__main__":

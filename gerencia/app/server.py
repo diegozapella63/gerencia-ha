@@ -62,7 +62,7 @@ import internet  # noqa: E402
 import uma_vez  # noqa: E402
 import vencimentos  # noqa: E402
 
-VERSAO = "1.202.2"
+VERSAO = "1.202.3"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -1058,7 +1058,7 @@ def bens_relatorio(d):
     except Exception as e:  # noqa: BLE001
         log("Bens no relatório:", e)
         return {"itens": [], "categorias": {}, "aviso": "Não consegui ler o InventarIA: os bens da casa ficaram de fora."}
-    return {"itens": bens.itens_hoje(dados, d["ajustes"]), "categorias": dados.get("categorias") or {}, "aviso": ""}
+    return {"itens": bens.itens_hoje(dados, d["ajustes"]), "categorias": dados.get("categorias") or {}, "aviso": bens.frase_aviso(dados)}
 
 
 COLUNAS_INVEST = ["Investimento", "Banco", "Rendimento", "Vencimento"]
@@ -5971,7 +5971,7 @@ def gemini_texto(pcm):
 
 VOZ = voz.Voz(HA_API, HA_WS, TOKEN, log, simulada=IA_MOCK and not os.environ.get("GERENCIA_HA_WS"),
               texto_simulado="Gastei 45 reais no mercado hoje no cartão e recebi 150 do João pelo Pix", gemini=(gemini_fala, gemini_texto))
-BENS = bens.Bens(log)
+BENS = bens.Bens(log, os.path.join(DATA_DIR, "bens_lidos.json"), gravar_arquivo)
 
 
 def sinais_graficos(d, hoje=None):
@@ -6036,16 +6036,17 @@ def chat_extras(d):
 
 
 def bens_estado(d, forcar=False):
-    """Os bens da casa, do InventarIA, já depreciados; sem o InventarIA (ou desligado), o motivo."""
+    """Os bens da casa, do InventarIA, já depreciados; sem o InventarIA (ou desligado), o motivo. fora: ele está instalado, mas
+    não respondeu e não há uma leitura de antes (a IA diz que os bens ficaram de fora do patrimônio)."""
     if d["ajustes"].get("bens") is False:
         return {"ok": False, "desligado": True}
     try:
         return bens.resumo(BENS.ler(forcar), d["ajustes"])
     except bens.ErroBens as e:
-        return {"ok": False, "motivo": str(e)}
+        return {"ok": False, "motivo": str(e), **({"fora": True} if BENS.conexao() else {})}
     except Exception as e:  # noqa: BLE001
         log("Bens:", e)
-        return {"ok": False, "motivo": f"Não consegui ler o InventarIA ({e})."}
+        return {"ok": False, "motivo": "Não consegui ler o InventarIA.", "fora": True}
 
 
 def voz_status():
@@ -7397,6 +7398,7 @@ def zerar_extras():
     with _trava_achados:  # 1.161.0: o que o Procurar de todos achou para conferir
         _sem_temporario(ACHADOS_ARQ)
     _sem_temporario(VENCE_ARQ)  # 1.201.0: as contas e os investimentos já avisados
+    BENS.esquecer()  # 1.202.3: a última leitura do InventarIA
     with _trava_emails:
         e = emails_ler()
         for x in e["itens"]:
