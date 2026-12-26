@@ -44,6 +44,7 @@ O Home Assistant baixa o app já montado. As atualizações aparecem sozinhas, c
 - **Cotações da B3**: com o código na bolsa e a quantidade, o valor das ações e dos fundos imobiliários se atualiza sozinho.
 - **Aplicar mais** e **Transferir** entre investimentos, e **Atualizar saldos** de vários de uma vez, por uma lista ou um print.
 - **Meu ou de terceiros**: de quem é cada dinheiro, com o total por pessoa.
+- **Código do boleto e do Pix** guardado na conta, pronto para copiar, com o valor e o vencimento conferidos.
 - **Evolução projetada** de 1 a 50 anos, com desconto de IR e valor em dinheiro de hoje. O aporte por mês vem das contas a pagar do tipo **Aporte**, o compromisso de aplicar todo mês.
 - **Bens da casa**: com o [InventarIA](https://github.com/diegozapella63/inventario-ha) e o **Somar os bens** ligado, os itens entram no patrimônio, perdendo valor por categoria. Um item vendido lá pode virar um recebimento aqui. Um carro ou um imóvel, seu ou de terceiros, entra como investimento do tipo **Bens**.
 - **Leitura por IA**: fatura em PDF, print, foto de papel (também pela câmera, no **Digitalizar com IA**) ou texto do WhatsApp viram lançamentos, e print do banco vira investimento. Você confere tudo antes de lançar. Lê a IA do Home Assistant (Claude, OpenAI, Gemini ou Ollama) ou o Claude e o Gemini pelo CorrerIA.
@@ -89,6 +90,7 @@ gerencia/app/oportunidades.py oportunidades de investimento (Tesouro Direto e as
 gerencia/app/beneficios.py    benefícios lidos pela IA
 gerencia/app/emails.py        faturas por e-mail (o evento imap_content do Home Assistant)
 gerencia/app/extrato.py       lê o extrato do banco (OFX e CSV), sem IA
+gerencia/app/boleto.py        lê e confere o código do boleto e do Pix
 gerencia/app/pdfsenha.py      abre PDF com senha (só biblioteca padrão)
 gerencia/app/pdf.py           o PDF dos relatórios (patrimônio, oportunidades e benefícios)
 gerencia/app/avisos.py        avisos no celular das pessoas da casa

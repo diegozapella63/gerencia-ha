@@ -64,6 +64,7 @@ gerencia/app/vencimentos.py   1.201.0: os avisos no celular da conta e do invest
 gerencia/app/brasilapi.py     1.165.0: feriados nacionais e a lista oficial dos bancos da BrasilAPI, guardados em /data (sem internet, a conta e os comuns)
 gerencia/app/cambio.py        1.100.0: a PTAX do Banco Central (dólar, euro, libra) para lançar em outra moeda (uma estimativa)
 gerencia/app/energia.py       1.101.0: a Conta de luz pelo consumo de um medidor do Home Assistant (o gasto e a projeção do mês)
+gerencia/app/boleto.py        1.204.0: o código do boleto e do Pix da conta (`ler`, `conferir`); a mesma conta do `lerCodigo` e do `avisoCodigo` do app.js
 gerencia/app/memoria_ia.py    a Memória da IA da casa (share/familia/memoria_ia.json), igual em todos os apps
 gerencia/app/seguranca.py     os cabeçalhos de segurança e a CSP das respostas, iguais nos apps em Python
 gerencia/app/www/             a tela: index.html, app.js (JavaScript puro, sem build), styles.css, fontes
@@ -169,6 +170,7 @@ O que o dono pediu e ainda vale só aqui (entre parênteses, a versão de origem
 - **Gráficos** e **Relatório** ficam na barra lateral e no Mais (a linha do Mais some a partir de 1000 px); o Relatório é uma tela com abas (patrimônio, oportunidades e benefícios) e o PDF vem do servidor (1.145.0, 1.159.0, 1.120.0); é sempre da casa toda, sem o De quem (1.192.0)
 - **Gráficos › Ordem dos cartões** no fim da própria aba, nunca em Configurações (a janela do ResolvIA: a alça, a chave Mostrar e o Voltar à ordem de sempre); a ordem e os escondidos nos ajustes `graficos_ordem` (vazia: a de sempre) e `graficos_ocultos`, a conta em `calc.ordem_graficos` e no `ordemGraficos`; um cartão novo entra no `GRAF_CARTOES` dos dois lados (1.172.0). No fim de cada aba do **Relatório**, a mesma janela, com os cartões da aba: uma lista só para as três (`relatorio_ordem`, `relatorio_ocultos`), o `REL_CARTOES` dos dois lados, e a página e o PDF na mesma ordem (1.199.0)
 - Ações da brapi só no investimento tipo `acoes` (`ticker`, `qtd`); a chave fica só em `/data/brapi.json` (600), fora do `gerencia.json`, das exportações e da tela; o mesmo para `energia.json` e `beneficios_achados.json` (1.99.0, 1.101.0, 1.161.0)
+- **O código do boleto** (`codigo`) fica só no lançamento, nunca no fixo, e nunca vai para uma IA: as ferramentas do CorrerIA dizem só que ele está guardado e o que não bate; pôr e tirar é na tela (1.204.0)
 - Lançar com `moeda` USD, EUR ou GBP converte pela PTAX do Banco Central e escreve a conversão na obs; sem a cotação, pede o valor em reais (1.100.0)
 - **Promoções**: vale também a de parceiro (com a página e o trecho com R$ onde foi vista) e o plano de vários meses com desconto escrito; o preço se confere pelo R$ na página, não pela frase copiada (1.136.0, 1.163.1, 1.164.1)
 

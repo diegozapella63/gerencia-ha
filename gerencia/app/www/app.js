@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.203.0';
+const VERSAO = '1.204.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -2738,6 +2738,7 @@ function materializar(l, extra) {
     cartao: !!l.cartao, data: l.data, pago: !!l.pago, obs: l.obs || '', recorrencia: l.recorrencia || null, competencia: l.competencia || null };
   if (l.aporte) o.aporte = true;
   if (l.vinculo) o.vinculo = l.vinculo;
+  if (l.codigo) o.codigo = l.codigo;
   if (temPartes(l)) o.partes = clone(l.partes);
   if (Array.isArray(l.descontos) && l.descontos.length) o.descontos = clone(l.descontos);
   return Object.assign(o, extra || {});
@@ -3214,7 +3215,7 @@ function linhaLanc(l, dentroFatura, op = {}) {
     <span class="ini${apo ? ' apo' : ''}" style="--c:${corCat(l)}">${apo ? ic('wallet') : esc((l.descricao || '?').slice(0, 1).toUpperCase())}</span>
     <span class="lanc-m"><span class="lanc-t"><b>${esc(l.descricao)}</b><span>${esc(junta([quando, op.semCat ? '' : nomeCat, conta, ...extras]))}</span></span>
     <span class="lanc-d"><b class="${rec ? 'ent' : 'sai'}">${rec ? '+' : '−'} ${brl(+l.valor || 0)}</b>${estado}</span></span>${marca}
-  </div>`;
+  </div>${LS || dentroFatura ? '' : linhaCodigo(l)}`;
 }
 
 // 1.192.0: «Fatura Banco Lua» e embaixo, com a seta de tudo o que abre, «Ana · vence 02/12 · 3 compras» (a 390 px, o nome e a data
@@ -4627,7 +4628,7 @@ function abrirLancamento(id, preset) {
   if (l) {
     LF = { id: l.id, virtual: !!l.virtual, recorrencia: l.recorrencia || null, competencia: l.competencia || null, grupo: l.grupo || null,
       parcela: l.parcela || null, ajuste: !!l.ajuste, tipo: l.tipo, valor: +l.valor || 0, descricao: l.descricao || '', categoria: l.categoria || '',
-      data: l.data, pago: !!l.pago, pagoMexido: true, conta: l.conta || '', cartao: !!l.cartao, obs: l.obs || '', obsAberta: !!l.obs,
+      data: l.data, pago: !!l.pago, pagoMexido: true, conta: l.conta || '', cartao: !!l.cartao, obs: l.obs || '', obsAberta: !!l.obs, codigo: l.codigo || '',
       repete: 'nao', vezes: 12, cada: '3', cadaUn: 'meses', erros: {}, catsNovas: [],
       partes: clone(l.partes || []), descontos: clone(l.descontos || []), descAberto: String(id).startsWith('d:'), recibo: null, lendoRecibo: false,
       vinculo: l.vinculo || '', ligadosNovos: [], aporte: ehAporte(l), pagoOrig: !!l.pago, valorOrig: +l.valor || 0,
@@ -4755,6 +4756,117 @@ function campoFds(f, r) {
     ${b('', 'calendar', 'No mesmo dia')}${b('seg', 'chev', 'No dia útil seguinte')}${b('sex', 'back', 'No dia útil anterior')}</div>
     ${ex || mudou ? `<div class="ajuda">${ex}${ex && mudou ? ' ' : ''}${mudou ? `Vale no ${nomesFixo(passo)[2]}.` : ''}</div>` : ''}</div>`;
 }
+/* 1.204.0 (GE-N01): o código do boleto e do Pix copia e cola, a mesma conta do boleto.py (o tests/test_tela_boleto.py compara os dois):
+   {tipo, codigo, valor, vence} ou {erro}. Fica só no lançamento, nunca no fixo (cada mês tem o seu), e nunca vai para a IA. */
+const COD_INCOMPLETO = 'Falta um pedaço do código. Copie de novo, do começo ao fim.', COD_NAO_BATE = 'Os números do código não batem. Confira ou copie de novo.',
+  COD_NAO_E = 'Isso não parece um código de boleto nem de Pix.';
+const codMod10 = s => { let t = 0; [...s].reverse().forEach((c, i) => { const n = +c * (2 - i % 2); t += Math.floor(n / 10) + n % 10; }); return (10 - t % 10) % 10; };
+function codMod11(s, banco) {
+  let t = 0; [...s].reverse().forEach((c, i) => { t += +c * (2 + i % 8); });
+  const r = 11 - t % 11;
+  return banco ? (r > 9 ? 1 : r) : r > 9 ? 0 : r;
+}
+function codCrc(s) {
+  let r = 0xFFFF;
+  for (const b of new TextEncoder().encode(s)) { r ^= b << 8; for (let k = 0; k < 8; k++) r = (r & 0x8000 ? (r << 1) ^ 0x1021 : r << 1) & 0xFFFF; }
+  return r.toString(16).toUpperCase().padStart(4, '0');
+}
+function codPix(s) {
+  if (!/6304[0-9A-F]{4}$/i.test(s)) return { erro: COD_INCOMPLETO };
+  if (codCrc(s.slice(0, -4)) !== s.slice(-4).toUpperCase()) return { erro: COD_NAO_BATE };
+  let v = '';
+  for (let i = 0; /^\d{4}/.test(s.slice(i, i + 4));) { const n = +s.slice(i + 2, i + 4); if (s.slice(i, i + 2) === '54') v = s.slice(i + 4, i + 4 + n); i += 4 + n; }
+  return { tipo: 'pix', codigo: s, valor: (/^\d{1,10}(\.\d{1,2})?$/.test(v) && round2(+v)) || null, vence: null };
+}
+function lerCodigo(texto) {
+  const s = String(texto || '').trim().replace(/\s+/g, ' ');
+  if (!s || s.length > 700) return { erro: COD_NAO_E };
+  if (s.startsWith('0002')) return codPix(s);
+  const d = s.replace(/\D/g, '');
+  if (/[^\d .-]/.test(s) || d.length < 30) return { erro: COD_NAO_E };
+  const consumo = d[0] === '8', dv = consumo && '67'.includes(d[2]) ? codMod10 : x => codMod11(x, !consumo);
+  if (!(d.length === 44 || d.length === (consumo ? 48 : 47))) return { erro: COD_INCOMPLETO };
+  let b = d;
+  if (consumo) {
+    if (!'6789'.includes(d[2])) return { erro: COD_NAO_BATE };
+    if (d.length === 48) {
+      const bl = [0, 12, 24, 36].map(i => d.slice(i, i + 12));
+      if (bl.some(x => dv(x.slice(0, 11)) !== +x[11])) return { erro: COD_NAO_BATE };
+      b = bl.map(x => x.slice(0, 11)).join('');
+    }
+    if (dv(b.slice(0, 3) + b.slice(4)) !== +b[3]) return { erro: COD_NAO_BATE };
+    return { tipo: 'consumo', codigo: [0, 11, 22, 33].map(i => b.slice(i, i + 11) + dv(b.slice(i, i + 11))).join(''),
+      valor: ('68'.includes(b[2]) && +b.slice(4, 15) / 100) || null, vence: null };
+  }
+  if (d.length === 47) {
+    if ([[0, 9], [10, 20], [21, 31]].some(([i, f]) => codMod10(d.slice(i, f)) !== +d[f])) return { erro: COD_NAO_BATE };
+    b = d.slice(0, 4) + d.slice(32) + d.slice(4, 9) + d.slice(10, 20) + d.slice(21, 31);
+  }
+  if (dv(b.slice(0, 4) + b.slice(5)) !== +b[4]) return { erro: COD_NAO_BATE };
+  const l = b.slice(19), campos = [b.slice(0, 4) + l.slice(0, 5), l.slice(5, 15), l.slice(15)], fator = +b.slice(5, 9);
+  return { tipo: 'banco', codigo: campos.map(x => x + codMod10(x)).join('') + b[4] + b.slice(5, 19), valor: +b.slice(9, 19) / 100 || null,
+    vence: fator >= 1000 ? somaDia('2025-02-22', fator - 1000) : null };
+}
+// o que dizer antes de pagar (igual ao conferir do boleto.py); '': está tudo certo
+function avisoCodigo(l) {
+  const c = lerCodigo(l.codigo);
+  if (c.erro) return c.erro;
+  if (c.valor == null) return `${c.tipo === 'pix' ? 'O Pix' : 'O código'} não traz o valor. Confira no banco.`;
+  const dif = [];
+  if (Math.abs(c.valor - (+l.valor || 0)) > 0.005) dif.push(`é de ${brl(c.valor)}`);
+  if (c.vence && ![c.vence, ajustaFds(c.vence, 'seg'), ajustaFds(c.vence, 'sex')].includes(l.data)) dif.push(`vence em ${fData(pData(c.vence))}`);
+  return dif.length ? `Confira antes de pagar: o código ${dif.join(' e ')}.` : '';
+}
+// o código que ficou no campo: numa conta nova, o valor e o vencimento que faltam vêm dele
+function porCodigo(texto) {
+  const f = LF, c = lerCodigo(texto);
+  f.codigo = c.erro ? String(texto || '').trim() : c.codigo;
+  delete f.erros.codigo;
+  if (c.erro || f.id) return;
+  if (c.valor && !f.valor) { f.valor = c.valor; delete f.erros.valor; }
+  if (c.vence && !f.dataMexida) f.data = c.vence;
+  f.pago = false; f.pagoMexido = true;
+}
+const leCodigos = () => typeof window.BarcodeDetector === 'function' && camOk();
+function campoCodigo(f) {
+  const tem = !!f.codigo, c = tem ? lerCodigo(f.codigo) : null, aberto = f.codAberto ?? tem, aviso = tem && !c.erro ? avisoCodigo(f) : '';
+  const cam = leCodigos() ? `<button type="button" class="btn out" data-a="lf-cod-cam">${ic('scan')}Ler com a câmera</button>` : '';
+  const cop = tem && !c.erro ? `<button type="button" class="btn out" data-a="cod-copiar" data-v="${esc(f.codigo)}">${ic('copy')}Copiar código</button>` : '';
+  return `<div class="campo lf-cod"><button type="button" class="abre ttl${aberto ? ' on' : ''}" data-a="lf-cod" aria-expanded="${aberto}">${ic('scan', 'ic-s campo-ic')}<span>Código do boleto ou do Pix</span></button>
+    ${aberto ? `<textarea class="inp obs-txt${tem && c.erro ? ' erro' : ''}" id="lf-codigo" data-lf="codigo" rows="2" placeholder="Cole o código" autocomplete="off" spellcheck="false">${esc(f.codigo || '')}</textarea>
+      ${tem && c.erro ? `<div class="msg-erro">${c.erro}</div>` : aviso ? `<div class="msg-erro">${esc(aviso)}</div>` : ''}${cam || cop ? `<div class="cod-bts">${cam}${cop}</div>` : ''}` : ''}</div>`;
+}
+// na lista, embaixo da conta que falta pagar
+function linhaCodigo(l) {
+  if (l.pago || !l.codigo) return '';
+  const aviso = avisoCodigo(l);
+  return `<div class="lanc-cod">${aviso ? `<span class="msg-erro">${esc(aviso)}</span>` : ''}<button class="btn out" data-a="cod-copiar" data-v="${esc(l.codigo)}">${ic('copy')}Copiar código</button></div>`;
+}
+/* A câmera do código: a do Digitalizar, sem o disparo e sem a IA. O navegador lê a imagem no próprio aparelho */
+async function lerComCamera() {
+  const formatos = ['itf', 'qr_code'];
+  let leitor;
+  try {
+    const tem = window.BarcodeDetector.getSupportedFormats ? await window.BarcodeDetector.getSupportedFormats() : formatos;
+    leitor = new window.BarcodeDetector({ formats: formatos.filter(x => tem.includes(x)) });
+  } catch (e) { toast('Este navegador não lê códigos. Cole o código no campo.'); return; }
+  await abrirCamera(null, true);
+  const minha = CAM;
+  while (CAM && CAM === minha && CAM.status === 'ao-vivo') {
+    const v = $('#camera video');
+    let lidos = [];
+    try { if (v && v.videoWidth) lidos = await leitor.detect(v); } catch (e) { /* o quadro seguinte tenta de novo */ }
+    if (CAM !== minha) return;
+    const bom = lidos.map(x => lerCodigo(x.rawValue)).find(x => !x.erro);
+    if (bom) {
+      try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) { /* ok */ }
+      fecharCamera();
+      if (LF) { porCodigo(bom.codigo); pintarFolha(); }
+      return;
+    }
+    await new Promise(r => setTimeout(r, 200));
+  }
+}
 function montarFormLanc() {
   const f = LF, rec = f.tipo === 'receita', hj = iso(hoje());
   const cats = [...S.d.categorias, ...f.catsNovas].filter(c => c.tipo === f.tipo);
@@ -4855,6 +4967,7 @@ function montarFormLanc() {
     c += `</div>`;
     if (repeteFixo(f)) c += campoFds(f, null);
   }
+  if (!rec && !apo && !f.ajuste && !vinc && !noCartao && (!f.id || !f.pago)) c += campoCodigo(f);
   c += `<div class="campo">${botaoObs(f, 'lf-obs')}
     ${f.obsAberta ? `<textarea class="inp obs-txt" data-lf="obs" rows="3" placeholder="Algo para lembrar">${esc(f.obs)}</textarea>` : ''}</div>`;
   // um gasto fixo, como uma assinatura, também dá benefícios. 1.141.0 (o dono: "se eu gastar 2 reais de comida aparecer
@@ -4886,6 +4999,8 @@ function salvarLanc(alcance, eOutro) {
   const aplicando = f.tipo !== 'receita' && !!f.aporte && !!f.pago && !f.pagoOrig;
   f.erroInv = aplicando && invsDoAporte().length && !invsDoAporte().some(i => i.id === f.investimento) ? 'Escolha em qual investimento o aporte foi aplicado.' : '';
   if (f.erroInv) f.erros.investimento = f.erroInv;
+  const comCodigo = f.tipo !== 'receita' && !f.aporte && !f.ajuste && !f.vinculo && !(f.cartao && contaDe(f.conta)?.cartao) && !!f.codigo;
+  if (comCodigo && !f.pago && lerCodigo(f.codigo).erro) f.erros.codigo = true;
   if (Object.keys(f.erros).length) { pintarFolha(); return; }
   const rec = f.tipo === 'receita';
   const cats = [...S.d.categorias, ...f.catsNovas];
@@ -4896,6 +5011,7 @@ function salvarLanc(alcance, eOutro) {
     cartao: noCartao, data: f.data, pago: !!f.pago, obs: (f.obs || '').trim(),
   };
   if (apo) base.aporte = true;
+  if (comCodigo && !lerCodigo(f.codigo).erro) base.codigo = f.codigo;
   const invAp = aplicando ? S.d.investimentos.find(i => i.id === f.investimento) : null;
   if (apo && invAp) base.investimento = invAp.id;
   if (rec && f.repete !== 'parcelado') {
@@ -4907,7 +5023,7 @@ function salvarLanc(alcance, eOutro) {
     const rr = recPorId().get(f.vinculo);
     Object.assign(base, { vinculo: f.vinculo, conta: rr.conta || base.conta, cartao: false, pago: !!recMat().get(f.vinculo + '|' + ymDe(f.data))?.pago });
   }
-  const semDesc = o => { if (!base.partes) delete o.partes; if (!base.descontos) delete o.descontos; if (!base.vinculo) delete o.vinculo; return o; };
+  const semDesc = o => { if (!base.partes) delete o.partes; if (!base.descontos) delete o.descontos; if (!base.vinculo) delete o.vinculo; if (!base.codigo) delete o.codigo; return o; };
   let recFinal = null, ridRec = rec ? f.recorrencia : null;
   const catsNovas = f.catsNovas.filter(c => c.id === f.categoria);
   const novo = !f.id;
@@ -4935,7 +5051,7 @@ function salvarLanc(alcance, eOutro) {
         if (invAp) r.investimento = invAp.id;
         d.recorrencias.push(r);
         const mat = Object.assign({}, base, { recorrencia: r.id, competencia: ymDe(f.data) });
-        if (base.pago) d.lancamentos.push(recFinal = materializar(mat)); else recFinal = mat;
+        if (base.pago || base.codigo) d.lancamentos.push(recFinal = materializar(mat)); else recFinal = mat;
         aplicar(recFinal);
         if (rec) ridRec = r.id;
       } else if (f.repete === 'parcelado') {
@@ -4943,6 +5059,7 @@ function salvarLanc(alcance, eOutro) {
         for (let k = 0; k < n; k++) {
           d.lancamentos.push(Object.assign({}, base, { id: uid(), valor: k === n - 1 ? round2(base.valor - cada * (n - 1)) : cada,
             data: somaMeses(f.data, k), parcela: `${k + 1}/${n}`, grupo: g, pago: k === 0 ? base.pago : false }));
+          if (k) delete d.lancamentos.at(-1).codigo;  // cada parcela tem o seu boleto
         }
         aplicar(d.lancamentos.at(-n));
       } else {
@@ -4979,7 +5096,7 @@ function salvarLanc(alcance, eOutro) {
     }
     const mat = Object.assign({}, base, { recorrencia: f.recorrencia, competencia: salto ? addYm(f.competencia, salto) : f.competencia });
     if (f.virtual) {
-      if (alcance === 'este' || base.pago) d.lancamentos.push(recFinal = materializar(mat)); else recFinal = mat;
+      if (alcance === 'este' || base.pago || base.codigo) d.lancamentos.push(recFinal = materializar(mat)); else recFinal = mat;
     } else {
       const x = d.lancamentos.find(y => y.id === f.id), tinha = x && apo ? aplicadoDe(x) : 0;
       if (x) semDesc(Object.assign(x, base));
@@ -4991,7 +5108,7 @@ function salvarLanc(alcance, eOutro) {
   }, novo ? (repeteFixo(f) ? (apo ? `Aporte cadastrado: ${cadaTxt(mesesForm(f))}, também na projeção` : `Fixo cadastrado: aparece ${cadaTxt(mesesForm(f))}`) : f.repete === 'parcelado' ? `${f.vezes} parcelas lançadas` : 'Lançado') : 'Salvo').then(ok => {
     if (!ok) return;
     if (eOutro) {
-      LF = Object.assign({}, LF, { id: null, valor: 0, descricao: '', obs: '', obsAberta: false, repete: 'nao', erros: {}, pagoMexido: false, catsNovas: [], partes: [], descontos: [], descAberto: false, recibo: null, ligadosNovos: [], recorrencia: null, virtual: false });
+      LF = Object.assign({}, LF, { id: null, valor: 0, descricao: '', obs: '', obsAberta: false, codigo: '', codAberto: undefined, dataMexida: false, repete: 'nao', erros: {}, pagoMexido: false, catsNovas: [], partes: [], descontos: [], descAberto: false, recibo: null, ligadosNovos: [], recorrencia: null, virtual: false });
       depoisDoOutro('#lf-desc');
     } else fecharFolha();
   });
@@ -6020,9 +6137,9 @@ function iaUsarFotos(fotos) {
 let CAM = null;
 const CAM_MAX = 4;
 const camOk = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-async function abrirCamera(aoUsar) {
+async function abrirCamera(aoUsar, codigo) {
   fecharCamera(true);
-  CAM = { status: 'abrindo', fotos: [], luz: false, temLuz: false, aoUsar, h: nivel() + 1 };
+  CAM = { status: 'abrindo', fotos: [], luz: false, temLuz: false, aoUsar, codigo: !!codigo, h: nivel() + 1 };
   marcarHist(CAM.h);
   pintarCamera();
   if (!camOk()) {
@@ -6046,8 +6163,8 @@ async function abrirCamera(aoUsar) {
     if (!CAM) return;
     const negado = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
     CAM.status = 'erro';
-    CAM.erro = negado ? 'Sem permissão para usar a câmera. Libere a câmera para o app do Home Assistant nas configurações do celular, ou escolha uma foto.'
-      : 'Não consegui abrir a câmera. Você pode escolher uma foto.';
+    CAM.erro = (negado ? 'Sem permissão para usar a câmera. Libere a câmera para o app do Home Assistant nas configurações do celular, ou ' : 'Não consegui abrir a câmera. Você pode ')
+      + (codigo ? (negado ? 'cole o código.' : 'colar o código.') : negado ? 'escolha uma foto.' : 'escolher uma foto.');
     pintarCamera();
   }
 }
@@ -6060,13 +6177,14 @@ function pintarCamera() {
     el.innerHTML = '<video playsinline muted autoplay></video><div class="cam-ui"></div>';
     document.body.appendChild(el);
   }
-  const c = CAM, n = c.fotos.length;
-  $('.cam-ui', el).innerHTML = `<div class="cam-top"><button class="cam-btn" data-a="cam-fechar" aria-label="Fechar">${ic('x')}</button><span class="cam-titulo">Digitalizar com IA</span>
+  const c = CAM, n = c.fotos.length, titulo = c.codigo ? 'Ler o código' : 'Digitalizar com IA';
+  el.setAttribute('aria-label', titulo);
+  $('.cam-ui', el).innerHTML = `<div class="cam-top"><button class="cam-btn" data-a="cam-fechar" aria-label="Fechar">${ic('x')}</button><span class="cam-titulo">${titulo}</span>
       ${c.temLuz ? `<button class="cam-btn${c.luz ? ' on' : ''}" data-a="cam-luz" aria-label="Lanterna" aria-pressed="${c.luz}">${ic('zap')}</button>` : '<span class="cam-btn vazio"></span>'}</div>
-    ${c.status === 'erro' ? `<div class="cam-msg">${ic('camera')}<p>${esc(c.erro)}</p><button class="btn pri" data-a="cam-galeria">${ic('image')}Tirar ou escolher foto</button></div>`
+    ${c.status === 'erro' ? `<div class="cam-msg">${ic('camera')}<p>${esc(c.erro)}</p>${c.codigo ? '' : `<button class="btn pri" data-a="cam-galeria">${ic('image')}Tirar ou escolher foto</button>`}</div>`
       : `<div class="cam-moldura"><i></i><i></i><i></i><i></i></div>
-    <p class="cam-dica">${c.status === 'abrindo' ? 'Abrindo a câmera…' : n ? `${plural(n, 'página', 'páginas')}. ${n < CAM_MAX ? 'Fotografe outra ou toque em Pronto.' : 'Toque em Pronto.'}` : 'Enquadre a fatura, a nota ou a lista e toque no botão'}</p>`}
-    ${c.status === 'erro' ? '' : `<div class="cam-baixo"><div class="cam-fotos">${c.fotos.slice(-3).map(f => `<img src="${f}" alt="" width="44" height="44" decoding="async">`).join('')}${n > 3 ? `<span>+${n - 3}</span>` : ''}</div>
+    <p class="cam-dica">${c.status === 'abrindo' ? 'Abrindo a câmera…' : n ? `${plural(n, 'página', 'páginas')}. ${n < CAM_MAX ? 'Fotografe outra ou toque em Pronto.' : 'Toque em Pronto.'}` : c.codigo ? 'Enquadre o código de barras ou o QR Code' : 'Enquadre a fatura, a nota ou a lista e toque no botão'}</p>`}
+    ${c.status === 'erro' || c.codigo ? '' : `<div class="cam-baixo"><div class="cam-fotos">${c.fotos.slice(-3).map(f => `<img src="${f}" alt="" width="44" height="44" decoding="async">`).join('')}${n > 3 ? `<span>+${n - 3}</span>` : ''}</div>
       <button class="cam-disparo" data-a="cam-foto" aria-label="Fotografar"${c.status !== 'ao-vivo' || n >= CAM_MAX ? ' disabled' : ''}><span></span></button>
       <button class="cam-pronto" data-a="cam-pronto"${n ? '' : ' disabled'}>${ic('check', 'ic-s')}Pronto${n ? ` (${n})` : ''}</button></div>`}`;
 }
@@ -9970,6 +10088,19 @@ function opcoesAtalho() {
     <ol class="passos"><li>No app do Home Assistant: <b>Configurações › Aplicativo complementar › Gerenciar atalhos</b>.</li><li>Em <b>Atalho fixado</b>, escolha o tipo <b>Painel</b> e cole o <b>Caminho</b> abaixo.</li></ol>
     <div class="campo"><label class="lbl" for="op-atalho-c">Caminho</label><div class="copiar"><input id="op-atalho-c" class="inp" readonly value="${esc(S.atalho)}"><button class="btn out" data-a="copiar" data-v="op-atalho-c">${ic('copy', 'ic-s')}Copiar</button></div></div></section>`;
 }
+// Copiar um texto que não está num campo: sem a área de transferência (http), vai por um campo escondido
+async function copiarTexto(t, msg) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(t);
+    else {
+      const c = Object.assign(document.createElement('textarea'), { value: t, className: 'sr-only', readOnly: true });
+      document.body.append(c); c.select();
+      const foi = document.execCommand('copy'); c.remove();
+      if (!foi) throw new Error('não copiou');
+    }
+    toast(msg);
+  } catch (e) { toast('Não consegui copiar. Abra a conta e copie o código no campo.'); }
+}
 // Copiar: em http o navegador não deixa (sem área de transferência): o texto fica selecionado e o aviso explica
 async function copiarCampo(id) {
   const inp = document.getElementById(id);
@@ -11398,13 +11529,16 @@ document.addEventListener('click', ev => {
     case 'lf-conta': LF.conta = v; if (!contaDe(v)?.cartao) LF.cartao = false; LF.pagoMexido = LF.id ? LF.pagoMexido : false; pintarFolha(); break;
     case 'lf-cartao': LF.cartao = !!v; if (!LF.id) LF.pagoMexido = false; pintarFolha(); break;
     case 'lf-obs': LF.obsAberta = !LF.obsAberta; pintarFolha(); break;
+    case 'lf-cod': LF.codAberto = !(LF.codAberto ?? !!LF.codigo); pintarFolha(); break;
+    case 'lf-cod-cam': lerComCamera(); break;
+    case 'cod-copiar': copiarTexto(v, 'Código copiado. Cole no app do banco.'); break;
     case 'lf-desc-add': addDesconto(+v); break;
     case 'lf-desc-rm': LF.descontos.splice(+v, 1); pintarFolha(); break;
     case 'lf-desc-modo': trocarModoDesc(+el.dataset.i, v); break;
     case 'lf-ler-recibo': lerRecibo(); break;
     case 'desc-abrir': S.ui.descAberto = S.ui.descAberto === v ? null : v; render(); break;
     case 'lf-salvar': salvarLanc(v, !!el.dataset.mais); break;
-    case 'lf-duplicar': LF = Object.assign({}, LF, { id: null, virtual: false, recorrencia: null, competencia: null, grupo: null, parcela: null, repete: 'nao', pagoMexido: false, duplicando: true }); pintarFolha(); break;
+    case 'lf-duplicar': LF = Object.assign({}, LF, { id: null, virtual: false, recorrencia: null, competencia: null, grupo: null, parcela: null, repete: 'nao', pagoMexido: false, codigo: '', codAberto: undefined, duplicando: true }); pintarFolha(); break;
     case 'lf-excluir': excluirLanc(); break;
     // imagens e IA
     case 'falar': if (!vozPronta()) break; abrirIA(S.ui.tab === 'investimentos' ? 'invest' : 'caixa', 'voz'); break;
@@ -12045,7 +12179,8 @@ document.addEventListener('input', ev => {
         if (igual && !LF.contaAuto) { LF.conta = igual.conta; LF.cartao = !!igual.cartao; LF.contaAuto = true; }
         if (mudou) pintarFolhaDepois();
       }
-    } else if (k === 'data') { LF.data = el.value; if (!LF.id || !LF.pagoMexido) LF.pagoMexido = false; pintarFolhaDepois(); }
+    } else if (k === 'data') { LF.data = el.value; LF.dataMexida = true; if (!LF.id || !LF.pagoMexido) LF.pagoMexido = false; pintarFolhaDepois(); }
+    else if (k === 'codigo') { porCodigo(el.value); pintarFolhaDepois(); }
     else LF[k] = el.value;
     return;
   }

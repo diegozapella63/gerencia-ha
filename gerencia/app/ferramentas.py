@@ -1006,6 +1006,8 @@ def _contas_a_pagar(d, a, hoje):
                 it[k] = c[k]
         if c.get("itens"):
             it["compras"] = c["itens"]
+        if c.get("codigo"):  # 1.204.0: o código do boleto nunca vai para a IA, só que ele está guardado e o que não bate
+            it["codigo_do_boleto"] = c.get("codigo_aviso") or "Guardado: copie nas Contas a pagar do GerencIA ou do CronologIA."
         out.append(it)
     abertas = [c for c in out if c["situacao"] != "paga"]
     return _json({"hoje": hoje.isoformat(), "a_pagar": round(sum(c["valor"] for c in abertas), 2),

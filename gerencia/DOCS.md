@@ -130,6 +130,17 @@ Num mês mais curto que o dia do fechamento (o cartão fecha dia 31, e é novemb
 
 **Estorno**: quando a loja devolve uma compra feita no cartão, use **Adicionar › Recebimento**, escolha a conta em **Onde entrou** e, em **Na conta ou na fatura**, marque **Estorno na fatura**. Ele desconta da fatura e não entra no saldo. Na leitura de uma fatura com IA, o estorno já vem assim.
 
+### Código do boleto e do Pix
+
+Na despesa a pagar, abra **Código do boleto ou do Pix** (perto do fim da janela) e cole o código. No Android, com o app num endereço https, dá para usar o **Ler com a câmera**. Servem a linha digitável do boleto do banco, a das contas de água, luz e impostos, e o Pix copia e cola.
+
+- Numa despesa nova, o valor e o vencimento do boleto entram sozinhos. O que você já escreveu não muda.
+- No Caixa, a conta que falta pagar ganha o **Copiar código**: depois é só colar no app do banco. No CronologIA (a partir da 1.239.0), também.
+- **Confira antes de pagar** aparece quando o valor ou o vencimento do código não é o da conta. As contas de água, luz e impostos não trazem o vencimento, e um Pix pode vir sem o valor.
+- Num fixo, o código vale só para aquele mês. Numa compra parcelada, só para a primeira parcela.
+- O app confere os números, não quem recebe: olhe o nome no app do banco antes de confirmar.
+- A IA não vê o código. O CorrerIA só sabe que ele está guardado.
+
 ### Aporte
 
 O aporte é um **tipo de conta a pagar**: o compromisso de aplicar nos seus investimentos. Em **Adicionar › Aporte** (ou em Nova despesa, no botão **Aporte**), diga o valor, o dia, de onde sai e se é **Todo mês**. Ele entra no fluxo de caixa como as outras contas, na categoria Investimentos e em azul no gráfico, com **A aplicar** e o botão **Apliquei**. Se passar do dia sem aplicar, aparece como atrasado nos avisos e nas contas a pagar do CronologIA, como qualquer compromisso.
@@ -488,7 +499,7 @@ Cada categoria **perde** ou **valoriza** uma % por ano (de costume, veículos pe
 
 O [CronologIA](https://github.com/diegozapella63/cronologia-ha) é o app de agenda da mesma família. Com os dois instalados no mesmo Home Assistant:
 
-- as contas a pagar, os fixos e as faturas do cartão aparecem no calendário do CronologIA, no dia do vencimento, e no card **Contas a pagar** da tela Agora (atrasadas primeiro);
+- as contas a pagar (com o **Copiar código**, quando há), os fixos e as faturas do cartão aparecem no calendário do CronologIA, no dia do vencimento, e no card **Contas a pagar** da tela Agora (atrasadas primeiro);
 - **Paguei** no CronologIA dá baixa aqui: o fixo do mês vira um lançamento pago, a fatura fica toda paga e uma conta avulsa fica paga. Uma conta sem valor pede o valor aqui antes (1.202.4). **Desfazer** volta para "a pagar";
 - um **aporte** pago lá também soma no investimento, como o **Apliquei** daqui, uma vez só, e o **Desfazer** tira o que somou. Ele entra no investimento já marcado no aporte ou, sem nenhum marcado, no único que você tem. Com mais de um e nenhum marcado, a conta fica paga e o investimento não muda: diga qual é uma vez, no **Apliquei**, e o app lembra nos próximos meses;
 - os **Avisos** da Agora (as faturas que chegaram por e-mail ou pelo WhatsApp para conferir, os investimentos que vencem hoje ou amanhã ou que já venceram, os valores para atualizar, os índices parados e os benefícios para usar) aparecem no card **Avisos do GerencIA** da Agora do CronologIA; um toque lá abre o GerencIA na Agora ou nos Benefícios. As contas atrasadas e as que vencem logo ficam só no card Contas a pagar de lá;

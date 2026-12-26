@@ -26,6 +26,7 @@ import socket
 import time
 from datetime import date, datetime, timedelta
 
+import boleto
 import calc
 
 MAX_DIAS = 400
@@ -162,6 +163,14 @@ def _e_conta(l):
             and not l.get("vinculo"))
 
 
+def _codigo(l):
+    """1.204.0 (GE-N01): o código do boleto ou do Pix da conta que falta pagar, para o CronologIA copiar, e o que conferir antes."""
+    if l.get("pago") or not l.get("codigo"):
+        return {}
+    aviso = boleto.conferir(l)
+    return {"codigo": l["codigo"], **({"codigo_aviso": aviso} if aviso else {})}
+
+
 def _faturas_e_contas(d, lista):
     contas = calc.mapa_contas(d)
     faturas, avulsas = {}, []
@@ -187,7 +196,7 @@ def _faturas_e_contas(d, lista):
                         "descricao": l.get("descricao") or "Conta", "valor": round(calc.num(l.get("valor")), 2),
                         "vencimento": l["dc"], "pago": bool(l.get("pago")),
                         "categoria": _nome_categoria(d, l.get("categoria")),
-                        "conta": calc.nome_conta(contas.get(l.get("conta")))})
+                        "conta": calc.nome_conta(contas.get(l.get("conta"))), **_codigo(l)})
     for f in faturas.values():
         f["valor"] = round(f["valor"], 2)
     return list(faturas.values()), avulsas

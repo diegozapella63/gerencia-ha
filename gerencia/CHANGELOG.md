@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.204.0
+
+- **Código do boleto ou do Pix** na despesa: cole o código, ou leia com a câmera no Android, e ele fica guardado na conta. Numa despesa nova, o
+  valor e o vencimento do boleto já entram sozinhos.
+- Nas contas a pagar do Caixa, um toque em **Copiar código** e é só colar no app do banco. O CronologIA também copia, a partir da versão 1.239.0.
+- Se o valor ou o vencimento do código não é o da conta, a linha avisa: **Confira antes de pagar**.
+- A IA não vê o código.
+
 ## 1.203.0
 
 - **Os streamings da casa no OdisseIA**: ele já vem com os que vocês assinam marcados. Daqui vão só os nomes das assinaturas,

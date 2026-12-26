@@ -2932,6 +2932,16 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 p.conf-txt { margin: 0 0 4px; color: var(--text-2); }
 .duo.duo-vezes, .outro-n, .campo > .pref + .seg { margin-top: 10px; }
 .seg:has(+ .outro-n) { margin-bottom: 0; }
+.cod-bts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.cod-bts > .btn { flex: 1 1 150px; }
+.lanc-cod { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 12px; }
+.lanc-cod > .msg-erro { margin: 0; }
+.lanc.lanc:has(+ .lanc-cod) { border-bottom: 0; }
+.lanc-cod > .btn { width: 100%; }
+@media (min-width: 1000px) {
+  .lanc-cod { flex-direction: row; align-items: center; justify-content: flex-end; padding: 0 8px 10px; margin: 0; }
+  .lanc-cod > .btn { width: 280px; }
+}
 textarea.inp.obs-txt { margin-top: 10px; resize: vertical; }
 .ajuda.colar { margin: 10px 0 0; }
 .btn.larga.em-baixo { margin-top: 8px; }
