@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.205.0';
+const VERSAO = '1.206.0';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -1314,7 +1314,7 @@ function telaRelatorioOB() {
   </div>${corpoRel(REL_OB)}`;
 }
 // 1.166.0: Mais › Relatório › Gráficos, os mesmos dos Gráficos (o servidor desenha pelo graficos.py): o Baixar PDF e a parte
-const REL_GR = { chave: null, html: '', escolhas: null, horas: false, larg: 0 };
+const REL_GR = { chave: null, html: '', escolhas: null, horas: false, larg: 0, ano: null };
 // 1.192.0: o servidor desenha na largura do cartão do gráfico (sem o respiro; em duas colunas a partir de 900 px, o @container do
 // CSS_RELATORIO), para a letra sair com 12 px; a barra de rolagem que aparece não pede tudo de novo
 function largGrafRel() {
@@ -1325,6 +1325,7 @@ function largGrafRel() {
 const relGrQuery = parte => {
   const q = new URLSearchParams();
   if (REL_GR.horas && horasCfg().ligado) q.set('horas', '1');  // 1.189.0
+  if (REL_GR.ano) q.set('ano', REL_GR.ano);  // 1.206.0: o do Imposto de renda
   if (parte) q.set('tema', document.documentElement.dataset.theme === 'light' ? 'claro' : 'escuro'), q.set('parte', '1'), q.set('larg', largGrafRel());
   return q.toString();
 };
@@ -1332,19 +1333,22 @@ const relGrQuery = parte => {
    Filtros com a chave Apontamento de horas (desligada de início): as horas do mês passado e do mês de hoje, dia a dia, no
    fim da parte e do PDF */
 function telaRelatorioGraf() {
-  const e = REL_GR.escolhas || { pdf: 'graficos.pdf' }, h = horasCfg().ligado;
-  const pdf = botaoPdf(`relatorio-graficos.pdf${h && REL_GR.horas ? '?horas=1' : ''}`, e.pdf, REL_GR);
-  if (!h) return `<div class="rel-tools rel-so-pdf">${pdf}</div>${corpoRel(REL_GR)}`;
-  const corpo = `<div class="linha-sw rel-det rel-horas"><div>${tituloLinha('clock', 'Apontamento de horas')}<span>As horas lançadas, dia a dia, no relatório e no PDF.</span></div><button class="sw${REL_GR.horas ? ' on' : ''}" data-a="relgr-horas" role="switch" aria-checked="${REL_GR.horas}" aria-label="Apontamento de horas"></button></div>`;
+  const e = REL_GR.escolhas || { pdf: 'graficos.pdf' }, h = horasCfg().ligado, q = relGrQuery(false);
+  const pdf = botaoPdf(`relatorio-graficos.pdf${q ? `?${esc(q)}` : ''}`, e.pdf, REL_GR);
+  // 1.206.0: o Imposto de renda com gastos de mais de um ano: qual deles aparece
+  const anos = (e.anos_ir || []).length > 1 ? grupoFil('receipt', 'Ano do Imposto de renda', segQuem(String(e.ano_ir), 'relgr-ano', null, e.anos_ir.map(a => [String(a), `Gastos de ${a}`, 'calendar']))) : '';
+  if (!h && !anos) return `<div class="rel-tools rel-so-pdf">${pdf}</div>${corpoRel(REL_GR)}`;
+  const corpo = anos + (h ? `<div class="linha-sw rel-det rel-horas"><div>${tituloLinha('clock', 'Apontamento de horas')}<span>As horas lançadas, dia a dia, no relatório e no PDF.</span></div><button class="sw${REL_GR.horas ? ' on' : ''}" data-a="relgr-horas" role="switch" aria-checked="${REL_GR.horas}" aria-label="Apontamento de horas"></button></div>` : '');
   return `<div class="rel-tools">
-    <div class="card alto-lista">${filtrosHtml('relgr', REL_GR.horas ? 'Com as horas' : 'Sem as horas', corpo)}</div>
+    <div class="card alto-lista">${filtrosHtml('relgr', [anos && `Gastos de ${e.ano_ir}`, h && (REL_GR.horas ? 'Com as horas' : 'Sem as horas')].filter(Boolean).join(' · '), corpo)}</div>
     ${pdf}
   </div>${corpoRel(REL_GR)}`;
 }
 // depois de cada render: o #rel-corpo é novo, então a parte vai de novo para ele; pede ao servidor quando a escolha muda
 function pintarRelatorio() {
   // a tela de novo quando muda o que ela mostra (o Detalhar, o nome do PDF que o Baixar PDF dá, a Ordem dos cartões)
-  const mudou = (a, b) => !a || a.pdf !== b.pdf || !!a.tem_bens !== !!b.tem_bens || (a.cartoes || []).join() !== (b.cartoes || []).join();
+  const mudou = (a, b) => !a || a.pdf !== b.pdf || !!a.tem_bens !== !!b.tem_bens || (a.cartoes || []).join() !== (b.cartoes || []).join()
+    || a.ano_ir !== b.ano_ir || (a.anos_ir || []).join() !== (b.anos_ir || []).join();
   pintarParteRel(REL, 'patrimonio', 'relatorio', relQuery, mudou);
   pintarParteRel(REL_OB, 'ob', 'relatorio-oportunidades', relObQuery, mudou);
   pintarParteRel(REL_GR, 'graficos', 'relatorio-graficos', relGrQuery, mudou);
@@ -2740,6 +2744,7 @@ function materializar(l, extra) {
   if (l.aporte) o.aporte = true;
   if (l.vinculo) o.vinculo = l.vinculo;
   if (l.codigo) o.codigo = l.codigo;
+  if ('ir' in l && !l.virtual) o.ir = l.ir;
   if (temPartes(l)) o.partes = clone(l.partes);
   if (Array.isArray(l.descontos) && l.descontos.length) o.descontos = clone(l.descontos);
   return Object.assign(o, extra || {});
@@ -3990,7 +3995,7 @@ let AGORA_VISTOS = [];
    relatorio_ocultos); a janela mostra e muda os da aba aberta, e a página e o PDF, feitos no servidor, seguem a mesma ordem */
 const REL_CARTOES = {
   patrimonio: [['p_resumo', 'layers', 'Resumo'], ['dinheiro', 'trend', 'Seu dinheiro'], ['bens', 'sofa', 'Bens'], ['terceiros', 'user', 'De terceiros'], ['bancos', 'bank', 'Por banco']],
-  graficos: [['g_resumo', 'layers', 'Resumo'], ...GRAF_CARTOES.filter(([id]) => !['resumo', 'cotas', 'uso_ia'].includes(id)), ['apontamento', 'clock', 'Apontamento de horas']],
+  graficos: [['g_resumo', 'layers', 'Resumo'], ...GRAF_CARTOES.filter(([id]) => !['resumo', 'cotas', 'uso_ia'].includes(id)), ['imposto', 'receipt', 'Imposto de renda'], ['apontamento', 'clock', 'Apontamento de horas']],
   ob: [['o_resumo', 'layers', 'Resumo'], ['beneficios', 'gift', 'Benefícios'], ['milhas', 'plane', 'Milhas'], ['metas', 'trend', 'Para ganhar mais'], ['pos', 'percent', 'Pós-fixado'],
     ['pre', 'calendar', 'Prefixado'], ['ipca', 'trend', 'IPCA+'], ['promos', 'percent', 'Assinaturas em promoção'], ['dicas', 'wallet', 'Dicas de economia']],
 };
@@ -4636,6 +4641,8 @@ function abrirLancamento(id, preset) {
       faturaPaga: l.pago && l.fatura ? [chavePago(l), l.fatura] : null,
       investimento: l.investimento || (l.recorrencia && recPorId().get(l.recorrencia)?.investimento) || '',
       fds: (l.recorrencia && recPorId().get(l.recorrencia)?.fds) || '' };
+    const ir = irDe(l);
+    if (ir) Object.assign(LF, { irOn: true, irQuem: ir.quem || '', irDoc: docEscrito(ir.doc || ''), irVolta: +ir.volta || 0 });
     if (luzTravada(LF) && LF.virtual && (LF.competencia || '') > ymHoje()) { const m = luzDoMes(LF.recorrencia); if (m) LF.valor = LF.valorOrig = +m.valor || 0; }
   } else {
     const tipo = preset?.tipo || 'despesa';
@@ -4843,6 +4850,60 @@ function linhaCodigo(l) {
   const aviso = avisoCodigo(l);
   return `<div class="lanc-cod">${aviso ? `<span class="msg-erro">${esc(aviso)}</span>` : ''}<button class="btn out" data-a="cod-copiar" data-v="${esc(l.codigo)}">${ic('copy')}Copiar código</button></div>`;
 }
+/* 1.206.0 (GE-N03): o Abate no imposto, na despesa de Saúde ou de Educação. O lançamento (ou o fixo, para todos os meses dele) guarda
+   ir {quem, doc: o CPF ou CNPJ de quem recebeu, volta: o que o plano devolveu}; num mês do fixo, ir null é não abater. As mesmas
+   contas do imposto.py, que faz o cartão do Relatório. O número nunca vai para a IA */
+function tipoIR(categoria, novas = []) {
+  const c = catDe(categoria) || novas.find(x => x.id === categoria);
+  if (!c || c.tipo === 'receita') return '';
+  if (c.id === 'c-saude' || c.id === 'c-educacao') return c.id.slice(2);
+  const n = semAcento(c.nome);
+  return /saude|\bmedic[oa]s?\b|dentista|psicolog|hospital/.test(n) ? 'saude' : /educa|escola|colegio|faculdade|creche/.test(n) ? 'educacao' : '';
+}
+const irDe = l => ('ir' in l ? l.ir : (l.recorrencia && recPorId().get(l.recorrencia)?.ir)) || null;
+function lerDoc(texto) {
+  const s = String(texto || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+  const dv = (t, pesos) => { const r = [...t].reduce((a, c, i) => a + (c.charCodeAt(0) - 48) * pesos[i], 0) % 11; return String(r < 2 ? 0 : 11 - r); };
+  if (new Set(s).size < 2) return '';
+  if (/^\d{11}$/.test(s)) { const p = [11, 10, 9, 8, 7, 6, 5, 4, 3, 2], a = dv(s.slice(0, 9), p.slice(1)); return s.slice(9) === a + dv(s.slice(0, 9) + a, p) ? s : ''; }
+  if (/^[0-9A-Z]{12}\d{2}$/.test(s)) { const p = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2], a = dv(s.slice(0, 12), p.slice(1)); return s.slice(12) === a + dv(s.slice(0, 12) + a, p) ? s : ''; }
+  return '';
+}
+const docEscrito = s => s.length === 11 ? s.replace(/^(.{3})(.{3})(.{3})(..)$/, '$1.$2.$3-$4') : s.length === 14 ? s.replace(/^(..)(.{3})(.{3})(.{4})(..)$/, '$1.$2.$3/$4-$5') : s;
+const pessoasIR = () => [...new Map([...pessoasContas(), ...[...S.d.lancamentos, ...S.d.recorrencias].map(x => x.ir && x.ir.quem)].filter(Boolean).map(p => [semAcento(p), p])).values()];
+// ao ligar: de quem é e o CPF ou CNPJ do último gasto com o mesmo nome
+function ligarIR(f) {
+  f.irOn = !f.irOn;
+  if (!f.irOn || f.irQuem || f.irDoc) return;
+  const k = chaveDescricao(f.descricao), u = k && [...S.d.lancamentos, ...S.d.recorrencias].filter(x => x.tipo !== 'receita' && chaveDescricao(x.descricao) === k && irDe(x)).pop();
+  if (u) { const i = irDe(u); f.irQuem = i.quem || ''; f.irDoc = docEscrito(i.doc || ''); }
+}
+function campoIR(f) {
+  const t = tipoIR(f.categoria, f.catsNovas);
+  if (!t) return '';
+  let h = linhaChave('lf-ir', !!f.irOn, 'Abate no imposto', 'Entra no Imposto de renda do Relatório.', 'lf-ir');
+  if (f.irOn) {
+    const ps = pessoasIR(), outra = !ps.length || f.irOutra || !!f.irQuem && !ps.some(p => semAcento(p) === semAcento(f.irQuem));
+    const bt = ps.map(p => { const on = !outra && semAcento(p) === semAcento(f.irQuem); return `<button type="button" class="${on ? 'on' : ''}" data-a="lf-ir-quem" data-v="${esc(p)}" aria-pressed="${on}">${ic('user', 'ic-s')}${esc(p)}</button>`; }).join('');
+    h += `<div class="campo ir-l">${rotuloCampo('user', 'De quem é o gasto', ps.length ? '' : 'lf-ir-quem')}${ps.length ? `<div class="seg mini">${bt}<button type="button" class="${outra ? 'on' : ''}" data-a="lf-ir-quem" data-v="" aria-pressed="${outra}">${ic('edit', 'ic-s')}Outra pessoa</button></div>` : ''}
+      ${outra ? `<input id="lf-ir-quem" class="inp" data-lf="irQuem" value="${esc(f.irQuem || '')}" placeholder="Nome" aria-label="De quem é o gasto" autocomplete="off">` : ''}</div>
+      <div class="campo ir-l">${rotuloCampo('receipt', 'CPF ou CNPJ de quem recebeu', 'lf-ir-doc')}<input id="lf-ir-doc" class="inp${f.erros.irDoc ? ' erro' : ''}" data-lf="irDoc" value="${esc(f.irDoc || '')}" placeholder="O do recibo ou da nota" maxlength="24" autocomplete="off" spellcheck="false">${f.erros.irDoc ? `<div class="msg-erro">${f.erros.irDoc}</div>` : ''}</div>`;
+    if (t === 'saude') h += `<div class="campo ir-l">${rotuloCampo('rotate-ccw', 'O plano devolveu', 'lf-ir-volta')}<div class="pref"><span>R$</span><input id="lf-ir-volta" data-lf="irVolta" inputmode="numeric" value="${f.irVolta ? NF2.format(f.irVolta) : ''}" placeholder="0,00"></div></div>`;
+    h += `<div class="ajuda">${t === 'saude' ? 'Remédio e vacina de farmácia não abatem.' : 'Idiomas, material, uniforme e transporte não abatem.'}</div>`;
+  }
+  return campoOpcoes(h);
+}
+// o ir que se guarda; null: não abate
+const irDoForm = f => f.tipo !== 'receita' && !f.aporte && !f.ajuste && f.irOn && tipoIR(f.categoria, f.catsNovas)
+  ? Object.assign({ quem: (f.irQuem || '').trim(), doc: lerDoc(f.irDoc) }, f.irVolta > 0 && tipoIR(f.categoria, f.catsNovas) === 'saude' ? { volta: round2(f.irVolta) } : {}) : null;
+// depois de salvar: x, o lançamento; ir, o do formulário. Num fixo, o que é igual ao dele não se repete no mês. Na compra parcelada,
+// vale em todas as parcelas (o que o plano devolveu, só nesta)
+function guardarIR(d, x, ir, r) {
+  const sem = o => { const { volta, ...resto } = o || {}; return o ? resto : null; }, igual = (a, b) => JSON.stringify(a || null) === JSON.stringify(b || null);
+  if (!x) return;
+  if (r ? igual(ir, r.ir) : !ir) delete x.ir; else x.ir = ir;
+  if (x.grupo) for (const y of d.lancamentos) if (y.grupo === x.grupo && y !== x) { if (ir) y.ir = Object.assign(sem(ir), y.ir && y.ir.volta ? { volta: y.ir.volta } : {}); else delete y.ir; }
+}
 /* A câmera do código: a do Digitalizar, sem o disparo e sem a IA. O navegador lê a imagem no próprio aparelho */
 async function lerComCamera() {
   const formatos = ['itf', 'qr_code'];
@@ -4971,6 +5032,7 @@ function montarFormLanc() {
   if (!rec && !apo && !f.ajuste && !vinc && !noCartao && (!f.id || !f.pago)) c += campoCodigo(f);
   c += `<div class="campo">${botaoObs(f, 'lf-obs')}
     ${f.obsAberta ? `<textarea class="inp obs-txt" data-lf="obs" rows="3" placeholder="Algo para lembrar">${esc(f.obs)}</textarea>` : ''}</div>`;
+  if (!rec && !apo && !f.ajuste) c += campoIR(f);
   // um gasto fixo, como uma assinatura, também dá benefícios. 1.141.0 (o dono: "se eu gastar 2 reais de comida aparecer
   // identificar benefícios… deve ser para assinaturas"; "precisa ter algum indicador de assinatura"): o Identificar só
   // no fixo da categoria Assinaturas; o Ver os benefícios, também noutro fixo que já tem algum
@@ -5002,8 +5064,9 @@ function salvarLanc(alcance, eOutro) {
   if (f.erroInv) f.erros.investimento = f.erroInv;
   const comCodigo = f.tipo !== 'receita' && !f.aporte && !f.ajuste && !f.vinculo && !(f.cartao && contaDe(f.conta)?.cartao) && !!f.codigo;
   if (comCodigo && !f.pago && lerCodigo(f.codigo).erro) f.erros.codigo = true;
+  if (f.irOn && f.tipo !== 'receita' && !f.aporte && tipoIR(f.categoria, f.catsNovas) && (f.irDoc || '').trim() && !lerDoc(f.irDoc)) f.erros.irDoc = 'Esse número não confere. O CPF tem 11 números; o CNPJ, 14 letras e números.';
   if (Object.keys(f.erros).length) { pintarFolha(); return; }
-  const rec = f.tipo === 'receita';
+  const rec = f.tipo === 'receita', ir = irDoForm(f), mexeIR = !!(ir || f.id && irDe(acharLanc(f.id) || {}));
   const cats = [...S.d.categorias, ...f.catsNovas];
   const apo = !rec && !!f.aporte, noCartao = !apo && !!f.cartao && !!contaDe(f.conta)?.cartao;
   const base = {
@@ -5050,9 +5113,10 @@ function salvarLanc(alcance, eOutro) {
         if (base.vinculo) r.vinculo = base.vinculo;
         if (apo) r.aporte = true;
         if (invAp) r.investimento = invAp.id;
+        if (ir) r.ir = { quem: ir.quem, doc: ir.doc };
         d.recorrencias.push(r);
         const mat = Object.assign({}, base, { recorrencia: r.id, competencia: ymDe(f.data) });
-        if (base.pago || base.codigo) d.lancamentos.push(recFinal = materializar(mat)); else recFinal = mat;
+        if (base.pago || base.codigo || ir && ir.volta) { d.lancamentos.push(recFinal = materializar(mat)); if (ir) guardarIR(d, recFinal, ir, r); } else recFinal = mat;
         aplicar(recFinal);
         if (rec) ridRec = r.id;
       } else if (f.repete === 'parcelado') {
@@ -5062,9 +5126,10 @@ function salvarLanc(alcance, eOutro) {
             data: somaMeses(f.data, k), parcela: `${k + 1}/${n}`, grupo: g, pago: k === 0 ? base.pago : false }));
           if (k) delete d.lancamentos.at(-1).codigo;  // cada parcela tem o seu boleto
         }
+        if (ir) guardarIR(d, d.lancamentos.at(-n), ir);
         aplicar(d.lancamentos.at(-n));
       } else {
-        d.lancamentos.push(Object.assign({ id: uid() }, base));
+        d.lancamentos.push(Object.assign({ id: uid() }, base, ir ? { ir } : {}));
         aplicar(d.lancamentos.at(-1));
         // recebimento de uma vez só (recibo lido): o plano de saúde e os outros descontos conferidos no líquido viram
         // despesas no mesmo dia e na mesma conta, para o caixa bater com o recibo
@@ -5085,6 +5150,7 @@ function salvarLanc(alcance, eOutro) {
       if (mudouData && mesesFixo(r) > 1) salto = difYm(ymc, ymDe(f.data));
       if (r) semDesc(Object.assign(r, { descricao: base.descricao, valor: travada ? r.valor : base.valor, categoria: base.categoria, conta: base.conta, cartao: base.cartao, obs: base.obs, dia },
         base.partes ? { partes: clone(base.partes) } : {}, base.descontos ? { descontos: clone(base.descontos) } : {}, base.vinculo ? { vinculo: base.vinculo } : {}));
+      if (r && mexeIR) { if (ir) r.ir = { quem: ir.quem, doc: ir.doc }; else delete r.ir; }
       if (r) {
         if (FDS.includes(f.fds)) r.fds = f.fds; else delete r.fds;
         // 1.152.0: mudou o dia ou o fim de semana: este mês (se a data era a do fixo) e os já lançados e não pagos seguem
@@ -5096,11 +5162,13 @@ function salvarLanc(alcance, eOutro) {
       }
     }
     const mat = Object.assign({}, base, { recorrencia: f.recorrencia, competencia: salto ? addYm(f.competencia, salto) : f.competencia });
+    const fixoIR = d.recorrencias.find(y => y.id === f.recorrencia);
     if (f.virtual) {
-      if (alcance === 'este' || base.pago || base.codigo) d.lancamentos.push(recFinal = materializar(mat)); else recFinal = mat;
+      if (alcance === 'este' || base.pago || base.codigo || ir && ir.volta) { d.lancamentos.push(recFinal = materializar(mat)); if (mexeIR) guardarIR(d, recFinal, ir, fixoIR); } else recFinal = mat;
     } else {
       const x = d.lancamentos.find(y => y.id === f.id), tinha = x && apo ? aplicadoDe(x) : 0;
       if (x) semDesc(Object.assign(x, base));
+      if (x && mexeIR) guardarIR(d, x, ir, fixoIR);
       if (tinha && !x.pago) somarAporte(d, x, tinha, d.investimentos.find(i => i.id === x.investimento));  // voltou para a aplicar
       recFinal = x;
     }
@@ -5109,7 +5177,7 @@ function salvarLanc(alcance, eOutro) {
   }, novo ? (repeteFixo(f) ? (apo ? `Aporte cadastrado: ${cadaTxt(mesesForm(f))}, também na projeção` : `Fixo cadastrado: aparece ${cadaTxt(mesesForm(f))}`) : f.repete === 'parcelado' ? `${f.vezes} parcelas lançadas` : 'Lançado') : 'Salvo').then(ok => {
     if (!ok) return;
     if (eOutro) {
-      LF = Object.assign({}, LF, { id: null, valor: 0, descricao: '', obs: '', obsAberta: false, codigo: '', codAberto: undefined, dataMexida: false, repete: 'nao', erros: {}, pagoMexido: false, catsNovas: [], partes: [], descontos: [], descAberto: false, recibo: null, ligadosNovos: [], recorrencia: null, virtual: false });
+      LF = Object.assign({}, LF, { id: null, valor: 0, descricao: '', obs: '', obsAberta: false, codigo: '', codAberto: undefined, irOn: false, irQuem: '', irDoc: '', irVolta: 0, irOutra: false, dataMexida: false, repete: 'nao', erros: {}, pagoMexido: false, catsNovas: [], partes: [], descontos: [], descAberto: false, recibo: null, ligadosNovos: [], recorrencia: null, virtual: false });
       depoisDoOutro('#lf-desc');
     } else fecharFolha();
   });
@@ -8060,7 +8128,7 @@ const maisLead = t => `<p class="painel-lead">${t}</p>`;
 const chave = (k, on, rotulo, acao = 'ajuste', fora = false) => `<button class="sw${on ? ' on' : ''}" data-a="${acao}" data-k="${k}" role="switch" aria-checked="${on}" aria-label="${esc(rotulo)}"${fora ? ' disabled' : ''}></button>`;
 const DESLIGADAS_PADRAO = new Set(['dicas_aviso', 'email', 'compras', 'email_aviso', 'correria', 'op_aviso', 'hora_on', 'en_aviso', 'ben_auto', 'hora_aviso', 'conta_aviso', 'inv_aviso']);
 // 1.71.0 (padrão da família): toda linha com título tem um ícone pequeno antes dele
-const ICONE_LINHA = { 'ias-guardar': 'lock', 'iac-futuras': 'card', ia: 'ia', email: 'mail', compras: 'card', op_aviso: 'send', en_aviso: 'send', sensores: 'activity', cor_dia: 'calendar', dicas: 'percent',
+const ICONE_LINHA = { 'ias-guardar': 'lock', 'iac-futuras': 'card', ia: 'ia', email: 'mail', compras: 'card', 'lf-ir': 'receipt', op_aviso: 'send', en_aviso: 'send', sensores: 'activity', cor_dia: 'calendar', dicas: 'percent',
   prever_dia: 'fluxo', corrigir: 'refresh', dicas_auto: 'clock', dicas_aviso: 'send', email_aviso: 'send', conta_aviso: 'send', inv_aviso: 'send', oportunidades: 'target', bens: 'sofa', correria: 'zap', integracao: 'calendar-days', hora_on: 'clock', ben_auto: 'ia', hora_aviso: 'send', backup_auto: 'calendar-clock' };
 const tituloLinha = (icone, titulo) => `<b>${ic(icone, 'ic-s')}${titulo}</b>`;
 // 1.192.0: o título de um campo é um só em toda tela (PADROES.md: 14 px, peso 500, na cor secundária, com o ícone de 18 px);
@@ -11558,6 +11626,8 @@ document.addEventListener('click', ev => {
     case 'lf-conta': LF.conta = v; if (!contaDe(v)?.cartao) LF.cartao = false; LF.pagoMexido = LF.id ? LF.pagoMexido : false; pintarFolha(); break;
     case 'lf-cartao': LF.cartao = !!v; if (!LF.id) LF.pagoMexido = false; pintarFolha(); break;
     case 'lf-obs': LF.obsAberta = !LF.obsAberta; pintarFolha(); break;
+    case 'lf-ir': ligarIR(LF); delete LF.erros.irDoc; pintarFolha(); break;  // 1.206.0
+    case 'lf-ir-quem': LF.irQuem = v; LF.irOutra = !v; pintarFolha(); if (!v) $('#lf-ir-quem')?.focus(); break;
     case 'lf-cod': LF.codAberto = !(LF.codAberto ?? !!LF.codigo); pintarFolha(); break;
     case 'lf-cod-cam': lerComCamera(); break;
     case 'cod-copiar': copiarTexto(v, 'Código copiado. Cole no app do banco.'); break;
@@ -11790,6 +11860,7 @@ document.addEventListener('click', ev => {
     case 'graficos': irPara('mais', null, 'graficos'); break;  // 1.159.0  // 1.120.0: a tela do relatório
     case 'rel-det': REL.detalhar = !REL.detalhar; render(); break;
     case 'relgr-horas': REL_GR.horas = !REL_GR.horas; render(); break;  // 1.189.0
+    case 'relgr-ano': REL_GR.ano = v; render(); break;  // 1.206.0
     case 'relob-mostrar': REL_OB.mostrar = v; render(); break;  // 1.143.0
     case 'rel-aba': S.ui.relAba = ['ob', 'graficos'].includes(v) ? v : 'patrimonio'; salvarUI(); render(); break;  // 1.145.0; 1.166.0: Gráficos
     case 'rel-pdf': baixarPdfRelatorio(ev, el); break;
@@ -12210,6 +12281,8 @@ document.addEventListener('input', ev => {
       }
     } else if (k === 'data') { LF.data = el.value; LF.dataMexida = true; if (!LF.id || !LF.pagoMexido) LF.pagoMexido = false; pintarFolhaDepois(); }
     else if (k === 'codigo') { porCodigo(el.value); pintarFolhaDepois(); }
+    else if (k === 'irVolta') { const dig = el.value.replace(/\D/g, '').slice(0, 13); LF.irVolta = dig ? parseInt(dig, 10) / 100 : 0; el.value = dig ? NF2.format(LF.irVolta) : ''; }
+    else if (k === 'irDoc') { const doc = lerDoc(el.value); LF.irDoc = doc ? docEscrito(doc) : el.value; if (doc && el.value !== LF.irDoc) el.value = LF.irDoc; if (LF.erros.irDoc) { delete LF.erros.irDoc; pintarFolhaDepois(); } }
     else LF[k] = el.value;
     return;
   }

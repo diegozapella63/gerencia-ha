@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.206.0
+
+- **Abate no imposto**: a despesa de Saúde ou de Educação ganha essa chave, em **Opções**, no fim da janela. Diga de quem é o gasto, o CPF ou CNPJ de
+  quem recebeu e, na saúde, o que o plano devolveu. Num fixo, vale para todos os meses.
+- **Imposto de renda** no **Relatório › Financeiro** e no PDF: quanto cada pessoa pode abater, quanto falta para o limite da educação e o que está sem
+  o CPF ou CNPJ. O cartão aparece quando houver um gasto marcado.
+- A regra é a da Receita para os gastos de 2025, e o cartão traz a página dela. Quem escolhe o desconto simplificado não usa esses gastos.
+
 ## 1.205.0
 
 - **Compras do cartão pelo aviso do banco**: passou o cartão, e a compra aparece no Agora com a loja, o valor e a categoria de sempre. Toque, confira

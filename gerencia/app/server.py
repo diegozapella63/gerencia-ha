@@ -46,6 +46,7 @@ import seguranca  # noqa: E402
 import pdfsenha  # noqa: E402
 import emails  # noqa: E402
 import horas  # noqa: E402
+import imposto  # noqa: E402
 import pdf  # noqa: E402
 import oportunidades  # noqa: E402
 import beneficios  # noqa: E402
@@ -64,7 +65,7 @@ import internet  # noqa: E402
 import uma_vez  # noqa: E402
 import vencimentos  # noqa: E402
 
-VERSAO = "1.205.0"
+VERSAO = "1.206.0"
 PORTA = int(os.environ.get("GERENCIA_PORTA", "8099"))
 DATA_DIR = os.environ.get("GERENCIA_DATA", "/data")
 SHARE_DIR = os.environ.get("GERENCIA_SHARE", "/share/gerencia")
@@ -2167,6 +2168,7 @@ ICONES_REL.update({
     "chart": '<path d="M4 19h16"/><path d="m5 15 4-5 4 3 6-7"/>',
     "fluxo": '<path d="M7 4v16M7 20l-3-3M7 20l3-3"/><path d="M17 20V4M17 4l-3 3M17 4l3 3"/>',
     "minus": '<path d="M5 12h14"/>',
+    "receipt": '<path d="M5 3v18l2.3-1.6L9.7 21l2.3-1.6L14.3 21l2.4-1.6L19 21V3z"/><path d="M9 8h6M9 12h6"/>',
 })
 IC_RESUMO.update({"Saldo em caixa": "wallet", "Renda comprometida": "percent", "Quanto sobrou": "wallet", "Uso do limite": "card",
                   **{f"Saiu em {m}": "minus" for m in graficos.MESES_LONGOS}})
@@ -2184,7 +2186,11 @@ main.escuro{--ruim:#ff7b72;--bom:#3fb950}
 .gcart{display:flex;align-items:center;gap:14px;margin:12px 0 0}
 .gcart .graf{width:66px;margin:0;flex:none}
 .gcart b{display:block;font-size:15px}
-.gcart span{color:var(--mut);font-size:13px}"""
+.gcart span{color:var(--mut);font-size:13px}
+.irt tr.pes td{padding-top:14px;font-weight:600;font-size:16px;border-bottom-color:var(--linha)}
+.irt tr:first-child.pes td{padding-top:4px}
+.irt tr.nt td{color:var(--mut);font-size:13px}
+.gnota a{color:var(--at);font-weight:600}"""
 
 
 def _cor_leg(c):
@@ -2193,7 +2199,7 @@ def _cor_leg(c):
     return {"a": "var(--a)", "ruim": "var(--ruim)", "bom": "var(--bom)", "mut": "var(--mut)"}.get(c) or graficos.CORES_FIXAS.get(c) or c
 
 
-def dados_relatorio_graficos(d, hoje=None, uso=None, agora=None, com_horas=False, **tam):
+def dados_relatorio_graficos(d, hoje=None, uso=None, agora=None, com_horas=False, ano_ir=None, **tam):
     """O que vai no Relatório › Gráficos (na página e no PDF): o resumo e os blocos do graficos.py; com_horas, o
     apontamento das horas (1.189.0). tam: a largura e a letra dos desenhos (W e letra); sem elas, as do PDF."""
     hoje = hoje or date.today()
@@ -2216,12 +2222,20 @@ def dados_relatorio_graficos(d, hoje=None, uso=None, agora=None, com_horas=False
     # 1.168.0: depois do Fluxo, o Saldo em caixa e a Evolução do patrimônio, com o sinal e a frase, como os de cima
     fim = [b for b in ([] if vazio else [graficos.bloco_saldo(d, hoje, saldos, **tam)]) + [graficos.bloco_evolucao(d, **tam)] if b]
     hs = horas.apontamento(d, hoje) if com_horas else []
-    rel = cartoes_rel(d, "graficos", {"g_resumo", *(b["id"] for b in blocos + fim), *(["fluxo"] if fluxo else []), *(["apontamento"] if hs else [])})
+    ir = imposto.resumo(d, hoje, ano_ir)  # 1.206.0: os gastos que abatem no Imposto de renda, de um ano
+    rel = cartoes_rel(d, "graficos", {"g_resumo", *(b["id"] for b in blocos + fim), *(["fluxo"] if fluxo else []), *(["imposto"] if ir else []),
+                                      *(["apontamento"] if hs else [])})
     n_ruim = sum(1 for b in blocos + fim if b["sinal"] == "ruim" and b["id"] in rel["ordem"])  # os que aparecem
     return {"gerado": (agora or datetime.now()).strftime("%d/%m/%Y às %H:%M"), **calc.cores(d["ajustes"]), "resumo": resumo,
             "blocos": blocos, "fluxo": fluxo, "evolucao": evo, "fim": fim,
             "contagem": f"{n_ruim} {'sinal pede' if n_ruim == 1 else 'sinais pedem'} atenção" if n_ruim else "Nenhum sinal vermelho",
-            "vazio": vazio, "horas": hs, **rel}
+            "vazio": vazio, "horas": hs, "imposto": ir, **rel}
+
+
+def _ano_ir(q):
+    """O ano do Imposto de renda que a tela pediu (1.206.0)."""
+    v = (q.get("ano") or [""])[0]
+    return int(v) if re.fullmatch(r"\d{4}", v) else None
 
 
 def nome_relatorio_graficos():
@@ -2229,6 +2243,7 @@ def nome_relatorio_graficos():
 
 
 VAZIO_GRAF = "Os gráficos aparecem com o primeiro lançamento no Caixa."
+TIT_IR = "Imposto de renda"
 
 
 def colunas_horas(m):
@@ -2265,6 +2280,14 @@ def _parte_graficos(r, e):
         por["fluxo"] = (f"<section><h2><span><span class=hic>{svg_rel('fluxo')}</span>Fluxo de caixa mensal</span></h2>"
                         f"<div class=rola><table><thead><tr><th>Mês</th><th class=n>Entrou</th><th class=n>Saiu</th><th class=n>Sobrou</th><th class=n>Saldo</th></tr></thead>"
                         f"<tbody>{linhas}</tbody></table></div><p class=\"gnota\">Os meses fechados, pela data do caixa (os aportes contam como sobra); o saldo em caixa no fim de cada um.</p></section>")
+    if r.get("imposto"):
+        def linha(t, texto, sub, valor):
+            if t == "nota":
+                return f"<tr class=nt><td colspan=2>{e(texto)}</td></tr>"
+            return f"<tr{' class=pes' if t == 'pessoa' else ''}><td>{e(texto)}{f'<small>{e(sub)}</small>' if sub else ''}</td><td class=n>{e(valor)}</td></tr>"
+        por["imposto"] = (f"<section><h2><span><span class=hic>{svg_rel('receipt')}</span>{TIT_IR} {r['imposto']['ano'] + 1}</span></h2>"
+                          f"<table class=irt><tbody>{''.join(linha(*x) for x in imposto.linhas(r['imposto']))}</tbody></table>"
+                          f"<p class=\"gnota\">{e(' '.join(imposto.notas(r['imposto'])))} <a href=\"{imposto.PAGINA}\" target=\"_blank\" rel=\"noopener\">Ver as regras na Receita</a></p></section>")
     for m in r.get("horas") or []:  # 1.189.0: o apontamento das horas, um mês por seção
         cols = colunas_horas(m)
         cab = "".join(f"<th{' class=n' if t == 'Horas' else ''}>{t}</th>" for _, t in cols)
@@ -2278,7 +2301,7 @@ def _parte_graficos(r, e):
 
 
 @valor_junto
-def gerar_relatorio_graficos(d, tema=None, parte=False, uso=None, com_horas=False, larg=None):
+def gerar_relatorio_graficos(d, tema=None, parte=False, uso=None, com_horas=False, larg=None, ano_ir=None):
     """O Relatório › Gráficos em HTML (como o gerar_relatorio_ob): a página para ver, ou a parte que vai na tela do app. larg:
     a largura que um gráfico tem na tela (1.192.0: o app diz, e a letra sai sempre com 12 px)."""
     tema = tema if tema in ("claro", "escuro") else d["ajustes"].get("tema") if d["ajustes"].get("tema") in ("claro", "escuro") else None
@@ -2286,7 +2309,7 @@ def gerar_relatorio_graficos(d, tema=None, parte=False, uso=None, com_horas=Fals
         larg = max(200, min(1600, int(larg)))
     except (TypeError, ValueError):
         larg = graficos.W
-    r = dados_relatorio_graficos(d, uso=uso, com_horas=com_horas, W=larg, letra=graficos.LETRA)
+    r = dados_relatorio_graficos(d, uso=uso, com_horas=com_horas, ano_ir=ano_ir, W=larg, letra=graficos.LETRA)
     e = html.escape
     cabecalho = (f'<header class="cab">{ICONE_SVG}<div><div class="app"><span class="wm">Gerenc<b>IA</b></span> · finanças</div>'
                  f'<h1>Relatório</h1><p>{e(r["contagem"])} · {r["gerado"]}</p></div></header>')
@@ -2294,7 +2317,8 @@ def gerar_relatorio_graficos(d, tema=None, parte=False, uso=None, com_horas=Fals
     escuro = "--at:var(--a);--bg:var(--ha-bg-dark,#111111);--card:var(--ha-card-dark,#1c1c1c);--fg:#e8edf3;--mut:#9aa6b4;--linha:#2a3340;--linha2:#1f2732;--borda:#334051;--seg:#0b0f14"
     corpo = cabecalho + "\n" + _parte_graficos(r, e)
     if parte:
-        escolhas = {"pdf": nome_relatorio_graficos(), "cartoes": r["cartoes"]}
+        ir = r["imposto"] or {}
+        escolhas = {"pdf": nome_relatorio_graficos(), "cartoes": r["cartoes"], "ano_ir": ir.get("ano"), "anos_ir": ir.get("anos") or []}
         return (f'<style>:host{{display:block;--a:{r["cor"]};{escuro if tema == "escuro" else claro};color:var(--fg);'
                 f'font:15px/1.45 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}}\n*{{box-sizing:border-box}}\nmain{{display:block}}\n'
                 f'{CSS_RELATORIO}\n{CSS_GRAF}</style><main class="relatorio{" escuro" if tema == "escuro" else ""}" '
@@ -2329,12 +2353,12 @@ main{{max-width:860px;margin:0 auto}}
 </main></body></html>""".encode("utf-8")
 
 
-def gerar_relatorio_graficos_pdf(d, uso=None, com_horas=False):
+def gerar_relatorio_graficos_pdf(d, uso=None, com_horas=False, ano_ir=None):
     """O mesmo relatório em PDF (A4 deitada, sempre claro): o cabeçalho, os números e os gráficos em duas colunas."""
     doc = pdf.Documento("Relatório · GerencIA", deitada=True)
     M, W, FIM = 36, doc.largura_pagina - 72, doc.altura_pagina - 62
     DIR, COLW, GAP = M + W, (W - 24) / 2, 24
-    r = dados_relatorio_graficos(d, uso=uso, com_horas=com_horas, W=COLW, letra=graficos.LETRA_PDF)
+    r = dados_relatorio_graficos(d, uso=uso, com_horas=com_horas, ano_ir=ano_ir, W=COLW, letra=graficos.LETRA_PDF)
     TXT, MUT, LIN = PDF_TXT, PDF_MUT, PDF_LIN
     COR, LETRA = pdf.cor_rgb(r["cor"]), pdf.cor_rgb(r["cor_letra"])
 
@@ -2475,10 +2499,37 @@ def gerar_relatorio_graficos_pdf(d, uso=None, com_horas=False):
             sal = f" · {m['salario']} no salário" if m["salario"] else ""
             doc.texto(x, yy + 18, f"Total: {m['total']}{sal}.", 8.5, True, TXT)
 
+    # 1.206.0: o Imposto de renda, em partes que cabem na folha; a nota vai com a última
+    ir_linhas = [(t, a, b, v, 28 if b else 24 if t == "pessoa" else 18) for t, a, b, v in imposto.linhas(r["imposto"])] if r["imposto"] else []
+    ir_notas = [q for n in imposto.notas(r["imposto"]) for q in pdf.quebrar(n, COLW, 7.5)] if r["imposto"] else []
+    ir_partes, soma = [], 0
+    for x in ir_linhas:
+        if not ir_partes or soma + x[4] > ALTO - 60 - 10 * len(ir_notas):
+            ir_partes.append([])
+            soma = 0
+        ir_partes[-1].append(x)
+        soma += x[4]
+
+    def tabela_ir(k, x, y0):
+        cab(x, y0, "receipt", f"{TIT_IR} {r['imposto']['ano'] + 1}" + (" (continuação)" if k else ""), COLW)
+        yy = y0 + 10
+        for t, a, b, v, h in ir_partes[k]:
+            forte = t == "pessoa"
+            doc.texto(x + 4, yy + (18 if forte else 13), pdf.cortar(a, COLW - 90, 10.5 if forte else 9, forte), 10.5 if forte else 9 if t == "item" else 8, forte, MUT if t == "nota" else TXT)
+            if b:
+                doc.texto(x + 4, yy + 23, pdf.cortar(b, COLW - 90, 7.5), 7.5, False, MUT)
+            if v:
+                doc.texto(x + COLW - 4, yy + (18 if forte else 13), v, 10.5 if forte else 9, forte, TXT, "direita")
+            yy += h
+        for q in ir_notas if k == len(ir_partes) - 1 else []:
+            doc.texto(x, yy + 14, q, 7.5, False, MUT)
+            yy += 10
+
     # os gráficos, o Fluxo, o Saldo em caixa, a Evolução e as horas em duas colunas, na ordem da tela (1.199.0: a da casa, sem os
     # escondidos); o par que não cabe vai para a página seguinte, e os números, na largura toda, separam os pares
     por = {b["id"]: [(alto(p), lambda x, y0, b=p: bloco(b, x, y0)) for p in em_partes(b)] for b in r["blocos"] + r["fim"]}
     por["fluxo"] = [(60 + 16 * len(r["fluxo"]), fluxo)]
+    por["imposto"] = [(40 + sum(x[4] for x in p) + (10 * len(ir_notas) if k == len(ir_partes) - 1 else 0), lambda x, y0, k=k: tabela_ir(k, x, y0)) for k, p in enumerate(ir_partes)]
     por["apontamento"] = [(60 + 16 * len(m["linhas"][k:k + LIN_H]), lambda x, y0, m=m, k=k: tabela_horas(m, k, x, y0))
                           for m in r["horas"] for k in range(0, max(1, len(m["linhas"])), LIN_H)]
 
@@ -7023,11 +7074,11 @@ class Handler(BaseHTTPRequestHandler):
                 mostrar, d = (q.get("mostrar") or ["tudo"])[0], ler_certo()
                 return self.baixar(gerar_relatorio_ob_pdf(d, mostrar), "application/pdf", nome_relatorio_ob(mostrar))
             if p == "/relatorio-graficos.pdf":  # 1.166.0; 1.189.0: horas=1, o apontamento das horas
-                return self.baixar(gerar_relatorio_graficos_pdf(ler_certo(), uso_ler(), (q.get("horas") or [""])[0] == "1"), "application/pdf",
+                return self.baixar(gerar_relatorio_graficos_pdf(ler_certo(), uso_ler(), (q.get("horas") or [""])[0] == "1", _ano_ir(q)), "application/pdf",
                                    nome_relatorio_graficos())
             if p in ("/relatorio-graficos", "/relatorio-graficos.html"):
                 return self.enviar(200, gerar_relatorio_graficos(ler_certo(), (q.get("tema") or [None])[0], (q.get("parte") or [""])[0] == "1",
-                                                                 uso_ler(), (q.get("horas") or [""])[0] == "1", (q.get("larg") or [None])[0]),
+                                                                 uso_ler(), (q.get("horas") or [""])[0] == "1", (q.get("larg") or [None])[0], _ano_ir(q)),
                                    "text/html; charset=utf-8")
             if p == "/api/graficos/uso":  # 1.166.0: o uso do limite mês a mês, para o gráfico dos Cartões
                 return self.enviar(200, {"meses": graficos.uso_da_tela(uso_ler())})

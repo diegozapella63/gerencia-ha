@@ -66,6 +66,7 @@ gerencia/app/cambio.py        1.100.0: a PTAX do Banco Central (dólar, euro, li
 gerencia/app/energia.py       1.101.0: a Conta de luz pelo consumo de um medidor do Home Assistant (o gasto e a projeção do mês)
 gerencia/app/boleto.py        1.204.0: o código do boleto e do Pix da conta (`ler`, `conferir`); a mesma conta do `lerCodigo` e do `avisoCodigo` do app.js
 gerencia/app/compras.py       1.205.0: a compra do cartão pelo aviso do banco (`ler`, `do_sensor`, `celulares`); quem escuta é a `ESCUTA_COMPRAS` do server.py (a `emails.Escuta` com outro pedido)
+gerencia/app/imposto.py       1.206.0: os gastos que abatem no Imposto de renda (`tipo`, `ler_doc`, `ir_de`, `resumo`); a mesma conta do `tipoIR`, do `lerDoc` e do `irDe` do app.js. `LIMITE` e `ANO_REGRA`: conferir na Receita todo ano
 gerencia/app/memoria_ia.py    a Memória da IA da casa (share/familia/memoria_ia.json), igual em todos os apps
 gerencia/app/seguranca.py     os cabeçalhos de segurança e a CSP das respostas, iguais nos apps em Python
 gerencia/app/www/             a tela: index.html, app.js (JavaScript puro, sem build), styles.css, fontes
@@ -173,6 +174,7 @@ O que o dono pediu e ainda vale só aqui (entre parênteses, a versão de origem
 - Ações da brapi só no investimento tipo `acoes` (`ticker`, `qtd`); a chave fica só em `/data/brapi.json` (600), fora do `gerencia.json`, das exportações e da tela; o mesmo para `energia.json` e `beneficios_achados.json` (1.99.0, 1.101.0, 1.161.0)
 - **O código do boleto** (`codigo`) fica só no lançamento, nunca no fixo, e nunca vai para uma IA: as ferramentas do CorrerIA dizem só que ele está guardado e o que não bate; pôr e tirar é na tela (1.204.0)
 - **As compras pelo aviso do banco** ficam num item só do `emails.json` (`origem: "celular"`), na mesma conferência das faturas. O texto do aviso nunca se guarda nem vai para uma IA; `vistas` diz quantas a pessoa viu, para a que entrou com a janela aberta não se perder (1.205.0)
+- **O Abate no imposto** é o `ir` (`quem`, `doc`, `volta`) do lançamento ou do fixo; num mês do fixo, `ir: null` é não abater. O CPF ou CNPJ (`doc`) só aparece na tela e no Relatório: nenhuma ferramenta do CorrerIA o mostra nem recebe (1.206.0)
 - Lançar com `moeda` USD, EUR ou GBP converte pela PTAX do Banco Central e escreve a conversão na obs; sem a cotação, pede o valor em reais (1.100.0)
 - **Promoções**: vale também a de parceiro (com a página e o trecho com R$ onde foi vista) e o plano de vários meses com desconto escrito; o preço se confere pelo R$ na página, não pela frase copiada (1.136.0, 1.163.1, 1.164.1)
 

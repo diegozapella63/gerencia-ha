@@ -1678,7 +1678,7 @@ AGORA_CARTOES = ("horas", "fim", "caixa", "dicas", "avisos")
 # REL_CARTOES do app.js), na ordem de sempre: os números (o resumo de cada aba), cada gráfico e cada lista. As três abas numa
 # lista só, em relatorio_ordem e relatorio_ocultos, com as mesmas funções; o PDF sai igual à tela
 REL_CARTOES = {"patrimonio": ("p_resumo", "dinheiro", "bens", "terceiros", "bancos"),
-               "graficos": ("g_resumo", "renda", "subiu", "subiu3", "sobra", "horas", "cartoes", "fluxo", "saldo", "evolucao", "apontamento"),
+               "graficos": ("g_resumo", "renda", "subiu", "subiu3", "sobra", "horas", "cartoes", "fluxo", "saldo", "evolucao", "imposto", "apontamento"),
                "ob": ("o_resumo", "beneficios", "milhas", "metas", "pos", "pre", "ipca", "promos", "dicas")}
 REL_TODOS = tuple(x for aba in REL_CARTOES.values() for x in aba)
 

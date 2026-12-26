@@ -19,6 +19,7 @@ import cotacoes
 import bens as bens_mod
 import emails
 import horas
+import imposto
 import integracao
 import promocoes
 import vencimentos
@@ -66,6 +67,9 @@ _DESC_BEN = {"type": "string", "description": "O que é, para que serve e como u
 _SITE_BEN = {"type": "string", "description": "O site oficial (https://…), se souber; vazio tira."}
 _ID = {"type": "string", "description": "O id do lançamento (de gerencia_lancamentos, gerencia_resumo ou gerencia_contas_a_pagar)."}
 # 1.165.0 (o dono: «a conta que vence num feriado vai para o próximo dia útil, junto com a regra do fim de semana»)
+# 1.206.0: o Abate no imposto, no lançamento e no fixo
+_ABATE = {"abate_no_imposto": {"type": "boolean", "description": "Só numa despesa de Saúde ou de Educação: entra no relatório do Imposto de renda. O CPF ou CNPJ de quem recebeu, só na tela."},
+          "gasto_de": {"type": "string", "description": "Com o abate_no_imposto: de quem é o gasto (quem se tratou ou estudou)."}}
 _FDS = {"type": "string", "enum": ["mantem", "seguinte", "anterior"],
         "description": "Se o dia cai num sábado, domingo ou feriado nacional: mantem (o dia mesmo, o padrão), seguinte (o dia útil "
                        "seguinte) ou anterior (o dia útil anterior)."}
@@ -199,6 +203,11 @@ FERRAMENTAS = [
                   "por 12), o dia da cobrança e o plano, quando o app sabe, da mais cara para a mais barata, e o total por mês. "
                   "Use para \"quanto gasto com assinaturas?\".",
      "entrada": _obj({})},
+    {"nome": "imposto_de_renda", "titulo": "Gastos que abatem no imposto", "grava": False,
+     "descricao": "Os gastos de saúde e de educação já pagos que a casa marcou como Abate no imposto, de um ano, por pessoa: quanto abate, "
+                  "quanto falta para o limite da educação e de quem falta o CPF ou CNPJ. Sem ano, o da próxima declaração. Diga sempre "
+                  "de que ano é a regra e a página da Receita. Para marcar um gasto, gerencia_editar_lancamento com abate_no_imposto.",
+     "entrada": _obj({"ano": {"type": "integer", "minimum": 2000, "maximum": 2100, "description": "O ano dos gastos (não o da declaração)."}})},
     {"nome": "oportunidades", "titulo": "Oportunidades de investimento e assinaturas em promoção", "grava": False,
      "descricao": "Mais › Oportunidades: os títulos do Tesouro Direto e as ofertas das páginas dos bancos cadastrados, com o equivalente "
                   "em CDB, se passam do que a casa quer e como ficam perto dos investimentos dela (as que passam primeiro); e as "
@@ -272,13 +281,14 @@ FERRAMENTAS = [
                       "parcelas": {"type": "integer", "minimum": 2, "maximum": 120},
                       "parcela_atual": {"type": "integer", "minimum": 1, "maximum": 120},
                       "pago": {"type": "boolean"},
-                      "obs": {"type": "string"}}, ["tipo", "descricao", "valor"])},
+                      **_ABATE, "obs": {"type": "string"}}, ["tipo", "descricao", "valor"])},
     {"nome": "editar_lancamento", "titulo": "Editar lançamento", "grava": True,
      "descricao": "Muda um lançamento (só o que vier). Num fixo, muda só o daquele mês. O valor deste mês da conta de luz, "
                   "com a Conta de luz ligada, vem do consumo: só muda junto com o pago.",
      "entrada": _obj({"id": _ID, "descricao": {"type": "string"}, "valor": {"type": "number", "exclusiveMinimum": 0}, "data": _DATA,
                       "categoria": {"type": "string"}, "conta": {"type": "string", "description": "Id ou nome; vazio tira a conta."},
-                      "cartao": {"type": "boolean"}, "pago": {"type": "boolean"}, "obs": {"type": "string"}}, ["id"])},
+                      "cartao": {"type": "boolean"}, "pago": {"type": "boolean"},
+                      **_ABATE, "obs": {"type": "string"}}, ["id"])},
     # 1.94.0 (o dono, às ferramentas que faltavam para o CorrerIA: "pode colocar todas"): o Alterar do Caixa › Selecionar
     {"nome": "alterar_lancamentos", "titulo": "Alterar vários lançamentos", "grava": True,
      "descricao": "Muda de uma vez a categoria e/ou a situação (pago ou a pagar; numa receita, recebido ou a receber) de vários "
@@ -354,11 +364,11 @@ FERRAMENTAS = [
     # 1.88.0 (o dono: "todas", das que faltavam): o que a tela faz e a IA não fazia
     {"nome": "editar_fixo", "titulo": "Mudar um fixo", "grava": True,
      "descricao": "Muda um fixo de agora em diante (o valor, a descrição, o dia, o fim de semana, a categoria, a conta): os meses que ainda não foram "
-                  "lançados seguem o novo; os já lançados ficam como foram. Para mudar só um mês, use gerencia_editar_lancamento.",
+                  "lançados seguem o novo; os já lançados ficam como foram. O abate_no_imposto vale para todos os meses do fixo. Para mudar só um mês, use gerencia_editar_lancamento.",
      "entrada": _obj({"id": _FIXO, "descricao": {"type": "string"}, "valor": {"type": "number", "exclusiveMinimum": 0},
                       "dia": {"type": "integer", "minimum": 1, "maximum": 31}, "fim_de_semana": _FDS,
                       "categoria": {"type": "string"},
-                      "conta": {"type": "string", "description": "Id ou nome; vazio tira a conta."}, "cartao": {"type": "boolean"}}, ["id"])},
+                      "conta": {"type": "string", "description": "Id ou nome; vazio tira a conta."}, "cartao": {"type": "boolean"}, **_ABATE}, ["id"])},
     {"nome": "encerrar_fixo", "titulo": "Encerrar ou apagar um fixo", "grava": True, "apaga": True,
      "descricao": "Para um fixo a partir de um mês: o que foi lançado antes continua, e os meses dali em diante que não foram pagos "
                   "saem. Com apagar_tudo, apaga o fixo e tudo o que ele já lançou (como o Apagar fixo da tela).",
@@ -524,7 +534,7 @@ FERRAMENTAS = [
                       "repete": {"type": "string", "enum": ["mensal", "anual", "meses"], "description": "Padrão: mensal. meses: de tantos em tantos meses, com o cada."},
                       "cada": {"type": "integer", "minimum": 2, "maximum": 120, "description": "Com repete meses: de quantos em quantos meses (24 = a cada 2 anos)."},
                       "fim_de_semana": _FDS,
-                      "categoria": {"type": "string"}, "conta": {"type": "string"}, "cartao": {"type": "boolean"}},
+                      "categoria": {"type": "string"}, "conta": {"type": "string"}, "cartao": {"type": "boolean"}, **_ABATE},
                      ["tipo", "descricao", "valor", "data"])},
 ]
 POR_NOME = {f["nome"]: f for f in FERRAMENTAS}
@@ -1188,6 +1198,7 @@ def _lancar(d, a, hoje):
     base = {"tipo": tipo, "descricao": desc, "valor": valor, "categoria": cat, "conta": conta, "cartao": cartao, "obs": _texto(a.get("obs"), 500)}
     if tipo == "despesa" and cat == "c-investimentos":  # aplicação nos investimentos: uma saída do tipo Aporte
         base.update(aporte=True, cartao=False)
+    _abate(d, a, base, {})
     total = int(calc.num(a.get("parcelas"), 0) or 0)
     atual = int(calc.num(a.get("parcela_atual"), 1) or 1)
     if total and not 2 <= total <= 120:
@@ -1280,6 +1291,21 @@ def _trava_horas(d, a, hoje):
                              "que entrou, mande pago: true junto (ou use marcar_pago com o valor).")
 
 
+def _abate(d, a, l, fixo):
+    """1.206.0: o Abate no imposto pelo CorrerIA, no lançamento l (o fixo: o dele). O CPF ou CNPJ que ele já tem fica."""
+    if "abate_no_imposto" not in a and "gasto_de" not in a:
+        return
+    ir = imposto.ir_de(l, {l.get("recorrencia"): fixo})
+    if a.get("abate_no_imposto", bool(ir) or "gasto_de" in a) is not True:
+        l["ir"] = None
+        if not fixo.get("ir"):
+            l.pop("ir")
+        return
+    if l.get("tipo") == "receita" or not imposto.tipo(next((c for c in d.get("categorias", []) if c.get("id") == l.get("categoria")), None)):
+        raise ErroFerramenta("abate_no_imposto: só numa despesa da categoria Saúde ou Educação.")
+    l["ir"] = {"quem": "", "doc": "", **(ir or {}), **({"quem": _texto(a["gasto_de"], 60)} if "gasto_de" in a else {})}
+
+
 def _editar(d, a, hoje):
     l = _achar_lanc(d, a.get("id"))
     contas = calc.mapa_contas(d)
@@ -1307,15 +1333,18 @@ def _editar(d, a, hoje):
                 raise ErroFerramenta("Essa conta não tem cartão de crédito.")
             cartao = False
         novo["cartao"] = cartao
-    if not novo:
-        raise ErroFerramenta("Diga o que muda (descricao, valor, data, categoria, conta, cartao, pago ou obs).")
+    if not novo and "abate_no_imposto" not in a and "gasto_de" not in a:
+        raise ErroFerramenta("Diga o que muda (descricao, valor, data, categoria, conta, cartao, pago, abate_no_imposto, gasto_de ou obs).")
     if l.get("pulado"):
         raise ErroFerramenta("Esse lançamento foi apagado deste mês.")
+    fixo = next((r for r in d["recorrencias"] if r.get("id") and r["id"] == l.get("recorrencia")), {})
+    _abate(d, a, dict(l, **novo), fixo)  # o que não vale, antes de mudar
     x = _real(d, l)
     estava, tinha = bool(x.get("pago")), integracao.aplicado(x)
     if any(k in novo and (novo[k] or "") != (x.get(k) or "") for k in ("data", "conta", "cartao")):
         x.pop("fatura", None)  # 1.192.0: a compra paga que mudou de dia ou de cartão vai para a fatura de agora
     x.update(novo)
+    _abate(d, a, x, fixo)
     if x.get("aporte"):
         x["cartao"] = False
     if "pago" in novo and integracao.e_aporte(d, x):
@@ -1677,6 +1706,7 @@ def _novo_fixo(d, a, hoje):
         r["fds"] = _fds(a["fim_de_semana"])
     if tipo == "despesa" and cat == "c-investimentos":
         r.update(aporte=True, cartao=False)
+    _abate(d, a, r, {})
     d["recorrencias"].append(r)
     return (f"Fixo cadastrado: {desc} · {_brl(valor)} · {_quando_fixo(r)}, a partir de {_dm(data.isoformat())}"
             + (f" · {_nome_cat(d, cat)}" if cat else "") + f". O deste mês: id v:{r['id']}:{data.isoformat()[:7]}.")
@@ -1746,8 +1776,11 @@ def _editar_fixo(d, a, hoje):
             raise ErroFerramenta("A conta desse fixo não tem cartão de crédito.")
         r["cartao"] = a["cartao"] and r.get("tipo") == "despesa"
         mud.append("cartão")
+    if "abate_no_imposto" in a or "gasto_de" in a:
+        _abate(d, a, r, {})
+        mud.append("abate no imposto")
     if not mud:
-        raise ErroFerramenta("Diga o que muda: descricao, valor, dia, fim_de_semana, categoria, conta ou cartao.")
+        raise ErroFerramenta("Diga o que muda: descricao, valor, dia, fim_de_semana, categoria, conta, cartao, abate_no_imposto ou gasto_de.")
     if (antes.get("dia"), calc.fds_de(antes)) != (r.get("dia"), calc.fds_de(r)):
         calc.realinhar(d, antes, r, hoje.isoformat()[:7])  # 1.152.0: os meses já lançados e não pagos vão para o dia novo
     quando = "todo ano" if calc.meses_fixo(r) == 12 else calc.quando_fixo(r)
@@ -3196,6 +3229,8 @@ def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None, lu
         return _gastos_mes(d, a, hoje), False
     if nome == "horas":
         return _horas(d, a, hoje), False
+    if nome == "imposto_de_renda":  # 1.206.0
+        return _json(imposto.texto(d, hoje, int(a["ano"]) if a.get("ano") else None)), False
     if nome.endswith("_email") or nome in ("agora", "indicadores", "cotas", "oportunidades", "dicas", "assinaturas","cambio", "conta_de_luz", "ler_arquivo", "identificar_beneficios", "procurar_beneficios", "conferir_agora", "fazer_backup", "dispensar_dica"):  # ficam com o server.py (as faturas do e-mail, as páginas lidas)
         raise LookupError(f"{nome}: só pelo servidor.")
     if nome == "regra_remetente" and a.get("acao") is None and not a.get("de"):

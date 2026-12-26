@@ -1102,6 +1102,9 @@ details summary { list-style-position: inside; }
 .sub-op { padding: 0 0 12px 26px; }
 .campo > .sub-op { padding-bottom: 0; }  /* o campo Opções de uma janela: o espaço de baixo é o do campo */
 .campo[data-opcoes] { margin-top: 18px; }  /* depois de uma lista */
+.sub-box > .ir-l { margin: 18px 0 0; }
+.ir-l > .seg + .inp { margin-top: 8px; }
+.sub-box > .ir-l + .ajuda { margin-top: 12px; }
 .sub-box { padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--card-2) 55%, var(--card)); }
 .sub-box > :first-child { margin-top: 0; }
 .sub-box > :last-child { margin-bottom: 0; }
