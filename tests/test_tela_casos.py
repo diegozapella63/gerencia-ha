@@ -2343,9 +2343,13 @@ class TestMaisFuncoesComPouco(Casos):
         self.js("T.fecharFolha(true)")
         self.js("(T.api.chatAcao = async () => ({}), true)")
         self.js("T.pagarDoChat(a)", a("l-luz"))
+        self.esperar()
+        self.assertEqual(self.folha(), "Confirmar pagamento", "1.202.5: sem valor na conta nem no pedido, pergunta quanto foi")
+        self.js("T.fecharFolha(true)")
+        self.js("T.pagarDoChat(a)", a("l-luz", 90))
         self.espera_aviso("Pagamento confirmado")
         luz = [l for l in self.dados()["lancamentos"] if l["id"] == "l-luz"][0]
-        self.assertTrue(luz["pago"])
+        self.assertEqual((luz["pago"], luz["valor"]), (True, 90))
 
     def test_exemplo_da_conversa(self):
         self.assertIn("Luz", self.js("T.chatDemo('quais contas vencem?').texto"))
