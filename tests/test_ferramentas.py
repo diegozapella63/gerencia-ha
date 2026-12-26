@@ -9,6 +9,7 @@ from tests.base import importar_servidor
 importar_servidor()
 import calc  # noqa: E402
 import ferramentas as F  # noqa: E402
+import graficos  # noqa: E402
 from tests.test_integracao import dados as dados_base  # noqa: E402
 
 HOJE = date(2026, 11, 15)
@@ -1559,6 +1560,21 @@ class TestFimDeSemana1152(unittest.TestCase):
         d["lancamentos"].append({"id": "m-out", "tipo": "despesa", "descricao": "Aluguel", "valor": 1000, "data": "2026-11-03", "recorrencia": "r1", "competencia": "2026-10"})
         r = json_de("lancamentos", {"de": "2026-11-01", "ate": "2026-11-30"}, d)
         self.assertEqual(([x["id"] for x in r["lancamentos"]], r["saidas"]), (["v:r1:2026-11", "m-out"], json_de("gastos_mes", {"mes": "2026-11"}, d)["total"]))
+
+    def test_o_fixo_do_mes_vizinho_em_todas_as_contas_do_mes(self):
+        """1.202.6: Comparar meses, O que mais subiu, o fora do padrão, os números do mês do CorrerIA, as assinaturas e os 12 meses da
+        Conversa contam o fixo no mês da data dele: em novembro, o aluguel de 31/10 (sábado) cai no dia 3 e o de novembro, no dia 30."""
+        d = dict(dados_base(), lancamentos=[], recorrencias=[
+            {"id": "r1", "tipo": "despesa", "descricao": "Aluguel", "valor": 1000, "dia": 31, "inicio": "2026-10", "fds": "seg"},
+            {"id": "r2", "tipo": "despesa", "descricao": "Internet", "valor": 100, "dia": 1, "inicio": "2026-10", "fds": "sex"}])
+        for n in range(11):
+            ym = calc._ym_mais("2026-10", n)
+            total = json_de("gastos_mes", {"mes": ym}, d)["total"]
+            self.assertEqual(sum(calc.gastos_categorias(d, ym).values()), total, ym)
+            self.assertEqual(sum(v for _k, _desc, v, _dt, _fixo in F._despesas_do_mes(d, ym, 31)), total, ym)
+            self.assertEqual(graficos.gastos_indicadores(d, ym)["gasto_total"], total, ym)
+        self.assertEqual(sum(calc.gastos_categorias(d, "2026-11").values()), 2000)
+        self.assertEqual(sum(calc.gastos_categorias(d, "2026-11", 10).values()), 1000)
 
     def test_o_feriado_1165(self):
         """1.165.0 (o dono: «a conta que vence num feriado vai para o próximo dia útil, junto com a regra do fim de

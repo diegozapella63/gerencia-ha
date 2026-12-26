@@ -3553,6 +3553,8 @@ function ocorrenciasMes(ym) {
     return comDescontos(out.filter(l => !l.pulado));
   });
 }
+// 1.202.6: os com a data dentro do mês, também o fixo que o dia útil trouxe do mês vizinho (o ocorrencias_da_data do calc.py)
+const ocorrenciasDaData = ym => [-1, 0, 1].flatMap(k => ocorrenciasMes(addYm(ym, k))).filter(l => String(l.data || '').slice(0, 7) === ym);
 // o gasto que entra no mês contra mês (o conta_no_mes do calc.py): pela data da compra, até um dia
 const contaNoMes = (l, ym, ate = 31) => {
   const dt = String(l.data || '').slice(0, 10), dia = dt.slice(8, 10);
@@ -3560,7 +3562,7 @@ const contaNoMes = (l, ym, ate = 31) => {
 };
 function gastosCategorias(ym, ate = 31) {
   const out = {};
-  for (const l of ocorrenciasMes(ym)) if (contaNoMes(l, ym, ate)) { const k = l.categoria || ''; out[k] = (out[k] || 0) + (+l.valor || 0); }
+  for (const l of ocorrenciasDaData(ym)) if (contaNoMes(l, ym, ate)) { const k = l.categoria || ''; out[k] = (out[k] || 0) + (+l.valor || 0); }
   return out;
 }
 /* 1.199.0 (comparar com o mês passado até o mesmo dia, a linha do alto do Caixa): o total dos gastos do mês até hoje contra o do mês

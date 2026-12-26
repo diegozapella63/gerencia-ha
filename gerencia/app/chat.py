@@ -164,12 +164,12 @@ def resumo(d, hoje=None, bens=None, extras=""):
             L.append(f"{l.get('data')} | {tipo} | {l.get('descricao', '')} | {_brl(calc.num(l.get('valor')))} | {cats.get(l.get('categoria'), '')} | {sit} | {conta}" + (f" | {mais}" if mais else ""))
         _mais(L, len(lanc), 80, "lançamentos (os mais antigos)")
 
-    # 1.79.0: os últimos 12 meses (o que entrou e o que saiu de cada um, pela competência; antes, só 45 dias de lançamentos)
+    # 1.79.0: os últimos 12 meses (o que entrou e o que saiu de cada um, pela data, 1.202.6; antes, só 45 dias de lançamentos)
     meses = []
     for k in range(12):
         ym = calc._data_mes(hoje.year, hoje.month - k, 1).isoformat()[:7]
         ent = sai = 0.0
-        for l in calc.ocorrencias_mes(d, ym):
+        for l in calc.ocorrencias_da_data(d, ym):
             if l.get("ajuste") or l.get("pulado"):
                 continue
             v = calc.num(l.get("valor"))

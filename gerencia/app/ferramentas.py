@@ -838,7 +838,7 @@ def _chave_gasto(texto):
 def _despesas_do_mes(d, ym, ate_dia):
     """As despesas de um mês até um dia, uma a uma (as mesmas do _gastos_do_mes): [(chave, descrição, valor, data, fixo)]."""
     out = []
-    for l in calc.ocorrencias_mes(d, ym):
+    for l in calc.ocorrencias_da_data(d, ym):
         dt = str(l.get("data") or "")[:10]
         if dt[:7] != ym or int(dt[8:10] or 0) > ate_dia or l.get("tipo") == "receita" or l.get("ajuste") or l.get("aporte") or l.get("vinculo") or l.get("pulado"):
             continue

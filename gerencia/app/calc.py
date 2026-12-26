@@ -1050,6 +1050,13 @@ def ocorrencias_periodo(data, ini, fim):
     return out
 
 
+def ocorrencias_da_data(data, ym):
+    """As ocorrências com a data dentro do mês `ym` (AAAA-MM), também o fixo que o dia útil trouxe do mês vizinho. O ocorrencias_mes
+    vai pela competência. O ocorrenciasDaData do app.js."""
+    a, m = _ym_de(ym)
+    return ocorrencias_periodo(data, date(a, m, 1), _data_mes(a, m, 31))
+
+
 # 1.98.0 (o dono, às ideias com a IA: "pode seguir no lote 2"): o que o app aprende com o uso, sem a IA.
 _MES_DESC_RE = re.compile(r"\b(?:de |do |da )?(?:janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b")
 APRENDE_ULTIMOS, APRENDE_MIN, APRENDE_PARTE = 12, 3, 0.8
@@ -1120,7 +1127,7 @@ def conta_no_mes(l, ym, ate_dia=31):
 def gastos_categorias(data, ym, ate_dia=31):
     """1.166.0: {id da categoria ("" sem): total} dos gastos do mês até um dia (o conta_no_mes). O gastosCategorias do app.js."""
     out = {}
-    for l in ocorrencias_mes(data, ym):
+    for l in ocorrencias_da_data(data, ym):
         if conta_no_mes(l, ym, ate_dia):
             k = l.get("categoria") or ""
             out[k] = out.get(k, 0.0) + num(l.get("valor"))

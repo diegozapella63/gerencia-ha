@@ -341,7 +341,7 @@ def gastos_indicadores(d, ym, ate_dia=31):
     de todas as categorias) e dos recebimentos do mês, pela data e até o mesmo dia (o «estou gastando mais?» e o Orçamento ×
     realizado do CorrerIA)."""
     out = dict.fromkeys(NUMEROS_MES, 0.0)
-    for l in calc.ocorrencias_mes(d, ym):
+    for l in calc.ocorrencias_da_data(d, ym):
         v = calc.num(l.get("valor"))
         if calc.conta_no_mes(l, ym, ate_dia):
             out["gasto_total"] += v
@@ -463,7 +463,7 @@ def assinaturas_mes(d, ym):
     """1.168.0: as assinaturas do mês pela data da cobrança (os fixos da categoria Assinaturas, lançados ou não): [(nome,
     R$)], da maior para a menor."""
     out = {}
-    for l in calc.ocorrencias_mes(d, ym):
+    for l in calc.ocorrencias_da_data(d, ym):
         if l.get("recorrencia") and e_assinatura(d, l.get("categoria")) and calc.conta_no_mes(l, ym):
             k = str(l.get("descricao") or "Assinatura")
             out[k] = out.get(k, 0.0) + calc.num(l.get("valor"))

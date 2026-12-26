@@ -4,6 +4,7 @@
 
 - **Patrimônio** com o InventarIA fechado e nenhuma leitura guardada: a tela diz que os bens da casa ficaram de fora e se corrige sozinha quando ele volta. Antes, vinha o valor menor, sem aviso.
 - **Conversa e CorrerIA**: os lançamentos de um mês trazem também a conta fixa que o fim de semana ou o feriado levou para ele, e o total bate com o dos gastos do mês. Antes, ela ficava de fora.
+- **O que mais subiu**, nos Gráficos, a comparação com o mês passado, no Caixa, e os números do mês no CorrerIA: a mesma correção.
 
 ## 1.202.5
 

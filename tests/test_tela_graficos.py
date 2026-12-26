@@ -153,6 +153,15 @@ class TestGraficosQueLevamAUmaAcao(_Graficos):
         for js, dia in (("T.dadosGraficos(new Date(2026, 11, 13))", date(2026, 12, 13)), ("T.dadosGraficos()", date(2026, 11, 2))):
             self.assertEqual(self.js(js), json.loads(json.dumps(graficos.dados(d, dia))), js)
         self.assertEqual(self.js("T.gastosCategorias('2026-12', 13)"), graficos.calc.gastos_categorias(d, "2026-12", 13))
+        # 1.202.6: e o fixo que o dia útil leva para o mês vizinho
+        d2 = casa()
+        d2["recorrencias"] += [{"id": "fv1", "tipo": "despesa", "descricao": "Aluguel", "valor": 1000, "dia": 31, "inicio": "2026-10", "fds": "seg"},
+                               {"id": "fv2", "tipo": "despesa", "descricao": "Internet", "valor": 100, "dia": 1, "inicio": "2026-10", "fds": "sex"}]
+        self.usar(d2)
+        d2 = self.js("T.S.d")
+        for ym in ("2026-10", "2026-11", "2026-12", "2027-01"):
+            self.assertEqual(self.js(f"T.gastosCategorias('{ym}')"), graficos.calc.gastos_categorias(d2, ym), ym)
+        self.assertGreaterEqual(graficos.calc.gastos_categorias(d2, "2026-11").get("", 0), 2000, "o de 31/10, no dia 3, e o de novembro")
         g = graficos.dados(d, date(2026, 12, 13))
         self.assertEqual(self.js("[T.textoRenda(a.renda), T.textoSobra(a.sobra), T.textoHorasG(a.horas), T.textoCartao(a.cartoes), T.textoSubiu(a.subiu)]", g),
                          [graficos.texto_renda(g["renda"]), graficos.texto_sobra(g["sobra"]), graficos.texto_horas(g["horas"]),
