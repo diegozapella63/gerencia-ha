@@ -2639,11 +2639,12 @@ def _cartoes_da_conta(c, a):
     return mudou
 
 
-def _depreciacao(d, a, hoje):
-    """O salvarTaxaBem do app.js: a % por ano de um tipo de bem, que vale também nos bens cadastrados aqui."""
+def _depreciacao(d, a, hoje, bens=None):
+    """O salvarTaxaBem do app.js: a % por ano de um tipo de bem, que vale também nos bens cadastrados aqui. 1.202.4: com os
+    tipos do InventarIA (bens, o bens_estado do server.py), que recusava o que a casa criou lá."""
     aj = d.setdefault("ajustes", {})
-    taxas = bens_mod.taxas(aj)
-    nomes = dict(bens_mod.NOMES_PADRAO)
+    taxas = dict({x["id"]: x["taxa"] for x in (bens or {}).get("todas") or []}, **bens_mod.taxas(aj))
+    nomes = dict(bens_mod.NOMES_PADRAO, **{x["id"]: x["nome"] for x in (bens or {}).get("todas") or []})
     for i in d.get("investimentos", []):
         if i.get("tipo") == "bens":
             for k in [i.get("categoria_bem")] + [p.get("categoria") for p in i.get("partes") or [] if isinstance(p, dict)]:
@@ -3196,7 +3197,7 @@ def chamar(nome, argumentos, d, hoje=None, bens=None, extras="", moedas=None, lu
            "atualizar_investimento": _atualizar_inv, "novo_investimento": _novo_inv, "novo_fixo": _novo_fixo,
            "ajustar_saldo": _ajustar_saldo, "editar_fixo": _editar_fixo, "encerrar_fixo": _encerrar_fixo, "usar_beneficio": _usar_beneficio,
            "novo_beneficio": _novo_beneficio, "editar_beneficio": _editar_beneficio,
-           "depreciacao": _depreciacao, "regra_remetente": _regra_remetente,
+           "depreciacao": lambda d, a, hoje: _depreciacao(d, a, hoje, bens), "regra_remetente": _regra_remetente,
            "transferir_investimento": _transferir_inv, "apagar_investimento": _apagar_inv, "nova_meta": _nova_meta, "editar_meta": _editar_meta,
            "novo_programa_milhas": _novo_programa_milhas,
            "atualizar_milhas": _atualizar_milhas, "nova_categoria": _nova_categoria, "novo_banco": _novo_banco,

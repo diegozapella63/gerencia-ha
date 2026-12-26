@@ -4,6 +4,8 @@
 
 - **Paguei** na agenda do CronologIA e na Conversa: uma conta sem valor pede o valor antes, como na tela daqui. Antes, ela ficava
   paga com R$ 0,00 e saía das contas do mês.
+- **Quanto cada tipo de bem perde por ano**, mudado pela Conversa: chega na hora ao InventarIA. Antes, demorava até 15 minutos.
+  E os tipos que vocês criaram lá também valem.
 - **CorrerIA**: os quadros recebem todas as contas e avisos de agora, e não só os 8 primeiros.
 
 ## 1.202.3

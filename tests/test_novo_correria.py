@@ -8,6 +8,7 @@ import re
 import stat
 import time
 import unittest
+from unittest import mock
 
 from tests.base import importar_servidor, Servidor
 
@@ -229,6 +230,24 @@ class TestPublicarOEstadoDeAgora(unittest.TestCase):
         S.publicar_integracao(velho)
         self.assertTrue(os.path.isfile(S.CORRERIA.arq_share), "o correria.json fica")
         self.assertTrue(os.path.isfile(S.CONEXAO.arq_share), "o integracao.json também")
+
+    def test_a_taxa_de_um_bem_mudada_pela_conversa_vai_na_hora(self):
+        """1.202.4: esperava a rotina, até 15 minutos, e o InventarIA mostrava outro Valor de hoje; e o tipo de bem criado lá era
+        recusado («Tipo de bem não encontrado»)."""
+        self.addCleanup(lambda: (self.gravar(), S.publicar_correria(), S.publicar_integracao()))
+        S.publicar_integracao(self.gravar(correria=True, integracao=True))
+        de_la = {"ok": True, "todas": [{"id": "instrumentos", "nome": "Instrumentos", "taxa": 10}, {"id": "veiculos", "nome": "Carros", "taxa": 15}]}
+        usa = lambda **a: S.usar_ferramenta({"nome": "depreciacao", "argumentos": a})["texto"]  # noqa: E731
+        with mock.patch.object(S, "bens_estado", return_value=de_la):
+            with self.assertRaisesRegex(S.ferramentas.ErroFerramenta, r"Barcos. Os de agora: .*Carros \(15% ao ano\).*Instrumentos \(10% ao ano\)"):
+                usa(categoria="Barcos", taxa=5)
+            self.assertEqual(usa(categoria="Instrumentos", taxa=4), "Instrumentos: perde 4% por ano.")
+            self.assertEqual(usa(categoria="Carros", taxa=12), "Carros: perde 12% por ano.")
+        with open(S.CONEXAO.arq_share, encoding="utf-8") as f:
+            dep = json.load(f)["depreciacao"]
+        self.assertEqual((dep["instrumentos"], dep["veiculos"]), (4, 12))
+        with mock.patch.object(S, "bens_estado", return_value={"ok": False, "motivo": "O InventarIA não respondeu."}):
+            self.assertEqual(usa(categoria="veículos", taxa=15), "Veículos: perde 15% por ano.", "sem ele, os de costume")
 
 
 if __name__ == "__main__":

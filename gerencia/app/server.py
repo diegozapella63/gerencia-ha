@@ -6544,20 +6544,20 @@ def usar_ferramenta(corpo):
     # o que pode demorar (a PTAX com o Banco Central fora: 3 × 15 s; o InventarIA) vem antes da trava: a tela não espera
     moedas = cambio_estado()["moedas"] if em_moeda else None
     bens_, extras = None, ""
-    if nome in ("resumo", "investimentos"):  # só leem
+    if nome in ("resumo", "investimentos", "depreciacao"):  # 1.202.4: a depreciacao, pelos tipos que a casa criou no InventarIA
         d0 = ler()
         bens_, extras = bens_estado(d0), chat_extras(d0) if nome == "resumo" else ""
     with TRAVA:
         d = ler()
-        antes = correria_estado(d)
+        antes = publicado(d)
         texto, mudou = ferramentas.chamar(nome, args, d, bens=bens_, extras=extras, moedas=moedas,
                                           luz=energia_auto() if nome == "editar_lancamento" else "")
         if mudou:
             d["rev"] = d["rev"] + 1
             salvar(d)
     CORRERIA_USO["ultimo"] = {"app": cliente, "em": agora_iso(), "nome": nome}
-    if mudou and correria_estado(d) != antes:  # 1.150.0: o Salário por hora ligado pela conversa põe as Horas no Adicionar do CorrerIA
-        publicar_correria(d)
+    if mudou:  # 1.150.0: o Salário por hora ligado pela conversa põe as Horas no Adicionar do CorrerIA; 1.202.4: a taxa de um bem, no InventarIA
+        publicar_se_mudou(antes, d)
     if mudou and nome in ("novo_investimento", "atualizar_investimento") and _brapi_ler().get("token") and cotacoes.papeis(d):
         threading.Thread(target=cotacoes_sem_erro, daemon=True).start()  # 1.99.0: o papel novo já fica com o valor do dia
     if mudou:
