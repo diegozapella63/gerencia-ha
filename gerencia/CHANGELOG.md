@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.202.6
+
+- **Patrimônio** com o InventarIA fechado e nenhuma leitura guardada: a tela diz que os bens da casa ficaram de fora e se corrige sozinha quando ele volta. Antes, vinha o valor menor, sem aviso.
+- **Conversa e CorrerIA**: os lançamentos de um mês trazem também a conta fixa que o fim de semana ou o feriado levou para ele, e o total bate com o dos gastos do mês. Antes, ela ficava de fora.
+
 ## 1.202.5
 
 - **Selecionar**, no Caixa, e **Confirmar**, na Conversa: uma conta sem valor pede o valor antes de ficar paga, como no **Paguei**.

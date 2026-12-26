@@ -690,13 +690,6 @@ def _pago_pela_data(d, l, hoje):
     return bool(dc and dc <= hoje)
 
 
-def _meses(de, ate):
-    ym, fim = de.isoformat()[:7], ate.isoformat()[:7]
-    while ym <= fim:
-        yield ym
-        ym = integracao.add_ym(ym, 1)
-
-
 # ---------------------------------------------------------------- leitura
 
 def _lancamentos(d, a, hoje):
@@ -721,20 +714,16 @@ def _lancamentos(d, a, hoje):
     limite = max(1, min(int(calc.num(a.get("limite"), 200) or 200), MAX_LISTA))
     contas = calc.mapa_contas(d)
     achados = []
-    for ym in _meses(de, ate):
-        for l in calc.ocorrencias_mes(d, ym):
-            dt = str(l.get("data") or "")[:10]
-            if not (de.isoformat() <= dt <= ate.isoformat()):
-                continue
-            if tipo and l.get("tipo", "despesa") != tipo:
-                continue
-            if cat and l.get("categoria") not in (cat if isinstance(cat, set) else {cat}):
-                continue
-            if conta and l.get("conta") != conta:
-                continue
-            if busca and busca not in _norm(l.get("descricao")) and busca not in _norm(l.get("obs")):
-                continue
-            achados.append(l)
+    for l in calc.ocorrencias_periodo(d, de, ate):  # 1.202.6: com o fixo que a regra do dia útil traz do mês vizinho, como o gastos_mes
+        if tipo and l.get("tipo", "despesa") != tipo:
+            continue
+        if cat and l.get("categoria") not in (cat if isinstance(cat, set) else {cat}):
+            continue
+        if conta and l.get("conta") != conta:
+            continue
+        if busca and busca not in _norm(l.get("descricao")) and busca not in _norm(l.get("obs")):
+            continue
+        achados.append(l)
     achados.sort(key=lambda l: (str(l.get("data") or ""), str(l.get("descricao") or "")), reverse=True)
     entradas = saidas = 0.0
     por_cat = {}

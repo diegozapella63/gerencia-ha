@@ -15,8 +15,10 @@ Dados sempre inventados (Ana, Beto, Carla, Banco Azul, Banco Verde).
 import json
 import unittest
 
-from tests.base import iniciar_playwright
+from tests.base import importar_servidor, iniciar_playwright
 from tests.tela_base import Tela, base, BANCOS, INDEX, sync_playwright
+importar_servidor()
+import bens as bens_py  # noqa: E402
 
 PRONTO = "window.GERENCIA_TESTE && window.GERENCIA_TESTE.S && window.GERENCIA_TESTE.S.d"
 
@@ -748,6 +750,55 @@ class TestTelaComServidor(TelaServidor):
         self.js("(document.dispatchEvent(new Event('visibilitychange')), true)")
         self.pg.wait_for_selector('.hl-row[data-a="bens"]')
         self.assertIn("13 itens no InventarIA", self.texto('.hl-row[data-a="bens"]'))
+
+    def test_sem_os_bens_a_tela_diz_e_se_corrige_sozinha(self):
+        """1.202.6: o InventarIA fechado e nenhuma leitura guardada: o Patrimônio vinha sem os bens, sem dizer, e ficava assim depois
+        de ele voltar. Agora a frase é a das ferramentas, e a tela à vista pergunta a cada minuto até ele responder."""
+        self.js("(window.__st0 = window.setTimeout, window.__min = [], window.setTimeout = (f, ms, ...r) => ms === 60000 ? (window.__min.push(f), 0) : window.__st0.call(window, f, ms, ...r), true)")
+        self.addCleanup(lambda: self.js("(window.setTimeout = window.__st0, delete document.hidden, T.S.bens = null, T.bensDeNovo(), true)"))
+        minuto = lambda: (self.js("(f => f ? (f(), true) : false)(window.__min.splice(0).pop())"), self.esperar())[0]  # noqa: E731
+        fora = {"ok": False, "motivo": "O InventarIA não respondeu.", "fora": True}
+        frase = bens_py.frase_aviso(fora)
+        self.responder("GET api/bens", 200, fora)
+        self.abrir(base(bancos=BANCOS, investimentos=[CDB]))
+        self.js("(T.carregarBens(), true)")
+        self.pg.wait_for_selector(".placar .status")
+        self.assertEqual((self.textos("#app .status"), frase), ([frase], "Sem os bens da casa: o InventarIA não respondeu."))
+        self.assertEqual(_limpo(self.pg.get_attribute(".placar-num", "aria-label")), "Patrimônio de R$ 10.661")
+        self.ir_mais("graficos")
+        self.assertEqual(self.textos("#g-resumo .status"), [frase])
+        self.js("(T.S.ui.maisTela = '', T.S.ui.tab = 'investimentos', T.render(), true)")
+        self.assertEqual(self.textos("#inv-carteira .status"), [frase])
+        self.js("(T.S.ui.filtro = 'terc', T.render(), true)")
+        self.assertEqual(self.conta("#app .status"), 0, "o de terceiros não leva os bens")
+        self.js("(T.S.ui.filtro = 'todos', T.S.ui.tab = 'inicio', T.render(), true)")
+        self.limpar_pedidos()
+        self.assertTrue(minuto())
+        self.assertEqual((self.pedidos("api/bens"), self.textos("#app .status")), ([["GET", "api/bens"]], [frase]), "ele segue fechado: pergunta e espera outro minuto")
+        # escondida, ou com uma janela aberta: nenhum pedido, e a espera continua
+        self.js("(Object.defineProperty(document, 'hidden', { value: true, configurable: true }), true)")
+        self.assertEqual((minuto(), minuto()), (True, True))
+        self.js("(delete document.hidden, true)")
+        self.clicar('#nav [data-a="novo"]')
+        self.assertTrue(minuto())
+        self.assertEqual(len(self.pedidos("api/bens")), 1)
+        # a janela aberta enquanto a resposta vinha: a tela atrás dela não fica com o aviso para sempre
+        self.responder("GET api/bens", 200, BENS_NOVOS)
+        self.js("(T.carregarBens(), true)")
+        self.esperar()
+        self.voltar()
+        self.assertEqual(self.textos("#app .status"), [frase])
+        self.assertTrue(minuto())
+        self.pg.wait_for_selector('.hl-row[data-a="bens"]')
+        self.assertEqual((self.conta("#app .status"), _limpo(self.pg.get_attribute(".placar-num", "aria-label"))), (0, "Patrimônio de R$ 42.161"), "com os 31.500")
+        self.assertFalse(minuto(), "respondeu: não pergunta mais")
+
+    def test_sem_os_bens_nada_a_dizer(self):
+        """O InventarIA que não está instalado, e o Somar os bens desligado."""
+        for resposta, ajustes in (({"ok": False, "motivo": "O InventarIA não foi encontrado."}, {}), ({"ok": False, "motivo": "x", "fora": True}, {"bens": False})):
+            self.abrir(base(bancos=BANCOS, investimentos=[CDB], ajustes=ajustes), bens=resposta)
+            self.assertEqual((self.conta("#app .status"), self.js("(T.bensDeNovo(), T.S.bens.fora === true)")), (0, "fora" in resposta))
+        self.js("(T.S.bens = null, T.bensDeNovo(), true)")
 
     def test_voltar_para_o_app_com_janela_aberta_nao_troca_os_dados(self):
         self.abrir(base())

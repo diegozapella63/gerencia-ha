@@ -182,6 +182,8 @@ svg { display: block; }
 /* Por mês num selo escuro, como um placar aceso */
 .placar-cols b.acento { display: inline-block; padding: 2px 7px; border-radius: 6px; background: var(--pk); color: var(--accent); }
 .placar-txt { margin: 12px 6px 2px; color: color-mix(in srgb, var(--pk) 78%, transparent); font-size: 15px; }
+.placar .status { margin: 12px 6px 2px; }  /* 1.202.6: o patrimônio sem os bens; a bolinha na cor do texto do painel */
+.placar .status.manual::before { background: var(--pk); }
 
 /* ---------- destaques em lista (padrão InventarIA) */
 .hl { border-top: 1px solid var(--line); margin-bottom: 26px; }

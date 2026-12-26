@@ -15,7 +15,7 @@ if (JANELA) {
   document.documentElement.dataset.janela = '1';
 }
 const noCelular = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
-const VERSAO = '1.202.5';
+const VERSAO = '1.202.6';
 
 // ordem para sugerir cor a um banco novo
 const CORES_BANCO = ['#62B5FF', '#B99BFF', '#4ED3A6', '#FFA23E', '#FF77A9', '#F2C14E', '#FF8A65', '#3CCBDA', '#FF5A4F', '#8F9BFF', '#8BD45F', '#B5B9C2'];
@@ -1476,7 +1476,7 @@ function acoesTopo(acoes) {
 
 // Placar de cotações com plaquinhas que viram (split-flap): o destaque principal do Início.
 let PLACAR_ULTIMO = null;
-function placar({ cab, data, valor, palavra, cols, texto, rotulo }) {
+function placar({ cab, data, valor, palavra, cols, texto, rotulo, aviso }) {
   const chars = [...valor];
   const sep = ch => ch === '.' || ch === ',';
   const nSep = chars.filter(sep).length;
@@ -1491,7 +1491,7 @@ function placar({ cab, data, valor, palavra, cols, texto, rotulo }) {
     <div class="placar-cab"><span class="led" aria-hidden="true"></span><span>${cab}</span><span class="dt">${data}</span></div>
     <div class="placar-num" style="--n:${n.toFixed(2)}" role="img" aria-label="${esc(rotulo || valor)}">${palavra ? '' : '<span class="moeda" aria-hidden="true">R$</span>'}${plaquinhas}</div>
     ${texto ? `<p class="placar-txt">${texto}</p>`
-      : `<div class="placar-cols">${cols.map(([k, v, ac]) => `<div><span>${k}</span><b${ac ? ` class="${ac === true ? 'acento' : ac}"` : ''}>${v}</b></div>`).join('')}</div>`}
+      : `<div class="placar-cols">${cols.map(([k, v, ac]) => `<div><span>${k}</span><b${ac ? ` class="${ac === true ? 'acento' : ac}"` : ''}>${v}</b></div>`).join('')}</div>${aviso || ''}`}
   </section>`;
 }
 
@@ -1538,7 +1538,7 @@ function telaInicio() {
   const meus = porEscopo('meu'), meusInv = meus.filter(i => i.tipo !== 'bens'), tm = totais(meusInv);
   const bensT = (B ? B.hoje : 0) + meus.filter(i => i.tipo === 'bens').reduce((a, i) => a + valorHoje(i), 0), pat = tm.total + bensT;
   const topo = placar({
-    cab: 'Patrimônio', data: fData(h), valor: numf(pat, 0), rotulo: `Patrimônio de ${brl(pat, 0)}`,
+    cab: 'Patrimônio', data: fData(h), valor: numf(pat, 0), rotulo: `Patrimônio de ${brl(pat, 0)}`, aviso: avisoSemBens(),
     cols: bensT > 0 ? [
       ['Investido', brl(tm.total, 0), 'meu'],
       ['Bens', brl(bensT, 0)],
@@ -1934,12 +1934,12 @@ function telaInvest() {
   const mes = l.reduce((s, x) => s + rendeMes(x.v, taxaAnual(x.i)), 0);
   // os bens do InventarIA aparecem como um cartão só de leitura (o valor muda lá), nos seus e em Todos
   const q = semAcento(u.busca || '');
-  const bensCard = bensOn() && !u.gSemBens && u.filtro !== 'terc' && !u.banco && !u.pessoa && (!q || ['bens da casa', 'inventaria'].some(t => temTudo(t, q)));
+  const comBens = !u.gSemBens && u.filtro !== 'terc' && !u.banco && !u.pessoa, bensCard = bensOn() && comBens && (!q || ['bens da casa', 'inventaria'].some(t => temTudo(t, q)));
   // 1.163.0 (o dono: "Abrir e fechar tudo deve sempre aparecer, mesmo quando marcado nenhum"): no Nenhum, um grupo só
   const como = invAgrupar(), agrupa = !!(l.length || bensCard);
   // o Abrir tudo dos grupos, no título da Carteira, à direita (o PADROES.md: quando ele fecha só o que está dentro de um cartão)
   html += `<section class="card inv-sec" id="inv-carteira"><div class="rot">${rotIc('wallet')}<span class="rot-t">Carteira</span><b>${brl(soma + (bensCard ? S.bens.hoje || 0 : 0), 0)}</b>${agrupa ? '<button type="button" class="dobrar-tudo dt-rot" data-cabecas="#inv-carteira .inv-grupo > .cx-grupo-h" data-escopo="#inv-carteira" hidden></button>' : ''}</div>
-    <div class="resumo-lista"><span>${junta([plural(l.length, 'investimento', 'investimentos'), `rende ≈ ${brl(mes, 0)}/mês`, bensCard && `mais ${brl(S.bens.hoje || 0, 0)} em bens`])}</span>${bensCard && S.bens.hoje ? `<b>${brl(soma, 0)}</b>` : ''}</div>
+    <div class="resumo-lista"><span>${junta([plural(l.length, 'investimento', 'investimentos'), `rende ≈ ${brl(mes, 0)}/mês`, bensCard && `mais ${brl(S.bens.hoje || 0, 0)} em bens`])}</span>${bensCard && S.bens.hoje ? `<b>${brl(soma, 0)}</b>` : ''}</div>${comBens && !q ? avisoSemBens() : ''}
     ${agrupa ? gruposCarteira(l, como, bensCard) : `<div class="vazio">${q ? nadaAchado('data-a="busca-limpar"') : 'Nenhum investimento com esse filtro. Escolha outro em Filtros.'}</div>`}</section>`;
   const g = listaGraf();
   const sec = (id, icone, titulo, corpo, tom = '') => `<section class="card inv-sec" id="inv-${id}"><div class="rot">${rotIc(icone, tom)}<span class="rot-t">${titulo}</span></div>${corpo}</section>`;
@@ -3935,7 +3935,8 @@ function telaGraficos() {
       if (passado.length) nums += numG('fluxo', `${nome} por mês`, valor, `Média de ${nomeMes(passado[0].ym, true)} a ${nomeMes(passado[passado.length - 1].ym, true)}`);
     }
     if (temInv) nums += numG('trend', quem[0] === 'terc' ? 'De terceiros' : 'Patrimônio', brl(pat, 0), `${plural(g.length, 'investimento', 'investimentos')}${bens ? ' e os bens da casa' : ''}`);
-    const C = { resumo: cxSec('resumo', 'layers', 'Resumo', `<div class="g-nums">${nums}</div>`, '', false, 'g-') };  // 1.172.0: um por id
+    const semBens = temInv && quem[0] !== 'terc' && !S.ui.gSemBens && !S.ui.banco ? avisoSemBens() : '';
+    const C = { resumo: cxSec('resumo', 'layers', 'Resumo', `<div class="g-nums">${nums}</div>${semBens}`, '', false, 'g-') };  // 1.172.0: um por id
     if (temCaixa()) {
       // 1.166.0: primeiro os que levam a uma ação (com o sinal); O que mais subiu no lugar dos Gastos por categoria de um mês só
       Object.assign(C, secoesGraficos());
@@ -12208,21 +12209,32 @@ window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() =
 /* ------------------------------------------------------------------ outros apps */
 /* --------- bens da casa, do InventarIA: somam no patrimônio e perdem valor por categoria */
 const bensOn = () => S.d.ajustes.bens !== false && !!(S.bens && S.bens.ok && S.bens.n);
+// 1.202.6: com o InventarIA instalado e sem resposta, nem uma leitura de antes, o patrimônio diz que os bens ficaram de fora (a frase
+// do frase_aviso do bens.py, a das ferramentas)
+const SEM_BENS = 'Sem os bens da casa: o InventarIA não respondeu.';
+const avisoSemBens = () => S.d.ajustes.bens !== false && S.bens && S.bens.fora ? `<div class="status manual">${SEM_BENS}</div>` : '';
+// até ele responder, a tela à vista pergunta de novo a cada minuto; escondida ou com uma janela aberta, espera
+let BENS_T = null;
+const faltamBens = () => !!(S.bens && (S.bens.fora || S.bens.aviso));
+function bensDeNovo() {
+  clearTimeout(BENS_T);
+  if (faltamBens()) BENS_T = setTimeout(() => document.hidden || FOLHA ? bensDeNovo() : carregarBens(), 60000);
+}
 function carregarBens(forcar) {
   if (S.d.ajustes.bens === false) { S.bens = null; return; }
   const antes = S.bens;
   if (forcar) { S.bens = null; render(); if (FOLHA) pintarFolha(); }
   (forcar ? api.bensAtualizar() : api.bens()).then(r => {
-    if (JSON.stringify(r) === JSON.stringify(S.bens)) return;
+    if (JSON.stringify(r) === JSON.stringify(S.bens) || (faltamBens() && FOLHA && FOLHA.montar !== montarBens)) return;
     S.bens = r;
     if (!FOLHA || FOLHA.montar === montarBens) { if (FOLHA) pintarFolha(); render(); }
   })
     .catch(e => {
       const motivo = e.semRede ? e.curto : e.message;
-      S.bens = antes && antes.ok ? { ...antes, aviso: motivo } : { ok: false, motivo };  // 1.202.3: os bens não saem do Patrimônio
+      S.bens = antes && antes.ok ? { ...antes, aviso: motivo } : { ...(antes && antes.fora && { fora: true }), ok: false, motivo };  // 1.202.3: os bens não saem do Patrimônio
       if (e.semRede) quandoVoltar('bens', () => carregarBens());
       if (FOLHA && FOLHA.montar === montarBens) pintarFolha(); else if (!FOLHA && maisTela() === 'config') render();
-    });
+    }).finally(bensDeNovo);
 }
 // 1.202.3: sem resposta, valem os bens da última leitura, com o dia dela
 const avisoBens = b => b.aviso ? `<div class="status manual">${esc(b.aviso)} Valores de ${fData(pData(b.lido_em))}.</div>` : '';

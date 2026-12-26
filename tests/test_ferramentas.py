@@ -1537,6 +1537,29 @@ class TestFimDeSemana1152(unittest.TestCase):
             with self.assertRaisesRegex(F.ErroFerramenta, "mantem, seguinte .* ou anterior"):
                 chamar(nome, a, d)
 
+    def test_o_fixo_que_vai_para_o_mes_vizinho(self):
+        """1.202.6: o dia 31 num sábado cai na segunda do mês seguinte, e o dia 1º num feriado, no mês anterior: o lancamentos deixava
+        os dois fora, e o total dele não batia com o do gastos_mes."""
+        d = dict(dados_base(), lancamentos=[], recorrencias=[
+            {"id": "r1", "tipo": "despesa", "descricao": "Aluguel", "valor": 1000, "dia": 31, "inicio": "2026-10", "fds": "seg"},
+            {"id": "r2", "tipo": "despesa", "descricao": "Internet", "valor": 100, "dia": 1, "inicio": "2026-10", "fds": "sex"}])
+        vistos = []
+        for n in range(11):
+            ym = calc._ym_mais("2026-10", n)
+            a, m = int(ym[:4]), int(ym[5:])
+            r = json_de("lancamentos", {"de": f"{ym}-01", "ate": calc._data_mes(a, m, 31).isoformat()}, d)
+            self.assertEqual(r["saidas"], json_de("gastos_mes", {"mes": ym}, d)["total"], ym)
+            vistos += [(x["id"], x["data"]) for x in r["lancamentos"]]
+            if ym == "2026-11":
+                self.assertEqual([(x["descricao"], x["data"]) for x in r["lancamentos"]], [("Aluguel", "2026-11-30"), ("Aluguel", "2026-11-03")])
+        self.assertEqual(len(vistos), len({i for i, _dt in vistos}), "nenhum sai em dois meses")
+        inteiro = json_de("lancamentos", {"de": "2026-10-01", "ate": "2027-08-31"}, d)["lancamentos"]
+        self.assertEqual(sorted((x["id"], x["data"]) for x in inteiro), sorted(vistos), "o período todo é a soma dos meses, sem repetir")
+        # o mês já lançado no lugar do previsto: uma vez só, na data dele
+        d["lancamentos"].append({"id": "m-out", "tipo": "despesa", "descricao": "Aluguel", "valor": 1000, "data": "2026-11-03", "recorrencia": "r1", "competencia": "2026-10"})
+        r = json_de("lancamentos", {"de": "2026-11-01", "ate": "2026-11-30"}, d)
+        self.assertEqual(([x["id"] for x in r["lancamentos"]], r["saidas"]), (["v:r1:2026-11", "m-out"], json_de("gastos_mes", {"mes": "2026-11"}, d)["total"]))
+
     def test_o_feriado_1165(self):
         """1.165.0 (o dono: «a conta que vence num feriado vai para o próximo dia útil, junto com a regra do fim de
         semana»): 21/04/2027 (Tiradentes) é uma quarta; segunda e sexta, as palavras de antes, ainda valem."""
